@@ -5,13 +5,13 @@
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
-import { TITLE_MAX, titleFits } from "../../rules/title.js";
+import { titleFits } from "../../rules/title.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { mask, putBack } from "./contact-details.js";
 import { screened, screenRequest } from "./screen.js";
 import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble } from "./nudges.js";
-import { checkedCards, fitted, type Card, type Idea } from "./tell-cards.js";
+import { checkedCards, fitted, fitsTitle, type Card, type Idea } from "./tell-cards.js";
 
 export interface TellAsk {
   // Your message, 1 to 2,000 characters (the route checks), and whether you spoke it (then tidied, maybe unpunctuated).
@@ -114,7 +114,8 @@ send or change anything yourself, and you write no message of your own: the app 
   When the message changes one of them ("make it Sunday", "add Sam", "take Sam off", "call it Brunch", "make it a
   call", "remind me the day before"), answer with that card again, whole, with its ref: only the asked change made
   and every other field kept, the what word for word unless the change is to it ("add Sam" keeps "Have dinner with Noah"). A new card has ref
-  null. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
+  null. With no "cards", a turn from nudge lists the cards it showed, one per line (promise: "Have dinner with Noah",
+  with Noah, on 2026-12-18 at 19:00, counts as meet_up): a change keeps the same kind and the same what. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
   "Have tacos with Noah"); a place or a thing to bring ("at Luigi's", "bring wine") goes in details, the what as it
   was. Leave out the cards it doesn't change. A message about something new is a new card.
 - "about" is background on the one friend the message names: use it for ideas and to fill a card, never to make a
@@ -385,7 +386,7 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
   if ("ideas" in answer) {
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts).
     const ideas = answer.ideas.map((idea) => {
-      const { what, details } = fitted(putBack(idea.text, kept), putBack(idea.details, kept), TITLE_MAX);
+      const { what, details } = fitted(putBack(idea.text, kept), putBack(idea.details, kept), fitsTitle);
       return { ...idea, text: what, details };
     });
     if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
