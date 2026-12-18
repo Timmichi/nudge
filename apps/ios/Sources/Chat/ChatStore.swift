@@ -23,6 +23,10 @@ import Observation
     private(set) var lit: [UUID: Set<ChatPromisePart>] = [:]
     /// Why a card's save didn't go through, shown on it.
     private(set) var problems: [UUID: String] = [:]
+    /// The part of a card being changed by hand, while it is (`ChatEditing.swift`).
+    var edit: Edit?
+    /// The words or Details as they're typed in the box while it's the card's editor.
+    var editWords = ""
 
     /// A message sent and not answered yet: Try again resends it with the same action id.
     struct Waiting: Equatable {
@@ -82,7 +86,7 @@ import Observation
         draft = kept.draft ?? ""
     }
 
-    private func keep() {
+    func keep() {
         if let data = try? JSONEncoder().encode(Kept(day: day, items: items, draft: draft)) {
             defaults.set(data, forKey: key)
         }
@@ -145,7 +149,8 @@ import Observation
     func send(_ text: String, spoken: Bool = false) async {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
-        guard !busy else {
+        // Nothing goes to Nudge while a part of a card is open (spec 010, "No jumping").
+        guard !busy, edit == nil else {
             // After anything already in the box, never over it (from /code-review).
             draft = draft.isEmpty ? words : draft + "\n" + words
             return
@@ -189,6 +194,9 @@ import Observation
     private func show(_ answer: ChatCalls.Answer, to message: Waiting, you: UUID) async {
         switch answer {
         case .cards(let line, let cards, _), .ideas(let line, let cards):
+            // An answer to a message sent before a part was opened: the part closes first, as a tap on the chat would,
+            // so the message never changes a card under your hands.
+            leave()
             answered(you)
             let changes = place(cards, you: you, actionId: message.actionId)
             let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
@@ -360,7 +368,7 @@ import Observation
     /// call carries the card's save id, so a retry never saves it twice.
     func save(_ id: UUID, savedWords: String) async {
         guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body,
-            card.ready, !saving.contains(id)
+            card.ready, !saving.contains(id), edit == nil
         else { return }
         saving.insert(id)
         problems[id] = nil
@@ -402,6 +410,31 @@ import Observation
 
     // MARK: Changing a card by hand
 
+    /// The card `id` shown as `card`, not saved yet.
+    func replace(_ id: UUID, with card: ProposedCard) {
+        guard let index = items.firstIndex(where: { $0.id == id }), case .card(_, nil) = items[index].body else {
+            return
+        }
+        items[index].body = .card(card, saved: nil)
+    }
+
+    /// A change kept by hand: it glows like one by talking, with no line in the chat; an earlier change's Undo on this
+    /// card then says it changed since (spec 010, "Keep or put back").
+    func handChanged(_ id: UUID, from before: ProposedCard, to after: ProposedCard) {
+        var card = after
+        // A new save id, so a save that got no answer for the old fields is never taken as the new ones saved.
+        card.saveId = UUID().uuidString
+        replace(id, with: card)
+        light(id, parts(changedFrom: before, to: after))
+        for index in items.indices {
+            if case .you(let text, let answered, var change?) = items[index].body, change.cardId == id, !change.undone {
+                change.byHand = true
+                items[index].body = .you(text: text, answered: answered, change: change)
+            }
+        }
+        keep()
+    }
+
     /// A day picked on the card's day row: the card changes in place, lit like a change from a message.
     func change(_ id: UUID, day: String) {
         guard let index = items.firstIndex(where: { $0.id == id }), case .card(var card, nil) = items[index].body,
@@ -424,8 +457,10 @@ import Observation
             let card = items.firstIndex(where: { $0.id == change.cardId }),
             case .card(let now, nil) = items[card].body
         else { return }
-        // A later message (or a day picked by hand) changed it again: undoing this one would drop that change unseen.
-        guard now == change.after else { return say(ChatWords.changedSince) }
+        // A later message, or a change by hand, changed it again: undoing this one would drop that change unseen.
+        guard now == change.after else {
+            return say(change.byHand == true ? ChatWords.changedByHand : ChatWords.changedSince)
+        }
         items[card].body = .card(change.before, saved: nil)
         items[card].actionId = change.beforeActionId
         light(change.cardId, parts(changedFrom: now, to: change.before))
@@ -434,7 +469,7 @@ import Observation
         keep()
     }
 
-    private func parts(changedFrom before: ProposedCard, to after: ProposedCard) -> Set<ChatPromisePart> {
+    func parts(changedFrom before: ProposedCard, to after: ProposedCard) -> Set<ChatPromisePart> {
         var parts: Set<ChatPromisePart> = []
         if before.what != after.what { parts.insert(.what) }
         if before.details != after.details { parts.insert(.details) }
@@ -447,7 +482,7 @@ import Observation
     }
 
     /// Lights what changed, and puts it out a moment later.
-    private func light(_ card: UUID, _ parts: Set<ChatPromisePart>) {
+    func light(_ card: UUID, _ parts: Set<ChatPromisePart>) {
         lit[card] = parts
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1400))
