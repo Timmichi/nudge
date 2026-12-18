@@ -33,9 +33,14 @@ private struct GrowingPage<Page: View>: ViewModifier {
     @State private var grown: CGFloat = 0
     /// The source as it was read when the page last opened or started closing.
     @State private var from = CGRect.zero
-    /// How far the page is being dragged down by its top; back to 0 when the drag ends or is cancelled.
-    @GestureState(resetTransaction: Transaction(animation: NudgeMotion.grow(reduceMotion: false)))
-    private var dragged: CGFloat = 0
+    /// The drag down by the page's top while the finger is on it. Let go short of closing, it springs back; let go to
+    /// close, `released` takes its place without a jump.
+    @GestureState(reset: { drag, transaction in
+        transaction.animation = drag.closes ? nil : NudgeMotion.grow(reduceMotion: false)
+    })
+    private var dragged = Drag()
+    /// How far down the page was when a drag closed it; the page shrinks from there (scaled by `grown`).
+    @State private var released: CGFloat = 0
     /// Counts closings, so a closing's end only takes the page away if no other opening or closing came after it.
     @State private var closings = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,7 +74,7 @@ private struct GrowingPage<Page: View>: ViewModifier {
                     .modifier(
                         Growing(from: local(from, in: proxy), to: page, grown: grown, fadeOnly: reduceMotion)
                     )
-                    .offset(y: dragged)
+                    .offset(y: dragged.down + released * max(0, grown))
                     // The header's empty space between its title and buttons takes the drag too.
                     .contentShape(Rectangle())
                     .simultaneousGesture(drag)
@@ -108,15 +113,14 @@ private struct GrowingPage<Page: View>: ViewModifier {
         DragGesture(minimumDistance: 12)
             .updating($dragged) { value, dragged, _ in
                 guard isPresented, value.startLocation.y < Self.dragZone else { return }
-                dragged = max(0, value.translation.height)
+                dragged = Drag(value, closesAt: Self.closesAt)
             }
             .onEnded { value in
                 guard isPresented, value.startLocation.y < Self.dragZone else { return }
-                if value.translation.height > Self.closesAt
-                    || value.predictedEndTranslation.height > Self.closesAt * 2
-                {
-                    isPresented = false
-                }
+                let drag = Drag(value, closesAt: Self.closesAt)
+                guard drag.closes else { return }
+                withTransaction(Transaction(animation: nil)) { released = drag.down }
+                isPresented = false
             }
     }
 
@@ -127,9 +131,13 @@ private struct GrowingPage<Page: View>: ViewModifier {
         closings += 1
         if shown {
             // Opened again while shrinking: it grows back from where it is.
-            withAnimation(motion) { grown = 1 }
+            withAnimation(motion) {
+                grown = 1
+                released = 0
+            }
         } else {
             grown = 0
+            released = 0
             shown = true
         }
     }
@@ -145,6 +153,20 @@ private struct GrowingPage<Page: View>: ViewModifier {
             // Opened again, or closed again, before this closing finished: that one decides.
             if closing == closings { shown = false }
         }
+    }
+}
+
+/// A drag down by the page's top: how far, and whether letting go now closes the page.
+private struct Drag {
+    var down: CGFloat = 0
+    var closes = false
+}
+
+extension Drag {
+    /// Closes when dragged past `closesAt`, or flicked down hard enough to get twice as far.
+    init(_ value: DragGesture.Value, closesAt: CGFloat) {
+        down = max(0, value.translation.height)
+        closes = value.translation.height > closesAt || value.predictedEndTranslation.height > closesAt * 2
     }
 }
 
