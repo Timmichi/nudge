@@ -77,6 +77,8 @@ public struct ComponentsGallery: View {
                 ChatCardsStates()
                 Text("Listening bar").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ListeningBarStates()
+                Text("Latest pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                LatestPillStates()
                 Text("Crisis screen").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 CrisisScreen {}.frame(height: 560)
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)

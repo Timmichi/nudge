@@ -135,6 +135,15 @@ struct NudgeUISnapshotTests {
             DayPickerStates(onlyWeeks: true), named: "day-picker-week-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Back to the newest in the chat (spec 010, "Back to the newest"; Tim, 2026-12-17): hidden, "Latest ⌄" and "2 new
+    /// ⌄". Break: the hidden pill still drawing, the count leaving "2 new", the chevron going, or the words turning
+    /// maroon or blue (it's a control: ink). The glass isn't drawn off screen.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func latestPill(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            LatestPillStates(), named: "latest-pill-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
     /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
     /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.
