@@ -121,6 +121,16 @@ struct NudgeUISnapshotTests {
             ListeningBarStates(), named: "listening-bar-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The day picker folded to a week, as a chat card's day tray opens (spec 010, "Changing a card by hand"; board
+    /// "Exploring · editing a chat card in place", the day tray): taller days with who's on each, three lines then
+    /// "Show all 5", and a day with nothing on it. Break: the list going back to two lines, a quiet day hiding its line
+    /// (the tray would jump), "Show month" leaving the week, or the days shrinking back to the month's height.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func dayPickerWeek(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            DayPickerStates(onlyWeeks: true), named: "day-picker-week-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
     /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
     /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.

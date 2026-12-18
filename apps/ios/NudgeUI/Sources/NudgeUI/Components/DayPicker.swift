@@ -64,8 +64,13 @@ public enum LocalDay {
 
 /// Picks a promise's day on a month calendar that shows what's already on each day (board "Exploring · F4 promises",
 /// c, round 2: faces option 1 and maroon option 4, picked 2026-12-07): each day shows two faces, then "+3"; the day
-/// picked is maroon. Under it, what's on that day, two at first; "Show all 5" lists them all and folds the month to
-/// that week ("Show month" opens it again). Any day from today on can be picked, busy or not; earlier days are faded.
+/// picked is maroon. Under it, what's on that day, three at first, or "Nothing on Sun 20 yet." so the list never
+/// vanishes (only when plans are given at all); "Show all 5" lists them all and folds the month to that week ("Show month" opens it again). Any day from
+/// today on can be picked, busy or not; earlier days are faded.
+///
+/// Folded to a week, the days are taller (60 pt) and a sideways swipe shows the week before or after. A chat card's day
+/// tray starts there (spec 010, "Changing a card by hand"; board "Exploring · editing a chat card in place", the day
+/// tray): its month opens with "Show month" and folds back with "Show week".
 public struct DayPicker: View {
     /// Something already on a day.
     public struct Plan: Identifiable, Sendable {
@@ -83,24 +88,38 @@ public struct DayPicker: View {
     @Binding var selection: String
     let today: String
     let plans: [String: [Plan]]
+    let startsOnWeek: Bool
     @State private var month: String
+    /// A day in the week shown while folded: the picked day's, until a swipe shows another.
+    @State private var week: String
+    @State private var folded: Bool
     @State private var listOpen = false
+    /// Which way the last swipe went, so the next week slides in from that side.
+    @State private var forward = true
+
+    /// The lines shown under the days before "Show all".
+    static let firstLines = 3
 
     /// - Parameters:
     ///   - selection: the day picked ("2026-12-19").
     ///   - today: the server's today.
     ///   - plans: what's on each day, by day.
-    public init(selection: Binding<String>, today: String, plans: [String: [Plan]]) {
+    ///   - startsOnWeek: opens folded to the picked day's week, with "Show month" (a chat card's day tray).
+    public init(selection: Binding<String>, today: String, plans: [String: [Plan]], startsOnWeek: Bool = false) {
         _selection = selection
         self.today = today
         self.plans = plans
+        self.startsOnWeek = startsOnWeek
         _month = State(initialValue: LocalDay.startOfMonth(selection.wrappedValue))
+        _week = State(initialValue: selection.wrappedValue)
+        _folded = State(initialValue: startsOnWeek)
     }
 
     /// For previews: starts with the list open and the month folded to its week.
     init(selection: Binding<String>, today: String, plans: [String: [Plan]], listOpen: Bool) {
         self.init(selection: selection, today: today, plans: plans)
         _listOpen = State(initialValue: listOpen)
+        _folded = State(initialValue: listOpen)
     }
 
     public var body: some View {
@@ -112,36 +131,73 @@ public struct DayPicker: View {
                 }
             }
             .accessibilityHidden(true)
-            VStack(spacing: NudgeSpace.xs) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: 0) {
-                        ForEach(Array(row.enumerated()), id: \.offset) { _, day in
-                            if let day { cell(day) } else { Color.clear.frame(maxWidth: .infinity, minHeight: 52) }
-                        }
-                    }
-                }
-            }
+            if folded { weekRow } else { monthRows }
             list
         }
         .animation(NudgeMotion.settle, value: listOpen)
-        // A new day shows its month again, with its list folded.
+        .animation(NudgeMotion.settle, value: folded)
+        // A new day shows its month (or its week) again, with its list folded.
         .onChange(of: selection) { _, day in
             month = LocalDay.startOfMonth(day)
+            week = day
             listOpen = false
+            if !startsOnWeek { folded = false }
         }
         // Past this, seven days no longer fit across the phone.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    private var rows: [[String?]] { listOpen ? [LocalDay.week(selection)] : LocalDay.monthGrid(month) }
+    private var monthRows: some View {
+        VStack(spacing: NudgeSpace.xs) {
+            ForEach(Array(LocalDay.monthGrid(month).enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 0) {
+                    ForEach(Array(row.enumerated()), id: \.offset) { _, day in
+                        if let day { cell(day) } else { Color.clear.frame(maxWidth: .infinity, minHeight: 52) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// One week of taller days; a sideways swipe shows the week before (never before today's) or after.
+    private var weekRow: some View {
+        HStack(spacing: 0) {
+            ForEach(LocalDay.week(week).compactMap { $0 }, id: \.self) { day in cell(day, height: 60) }
+        }
+        .id(LocalDay.week(week).first ?? week)
+        .transition(.push(from: forward ? .trailing : .leading))
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20).onEnded { swipe in
+                guard abs(swipe.translation.width) > abs(swipe.translation.height) else { return }
+                showWeek(swipe.translation.width < 0 ? 7 : -7)
+            }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Next week") { showWeek(7) }
+        .accessibilityAction(named: "Previous week") { showWeek(-7) }
+    }
+
+    /// The week `days` days on from the one shown; never a week wholly before today's.
+    private func showWeek(_ days: Int) {
+        let next = LocalDay.adding(days, to: week)
+        guard (LocalDay.week(next).last.flatMap { $0 } ?? next) >= today else { return }
+        forward = days > 0
+        withAnimation(NudgeMotion.settle) { week = next }
+    }
 
     private var header: some View {
         HStack {
-            Text(LocalDay.words(listOpen ? selection : month, .dateTime.month(.wide).year()))
+            Text(LocalDay.words(folded ? week : month, .dateTime.month(.wide).year()))
                 .font(NudgeFont.display(20, relativeTo: .title3)).foregroundStyle(NudgeColor.ink)
+                .contentTransition(.opacity)
             Spacer()
-            if listOpen {
-                link("Show month", systemImage: "chevron.down") { listOpen = false }
+            if folded {
+                link("Show month", systemImage: "chevron.down") {
+                    month = LocalDay.startOfMonth(week)
+                    folded = false
+                    listOpen = false
+                }
             } else {
                 let first = month <= LocalDay.startOfMonth(today)
                 Group {
@@ -163,11 +219,17 @@ public struct DayPicker: View {
                     .accessibilityLabel("Next month")
                 }
                 .font(NudgeFont.link).buttonStyle(.plain)
+                if startsOnWeek {
+                    link("Show week", systemImage: "chevron.up") {
+                        week = selection
+                        folded = true
+                    }
+                }
             }
         }
     }
 
-    private func cell(_ day: String) -> some View {
+    private func cell(_ day: String, height: CGFloat = 52) -> some View {
         let picked = day == selection
         let past = day < today
         let onDay = plans[day] ?? []
@@ -180,7 +242,7 @@ public struct DayPicker: View {
                 // A fixed line for the faces, so every day's number sits at the same height.
                 ZStack { faces(onDay, picked: picked) }.frame(height: 16)
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: height)
             .background {
                 let shape = RoundedRectangle(cornerRadius: NudgeRadius.small)
                 if picked {
@@ -226,18 +288,32 @@ public struct DayPicker: View {
 
     @ViewBuilder private var list: some View {
         let onDay = plans[selection] ?? []
-        if !onDay.isEmpty {
+        let day = LocalDay.words(selection, .dateTime.weekday(.abbreviated).day())
+        if plans.isEmpty {
+            // No plans given (a caller that doesn't read them): nothing is said, as a day isn't known to be free
+            // (from /code-review).
+            EmptyView()
+        } else if onDay.isEmpty {
+            // Said, not hidden, so the days above don't jump when a quiet day is picked.
+            Text("Nothing on \(day) yet.").font(NudgeFont.label).foregroundStyle(NudgeColor.quiet)
+        } else {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                Text("Already on \(LocalDay.words(selection, .dateTime.weekday(.abbreviated).day()))")
-                    .font(NudgeFont.label).foregroundStyle(NudgeColor.inkSoft)
-                ForEach(listOpen ? onDay : Array(onDay.prefix(2))) { plan in
+                Text("Already on \(day)").font(NudgeFont.label).foregroundStyle(NudgeColor.inkSoft)
+                ForEach(listOpen ? onDay : Array(onDay.prefix(Self.firstLines))) { plan in
                     PlanLine(people: plan.people, title: plan.title)
                 }
-                if onDay.count > 2 {
+                if onDay.count > Self.firstLines {
                     if listOpen {
-                        link("Show less", systemImage: "chevron.up") { listOpen = false }
+                        link("Show less", systemImage: "chevron.up") {
+                            listOpen = false
+                            folded = startsOnWeek
+                        }
                     } else {
-                        link("Show all \(onDay.count)", systemImage: "chevron.down") { listOpen = true }
+                        link("Show all \(onDay.count)", systemImage: "chevron.down") {
+                            week = selection
+                            listOpen = true
+                            folded = true
+                        }
                     }
                 }
             }
@@ -367,13 +443,20 @@ public struct DayTiles: View {
     }
 }
 
-/// The day picker and tiles with the board's Christmas month, for previews and the gallery.
-struct DayPickerStates: View {
+/// The day picker and tiles with the board's Christmas month, for previews, the gallery and the snapshot test.
+public struct DayPickerStates: View {
     @State private var day = "2026-12-19"
     @State private var folded = "2026-12-19"
+    @State private var weekDay = "2026-12-19"
+    @State private var quietDay = "2026-12-20"
     @State private var tile: String? = "2026-12-11"
     @State private var promised: String?
-    private static let plans: [String: [DayPicker.Plan]] = [
+    let onlyWeeks: Bool
+
+    /// - Parameter onlyWeeks: just the two week states, for the snapshot test, to keep its picture under 200 KB.
+    public init(onlyWeeks: Bool = false) { self.onlyWeeks = onlyWeeks }
+
+    static let plans: [String: [DayPicker.Plan]] = [
         "2026-12-08": [.init(id: "a", people: [.sam], title: "Basketball · 7 PM")],
         "2026-12-10": [.init(id: "b", people: [.priya, .leo], title: "Dinner")],
         "2026-12-12": [.init(id: "c", people: [], title: "Go for a run")],
@@ -390,17 +473,24 @@ struct DayPickerStates: View {
         ],
     ]
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
-            DayPicker(selection: $day, today: "2026-12-07", plans: Self.plans)
-            // After "Show all 5": the month folds to the week, "Show month" on the right.
-            DayPicker(selection: $folded, today: "2026-12-07", plans: Self.plans, listOpen: true)
-            DayTiles(selection: $tile, days: DayTiles.week(after: "2026-12-07"))
-            // A rhythm nudge due Fri: Today, Tomorrow, the due day, More… (DECIDED 2026-12-15).
-            DayTiles(
-                selection: $promised, days: ["2026-12-08", "2026-12-09", "2026-12-11"],
-                style: .promise(today: "2026-12-08", due: "2026-12-11"), more: {})
+            // A chat card's day tray: the week, three lines, then "Show all 5"; and a day with nothing on it.
+            DayPicker(selection: $weekDay, today: "2026-12-07", plans: Self.plans, startsOnWeek: true)
+            DayPicker(selection: $quietDay, today: "2026-12-07", plans: Self.plans, startsOnWeek: true)
+            if !onlyWeeks { others }
         }
+    }
+
+    @ViewBuilder private var others: some View {
+        DayPicker(selection: $day, today: "2026-12-07", plans: Self.plans)
+        // After "Show all 5": the month folds to the week, "Show month" on the right.
+        DayPicker(selection: $folded, today: "2026-12-07", plans: Self.plans, listOpen: true)
+        DayTiles(selection: $tile, days: DayTiles.week(after: "2026-12-07"))
+        // A rhythm nudge due Fri: Today, Tomorrow, the due day, More… (DECIDED 2026-12-15).
+        DayTiles(
+            selection: $promised, days: ["2026-12-08", "2026-12-09", "2026-12-11"],
+            style: .promise(today: "2026-12-08", due: "2026-12-11"), more: {})
     }
 }
 
