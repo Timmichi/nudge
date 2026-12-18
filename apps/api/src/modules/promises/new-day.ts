@@ -18,7 +18,7 @@ export interface NewDayStore {
   // so no Kept your word bonus. Again with the same id: the promise already made. `now` is the moment (its first move),
   // on Next day's clock, so its 7 days count from the day it was picked there (main spec F4 "Making it up"). With
   // `friendIds`, only those friends' parts, each one that didn't happen and isn't made up yet (else not_missed); null
-  // makes up every such part.
+  // makes up every such part. `realNow` is the real moment, for its reminder's pings, which ring at real moments.
   newDay(
     userId: string,
     today: string,
@@ -26,12 +26,13 @@ export interface NewDayStore {
     id: string,
     made: { id: string; day: string; time: string | null },
     friendIds: string[] | null,
+    realNow: Date,
   ): Promise<MadeUp>;
 }
 
 export function newDayStore(pool: pg.Pool): NewDayStore {
   return {
-    newDay(userId, today, now, id, made, friendIds) {
+    newDay(userId, today, now, id, made, friendIds, realNow) {
       return inTransaction(pool, async (db) => {
         const broken = await lockYours(db, userId, id);
         if (broken === null) return { status: "not_found" };
@@ -63,8 +64,8 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
         if (inserted.rowCount === 0) return { status: "id_taken" };
         await addRows(db, userId, made.id, friendIds === null ? missedFriends : [...new Set(friendIds)], today);
         // Its reminder, on at the default, as for every promise (specs/012-reminders, spec 7).
-        const reminder = await promiseReminderOf(db, userId, now, made, DEFAULT_CHOICE);
-        if (reminder !== null) await savePromiseReminder(db, userId, now, { id: made.id, text: broken.text }, reminder);
+        const reminder = await promiseReminderOf(db, userId, realNow, made, DEFAULT_CHOICE);
+        if (reminder !== null) await savePromiseReminder(db, userId, realNow, { id: made.id, text: broken.text }, reminder);
         return { status: "new", bubble: await reread(db, userId, made.id) };
       });
     },

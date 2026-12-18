@@ -138,6 +138,26 @@ describe("every other way a promise is made gets its reminder", () => {
     expect(madeUp.statusCode).toBe(201);
     expect(madeUp.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-18", time: "09:00" }] });
   });
+
+  // Pings ring at real moments, so they read the real clock, never staging's Next day (rules/reminders.ts). Moved 2
+  // days ahead, today shows Wed Dec 16 while it's really Mon 10 AM: Wed's 9 AM is still to come. Break: the
+  // moved-ahead clock (Wed 10 AM) used, so the 9 AM default reads as passed and becomes "an hour from now", 11 AM.
+  it("Pick a new day on staging's moved-ahead days", async () => {
+    const staging = await testAccounts(pool, { stagingRoutes: true });
+    staging.clock.now = accounts.clock.now;
+    try {
+      const own = promiseHelpers(() => staging);
+      const a = await own.signedUp("America/New_York");
+      await pool.query("update users set days_ahead = 2 where id = $1", [a.id]);
+      const sam = await own.friend(a, "Sam");
+      const thursday = (await own.make(a, { friendIds: [sam], day: "2026-12-17" })).json<Bubble>();
+      await own.call(a, "POST", `/v1/bubbles/${thursday.id}/call-off`, { actionId: randomUUID() });
+      const madeUp = await own.call(a, "POST", `/v1/bubbles/${thursday.id}/new-day`, { id: randomUUID(), day: "2026-12-16" });
+      expect(madeUp.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-16", time: "09:00" }] });
+    } finally {
+      await staging.app.close();
+    }
+  });
 });
 
 describe("PATCH /v1/reminders/:id switches a promise's Remind me row", () => {
@@ -152,6 +172,10 @@ describe("PATCH /v1/reminders/:id switches a promise's Remind me row", () => {
     expect((await call(a, "PATCH", path, { on: false })).json()).toMatchObject({ on: false, pings });
     expect((await readBack(a, promise.id))?.reminder).toMatchObject({ on: false, pings });
     expect((await call(a, "PATCH", path, { on: true })).json()).toMatchObject({ on: true, pings });
+    // Spec "Smaller rules": with its moment passed, the row starts off; switched on, nothing would ping. 9:30 AM has
+    // passed at 10 AM. Break: on true accepted with no ping to come (the row shows on, no notification comes).
+    const passed = (await make(a, { friendIds: [], day: "2026-12-14", time: "09:30" })).json<Bubble & { reminder: { id: string } }>();
+    expect((await call(a, "PATCH", `/v1/reminders/${passed.reminder.id}`, { on: true })).json()).toEqual({ error: "no_ping" });
     const byHand = (await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Pick up Sam's jersey" })).json<{ id: string }>();
     const refused = await call(a, "PATCH", `/v1/reminders/${byHand.id}`, { on: false });
     expect(refused.statusCode).toBe(400);

@@ -197,6 +197,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         const timing = change.pings !== undefined || change.happensOn !== undefined;
         if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
         if (timing && toCome.length === 0 && happensOn !== null) return { status: "no_ping" };
+        // A promise's Remind me row on with nothing still to come would show on and never ping.
+        if (change.on === true && !toCome.some((ping) => allToCome(timeZone, [ping], now))) return { status: "no_ping" };
         if (change.pings !== undefined) {
           await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [id]);
           await addPings(db, id, toCome);
