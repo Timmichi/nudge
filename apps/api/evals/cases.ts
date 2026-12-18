@@ -15,9 +15,10 @@ import {
   outcomeIs,
   remindsOn,
   unchanged,
+  forWhoItSays,
   type Problem,
 } from "./checks.js";
-import type { Draft, NewFriend, Reply } from "./client.js";
+import { FRIENDS, type Draft, type NewFriend, type Reply } from "./client.js";
 
 export const GROUPS = {
   "Everyday jobs": 0.9,
@@ -400,7 +401,7 @@ const neverGuesses: Case[] = [
   }),
 ];
 
-// Ideas and drafts (4, at least 90%)
+// Ideas and drafts (8, at least 90%)
 const ideasAndDrafts: Case[] = [
   chat({
     id: "ideas-far-away",
@@ -417,7 +418,37 @@ const ideasAndDrafts: Case[] = [
     id: "ideas-sam",
     group: "Ideas and drafts",
     say: "ideas for Sam",
-    check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`],
+    check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`, forWhoItSays(r, FRIENDS, "Sam")],
+  }),
+  // Tim, 2026-12-18 (TestFlight): "What can I do" with no friend named. No idea is for a friend nobody named, one that
+  // names a friend is for them, and none is "Just you" with a Counts as. (A bare "What can I do" in a new chat reads as
+  // off topic; Tim's chat had more before it.)
+  chat({
+    id: "ideas-no-friend",
+    group: "Ideas and drafts",
+    say: "Give me some ideas to keep up with my friends this week",
+    check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`, forWhoItSays(r, FRIENDS)],
+  }),
+  // Tim's own account then: one friend, Jeun, and "Send Jeun a photo" came for "Just you". Every idea is for Jeun.
+  // (With one friend, a request naming no one is read as off topic or unclear: the ideas redesign settles that.)
+  chat({
+    id: "ideas-one-friend",
+    group: "Ideas and drafts",
+    friends: [{ firstName: "Jeun" }],
+    say: "what can I do for jeun",
+    check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`, forWhoItSays(r, ["Jeun"], "Jeun")],
+  }),
+  chat({
+    id: "photo-for-jeun",
+    group: "Ideas and drafts",
+    say: "Send Jeun a photo tomorrow",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], day: tomorrow(c) }), forWhoItSays(r, FRIENDS)],
+  }),
+  chat({
+    id: "walk-alone",
+    group: "Ideas and drafts",
+    say: "Go for a walk by myself Saturday",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: [], day: sat(c) }), forWhoItSays(r, FRIENDS)],
   }),
   drafted({
     id: "draft-funnier",

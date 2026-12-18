@@ -81,3 +81,18 @@ export function spelledAs(text: string, said: string, friend: NamedFriend): stri
   // A function, so a "$" in the saved name is kept as written.
   return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu"), () => friend.shortName);
 }
+
+// The friends whose saved name is in the words as a whole name ("Send Jeun a photo", "Noah's", "Sam K."), in the order
+// of your friends. A name two friends share is in neither's ("Sam" for Sam K. and Sam L.), so no one is picked for you.
+// `asAName`: written as a name, with a capital letter, so a friend saved as "Mom" isn't in "Priya's mom" (for the words
+// Nudge writes; your own message may be all lower case).
+export function namedIn<T extends NamedFriend>(text: string, friends: T[], asAName = false): T[] {
+  const shared = (friend: T): boolean => friends.filter((f) => plain(f.shortName) === plain(friend.shortName)).length > 1;
+  return friends.filter((friend) => {
+    if (shared(friend)) return false;
+    const name = friend.shortName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (name === "") return false;
+    const found = new RegExp(`(?<![\\p{L}\\p{N}])${name}(?![\\p{L}\\p{N}])`, "giu");
+    return [...text.matchAll(found)].some((m) => !asAName || /^\p{Lu}/u.test(m[0]));
+  });
+}

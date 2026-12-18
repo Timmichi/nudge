@@ -72,6 +72,31 @@ struct ChatCallsTests {
         #expect(cards.first?.day == "2026-12-06")
         #expect(cards.last?.what == "His 10K is on Dec 6")
     }
+
+    /// Tim, 2026-12-18: "Send Jeun a photo" showed "Just you" with "Counts as Text", and a walk alone counted as a meet
+    /// up. An idea's card is for the friends the server says (an older server sends none), and a card with nobody on it
+    /// shows no Counts as, as on the New promise sheet ("Me"); while Nudge asks "Who is Lily?" it keeps it. Break: every
+    /// idea for "Just you", or a kind on a card for just you.
+    @Test func ideasKeepTheirFriendsAndJustYouHasNoKind() async throws {
+        let transport = StubTransport(
+            json: """
+                {"outcome":"answered","line":"Here are 3 ideas.","answer":{"kind":"ideas","ideas":[
+                {"text":"Send Jeun a photo","details":"","countsAs":"text","friendIds":["j1"]},
+                {"text":"Go for a walk","details":"","countsAs":"meet_up","friendIds":[]},
+                {"text":"Cook dinner","details":"","countsAs":"meet_up"}]}}
+                """)
+        let answer = await ChatCalls.tell(
+            api(transport), actionId: UUID().uuidString, text: "What can I do", spoken: false, turns: [])
+        guard case .saved(.ideas(_, let cards)) = answer else {
+            Issue.record("got \(answer)")
+            return
+        }
+        #expect(cards.map(\.friendIds) == [["j1"], [], []])
+        #expect(cards.map(\.shownCountsAs) == [.text, nil, nil])
+        var asking = cards[1]
+        asking.unknownNames = ["Lily"]
+        #expect(asking.shownCountsAs == .meetUp)
+    }
 }
 
 extension Saving.Answer where Value == ChatCalls.Answer {

@@ -505,6 +505,7 @@
                       "type": "string"
                     },
                     "countsAs": {
+                      "description": "A promise's kind; none on a promise for just you",
                       "type": "string",
                       "enum": [
                         "text",
@@ -587,6 +588,13 @@
                         "help",
                         "meet_up"
                       ]
+                    },
+                    "friendIds": {
+                      "description": "The friends it's for: named in its words, or the one the message names; none for just you",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -1101,6 +1109,7 @@
                       "type": "string"
                     },
                     "countsAs": {
+                      "description": "A promise's kind; none on a promise for just you",
                       "type": "string",
                       "enum": [
                         "text",
@@ -1183,6 +1192,13 @@
                         "help",
                         "meet_up"
                       ]
+                    },
+                    "friendIds": {
+                      "description": "The friends it's for: named in its words, or the one the message names; none for just you",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [

@@ -294,6 +294,20 @@ describe("tell", () => {
     expect([output.includes("[phone 1]"), output.includes("415 555")]).toEqual([true, false]);
   });
 
+  // Tim, 2026-12-18: "What can I do" gave "Send Jeun a photo" as a card for "Just you". An idea is for the friend its
+  // words name, or the friend the message names; with neither, no one is picked for you. Break: Noah left off, or a
+  // friend put on "Go for a walk" when no one was named.
+  it("puts the friend an idea names, or the message names, on it", async () => {
+    const user = await newUser();
+    const idea = { text: "Send Noah a photo", details: "", countsAs: "text" };
+    const three = { line: "", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Cook dinner", countsAs: "meet_up" }, { ...idea, text: "Go for a walk" }] } };
+    const none = await tell(fakeAnthropic(message(three)).ai, pool, user, ask("What can I do"), randomUUID(), NOW);
+    expect(none).toMatchObject({ answer: { kind: "ideas", ideas: [{ friendIds: [NOAH] }, { friendIds: [] }, { friendIds: [] }] } });
+    const about = { id: NOAH, shortName: "Noah", rhythm: null, recent: [], notes: [] };
+    const forNoah = await tell(fakeAnthropic(message(three)).ai, pool, user, ask("ideas for Noah", about), randomUUID(), NOW);
+    expect(forNoah).toMatchObject({ answer: { ideas: [{ friendIds: [NOAH] }, { friendIds: [NOAH] }, { friendIds: [NOAH] }] } });
+  });
+
   // Spec, "When Anthropic says no": a refusal or a wrong form is never shown; you see "can't help". Break: either passed
   // to the app.
   it("throws away a refusal or a wrong form as cannot_help", async () => {
@@ -408,6 +422,7 @@ describe("tell", () => {
     const user = await newUser();
     const anthropic = fakeAnthropic(message({ line: "", answer: { kind: "off_topic" } }));
     const about = {
+      id: NOAH,
       shortName: "Noah",
       rhythm: { days: 14, dueOn: "2031-07-20" },
       recent: [{ title: "Call Noah on 415 555 0123", countsAs: "call" as const, outcome: "done" }],
@@ -415,6 +430,8 @@ describe("tell", () => {
     };
     expect(await tell(anthropic.ai, pool, user, ask("Ideas for Noah?", about), randomUUID(), NOW)).toEqual({ outcome: "off_topic" });
     const request = anthropic.sent.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS);
+    // The friend's id is for the cards, never sent.
+    expect(JSON.stringify(request)).not.toContain(NOAH);
     const content = request?.messages[0]?.content;
     const block = Array.isArray(content) ? content[1] : undefined;
     expect(block).toEqual({

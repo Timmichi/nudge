@@ -7,7 +7,7 @@
 import { dayFor, pingBefore, pingDayFor } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
-import { friendFor, spelledAs } from "../../rules/friend-names.js";
+import { friendFor, namedIn, spelledAs } from "../../rules/friend-names.js";
 import { titleFits } from "../../rules/title.js";
 
 // A day is the user's words for it ("next Friday", "the day before") or a date; a ping's time may be left out.
@@ -41,7 +41,13 @@ export type CardForm =
 
 // A card as the app gets it: friends by id.
 export type Card =
-  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings"> & { pings: Ping[]; friendIds: string[]; unknownNames: string[] })
+  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "countsAs"> & {
+      // None on a promise for just you, as on the New promise sheet ("Me").
+      countsAs?: CountsAs;
+      pings: Ping[];
+      friendIds: string[];
+      unknownNames: string[];
+    })
   | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend" | "pings"> & { pings: Ping[]; friendId: string | null; unknownNames: string[] })
   | { kind: "note"; line: string; friendId: string | null; unknownNames: string[] };
 
@@ -49,7 +55,14 @@ export interface Idea {
   text: string;
   details: string;
   countsAs: CountsAs;
+  // The friends it's for: named in its words, or the friend the message names (tell.ts).
+  friendIds: string[];
 }
+
+// Your friends named in a card's words ("Send Jeun a photo") that aren't on it yet (namedIn: saved names, whole words),
+// so the card is for the friend its words say (Tim, 2026-12-18: it said "Just you").
+export const friendsInWords = (words: string, friends: Context["friends"], on: string[]): string[] =>
+  namedIn(words, friends, true).map((f) => f.id).filter((id) => !on.includes(id));
 
 const CARDS_MAX = 5;
 const REMINDER_WHAT_MAX = 140;
@@ -240,7 +253,13 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (card.day !== null && day === null) needed.add("day");
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
-    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown };
+    // A new card Nudge put nobody on is for the friends its words name ("Send Jeun a photo"); a change keeps the
+    // friends Nudge gave, so "Sam can't come" never puts Sam back from the title "Dinner with Noah and Sam".
+    const change = "ref" in card && card.ref !== null && card.ref !== undefined;
+    const friendIds = ids.length === 0 && unknown.length === 0 && !change ? friendsInWords(what, context.friends, []).slice(0, FRIENDS_MAX) : ids;
+    const { countsAs, ...rest } = withoutNames(card);
+    const forYou = friendIds.length === 0 && unknown.length === 0;
+    return { ...rest, ...(forYou ? {} : { countsAs }), what, details, day, time, pings, needed: [...needed], friendIds, unknownNames: unknown };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
   // Emptied by the cut (fitted): the card asks for the words.

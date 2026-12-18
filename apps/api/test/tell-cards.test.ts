@@ -71,6 +71,27 @@ describe("checkedCards", () => {
     expect(long).toMatchObject({ what: "Call Priya", details: `Call Priya ${"x".repeat(31)}`, friendIds: [JEUN] });
   });
 
+  // Tim, 2026-12-18: an idea "Send Jeun a photo" showed "Just you" and "Counts as Text"; a walk alone counted as a meet
+  // up. A new promise Nudge put nobody on is for the friend its words name, and a promise with nobody on it has no
+  // Counts as, as on the New promise sheet ("Me"). A name Nudge asks about keeps it: it's for that friend. Break: Jeun
+  // left off, a Just you promise with a kind, or the kind lost while Nudge asks "Who is Lily?".
+  it("puts a friend named in the words on the card, and no Counts as on a card for just you", () => {
+    expect(check({ ...promise, what: "Send Noah a photo", friends: [] })?.[0]).toMatchObject({ friendIds: [NOAH], countsAs: "meet_up" });
+    const [alone] = check({ ...promise, what: "Go for a walk", friends: [] }) ?? [];
+    expect(alone).toMatchObject({ friendIds: [] });
+    expect(alone !== undefined && "countsAs" in alone).toBe(false);
+    expect(check({ ...promise, what: "Dinner with Lily", friends: ["Lily"] })?.[0]).toMatchObject({ unknownNames: ["Lily"], countsAs: "meet_up" });
+    // Only where nobody else says who: a change keeps the friends the model gave ("Sam can't come" keeps the title
+    // "Dinner with Noah and Sam"; evals edit-removefriend), and a reminder or note keeps its one friend or none ("send
+    // Noah the plan" is your own errand; evals long-reminder).
+    const changed = { ...promise, what: "Dinner with Noah and Sam", friends: ["Noah"], ref: "1" } as CardForm;
+    expect(check(changed)?.[0]).toMatchObject({ friendIds: [NOAH] });
+    expect(check({ ...promise, what: "Dinner with Noah", friends: [], ref: "1" } as CardForm)?.[0]).toMatchObject({ friendIds: [] });
+    expect(check({ ...reminder, what: "Book the hotel and send Noah the plan" })?.[0]).toMatchObject({ friendId: null });
+    // Two friends called Sam: the words don't say which, so neither is picked.
+    expect(check({ ...promise, what: "Call Sam", friends: [] })?.[0]).toMatchObject({ friendIds: [] });
+  });
+
   // Decision 9: 1 to 5 cards, and what the save routes refuse, so a card shown can always be saved. Over → the whole
   // answer is thrown away. Break: one card over passing the rest, or a card the tap can't save.
   it("throws the answer away when any card is one the app can't save", () => {

@@ -634,6 +634,8 @@ extension Components {
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/happensOn`.
                     internal var happensOn: Swift.String?
+                    /// A promise's kind; none on a promise for just you
+                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
                     internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case text = "text"
@@ -644,6 +646,8 @@ extension Components {
                         case help = "help"
                         case meet_up = "meet_up"
                     }
+                    /// A promise's kind; none on a promise for just you
+                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.countsAsPayload?
                     /// A promise's friends, or a reminder's or note's one friend
@@ -694,7 +698,7 @@ extension Components {
                     ///   - day:
                     ///   - time:
                     ///   - happensOn:
-                    ///   - countsAs:
+                    ///   - countsAs: A promise's kind; none on a promise for just you
                     ///   - friendIds: A promise's friends, or a reminder's or note's one friend
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:
@@ -768,25 +772,33 @@ extension Components {
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayloadPayload.countsAsPayload
+                    /// The friends it's for: named in its words, or the one the message names; none for just you
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload/friendIds`.
+                    internal var friendIds: [Swift.String]?
                     /// Creates a new `ideasPayloadPayload`.
                     ///
                     /// - Parameters:
                     ///   - text:
                     ///   - details:
                     ///   - countsAs:
+                    ///   - friendIds: The friends it's for: named in its words, or the one the message names; none for just you
                     internal init(
                         text: Swift.String,
                         details: Swift.String,
-                        countsAs: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayloadPayload.countsAsPayload
+                        countsAs: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayloadPayload.countsAsPayload,
+                        friendIds: [Swift.String]? = nil
                     ) {
                         self.text = text
                         self.details = details
                         self.countsAs = countsAs
+                        self.friendIds = friendIds
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case text
                         case details
                         case countsAs
+                        case friendIds
                     }
                 }
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideas`.
@@ -1477,6 +1489,8 @@ extension Components {
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/happensOn`.
                     internal var happensOn: Swift.String?
+                    /// A promise's kind; none on a promise for just you
+                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
                     internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case text = "text"
@@ -1487,6 +1501,8 @@ extension Components {
                         case help = "help"
                         case meet_up = "meet_up"
                     }
+                    /// A promise's kind; none on a promise for just you
+                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.countsAsPayload?
                     /// A promise's friends, or a reminder's or note's one friend
@@ -1537,7 +1553,7 @@ extension Components {
                     ///   - day:
                     ///   - time:
                     ///   - happensOn:
-                    ///   - countsAs:
+                    ///   - countsAs: A promise's kind; none on a promise for just you
                     ///   - friendIds: A promise's friends, or a reminder's or note's one friend
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:
@@ -1611,25 +1627,33 @@ extension Components {
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswer.answerPayload.ideasPayloadPayload.countsAsPayload
+                    /// The friends it's for: named in its words, or the one the message names; none for just you
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload/friendIds`.
+                    internal var friendIds: [Swift.String]?
                     /// Creates a new `ideasPayloadPayload`.
                     ///
                     /// - Parameters:
                     ///   - text:
                     ///   - details:
                     ///   - countsAs:
+                    ///   - friendIds: The friends it's for: named in its words, or the one the message names; none for just you
                     internal init(
                         text: Swift.String,
                         details: Swift.String,
-                        countsAs: Components.Schemas.AgentAnswer.answerPayload.ideasPayloadPayload.countsAsPayload
+                        countsAs: Components.Schemas.AgentAnswer.answerPayload.ideasPayloadPayload.countsAsPayload,
+                        friendIds: [Swift.String]? = nil
                     ) {
                         self.text = text
                         self.details = details
                         self.countsAs = countsAs
+                        self.friendIds = friendIds
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case text
                         case details
                         case countsAs
+                        case friendIds
                     }
                 }
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideas`.
