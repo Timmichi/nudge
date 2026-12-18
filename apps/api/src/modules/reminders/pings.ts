@@ -75,12 +75,13 @@ async function dueOf(pool: pg.Pool, ids: string[]): Promise<Due[]> {
             b.day::text as "promiseDay", to_char(b.time, 'HH24:MI') as "promiseTime"
      from reminder_pings p join reminders r on r.id = p.reminder_id
      left join bubbles b on b.id = r.promise_id
-     -- A promise's friends: the first one added, and how many.
+     -- A promise's friends: the first one added, and how many. Not those in Recently deleted, hidden everywhere.
      left join lateral (
        select (array_agg(m.friend_id order by m.created_at, m.friend_id))[1] as first_id, count(*) as count
-       from bubble_members m where m.bubble_id = b.id and m.user_id = r.user_id and m.friend_id is not null
+       from bubble_members m join friends mf on mf.id = m.friend_id and mf.deleted_at is null
+       where m.bubble_id = b.id and m.user_id = r.user_id
      ) m on true
-     left join friends f on f.user_id = r.user_id and f.id = coalesce(r.friend_id, m.first_id)
+     left join friends f on f.user_id = r.user_id and f.id = coalesce(r.friend_id, m.first_id) and f.deleted_at is null
      where p.id = any($1::uuid[])`,
     [ids],
   );
