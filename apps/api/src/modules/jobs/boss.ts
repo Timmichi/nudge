@@ -17,15 +17,20 @@ export const NUDGES_JOB = "make-nudges";
 // ends at 3 AM local, so it settles within the hour after, and a check-in closes within the hour after its 12 hours.
 export const SETTLE_JOB = "settle-days";
 
+// Reminders' pings (specs/012-reminders), every minute: each run sends the pings due, so one comes within a minute of
+// its time.
+export const PINGS_JOB = "send-pings";
+
 // pg-boss runs in the same Postgres as the app (spec section 5), keeping its tables in its own "pgboss" schema. Its
 // jobs are the hourly wipe (`wipe`), the nightly nudges (`makeNudges`) and settling (`settle`); a run that fails is
-// tried again by the next hour's. Reminders add theirs later.
+// tried again by the next hour's; and each minute the pings (`sendPings`), a failed run caught up by the next minute's.
 export async function startJobs(
   connectionString: string,
   onError: (error: Error) => void,
   wipe: () => Promise<unknown>,
   makeNudges: () => Promise<unknown>,
   settle: () => Promise<unknown>,
+  sendPings: () => Promise<unknown>,
 ): Promise<Jobs> {
   const boss = new PgBoss({ connectionString, application_name: "nudge-api-jobs", max: 2 });
   let running = false;
@@ -51,6 +56,13 @@ export async function startJobs(
     await boss.schedule(SETTLE_JOB, "15 * * * *");
     await boss.work(SETTLE_JOB, async () => {
       await settle();
+    });
+    // One run at a time and never retried by pg-boss: the next minute's run picks up what this one left. A run cut off
+    // after 5 minutes leaves its pings claimed, and they're sent again after 5 (reminders/pings.ts).
+    await boss.createQueue(PINGS_JOB, { policy: "singleton", retryLimit: 0, expireInSeconds: 5 * 60 });
+    await boss.schedule(PINGS_JOB, "* * * * *");
+    await boss.work(PINGS_JOB, async () => {
+      await sendPings();
     });
   } catch (error) {
     // A queue that half started isn't left polling the database; if stopping fails too, that's reported and the
