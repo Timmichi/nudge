@@ -20,15 +20,24 @@ public struct FieldRow: View {
     let label: String?
     let value: String
     let trailing: Trailing
+    let oneLine: Bool
+    let empty: Bool
 
     /// - Parameters:
     ///   - label: a quiet word before the value ("Counts as"); nil for none.
     ///   - value: what's set, in strong ink ("Tue, Dec 8", "Meet up").
-    public init(systemImage: String, label: String? = nil, value: String, trailing: Trailing = .link("Change")) {
+    ///   - oneLine: a long value ends in "…" instead of wrapping, so the row keeps one height (a chat card's rows).
+    ///   - empty: nothing is set and `value` says what to add ("Add a time"): quiet ink, not strong.
+    public init(
+        systemImage: String, label: String? = nil, value: String, trailing: Trailing = .link("Change"),
+        oneLine: Bool = false, empty: Bool = false
+    ) {
         self.systemImage = systemImage
         self.label = label
         self.value = value
         self.trailing = trailing
+        self.oneLine = oneLine
+        self.empty = empty
     }
 
     /// What the right side says, for VoiceOver too.
@@ -56,8 +65,9 @@ public struct FieldRow: View {
             if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).lineLimit(1) }
             // The link on the right is never cut short ("Fixe…", Tim 2026-12-14): it keeps its own width, and a long
             // value wraps onto a second line instead. The quiet label before the value gives way first.
-            Text(value).font(NudgeFont.textStrong).foregroundStyle(valueInk)
-                .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+            Text(value).font(empty ? NudgeFont.text : NudgeFont.textStrong).foregroundStyle(valueInk)
+                .lineLimit(oneLine ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: !oneLine).layoutPriority(1)
             Spacer(minLength: 0)
             if let trailingWords {
                 Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).fixedSize()
@@ -81,7 +91,7 @@ public struct FieldRow: View {
         .accessibilityHint(trailing == .locked ? "" : trailingWords ?? "")
     }
 
-    private var valueInk: Color { trailing == .locked ? NudgeColor.inkSoft : NudgeColor.ink }
+    private var valueInk: Color { trailing == .locked || empty ? NudgeColor.inkSoft : NudgeColor.ink }
 }
 
 extension View {

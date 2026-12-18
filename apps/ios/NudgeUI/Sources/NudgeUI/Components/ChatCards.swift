@@ -46,10 +46,14 @@ public enum ChatPromisePart: Hashable, Sendable {
     case what, details, friends, day, time, countsAs, reminder
 }
 
-/// A promise card's fields in the chat: What, then who, the day, the time, Counts as and the reminder in one group,
-/// then the details when there are any. Each is the value Nudge filled in, already worded ("Fri, Dec 18", "7:00 PM");
-/// a part Nudge couldn't tell shows its question with "Needed", and the screen keeps Promise it off until it's said or
-/// picked (spec 010, item 6). A part a message just changed glows for a moment (item 5).
+/// A promise card's fields in the chat: What, then who, the day, the time, Counts as, the reminder and Details in one
+/// group. Each is the value Nudge filled in, already worded ("Fri, Dec 18", "7:00 PM"); a part Nudge couldn't tell shows
+/// its question with "Needed", and the screen keeps Promise it off until it's said or picked (spec 010, item 6). A part a
+/// message just changed glows for a moment (item 5).
+///
+/// Every row is always there at one height, filled or empty, and long words end in "…", so the card never changes size
+/// while you change it (spec 010, "Changing a card by hand"): an empty time reads "Add a time" and empty details "Add
+/// details", quiet, with "Optional". The part being changed at the bottom of the chat is pink until it's kept or put back.
 public struct ChatPromiseFields: View {
     let what: String?
     let details: String
@@ -60,22 +64,29 @@ public struct ChatPromiseFields: View {
     let countsAs: CountsAs
     let reminder: String?
     let changed: Set<ChatPromisePart>
+    let editing: ChatPromisePart?
+    let pickCountsAs: ((CountsAs) -> Void)?
     let tap: (ChatPromisePart) -> Void
 
     /// - Parameters:
     ///   - what: the promise's words; nil when Nudge needs them.
-    ///   - who: the friends on it ("Noah", "Noah and Sam"), "Just you", or the question for a name that isn't one of
-    ///     your friends ("Who is Lily?").
-    ///   - whoNeeded: `who` is that question: it shows as needed.
+    ///   - details: the details; empty for none ("Add details").
+    ///   - who: the friends on it ("Noah", "Noah & Sam"), "Just you", or the question for a name that isn't one of
+    ///     your friends ("Who is Lily?") or for nobody picked ("Who's it for?").
+    ///   - whoNeeded: `who` is a question: it shows as needed.
     ///   - day: the day, worded; nil when Nudge needs it.
-    ///   - time: the time, worded; nil for none.
-    ///   - reminder: when the reminder pings ("6:00 PM"); nil for none, and the row doesn't show.
-    ///   - changed: the parts the last message changed, lit.
+    ///   - time: the time, worded; nil for none ("Add a time").
+    ///   - reminder: when the reminder pings ("Fri 6:00 PM"); nil until promises have reminders (spec 012, I6), and then
+    ///     the row isn't drawn on any card, so no card changes size.
+    ///   - changed: the parts the last change touched, lit for a moment.
+    ///   - editing: the part being changed at the bottom of the chat, pink until kept or put back.
+    ///   - pickCountsAs: Counts as opens iOS's menu, as on the New promise sheet; picking is the change. Nil: its row
+    ///     is tapped like the others.
     ///   - tap: a row was tapped, to change it by hand.
     public init(
         what: String?, details: String, who: String, whoNeeded: Bool = false, day: String?, time: String?,
-        countsAs: CountsAs,
-        reminder: String?, changed: Set<ChatPromisePart> = [], tap: @escaping (ChatPromisePart) -> Void
+        countsAs: CountsAs, reminder: String?, changed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil,
+        pickCountsAs: ((CountsAs) -> Void)? = nil, tap: @escaping (ChatPromisePart) -> Void
     ) {
         self.what = what
         self.details = details
@@ -86,6 +97,8 @@ public struct ChatPromiseFields: View {
         self.countsAs = countsAs
         self.reminder = reminder
         self.changed = changed
+        self.editing = editing
+        self.pickCountsAs = pickCountsAs
         self.tap = tap
     }
 
@@ -94,6 +107,7 @@ public struct ChatPromiseFields: View {
             row(.what) {
                 NudgeField("What") {
                     Text(what ?? "What will you do?").foregroundStyle(what == nil ? NudgeColor.quiet : NudgeColor.ink)
+                        .lineLimit(1)
                 }
                 .overlay(alignment: .topTrailing) {
                     if what == nil { neededWord.padding(NudgeSheetSpace.insideField) }
@@ -101,28 +115,69 @@ public struct ChatPromiseFields: View {
             }
             FieldGroup {
                 row(.friends) {
-                    FieldRow(systemImage: "person", value: who, trailing: .link(whoNeeded ? "Needed" : "Change"))
+                    FieldRow(
+                        systemImage: "person", value: who, trailing: .link(whoNeeded ? "Needed" : "Change"),
+                        oneLine: true)
                 }
                 row(.day) {
                     FieldRow(
                         systemImage: "calendar", value: day ?? "Which day?",
-                        trailing: .link(day == nil ? "Needed" : "Change"))
+                        trailing: .link(day == nil ? "Needed" : "Change"), oneLine: true)
                 }
                 row(.time) {
                     FieldRow(
                         systemImage: "clock", value: time ?? "Add a time",
-                        trailing: .link(time == nil ? "Optional" : "Change"))
+                        trailing: .link(time == nil ? "Optional" : "Change"),
+                        oneLine: true, empty: time == nil)
                 }
-                row(.countsAs) {
-                    FieldRow(systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title)
-                }
+                countsAsRow
                 if let reminder {
-                    row(.reminder) { FieldRow(systemImage: "bell", label: "Remind me", value: reminder) }
+                    row(.reminder) {
+                        FieldRow(
+                            systemImage: "bell", label: "Remind me", value: reminder, trailing: .link("Change"),
+                            oneLine: true)
+                    }
+                }
+                row(.details) {
+                    FieldRow(
+                        systemImage: "text.alignleft", value: noDetails ? "Add details" : Self.oneLine(details),
+                        trailing: .link(noDetails ? "Optional" : "Change"), oneLine: true, empty: noDetails)
                 }
             }
-            if !details.isEmpty {
-                row(.details) { NudgeField("Details") { Text(details) } }
+        }
+    }
+
+    private var noDetails: Bool { !Self.hasDetails(details) }
+
+    /// Details that are only spaces or line breaks count as none (from /code-review).
+    public static func hasDetails(_ details: String) -> Bool {
+        !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Details as their row shows them: on one line, so the row ends in "…" when there's more.
+    static func oneLine(_ details: String) -> String {
+        details.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+
+    @ViewBuilder private var countsAsRow: some View {
+        let field = FieldRow(
+            systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title, trailing: .link("Change"),
+            oneLine: true)
+        if let pickCountsAs {
+            Menu {
+                ForEach(CountsAs.allCases, id: \.self) { kind in
+                    Button {
+                        pickCountsAs(kind)
+                    } label: {
+                        Label(kind.title, systemImage: kind == countsAs ? "checkmark" : kind.systemImage)
+                    }
+                }
+            } label: {
+                field.chatChanged(lit(.countsAs))
             }
+            .buttonStyle(.plain)
+        } else {
+            row(.countsAs) { field }
         }
     }
 
@@ -130,16 +185,19 @@ public struct ChatPromiseFields: View {
         Text("Needed").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
     }
 
+    /// Pink while it's being changed, or for a moment after a change.
+    private func lit(_ part: ChatPromisePart) -> Bool { editing == part || changed.contains(part) }
+
     private func row(_ part: ChatPromisePart, @ViewBuilder _ content: () -> some View) -> some View {
         Button {
             tap(part)
         } label: {
-            // What and Details are boxes of their own, so the wash keeps to their rounded corners; the group's rows
-            // are clipped by the group.
-            content().chatChanged(
-                changed.contains(part), corner: [.what, .details].contains(part) ? NudgeRadius.field : 0)
+            // What is a box of its own, so the wash keeps to its rounded corners; the group's rows are clipped by the
+            // group.
+            content().chatChanged(lit(part), corner: part == .what ? NudgeRadius.field : 0)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(editing == part ? .isSelected : [])
     }
 }
 
@@ -210,8 +268,8 @@ private struct ChatChanged: ViewModifier {
 
 /// Every state of the chat's cards, for previews, the gallery and the snapshot tests.
 public struct ChatCardsStates: View {
-    /// The promise cards, or the note card and the saved lines: the snapshot takes them apart to keep each picture
-    /// under the repo's 200 KB.
+    /// The promise cards, or the waiting card, the note card and the saved lines: the snapshot takes them apart to keep
+    /// each picture under the repo's 200 KB.
     public enum Part: Sendable { case promises, notes }
     let parts: Set<Part>
 
@@ -220,24 +278,36 @@ public struct ChatCardsStates: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
             if parts.contains(.promises) {
+                // Everything said; the day just picked by hand glows.
                 ChatCard(eyebrow: "New promise · Noah") {
                     ChatPromiseFields(
-                        what: "Dinner with Noah", details: "", who: "Noah", day: "Fri, Dec 18", time: "7:00 PM",
-                        countsAs: .meetUp, reminder: "Fri 6:00 PM", changed: [.what, .day]
+                        what: "Dinner with Noah", details: "Ask about his new job.\nBring the Lisbon photos",
+                        who: "Noah", day: "Fri, Dec 18", time: "7:00 PM", countsAs: .meetUp, reminder: "Fri 6:00 PM",
+                        changed: [.day]
                     ) { _ in }
                 } footer: {
                     NudgeButton("Promise it", systemImage: "checkmark") {}
                 }
+                // No time and no details: both rows say so, quietly, at the same height. The words are being changed.
                 ChatCard(eyebrow: "New promise · Noah") {
                     ChatPromiseFields(
-                        what: "Call Noah", details: "Ask about the new job.", who: "Noah", day: nil, time: nil,
-                        countsAs: .call, reminder: nil
+                        what: "Dinner with Noah at Lucia's on the corner of 5th", details: "", who: "Noah",
+                        day: "Fri, Dec 18", time: nil, countsAs: .meetUp, reminder: "Fri 9:00 AM", editing: .what
+                    ) { _ in }
+                } footer: {
+                    NudgeButton("Promise it", systemImage: "checkmark") {}
+                }
+            }
+            if parts.contains(.notes) {
+                // Nudge needs the day; the day is being picked.
+                ChatCard(eyebrow: "New promise · Noah") {
+                    ChatPromiseFields(
+                        what: "Call Noah", details: "", who: "Noah", day: nil, time: nil, countsAs: .call,
+                        reminder: nil, editing: .day
                     ) { _ in }
                 } footer: {
                     NudgeButton("Promise it", systemImage: "checkmark") {}.disabled(true)
                 }
-            }
-            if parts.contains(.notes) {
                 ChatCard(eyebrow: "New note line · Sam") {
                     ChatNoteFields(line: "His 10K is on Dec 6", friend: "Sam")
                 } footer: {
