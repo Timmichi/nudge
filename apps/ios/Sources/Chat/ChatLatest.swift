@@ -18,8 +18,16 @@ struct LatestRule: Equatable {
         }
     }
 
-    /// Nudge's lines that came in.
-    mutating func arrived(_ count: Int) { if shown { newCount += count } }
+    /// Lines that came in. Answers whether the chat follows them to the end: always after your own message (you just
+    /// sent it, so you're back at the newest), otherwise only while the pill isn't showing.
+    mutating func arrived(_ lines: some Collection<ChatItem>) -> Bool {
+        if lines.contains(where: \.isYourLine) {
+            reset()
+            return true
+        }
+        if shown { newCount += lines.filter(\.isNudgeLine).count }
+        return !shown
+    }
 
     /// Back at the newest.
     mutating func reset() {
@@ -31,4 +39,7 @@ struct LatestRule: Equatable {
 extension ChatItem {
     /// One of Nudge's lines: a message, for "2 new".
     var isNudgeLine: Bool { if case .nudge = body { true } else { false } }
+
+    /// A message you sent.
+    var isYourLine: Bool { if case .you = body { true } else { false } }
 }

@@ -67,11 +67,11 @@ struct ChatSheet: View {
                     latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
                 }
                 .onChange(of: store.items.count) { before, now in
-                    latest.arrived(store.items.suffix(max(0, now - before)).filter(\.isNudgeLine).count)
-                    if !latest.shown { scrollToEnd(scroll) }
+                    if latest.arrived(store.items.suffix(max(0, now - before))) { scrollToEnd(scroll) }
                     noteOffers()
                 }
-                .onChange(of: store.cooking) { if !latest.shown { scrollToEnd(scroll) } }
+                // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
+                .onChange(of: store.cooking) { if store.cooking || !latest.shown { scrollToEnd(scroll) } }
                 .onChange(of: store.waitingOnConsent == nil) { scrollToEnd(scroll) }
                 .onChange(of: bottomInset) {
                     guard let card = revealCard, bottomInset > Self.keyboardFloor else { return }

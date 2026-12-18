@@ -23,12 +23,24 @@ struct LatestRuleTests {
     /// counting lines that came while you were at the bottom, or "2 new" staying after you went down.
     @Test func countsNewLinesWhileUpThere() {
         var rule = LatestRule()
-        rule.arrived(1)
+        let atTheBottom = rule.arrived([Self.nudge])
         rule.scrolled(fromBottom: 900, screen: 600)
-        rule.arrived(1)
-        rule.arrived(1)
+        let first = rule.arrived([Self.nudge])
+        let second = rule.arrived([Self.nudge])
+        #expect(atTheBottom && !first && !second)
         #expect(rule.newCount == 2)
         rule.scrolled(fromBottom: 0, screen: 600)
         #expect(rule.newCount == 0)
     }
+
+    /// Your own message always takes the chat to the newest, even from far up. Break: sending while scrolled up and
+    /// your message, "cooking" and the answer all landing out of sight (from /code-review).
+    @Test func yourMessageTakesYouToTheNewest() {
+        var rule = LatestRule()
+        rule.scrolled(fromBottom: 900, screen: 600)
+        let follows = rule.arrived([ChatItem(body: .you(text: "make it Sunday", answered: false, change: nil))])
+        #expect(follows && !rule.shown)
+    }
+
+    private static let nudge = ChatItem(body: .nudge(line: "Done.", fromAI: false, turn: nil))
 }
