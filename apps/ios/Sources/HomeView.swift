@@ -251,6 +251,9 @@ struct HomeView: View {
                     chat.name = { [friends] id in friends.all.first { $0.id == id }?.firstName ?? "a friend" }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
                     chat.afterSave = { refresh += 1 }
+                    #if DEBUG
+                        if CommandLine.arguments.contains("-sample-chat") { chat.showSample() }
+                    #endif
                 }
                 .nudgeSheet(isPresented: $addFriendShown, height: .full) {
                     AddFriendSheet(
