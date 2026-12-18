@@ -1,6 +1,8 @@
 // A promise's own reminder (specs/012-reminders, "Every promise reminds you"; plan.md "Changed"): made with the promise,
-// in its transaction, by POST /v1/bubbles. It shows only as the bell and the Remind me row (decision 2),
-// so it has no friend of its own: the promise names who it's with.
+// in its transaction: by POST /v1/bubbles, promising a nudge, and Pick a new day's make-up. A make-up from the check-in
+// ("Did it another day") is kept the moment it's made, so it has nothing to remind; a regular promise's comes with F12
+// (spec, "Not in this spec"). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
+// own: the promise names who it's with.
 import { allToCome, defaultPromisePings, reminderDay, type Ping } from "../../rules/reminders.js";
 import { addPings, unique, type Db } from "./store.js";
 

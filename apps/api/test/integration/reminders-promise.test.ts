@@ -176,6 +176,12 @@ describe("PATCH /v1/reminders/:id switches a promise's Remind me row", () => {
     // passed at 10 AM. Break: on true accepted with no ping to come (the row shows on, no notification comes).
     const passed = (await make(a, { friendIds: [], day: "2026-12-14", time: "09:30" })).json<Bubble & { reminder: { id: string } }>();
     expect((await call(a, "PATCH", `/v1/reminders/${passed.reminder.id}`, { on: true })).json()).toEqual({ error: "no_ping" });
+    // From the Claude review on #584: every ping already sent (the job marks it), switched off then on. Break: only
+    // unsent pings in the past checked.
+    const sent = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00" })).json<Bubble & { reminder: { id: string } }>();
+    await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [sent.reminder.id]);
+    await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: false });
+    expect((await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: true })).json()).toEqual({ error: "no_ping" });
     const byHand = (await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Pick up Sam's jersey" })).json<{ id: string }>();
     const refused = await call(a, "PATCH", `/v1/reminders/${byHand.id}`, { on: false });
     expect(refused.statusCode).toBe(400);
