@@ -4,10 +4,9 @@ import { z } from "zod";
 import { defaultPromisePings, defaultReminderPings } from "../../rules/reminders.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
-import { Clock, NotFound } from "../promises/routes.js";
+import { NotFound } from "../promises/routes.js";
+import { Clock, Ping } from "./shape.js";
 
-// A ping: a calendar date and a clock time in your time zone.
-export const Ping = z.object({ day: z.iso.date(), time: Clock });
 const Asked = z
   .object({
     // Which card asks: a promise's Remind me row, or the reminder card.

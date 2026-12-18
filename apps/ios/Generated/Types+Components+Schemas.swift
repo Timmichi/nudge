@@ -163,6 +163,108 @@ extension Components {
                 case nextRhythm
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ReminderInput`.
+        internal struct ReminderInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/friendId`.
+            internal var friendId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/what`.
+            internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/happensOn`.
+            internal var happensOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/day`.
+            internal var day: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload`.
+            internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload/day`.
+                internal var day: Swift.String
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload/time`.
+                internal var time: Swift.String
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload/sent`.
+                internal var sent: Swift.Bool
+                /// Creates a new `pingsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - day:
+                ///   - time:
+                ///   - sent:
+                internal init(
+                    day: Swift.String,
+                    time: Swift.String,
+                    sent: Swift.Bool
+                ) {
+                    self.day = day
+                    self.time = time
+                    self.sent = sent
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case day
+                    case time
+                    case sent
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/pings`.
+            internal typealias pingsPayload = [Components.Schemas.ReminderInput.pingsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/pings`.
+            internal var pings: Components.Schemas.ReminderInput.pingsPayload
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/promiseId`.
+            internal var promiseId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/on`.
+            internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/done`.
+            internal var done: Swift.Bool
+            /// Creates a new `ReminderInput`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - friendId:
+            ///   - what:
+            ///   - details:
+            ///   - happensOn:
+            ///   - day:
+            ///   - pings:
+            ///   - promiseId:
+            ///   - on:
+            ///   - done:
+            internal init(
+                id: Swift.String,
+                friendId: Swift.String? = nil,
+                what: Swift.String,
+                details: Swift.String,
+                happensOn: Swift.String? = nil,
+                day: Swift.String? = nil,
+                pings: Components.Schemas.ReminderInput.pingsPayload,
+                promiseId: Swift.String? = nil,
+                on: Swift.Bool,
+                done: Swift.Bool
+            ) {
+                self.id = id
+                self.friendId = friendId
+                self.what = what
+                self.details = details
+                self.happensOn = happensOn
+                self.day = day
+                self.pings = pings
+                self.promiseId = promiseId
+                self.on = on
+                self.done = done
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case friendId
+                case what
+                case details
+                case happensOn
+                case day
+                case pings
+                case promiseId
+                case on
+                case done
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/BubbleInput`.
         internal struct BubbleInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/BubbleInput/id`.
@@ -286,6 +388,26 @@ extension Components {
             internal typealias friendsPayload = [Components.Schemas.BubbleInput.friendsPayloadPayload]
             /// - Remark: Generated from `#/components/schemas/BubbleInput/friends`.
             internal var friends: Components.Schemas.BubbleInput.friendsPayload
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/reminder`.
+            internal struct reminderPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/reminder/value1`.
+                internal var value1: Components.Schemas.ReminderInput
+                /// Creates a new `reminderPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.ReminderInput) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/reminder`.
+            internal var reminder: Components.Schemas.BubbleInput.reminderPayload?
             /// Creates a new `BubbleInput`.
             ///
             /// - Parameters:
@@ -307,6 +429,7 @@ extension Components {
             ///   - bonusStars:
             ///   - makesUpForBubbleId:
             ///   - friends:
+            ///   - reminder:
             internal init(
                 id: Swift.String,
                 kind: Components.Schemas.BubbleInput.kindPayload,
@@ -325,7 +448,8 @@ extension Components {
                 keptYourWord: Swift.Bool,
                 bonusStars: Swift.Int,
                 makesUpForBubbleId: Swift.String? = nil,
-                friends: Components.Schemas.BubbleInput.friendsPayload
+                friends: Components.Schemas.BubbleInput.friendsPayload,
+                reminder: Components.Schemas.BubbleInput.reminderPayload? = nil
             ) {
                 self.id = id
                 self.kind = kind
@@ -345,6 +469,7 @@ extension Components {
                 self.bonusStars = bonusStars
                 self.makesUpForBubbleId = makesUpForBubbleId
                 self.friends = friends
+                self.reminder = reminder
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -365,108 +490,7 @@ extension Components {
                 case bonusStars
                 case makesUpForBubbleId
                 case friends
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/ReminderInput`.
-        internal struct ReminderInput: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/id`.
-            internal var id: Swift.String
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/friendId`.
-            internal var friendId: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/what`.
-            internal var what: Swift.String
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/details`.
-            internal var details: Swift.String
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/happensOn`.
-            internal var happensOn: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/day`.
-            internal var day: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload`.
-            internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload/day`.
-                internal var day: Swift.String
-                /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload/time`.
-                internal var time: Swift.String
-                /// - Remark: Generated from `#/components/schemas/ReminderInput/pingsPayload/sent`.
-                internal var sent: Swift.Bool
-                /// Creates a new `pingsPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - day:
-                ///   - time:
-                ///   - sent:
-                internal init(
-                    day: Swift.String,
-                    time: Swift.String,
-                    sent: Swift.Bool
-                ) {
-                    self.day = day
-                    self.time = time
-                    self.sent = sent
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case day
-                    case time
-                    case sent
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/pings`.
-            internal typealias pingsPayload = [Components.Schemas.ReminderInput.pingsPayloadPayload]
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/pings`.
-            internal var pings: Components.Schemas.ReminderInput.pingsPayload
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/promiseId`.
-            internal var promiseId: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/on`.
-            internal var on: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/ReminderInput/done`.
-            internal var done: Swift.Bool
-            /// Creates a new `ReminderInput`.
-            ///
-            /// - Parameters:
-            ///   - id:
-            ///   - friendId:
-            ///   - what:
-            ///   - details:
-            ///   - happensOn:
-            ///   - day:
-            ///   - pings:
-            ///   - promiseId:
-            ///   - on:
-            ///   - done:
-            internal init(
-                id: Swift.String,
-                friendId: Swift.String? = nil,
-                what: Swift.String,
-                details: Swift.String,
-                happensOn: Swift.String? = nil,
-                day: Swift.String? = nil,
-                pings: Components.Schemas.ReminderInput.pingsPayload,
-                promiseId: Swift.String? = nil,
-                on: Swift.Bool,
-                done: Swift.Bool
-            ) {
-                self.id = id
-                self.friendId = friendId
-                self.what = what
-                self.details = details
-                self.happensOn = happensOn
-                self.day = day
-                self.pings = pings
-                self.promiseId = promiseId
-                self.on = on
-                self.done = done
-            }
-            internal enum CodingKeys: String, CodingKey {
-                case id
-                case friendId
-                case what
-                case details
-                case happensOn
-                case day
-                case pings
-                case promiseId
-                case on
-                case done
+                case reminder
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrayReminderInput`.
@@ -1014,6 +1038,108 @@ extension Components {
                 case nextRhythm
             }
         }
+        /// - Remark: Generated from `#/components/schemas/Reminder`.
+        internal struct Reminder: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Reminder/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Reminder/friendId`.
+            internal var friendId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Reminder/what`.
+            internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Reminder/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Reminder/happensOn`.
+            internal var happensOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Reminder/day`.
+            internal var day: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload`.
+            internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload/day`.
+                internal var day: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload/time`.
+                internal var time: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload/sent`.
+                internal var sent: Swift.Bool
+                /// Creates a new `pingsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - day:
+                ///   - time:
+                ///   - sent:
+                internal init(
+                    day: Swift.String,
+                    time: Swift.String,
+                    sent: Swift.Bool
+                ) {
+                    self.day = day
+                    self.time = time
+                    self.sent = sent
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case day
+                    case time
+                    case sent
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Reminder/pings`.
+            internal typealias pingsPayload = [Components.Schemas.Reminder.pingsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/Reminder/pings`.
+            internal var pings: Components.Schemas.Reminder.pingsPayload
+            /// - Remark: Generated from `#/components/schemas/Reminder/promiseId`.
+            internal var promiseId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Reminder/on`.
+            internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Reminder/done`.
+            internal var done: Swift.Bool
+            /// Creates a new `Reminder`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - friendId:
+            ///   - what:
+            ///   - details:
+            ///   - happensOn:
+            ///   - day:
+            ///   - pings:
+            ///   - promiseId:
+            ///   - on:
+            ///   - done:
+            internal init(
+                id: Swift.String,
+                friendId: Swift.String? = nil,
+                what: Swift.String,
+                details: Swift.String,
+                happensOn: Swift.String? = nil,
+                day: Swift.String? = nil,
+                pings: Components.Schemas.Reminder.pingsPayload,
+                promiseId: Swift.String? = nil,
+                on: Swift.Bool,
+                done: Swift.Bool
+            ) {
+                self.id = id
+                self.friendId = friendId
+                self.what = what
+                self.details = details
+                self.happensOn = happensOn
+                self.day = day
+                self.pings = pings
+                self.promiseId = promiseId
+                self.on = on
+                self.done = done
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case friendId
+                case what
+                case details
+                case happensOn
+                case day
+                case pings
+                case promiseId
+                case on
+                case done
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Bubble`.
         internal struct Bubble: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Bubble/id`.
@@ -1137,6 +1263,26 @@ extension Components {
             internal typealias friendsPayload = [Components.Schemas.Bubble.friendsPayloadPayload]
             /// - Remark: Generated from `#/components/schemas/Bubble/friends`.
             internal var friends: Components.Schemas.Bubble.friendsPayload
+            /// - Remark: Generated from `#/components/schemas/Bubble/reminder`.
+            internal struct reminderPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Bubble/reminder/value1`.
+                internal var value1: Components.Schemas.Reminder
+                /// Creates a new `reminderPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.Reminder) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/reminder`.
+            internal var reminder: Components.Schemas.Bubble.reminderPayload?
             /// Creates a new `Bubble`.
             ///
             /// - Parameters:
@@ -1158,6 +1304,7 @@ extension Components {
             ///   - bonusStars:
             ///   - makesUpForBubbleId:
             ///   - friends:
+            ///   - reminder:
             internal init(
                 id: Swift.String,
                 kind: Components.Schemas.Bubble.kindPayload,
@@ -1176,7 +1323,8 @@ extension Components {
                 keptYourWord: Swift.Bool,
                 bonusStars: Swift.Int,
                 makesUpForBubbleId: Swift.String? = nil,
-                friends: Components.Schemas.Bubble.friendsPayload
+                friends: Components.Schemas.Bubble.friendsPayload,
+                reminder: Components.Schemas.Bubble.reminderPayload? = nil
             ) {
                 self.id = id
                 self.kind = kind
@@ -1196,6 +1344,7 @@ extension Components {
                 self.bonusStars = bonusStars
                 self.makesUpForBubbleId = makesUpForBubbleId
                 self.friends = friends
+                self.reminder = reminder
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -1216,108 +1365,7 @@ extension Components {
                 case bonusStars
                 case makesUpForBubbleId
                 case friends
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/Reminder`.
-        internal struct Reminder: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/Reminder/id`.
-            internal var id: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Reminder/friendId`.
-            internal var friendId: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Reminder/what`.
-            internal var what: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Reminder/details`.
-            internal var details: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Reminder/happensOn`.
-            internal var happensOn: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Reminder/day`.
-            internal var day: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload`.
-            internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload/day`.
-                internal var day: Swift.String
-                /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload/time`.
-                internal var time: Swift.String
-                /// - Remark: Generated from `#/components/schemas/Reminder/pingsPayload/sent`.
-                internal var sent: Swift.Bool
-                /// Creates a new `pingsPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - day:
-                ///   - time:
-                ///   - sent:
-                internal init(
-                    day: Swift.String,
-                    time: Swift.String,
-                    sent: Swift.Bool
-                ) {
-                    self.day = day
-                    self.time = time
-                    self.sent = sent
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case day
-                    case time
-                    case sent
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/Reminder/pings`.
-            internal typealias pingsPayload = [Components.Schemas.Reminder.pingsPayloadPayload]
-            /// - Remark: Generated from `#/components/schemas/Reminder/pings`.
-            internal var pings: Components.Schemas.Reminder.pingsPayload
-            /// - Remark: Generated from `#/components/schemas/Reminder/promiseId`.
-            internal var promiseId: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Reminder/on`.
-            internal var on: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/Reminder/done`.
-            internal var done: Swift.Bool
-            /// Creates a new `Reminder`.
-            ///
-            /// - Parameters:
-            ///   - id:
-            ///   - friendId:
-            ///   - what:
-            ///   - details:
-            ///   - happensOn:
-            ///   - day:
-            ///   - pings:
-            ///   - promiseId:
-            ///   - on:
-            ///   - done:
-            internal init(
-                id: Swift.String,
-                friendId: Swift.String? = nil,
-                what: Swift.String,
-                details: Swift.String,
-                happensOn: Swift.String? = nil,
-                day: Swift.String? = nil,
-                pings: Components.Schemas.Reminder.pingsPayload,
-                promiseId: Swift.String? = nil,
-                on: Swift.Bool,
-                done: Swift.Bool
-            ) {
-                self.id = id
-                self.friendId = friendId
-                self.what = what
-                self.details = details
-                self.happensOn = happensOn
-                self.day = day
-                self.pings = pings
-                self.promiseId = promiseId
-                self.on = on
-                self.done = done
-            }
-            internal enum CodingKeys: String, CodingKey {
-                case id
-                case friendId
-                case what
-                case details
-                case happensOn
-                case day
-                case pings
-                case promiseId
-                case on
-                case done
+                case reminder
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrayReminder`.

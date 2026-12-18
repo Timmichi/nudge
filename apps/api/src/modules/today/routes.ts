@@ -13,7 +13,7 @@ import { BubbleShape, FriendOnShape, present } from "../promises/shape.js";
 import type { Stored } from "../promises/star-events.js";
 import type { CheckInStore } from "../checkin/store.js";
 import type { BubbleStore } from "./bubbles.js";
-import { ReminderShape } from "../reminders/routes.js";
+import { ReminderShape } from "../reminders/shape.js";
 import type { ReminderStore } from "../reminders/store.js";
 
 // Today and the next 6 days, the days of the strip (spec F3, Q24), all in one answer so swiping between them needs no

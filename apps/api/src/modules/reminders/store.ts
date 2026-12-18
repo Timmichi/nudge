@@ -7,6 +7,7 @@ import { wipedOn } from "../../rules/recently-deleted.js";
 import { allToCome, daysLate, defaultReminderPings, inTray, reminderDay, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
+import { reminderColumns } from "./shape.js";
 
 export type Db = Pick<pg.PoolClient, "query">;
 
@@ -86,17 +87,11 @@ export interface ReminderStore {
   recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedReminder[]>;
 }
 
-const columns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_on::text as "happensOn", r.day::text as day,
-  r.promise_id as "promiseId", r.switched_off_at is null as on, r.done_at is not null as done,
-  coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI'),
-                                              'sent', p.sent_at is not null) order by p.day, p.time)
-            from reminder_pings p where p.reminder_id = r.id), '[]') as pings`;
-
 // Your reminder with this id, deleted or not (`deleted` says which), locked for the change when `lock`.
 export async function read(db: Db, userId: string, id: string, lock = false): Promise<(Reminder & { deleted: boolean }) | null> {
   if (!isFriendId(id)) return null;
   const found = await db.query<Reminder & { deleted: boolean }>(
-    `select ${columns}, r.deleted_at is not null as deleted from reminders r where r.user_id = $1 and r.id = $2
+    `select ${reminderColumns}, r.deleted_at is not null as deleted from reminders r where r.user_id = $1 and r.id = $2
      ${lock ? "for update of r" : ""}`,
     [userId, id],
   );
@@ -134,7 +129,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
     async tray(userId, today) {
       const found = await pool.query<Reminder>(
-        `select ${columns} from reminders r left join friends f on f.id = r.friend_id
+        `select ${reminderColumns} from reminders r left join friends f on f.id = r.friend_id
          where r.user_id = $1 and r.done_at is null and r.deleted_at is null and r.day is not null
            and r.promise_id is null and (r.friend_id is null or f.deleted_at is null)`,
         [userId],
@@ -251,7 +246,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
 
     async recentlyDeleted(userId, timeZone, realToday) {
       const found = await pool.query<Reminder & { deleted: boolean; deletedAt: Date; deletedOn: string }>(
-        `select ${columns}, true as deleted, r.deleted_at as "deletedAt", ${daySql("r.deleted_at", "$2")}::text as "deletedOn"
+        `select ${reminderColumns}, true as deleted, r.deleted_at as "deletedAt", ${daySql("r.deleted_at", "$2")}::text as "deletedOn"
          from reminders r where r.user_id = $1 and r.deleted_at is not null order by r.deleted_at desc, r.id`,
         [userId, timeZone],
       );

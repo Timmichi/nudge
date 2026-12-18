@@ -5,7 +5,8 @@ import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import type { ReminderAnswers } from "./answers.js";
-import { present, ReminderShape } from "./routes.js";
+import { present } from "./routes.js";
+import { ReminderShape } from "./shape.js";
 
 const ReminderId = z.object({ id: z.string() });
 // The app's id for this answer: a resend answers it as it is, and Undo names it.
