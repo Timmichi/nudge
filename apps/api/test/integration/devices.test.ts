@@ -26,12 +26,12 @@ describe("POST /v1/devices", () => {
   it("saves the phone once, for whoever signed in last", async () => {
     const a = await signedUp("America/New_York");
     const b = await signedUp("Europe/Paris");
-    const token = "AB".repeat(32);
+    const token = "A1".repeat(32);
     const sent = await call(a, "POST", "/v1/devices", { token, environment: "sandbox" });
     await call(a, "POST", "/v1/devices", { token, environment: "sandbox" });
-    expect([sent.statusCode, await owners("ab".repeat(32))]).toEqual([204, [{ userId: a.id, environment: "sandbox" }]]);
+    expect([sent.statusCode, await owners("a1".repeat(32))]).toEqual([204, [{ userId: a.id, environment: "sandbox" }]]);
     await call(b, "POST", "/v1/devices", { token, environment: "production" });
-    expect(await owners("ab".repeat(32))).toEqual([{ userId: b.id, environment: "production" }]);
+    expect(await owners("a1".repeat(32))).toEqual([{ userId: b.id, environment: "production" }]);
   });
 
   // Break: anything taken as a token (the table's check answers 500) or an environment APNs doesn't have.
