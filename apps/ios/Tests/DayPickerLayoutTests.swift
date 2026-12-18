@@ -16,11 +16,11 @@ import UIKit
     private func trayHeight(onWeek: Bool, in height: CGFloat) -> CGFloat {
         let tray = PickerTray(
             title: "Changing the day", detail: "Was Sun, Dec 20", height: PickerTray<EmptyView>.keyboardHeight,
-            cancel: {}, keep: {}
-        ) {
-            DayPicker(
-                selection: .constant("2026-12-20"), today: Self.today, plans: Self.plans, startsOnWeek: onWeek)
-        }
+            cancel: {}, keep: {},
+            picker: {
+                DayPicker(
+                    selection: .constant("2026-12-20"), today: Self.today, plans: Self.plans, startsOnWeek: onWeek)
+            })
         return UIHostingController(rootView: tray).sizeThatFits(in: CGSize(width: 402, height: height)).height
     }
 
