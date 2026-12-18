@@ -139,7 +139,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
          where r.user_id = $1 and r.done_at is null and r.deleted_at is null and r.day is not null
            and (r.friend_id is null or f.deleted_at is null)
            and (r.promise_id is null or (
-             exists (select 1 from bubbles b where b.id = r.promise_id and b.deleted_at is null)
+             r.switched_off_at is null
+             and exists (select 1 from bubbles b where b.id = r.promise_id and b.deleted_at is null)
              and exists (select 1 from bubble_members m where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'done')
              and not exists (select 1 from bubble_members m
                              where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'open')))`,

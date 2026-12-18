@@ -153,7 +153,8 @@ export async function doneWithPromise(db: Db, userId: string, now: Date, promise
   const reminder = await toPing(db, userId, promiseId);
   if (reminder === null || !(await settled(db, userId, promiseId))) return false;
   const timeZone = await timeZoneOf(db, userId);
-  if (notSent(reminder.pings).some((ping) => allToCome(timeZone, [ping], now))) return false;
+  // Switched off, nothing of it will ping, so it's done too (from the Claude review on #591).
+  if (reminder.on && notSent(reminder.pings).some((ping) => allToCome(timeZone, [ping], now))) return false;
   // It ends the reminder's own Undo, which would un-tick it.
   await db.query(`update reminders set done_at = $2, undo = undo || '{"ended": true}' where id = $1`, [reminder.id, now]);
   return true;

@@ -256,5 +256,23 @@ describe("the tray and a promise's reminder", () => {
     expect(await tray()).toEqual([]);
     await call(a, "POST", `/v1/bubbles/${p.id}/done`, { actionId: randomUUID() });
     expect((await tray()).map((r) => r.what)).toEqual(["Dinner with Noah"]);
+    // Switched off from its card after Keep it, it leaves the tray (from the Claude review on #591).
+    await call(a, "PATCH", `/v1/reminders/${(p as Bubble & { reminder: { id: string } }).reminder.id}`, { on: false });
+    expect(await tray()).toEqual([]);
+  });
+
+  // From the Claude review on #591: a reminder switched off never pings, so keeping its promise early marks it done,
+  // with no "Keep your reminder?" and no tray row. Break: on ignored (a ping still to come keeps it open, and it shows
+  // in the tray though it was turned off).
+  it("doesn't have one switched off", async () => {
+    const a = await signedUp("America/New_York");
+    const p = (await make(a, { text: "Lunch with Ava", friendIds: [], day: "2026-12-14", time: "19:00" })).json<
+      Bubble & { reminder: { id: string } }
+    >();
+    await call(a, "PATCH", `/v1/reminders/${p.reminder.id}`, { on: false });
+    await call(a, "POST", `/v1/bubbles/${p.id}/done`, { actionId: randomUUID() });
+    const done = await pool.query("select done_at is not null as done from reminders where id = $1", [p.reminder.id]);
+    const tray = (await call(a, "GET", "/v1/today")).json<{ reminders: { what: string }[] }>().reminders;
+    expect([done.rows, tray]).toEqual([[{ done: true }], []]);
   });
 });
