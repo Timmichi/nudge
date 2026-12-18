@@ -1,0 +1,127 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// Today's reminders tray in GET /v1/today (specs/012-reminders, spec 4 and 5; plan.md "Changed"), on the real
+// database. Expected answers from the spec, on Mon Dec 14 2026 at 10 AM in New York.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let accounts: TestAccounts;
+const { call, signedUp, friend } = promiseHelpers(() => accounts);
+const MON_10AM = new Date("2026-12-14T15:00:00Z");
+const day = (n: number) => new Date(MON_10AM.getTime() + n * 86_400_000);
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+beforeEach(() => {
+  accounts.clock.now = MON_10AM;
+});
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+interface Row {
+  id: string;
+  what: string;
+  friendId: string | null;
+  daysLate: number | null;
+}
+interface Today {
+  days: { bubbles: unknown[]; total: number }[];
+  reminders: Row[];
+}
+
+const remind = async (who: Signed, body: Record<string, unknown>): Promise<string> => {
+  const made = await call(who, "POST", "/v1/reminders", { actionId: randomUUID(), ...body });
+  expect(made.statusCode).toBe(201);
+  return made.json<{ id: string }>().id;
+};
+const today = async (who: Signed): Promise<Today> => {
+  const read = await call(who, "GET", "/v1/today");
+  expect(read.statusCode).toBe(200);
+  return read.json<Today>();
+};
+const whats = (t: Today) => t.reminders.map((r) => r.what);
+
+describe("the tray", () => {
+  // Spec 4: in the tray from its first ping's day, soonest first, never on the board or in Today's count; a reminder
+  // whose first ping is later, or with No day yet, isn't there. Break: the tray listing every reminder, or by day of
+  // making, or the board counting them.
+  it("lists today's reminders soonest first, apart from the board", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    // Its day is Sunday (WHEN IT HAPPENS), its first ping today: in the tray from today, marked "Sun".
+    await remind(a, {
+      friendId: sam,
+      what: "Send Sam the photos",
+      happensOn: "2026-12-20",
+      pings: [{ day: "2026-12-14", time: "18:00" }, { day: "2026-12-18", time: "09:00" }],
+    });
+    await remind(a, { what: "Call the dentist", pings: [{ day: "2026-12-14", time: "16:00" }] });
+    // 1 AM Tuesday by the clock is still Monday's Nudge day (the day ends at 3 AM).
+    await remind(a, { what: "Take the bins out", pings: [{ day: "2026-12-15", time: "01:00" }] });
+    await remind(a, { friendId: sam, what: "Pick up Sam's jersey", pings: [{ day: "2026-12-17", time: "09:00" }] });
+    await remind(a, { what: "Find a new dentist", pings: [] });
+
+    const monday = await today(a);
+    expect(whats(monday)).toEqual(["Call the dentist", "Take the bins out", "Send Sam the photos"]);
+    expect(monday.reminders.find((r) => r.what === "Send Sam the photos")).toMatchObject({ friendId: sam, daysLate: null });
+    expect(monday.days[0]).toMatchObject({ bubbles: [], total: 0 });
+
+    accounts.clock.now = day(3);
+    expect(whats(await today(a))).toContain("Pick up Sam's jersey");
+    expect(whats(await today(a))).not.toContain("Find a new dentist");
+  });
+
+  // Spec 4 and 11: ticked or deleted, it leaves the tray; Undo of the tick or a restore brings it back. Break: the
+  // tray reading done_at or deleted_at wrong.
+  it("leaves out a ticked or deleted reminder, and has it back after Undo or a restore", async () => {
+    const a = await signedUp("America/New_York");
+    const gym = await remind(a, { what: "Gym", pings: [{ day: "2026-12-14", time: "19:00" }] });
+    const card = await remind(a, { what: "Buy a card for Mom", pings: [{ day: "2026-12-14", time: "17:00" }] });
+    const actionId = randomUUID();
+    expect((await call(a, "POST", `/v1/reminders/${gym}/done`, { actionId })).statusCode).toBe(200);
+    expect((await call(a, "DELETE", `/v1/reminders/${card}`)).statusCode).toBe(204);
+    expect(whats(await today(a))).toEqual([]);
+
+    await call(a, "POST", `/v1/reminders/${gym}/undo`, { actionId });
+    await call(a, "POST", `/v1/reminders/${card}/restore`);
+    expect(whats(await today(a))).toEqual(["Buy a card for Mom", "Gym"]);
+  });
+
+  // Spec 5: "Still need it?" on the 3rd day after its day, not before, with how late it is. Break: daysLate from the
+  // first ping, or from day 1.
+  it("says how late from the 3rd day after its day", async () => {
+    const a = await signedUp("America/New_York");
+    await remind(a, { what: "Water Mom's plants", pings: [{ day: "2026-12-14", time: "18:00" }] });
+    accounts.clock.now = day(2);
+    expect((await today(a)).reminders).toMatchObject([{ what: "Water Mom's plants", daysLate: null }]);
+    accounts.clock.now = day(3);
+    expect((await today(a)).reminders).toMatchObject([{ what: "Water Mom's plants", daysLate: 3 }]);
+    accounts.clock.now = day(5);
+    expect((await today(a)).reminders).toMatchObject([{ what: "Water Mom's plants", daysLate: 5 }]);
+  });
+
+  // Smaller rules: deleting a friend takes their reminders with them. One brought back alone while the friend is still
+  // deleted has nobody to show, so it stays out of the tray. Break: the tray not checking the friend.
+  it("leaves out a reminder whose friend is deleted", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    const jersey = await remind(a, { friendId: sam, what: "Pick up Sam's jersey", pings: [{ day: "2026-12-14", time: "18:00" }] });
+    expect((await call(a, "DELETE", `/v1/friends/${sam}`)).statusCode).toBe(204);
+    await call(a, "POST", `/v1/reminders/${jersey}/restore`);
+    expect((await today(a)).reminders).toEqual([]);
+  });
+
+  // Acceptance: B can't read A's reminders. Break: the tray query missing its user_id.
+  it("shows only your own reminders", async () => {
+    const a = await signedUp("America/New_York");
+    const b = await signedUp("America/New_York");
+    await remind(a, { what: "Gym", pings: [{ day: "2026-12-14", time: "19:00" }] });
+    expect(whats(await today(a))).toEqual(["Gym"]);
+    expect((await today(b)).reminders).toEqual([]);
+  });
+});

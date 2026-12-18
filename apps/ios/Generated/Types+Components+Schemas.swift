@@ -469,6 +469,114 @@ extension Components {
                 case done
             }
         }
+        /// - Remark: Generated from `#/components/schemas/TrayReminderInput`.
+        internal struct TrayReminderInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/friendId`.
+            internal var friendId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/what`.
+            internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/happensOn`.
+            internal var happensOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/day`.
+            internal var day: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/pingsPayload`.
+            internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/pingsPayload/day`.
+                internal var day: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/pingsPayload/time`.
+                internal var time: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/pingsPayload/sent`.
+                internal var sent: Swift.Bool
+                /// Creates a new `pingsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - day:
+                ///   - time:
+                ///   - sent:
+                internal init(
+                    day: Swift.String,
+                    time: Swift.String,
+                    sent: Swift.Bool
+                ) {
+                    self.day = day
+                    self.time = time
+                    self.sent = sent
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case day
+                    case time
+                    case sent
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/pings`.
+            internal typealias pingsPayload = [Components.Schemas.TrayReminderInput.pingsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/pings`.
+            internal var pings: Components.Schemas.TrayReminderInput.pingsPayload
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/promiseId`.
+            internal var promiseId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/on`.
+            internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/done`.
+            internal var done: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/daysLate`.
+            internal var daysLate: Swift.Int?
+            /// Creates a new `TrayReminderInput`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - friendId:
+            ///   - what:
+            ///   - details:
+            ///   - happensOn:
+            ///   - day:
+            ///   - pings:
+            ///   - promiseId:
+            ///   - on:
+            ///   - done:
+            ///   - daysLate:
+            internal init(
+                id: Swift.String,
+                friendId: Swift.String? = nil,
+                what: Swift.String,
+                details: Swift.String,
+                happensOn: Swift.String? = nil,
+                day: Swift.String? = nil,
+                pings: Components.Schemas.TrayReminderInput.pingsPayload,
+                promiseId: Swift.String? = nil,
+                on: Swift.Bool,
+                done: Swift.Bool,
+                daysLate: Swift.Int? = nil
+            ) {
+                self.id = id
+                self.friendId = friendId
+                self.what = what
+                self.details = details
+                self.happensOn = happensOn
+                self.day = day
+                self.pings = pings
+                self.promiseId = promiseId
+                self.on = on
+                self.done = done
+                self.daysLate = daysLate
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case friendId
+                case what
+                case details
+                case happensOn
+                case day
+                case pings
+                case promiseId
+                case on
+                case done
+                case daysLate
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/AgentAnswerInput`.
         internal struct AgentAnswerInput: Codable, Hashable, Sendable {
             /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
@@ -1202,6 +1310,114 @@ extension Components {
                 case promiseId
                 case on
                 case done
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TrayReminder`.
+        internal struct TrayReminder: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/friendId`.
+            internal var friendId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/what`.
+            internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/happensOn`.
+            internal var happensOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/day`.
+            internal var day: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/pingsPayload`.
+            internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/pingsPayload/day`.
+                internal var day: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/pingsPayload/time`.
+                internal var time: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/pingsPayload/sent`.
+                internal var sent: Swift.Bool
+                /// Creates a new `pingsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - day:
+                ///   - time:
+                ///   - sent:
+                internal init(
+                    day: Swift.String,
+                    time: Swift.String,
+                    sent: Swift.Bool
+                ) {
+                    self.day = day
+                    self.time = time
+                    self.sent = sent
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case day
+                    case time
+                    case sent
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/pings`.
+            internal typealias pingsPayload = [Components.Schemas.TrayReminder.pingsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/pings`.
+            internal var pings: Components.Schemas.TrayReminder.pingsPayload
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/promiseId`.
+            internal var promiseId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/on`.
+            internal var on: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/done`.
+            internal var done: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/daysLate`.
+            internal var daysLate: Swift.Int?
+            /// Creates a new `TrayReminder`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - friendId:
+            ///   - what:
+            ///   - details:
+            ///   - happensOn:
+            ///   - day:
+            ///   - pings:
+            ///   - promiseId:
+            ///   - on:
+            ///   - done:
+            ///   - daysLate:
+            internal init(
+                id: Swift.String,
+                friendId: Swift.String? = nil,
+                what: Swift.String,
+                details: Swift.String,
+                happensOn: Swift.String? = nil,
+                day: Swift.String? = nil,
+                pings: Components.Schemas.TrayReminder.pingsPayload,
+                promiseId: Swift.String? = nil,
+                on: Swift.Bool,
+                done: Swift.Bool,
+                daysLate: Swift.Int? = nil
+            ) {
+                self.id = id
+                self.friendId = friendId
+                self.what = what
+                self.details = details
+                self.happensOn = happensOn
+                self.day = day
+                self.pings = pings
+                self.promiseId = promiseId
+                self.on = on
+                self.done = done
+                self.daysLate = daysLate
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case friendId
+                case what
+                case details
+                case happensOn
+                case day
+                case pings
+                case promiseId
+                case on
+                case done
+                case daysLate
             }
         }
         /// - Remark: Generated from `#/components/schemas/AgentAnswer`.

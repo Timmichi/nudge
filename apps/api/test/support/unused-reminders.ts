@@ -4,6 +4,7 @@ import type { ReminderStore } from "../../src/modules/reminders/store.js";
 // For tests and scripts that build the app without using reminders: any call is a mistake in the test.
 const unused = () => Promise.reject(new Error("reminders are not used here"));
 export const unusedReminders: ReminderStore & ReminderAnswers = {
+  tray: unused,
   make: unused,
   change: unused,
   remove: unused,

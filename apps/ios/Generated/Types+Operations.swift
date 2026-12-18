@@ -4973,6 +4973,8 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle`.
                         internal var toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload?
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/reminders`.
+                        internal var reminders: [Components.Schemas.TrayReminder]?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -4982,13 +4984,15 @@ internal enum Operations {
                         ///   - streak:
                         ///   - stars:
                         ///   - toSettle:
+                        ///   - reminders:
                         internal init(
                             hasFriends: Swift.Bool,
                             days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload,
                             rerollsPaused: Swift.Bool,
                             streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload? = nil,
                             stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload? = nil,
-                            toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload? = nil
+                            toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload? = nil,
+                            reminders: [Components.Schemas.TrayReminder]? = nil
                         ) {
                             self.hasFriends = hasFriends
                             self.days = days
@@ -4996,6 +5000,7 @@ internal enum Operations {
                             self.streak = streak
                             self.stars = stars
                             self.toSettle = toSettle
+                            self.reminders = reminders
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case hasFriends
@@ -5004,6 +5009,7 @@ internal enum Operations {
                             case streak
                             case stars
                             case toSettle
+                            case reminders
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/application\/json`.

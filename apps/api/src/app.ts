@@ -158,7 +158,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       answerBadRequests(signedIn);
       meRoutes(config.users, config.deletion)(signedIn);
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
-      todayRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
+      todayRoutes(config.bubbles, config.users, config.now, config.checkIns, config.reminders)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
       changeRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
       answerRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);

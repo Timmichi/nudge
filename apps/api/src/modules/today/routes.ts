@@ -13,6 +13,8 @@ import { BubbleShape, FriendOnShape, present } from "../promises/shape.js";
 import type { Stored } from "../promises/star-events.js";
 import type { CheckInStore } from "../checkin/store.js";
 import type { BubbleStore } from "./bubbles.js";
+import { ReminderShape } from "../reminders/routes.js";
+import type { ReminderStore } from "../reminders/store.js";
 
 // Today and the next 6 days, the days of the strip (spec F3, Q24), all in one answer so swiping between them needs no
 // request (question E). Later days belong to Coming up.
@@ -60,6 +62,9 @@ const Day = z.object({
   done: z.int(),
   total: z.int(),
 });
+// A row in the reminders tray (specs/012-reminders, spec 4 and 5): the reminder, and from the 3rd day after its day how
+// many days late it is, for "Still need it?"; null before that.
+const TrayReminder = ReminderShape.extend({ daysLate: z.int().nullable() }).meta({ id: "TrayReminder" });
 const Today = z.object({
   // Whether you have any friends: with none, Today asks who you want to keep up with; with some and nothing on the
   // board, it's a quiet day.
@@ -86,6 +91,10 @@ const Today = z.object({
   stars: z.object({ total: z.int(), week: z.int() }).optional(),
   // The rows waiting in the check-in, and when the soonest closes (null until the check-in has shown it).
   toSettle: z.object({ count: z.int(), closesAt: z.string().nullable() }).nullable().optional(),
+  // Today's reminders tray, soonest first (specs/012-reminders): each from its first ping's day until ticked or
+  // deleted. Never on the board or in its counts. Always sent, but optional here so the app's existing Today fixtures
+  // keep building until the tray reads it (I4).
+  reminders: z.array(TrayReminder).optional(),
 });
 const NotFound = z.object({ error: z.literal("not_found") });
 const dayName = (date: string): string =>
@@ -216,7 +225,13 @@ function faces(bubbles: YourBubble[]): z.infer<typeof Face>[] {
 
 // Today (spec F3, specs/004-today "The API"). Your time zone decides today; every route needs your account
 // (PUT /v1/me), so without it, 404.
-export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date, checkIns: CheckInStore) {
+export function todayRoutes(
+  bubbles: BubbleStore,
+  users: UserStore,
+  clock: () => Date,
+  checkIns: CheckInStore,
+  reminders: Pick<ReminderStore, "tray">,
+) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/today",
@@ -241,7 +256,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const summary = await checkIns.summary(account, moment);
         // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
         const last = addDays(now.date, DAYS);
-        const [mine, waiting, changes, hasFriends, rerollsPaused, stars] = await Promise.all([
+        const [mine, waiting, changes, hasFriends, rerollsPaused, stars, tray] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
           bubbles.waiting(request.userId, now.date),
           bubbles.changedToday(request.userId, now.date),
@@ -249,6 +264,9 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           // The caps count real days, never Next day's pretend ones.
           bubbles.rerollsPaused({ id: account.id, timeZone: account.timeZone }, moment),
           bubbles.starsToday(request.userId, now.date),
+          // On Today's day, pretend days included, as the board is: on staging, Next day is how a reminder is let go
+          // 3 days late to try "Still need it?" (tasks.md, step 9). Production has no pretend days.
+          reminders.tray(request.userId, now.date),
         ]);
         // Done today, "I went anyway" included: a day it was done, and nobody's answer still open.
         const doneToday = boardOrder(
@@ -295,6 +313,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
                   // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
                   closesAt: toSettle.closesAt === null ? null : new Date(toSettle.closesAt.getTime() - account.daysAhead * 86_400_000).toISOString(),
                 },
+          reminders: tray,
         };
       },
     );
