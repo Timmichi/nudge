@@ -11,17 +11,20 @@ import Testing
     private let defaults = UserDefaults(suiteName: "chat-edit-\(UUID().uuidString)")!
 
     /// The chat with Nudge's "Dinner with Noah" card: Fri, Dec 18, no time unless given, nothing needed unless given.
-    private func chat(time: String? = nil, needed: [String] = [], replies: [FakeServer.Answer] = []) async
+    private func chat(
+        time: String? = nil, needed: [String] = [], unknown: [String] = [], replies: [FakeServer.Answer] = []
+    ) async
         -> (ChatStore, FakeServer)
     {
         let time = time.map { "\"\($0)\"" } ?? "null"
         let needed = needed.map { "\"\($0)\"" }.joined(separator: ",")
+        let unknown = unknown.map { "\"\($0)\"" }.joined(separator: ",")
         let card = FakeServer.Answer.json(
             .ok,
             """
             {"outcome":"answered","line":"Here's a plan for Noah.","answer":{"kind":"cards","cards":[{"kind":"promise",
             "what":"Dinner with Noah","day":"2026-12-18","time":\(time),"countsAs":"meet_up","friendIds":["n1"],
-            "unknownNames":[],"pings":[],"needed":[\(needed)]}]}}
+            "unknownNames":[\(unknown)],"pings":[],"needed":[\(needed)]}]}}
             """)
         let server = FakeServer([card] + replies)
         let store = ChatStore(
@@ -257,8 +260,9 @@ import Testing
         #expect(store.items.last?.body == .nudge(line: ChatWords.changedByHand, fromAI: false, turn: nil))
     }
 
-    /// "Add a time?" follows Nudge's line only while its card has no time. Break: the offer on a card that has a
-    /// time, or staying once a time is added.
+    /// "Add a time?" follows Nudge's line only while its card has no time and Nudge needs nothing else. Break: the
+    /// offer on a card that has a time, staying once a time is added, or a second question under a card that waits
+    /// for its day.
     @Test func addATimeIsOfferedOnlyWithoutATime() async throws {
         let (store, _) = await chat()
         let line = try #require(store.items.first { if case .nudge(_, true, _) = $0.body { true } else { false } })
@@ -268,5 +272,19 @@ import Testing
         store.pick(time: "19:00")
         store.keepEdit()
         #expect(store.timeOffer(after: line.id) == nil)
+
+        let (waiting, _) = await chat(needed: ["day"])
+        let asks = try #require(waiting.items.first { if case .nudge(_, true, _) = $0.body { true } else { false } })
+        #expect(waiting.timeOffer(after: asks.id) == nil)
+    }
+
+    /// A tap the sheet's rules refuse changes nothing: Me can't join Noah, and the card's "Who is Lily?" stays. Break:
+    /// a refused tap clearing the name Nudge asked about.
+    @Test func aRefusedTapChangesNothing() async throws {
+        let (store, _) = await chat(unknown: ["Lily"])
+        let (id, before) = try card(store)
+        store.startEditing(id, .friends)
+        store.tapFace(WhoPick.me)
+        #expect(try card(store).card == before)
     }
 }

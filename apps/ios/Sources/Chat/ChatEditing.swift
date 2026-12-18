@@ -72,7 +72,10 @@ extension ChatStore {
     /// Nobody picked asks "Who's it for?" and Promise it waits. Picking anyone answers "Who is Lily?" too.
     func tapFace(_ id: String) {
         guard var who else { return }
+        let before = who
         who.tap(id)
+        // A tap the rules refuse (Me while friends are on it, a sixth friend) changes nothing, "Who is Lily?" included.
+        guard who != before else { return }
         change { card in
             card.friendIds = who.friendIds
             card.unknownNames = []
@@ -97,7 +100,9 @@ extension ChatStore {
 
     /// Counts as picked from its menu: picking is the change, with no tray (spec 010, as on the New promise sheet).
     func pick(countsAs kind: CountsAs, on id: UUID) {
-        guard edit == nil, let before = openPromise(id), before.kindOfPromise != kind else { return }
+        guard edit == nil, !saving.contains(id), let before = openPromise(id), before.kindOfPromise != kind else {
+            return
+        }
         var card = before
         card.countsAs = kind.rawValue
         handChanged(id, from: before, to: card)
@@ -137,11 +142,14 @@ extension ChatStore {
     }
 
     /// The card whose missing time Nudge's line `lineId` offers to add ("Add a time?"), if any: the first card under the
-    /// line, while it's a promise not saved, with no time. At most one offer, and none when every part is filled.
+    /// line, while it's a promise not saved, with no time and nothing Nudge still needs. At most one offer, and none
+    /// when every part is filled.
     func timeOffer(after lineId: UUID) -> UUID? {
         guard let line = items.firstIndex(where: { $0.id == lineId }), case .nudge(_, true, _) = items[line].body,
             items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body,
-            card.kind == .promise, card.time == nil
+            card.kind == .promise, card.time == nil,
+            // Nudge is already asking for a part it must have: that shows Needed, and no second question.
+            card.needed.isEmpty, card.unknownNames.isEmpty
         else { return nil }
         return items[line + 1].id
     }
