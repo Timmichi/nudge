@@ -96,6 +96,9 @@ struct TodayBoard: Equatable, Sendable {
     /// The streak's days, counting today once it's cleared (specs/008-stars-streak, "The API"); 0 from a server that
     /// doesn't send it yet.
     var streak = 0
+    /// Today's reminders tray, soonest first (specs/012-reminders): never on the board or in its counts. Empty from a
+    /// server that doesn't send it yet.
+    var reminders: [ReminderItem] = []
 
     struct Stars: Equatable, Sendable {
         let total: Int
@@ -159,7 +162,13 @@ struct TodayBoard: Equatable, Sendable {
                         total: day.total)
                 },
                 rerollsPaused: body.rerollsPaused, stars: body.stars.map { Stars(total: $0.total, week: $0.week) },
-                streak: body.streak?.days ?? 0))
+                streak: body.streak?.days ?? 0,
+                reminders: (body.reminders ?? []).map {
+                    ReminderItem(
+                        id: $0.id, friendId: $0.friendId, what: $0.what, details: $0.details, happensOn: $0.happensOn,
+                        day: $0.day, pings: $0.pings.map { .init(day: $0.day, time: $0.time, sent: $0.sent) },
+                        daysLate: $0.daysLate)
+                }))
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload
