@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { inTheHourAfter, reviewNote, stillOpenNote } from "../src/rules/notifications.js";
+
+// Nudge's own notifications (specs/012-reminders, spec 9): when they're due and what they say.
+describe("inTheHourAfter", () => {
+  // Due at its time and for the hour after, so a missed minute's run is caught up and none comes an hour late. Across
+  // midnight too: a review set for 11:30 PM is still due at 12:10 AM. Break: a window that ends at midnight, or none.
+  it("is the hour from its time", () => {
+    expect([
+      inTheHourAfter("20:00", "19:59"),
+      inTheHourAfter("20:00", "20:00"),
+      inTheHourAfter("20:00", "20:59"),
+      inTheHourAfter("20:00", "21:00"),
+      inTheHourAfter("23:30", "00:10"),
+    ]).toEqual([false, true, true, false, true]);
+  });
+});
+
+describe("the words", () => {
+  // Spec 9 and docs/copy.md: "Tomorrow: Dinner with Noah and 2 more", and the reason to look tonight. Break: the count
+  // counting the first one too, or the friend left out.
+  it("lists tomorrow's promises in the review", () => {
+    const dinner = { text: "Dinner", friend: "Noah" };
+    const gym = { text: "Gym", friend: null };
+    expect(reviewNote([dinner, gym, gym])).toEqual({
+      title: "Tomorrow: Dinner with Noah and 2 more",
+      body: "Moving or calling one off tonight won't count against you.",
+      open: "tomorrow",
+    });
+    expect(reviewNote([gym]).title).toBe("Tomorrow: Gym");
+  });
+
+  // Spec 9: "Basketball with Sam is still open", and how many more, by 3 AM when the day ends. Break: "and 0 more".
+  it("names what's still open", () => {
+    const basketball = { text: "Basketball", friend: "Sam" };
+    expect([stillOpenNote([basketball]), stillOpenNote([basketball, basketball]).body]).toEqual([
+      { title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" },
+      "And 1 more · answer by 3 AM",
+    ]);
+  });
+});
