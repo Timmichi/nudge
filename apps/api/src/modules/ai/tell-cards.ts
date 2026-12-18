@@ -1,10 +1,11 @@
 // The cards in Nudge's answer (specs/010-nudge-agent, "The AI calls"), checked before the app sees them: every length
 // limit, dates the server checks (a promise's day is today or later; a reminder pings in the future), and names
-// matched to your friends. A name that isn't one of yours, or is two of them, comes back in unknownNames, so the card
-// asks "Who is Lily?". Any card that fails throws the whole answer away.
+// matched to your friends (rules/friend-names.ts). A name that isn't one of yours, or could be two of them, comes back
+// in unknownNames, so the card asks "Who is Lily?". Any card that fails throws the whole answer away.
 import { z } from "zod";
 import { allToCome, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
+import { friendFor, spelledAs } from "../../rules/friend-names.js";
 import { TITLE_MAX, titleFits } from "../../rules/title.js";
 
 interface PingForm {
@@ -65,17 +66,36 @@ interface Context {
   timeZone: string;
 }
 
-// Your friends' ids for these names, and the names that aren't exactly one of your friends.
-function matched(names: string[], friends: Context["friends"]): { ids: string[]; unknown: string[] } {
+// Your friends' ids for these names (friendFor: the same name, or one small slip from it), the names that are none
+// of your friends or could be two, and the card's words with each slip spelled as your friend's name. A blank name
+// is no one.
+function matched(names: string[], friends: Context["friends"]) {
   const ids: string[] = [];
   const unknown: string[] = [];
-  for (const name of names) {
-    const same = friends.filter((f) => f.shortName.trim().toLowerCase() === name.trim().toLowerCase());
-    if (same.length === 1 && same[0] !== undefined) {
-      if (!ids.includes(same[0].id)) ids.push(same[0].id);
-    } else unknown.push(name.trim());
+  const spell: ((text: string) => string)[] = [];
+  for (const name of names.map((n) => n.trim()).filter((n) => n !== "")) {
+    const friend = friendFor(name, friends);
+    if (friend === null) unknown.push(name);
+    else {
+      if (!ids.includes(friend.id)) ids.push(friend.id);
+      spell.push((text) => spelledAs(text, name, friend));
+    }
   }
-  return { ids, unknown };
+  // Up to max letters: a longer saved name ("Pri" to "Priya") never pushes a card over its limit; the model's own
+  // spelling stays instead (from /code-review).
+  const spelled = (text: string, max: number): string => {
+    const swapped = spell.reduce((words, swap) => swap(words), text);
+    return length(swapped) <= max ? swapped : text;
+  };
+  return { ids, unknown, spelled };
+}
+
+// The card as Nudge wrote it, without the names it was given: the app gets friends by id.
+function withoutNames<T extends { friends?: string[]; friend?: string | null }>(card: T): Omit<T, "friends" | "friend"> {
+  const rest: Partial<T> = { ...card };
+  delete rest.friends;
+  delete rest.friend;
+  return rest as Omit<T, "friends" | "friend">;
 }
 
 const pingsFit = (pings: PingForm[], context: Context, now: Date): pings is Ping[] =>
@@ -83,13 +103,16 @@ const pingsFit = (pings: PingForm[], context: Context, now: Date): pings is Ping
 
 function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date): Card | null {
   if (card.kind === "note") {
-    const line = put(card.line);
+    const { ids, unknown, spelled } = matched(card.friend === null ? [] : [card.friend], context.friends);
+    // Spelled before put: a name in an email address you wrote ("june@x.com") stays as you wrote it, and the log's
+    // masking still finds it (from /code-review).
+    const line = put(spelled(card.line, NOTE_LINE_MAX));
     if (length(line) < 1 || length(line) > NOTE_LINE_MAX) return null;
-    const { ids, unknown } = matched(card.friend === null ? [] : [card.friend], context.friends);
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
-  const what = put(card.what);
-  const details = put(card.details);
+  const { ids, unknown, spelled } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
+  const what = put(spelled(card.what, card.kind === "promise" ? TITLE_MAX : REMINDER_WHAT_MAX));
+  const details = put(spelled(card.details, DETAILS_MAX));
   if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX || !pingsFit(card.pings, context, now)) return null;
   if (card.kind === "promise") {
     const needed = new Set(card.needed);
@@ -97,17 +120,13 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (needed.has("what") ? length(what) > TITLE_MAX : !titleFits(what)) return null;
     if (card.day === null ? !needed.has("day") : !isDate(card.day) || card.day < context.today) return null;
     if ((card.time !== null && !isTime(card.time)) || card.friends.length > FRIENDS_MAX) return null;
-    const { friends, ...rest } = card;
-    const { ids, unknown } = matched(friends, context.friends);
-    return { ...rest, what, details, friendIds: ids, unknownNames: unknown };
+    return { ...withoutNames(card), what, details, friendIds: ids, unknownNames: unknown };
   }
   if (length(what) > REMINDER_WHAT_MAX || (length(what) < 1 && !card.needed.includes("what"))) return null;
   if (card.happensOn !== null && (!isDate(card.happensOn) || card.happensOn < context.today)) return null;
   // A reminder with WHEN IT HAPPENS pings at least once (POST /v1/reminders, no_ping), unless the card asks for one.
   if (card.happensOn !== null && card.pings.length === 0 && !card.needed.includes("pings")) return null;
-  const { friend, ...rest } = card;
-  const { ids, unknown } = matched(friend === null ? [] : [friend], context.friends);
-  return { ...rest, what, details, friendId: ids[0] ?? null, unknownNames: unknown };
+  return { ...withoutNames(card), what, details, friendId: ids[0] ?? null, unknownNames: unknown };
 }
 
 // Every card checked, 1 to 5 of them; null when any fails.
