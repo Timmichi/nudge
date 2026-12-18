@@ -508,19 +508,31 @@ final class ManualClock: Clock, @unchecked Sendable {
 
     private let lock = NSLock()
     private var current = Instant(offset: .zero)
-    private var sleepers: [(deadline: Instant, wake: CheckedContinuation<Void, Never>)] = []
+    private var sleepers: [(id: UUID, deadline: Instant, wake: CheckedContinuation<Void, any Error>)] = []
 
     var now: Instant { lock.withLock { current } }
     var minimumResolution: Duration { .zero }
 
+    /// Like a real clock's, a sleep whose task is cancelled ends at once with `CancellationError`, so it no longer
+    /// counts as waiting.
     func sleep(until deadline: Instant, tolerance: Duration?) async throws {
-        await withCheckedContinuation { (wake: CheckedContinuation<Void, Never>) in
-            let due = lock.withLock {
-                if deadline <= current { return true }
-                sleepers.append((deadline, wake))
-                return false
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (wake: CheckedContinuation<Void, any Error>) in
+                let ends: Result<Void, any Error>? = lock.withLock {
+                    if Task.isCancelled { return .failure(CancellationError()) }
+                    if deadline <= current { return .success(()) }
+                    sleepers.append((id, deadline, wake))
+                    return nil
+                }
+                if let ends { wake.resume(with: ends) }
             }
-            if due { wake.resume() }
+        } onCancel: {
+            let wake = lock.withLock { () -> CheckedContinuation<Void, any Error>? in
+                guard let index = sleepers.firstIndex(where: { $0.id == id }) else { return nil }
+                return sleepers.remove(at: index).wake
+            }
+            wake?.resume(throwing: CancellationError())
         }
     }
 
@@ -536,9 +548,18 @@ final class ManualClock: Clock, @unchecked Sendable {
     }
 
     /// Waits, in real time (up to 5 s), until `count` sleeps are waiting on this clock: a save reaches its sleep only
-    /// after the fake server answered on another thread, which yielding alone doesn't wait for.
-    func waitForSleepers(_ count: Int = 1) async {
-        for _ in 0..<5000 where lock.withLock({ sleepers.count < count }) {
+    /// after the fake server answered on another thread, which yielding alone doesn't wait for. With `dueWithin`,
+    /// only sleeps due that soon count, so a longer one still waiting from earlier (a 6 s "Saved · Undo") doesn't
+    /// stand in for the one about to start.
+    func waitForSleepers(_ count: Int = 1, dueWithin: Duration? = nil) async {
+        func waiting() -> Int {
+            lock.withLock {
+                guard let dueWithin else { return sleepers.count }
+                let by = current.advanced(by: dueWithin)
+                return sleepers.filter { $0.deadline <= by }.count
+            }
+        }
+        for _ in 0..<5000 where waiting() < count {
             try? await Task.sleep(for: .milliseconds(1))
         }
     }
