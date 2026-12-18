@@ -129,11 +129,14 @@ public struct WhatField: View {
     }
 }
 
-/// "Remove the name", under What or a sheet's title when the words name a friend already on the chip.
-struct RemoveTheName: View {
+/// "Remove the name", under What or a sheet's title when the words name a friend already on the chip, and in a chat
+/// card's who tray when the words still name a friend taken off.
+public struct RemoveTheName: View {
     let remove: () -> Void
 
-    var body: some View {
+    public init(remove: @escaping () -> Void) { self.remove = remove }
+
+    public var body: some View {
         Button(action: remove) {
             Label("Remove the name", systemImage: "xmark.circle")
                 .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)

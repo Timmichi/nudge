@@ -78,7 +78,7 @@ public struct FacePicker: View {
         .padding(.vertical, 2)
     }
 
-    fileprivate func scrolling(_ scrolls: Bool) -> FacePicker {
+    func scrolling(_ scrolls: Bool) -> FacePicker {
         var picker = self
         picker.scrolls = scrolls
         return picker
