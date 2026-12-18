@@ -4,6 +4,9 @@
 // ping's moment is its day and time in the owner's current time zone. Over an hour late (the server was down), it
 // isn't sent: it's already in the tray.
 import type pg from "pg";
+import { pingNudgeDay } from "../../rules/reminders.js";
+import { clockWord, dayWord } from "../../rules/words.js";
+import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import type { Apns, Environment, Note } from "./apns.js";
 
 const CLAIM_MINUTES = 5;
@@ -12,13 +15,33 @@ const LATE_MINUTES = 60;
 export interface Due {
   id: string;
   userId: string;
+  // The ping's calendar day and time.
+  day: string;
+  time: string;
   what: string;
   details: string;
+  // The friend it's for, or a promise's first friend; null for Just me or a promise to yourself.
+  firstName: string | null;
+  lastName: string | null;
+  shared: boolean | null;
+  // A promise's other friends, for "and 2 more".
+  others: number;
+  // A promise's reminder: the promise's day and time.
+  promiseDay: string | null;
+  promiseTime: string | null;
 }
 
-// What a ping shows: its title, and its details as the body.
+// What a ping shows (spec, "Wording" and decision 8): the friend's name leads the title, then the thing. A reminder's
+// body is its details; a promise's says when it is ("Today at 7 PM").
 export function pingNote(due: Due): Note {
-  return { title: due.what, body: due.details, open: "tray" };
+  const name =
+    due.firstName === null ? null : shortNameOf({ firstName: due.firstName, lastName: due.lastName }, due.shared === true);
+  const who = name === null ? null : due.others > 0 ? `${name} and ${String(due.others)} more` : name;
+  const title = who === null ? due.what : `${who} · ${due.what}`;
+  if (due.promiseDay === null) return { title, body: due.details, open: "tray" };
+  const when = dayWord(due.promiseDay, pingNudgeDay({ day: due.day, time: due.time }));
+  const at = due.promiseTime === null ? "" : ` at ${clockWord(due.promiseTime)}`;
+  return { title, body: `${when.charAt(0).toUpperCase()}${when.slice(1)}${at}`, open: "tray" };
 }
 
 // Claims the pings due at `now`, each by one run only (skip locked: a second run at the same moment takes none of
@@ -46,8 +69,18 @@ async function claim(pool: pg.Pool, now: Date): Promise<string[]> {
 
 async function dueOf(pool: pg.Pool, ids: string[]): Promise<Due[]> {
   const found = await pool.query<Due>(
-    `select p.id, r.user_id as "userId", r.what, r.details
+    `select p.id, r.user_id as "userId", p.day::text as day, to_char(p.time, 'HH24:MI') as time, r.what, r.details,
+            f.first_name as "firstName", f.last_name as "lastName", ${firstNameShared("f")} as shared,
+            greatest(coalesce(m.count, 0) - 1, 0)::int as others,
+            b.day::text as "promiseDay", to_char(b.time, 'HH24:MI') as "promiseTime"
      from reminder_pings p join reminders r on r.id = p.reminder_id
+     left join bubbles b on b.id = r.promise_id
+     -- A promise's friends: the first one added, and how many.
+     left join lateral (
+       select (array_agg(m.friend_id order by m.created_at, m.friend_id))[1] as first_id, count(*) as count
+       from bubble_members m where m.bubble_id = b.id and m.user_id = r.user_id and m.friend_id is not null
+     ) m on true
+     left join friends f on f.user_id = r.user_id and f.id = coalesce(r.friend_id, m.first_id)
      where p.id = any($1::uuid[])`,
     [ids],
   );
