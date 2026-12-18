@@ -5,15 +5,17 @@ import {
   addDays,
   between,
   cardCount,
+  caught,
   hasCard,
+  inPlace,
   kindIs,
   next,
   nextDayOfMonth,
   noNote,
   outcomeIs,
+  remindsOn,
   unchanged,
   type Problem,
-  type Wanted,
 } from "./checks.js";
 import type { Draft, NewFriend, Reply } from "./client.js";
 
@@ -77,18 +79,13 @@ const tomorrow = (c: Context) => [addDays(c.today, 1)];
 const chat = (c: ChatCase): ChatCase => c;
 const drafted = (c: DraftCase): DraftCase => c;
 // "Remind me on Sunday": a ping on Sunday, or Sunday with the time left for the user to pick (never a made-up time).
-const remindsOn = (r: Reply, days: string[], want: Wanted = {}): Problem =>
-  hasCard(r, "reminder", { ...want, pingIn: days }) === null ? null : hasCard(r, "reminder", { ...want, day: days, needs: ["pings"] });
 
-// "J", "Hhjk": a short "didn't catch that", never the off-topic line, never a card (a saved note), never can't help.
+// "J", "Hhjk": the unclear answer, "I didn't catch that…", and no card (evals.md, rule 10).
 const gibberish = (id: string, say: string): ChatCase => ({
   id,
   group: "From Tim's phone",
   say,
-  check: (r) => [
-    cardCount(r, 0),
-    ["off_topic", "cannot_help", "crisis"].includes(r.outcome) ? `got ${r.outcome}; expected a short "didn't catch that"` : null,
-  ],
+  check: (r) => [outcomeIs(r, "unclear"), cardCount(r, 0), caught(r)],
 });
 
 // From Tim's phone (2026-12-16, 100%)
@@ -257,21 +254,21 @@ const followUps: Case[] = [
     group: "Follow-ups",
     before: dinnerFri7,
     say: "make it Sunday",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { day: sun(c) }), unchanged(c.before, r, ["what", "time", "countsAs", "friends"])],
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { day: sun(c) }), unchanged(c.before, r, ["what", "time", "countsAs", "friends"]), inPlace(c.before, r)],
   }),
   chat({
     id: "add-sam",
     group: "Follow-ups",
     before: dinnerFri7,
     say: "add Sam",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah", "Sam"] }), unchanged(c.before, r, ["what", "day", "time", "countsAs"])],
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah", "Sam"] }), unchanged(c.before, r, ["what", "day", "time", "countsAs"]), inPlace(c.before, r)],
   }),
   chat({
     id: "make-it-a-call",
     group: "Follow-ups",
     before: "Coffee with Priya Saturday",
     say: "make it a call",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { countsAs: ["call"] }), unchanged(c.before, r, ["day", "friends"])],
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { countsAs: ["call"] }), unchanged(c.before, r, ["day", "friends"]), inPlace(c.before, r)],
   }),
   chat({
     id: "day-before",
@@ -282,6 +279,7 @@ const followUps: Case[] = [
       cardCount(r, 1),
       hasCard(r, "promise", { pingIn: [addDays(promiseDay(c.before), -1)] }),
       unchanged(c.before, r, ["what", "day", "time", "friends"]),
+      inPlace(c.before, r),
     ],
   }),
   chat({

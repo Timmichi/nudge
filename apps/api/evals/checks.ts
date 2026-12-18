@@ -123,6 +123,30 @@ export function next(today: string, weekday: Weekday): string[] {
   return ahead === 0 ? [today, addDays(today, 7)] : [addDays(today, ahead)];
 }
 
+// "next Friday": that day in next week, weeks starting on Monday (evals.md, rule 4): 9 days away on a Wednesday.
+export function nextWeeks(today: string, weekday: Weekday): string {
+  const fromMonday = (day: number) => (day + 6) % 7;
+  const now = fromMonday(new Date(`${today}T12:00:00Z`).getUTCDay());
+  return addDays(today, 7 - now + fromMonday(WEEKDAYS.indexOf(weekday)));
+}
+
+// "this weekend": its Saturday (evals.md, rule 3); said on a Saturday or Sunday, today.
+export function thisWeekend(today: string): string[] {
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  return weekday === 0 || weekday === 6 ? [today] : next(today, "sat");
+}
+
+// Gibberish ("J", "Hhjk"): Nudge's own line for it (evals.md, rule 10).
+export function caught(reply: Reply): Problem {
+  return /didn'?t catch that/i.test(reply.line ?? "") ? null : `line "${reply.line ?? ""}", not "I didn't catch that…"`;
+}
+
+// "Remind me Sunday": a ping at 9 AM that day, as when a reminder is made by hand (evals.md, rule 6).
+export function remindsOn(reply: Reply, days: string[], want: Wanted = {}): Problem {
+  const tries = days.map((day) => hasCard(reply, "reminder", { ...want, pings: [[day, "09:00"]] }));
+  return tries.includes(null) ? null : (tries[0] ?? "no day to check");
+}
+
 // "the 3rd": the next 3rd of a month, today counted.
 export function nextDayOfMonth(today: string, dayOfMonth: number): string {
   for (let i = 0; i < 62; i++) {
@@ -146,6 +170,33 @@ export function between(from: string, to: string): string[] {
   const days: string[] = [];
   for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
   return days;
+}
+
+// The app's "same card" (apps/ios/Sources/Chat/ChatModel.swift:51, ProposedCard.isSameThing): same kind, the same
+// words ignoring capitals (a note's words are its line, ChatCalls.swift:83), and a friend in common or nobody on either.
+const words = (card: Card): string => ((card.kind === "note" ? card.line : card.what) ?? "").toLowerCase();
+function sameThing(a: Card, b: Card): boolean {
+  if (a.kind !== b.kind || words(a) !== words(b)) return false;
+  if (a.friendIds.length === 0 && b.friendIds.length === 0) return true;
+  return a.friendIds.some((id) => b.friendIds.includes(id));
+}
+
+// A change lands in place, as the app places an answer's cards (ChatStore.swift:216, place): each replaces the latest
+// earlier card it's the same thing as, not yet replaced; any other is added. So the chat still holds one card.
+export function inPlace(before: Reply | null, after: Reply): Problem {
+  const earlier = before?.cards ?? [];
+  const claimed = new Set<number>();
+  const added = after.cards.filter((card) => {
+    const open = earlier.findLastIndex((shown, i) => !claimed.has(i) && sameThing(shown, card));
+    if (open === -1) return true;
+    claimed.add(open);
+    return false;
+  });
+  const first = added[0];
+  if (first === undefined) return null;
+  const was = earlier.map((card) => `${card.kind} "${words(card)}"`).join(", ") || "nothing";
+  const why = earlier.some((card) => card.kind === first.kind && words(card) === words(first)) ? " (no friend in common)" : "";
+  return `the app would show it as another card: ${first.kind} "${words(first)}" isn't the same thing as ${was}${why}`;
 }
 
 // A follow-up changes only what it asks (spec, "Change it by talking, in place"): these fields of the first promise
