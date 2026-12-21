@@ -74,7 +74,7 @@ private struct TrayRow: View {
     /// "For Sam", "Just me", or nothing while its friend isn't loaded (never "Just me" for a friend's reminder).
     private var detail: String? {
         guard reminder.friendId != nil else { return "Just me" }
-        return friend.map { "For \($0.name)" }
+        return friend.map { "For \(plainName($0.name))" }
     }
 
     private func tick() {
