@@ -41,7 +41,8 @@ import Testing
                 {"changeId":"c1","row":{"bubbleId":"b1","friendId":"priya","day":"2026-12-13","answer":"no",
                  "after":"another_day","doneOn":"2026-12-12","newDay":null},
                  "stars":{"kind":30,"keptYourWord":10,"noneBecause":null,"weekFull":false},
-                 "starsNow":{"total":125,"week":85},"closed":[],"dayAnswered":true}
+                 "starsNow":{"total":125,"week":85},"closed":[],"dayAnswered":true,
+                 "standing":"showed_up"}
                 """#)
         let tap = CheckInTap(
             actionId: UUID().uuidString, row: Self.callPriya, answer: .no, then: .didItAnotherDay("2026-12-12"))
@@ -63,7 +64,7 @@ import Testing
         let ok = StubTransport(
             json: #"""
                 {"days":[{"day":"2026-12-13","closesAt":"2026-12-14T04:40:00.000Z","streakAtRisk":false,"streak":3,
-                 "rows":[],"answered":[{"bubbleId":"b1","friendId":"priya","shortName":"Priya","title":"Call Priya",
+                 "standing":"showed_up","rows":[],"answered":[{"bubbleId":"b1","friendId":"priya","shortName":"Priya","title":"Call Priya",
                  "kind":"promise","day":"2026-12-13","required":true,"answers":["yes","no"],"answer":"yes","after":null,
                  "doneOn":null,"newDay":null,"changeId":"c1",
                  "stars":{"kind":80,"keptYourWord":0,"noneBecause":null,"weekFull":false}}]}]}

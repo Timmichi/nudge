@@ -17,7 +17,8 @@ import { putBack, type After, type Before } from "../promises/undo.js";
 import { renewRhythms } from "../nudges/renew.js";
 import { addPings } from "../reminders/store.js";
 import { DEFAULT_CHOICE, doneWithPromise, promiseReminderOf, savePromiseReminder, whatOf } from "../reminders/promise-reminder.js";
-import { toToday, waitingRows, type Waiting, type You } from "./settle.js";
+import { standingOf, toToday, waitingRows, type Waiting, type You } from "./settle.js";
+import type { DayResult } from "../../rules/streak.js";
 import { lock, settleDueIn, type Person } from "./store.js";
 import { starsOf, type Summary } from "./summary.js";
 
@@ -83,6 +84,8 @@ export type Tapped =
       closed: RowKey[];
       // Every row on its day that needs an answer has one.
       dayAnswered: boolean;
+      // What its day comes to as it stands now (settle.ts standingOf), for the sheet's header.
+      standing: DayResult | "open";
     }
   | { status: "not_waiting" }
   | { status: "bad_request" };
@@ -318,7 +321,8 @@ export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
         const you = { id: person.id, timeZone: person.timeZone };
         const key: RowKey = { bubbleId: tap.bubbleId.toLowerCase(), friendId: tap.friendId?.toLowerCase() ?? null, day: tap.day };
         const answered = async (change: { id: string; stars: Paid; picked: Picked }, closed: RowKey[]): Promise<Tapped> => {
-          const left = (await waitingRows(db, you, today)).filter((r) => r.day === key.day && r.required);
+          const waiting = await waitingRows(db, you, today);
+          const left = waiting.filter((r) => r.day === key.day && r.required);
           return {
             status: "answered",
             changeId: change.id,
@@ -327,6 +331,7 @@ export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
             starsNow: await starsOf(db, person.id, today),
             closed,
             dayAnswered: left.length === 0,
+            standing: await standingOf(db, you, key.day, waiting),
           };
         };
         // Sent again: what the first one did, or, if another tap has changed the row since, the answer standing now.
