@@ -92,9 +92,11 @@ public enum NudgeMotion {
     /// after trying it on a phone).
     public static let hintStays: Duration = .seconds(8)
     /// The app's frame (spec 009): one spring for the tabs' sliding pill, the bottom's glass, the box, search and the
-    /// drawer; a plain fade with Reduce Motion.
+    /// drawer; a plain fade with Reduce Motion. The prototype's was response 0.42, damping 0.82, whose small bounce left
+    /// Today's bottom row creeping into place for about 0.2 s more; this one keeps nearly its pace with almost no bounce
+    /// (Tim, 2026-12-20).
     public static func chrome(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.82)
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.34, dampingFraction: 0.92)
     }
 
     /// A tab change's pages (Tim, 2026-12-20: "less slow, smoother"): the page going away fades out in 0.09 s, then the
