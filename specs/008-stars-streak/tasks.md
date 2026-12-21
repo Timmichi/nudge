@@ -52,5 +52,22 @@ iOS
   to the app (`HomeView`'s refresh); the check-in's lines draw no pips, only say "gets the pip back", which the
   server's make-up rule keeps true. Screenshots in #424.
 
+Each tap counts (`spec.md` "Each tap counts", OK'd 2026-12-20)
+- [ ] **15. The spec** (this change): every Submit rule replaced, the decision in `docs/history.md`.
+- [ ] **16. Server: an answer per tap** (`POST /check-in/answers`, migration `0021`). Shows: each answer counts at once
+  and a resend counts once; another answer replaces the first, taking away what it made, also on a promise with two
+  friends; refused once the day settled; B can't answer A's rows; the old Submit still settles.
+- [ ] **17. Server: when an answered day settles** (the 10 s and 15 min guards, `settled_by answered`, `GET /check-in`'s
+  `answered`). Shows: a day all answered settles on Today's read, not within 10 s; days answered out of order settle in
+  date order.
+- [ ] **18. iOS: the sheet answers on each tap** (`nudge-v1-final.pen`, "Row · morning check-in": `Sheet/check-in · …`,
+  with `· did it another day`, `· can't count`, `· reopened`; `UpNext/after closing the check-in`). Shows: screenshots of each state; the stars chip moving on the tap; the journey answering a real day.
+
+Finishing the check-in (`spec.md` "Finishing the check-in", OK'd 2026-12-20; its own stack, after 15 to 18)
+- [ ] **19. Server: what a settled day did, read on Today** (the day, its result, the streak before and after, each
+  friend's pip change; the API proposed to Tim first).
+- [ ] **20. iOS: the sheet's cleared and missed words, and Today's moment** (board rows "Row · finishing the check-in" and "· missed day and milestone").
+  Shows: screenshots of a cleared day, a missed day, a pip up and a pip down; Reduce Motion; full screen only at day 7.
+
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.
 - [ ] **14. Close F7:** tick `spec.md`'s criteria, each with its test or your check, and link the rules' mutation reports.

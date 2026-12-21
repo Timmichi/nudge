@@ -110,7 +110,7 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 - "Make it a reminder instead" keeps the promise's pings still to come; with none, 9 AM on its day (or an hour from
   now). The promise is called off before its day, which never counts against you.
 - One-tap Remind me (after a call-off, after a rhythm renewal) saves at once for today at the default time and shows
-  the pill "Reminder at 4:15 PM · Undo"; in the check-in it is saved with the other answers.
+  the pill "Reminder at 4:15 PM · Undo"; in the check-in it is saved on its tap, like every check-in answer, and another answer on the row deletes it.
 - "Make it a promise" from a reminder opens the promise card filled in; saving it marks the reminder done.
 - A blank reminder card starts on the day ＋ Promise would (the day Today's strip shows, or today).
 - A reminder with WHEN IT HAPPENS less than a week away pings today at 9 AM (or an hour from now).
