@@ -209,6 +209,78 @@ private struct GrowShape: Shape {
     }
 }
 
+/// The page growing out of the pill on four small screens: just starting, halfway, open, and halfway with Reduce Motion
+/// (the whole page, faded), for previews and the snapshot tests. The motion itself is in the PR's recordings.
+public struct GrowingPageStates: View {
+    public init() {}
+
+    public var body: some View {
+        HStack(alignment: .top, spacing: NudgeSpace.m) {
+            screen("Starting", grown: 0.1)
+            screen("Halfway", grown: 0.5)
+            screen("Open", grown: 1)
+            screen("Reduce Motion", grown: 0.5, fadeOnly: true)
+        }
+    }
+
+    /// An iPhone 18 Pro's screen in points, drawn at a fifth of its size.
+    private static let phone = CGSize(width: 402, height: 874)
+    private static let scale: CGFloat = 0.195
+
+    private func screen(_ name: String, grown: CGFloat, fadeOnly: Bool = false) -> some View {
+        let phone = Self.phone
+        // Today's pill and the page, where they sit on the phone: the pill above the tab bar, the page from under the
+        // status bar down to the bottom of the screen.
+        let pill = CGRect(
+            x: NudgeChrome.side, y: phone.height - 150, width: phone.width - NudgeChrome.side * 2, height: 52)
+        let page = CGRect(x: 0, y: 62, width: phone.width, height: phone.height - 62)
+        return VStack(spacing: NudgeSpace.s) {
+            ZStack(alignment: .topLeading) {
+                NudgeColor.background
+                Capsule().fill(NudgeColor.paper).frame(width: pill.width, height: pill.height)
+                    .offset(x: pill.minX, y: pill.minY)
+                NudgeColor.underPage.opacity(grown)
+                standInPage(in: page)
+                    .modifier(Growing(from: pill, to: page, grown: grown, fadeOnly: fadeOnly))
+            }
+            .frame(width: phone.width, height: phone.height)
+            .clipShape(RoundedRectangle(cornerRadius: 60, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 60, style: .continuous).stroke(NudgeColor.cardEdge, lineWidth: 5)
+            }
+            .scaleEffect(Self.scale, anchor: .topLeading)
+            .frame(width: phone.width * Self.scale, height: phone.height * Self.scale, alignment: .topLeading)
+            Text(name).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
+        }
+    }
+
+    /// A stand-in for the chat: its header and its box at the bottom.
+    private func standInPage(in page: CGRect) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
+                Spacer()
+                Text("Done").font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
+            }
+            .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
+            Spacer()
+            Capsule().stroke(NudgeColor.line, lineWidth: 2).frame(height: 52)
+                .padding(.horizontal, NudgeChrome.side).padding(.bottom, 98)
+        }
+        .frame(width: page.width, height: page.height)
+        .background(NudgeColor.paper)
+        .offset(x: page.minX, y: page.minY)
+    }
+}
+
+#Preview("Growing page · states") {
+    GrowingPageStates().padding()
+}
+
+#Preview("Growing page · states, dark") {
+    GrowingPageStates().padding().preferredColorScheme(.dark)
+}
+
 #Preview("Growing page · from the pill") {
     @Previewable @State var open = false
     @Previewable @State var pill = CGRect.zero
