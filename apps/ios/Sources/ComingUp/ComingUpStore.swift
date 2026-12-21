@@ -45,12 +45,21 @@ struct ComingUpItem: Identifiable, Equatable {
     }
 }
 
-/// A day ahead with something on it.
+/// A day ahead with something on it: its promises, then its reminders by next ping (spec 012, "Smaller rules").
 struct ComingUpDay: Identifiable, Equatable {
     /// YYYY-MM-DD, your local date.
     let date: String
+    /// The promises.
     let items: [ComingUpItem]
+    var reminders: [ReminderItem] = []
     var id: String { date }
+
+    /// What a filter shows of the day; nil when that's nothing.
+    func shown(promises: Bool, reminders showsReminders: Bool) -> ComingUpDay? {
+        let day = ComingUpDay(
+            date: date, items: promises ? items : [], reminders: showsReminders ? reminders : [])
+        return day.items.isEmpty && day.reminders.isEmpty ? nil : day
+    }
 }
 
 /// A later month: its name ("January", or "January 2028" a year or more ahead), how many, and its days.
@@ -73,6 +82,8 @@ struct ComingUpMonth: Identifiable, Equatable {
     }
 
     private(set) var state = State.loading
+    /// Reminders with No day yet, newest first (spec 012, point 6).
+    private(set) var noDayYet: [ReminderItem] = []
     private let api: Client
     /// Reads started, and the latest one showing, so an older read that finishes late never replaces a newer one.
     private var readsStarted = 0
@@ -89,16 +100,19 @@ struct ComingUpMonth: Identifiable, Equatable {
         return items.flatMap { $0.friends.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
     }
 
-    /// The header's small line on Coming up: "3 promises ahead", "Nothing planned yet", or "What's ahead" until the
-    /// list is read.
+    /// The header's small line on Coming up: "3 promises · 2 reminders ahead", leaving out a part that's 0 (spec 012,
+    /// "Smaller rules"), "Nothing planned yet", or "What's ahead" until the list is read.
     var countLine: String {
         guard case .loaded(let days, let months) = state else { return "What's ahead" }
-        let count = days.reduce(0) { $0 + $1.items.count } + months.reduce(0) { $0 + $1.count }
-        switch count {
-        case 0: return "Nothing planned yet"
-        case 1: return "1 promise ahead"
-        default: return "\(count) promises ahead"
-        }
+        let all = days + months.flatMap(\.days)
+        let promises = all.reduce(0) { $0 + $1.items.count }
+        // No day yet too, since the list shows its line.
+        let reminders = all.reduce(0) { $0 + $1.reminders.count } + noDayYet.count
+        let parts = [
+            promises == 0 ? nil : promises == 1 ? "1 promise" : "\(promises) promises",
+            reminders == 0 ? nil : reminders == 1 ? "1 reminder" : "\(reminders) reminders",
+        ].compactMap(\.self)
+        return parts.isEmpty ? "Nothing planned yet" : parts.joined(separator: " · ") + " ahead"
     }
 
     func load() async {
@@ -108,12 +122,14 @@ struct ComingUpMonth: Identifiable, Equatable {
             let body = try await api.getComingUp().ok.body.json
             guard read > readShown else { return }
             readShown = read
-            // Only the promises for now: a day with none isn't listed, and a month counts only its own.
+            noDayYet = body.noDayYet.map(ReminderCalls.item)
+            // A day left with nothing this build shows isn't listed, and a month counts what it shows.
+            let shown = { (day: ComingUpDay) in day.shown(promises: true, reminders: true) }
             state = .loaded(
-                days: body.days.map(Self.day).filter { !$0.items.isEmpty },
+                days: body.days.map(Self.day).compactMap(shown),
                 months: body.months.compactMap { month in
-                    let days = month.days.map(Self.day).filter { !$0.items.isEmpty }
-                    let count = days.reduce(0) { $0 + $1.items.count }
+                    let days = month.days.map(Self.day).compactMap(shown)
+                    let count = days.reduce(0) { $0 + $1.items.count + $1.reminders.count }
                     return days.isEmpty
                         ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
                 })
@@ -130,13 +146,18 @@ struct ComingUpMonth: Identifiable, Equatable {
     private typealias MonthDay = Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload
         .daysPayloadPayload
 
-    // The promises; a type this build doesn't know is skipped (spec 012, I5), so a later server can't empty the list.
+    // Promises and reminders; a type this build doesn't know is skipped (spec 012, I5), so a later server can't empty
+    // the list.
     private static func day(_ day: Day) -> ComingUpDay {
-        ComingUpDay(date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } })
+        ComingUpDay(
+            date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } },
+            reminders: day.items.compactMap { $0.reminder.map { ReminderCalls.item($0.value1) } })
     }
 
     private static func day(_ day: MonthDay) -> ComingUpDay {
-        ComingUpDay(date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } })
+        ComingUpDay(
+            date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } },
+            reminders: day.items.compactMap { $0.reminder.map { ReminderCalls.item($0.value1) } })
     }
 
     private static func item(_ promise: Components.Schemas.Bubble) -> ComingUpItem {

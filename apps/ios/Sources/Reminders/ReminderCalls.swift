@@ -28,6 +28,13 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     var on = true
 }
 
+extension ReminderItem {
+    /// Search in Coming up (spec 012, point 6): its friend's name, its words and details.
+    func matches(_ typed: String, friendName: String?) -> Bool {
+        ([what, details] + [friendName].compactMap(\.self)).contains { $0.localizedStandardContains(typed) }
+    }
+}
+
 /// What the reminder card sends to make a reminder (POST /v1/reminders).
 struct ReminderDraft: Equatable, Sendable {
     var what = ""
