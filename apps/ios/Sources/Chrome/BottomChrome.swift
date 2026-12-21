@@ -158,7 +158,8 @@ struct BottomChrome: View {
                 }
             }
         }
-        .padding(.bottom, chrome.trayTyping ? NudgeChrome.keyboardInset : 0)
+        // Clear of the More and Done bar iOS floats over the keyboard.
+        .padding(.bottom, chrome.trayTyping ? NudgeChrome.keyboardBar : 0)
     }
 
     /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.
