@@ -19,6 +19,12 @@ on:
       - apps/api/src/modules/agent/**
       - apps/api/src/rules/**
       - "!apps/api/src/rules/*.test.ts"
+      # Rules the chat never uses (scripts/test-evals-plan.sh checks nothing it runs imports them).
+      - "!apps/api/src/rules/notifications.ts"
+      - "!apps/api/src/rules/pips.ts"
+      - "!apps/api/src/rules/promises.ts"
+      - "!apps/api/src/rules/recently-deleted.ts"
+      - "!apps/api/src/rules/streak.ts"
       - apps/api/evals/cases.ts
       - apps/api/evals/matrix.ts
       - apps/api/evals/checks.ts

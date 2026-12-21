@@ -119,5 +119,15 @@ plan pull_request && fail "a failed lookup went ahead" || {
   grep -qx run=true "$work/out" && fail "a failed lookup wrote run=true" || echo "ok:   a failed lookup stops, instead of running or skipping"
 }
 
+# The rules left out of the AI code: nothing in the AI code imports them, directly or through another rule.
+src="$here/../apps/api/src"
+unused=$(sed -n 's#^      - "!apps/api/src/rules/\([a-z-]*\)\.ts"$#\1#p' "$workflow")
+[ -n "$unused" ] || fail "no rules left out of the AI code"
+for name in $unused; do
+  users=$(grep -rlE "rules/$name\"|\"\./$name\"" "$src/modules/ai" "$src/modules/agent" "$src/rules" --include='*.ts' |
+    grep -v '\.test\.ts$' | grep -vE "/rules/($(echo $unused | tr ' ' '|'))\.ts$")
+  [ -z "$users" ] && echo "ok:   the chat's code doesn't use rules/$name.ts" || { echo "$users" >"$work/output"; fail "rules/$name.ts is left out of the AI code but used by:"; }
+done
+
 [ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }
 echo "All passed."
