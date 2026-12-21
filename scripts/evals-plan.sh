@@ -5,7 +5,7 @@
 # - the chat's AI code here is the same as a PR run already tested (a rebase onto a main whose AI code didn't change):
 #   that run's verdict stands, passed or failed;
 # - today's runs (UTC, the whole repo's, the weekly one too) have used the day's budget.
-# The weekly run and a run by hand always go ahead.
+# A run by hand always goes ahead. (Manual only since 2026-12-21: the workflow skips PRs and has no weekly run.)
 #
 # Usage (GH_TOKEN, GITHUB_REPOSITORY and EVENT set; on a PR also PR and HEAD_BRANCH): scripts/evals-plan.sh
 #   Writes run=true|false, code= (a hash of the AI code) and day= to GITHUB_OUTPUT, when set. Exits 1 when the check
@@ -94,5 +94,5 @@ if [ -n "$earlier" ]; then
 fi
 
 used=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=evals-day-$day-&per_page=1" --jq '.total_count')
-[ "$used" -lt "$budget" ] || skip 1 "Eval budget for today used; runs again tomorrow or on the weekly run. ($used of $budget runs today, UTC.)"
+[ "$used" -lt "$budget" ] || skip 1 "Eval budget for today used; runs again tomorrow. ($used of $budget runs today, UTC.)"
 go
