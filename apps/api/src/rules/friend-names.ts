@@ -1,6 +1,6 @@
-// Which of your friends a name in a message to Nudge means (specs/010-nudge-agent, "The AI calls"). The model copies
-// names as you wrote them and this code decides, so the same name always finds the same friend. Tim, 2026-12-16: he
-// typed "June" for his friend Jeun and got a card for a stranger.
+// Friends' names in words (specs/010-nudge-agent, "The AI calls"): the plain name a sentence uses, the friends a
+// message names, and the shortlist of friends sent with a chat message. The model picks which friend a name means
+// (Tim, 2026-12-20: "yes switch to the ai picking the friend").
 
 export interface NamedFriend {
   id: string;
@@ -136,4 +136,27 @@ export function mentionedIn<T extends NamedFriend>(text: string, friends: T[], a
 export function namedIn<T extends NamedFriend>(text: string, friends: T[], asAName = false): T[] {
   const shared = (friend: T): boolean => friends.filter((f) => plain(f.shortName) === plain(friend.shortName)).length > 1;
   return mentionedIn(text, friends, asAName).filter((friend) => !shared(friend));
+}
+
+// The most friends sent with a chat message, and how many go when there are more (spec 010, "The AI calls").
+const ALL_UP_TO = 50;
+const CLOSEST = 20;
+
+// The friends sent with a chat message, for the model to pick from: all of them up to 50; past that, the 20 whose
+// names are closest to a word in the message (fewest letters to change, for its length; a name with no capitals,
+// as in Chinese, anywhere in it, as mentionedIn finds them), plus `keep` (the friends on the chat's open cards and the
+// one the message is about). In the order of your friends.
+export function shortlist<T extends NamedFriend>(text: string, friends: T[], keep: string[]): T[] {
+  if (friends.length <= ALL_UP_TO) return friends;
+  const words = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w !== "");
+  const caseless = (name: string) => /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name);
+  const away = (friend: T): number => {
+    const names = plain(friend.shortName).split(" ");
+    if (names.some((n) => caseless(n) && text.includes(n))) return 0;
+    const gaps = words.flatMap((w) => names.map((n) => edits(w, n) / Math.max(Array.from(w).length, Array.from(n).length)));
+    return Math.min(1, ...gaps);
+  };
+  const ranked = friends.map((friend, i) => ({ friend, i, away: away(friend) })).sort((x, y) => x.away - y.away || x.i - y.i);
+  const picked = new Set(ranked.slice(0, CLOSEST).map((r) => r.friend.id));
+  return friends.filter((f) => picked.has(f.id) || keep.includes(f.id));
 }

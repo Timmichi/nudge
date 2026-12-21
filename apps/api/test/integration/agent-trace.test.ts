@@ -78,9 +78,10 @@ describe("the chat inspector's traces", () => {
     expect(Object.keys(answer).sort()).toEqual(["answer", "line", "outcome"]);
     const got = await call(who, "GET", `/v1/debug/agent-trace/${actionId}`);
     expect(got.statusCode).toBe(200);
-    const trace = got.json<{ sent: { system: string; messages: { content: { text: string }[] }[] }; answer: { text: string; model: string }; told: unknown }>();
-    expect(trace.sent.system).toContain("You are Nudge");
-    expect(JSON.parse(trace.sent.messages[0]?.content[0]?.text ?? "{}")).toMatchObject({ message: "Dinner with Noa friday at 7", friends: ["Noah"] });
+    const trace = got.json<{ sent: { system: { text: string }[]; messages: { content: { text: string }[] }[] }; answer: { text: string; model: string }; told: unknown }>();
+    expect(trace.sent.system[0]?.text).toContain("You are Nudge");
+    expect(trace.sent.system[1]?.text).toContain('{"ref":"f1","name":"Noah"}');
+    expect(JSON.parse(trace.sent.messages[0]?.content[0]?.text ?? "{}")).toMatchObject({ message: "Dinner with Noa friday at 7" });
     expect(JSON.parse(trace.answer.text)).toEqual({ answer: { kind: "cards", cards: [card] } });
     expect(trace.told).toEqual(answer);
     const other = await signedUp("America/New_York");

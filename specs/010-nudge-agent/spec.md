@@ -343,12 +343,15 @@ way past, and each has a test.
     once when the account is deleted. The privacy policy says: sent to Anthropic to talk with you about your friends and plans, make your cards, ideas, texts and nightly nudges, and sort your notes by who they're about (talk first, spec 015), not used for
     training, deleted by Anthropic within 30 days unless flagged by their safety systems.
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
-    agent gets friends' short names (for matching "Noah"), today's date and your time zone, the pinned card, the
-    open chat's turns and open cards (friends by short name), and for the friends the chat is about (talk first: at
+    agent gets, with every chat message, your friends to pick from: each one's plain short name under a label ("f1"),
+    and the full name of a friend whose first name another friend has ("Sam Kim", "Sam Lee"), all of them up to 50,
+    else the 20 closest to the message's words. They come after the rules in the system prompt, so both are cached
+    between messages, and ai_calls logs the cached tokens at their own prices. Also today's date and your time zone,
+    the pinned card, the open chat's turns and open cards, and for the friends the chat is about (talk first: at
     most 3, named in your message or the last turns; was one): their rhythm, the last 10 bubbles with them, and once
     Notes exist (F8), their lines and What Nudge knows, chosen as `specs/015-notes` says. With no friend named, only
-    your Me lines (spec 015). Never surnames, birthdays, contact details, the notes of a friend the chat isn't about,
-    or ids.
+    your Me lines (spec 015). Never other surnames, birthdays, contact details, the notes of a friend the chat isn't
+    about, or ids.
 12. **Testing.** About 50 cases with promptfoo (section "Tests"), plus one attack scan before launch.
 
 **Notes go in as data.** A friend's note lines are sent JSON-encoded inside a `<saved_notes friend="Noah">` block

@@ -9,7 +9,7 @@ import { mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { FOR_YOU, IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
+import { FOR_YOU, IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellAsk, type TellTrace, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
@@ -83,6 +83,18 @@ export function mostDueFirst<T extends StoredFriend>(friends: T[], today: string
 export function ideasFriend(friends: StoredFriend[], turns: { from: "you" | "nudge"; text: string }[]): StoredFriend | null {
   const forWhom = IDEAS_LINE.exec(lastNudgeLine(turns))?.[1];
   return forWhom === undefined ? null : named(friends, forWhom);
+}
+
+// Your friends for Nudge to pick from (spec 010, "The AI calls"): plain names, as Nudge writes them in its lines and
+// titles ("Dinner with Rachel"; docs/copy.md), and the full name of a friend whose name starts like another friend's
+// ("Sam K." and "Sam L."), so "Sam Kim" and "Sam Lee" can be told apart.
+function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
+  const first = (f: StoredFriend) => plainName(f.shortName).toLowerCase().split(" ")[0];
+  return friends.map((f) => {
+    const shared = f.lastName !== null && friends.some((other) => other.id !== f.id && first(other) === first(f));
+    const fullName = shared ? plainName(`${f.firstName} ${f.lastName ?? ""}`) : undefined;
+    return { id: f.id, shortName: plainName(f.shortName), ...(fullName === undefined ? {} : { fullName }) };
+  });
 }
 
 async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string): Promise<AboutFriend> {
@@ -211,8 +223,7 @@ export function createAgent(
     const ask = {
       text: message.text,
       spoken: message.spoken,
-      // Plain names, as Nudge writes them in its lines and titles ("Dinner with Rachel"; docs/copy.md).
-      friends: yours.map((f) => ({ id: f.id, shortName: plainName(f.shortName) })),
+      friends: forPicking(yours),
       today,
       date: localAt(user.timeZone, clock).day,
       time: localAt(user.timeZone, clock).time,
