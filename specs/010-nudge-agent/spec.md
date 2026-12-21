@@ -56,15 +56,20 @@ is saved: the card's saved line says it.
   safety check still runs.
 
 **What this changes elsewhere** (each marked "(talk first)" below):
-- "What it won't do": chit-chat about your friends and plans is in; the rest stays out.
+- It replaces "What it won't do"'s ban on chit-chat: chit-chat about your friends and plans is in; the rest stays
+  out (rewritten below).
 - The relationship redirect the chat builder was going to add (steering friend talk to a promise or note) folds in
   here: Nudge talks first and offers to save when there's something to keep, instead of redirecting.
 - Answering questions about friends is part of talking, not a job of its own: same call, same answer form.
 - The answer form gains `talk`: Nudge's words (at most 400 characters, 2 or 3 short sentences), optionally one
   `offer` (a promise, reminder or note card, filled in as today) and the `refs` of the notes it used. Code drops any
   reply that claims something was saved, sent or done ("I've added…", "Saved") and shows the card alone.
-- Nudge's own words: in a talk answer the model writes them; the lines around cards stay the server's ("Here's a plan
-  for Noah."). Both carry the AI tag and Report.
+- It replaces "the server writes Nudge's one line, never the model" (Voice, below) for talk answers: the model now
+  writes those replies, held in by the guardrails above, the 400-character limit, and code dropping any reply that
+  claims a save. The short lines around cards stay the server's ("Here's a plan for Noah."), and so do the fixed
+  words. Both kinds carry the AI tag and Report.
+- The consent sheet's wording (Fixed words, below) adds talking, and sorting your notes by who they're about (spec
+  015, #648).
 - Memory within a chat: the model gets the last 20 turns (was 10). Nothing is summarised: a summary can drop what
   you said (research report, the inbox agent that lost "STOP"). A chat still clears at 3 AM or with New chat.
 - The safety check reads your message and your last 3 turns, so risk that builds over a conversation is seen
@@ -165,7 +170,7 @@ decision, with their own tests).
   no emoji, written to `docs/copy.md`, never claiming something was saved. Around cards, one short, warm line
   before them, with the friend's name, no emoji, at most 100 characters ("Here's
   a plan for Noah."). No human name, no personality, never asks how you feel. The server writes this line from the
-  answer, never the model, so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
+  answer, never the model (in a talk answer the model writes the reply, and code drops one that claims a save), so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
   promise…" with no card): "Here's a plan for Noah.", "Here's a note and a reminder for Noah.", "3 ideas for Sam" (the
   ideas' heading), for a card the chat already shows the one thing that changed ("Here's the plan with no reminder.",
   "Here's the plan at 8 PM.", "Here's the plan for Sat.", "Here's the plan without Sam.", or "Here's the updated plan."
@@ -361,10 +366,13 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Over the daily limit / AI unavailable:** "Nudge can't answer right now. Your words are still here. Try again later,
   or make it by hand." (The cause may be today's limit, the month's, or Nudge switched off.) The words go back in the box; nothing is saved (Tim, 2026-12-16).
 - **Not now:** "Nudge needs your OK before it reads messages. Your words are still here." The words go back in the box.
-- **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards, suggest ideas and texts, and
-  each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first names,
-  what you've noted about them, and your recent plans with them (what, when, and how they went). Anthropic doesn't
-  train on it and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Buttons
+- **Consent sheet** (talk first, with spec 015's tagging): "Nudge uses AI from Anthropic (Claude) to talk with you
+  about your friends and plans, turn what you say into cards, suggest ideas and texts, sort your notes by who they're
+  about, and each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first
+  names, your notes, and your recent plans with them (what, when, and how they went). Anthropic doesn't train on it
+  and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Was: "…to turn what you
+  say into cards, suggest ideas and texts, and each night to suggest nudges for your friends. For that we send
+  Anthropic your words, your friends' first names, what you've noted about them, and your recent plans…". Buttons
   **Allow** and **Not now**. Settings › Privacy can change it later.
 
 **What Allow covers** (Tim, 2026-12-16: "Yeah, this is all fine."): the chat, tidying speech and Text drafts. Before
