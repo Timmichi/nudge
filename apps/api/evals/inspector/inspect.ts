@@ -3,8 +3,9 @@
 //   pnpm --filter @nudge/api inspect
 // It starts the local Postgres, our real API with the real model (the eval key, as the evals use it) and a page on
 // http://127.0.0.1:3150. The API restarts on every saved change, so a change to a rule or to Nudge's instructions shows
-// on the next message. The page and the API listen on this Mac only; what you type goes to the local API and from
-// there to Anthropic, as on the phone, and is kept nowhere else. Ctrl-C stops it all.
+// on the next message. The page listens on this Mac only; the API listens as `pnpm dev`'s does, on this Mac's network
+// too, with sign-ins only this process can make. What you type goes to the local API and from there to Anthropic, as
+// on the phone, and is kept nowhere else. Ctrl-C stops it all.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -42,6 +43,10 @@ interface Chat {
   today: string;
 }
 
+// What was started, to stop on every way out: Ctrl-C, or a failure after the API is up (it holds the eval key).
+const started: (() => Promise<unknown>)[] = [];
+const stopAll = () => Promise.all(started.map((stop) => stop()));
+
 async function main(): Promise<void> {
   const key = evalKey();
   if (key === null) throw new Error("No eval key: put the line ANTHROPIC_EVAL_KEY=... in ~/.config/nudge/eval.env.");
@@ -52,7 +57,9 @@ async function main(): Promise<void> {
   const outDir = join(apiDir, "evals/results");
   mkdirSync(outDir, { recursive: true });
   const supabase = await fakeSupabase();
+  started.push(() => new Promise((resolve) => supabase.server.close(resolve)));
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+  started.push(() => pool.end());
   const api = await startApi({
     port: API_PORT,
     databaseUrl,
@@ -61,6 +68,7 @@ async function main(): Promise<void> {
     logPath: join(outDir, "inspect-api.log"),
     watch: true,
   });
+  started.push(api.stop);
   const newChat = async (): Promise<Chat> => {
     const account = await signUp(api.url, supabase.signIn, pool);
     return { account, turns: [], open: [], entries: [], today: account.today() };
@@ -120,6 +128,10 @@ async function main(): Promise<void> {
     return [200, state()];
   }
 
+  server.once("error", (error) => {
+    console.error(`The page couldn't start on port ${String(PAGE_PORT)}: ${error.message}. Is the inspector already running?`);
+    void stopAll().then(() => process.exit(1));
+  });
   server.listen(PAGE_PORT, "127.0.0.1", () => {
     console.log(`The chat inspector is on ${PAGE}. The API restarts when you save a change. Ctrl-C stops it.`);
     spawnSync("open", [PAGE]);
@@ -127,7 +139,7 @@ async function main(): Promise<void> {
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       server.close();
-      void Promise.all([api.stop(), pool.end(), new Promise((resolve) => supabase.server.close(resolve))]).then(() => process.exit(0));
+      void stopAll().then(() => process.exit(0));
     });
   }
 }
@@ -176,7 +188,8 @@ function read(request: IncomingMessage): Promise<string> {
   });
 }
 
-main().catch((error: unknown) => {
+main().catch(async (error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
+  await stopAll();
   process.exit(1);
 });
