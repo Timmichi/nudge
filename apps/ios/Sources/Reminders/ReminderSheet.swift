@@ -150,12 +150,15 @@ struct ReminderSheet: View {
             gaveKeyboard = true
             whatTyping = true
             try? await Task.sleep(for: .milliseconds(500))
+            // Not if a picker opened meanwhile, or Details has the keyboard (from /code-review).
+            guard !Task.isCancelled, !detailsTyping else { return }
             if !whatTyping, draft.what.isEmpty { whatTyping = true }
         }
     }
 
-    /// Before the default is read, the server picks it, so a quick Return still saves.
-    private var canSave: Bool { draft.canSave && !saving }
+    /// On a new card, before the default is read, the server picks it, so a quick Return still saves. A reminder already
+    /// made waits for it: a day given to a No day yet reminder needs the default the card shows (from /code-review).
+    private var canSave: Bool { draft.canSave && !saving && !(reading && editing != nil) }
 
     /// Return in What saves, once What has words (Tim, 2026-12-21); before, it does nothing and the keyboard stays.
     private func returned() {
