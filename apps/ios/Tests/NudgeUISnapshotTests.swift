@@ -115,6 +115,23 @@ struct NudgeUISnapshotTests {
             ChatCardsStates([.notes]), named: "chat-note-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Talking with Nudge (talk first; board row "talk first, save when you're ready"): a reply with the days of the two
+    /// notes it used beside the AI tag, then the offered card with Promise it and a quiet Not now. Break: Not now turning
+    /// maroon, or the note days leaving the reply.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatTalk(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatTalkStates([.offer]), named: "chat-talk-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The offered card promised, and after Not now: a quiet "Not saved" with Promise it as a link, at the buttons'
+    /// height. Break: the card changing height when its buttons change, or Promise it gone after Not now.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatTalkAfter(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatTalkStates([.after]), named: "chat-talk-after-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
     /// …", the Change links go and an empty part says "No time" or "No details"; and sent feedback as one line. Break:
     /// the saved card shrinking to one line again (everything under it would jump), the button still showing, or a
