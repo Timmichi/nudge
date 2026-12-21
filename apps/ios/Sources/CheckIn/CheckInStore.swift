@@ -6,16 +6,6 @@ import Observation
 /// `Sheet/check-in · …`): the days waiting, and each row's answer, saved on its tap. It opens by itself on the first
 /// open with something waiting; Finish later closes it and the pill brings it back.
 @MainActor @Observable final class CheckInStore {
-    /// Kept for HomeView's Submit handler, which `submit()` never hands one to any more (removed with it, at the top
-    /// of this stack).
-    struct Sent: Equatable, Sendable {
-        let day: String
-        let bubbleId: String
-        let friendId: String?
-        let answer: CheckInAnswer
-        let stillWant: StillWant?
-    }
-
     /// The stars chip's new numbers after a tap paid or took back stars (`object` is a `StarsNow`). Today reads it,
     /// so the chip moves on the tap.
     static let starsMoved = Notification.Name("CheckInStore.starsMoved")
@@ -33,8 +23,6 @@ import Observation
     private(set) var closedDays: Set<String> = []
     /// The sheet is showing.
     var shown = false
-    /// Always false: nothing waits to be sent. Kept for HomeView's Submit handler.
-    let failed = false
     /// The next read that finds something waiting opens the sheet by itself: on opening the app, and each time it
     /// comes back to the front.
     var opensOnNextRead = true
@@ -193,12 +181,6 @@ import Observation
             closedDays.insert(day)
         }
         return true
-    }
-
-    /// Back to Today: closes the sheet. Today reads again when this returns nil, which settles the days all answered.
-    func submit() async -> [Sent]? {
-        shown = false
-        return nil
     }
 
     /// Waits for the taps sent so far to come back.

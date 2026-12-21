@@ -81,28 +81,3 @@ import OpenAPIRuntime
         return CheckInGiven(answer: answer, then: then, stars: stars)
     }
 }
-
-/// A new day picked under a No, as one POST /bubbles/:id/new-day: the friends on this promise who picked this day (nil
-/// on a promise to yourself, which makes up your own part).
-struct NewDayAsk: Equatable {
-    let bubbleId: String
-    let day: String
-    let friendIds: [String]?
-
-    /// Per promise and day, in the order sent: Priya on Monday and Noah on Tuesday are two promises, both on Monday
-    /// one with the two of them, and a friend left on Skip is on none (specs/008-stars-streak, "The API").
-    static func from(_ sent: [CheckInStore.Sent]) -> [NewDayAsk] {
-        var asks: [NewDayAsk] = []
-        for answer in sent {
-            guard case .pickNewDay(let day?) = answer.stillWant else { continue }
-            let friends = answer.friendId.map { [$0] }
-            if let at = asks.firstIndex(where: { $0.bubbleId == answer.bubbleId && $0.day == day }) {
-                let both = (asks[at].friendIds ?? []) + (friends ?? [])
-                asks[at] = NewDayAsk(bubbleId: answer.bubbleId, day: day, friendIds: both.isEmpty ? nil : both)
-            } else {
-                asks.append(NewDayAsk(bubbleId: answer.bubbleId, day: day, friendIds: friends))
-            }
-        }
-        return asks
-    }
-}
