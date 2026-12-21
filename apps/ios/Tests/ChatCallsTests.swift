@@ -12,18 +12,19 @@ struct ChatCallsTests {
         APIClient.make(config: config, transport: transport, accessToken: { realToken })
     }
 
-    /// The route takes at most 10 turns, each at most 2,000 characters: the newest 10 go, each cut to fit, so a long
-    /// chat still gets an answer. Break: sending all 12 or a 2,100-character turn, which the server refuses (400).
-    @Test func sendsTheNewestTenTurnsEachCutToFit() async throws {
+    /// The route takes at most 20 turns (talk first; was 10), each at most 2,000 characters: the newest 20 go, each cut
+    /// to fit, so a long chat still gets an answer. Break: sending all 22 or a 2,100-character turn, which the server
+    /// refuses (400), or still only 10, so Nudge forgets what you said a few messages back.
+    @Test func sendsTheNewestTwentyTurnsEachCutToFit() async throws {
         let transport = StubTransport(json: #"{"outcome":"off_topic"}"#)
-        let turns = (1...12).map { ChatCalls.Turn(from: .you, text: "\($0) " + String(repeating: "a", count: 2_100)) }
+        let turns = (1...22).map { ChatCalls.Turn(from: .you, text: "\($0) " + String(repeating: "a", count: 2_100)) }
         let answer = await ChatCalls.tell(
             api(transport), actionId: UUID().uuidString, text: "make it Sunday", spoken: false, turns: turns)
         #expect(answer.offTopic)
         let body = try #require(transport.bodies.first?.data(using: .utf8))
         let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         let texts = try #require((sent["turns"] as? [[String: String]])?.compactMap { $0["text"] })
-        #expect(texts.count == 10)
+        #expect(texts.count == 20)
         #expect(texts.first?.hasPrefix("3 ") == true)
         #expect(texts.allSatisfy { $0.count == 2_000 })
     }

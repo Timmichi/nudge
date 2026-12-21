@@ -227,6 +227,16 @@ import Observation
                     ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn)),
                     at: firstNew)
             }
+        case .talk(let line, let cards):
+            // Talk first: shown as cards are, each marked as offered, so its buttons are Promise it and Not now.
+            await show(
+                .cards(
+                    line: line,
+                    cards.map {
+                        var offered = $0
+                        offered.offered = true
+                        return offered
+                    }, offerNote: false), to: message, you: you)
         case .feedback(let line, let words):
             answered(you)
             items.append(ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: line)))
@@ -303,6 +313,9 @@ import Observation
                 continue
             }
             matched += 1
+            // A change keeps the card an offer, and keeps its Not now.
+            card.offered = card.offered ?? before.offered
+            card.notNow = card.notNow ?? before.notNow
             let id = items[open].id
             let beforeActionId = items[open].actionId
             items[open].body = .card(card, saved: nil)
@@ -416,6 +429,25 @@ import Observation
     }
 
     // MARK: Saving a card
+
+    /// Not now on an offered card (talk first): it stays, as "Not saved" with Promise it as a link, and the turn its
+    /// line went back in says "not now", so Nudge doesn't offer it again in this chat.
+    func leaveOffer(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body
+        else { return }
+        var left = card
+        left.notNow = true
+        items[index].body = .card(left, saved: nil)
+        let was = ChatWords.turn(card, name: name)
+        if let line = items[..<index].lastIndex(where: {
+            if case .nudge(_, _, let turn?) = $0.body { turn.contains(was) } else { false }
+        }), case .nudge(let words, let fromAI, let turn?) = items[line].body {
+            items[line].body = .nudge(
+                line: words, fromAI: fromAI,
+                turn: turn.replacingOccurrences(of: was, with: ChatWords.turn(left, name: name)))
+        }
+        keep()
+    }
 
     /// The card's one button: saved through the same route as by hand, then the card shrinks to its one line. Each
     /// call carries the card's save id, so a retry never saves it twice.
