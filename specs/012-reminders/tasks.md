@@ -41,7 +41,7 @@ iOS
   Recently deleted. Shows: screenshots by the frames.
 - [ ] **I5. Coming up's reminders**: the Reminders chip, "No day yet", search, a reminder row opening its card; reads
   `type: "reminder"` and skips types it doesn't know. Shows: screenshots.
-- [ ] **I6. A promise's reminder**: the row on every promise card, "Move your reminder too?", "Keep your reminder for
+- [ ] **I6. A promise's reminder**: the row on every promise card, "Reminder moved to … · Keep the old time", "Keep your reminder for
   Sat 9 AM?", Make it a reminder instead, Remind me instead (the card, filled in), and Remind me in the check-in, after a call-off and after
   a rhythm renewal. Shows: a video of each sheet.
 - [ ] **I7. Notifications on the phone**: the capability, the token, iOS's question at the first save that pings,
@@ -50,7 +50,7 @@ iOS
 
 - [ ] **8. F: the setup in `plan.md`** (the APNs key into Railway, Push Notifications on the app id).
 - [ ] **9. F: on your iPhone** (Nudge Staging against staging, after S6 and 8): make a reminder for two minutes from
-  now and lock the phone; it pings once. Make "Dinner with Noah" for tonight, see the bell, move it and Move it too;
+  now and lock the phone; it pings once. Make "Dinner with Noah" for tonight, see the bell, move it and see its reminder move;
   call it off and see no ping. Tick a reminder and Undo. With Next day, let one go 3 days late and pick New day ›
   Tomorrow. Get the 8 PM review and the 6 PM one (set their times a
   minute ahead in Settings › Notifications). Screenshots.
