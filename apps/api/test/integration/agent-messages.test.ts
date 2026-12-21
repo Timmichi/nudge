@@ -230,6 +230,55 @@ describe("POST /v1/agent/messages", () => {
     expect(texts.slice(1).join("").match(/"note":\d+/g)).toHaveLength(20);
   });
 
+  // Spec 015 decision 22, "In the chat": every line the chat gets says who a text drafted with it may go to, as
+  // factsFor's rules give it today (Fri Aug 15 2031). Break: a private, unread, stale, replaced or shared-with-two
+  // line marked as fine to mention, the 6 weeks counted from the wrong day, or an allergy kept out of a group plan.
+  it("sends each line with who a drafted text using it may go to", async () => {
+    const a = await consented();
+    const sam = await friend(a, "Sam");
+    const priya = await friend(a, "Priya");
+    const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-08-01', 'Notes') returning id", [a.id]);
+    const lines: [string, string | null, string, string[]][] = [
+      ["Sam has a peanut allergy", "open", "2031-06-01", [sam]],
+      ["Sam tore his ACL, surgery Friday", "them", "2031-08-10", [sam]],
+      ["Sam hurt his knee skiing", "them", "2031-06-01", [sam]],
+      ["Sam has been on Lexapro since March", "private", "2031-08-01", [sam]],
+      ["Sam goes to church most Sundays", null, "2031-08-01", [sam]],
+      ["Sam and Priya both have the flu", "them", "2031-08-12", [sam, priya]],
+    ];
+    for (const [position, [text, share, writtenOn, tagged]] of lines.entries()) {
+      const line = randomUUID();
+      await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on, share) values ($1, $2, $3, $4, $5, $6, $7)", [
+        line,
+        note.rows[0]?.id,
+        a.id,
+        position,
+        text,
+        writtenOn,
+        share,
+      ]);
+      for (const friendId of tagged) {
+        await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [note.rows[0]?.id, a.id, line, friendId]);
+      }
+    }
+    await tell(a, { text: "help me text Sam" });
+    const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+    const content = request?.messages[0]?.content;
+    const block = Array.isArray(content) && content[1]?.type === "text" ? content[1].text : "";
+    const shares = Object.fromEntries(
+      block.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as { text: string; share: string }).map((l) => [l.text, l.share]),
+    );
+    expect(shares).toEqual({
+      "Sam has a peanut allergy": "ok anywhere",
+      // Written Aug 10: day 42 is Sep 21.
+      "Sam tore his ACL, surgery Friday": "ok to mention to Sam until 2031-09-21",
+      "Sam hurt his knee skiing": "you only",
+      "Sam has been on Lexapro since March": "you only",
+      "Sam goes to church most Sundays": "you only",
+      "Sam and Priya both have the flu": "you only",
+    });
+  });
+
   // Spec 010, "The AI calls": your friends go with the message for Nudge to pick from, as plain names, with the full
   // name of each friend whose first name another has, so "Sam Kim" and "Sam Lee" can be told apart. Break: a Sam sent
   // without a full name, a full name sent for everyone, or the heart left in "Rachel ❤️".

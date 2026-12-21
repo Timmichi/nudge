@@ -49,6 +49,17 @@ export function factsFor<T extends Pick<Fact, "share" | "writtenOn" | "friendIds
   });
 }
 
+// Who a text Nudge drafts with a note line may go to (the chat's lines, spec decision 22 "In the chat"): anyone, only
+// the friend whose block it's in until a day, or only you. Code works it out with factsFor's rules on `today`, so a
+// fact and a line are judged the same way.
+export type Reach = { to: "anyone" } | { to: "friend"; until: string } | { to: "you" };
+
+export function reachOf(line: Pick<Fact, "share" | "writtenOn" | "friendIds" | "replacedBy">, friendId: string, today: string): Reach {
+  if (factsFor({ to: "group" }, [line], today).length > 0) return { to: "anyone" };
+  if (factsFor({ to: "friend", friendId }, [line], today).length > 0) return { to: "friend", until: addDays(line.writtenOn, THEM_DAYS) };
+  return { to: "you" };
+}
+
 export interface KnowsStore {
   // What Nudge knows about your friend, on your `today`; null when they aren't yours or are in Recently deleted.
   knows(userId: string, friendId: string, today: string): Promise<Knows | null>;
