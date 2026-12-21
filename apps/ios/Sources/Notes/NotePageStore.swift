@@ -244,14 +244,26 @@ import os
         return nil
     }
 
-    /// Another phone, or the chat, saved this page since it was read here: what's typed here stays, and the lines
-    /// saved there that this phone never had join it, so the next save keeps both.
+    /// Another phone, or the chat, saved this page since it was read here. A line typed into here keeps its words;
+    /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
+    /// never had join after the line they follow there, so the next save keeps both.
     private func catchUp(_ read: NotePage) {
+        let before = Dictionary(uniqueKeysWithValues: (page?.lines ?? []).map { ($0.id, $0.text) })
+        let theirs = Dictionary(uniqueKeysWithValues: read.lines.map { ($0.id, $0.text) })
+        var merged = lines.compactMap { line -> Typed? in
+            guard before[line.id] == line.text else { return line }
+            return theirs[line.id].map { Typed(id: line.id, text: $0) }
+        }
         let here = Set(lines.map(\.id))
-        let added = read.lines.filter { !seen.contains($0.id) && !here.contains($0.id) }
+        for (at, line) in read.lines.enumerated() where !seen.contains(line.id) && !here.contains(line.id) {
+            let follows = read.lines[..<at].last { earlier in merged.contains { $0.id == earlier.id } }
+            let spot = follows.flatMap { earlier in merged.firstIndex { $0.id == earlier.id } }.map { $0 + 1 } ?? 0
+            merged.insert(Typed(id: line.id, text: line.text), at: spot)
+        }
+        if merged.last?.text.isEmpty != true { merged.append(.empty()) }
+        lines = merged
         page = read
         seen.formUnion(read.lines.map(\.id))
-        lines.insert(contentsOf: added.map { Typed(id: $0.id, text: $0.text) }, at: lines.count - 1)
         edited = true
     }
 

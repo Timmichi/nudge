@@ -122,6 +122,31 @@ import Testing
         #expect(await eventually { notes.problem == nil && notes.page?.version == "v3" })
     }
 
+    // Break: the merge after a 409 keeping this phone's copy of every line, so a line another phone changed goes back
+    // to its old words and one it deleted comes back, or a line saved there going to the bottom instead of after the
+    // line it follows there. Plan: "409 changed (another phone saved since `version`)".
+    @Test func aSaveFromElsewhereKeepsItsChangesAndDeletions() async throws {
+        let server = FakeServer([
+            .json(
+                .ok,
+                Self.page(
+                    version: "v1",
+                    [("a", "Noah is sick", nil), ("b", "Sam's moving", nil), ("c", "Coffee Friday", nil)]))
+        ])
+        let notes = store(server)
+        await notes.load()
+        notes.type("Noah is sick, flu", into: "a")
+        let there: [(String, String, String?)] = [
+            ("a", "Noah is sick", nil), ("n", "Lunch with Priya", nil), ("b", "Sam's moving to Denver", nil),
+        ]
+        server.answers += [
+            .json(.conflict, #"{"error":"changed"}"#), .json(.ok, Self.page(version: "v2", there)),
+            .json(.ok, Self.page(version: "v3", [])),
+        ]
+        await pauseEnds(server, until: 4)
+        #expect(try sentLines(server.bodies[3]) == ["Noah is sick, flu", "Lunch with Priya", "Sam's moving to Denver"])
+    }
+
     // Break: Restore not reaching the server, or losing the restored lines or what was typed. Spec item 9: "Today's
     // note is in Recently deleted. Restore it to add to it." with Restore.
     @Test func restoringADeletedPageKeepsWhatWasTyped() async throws {
@@ -138,7 +163,8 @@ import Testing
         ]
         await notes.restore()
         #expect(server.requests[2].path?.hasSuffix("/restore") == true)
-        #expect(try sentLines(server.bodies[3]) == ["Noah is back from Denver", "Noah is sick"])
+        // The restored line goes back to its place on the page, ahead of the one written since.
+        #expect(try sentLines(server.bodies[3]) == ["Noah is sick", "Noah is back from Denver"])
         #expect(notes.problem == nil)
     }
 
