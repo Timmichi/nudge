@@ -48,6 +48,8 @@ public struct StreakMilestone: View {
         }
         .clipped()
         .ignoresSafeArea()
+        // Laid out at the board's places: larger text sizes grow it only so far, so nothing runs into the next line.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .contentShape(Rectangle())
         .onTapGesture(perform: onCarryOn)
         .sensoryFeedback(.impact(weight: .heavy), trigger: step) { _, now in now == .rolling }
@@ -57,9 +59,10 @@ public struct StreakMilestone: View {
                 step = .after
                 return
             }
-            try? await Task.sleep(for: .seconds(1))
+            // A tap closes the screen, which cancels this: nothing more plays, and no haptic after it's gone.
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
             withAnimation(.smooth(duration: 0.8)) { step = .rolling }
-            try? await Task.sleep(for: .seconds(1.6))
+            do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
             withAnimation(.easeInOut(duration: 0.6)) { step = .after }
         }
         .accessibilityElement(children: .ignore)
@@ -109,10 +112,14 @@ public struct StreakMilestone: View {
             flame(now, 170).position(x: mid, y: y(235))
             number("\(days)", 190).tracking(-6).foregroundStyle(now.words).position(x: mid, y: y(432))
             Group {
-                Text("days showing up").font(NudgeFont.body(22, .bold, relativeTo: .title2))
-                    .foregroundStyle(now.words.opacity(0.8)).position(x: mid, y: y(562))
-                Text(line).font(NudgeFont.body(17, .regular, relativeTo: .body))
-                    .foregroundStyle(now.words.opacity(0.6)).position(x: mid, y: y(593))
+                // One stack, so the line wrapping on a narrow phone pushes down rather than over the label.
+                VStack(spacing: 4) {
+                    Text("days showing up").font(NudgeFont.body(22, .bold, relativeTo: .title2))
+                        .foregroundStyle(now.words.opacity(0.8))
+                    Text(line).font(NudgeFont.body(17, .regular, relativeTo: .body))
+                        .foregroundStyle(now.words.opacity(0.6)).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                .padding(.horizontal, NudgeSpace.xxl).position(x: mid, y: y(577))
                 Image("nudge-waving", bundle: .module).resizable().scaledToFit().frame(width: 120, height: 170)
                     .position(x: mid, y: y(713))
                 Text("Tap to carry on").font(NudgeFont.body(15, .semibold, relativeTo: .subheadline))
