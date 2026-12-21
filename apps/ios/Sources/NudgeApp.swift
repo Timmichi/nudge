@@ -110,6 +110,8 @@ struct RootView: View {
                         signOut: session.signOut
                     )
                     .id(userID)
+                    // For Settings › Staging's "Copy sign-in for the chat inspector" (StagingTodayGroup).
+                    .environment(session)
                 }
             }
         }

@@ -240,3 +240,18 @@ extension SessionStore {
         }
     }
 }
+
+#if NUDGE_TEST_ERROR_BUTTON
+    extension SessionStore {
+        /// Staging and Debug builds only: your own access token, for the chat inspector on your Mac
+        /// (apps/api/evals/inspector). Refreshed first when it has under 10 minutes left, so a paste lasts close to
+        /// an hour. The refresh goes through this app's own session, so the phone stays signed in.
+        func accessTokenForInspector() async throws -> String {
+            var current = try await auth.session
+            if current.expiresAt - Date().timeIntervalSince1970 < 10 * 60 {
+                current = try await auth.refreshSession()
+            }
+            return current.accessToken
+        }
+    }
+#endif
