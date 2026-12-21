@@ -5,7 +5,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import { PaidStars } from "../promises/answer-routes.js";
-import type { CheckInStore } from "./store.js";
+import { checkInRowOf, type CheckInRow, type CheckInStore } from "./store.js";
 
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
 const Row = z.object({
@@ -25,12 +25,25 @@ const Row = z.object({
 });
 // streakAtRisk: settling the day as missed would end the streak (never miss twice), for "Settle by 8:40 PM to keep
 // your 12-day streak" rather than "Monday counts as missed at 8:40 PM"; streak is the streak's length now.
+const Then = z.enum(["another_day", "friend_cancelled", "new_day", "remind_me"]);
+// A row answered by tap whose day hasn't settled (specs/008-stars-streak "Each tap counts"): the sheet opened again
+// shows it answered, and another tap still changes it.
+const AnsweredRow = Row.extend({
+  answer: AnswerWord,
+  after: Then.nullable(),
+  doneOn: z.string().nullable(),
+  newDay: z.string().nullable(),
+  changeId: z.string(),
+  stars: PaidStars,
+});
 const Day = z.object({
   day: z.string(),
   closesAt: z.iso.datetime(),
   streakAtRisk: z.boolean(),
   streak: z.int(),
   rows: z.array(Row),
+  // Its rows answered by tap; a day all answered has rows empty until it settles.
+  answered: z.array(AnsweredRow),
 });
 const Waiting = z.object({ days: z.array(Day) });
 const Submit = z.object({
@@ -74,7 +87,6 @@ const Settled = z.object({
   streak: z.object({ days: z.int(), best: z.int(), atRisk: z.boolean() }),
 });
 const RowKey = z.object({ bubbleId: z.string(), friendId: z.string().nullable(), day: z.iso.date() });
-const Then = z.enum(["another_day", "friend_cancelled", "new_day", "remind_me"]);
 // One tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on. After a No on a promise:
 // Did it another day (doneOn, one of the last 7 days, today included; a friend's part only), "Priya cancelled" (a
 // friend's part only), Pick a new day (newDay, one of the next 7 days) or Remind me (a reminder for today).
@@ -129,6 +141,17 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const { days, streak } = await checkIns.read(account, clock());
+        const rowOf = (r: CheckInRow, day: string) => ({
+          bubbleId: r.bubbleId,
+          friendId: r.friend?.id ?? null,
+          shortName: r.friend?.shortName ?? null,
+          ...(r.friend?.contactId == null ? {} : { contactId: r.friend.contactId }),
+          title: r.title,
+          kind: r.kind,
+          day,
+          required: r.required,
+          answers: r.answers,
+        });
         return {
           days: days.map((d) => ({
             day: d.day,
@@ -136,16 +159,15 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
             streak,
             // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
             closesAt: new Date(d.closesAt.getTime() - account.daysAhead * DAY_MS).toISOString(),
-            rows: d.rows.map((r) => ({
-              bubbleId: r.bubbleId,
-              friendId: r.friend?.id ?? null,
-              shortName: r.friend?.shortName ?? null,
-              ...(r.friend?.contactId == null ? {} : { contactId: r.friend.contactId }),
-              title: r.title,
-              kind: r.kind,
-              day: d.day,
-              required: r.required,
-              answers: r.answers,
+            rows: d.rows.map((r) => rowOf(r, d.day)),
+            answered: d.answered.map((a) => ({
+              ...rowOf(checkInRowOf(a), d.day),
+              answer: a.answer,
+              after: a.after,
+              doneOn: a.doneOn,
+              newDay: a.newDay,
+              changeId: a.changeId,
+              stars: a.stars,
             })),
           })),
         };

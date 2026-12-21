@@ -5,7 +5,7 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
-import { answersFor, clockFor, type Answer } from "../../rules/checkin.js";
+import { answersFor, clockFor, dayEndsAt, needsAnswer, type Answer } from "../../rules/checkin.js";
 import { defaultReminderPings, reminderDay } from "../../rules/reminders.js";
 import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
@@ -17,7 +17,7 @@ import { putBack, type After, type Before } from "../promises/undo.js";
 import { renewRhythms } from "../nudges/renew.js";
 import { addPings } from "../reminders/store.js";
 import { DEFAULT_CHOICE, doneWithPromise, promiseReminderOf, savePromiseReminder, whatOf } from "../reminders/promise-reminder.js";
-import { toToday, waitingRows, type Waiting } from "./settle.js";
+import { toToday, waitingRows, type Waiting, type You } from "./settle.js";
 import { lock, settleDueIn, type Person } from "./store.js";
 import { starsOf, type Summary } from "./summary.js";
 
@@ -55,7 +55,13 @@ interface Mark extends Picked {
   madeUpId?: string | undefined;
   madeUpChangeId?: string | undefined;
   reminderId?: string | undefined;
+  // Other days whose rows this answer took away (a kept promise floats off an earlier day's rhythm nudge): changing
+  // it would open them again, so it's refused once one of them has settled.
+  otherDays?: string[] | undefined;
 }
+
+// Thrown to roll back a change that can't stand (an earlier answer put back, then not waiting): answered not_waiting.
+class NotWaitingAnyMore extends Error {}
 
 interface Change {
   id: string;
@@ -160,6 +166,42 @@ async function standing(db: Db, userId: string, key: RowKey): Promise<Change | n
   return found.rows[0] ?? null;
 }
 
+// A row answered by tap whose day hasn't settled, with its answer (GET /check-in's `answered`).
+export interface Standing extends Picked {
+  bubble: YourBubble;
+  friendId: string | null;
+  day: string;
+  required: boolean;
+  changeId: string;
+  stars: Paid;
+}
+
+// Every answer standing on a day from `from` on that hasn't settled, oldest day first, so a sheet opened again shows
+// them answered.
+export async function standingAnswers(db: Db, you: You, from: string): Promise<Standing[]> {
+  const found = await db.query<Change>(
+    `select c.id, c.bubble_id, c.kind, c.old, c.new, c.created_at from bubble_changes c
+     where c.user_id = $1 and c.undone_at is null and c.new ? 'checkIn' and (c.new->'checkIn'->>'day')::date >= $2::date
+       and not exists (select 1 from settled_days s where s.user_id = c.user_id and s.day = (c.new->'checkIn'->>'day')::date)
+     order by c.new->'checkIn'->>'day', c.created_at, c.id`,
+    [you.id, from],
+  );
+  const standing: Standing[] = [];
+  for (const change of found.rows) {
+    const mark = change.new.checkIn;
+    const bubble = await readBubble(db, you.id, change.bubble_id);
+    if (bubble === null) continue;
+    const friendId = mark.friendId === "" ? null : mark.friendId;
+    // Whether it needed an answer is judged as it was on its day: Move to today re-dated it since.
+    const wasMoved = change.old.moved_at;
+    const movedAt = change.kind !== "moved" ? bubble.movedAt : typeof wasMoved === "string" ? new Date(wasMoved) : null;
+    const row = { kind: bubble.kind === "promise" ? ("promise" as const) : ("nudge" as const), nudgeType: bubble.nudgeType, friendId };
+    const required = needsAnswer({ ...row, createdAt: bubble.createdAt, movedAt }, dayEndsAt(you.timeZone, addDays(mark.day, -1)));
+    standing.push({ ...pickedOf(mark), bubble, friendId, day: mark.day, required, changeId: change.id, stars: mark.stars });
+  }
+  return standing;
+}
+
 // Puts an answer back: what it made first (a kept make-up's stars and catch-up, then the make-up itself; its
 // reminder), then the row as it was. False, and nothing written, when the bubble or a make-up it made has changed since
 // outside the check-in (a nudge moved to today and done there; a make-up kept, moved or called off on Today): that
@@ -223,21 +265,25 @@ async function apply(db: Db, person: Person, row: Waiting, tap: Tap, today: stri
   }
   // A No, and what was picked under it.
   if (tap.after === "another_day" && tap.doneOn !== undefined && tap.doneOn <= row.day) return keep(tap.doneOn);
+  // Once nothing of the promise is open, its reminder is done too, whichever part was answered last (as Submit does
+  // after all its answers; /code-review).
   if (tap.after === "friend_cancelled") {
     const { before } = await renewRhythms(db, userId, [row.friendId ?? ""], row.day, "cancelled", today);
     await set("friend_cancelled");
-    return plain("friend_cancelled", { rows, rhythm: before }, { doneOn: row.day });
+    const reminderDone = await doneWithPromise(db, userId, now, bubble.id);
+    return plain("friend_cancelled", { rows, rhythm: before }, { doneOn: row.day, reminderDone });
   }
   await set("missed");
+  const missed = plain("missed", { rows }, { reminderDone: await doneWithPromise(db, userId, now, bubble.id) });
   const broken = { id: bubble.id, text: bubble.text };
   if (tap.after === "another_day" && tap.doneOn !== undefined) {
     // Later than its day: broken, and made up by a promise kept that day; made up before its day settles, it takes no pip.
     const made = await makeUp(db, userId, broken, row.friendId, tap.doneOn, today, clock, now, true);
-    return { ...plain("missed"), awards: made.awards, made: { madeUpId: made.id, madeUpChangeId: made.changeId } };
+    return { ...missed, awards: made.awards, made: { madeUpId: made.id, madeUpChangeId: made.changeId } };
   }
   if (tap.after === "new_day" && tap.newDay !== undefined) {
     const made = await makeUp(db, userId, broken, row.friendId, tap.newDay, today, clock, now, false);
-    return { ...plain("missed"), made: { madeUpId: made.id } };
+    return { ...missed, made: { madeUpId: made.id } };
   }
   if (tap.after === "remind_me") {
     // Remind me: a reminder for that friend today, at the default time (specs/012-reminders, "Smaller rules").
@@ -249,9 +295,9 @@ async function apply(db: Db, person: Person, row: Waiting, tap: Tap, today: stri
     );
     const reminderId = insertedId(made.rows);
     await addPings(db, reminderId, pings);
-    return { ...plain("missed"), made: { reminderId } };
+    return { ...missed, made: { reminderId } };
   }
-  return plain("missed");
+  return missed;
 }
 
 const pickedOf = (tap: Tap | Mark): Picked => ({
@@ -264,7 +310,7 @@ const pickedOf = (tap: Tap | Mark): Picked => ({
 export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
   return {
     answer(person, now, tap) {
-      return inTransaction(pool, async (db) => {
+      return inTransaction(pool, async (db): Promise<Tapped> => {
         await lock(db, person.id);
         await settleDueIn(db, person, now);
         const today = todayFor(person, now).date;
@@ -283,20 +329,24 @@ export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
             dayAnswered: left.length === 0,
           };
         };
-        // Sent again: what the first one did.
+        // Sent again: what the first one did, or, if another tap has changed the row since, the answer standing now.
         const known = await knownAction(db, person.id, tap.actionId);
         if (known !== null) {
           const first = (await db.query<Change>("select new from bubble_changes where id = $1", [known.id])).rows[0];
           const mark = first?.new.checkIn;
-          if (mark === undefined || known.bubbleId !== key.bubbleId) return { status: "bad_request" };
-          return answered({ id: known.id, stars: mark.stars, picked: pickedOf(mark) }, []);
+          const same = mark !== undefined && known.bubbleId === key.bubbleId && mark.friendId === (key.friendId ?? "") && mark.day === key.day;
+          if (!same) return { status: "bad_request" };
+          const stands = known.undone ? await standing(db, person.id, key) : { id: known.id, new: { checkIn: mark } };
+          if (stands === null) return { status: "not_waiting" };
+          return answered({ id: stands.id, stars: stands.new.checkIn.stars, picked: pickedOf(stands.new.checkIn) }, []);
         }
         // Changing your mind: the earlier answer is put back first, while its day hasn't settled. (Move to today
         // re-dated the bubble, so only a row with no answer yet must still be on its day.)
         const earlier = await standing(db, person.id, key);
         if (earlier !== null) {
-          const settled = await db.query("select 1 from settled_days where user_id = $1 and day = $2", [person.id, key.day]);
           const bubble = await readBubble(db, person.id, key.bubbleId);
+          const days = [key.day, ...(earlier.new.checkIn.otherDays ?? [])];
+          const settled = await db.query("select 1 from settled_days where user_id = $1 and day = any($2::date[])", [person.id, days]);
           if ((settled.rowCount ?? 0) > 0 || bubble === null) return { status: "not_waiting" };
           const kind = bubble.kind === "promise" ? "promise" : "nudge";
           if (!fits(tap, { kind, nudgeType: bubble.nudgeType, friendId: key.friendId }, today)) return { status: "bad_request" };
@@ -305,28 +355,37 @@ export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
         const before = await waitingRows(db, you, today);
         const row = before.find((r) => sameRow(r, key));
         if (row === undefined) {
-          // Put back, it waits again; if it doesn't, nothing of this call may stay.
-          if (earlier !== null) throw new Error("a row put back isn't waiting");
+          // Put back, it should wait again; if it doesn't (a break started since hides it), nothing of this call
+          // may stay (/code-review).
+          if (earlier !== null) throw new NotWaitingAnyMore();
           return { status: "not_waiting" };
         }
         if (!fits(tap, row, today)) return { status: "bad_request" };
         const done = await apply(db, person, row, tap, today, clock, now);
         const stars = paidInAll(done.awards);
         const picked = pickedOf(tap);
-        const mark: Mark = { ...picked, friendId: key.friendId ?? "", day: key.day, stars, ...done.made };
+        const after = await waitingRows(db, you, today);
+        const closed = before.filter((r) => !sameRow(r, key) && !after.some((a) => sameRow(a, keyOf(r)))).map(keyOf);
+        const otherDays = [...new Set(closed.map((r) => r.day))].filter((d) => d !== key.day);
+        const mark: Mark = { ...picked, friendId: key.friendId ?? "", day: key.day, stars, ...done.made, otherDays };
         const change = await db.query<{ id: string }>(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, $3, $4, $5, $6, $7) returning id`,
           [person.id, row.bubble.id, done.kind, tap.actionId, done.old, { ...done.new, checkIn: mark }, now],
         );
-        await db.query(
-          `insert into check_in_days (user_id, day, last_answer_at) values ($1, $2, $3)
-           on conflict (user_id, day) do update set last_answer_at = excluded.last_answer_at`,
-          [person.id, key.day, clock],
-        );
-        const after = await waitingRows(db, you, today);
-        const closed = before.filter((r) => !sameRow(r, key) && !after.some((a) => sameRow(a, keyOf(r)))).map(keyOf);
+        // A day this answer touched waits out the guard before it settles, so the answer can still change: its own,
+        // and one whose rows it took away (/code-review).
+        for (const day of [key.day, ...otherDays]) {
+          await db.query(
+            `insert into check_in_days (user_id, day, last_answer_at) values ($1, $2, $3)
+             on conflict (user_id, day) do update set last_answer_at = excluded.last_answer_at`,
+            [person.id, day, clock],
+          );
+        }
         return answered({ id: insertedId(change.rows), stars, picked }, closed);
+      }).catch((error: unknown): Tapped => {
+        if (error instanceof NotWaitingAnyMore) return { status: "not_waiting" };
+        throw error;
       });
     },
   };

@@ -9288,6 +9288,135 @@
                                 "answers"
                               ]
                             }
+                          },
+                          "answered": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "bubbleId": {
+                                  "type": "string"
+                                },
+                                "friendId": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "shortName": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "contactId": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "promise",
+                                    "rhythm",
+                                    "just_in_time",
+                                    "birthday"
+                                  ]
+                                },
+                                "day": {
+                                  "type": "string"
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                },
+                                "answers": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "yes",
+                                      "no",
+                                      "move_to_today",
+                                      "skip"
+                                    ]
+                                  }
+                                },
+                                "answer": {
+                                  "type": "string",
+                                  "enum": [
+                                    "yes",
+                                    "no",
+                                    "move_to_today",
+                                    "skip"
+                                  ]
+                                },
+                                "after": {
+                                  "nullable": true,
+                                  "type": "string",
+                                  "enum": [
+                                    "another_day",
+                                    "friend_cancelled",
+                                    "new_day",
+                                    "remind_me"
+                                  ]
+                                },
+                                "doneOn": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "newDay": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "changeId": {
+                                  "type": "string"
+                                },
+                                "stars": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "keptYourWord": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "noneBecause": {
+                                      "nullable": true,
+                                      "type": "string",
+                                      "enum": [
+                                        "friend_today",
+                                        "yourself_today",
+                                        "week_full"
+                                      ]
+                                    },
+                                    "weekFull": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "keptYourWord"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "bubbleId",
+                                "friendId",
+                                "shortName",
+                                "title",
+                                "kind",
+                                "day",
+                                "required",
+                                "answers",
+                                "answer",
+                                "after",
+                                "doneOn",
+                                "newDay",
+                                "changeId",
+                                "stars"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -9295,7 +9424,8 @@
                           "closesAt",
                           "streakAtRisk",
                           "streak",
-                          "rows"
+                          "rows",
+                          "answered"
                         ]
                       }
                     }
