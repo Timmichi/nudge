@@ -11,6 +11,7 @@ import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
 import { FOR_YOU, IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellAsk, type TellTrace, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
+import { soundsLikeCrisis } from "../../rules/crisis.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
 import { RECENT } from "../nudges/night.js";
@@ -128,14 +129,23 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
 
 async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, notesSent: number): Promise<AboutFriend> {
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
-  const notes = await pool.query<{ written: string; text: string }>(
-    `select l.written_on::text as written, l.text
-     from note_lines l join notes n on n.id = l.note_id
-     join note_tags t on t.line_id = l.id and t.user_id = l.user_id
-     where l.user_id = $1 and n.deleted_at is null and t.friend_id = $2 and t.state in ('you', 'auto')
-     order by l.written_on desc, l.position desc limit $3`,
-    [userId, friend.id, notesSent],
-  );
+  // Lines with the gate's crisis words are never sent (specs/015-notes). The word list is code, not SQL, so the newest
+  // lines are read a page at a time and the crisis ones dropped, until there are `notesSent` others or none are left.
+  const notes: { written: string; text: string }[] = [];
+  for (let offset = 0; notes.length < notesSent; offset += notesSent) {
+    const page = await pool.query<{ written: string; text: string }>(
+      `select l.written_on::text as written, l.text
+       from note_lines l join notes n on n.id = l.note_id
+       join note_tags t on t.line_id = l.id and t.user_id = l.user_id
+       where l.user_id = $1 and n.deleted_at is null and t.friend_id = $2 and t.state in ('you', 'auto')
+       order by l.written_on desc, l.position desc limit $3 offset $4`,
+      [userId, friend.id, notesSent, offset],
+    );
+    for (const line of page.rows) {
+      if (notes.length < notesSent && !soundsLikeCrisis(line.text)) notes.push(line);
+    }
+    if (page.rows.length < notesSent) break;
+  }
   // The due day of the stretch running today, as the Friends tab shows it; none with rhythm None or on a break.
   const stretch = stretchOf(friend, today);
   return {
@@ -144,7 +154,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
     shortName: plainName(friend.shortName),
     rhythm: friend.rhythmDays === null || stretch === null ? null : { days: friend.rhythmDays, dueOn: stretch.dueOn },
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
-    notes: notes.rows.map((n) => ({ written: n.written, text: n.text })),
+    notes: notes.map((n) => ({ written: n.written, text: n.text })),
   };
 }
 
