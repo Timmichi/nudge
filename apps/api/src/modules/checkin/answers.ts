@@ -1,15 +1,16 @@
 // One check-in answer per tap (specs/008-stars-streak "Each tap counts"): it counts at once, and is kept as a
-// bubble_changes row (undo.ts's shape) for changing it later. One transaction per call, under your 'keep:' lock.
-// Every query is by your own id.
+// bubble_changes row (undo.ts's shape), so another answer for the same row puts it back first (its stars, the rhythm it
+// renewed) while its day hasn't settled. One transaction per call, under your 'keep:' lock. Every query is by your own
+// id.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import { answersFor, clockFor, type Answer } from "../../rules/checkin.js";
 import { keepRows } from "../promises/done.js";
-import { insertedId, knownAction } from "../promises/change.js";
-import type { Db, YourBubble } from "../promises/read.js";
+import { insertedId, knownAction, lockYours } from "../promises/change.js";
+import { readBubble, type Db, type YourBubble } from "../promises/read.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
-import type { After, Before } from "../promises/undo.js";
+import { putBack, type After, type Before } from "../promises/undo.js";
 import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { toToday, waitingRows, type Waiting } from "./settle.js";
 import { lock, settleDueIn, type Person } from "./store.js";
@@ -68,6 +69,35 @@ export interface CheckInAnswers {
 const sameRow = (r: Waiting, key: RowKey) =>
   r.bubble.id === key.bubbleId.toLowerCase() && r.friendId === (key.friendId?.toLowerCase() ?? null) && r.day === key.day;
 const keyOf = (r: Waiting): RowKey => ({ bubbleId: r.bubble.id, friendId: r.friendId, day: r.day });
+
+// The answer standing on a row: its latest check-in change not put back.
+async function standing(db: Db, userId: string, key: RowKey): Promise<Change | null> {
+  const found = await db.query<Change>(
+    `select id, bubble_id, kind, old, new, created_at from bubble_changes
+     where user_id = $1 and bubble_id = $2 and undone_at is null and new ? 'checkIn'
+       and new->'checkIn'->>'friendId' = $3 and new->'checkIn'->>'day' = $4
+     order by created_at desc, id desc limit 1`,
+    [userId, key.bubbleId, key.friendId ?? "", key.day],
+  );
+  return found.rows[0] ?? null;
+}
+
+// Puts an answer back: the row as it was, with its stars and the rhythm it renewed. False, and nothing written, when
+// the bubble has changed since outside the check-in (a nudge moved to today and done there): that stands. Another
+// friend's check-in answer on the same promise is no such change.
+async function takeBack(db: Db, userId: string, change: Change, now: Date): Promise<boolean> {
+  const later = await db.query(
+    `select 1 from bubble_changes where bubble_id = $1 and undone_at is null and created_at >= $2 and id <> $3
+       and not new ? 'checkIn'`,
+    [change.bubble_id, change.created_at, change.id],
+  );
+  if ((later.rowCount ?? 0) > 0) return false;
+  const bubble = await lockYours(db, userId, change.bubble_id);
+  if (bubble === null) throw new Error("an answered bubble can't be read");
+  await putBack(db, userId, bubble, change, now);
+  await db.query("update bubble_changes set undone_at = $2 where id = $1", [change.id, now]);
+  return true;
+}
 
 // Counts the tap on its row (open, its day not settled). Returns the change row's kind, old and new.
 async function apply(db: Db, person: Person, row: Waiting, tap: Tap, today: string, clock: Date, now: Date) {
@@ -132,9 +162,24 @@ export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
           if (mark === undefined || known.bubbleId !== key.bubbleId) return { status: "bad_request" };
           return answered({ id: known.id, stars: mark.stars, answer: mark.answer }, []);
         }
+        // Changing your mind: the earlier answer is put back first, while its day hasn't settled. (Move to today
+        // re-dated the bubble, so only a row with no answer yet must still be on its day.)
+        const earlier = await standing(db, person.id, key);
+        if (earlier !== null) {
+          const settled = await db.query("select 1 from settled_days where user_id = $1 and day = $2", [person.id, key.day]);
+          const bubble = await readBubble(db, person.id, key.bubbleId);
+          if ((settled.rowCount ?? 0) > 0 || bubble === null) return { status: "not_waiting" };
+          const kind = bubble.kind === "promise" ? "promise" : "nudge";
+          if (!answersFor({ kind, nudgeType: bubble.nudgeType }).includes(tap.answer)) return { status: "bad_request" };
+          if (!(await takeBack(db, person.id, earlier, now))) return { status: "not_waiting" };
+        }
         const before = await waitingRows(db, you, today);
         const row = before.find((r) => sameRow(r, key));
-        if (row === undefined) return { status: "not_waiting" };
+        if (row === undefined) {
+          // Put back, it waits again; if it doesn't, nothing of this call may stay.
+          if (earlier !== null) throw new Error("a row put back isn't waiting");
+          return { status: "not_waiting" };
+        }
         if (!answersFor(row).includes(tap.answer)) return { status: "bad_request" };
         const done = await apply(db, person, row, tap, today, clock, now);
         const stars = paidInAll(done.awards);
