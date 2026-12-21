@@ -24,6 +24,8 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     let pings: [Ping]
     /// In the tray, from the 3rd day after its day: how many days late ("Still need it?"); nil before that.
     var daysLate: Int?
+    /// A promise's reminder with its Remind me row switched off keeps its pings but sends none.
+    var on = true
 }
 
 /// What the reminder card sends to make a reminder (POST /v1/reminders).
@@ -102,6 +104,20 @@ enum ReminderCalls {
             case .ok(let ok): return .saved(item(try ok.body.json.reminder))
             case .badRequest: return .refused("bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "not_open")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// PATCH /v1/reminders/:id with `on`: a promise's Remind me switch. Refused with `no_ping` when switched on with no
+    /// ping still to come.
+    static func switchOn(_ api: Client, id: String, on: Bool) async -> Saving.Answer<ReminderItem> {
+        do {
+            switch try await api.changeReminder(path: .init(id: id), body: .json(.init(on: on))) {
+            case .ok(let ok): return .saved(item(try ok.body.json))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
@@ -209,7 +225,8 @@ enum ReminderCalls {
         ReminderItem(
             id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day,
-            pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) })
+            pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) },
+            on: reminder.on)
     }
 
     /// Why a reminder couldn't be saved, in words for the card.

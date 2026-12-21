@@ -176,6 +176,7 @@ struct TodayBoard: Equatable, Sendable {
     private static func renewing(_ promise: PromiseItem?, _ bubble: Payload) -> PromiseItem? {
         guard var promise else { return nil }
         promise.renewsRhythmFor = bubble.renewsRhythmFor?.map(\.friendId) ?? []
+        promise.reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
         return promise
     }
 

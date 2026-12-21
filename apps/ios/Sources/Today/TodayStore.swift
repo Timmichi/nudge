@@ -708,6 +708,7 @@ import SwiftUI
     private static func why(_ reason: String) -> String? {
         switch reason {
         case "not_open": "It was already answered."
+        case "no_ping": "Every reminder time has passed. Add a later one first."
         case "too_late": "Too late to undo."
         case "not_its_day": "That's only for its day."
         case "would_break": "It's its day now, so calling it off would break it."

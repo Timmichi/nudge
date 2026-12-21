@@ -41,6 +41,10 @@ struct PromiseSheet: View {
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
     @State private var pickingFriends = false
+    /// The Remind me row's ping page, over the card.
+    @State private var pickingPing: PromiseRemindMe.Pick?
+    /// The reminder as this card last saved it: a promise past Today's 7 days has no fresher copy to read back.
+    @State private var savedReminder: ReminderItem?
     @Environment(\.nudgeSheetExpanded) private var expanded
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
@@ -172,6 +176,8 @@ struct PromiseSheet: View {
         ZStack {
             if pickingDay {
                 dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if let pick = pickingPing, let promise = current, let reminder {
+                pingPage(pick, reminder: reminder, promise: promise).transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingFriends {
                 FriendPicker(
                     friends: friendList, photos: photos, chosen: friends,
@@ -266,6 +272,15 @@ struct PromiseSheet: View {
                     time
                 }
                 if !friends.isEmpty { countsAs }
+            }
+            if let promise = current, let reminder {
+                FieldGroup {
+                    PromiseRemindMe(reminder: reminder, promise: promise, store: store) { pick in
+                        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = pick }
+                    } saved: {
+                        savedReminder = $0
+                    }
+                }
             }
             if let kind = soundsLike {
                 // "Sounds like a gift · Count it as Give": NudgeUI's quiet link, one tap switches the kind.
@@ -600,6 +615,33 @@ struct PromiseSheet: View {
         ) {
             withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingDay = false }
         }
+    }
+
+    /// Its Remind me row's reminder: Today's copy while it's on Today, else as this card last saved it.
+    private var reminder: ReminderItem? {
+        PromiseRemindMe.shown(onToday: onToday, saved: savedReminder, opened: promise)
+    }
+
+    /// A Remind me ping, changed, added or taken off (one of two or more); Done saves the pings at once. Switched on
+    /// with none still to come, the time picked comes first, then the switch.
+    private func pingPage(_ pick: PromiseRemindMe.Pick, reminder: ReminderItem, promise: PromiseItem) -> some View {
+        let toCome = PromiseRemindMe.toCome(reminder)
+        let shut = { withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = nil } }
+        return ReminderPingPage(
+            start: pick.ping ?? .init(day: promise.day, time: "09:00"), today: today, plans: plans,
+            back: promise.text, off: pick.ping != nil && toCome.count > 1 ? .remove : nil,
+            done: { picked in
+                shut()
+                let pings = PromiseRemindMe.pings(toCome, replacing: pick.ping, with: picked)
+                guard pings != toCome else { return }
+                Task {
+                    guard let saved = await store.changePings(reminder, to: pings, of: promise.id) else { return }
+                    savedReminder = saved
+                    if pick.turnsOn, let on = await store.switchReminder(saved, on: true, of: promise.id) {
+                        savedReminder = on
+                    }
+                }
+            }, close: shut)
     }
 
     /// Slides the Day page in, growing the sheet to full height in the same motion, so it never opens squeezed into

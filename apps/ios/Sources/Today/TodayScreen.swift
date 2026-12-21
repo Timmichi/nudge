@@ -209,7 +209,7 @@ extension TodayView {
                 // The API sends a friend's short name only, so it also gives the initials.
                 people: item.friends.map {
                     Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
-                })
+                }, reminds: item.promise?.reminds == true)
         }
         self.init(
             date: Self.headerDate(today?.date ?? ""),

@@ -194,6 +194,55 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "14-now-a-reminder")
     }
 
+    /// Spec 7: a promise made by hand reminds you by default: its bubble shows the bell, and its card the Remind me row
+    /// with the ping an hour before (6 PM for 7 PM). Switched off, the bell goes. Break: a new promise saved without
+    /// its reminder, the row missing from its card, or the switch not saving.
+    @MainActor
+    func testAPromiseRemindsYouUntilSwitchedOff() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).allElementsBoundByIndex
+            .first { $0.isHittable }?.tap()
+        let plus = app.buttons["New promise"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "＋ Promise should be on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("noa\n")
+        app.typeText("Dinner\n")
+        XCTAssertTrue(app.textFields["Day"].waitForExistence(timeout: 3))
+        app.typeText("tom\n")
+        XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3))
+        app.typeText("7p\n")
+        app.buttons["Promise it"].tap()
+        XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it")
+
+        let tomorrow = (Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
+            .formatted(.dateTime.weekday(.abbreviated))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", tomorrow)).firstMatch.tap()
+        let dinner = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Dinner"))
+            .firstMatch
+        XCTAssertTrue(dinner.waitForExistence(timeout: 10), "Tomorrow should show Dinner")
+        sleep(2)
+        XCTAssertTrue(dinner.label.contains("reminder on"), "Dinner's bubble should show the bell")
+        attachScreenshot(named: "15-bell")
+
+        dinner.tap()
+        let ping = app.buttons["Reminder at 6 PM"]
+        XCTAssertTrue(ping.waitForExistence(timeout: 5), "The card should show Remind me with its 6 PM ping")
+        attachScreenshot(named: "16-remind-me")
+        let remindMe = app.switches.matching(NSPredicate(format: "label CONTAINS 'Remind me'")).firstMatch
+        remindMe.switches.firstMatch.exists ? remindMe.switches.firstMatch.tap() : remindMe.tap()
+        XCTAssertTrue(ping.waitForNonExistence(timeout: 5), "Switched off, the pings should hide")
+        attachScreenshot(named: "17-off")
+        app.swipeDown(velocity: .fast)
+        let quiet = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Dinner' AND NOT (label CONTAINS 'reminder on')")).firstMatch
+        XCTAssertTrue(quiet.waitForExistence(timeout: 10), "Switched off and saved, the bell should go")
+    }
+
     @MainActor
     private func addFriend(_ name: String, _ app: XCUIApplication) {
         let add = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
