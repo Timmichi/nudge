@@ -195,8 +195,8 @@ final class ReminderJourneyTests: XCTestCase {
     }
 
     /// Spec 7: a promise made by hand reminds you by default: its bubble shows the bell, and its card the Remind me row
-    /// with the ping an hour before (6 PM for 7 PM). Switched off, the bell goes. Break: a new promise saved without
-    /// its reminder, the row missing from its card, or the switch not saving.
+    /// with the ping an hour before (6 PM for 7 PM), shown on the New promise card already. Switched off, the bell goes.
+    /// Break: a new promise saved without its reminder, the row missing from either card, or the switch not saving.
     @MainActor
     func testAPromiseRemindsYouUntilSwitchedOff() throws {
         let app = XCUIApplication()
@@ -216,6 +216,10 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("tom\n")
         XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3))
         app.typeText("7p\n")
+        XCTAssertTrue(
+            app.buttons["Reminder at 6 PM"].waitForExistence(timeout: 5),
+            "The New promise card should show Remind me with the default, an hour before 7 PM")
+        attachScreenshot(named: "18-new-promise")
         app.buttons["Promise it"].tap()
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it")
 

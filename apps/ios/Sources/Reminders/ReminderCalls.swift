@@ -67,6 +67,15 @@ enum ReminderCalls {
         return body.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
     }
 
+    /// GET /v1/reminders/default-pings for a new promise's Remind me row: an hour before its time, 9 AM on its day with
+    /// none, and 7 days before too for one more than a week ahead. nil when it can't be read.
+    static func promiseDefaults(_ api: Client, day: String, time: String?) async -> [ReminderItem.Ping]? {
+        guard let output = try? await api.defaultPings(query: .init(_for: .promise, day: day, time: time)),
+            case .ok(let ok) = output, case .json(let body) = ok.body
+        else { return nil }
+        return body.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
+    }
+
     /// POST /v1/reminders. A resend with the same `actionId` answers the reminder already made. Refused with
     /// `past_ping` (a ping not in the future), `no_ping` (WHEN IT HAPPENS with no ping) or `not_found` (the friend is
     /// gone).
