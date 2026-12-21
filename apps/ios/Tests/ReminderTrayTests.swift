@@ -43,7 +43,7 @@ import Testing
         let (store, server) = await store(with: [photos], then: [])
         let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
         #expect(store.tick(photos, now: tenAM) == false)
-        guard case .keepReminder(_, let ping, ofPromise: false) = store.sheet else {
+        guard case .keepReminder(_, let ping, promiseId: nil) = store.sheet else {
             Issue.record("no question")
             return
         }

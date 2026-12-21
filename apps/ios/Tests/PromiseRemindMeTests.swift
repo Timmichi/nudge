@@ -74,19 +74,13 @@ import Testing
     // done after its last ping, or with Remind me off, asks nothing. Break: the question never asked, so the 6 PM ping
     // comes about a dinner already had, or asked when no ping is left.
     @Test func doneEarlyAsksAboutTheReminder() async throws {
-        let kept = FakeServer.Answer.json(
-            .ok,
-            #"{"bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
-                + #""countsAs":"meet_up","stars":80,"day":"2027-12-18","time":"19:00","state":"done","label":"Promise","#
-                + #""line":null,"place":null,"firstDay":"2027-12-18","keptYourWord":false,"bonusStars":0,"#
-                + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":80,"keptYourWord":0},"starTotal":80,"#
-                + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
+        let kept = Self.kept
         let fivePM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "17:00")))
         let sevenPM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "19:00")))
 
         let (early, _) = await store([Self.today(on: true), kept, Self.today(on: true)])
         await early.keep(try #require(early.board?.days.first?.open.first?.promise), now: fivePM)
-        guard case .keepReminder(let reminder, let ping, ofPromise: true) = early.sheet else {
+        guard case .keepReminder(let reminder, let ping, promiseId: "p1") = early.sheet else {
             Issue.record("no question")
             return
         }
@@ -100,6 +94,52 @@ import Testing
         await off.keep(try #require(off.board?.days.first?.open.first?.promise), now: fivePM)
         #expect(off.sheet?.id == nil)
     }
+
+    // Review: with a sheet already up (We met up's "Anything to remember?") the question waits for it to
+    // close; "Mark it done too" leaves the promise's Done pill and its Undo, and that Undo brings the reminder back
+    // too. Break: the question dropped when a sheet is up, the promise's Undo replaced, or Undo leaving the 6 PM ping
+    // off for a promise that's open again.
+    @Test func theQuestionWaitsAndUndoBringsTheReminderBack() async throws {
+        let reminderJSON =
+            #"{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","day":"2027-12-18","#
+            + #""pings":[],"promiseId":"p1","on":true,"done":true}"#
+        let (store, transport) = await store([
+            Self.today(on: true), Self.kept, Self.today(on: true), .json(.ok, reminderJSON), Self.today(on: true),
+            .json(.ok, Self.undone), Self.today(on: true), .json(.ok, reminderJSON), Self.today(on: true),
+        ])
+        let fivePM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "17:00")))
+        store.sheet = .streak
+        await store.keep(try #require(store.board?.days.first?.open.first?.promise), now: fivePM)
+        #expect(store.sheet?.id == "streak")
+        store.sheet = nil
+        guard case .keepReminder(let reminder, _, promiseId: "p1") = store.sheet else {
+            Issue.record("no question after the sheet closed")
+            return
+        }
+        store.sheet = nil
+        await store.markDone(reminder, of: "p1")
+        let undo = try #require(store.pill?.undo)
+        #expect(undo.bubbleId == "p1")
+        await store.undo(undo)
+        let done = zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/reminders/r1/done" }?.1
+        #expect(await eventually { transport.requests.contains { $0.path == "/v1/reminders/r1/undo" } })
+        let undone = zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/reminders/r1/undo" }?.1
+        #expect(done != nil && done == undone)
+    }
+
+    /// The promise as Undo answers it: open again.
+    private static let undone =
+        #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","countsAs":"meet_up","stars":80,"#
+        + #""day":"2027-12-18","time":"19:00","state":"open","label":"Promise · 7 PM","line":null,"place":null,"#
+        + #""firstDay":"2027-12-18","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friends":[]}"#
+
+    private static let kept = FakeServer.Answer.json(
+        .ok,
+        #"{"bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
+            + #""countsAs":"meet_up","stars":80,"day":"2027-12-18","time":"19:00","state":"done","label":"Promise","#
+            + #""line":null,"place":null,"firstDay":"2027-12-18","keptYourWord":false,"bonusStars":0,"#
+            + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":80,"keptYourWord":0},"starTotal":80,"#
+            + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
 
     // The ping page changes the ping that was tapped, by value: the list can change while the page is open (a ping
     // sent meanwhile). Break: taking off whichever ping is now at the tapped place, or keeping a time twice.

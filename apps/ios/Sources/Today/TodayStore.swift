@@ -104,8 +104,17 @@ import SwiftUI
             // A sheet's changes in place go as it closes, or as another sheet takes its place.
             if let id = oldValue?.editing, id != sheet?.editing { inPlace[id]?.close() }
             if let id = sheet?.editing { inPlace[id]?.reopen() }
+            // A question kept for after the sheet that was up ("Keep your reminder for 6 PM?" after We met up's).
+            if sheet == nil, let next = nextSheet {
+                nextSheet = nil
+                sheet = next
+            }
         }
     }
+    /// Asked once the open sheet closes.
+    private var nextSheet: TodaySheet?
+    /// A promise's reminder marked done by "Mark it done too", by promise: undoing the promise undoes it too.
+    private var remindersDoneWith: [String: (reminderId: String, actionId: String)] = [:]
     /// The Show up now welcome back will ask about, kept on the phone.
     private let showUps: ShowUpMemory
     /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
@@ -335,7 +344,8 @@ import SwiftUI
     }
 
     /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id.
-    func keep(_ promise: PromiseItem, friendIds: [String]? = nil, now: Date = .now) async {
+    /// - Parameter now: for tests; else the time the save lands, which a Try again can make much later.
+    func keep(_ promise: PromiseItem, friendIds: [String]? = nil, now: Date? = nil) async {
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
             plainName($0.shortName)
@@ -380,12 +390,11 @@ import SwiftUI
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
             self.showRenewed(kept.renewed, stillWant: kept.stillWant)
-            // Done early with a ping still to come (spec 7): "Keep your reminder for 6 PM?". Not when "Still want…?"
-            // is coming, which asks first.
-            if leaves, kept.stillWant == nil, self.sheet == nil, let reminder = promise.reminder, reminder.on,
-                let ping = reminder.pingToCome(now: now)
-            {
-                self.sheet = .keepReminder(reminder, ping, ofPromise: true)
+            // Done early with a ping still to come (spec 7): "Keep your reminder for 6 PM?", once a sheet that's up
+            // (We met up's "Anything to remember?") closes.
+            if leaves, let reminder = promise.reminder, reminder.on, let ping = reminder.pingToCome(now: now ?? .now) {
+                let ask = TodaySheet.keepReminder(reminder, ping, promiseId: promise.id)
+                if self.sheet == nil { self.sheet = ask } else { self.nextSheet = ask }
             }
         }
     }
@@ -582,8 +591,30 @@ import SwiftUI
             case nil: await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
             }
         } then: { [weak self] _ in
-            // Undone, a call-off's "Still want to?" or new day no longer applies.
-            if let self, self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
+            guard let self else { return }
+            // Undone, a call-off's "Still want to?", new day or "Keep your reminder…?" no longer applies.
+            if self.nextSheet?.promiseId == change.bubbleId { self.nextSheet = nil }
+            if self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
+            // Its reminder, marked done with it, comes back too.
+            if change.reminder == nil, let done = self.remindersDoneWith.removeValue(forKey: change.bubbleId) {
+                Task {
+                    await self.save("Undo", hiding: nil, bubble: "\(change.bubbleId)/reminder-done") { [api] in
+                        await ReminderCalls.undo(api, id: done.reminderId, actionId: done.actionId)
+                    } then: { _ in
+                    }
+                }
+            }
+        }
+    }
+
+    /// "Mark it done too" on a promise just done: no more pings, with no pill of its own, so the promise's Done pill
+    /// and its Undo stay; that Undo brings the reminder back too.
+    func markDone(_ reminder: ReminderItem, of promiseId: String) async {
+        let actionId = UUID().uuidString
+        await save("Reminder done", hiding: nil, bubble: "\(promiseId)/reminder-done") { [api] in
+            await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
+        } then: { [weak self] _ in
+            self?.remindersDoneWith[promiseId] = (reminder.id, actionId)
         }
     }
 
@@ -758,9 +789,9 @@ enum TodaySheet {
     /// The reminder card, new: for a friend or Just me (nil), starting on `day` (nil for today). From Remind me instead,
     /// with the nudge's words and the nudge it answers.
     case reminder(friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil)
-    /// A reminder ticked with a ping still to come: "Keep your reminder for Fri 9 AM?". `ofPromise`: its promise was
+    /// A reminder ticked with a ping still to come: "Keep your reminder for Fri 9 AM?". `promiseId`: its promise was
     /// just done, so the reminder is the promise's (spec 7).
-    case keepReminder(ReminderItem, ReminderItem.Ping, ofPromise: Bool = false)
+    case keepReminder(ReminderItem, ReminderItem.Ping, promiseId: String? = nil)
     /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu.
     case editReminder(ReminderItem)
 
@@ -773,8 +804,9 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .stars, .streak,
-            .reminder, .keepReminder, .editReminder:
+            .reminder, .editReminder:
             nil
+        case .keepReminder(_, _, let promiseId): promiseId
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }

@@ -7,7 +7,8 @@ import SwiftUI
 struct KeepReminderSheet: View {
     let reminder: ReminderItem
     let ping: ReminderItem.Ping
-    var ofPromise = false
+    /// Its promise, just done: the question is about the promise's reminder.
+    var promiseId: String?
     let store: TodayStore
 
     var body: some View {
@@ -16,9 +17,15 @@ struct KeepReminderSheet: View {
             eyebrow: reminder.what, title: "Keep your reminder for \(Self.words(ping, today: today))?",
             message: "Mark it done and no more pings come."
         ) {
-            NudgeButton(ofPromise ? "Mark it done too" : "Mark it done", systemImage: "checkmark") {
+            NudgeButton(promiseId == nil ? "Mark it done" : "Mark it done too", systemImage: "checkmark") {
                 store.sheet = nil
-                Task { await store.markDone(reminder, title: ofPromise ? "Reminder done" : "Done") }
+                Task {
+                    if let promiseId {
+                        await store.markDone(reminder, of: promiseId)
+                    } else {
+                        await store.markDone(reminder)
+                    }
+                }
             }
             NudgeButton("Keep it", kind: .soft) { store.sheet = nil }
         }

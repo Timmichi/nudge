@@ -79,14 +79,14 @@ extension TodayStore {
         return true
     }
 
-    /// Mark it done: out of the tray, and no more pings. `title`: the pill's, "Reminder done" for a promise's.
-    func markDone(_ reminder: ReminderItem, title: String = "Done") async {
+    /// Mark it done: out of the tray, and no more pings.
+    func markDone(_ reminder: ReminderItem) async {
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         await save("Reminder done", hiding: reminder.id) { [api] in
             await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
         } then: { [weak self] _ in
-            self?.show(.note(title, detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
+            self?.show(.note("Done", detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
         }
     }
 

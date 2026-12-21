@@ -423,14 +423,15 @@ import Testing
         try? await Task.sleep(for: .milliseconds(50))
     }
 
-    /// Whether `condition` comes true within 5 s (real time), checked every millisecond.
-    private func eventually(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<5000 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(1))
-        }
-        return condition()
+}
+
+/// Whether `condition` comes true within 5 s (real time), checked every millisecond.
+@MainActor func eventually(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<5000 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(1))
     }
+    return condition()
 }
 
 /// Answers each request with the next answer in its list, or as if offline; remembers what it was sent.
