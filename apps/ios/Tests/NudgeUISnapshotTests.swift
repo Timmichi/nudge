@@ -62,6 +62,15 @@ struct NudgeUISnapshotTests {
             NoteLineStates(longestOnly: true), named: "note-line-large-text", .light, typeSize: .accessibility2)
     }
 
+    /// "Who?" (board "note dates without a ?, and one long block", 2026-12-21): a dotted chip beside the line's other tags
+    /// and its 2 dates when Nudge can't tell who "she" means. Break: "Who?" drawn like a settled tag, or pushing the
+    /// dates off the line instead of wrapping.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteLineWho(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NoteLineWhoStates(), named: "note-line-who-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
     /// picked. Break: the ring or the check lost, Me not first, or the names under the faces gone.
     @Test(arguments: [ColorScheme.light, .dark])

@@ -12,7 +12,8 @@ public struct NoteLine<Words: View>: View {
 
     /// - Parameters:
     ///   - words: the line itself, as text on a friend's page or a text field on today's page.
-    ///   - tags: friends, Me, and any "Sam?" Nudge couldn't settle, in the line's order. Empty shows the add spot.
+    ///   - tags: friends, Me, and any "Sam?" or "Who?" Nudge couldn't settle, in the line's order. Empty shows the add
+    ///     spot.
     ///   - dates: code's reading of the line's date words, in the line's order; up to 2 are shown.
     ///   - act: what a tap in a menu, or on the add spot, asks for; nil draws the same chips with no menus, as the
     ///     snapshot test needs, since menus aren't drawn off screen.
@@ -80,18 +81,29 @@ public struct NoteLine<Words: View>: View {
                 }
             }
         case .unsure(let said, let choices):
-            menu("\(said)? Nudge can't tell which \(said). Pick one.") { act in
+            unsure(tag.id, chip: "\(said)?", title: "Which \(said)?", choices: choices)
+        case .who(let said, let choices):
+            unsure(tag.id, chip: "Who?", title: "Who is \"\(said)\"?", choices: choices)
+        }
+    }
+
+    /// A dotted chip Nudge couldn't settle ("Sam?", "Who?"): its menu lists the friends it could be, then Someone
+    /// else… and Not a friend (board "note dates without a ?, and one long block", 2026-12-21).
+    private func unsure(_ id: String, chip: String, title: String, choices: [Bubble.Person]) -> some View {
+        menu("\(chip) \(title) Pick one.") { act in
+            Section(title) {
                 ForEach(Array(choices.enumerated()), id: \.offset) { index, person in
-                    Button(person.name) { act(.pick(tag.id, index)) }
+                    Button(person.name) { act(.pick(id, index)) }
                 }
-                Button("Not a friend", systemImage: "xmark") { act(.remove(tag.id)) }
-            } label: {
-                Text("\(said)?").font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
-                    .foregroundStyle(NudgeColor.inkSoft)
-                    .padding(.horizontal, 10).frame(minHeight: 26)
-                    .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
-                    .contentShape(Capsule())
+                Button("Someone else…", systemImage: "person.2") { act(.change(id)) }
+                Button("Not a friend", systemImage: "xmark") { act(.remove(id)) }
             }
+        } label: {
+            Text(chip).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+                .foregroundStyle(NudgeColor.inkSoft)
+                .padding(.horizontal, 10).frame(minHeight: 26)
+                .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
+                .contentShape(Capsule())
         }
     }
 
@@ -175,6 +187,8 @@ public struct NoteTag: Identifiable, Sendable {
         case me
         /// Nudge couldn't tell which friend the name means ("Sam", with two Sams): the friends it could be.
         case unsure(said: String, choices: [Bubble.Person])
+        /// Nudge couldn't tell who the words mean ("she", "her sister"): the friends it thinks likely, at least one.
+        case who(said: String, choices: [Bubble.Person])
     }
 
     public let id: String
@@ -208,7 +222,7 @@ public struct NoteDate: Sendable {
 public enum NoteLineAction: Equatable, Sendable {
     /// Not about this friend, Me, or ("Not a friend") anyone Nudge wasn't sure of.
     case remove(String)
-    /// Another friend instead of this one.
+    /// Another friend instead of this one; on "Sam?" or "Who?", Someone else….
     case change(String)
     /// The friend picked for a "Sam?", by their place in its choices.
     case pick(String, Int)
@@ -279,6 +293,45 @@ public struct NoteLineStates: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+/// The board's "Who?" lines (note dates without a ?, and one long block, 2026-12-21): one paragraph where "she" could
+/// be Priya or Maya, then the same words as lines, for the gallery, the previews and the snapshot test.
+public struct NoteLineWhoStates: View {
+    let act: ((NoteLineAction) -> Void)?
+
+    /// - Parameter act: nil draws the chips with no menus, as the snapshot test needs.
+    public init(act: ((NoteLineAction) -> Void)? = nil) {
+        self.act = act
+    }
+
+    private static let maya = Bubble.Person(name: "Maya")
+    private static let saturday = NoteDate(
+        shown: "Sat Dec 26", reading: "\"Saturday\", written Mon Dec 21.", sure: true)
+    private static let january = NoteDate(
+        shown: "January", reading: "\"Sometime next month\", written Mon Dec 21, reads as January.")
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            NoteLine(
+                "Had coffee with Noah today. He's finally moving into the new place on Saturday and she said she'd come "
+                    + "help, which would be nice. Her sister is in town sometime next month and wants to meet everyone.",
+                tags: [
+                    .init(id: "1", .friend(.noah, pips: 2)),
+                    .init(id: "2", .who(said: "she", choices: [.priya, Self.maya])),
+                ],
+                dates: [Self.saturday, Self.january], act: act)
+            NoteLine(
+                "Her sister is in town sometime next month and wants to meet everyone.",
+                tags: [.init(id: "3", .who(said: "her sister", choices: [.priya, Self.maya]))], dates: [Self.january],
+                act: act)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+#Preview("Who?") {
+    NoteLineWhoStates { _ in }.padding(22).nudgeSoftPage()
 }
 
 #Preview("Note lines") {
