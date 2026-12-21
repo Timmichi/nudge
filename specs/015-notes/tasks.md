@@ -8,7 +8,7 @@ checked against the real AI (tests paused 2026-12-20)".
 - [x] **0a. F: OK the tables and routes** in `plan.md` (2026-12-21).
 
 Server
-- [ ] **S1. Lines in their own table** (0025, with `note_line_dates`; waits for Tim's OK on that table). Shows: a page saved before the migration reads back the same lines,
+- [ ] **S1. Lines in their own table** (0025, with `note_line_dates`, OK'd 2026-12-21). Shows: a page saved before the migration reads back the same lines,
   ids and tags; deleting a line deletes its tags; "Anything to remember" and Save as a note still save, resend and
   fill up as before; the chat still gets a friend's 20 newest lines.
 - [ ] **S2. Read and save a page** (`GET /notes`, `GET` and `PUT /notes/:day`, 0026 `other_names`). Shows: a new
@@ -46,7 +46,7 @@ iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
   2 chips a line, guessed and exact alike apart from the "?".
 - [ ] **I3a. NudgeUI: "Who?"** dotted chip and its menu ('Who is "she"?', likely friends, Someone else…, Not a
   friend); "Sam?" uses Not a friend too.
-- [ ] **I3b. NudgeUI: Split into lines** button and Undo (after Tim's OK on the frame).
+- [ ] **I3b. NudgeUI: Split into lines** button and Undo (frames OK'd 2026-12-21).
 - [ ] **I4. NudgeUI: What Nudge knows** and removing one (frames `Friend/about · What Nudge knows`, `removed one`).
 - [ ] **I5. The Notes tab**: the list, today's page, saving as you type, Nudge's tags arriving, "Who?" answered,
   Split into lines with Undo.

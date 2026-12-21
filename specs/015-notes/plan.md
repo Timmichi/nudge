@@ -2,8 +2,8 @@
 
 Status: approved by Tim 2026-12-21 ("yes start building notes with that"), with yes to (a) and (b) and two
 additions: pasting, and a "?" only on a guessed date (spec decisions 13 to 16); then, on the board, "Who?", 2 date
-chips a line and Split into lines (decisions 17 to 19). The `note_line_dates` table below is with Tim; 0025 waits for
-his OK on it. Builds on the note store from F6
+chips a line and Split into lines (decisions 17 to 19). Tim OK'd the `note_line_dates` table in 0025 and the Split into
+lines frames the same day ("looks good"). Builds on the note store from F6
 (`modules/notes/lines.ts`), the chat's notes in `modules/agent/agent.ts`, the AI log and caps in
 `modules/ai/calls.ts`, the jobs in `modules/jobs/boss.ts`, and the day words in `rules/day-words.ts`.
 
@@ -12,9 +12,9 @@ his OK on it. Builds on the note store from F6
 - **0025 `note_lines`**: `id`, `note_id` (deleted with the note), `user_id`, `position`, `text` (1 to 2,000),
   `written_on` (date), `known` (`you`, `nudge`, `removed`), `known_text` (up to 80), `about_me`
   (`you`, `auto`, `removed`: a removed Me tag never comes back, like a friend's), `read_at`. Index (`note_id`,
-  `position`). **`note_line_dates`**: `line_id` (deleted with the line), `place` (1 or 2), `on`, `until`, `span`
+  `position`). **`note_line_dates`**: `line_id` (deleted with the line), `place` (1 or 2), `starts_on`, `ends_on` (empty for one day), `span`
   (`day`, `days`, `week`, `month`), `words`, `state` (`guessed` for vague words, `read` for exact words, `confirmed`
-  by you); index (`user_id`, `on`) for the nightly job. Each line in `notes.body` moves in with its id; its
+  by you); index (`user_id`, `starts_on`) for the nightly job. Each line in `notes.body` moves in with its id; its
   `written_on` is its note's day.
   `note_tags.line_id` becomes a real link (deleted with the line); `state` becomes `you` (was `confirmed`), `auto`
   (was `suggested`), `unsure` ("Who?" or "Sam?": one row per likely friend, waiting for a tap) or `removed`; new
@@ -76,7 +76,7 @@ his OK on it. Builds on the note store from F6
 - NudgeUI first, each its own PR with previews and snapshots, for Tim's OK: the note line with its tags and the
   empty tag spot (`tags appear`), "Sam?" (`which Sam`), the date chip (`the date chip`), up to 2 date chips, "Who?"
   and its menu (board "note dates without a ?, and one long block"), Split into lines with Undo (after Tim's OK on
-  its frame), What Nudge knows with removing one (`Friend/about`).
+  its frame, OK'd 2026-12-21), What Nudge knows with removing one (`Friend/about`).
 - Then the screens: Notes list, today's page (the editor, line by line), a friend's page section, search, the mic
   (Tidy returns one line per thought).
 

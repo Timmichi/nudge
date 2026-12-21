@@ -6,3 +6,6 @@ Founder's words: "yes to everything except notes plan can u elaborate", then, af
 
 Later the same day, on the board "Exploring · note dates without a ?, and one long block": when the AI can't tell who "she" or "her sister" means, the line shows a dotted "Who?" with the likely friends, Someone else… and Not a friend (also in "Which Sam"), and one answer covers the page's other lines about the same person. Nudge never splits a paragraph by itself; a line with a "Who?" or more than 2 people offers Split into lines, with Undo (its frame is being drawn). A line shows up to 2 date chips; "this weekend" in a note shows both days ("Dec 26 to 27?"); guessed and exact chips look the same apart from the "?". Spoken notes arrive one line per thought. Rule: `specs/015-notes/spec.md`, decisions 17 to 19.
 Founder's words: "should we be more opinated on making sure people use line breaks or maybe force bullet points?", then, on the board: "yes it should do that".
+
+Then, the same day: the dates move to a table of their own, `note_line_dates` (up to 2 a line), inside migration 0025, and the Split into lines frames are approved: a quiet button under the chips, and "Split into 5 lines · Undo" in Today's ink toast for 6 seconds. Rule: `specs/015-notes/spec.md`, "Tables" and item 8; board "Split into lines" in `nudge-explore-social.pen`.
+Founder's words: "looks good".

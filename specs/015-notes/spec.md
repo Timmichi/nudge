@@ -186,9 +186,9 @@ knows about u and ur friends and also answer questions about it and encourage yo
    2,000, and again in the rest, or at 2,000 if no sentence ends before it. Nudge never splits a paragraph under
    2,000 by itself: a long line you type stays one line, keeps your words exactly, and can carry several tags
    ("Priya and Noah are both coming Saturday" is tagged to both). Its chips sit under the whole paragraph.
-   **Split into lines** (board being drawn; built after Tim's OK): a line with a "Who?" or more than 2 people shows a
+   **Split into lines** (board "Split into lines", Tim's OK 2026-12-21): a line with a "Who?" or more than 2 people shows a
    small **Split into lines** button under it. Tapping it splits the line at its sentence ends (code, not the AI),
-   shows the new lines at once, and offers **Undo**, which puts the line back as it was. Each new line is then read
+   shows the new lines at once, and "Split into 5 lines · Undo" for 6 seconds; Undo puts the line back as it was. Each new line is then read
    on its own.
 9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07). Its lines stop going to the AI at
    once, and open nudges made from them end.
@@ -291,7 +291,7 @@ Lines get their own table.
 | · `text` | The words, up to 2,000 characters | |
 | · `written_on` | The Nudge day the line was first written; edits never move it | What "next week" is read against, and how old news is |
 | `note_line_dates` (new) · `line_id`, `place` | Up to 2 dates a line (place 1 or 2), deleted with the line | A line can show 2 date chips |
-| · `on`, `until`, `span` | Code's date (and last day of a span), and `day`, `days`, `week` or `month` | The nightly job finds "dated tomorrow" with an index |
+| · `starts_on`, `ends_on`, `span` | Code's date (and last day of a span), and `day`, `days`, `week` or `month` | The nightly job finds "dated tomorrow" with an index |
 | · `words`, `state` | The words it was read from; `guessed` (code, vague words), `read` (code, exact words) or `confirmed` (you) | A typo fix elsewhere keeps the date; the chip shows "?" only while `guessed` |
 | · `known` | `you` or `nudge` (in What Nudge knows, and who put it there), `removed`, or empty | Always sent for that friend; `removed` stops Nudge adding it again |
 | · `known_text` | The short fact the AI worded (≤ 80), or empty to show the line's own words | The source still links the line |
