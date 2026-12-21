@@ -25,6 +25,9 @@ struct HomeView: View {
     @State private var notificationSettings: NotificationSettingsStore
     /// Settings › Notifications, over Settings: from its row, or from the link in iOS Settings.
     @State private var notificationsShown = false
+    /// The link in iOS Settings was tapped while Settings wasn't open: Notifications opens once Settings has appeared,
+    /// because two pushes in one update can lose the second (a cold launch from a notification).
+    @State private var notificationsWaitForSettings = false
     /// The check-in (F7): opens by itself on the first open with days waiting.
     @State private var checkIn: CheckInStore
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
@@ -207,7 +210,13 @@ struct HomeView: View {
                         SettingsView(
                             signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
-                            notificationsShown: $notificationsShown)
+                            notificationsShown: $notificationsShown
+                        )
+                        .onAppear {
+                            guard notificationsWaitForSettings else { return }
+                            notificationsWaitForSettings = false
+                            notificationsShown = true
+                        }
                     }
                     // Pushed pages (a friend's, Settings, Recently deleted) hide the system bar; the edge swipe still
                     // goes back from each of them.
@@ -428,8 +437,10 @@ struct HomeView: View {
     /// open" opens Today; the check-in warning, the check-in. The link in iOS Settings opens Settings › Notifications.
     private func open(_ opened: PushNotifications.Open) {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
+        let onSettings = settingsShown
         settingsShown = false
         notificationsShown = false
+        notificationsWaitForSettings = false
         chatShown = false
         addFriendShown = false
         checkIn.shown = false
@@ -457,7 +468,11 @@ struct HomeView: View {
         case .notificationSettings:
             chrome.drawerOpen = false
             settingsShown = true
-            notificationsShown = true
+            if onSettings {
+                notificationsShown = true
+            } else {
+                notificationsWaitForSettings = true
+            }
         }
     }
 
