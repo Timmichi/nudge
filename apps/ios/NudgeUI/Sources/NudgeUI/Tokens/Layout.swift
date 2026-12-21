@@ -106,8 +106,9 @@ public enum NudgeMotion {
     }
 
     /// The lists' header bar between Today and a list: it crossfades with Today's own header, which fades with Today's
-    /// page, so it comes in on the curve Today leaves on and leaves on the curve Today comes in on. The two menus, in
-    /// the same spot, always add up to one, and the small line rolls on the frame's spring (spec 009).
+    /// page, so it comes in on the curve Today leaves on and leaves on the curve Today comes in on. The two menus sit in
+    /// the same spot, so the menu dims at most to about three quarters for a frame, as in the old crossfade, and the
+    /// small line rolls on the frame's spring (spec 009).
     public static func tabHeader(shown: Bool) -> Animation { tabPage(shown: !shown) }
 
     /// A page growing out of the action bar's box, pill or orb, and shrinking back into it (the chat; Tim, 2026-12-18):
