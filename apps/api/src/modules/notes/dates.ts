@@ -34,7 +34,8 @@ export async function dateByCode(db: Db, userId: string, lineId: string, text: s
   const rows = await datesOf(db, userId, lineId);
   const kept = rows.flatMap((row): DateRow[] => {
     const same = found.find((date) => dateCore(date.words) === dateCore(row.words));
-    if (same !== undefined) return [{ ...row, at: same.at }];
+    // Kept with the words as the line now says them ("Jan 3 - 10" for "Jan 3 to 10"), so they can still be found in it.
+    if (same !== undefined) return [{ ...row, words: same.words, at: same.at }];
     const at = wholeWordsAt(text, row.words);
     // Gone, or now part of other date words ("Tuesday" in "next Tuesday").
     return at === -1 || found.some((date) => covers(date, at, row.words.length)) ? [] : [{ ...row, at }];
