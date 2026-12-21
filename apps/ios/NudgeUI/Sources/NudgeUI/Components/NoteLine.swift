@@ -1,28 +1,28 @@
 import SwiftUI
 
 /// One line of a day's note, with what Nudge read from it underneath (spec 015; board "Notes/today · tags appear",
-/// "which Sam" and "the date chip", approved 2026-12-20): who it's about, as tags that appear by themselves, and the
-/// date code read from its words, with a "?" until you confirm it. A line about nobody shows the empty spot that adds
-/// a tag. Tapping a tag or the date opens its menu, anchored to it, never a sheet of its own.
+/// "which Sam" and "the date chip", approved 2026-12-20): who it's about, as tags that appear by themselves, and up to
+/// 2 dates code read from its words, with a "?" only when the words were vague (Tim, 2026-12-21). A line about nobody
+/// shows the empty spot that adds a tag. Tapping a tag or the date opens its menu, anchored to it, never a sheet of its own.
 public struct NoteLine<Words: View>: View {
     let words: Words
     let tags: [NoteTag]
-    let date: NoteDate?
+    let dates: [NoteDate]
     let act: ((NoteLineAction) -> Void)?
 
     /// - Parameters:
     ///   - words: the line itself, as text on a friend's page or a text field on today's page.
     ///   - tags: friends, Me, and any "Sam?" Nudge couldn't settle, in the line's order. Empty shows the add spot.
-    ///   - date: code's reading of the line's date words; nil for none.
+    ///   - dates: code's reading of the line's date words, in the line's order; up to 2 are shown.
     ///   - act: what a tap in a menu, or on the add spot, asks for; nil draws the same chips with no menus, as the
     ///     snapshot test needs, since menus aren't drawn off screen.
     public init(
-        tags: [NoteTag], date: NoteDate? = nil, act: ((NoteLineAction) -> Void)?,
+        tags: [NoteTag], dates: [NoteDate] = [], act: ((NoteLineAction) -> Void)?,
         @ViewBuilder words: () -> Words
     ) {
         self.words = words()
         self.tags = tags
-        self.date = date
+        self.dates = Array(dates.prefix(2))
         self.act = act
     }
 
@@ -33,7 +33,7 @@ public struct NoteLine<Words: View>: View {
             ChipFlow(spacing: 6) {
                 ForEach(tags) { tag in self.tag(tag) }
                 if tags.isEmpty { addSpot }
-                if let date { self.date(date) }
+                ForEach(Array(dates.enumerated()), id: \.offset) { place, date in self.date(date, place: place) }
             }
         }
     }
@@ -84,7 +84,7 @@ public struct NoteLine<Words: View>: View {
                 ForEach(Array(choices.enumerated()), id: \.offset) { index, person in
                     Button(person.name) { act(.pick(tag.id, index)) }
                 }
-                Button("Not about a friend", systemImage: "xmark") { act(.remove(tag.id)) }
+                Button("Not a friend", systemImage: "xmark") { act(.remove(tag.id)) }
             } label: {
                 Text("\(said)?").font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
                     .foregroundStyle(NudgeColor.inkSoft)
@@ -129,12 +129,13 @@ public struct NoteLine<Words: View>: View {
 
     // MARK: Date
 
-    private func date(_ date: NoteDate) -> some View {
+    /// A date chip; `place` is its order on the line (0 or 1). Guessed and sure look the same apart from the "?".
+    private func date(_ date: NoteDate, place: Int) -> some View {
         menu(date.sure ? "Date, \(date.shown)" : "Date, \(date.shown), not checked yet") { act in
             Section(date.reading) {
-                if !date.sure { Button("That's right", systemImage: "checkmark") { act(.confirmDate) } }
-                Button("Pick another day or week", systemImage: "calendar") { act(.pickDate) }
-                Button("No date", systemImage: "xmark") { act(.noDate) }
+                if !date.sure { Button("That's right", systemImage: "checkmark") { act(.confirmDate(place)) } }
+                Button("Pick another day or week", systemImage: "calendar") { act(.pickDate(place)) }
+                Button("No date", systemImage: "xmark") { act(.noDate(place)) }
             }
         } label: {
             HStack(spacing: 5) {
@@ -153,8 +154,8 @@ public struct NoteLine<Words: View>: View {
 
 extension NoteLine where Words == Text {
     /// A line shown as text: on a friend's page, or in the gallery.
-    public init(_ text: String, tags: [NoteTag], date: NoteDate? = nil, act: ((NoteLineAction) -> Void)?) {
-        self.init(tags: tags, date: date, act: act) {
+    public init(_ text: String, tags: [NoteTag], dates: [NoteDate] = [], act: ((NoteLineAction) -> Void)?) {
+        self.init(tags: tags, dates: dates, act: act) {
             Text(text).font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
         }
     }
@@ -205,7 +206,7 @@ public struct NoteDate: Sendable {
 
 /// What a tap on a note line asks for. Tag ids are `NoteTag.id`.
 public enum NoteLineAction: Equatable, Sendable {
-    /// Not about this friend, Me, or ("Not about a friend") anyone Nudge wasn't sure of.
+    /// Not about this friend, Me, or ("Not a friend") anyone Nudge wasn't sure of.
     case remove(String)
     /// Another friend instead of this one.
     case change(String)
@@ -213,9 +214,10 @@ public enum NoteLineAction: Equatable, Sendable {
     case pick(String, Int)
     /// The empty spot: tag a friend or Me.
     case add
-    case confirmDate
-    case pickDate
-    case noDate
+    /// The date chip at this place on the line (0 or 1).
+    case confirmDate(Int)
+    case pickDate(Int)
+    case noDate(Int)
 }
 
 /// The board's lines (Notes/today · tags appear), for the gallery, the previews and the snapshot test.
@@ -240,16 +242,19 @@ public struct NoteLineStates: View {
             if !longestOnly {
                 NoteLine(
                     "Priya got the Figma job, starts Jan 4.", tags: [.init(id: "1", .friend(.priya, pips: 4))],
-                    date: .init(shown: "Mon Jan 4", reading: "\"Jan 4\", written Mon Dec 21.", sure: true), act: act)
+                    dates: [.init(shown: "Mon Jan 4", reading: "\"Jan 4\", written Mon Dec 21.", sure: true)],
+                    act: act)
                 NoteLine(
                     "She's been vegetarian since last year.", tags: [.init(id: "2", .friend(.priya, pips: 4))],
                     act: act)
             }
             NoteLine(
                 "Noah has an interview next week, he's nervous.", tags: [.init(id: "3", .friend(.noah, pips: 2))],
-                date: .init(
-                    shown: "Week of Dec 28",
-                    reading: "\"Next week\", written Mon Dec 21, reads as the week of Mon Dec 28."),
+                dates: [
+                    .init(
+                        shown: "Week of Dec 28",
+                        reading: "\"Next week\", written Mon Dec 21, reads as the week of Mon Dec 28.")
+                ],
                 act: act)
             NoteLine(
                 "Sam said he'd bring the tent for the camping trip.",
@@ -257,14 +262,19 @@ public struct NoteLineStates: View {
             if !longestOnly {
                 NoteLine(
                     "I'm away Jan 3 to 10.", tags: [.init(id: "5", .me)],
-                    date: .init(shown: "Jan 3 to 10", reading: "\"Jan 3 to 10\", written Mon Dec 21.", sure: true),
+                    dates: [.init(shown: "Jan 3 to 10", reading: "\"Jan 3 to 10\", written Mon Dec 21.", sure: true)],
                     act: act)
                 NoteLine("Need to try that lemon pasta recipe.", tags: [], act: act)
             }
             NoteLine(
-                "Dinner with Priya and Noah on Friday.",
+                "Dinner with Priya and Noah on Friday, and his sister visits sometime next month.",
                 tags: [.init(id: "6", .friend(.priya, pips: 4)), .init(id: "7", .friend(.noah, pips: 2))],
-                date: .init(shown: "Fri Dec 25", reading: "\"Friday\", written Mon Dec 21.", sure: true),
+                dates: [
+                    .init(shown: "Fri Dec 25", reading: "\"Friday\", written Mon Dec 21.", sure: true),
+                    .init(
+                        shown: "January",
+                        reading: "\"Sometime next month\", written Mon Dec 21, reads as January."),
+                ],
                 act: act)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

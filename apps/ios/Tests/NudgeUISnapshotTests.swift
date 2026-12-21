@@ -48,15 +48,15 @@ struct NudgeUISnapshotTests {
 
     /// A note line with its tags and date chip (spec 015; board "Notes/today · tags appear", 2026-12-20): a friend's
     /// face ringed in their pips' colour, Me, a dotted "Sam?", the empty spot on a line about nobody, and the date chip,
-    /// with a "?" only for vague words (Tim, 2026-12-21: "Week of Dec 28?", but plain "Jan 3 to 10" and "Fri Dec 25").
-    /// Break: a tag losing its face or ring, "Sam?" looking settled, the add spot showing on a tagged line, a "?" on an
-    /// exact date, or chips running off the edge instead of wrapping.
+    /// with a "?" only for vague words (Tim, 2026-12-21: "Week of Dec 28?", but plain "Jan 3 to 10" and "Fri Dec 25"),
+    /// and 2 dates on one line. Break: a tag losing its face or ring, "Sam?" looking settled, the add spot showing on a
+    /// tagged line, a "?" on an exact date, the second date dropped, or chips running off the edge instead of wrapping.
     @Test(arguments: [ColorScheme.light, .dark])
     func noteLine(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(NoteLineStates(), named: "note-line-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The same at a large text size. Break: a long date or two tags cut short instead of wrapping to a new line.
+    /// The same at a large text size. Break: a long date, two dates or two tags cut short instead of wrapping.
     @Test func noteLineLargeText() async throws {
         try await assertSnapshot(
             NoteLineStates(longestOnly: true), named: "note-line-large-text", .light, typeSize: .accessibility2)
