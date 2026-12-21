@@ -278,10 +278,10 @@ describe("writeNudges", () => {
     expect(reported).toEqual([]);
   });
 
-  // Break: retrying a spend limit, which keeps failing until it's raised or the month turns, or not reporting it, so
+  // Break: retrying a spend limit, which keeps failing until it's raised, or not reporting it or used-up credit, so
   // every AI call fails and nobody hears. Anthropic's caps (monthly, or a contract's) answer 429 with their code; a
-  // limit we set in the Console answers 400.
-  it("give up at once on a spend limit, and report it", async () => {
+  // limit we set in the Console and used-up credit answer 400.
+  it("give up at once when out of credit or at a spend limit, and report it", async () => {
     const user = await newUser();
     const reported: string[] = [];
     const report = (problem: string, reason: string) => reported.push(`${problem}: ${reason}`);
@@ -305,16 +305,21 @@ describe("writeNudges", () => {
       type: "invalid_request_error",
       message: "You have reached your specified API usage limits. You will regain access on 2032-01-01 at 00:00 (UTC).",
     });
-    for (const fetch of [cap, contract, ours]) {
+    const credit = refusing(400, {
+      type: "invalid_request_error",
+      message: "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
+    });
+    for (const fetch of [cap, contract, ours, credit]) {
       const ai = anthropicFrom({ ANTHROPIC_API_KEY: "test" }, report, fetch);
       expect(await writeNudges(ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
     }
     expect([sent, reported]).toEqual([
-      3,
+      4,
       [
-        "The Anthropic spend limit is reached, so AI calls fail until it's raised: EnforcedSpendLimitReachedError 429",
-        "The Anthropic spend limit is reached, so AI calls fail until it's raised: ContractSpendLimitReachedError 429",
-        "The Anthropic spend limit is reached, so AI calls fail until it's raised: BadRequestError 400",
+        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: EnforcedSpendLimitReachedError 429",
+        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: ContractSpendLimitReachedError 429",
+        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: BadRequestError 400",
+        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: BadRequestError 400",
       ],
     ]);
   });

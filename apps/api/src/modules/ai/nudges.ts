@@ -185,13 +185,15 @@ function withList(friends: FriendToWrite[], written: (Nudge | null)[]): Nudge[] 
   });
 }
 
-// A spend limit: one of Anthropic's caps, monthly or a contract's (429, each with its own code), or one we set in the
-// Console (400, known only by its message). Each fails every call until it's raised or the month turns.
-const spendLimit = (error: unknown): boolean =>
+// Out of money: one of Anthropic's spend caps, monthly or a contract's (429, each with its own code), a limit we set in
+// the Console, or prepaid credit used up (both 400, known only by their message). Each fails every call until it's
+// raised or topped up.
+const outOfMoney = (error: unknown): boolean =>
   error instanceof Anthropic.EnforcedSpendLimitReachedError ||
   error instanceof Anthropic.ContractSpendLimitReachedError ||
-  (error instanceof Anthropic.BadRequestError && /^You have reached your specified/.test(apiMessage(error)));
-const apiMessage = (error: InstanceType<typeof Anthropic.APIError>): string => {
+  (error instanceof Anthropic.APIError && /^(You have reached your specified|Your credit balance is too low)/.test(apiMessage(error)));
+// The message in an error answer's body (the SDK keeps the body as `error`), or "" when it has none.
+const apiMessage = (error: { error: unknown }): string => {
   const body = error.error as { error?: { message?: unknown } } | undefined;
   return typeof body?.error?.message === "string" ? body.error.message : "";
 };
@@ -206,7 +208,7 @@ const waitMayHelp = (error: unknown): boolean =>
 // One request: its answer, or null when it failed (an outage, a timeout), and how long it took in milliseconds, from
 // sending it to having the whole answer or giving up (the SDK's quick retries included). Anthropic's own errors count
 // as failed; anything else is a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is
-// reported too, by its name and status only, and a spend limit with a line of its own.
+// reported too, by its name and status only, and running out of money with a line of its own.
 export interface Asked {
   message: Message | null;
   durationMs: number;
@@ -221,7 +223,7 @@ export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, 
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
     const durationMs = took();
     const reason = `${error.name}${error instanceof Anthropic.APIError ? ` ${String(error.status)}` : ""}`;
-    if (spendLimit(error)) ai.report("The Anthropic spend limit is reached, so AI calls fail until it's raised", reason);
+    if (outOfMoney(error)) ai.report("Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised", reason);
     else if (!waitMayHelp(error)) ai.report("A call to Anthropic was turned away", reason);
     return { message: null, durationMs };
   }
