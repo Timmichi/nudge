@@ -19,17 +19,22 @@ extension TodayStore {
 
     /// Remind me, after a call-off or a rhythm renewal (spec, "Smaller rules"): a reminder for today at the default time
     /// (9 AM, or an hour from now once that has passed; the server works it out), saved at once. The pill says when it
-    /// pings, "Reminder at 4:15 PM", and its Undo deletes the reminder for good.
-    func remindMe(friendId: String?, what: String) async {
+    /// pings, "Reminder at 4:15 PM", and its Undo deletes the reminder for good. `askPush` is the first-reminder
+    /// notification ask (`PushNotifications.askAfterSave`), as on the reminder card: it runs once this has saved with a
+    /// ping to send. `save` has already read Today again, so the tray has the row.
+    func remindMe(friendId: String?, what: String, askPush: () async -> Void = {}) async {
         let actionId = UUID().uuidString
-        await save("Remind me", hiding: nil) { [api] in
+        var pings = false
+        let saved = await save("Remind me", hiding: nil) { [api] in
             await ReminderCalls.make(api, actionId: actionId, ReminderDraft(what: what, friendId: friendId))
         } then: { [weak self] reminder in
+            pings = !reminder.pings.isEmpty
             let title = reminder.pings.first.map { "Reminder at \(PromiseItem.clock($0.time))" } ?? "Reminder set"
             self?.show(
                 .note(title, detail: reminder.what),
                 undo: Undo(bubbleId: reminder.id, changeId: actionId, reminder: .made))
         }
+        if saved, pings { await askPush() }
     }
 
     /// Make it a reminder instead, on a promise before its day (spec 8): it leaves Today at once, called off at no cost,

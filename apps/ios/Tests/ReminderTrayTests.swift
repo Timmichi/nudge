@@ -203,6 +203,23 @@ import Testing
         #expect(store.board?.reminders.isEmpty == true)
     }
 
+    // Remind me is a first reminder like any other: with a ping to send it asks for notifications (else the ping never
+    // arrives), and Today is read again so the tray has the row. Break: Remind me saving without the ask, or without the
+    // tray reading again.
+    @Test func remindMeAsksForNotificationsAndShowsTheRowInTheTray() async {
+        let saved = FakeServer.Answer.json(
+            .created,
+            #"{"id":"r1","friendId":"sam","what":"Basketball","details":"","happensOn":null,"day":"2026-12-14","#
+                + #""pings":[{"day":"2026-12-14","time":"16:15","sent":false}],"promiseId":null,"on":true,"#
+                + #""done":false}"#)
+        let shown = reminder(day: "2026-12-14", pings: [("2026-12-14", "16:15")])
+        let (store, _) = await store(with: [], then: [saved, Self.today([shown])])
+        var asked = 0
+        await store.remindMe(friendId: "sam", what: "Basketball", askPush: { asked += 1 })
+        #expect(asked == 1)
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+    }
+
     // An Undo tried again after both of its deletes went through (only the answer was lost) finds the reminder gone
     // twice over: that's what Undo wanted, so it counts as done. Break: "Couldn't save that" for an Undo that worked.
     @Test func undoingRemindMeAgainAfterItWentThroughCountsAsDone() async {
