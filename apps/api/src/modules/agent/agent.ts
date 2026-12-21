@@ -5,7 +5,7 @@ import type pg from "pg";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
-import { mentionedIn, plainName } from "../../rules/friend-names.js";
+import { mentionedAt, mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
@@ -48,8 +48,11 @@ export interface SavedCard {
   edited: (typeof EDITABLE)[number][];
 }
 
-// The most saved notes sent about a friend, newest first.
-const NOTES_SENT = 20;
+// The most friends a chat is about (spec 010, decision 11; talk first), and the most saved notes sent about each,
+// newest first: the first friend 20, the others 5, as background (decision 2026-12-21-three-friends-per-chat).
+const ABOUT_MOST = 3;
+const NOTES_FIRST = 20;
+const NOTES_OTHERS = 5;
 
 // The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, or when its
 // call failed (Try again calls again). A crisis kept no words; one whose words were cleared after 14 days answers can't
@@ -76,6 +79,19 @@ function named(friends: StoredFriend[], text: string): StoredFriend | null {
   // Two friends with the name count as two, so "Noah and Sam" with two Noahs is about no one (from /code-review of #590).
   const found = mentionedIn(text, friends);
   return found.length === 1 ? (found[0] ?? null) : null;
+}
+
+// The friends the chat is about, at most 3: `first` (the one the message names, or the one the ideas just before were
+// for), then the friends your message names in the order you wrote them, then those named in the turns, newest turn
+// first. Two friends saved under the same name are neither: there's no telling which one a turn means.
+export function chatFriends(friends: StoredFriend[], text: string, turns: { text: string }[], first: StoredFriend | null): StoredFriend[] {
+  const keys = friends.map((f) => plainName(f.shortName).toLowerCase());
+  const count = new Map<string, number>();
+  for (const key of keys) count.set(key, (count.get(key) ?? 0) + 1);
+  const unique = friends.filter((_, i) => count.get(keys[i] ?? "") === 1);
+  const inOrder = (words: string) => mentionedAt(words, unique).sort((a, b) => a.at - b.at).map((found) => found.friend);
+  const named = [...(first === null ? [] : [first]), inOrder(text), ...turns.toReversed().map((turn) => inOrder(turn.text))].flat();
+  return [...new Map(named.map((f) => [f.id, f])).values()].slice(0, ABOUT_MOST);
 }
 
 // Your friends, the one whose rhythm is due soonest first, then those with no rhythm or on a break, each in the order
@@ -110,7 +126,7 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
   });
 }
 
-async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string): Promise<AboutFriend> {
+async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, notesSent: number): Promise<AboutFriend> {
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
   const notes = await pool.query<{ written: string; text: string }>(
     `select l.written_on::text as written, l.text
@@ -118,7 +134,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
      join note_tags t on t.line_id = l.id and t.user_id = l.user_id
      where l.user_id = $1 and n.deleted_at is null and t.friend_id = $2 and t.state in ('you', 'auto')
      order by l.written_on desc, l.position desc limit $3`,
-    [userId, friend.id, NOTES_SENT],
+    [userId, friend.id, notesSent],
   );
   // The due day of the stretch running today, as the Friends tab shows it; none with rhythm None or on a break.
   const stretch = stretchOf(friend, today);
@@ -258,6 +274,10 @@ export function createAgent(
     // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
     // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
     const clock = clockFor(user, now);
+    // The friends the chat is about, the first with 20 notes, the others 5 (talk first).
+    const about = await Promise.all(
+      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? NOTES_FIRST : NOTES_OTHERS)),
+    );
     const ask = {
       text: message.text,
       spoken: message.spoken,
@@ -270,7 +290,8 @@ export function createAgent(
       pinned,
       turns: message.turns,
       cards: message.cards ?? [],
-      about: friend === null ? null : await aboutFriend(pool, userId, friend, today),
+      about: friend === null ? null : (about[0] ?? null),
+      alsoAbout: friend === null ? about : about.slice(1),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
     return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
