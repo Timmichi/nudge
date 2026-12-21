@@ -90,7 +90,7 @@ change) is unchanged. A stack of small PRs, server first:
 - **T5. The consent sheet's new words** (Fixed words).
 - **T6. Note days under the reply.** The form gains `refs`, the numbers of the saved notes the reply used; the server
   answers each note's day (needs notes sent with their day, #663). The chips aren't tappable until the Notes tab.
-- **Later (after the names stack #659):** the friends the chat is about become up to 3.
+- **T7. Up to 3 friends a chat** (after the names stack #659): decision 11, `docs/decisions/2026-12-21-three-friends-per-chat.md`.
 
 **Evals, written, not run** (AI tests paused since 2026-12-20; the Evals workflow stays off): the spec's talk-first
 groups, plus about 10 messages that must offer no card and save nothing ("Sam's been quiet lately", "should I call

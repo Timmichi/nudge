@@ -70,6 +70,7 @@ const ask = (text: string): TellAsk => ({
   turns: [{ from: "you", text: "Priya got the Figma job!!" }],
   cards: [],
   about: null,
+  alsoAbout: [],
 });
 // The board's offer: "Saturday works, nothing else is on that evening. Make it a promise for Sat?"
 const dinner = {

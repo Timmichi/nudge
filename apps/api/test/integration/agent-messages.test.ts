@@ -117,7 +117,52 @@ describe("POST /v1/agent/messages", () => {
     const first = Array.isArray(content) && content[0]?.type === "text" ? content[0].text : "";
     // Due 14 days after he was added.
     const about = { name: "Noah", rhythm: "every 14 days", due: "Fri Aug 29" };
-    expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about });
+    expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about: [about] });
+  });
+
+  // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order
+  // you wrote them, then those named in the turns, newest first; two friends saved under the same name count as
+  // neither. The first keeps 20 notes, the others their newest 5, numbered across all of them (decision
+  // 2026-12-21-three-friends-per-chat). Break: only one friend sent, the turns ignored, the order or the 3 ignored, an
+  // Ana picked from two, or every friend's whole history sent.
+  it("sends up to 3 friends the chat is about, the first with 20 notes and the others 5", async () => {
+    const a = await consented();
+    const ids = new Map<string, string>();
+    for (const name of ["Noah", "Leo", "Priya", "Sam", "Ana", "Ana"]) ids.set(name, await friend(a, name));
+    // One note a friend, with this many lines tagged to them, each on its own day.
+    const noted = async (name: string, lines: number, day: string) => {
+      const body = Array.from({ length: lines }, (_, i) => ({ id: randomUUID(), text: `${name} line ${String(i + 1)}` }));
+      const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title, body) values ($1, $2, 'Notes', $3) returning id", [
+        a.id,
+        day,
+        JSON.stringify(body),
+      ]);
+      for (const line of body) {
+        await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'confirmed')", [
+          note.rows[0]?.id,
+          a.id,
+          line.id,
+          ids.get(name),
+        ]);
+      }
+    };
+    await noted("Sam", 22, "2031-08-01");
+    await noted("Priya", 8, "2031-08-02");
+    await noted("Leo", 8, "2031-08-03");
+    const turns = [
+      { from: "you", text: "Noah's moving to Lisbon" },
+      { from: "nudge", text: "That's big news." },
+      { from: "you", text: "Leo and Ana might come too" },
+    ];
+    await tell(a, { text: "dinner with Sam and Priya?", turns });
+    const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+    const content = request?.messages[0]?.content;
+    const texts = Array.isArray(content) ? content.map((block) => (block.type === "text" ? block.text : "")) : [];
+    const about = (JSON.parse(texts[0] ?? "{}") as { about?: { name: string }[] }).about;
+    expect(about?.map((f) => f.name)).toEqual(["Sam", "Priya", "Leo"]);
+    const notes = texts.slice(1).map((block) => [...block.matchAll(/"note":(\d+)/g)].map((m) => Number(m[1])));
+    const from = (first: number, count: number) => Array.from({ length: count }, (_, i) => first + i);
+    expect(notes).toEqual([from(1, 20), from(21, 5), from(26, 5)]);
   });
 
   // Spec 010, "The AI calls": your friends go with the message for Nudge to pick from, as plain names, with the full
