@@ -278,6 +278,40 @@ describe("writeNudges", () => {
     expect(reported).toEqual([]);
   });
 
+  // Break: retrying a spend limit, which keeps failing until it's raised or the month turns, or not reporting it, so
+  // every AI call fails and nobody hears. Anthropic's own cap answers 429 with its code; a limit we set answers 400.
+  it("give up at once on a spend limit, and report it", async () => {
+    const user = await newUser();
+    const reported: string[] = [];
+    const report = (problem: string, reason: string) => reported.push(`${problem}: ${reason}`);
+    let sent = 0;
+    const refusing = (status: number, error: object): typeof globalThis.fetch => () => {
+      sent += 1;
+      const body = JSON.stringify({ type: "error", error, request_id: "req_test" });
+      return Promise.resolve(new Response(body, { status, headers: { "content-type": "application/json" } }));
+    };
+    const cap = refusing(429, {
+      type: "rate_limit_error",
+      message: "You have reached your API usage limits: your organization has crossed its monthly API usage threshold",
+      details: { error_code: "enforced_spend_limit_reached" },
+    });
+    const ours = refusing(400, {
+      type: "invalid_request_error",
+      message: "You have reached your specified API usage limits. You will regain access on 2032-01-01 at 00:00 (UTC).",
+    });
+    for (const fetch of [cap, ours]) {
+      const ai = anthropicFrom({ ANTHROPIC_API_KEY: "test" }, report, fetch);
+      expect(await writeNudges(ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
+    }
+    expect([sent, reported]).toEqual([
+      2,
+      [
+        "The Anthropic spend limit is reached, so AI calls fail until it's raised: EnforcedSpendLimitReachedError 429",
+        "The Anthropic spend limit is reached, so AI calls fail until it's raised: BadRequestError 400",
+      ],
+    ]);
+  });
+
   // Break: requiring the key (the server or a test crashes on the Mac), or logging a call that was never made.
   it("use the list without a key, logging nothing", async () => {
     const user = await newUser();
