@@ -13,6 +13,8 @@ import Testing
         /// What the next taps come to: saved unless set.
         var tapsCome: CheckInTapped?
         var closes: [String] = []
+        /// What each day comes to now, on a tap's answer and on a read (the server works it out).
+        var standing = CheckInStanding.open
         private(set) var taps: [CheckInTap] = []
         /// Holds this many next reads' answers until each in `held` is resumed, as a slow network would.
         var holdReads = 0
@@ -30,6 +32,7 @@ import Testing
         func waiting() async -> [CheckInDay]? {
             let answer = days?.map { day in
                 var day = day
+                day.standing = standing
                 day.rows = day.rows.map { row in
                     var row = row
                     row.given = answered[row.id] ?? row.given
@@ -55,7 +58,7 @@ import Testing
             stars += paid - (answered[tap.row.id]?.stars ?? 0)
             let given = CheckInGiven(answer: tap.answer, then: tap.then, stars: paid)
             answered[tap.row.id] = given
-            return .saved(given, stars: StarsNow(total: stars, week: stars), closed: closes)
+            return .saved(given, stars: StarsNow(total: stars, week: stars), closed: closes, standing: standing)
         }
     }
 
