@@ -69,8 +69,9 @@ export function stepsOf(trace: TellTrace, names: Map<string, string>): string[] 
   else if (trace.result === "bad_answer") steps.push("The answer broke a rule (a missing field, a day already past, more than 5 cards, a title that can't fit), so all of it was thrown away: can't help.");
   const told = trace.told;
   if (told.outcome !== "answered") {
-    const kind = form?.answer?.kind ?? told.outcome;
-    if (trace.result !== "bad_answer" && trace.result !== "refused" && OUTCOMES[kind] !== undefined) steps.push(OUTCOMES[kind]);
+    // Only when the AI's choice is what the phone shows: a blocked or failed safety check wins over it.
+    const line = OUTCOMES[told.outcome];
+    if (form?.answer?.kind === told.outcome && line !== undefined) steps.push(line);
     return [...steps, `Logged as ${trace.result}.`];
   }
   const answer = told.answer;
@@ -97,11 +98,17 @@ function cardSteps(form: FormCard, card: ShownCard, names: Map<string, string>):
   // Names: the AI copies them as you wrote them; the code finds your friend, or asks who it is.
   const said = form.friends ?? (form.friend == null ? [] : [form.friend]);
   const ids = "friendIds" in card ? card.friendIds : card.friendId === null ? [] : [card.friendId];
-  const matched = said.filter((n) => !card.unknownNames.includes(n));
-  matched.forEach((name, i) => {
-    const friend = names.get(ids[i] ?? "");
-    if (friend !== undefined && friend !== name) steps.push(`${quoted(name)} matched your friend ${friend}.`);
-  });
+  // A name written as your friend's ("Noah", "noah") needs no line; the rest ("Noa") matched the friends left over.
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const onCard = ids.map((id) => names.get(id) ?? id);
+  const slips = said.filter((n) => !card.unknownNames.includes(n) && !onCard.some((f) => same(f, n)));
+  const others = onCard.filter((f) => !said.some((n) => same(f, n)));
+  const [slip] = slips;
+  const [other] = others;
+  // One of each: that name is that friend. More: which is which isn't in the trace, so they're named together.
+  const pair = slips.length === 1 && others.length === 1 && slip !== undefined && other !== undefined ? { slip, other } : null;
+  if (pair !== null) steps.push(`${quoted(pair.slip)} matched your friend ${pair.other}.`);
+  else if (slips.length > 0 && others.length > 0) steps.push(`${joined(slips.map(quoted))} matched your friends ${joined(others)}.`);
   for (const name of card.unknownNames) steps.push(`${quoted(name)} isn't one of your friends, so Nudge asks who it is.`);
   if (said.length === 0 && ids.length > 0) {
     steps.push(`Nobody was on the card, but its words name ${joined(ids.map((id) => names.get(id) ?? id))}, so it's for them.`);
@@ -110,10 +117,8 @@ function cardSteps(form: FormCard, card: ShownCard, names: Map<string, string>):
   const what = card.kind === "note" ? card.line : card.what;
   const wrote = form.what ?? form.line;
   if (wrote !== undefined && wrote !== what) {
-    const spelled = matched.reduce((words, name, i) => {
-      const friend = names.get(ids[i] ?? "");
-      return friend === undefined ? words : words.replace(new RegExp(`\\b${name.replace(/[^\p{L}\p{N}]/gu, "")}\\b`, "iu"), friend);
-    }, wrote);
+    const word = pair === null ? "" : pair.slip.replace(/[^\p{L}\p{N}]/gu, "");
+    const spelled = word === "" || pair === null ? null : wrote.replace(new RegExp(`\\b${word}\\b`, "iu"), pair.other);
     const cut = card.kind !== "note" && card.details.startsWith(wrote.replace(/[.!?]+$/, ""));
     if (spelled === what) steps.push(`The title spells the name as you saved it: ${quoted(what)}.`);
     else if (cut) steps.push(`The title didn't fit, so it was cut to ${quoted(what)} and the full words went into Details.`);
