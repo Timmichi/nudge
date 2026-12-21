@@ -56,6 +56,8 @@ model User {
   settledDays      SettledDay[]
   notes            Note[]
   noteTags         NoteTag[]
+  noteLines        NoteLine[]
+  noteLineDates    NoteLineDate[]
   reminders        Reminder[]
   devices          Device[]
 
@@ -393,20 +395,20 @@ model CheckInDay {
 
 // One row per settled day (F7; replaced strike). Append-only: the streak is worked out from it.
 model SettledDay {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  day       DateTime @db.Date
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  day          DateTime  @db.Date
   // showed_up, quiet or missed.
-  result    String
+  result       String
   // For a missed day: [{"title", "how": "unanswered" | "broken"}], copied. Empty on every other day.
-  leftOpen  Json     @default("[]") @map("left_open")
+  leftOpen     Json      @default("[]") @map("left_open")
   // When the app showed the finishing moment ("Monday cleared · 42"), so it plays once. Set when it settles on a day
   // that never went through the check-in: there is nothing to finish.
   finishSeenAt DateTime? @map("finish_seen_at") @db.Timestamptz(3)
-  settledAt DateTime @default(now()) @map("settled_at") @db.Timestamptz(3)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  settledAt    DateTime  @default(now()) @map("settled_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, day])
   @@map("settled_days")
@@ -415,25 +417,83 @@ model SettledDay {
 // One note per person per day (nudge-rebuild-spec section 5; built in F6 for "Anything to remember", F8 adds the
 // page). body is its lines in order, each {"id": uuid, "text": the line}; a line keeps its id through edits.
 model Note {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
   // Your local date (the Nudge day).
-  day       DateTime  @db.Date
+  day       DateTime   @db.Date
   title     String
-  body      Json      @default("[]")
+  body      Json       @default("[]")
   // In Recently deleted since then (30 days).
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deletedAt DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   tags      NoteTag[]
+  lines     NoteLine[]
 
   @@unique([userId, day])
   @@unique([id, userId])
   @@map("notes")
 }
 
-// A note's line tagged to one of your friends: confirmed (you tagged it) or suggested (F8).
+// One line of a day's note (spec 015, "Tables"; migration 0025). `body` above goes in 0027.
+model NoteLine {
+  id        String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  noteId    String         @map("note_id") @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  // Its place on the page, from 0.
+  position  Int
+  text      String
+  // The Nudge day the line was first written; an edit never moves it.
+  writtenOn DateTime       @map("written_on") @db.Date
+  // In What Nudge knows: you, nudge, or removed (never added again). Empty = not in it.
+  known     String?
+  knownText String?        @map("known_text")
+  // The Me tag: you, auto or removed (never comes back).
+  aboutMe   String?        @map("about_me")
+  // When the reading call last read these words; emptied when they change.
+  readAt    DateTime?      @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  note      Note           @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags      NoteTag[]
+  dates     NoteLineDate[]
+
+  // Yours by id: another account's line may carry the same one.
+  @@id([id, userId])
+  @@index([noteId, position])
+  @@index([userId])
+  @@map("note_lines")
+}
+
+// A date code read from a line's words, up to 2 a line (place 1 or 2).
+model NoteLineDate {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lineId    String    @map("line_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  place     Int
+  startsOn  DateTime  @map("starts_on") @db.Date
+  // The last day of a span, week or month; empty for one day.
+  endsOn    DateTime? @map("ends_on") @db.Date
+  // day, days, week or month.
+  span      String
+  // The words it was read from.
+  words     String
+  // guessed (vague words: the chip shows "?"), read (exact words), confirmed (you) or removed (No date: never shown).
+  state     String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  line      NoteLine  @relation(fields: [lineId, userId], references: [id, userId], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([lineId, userId, place])
+  @@index([userId, startsOn])
+  @@map("note_line_dates")
+}
+
+// A note's line tagged to one of your friends: you, auto (code or Nudge), unsure ("Who?" or "Sam?", one row per
+// likely friend) or removed (never comes back on that line).
 model NoteTag {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   noteId    String   @map("note_id") @db.Uuid
@@ -441,13 +501,18 @@ model NoteTag {
   lineId    String   @map("line_id") @db.Uuid
   friendId  String   @map("friend_id") @db.Uuid
   state     String
+  // For unsure rows: the words ("she", "Sam"), and the reading call's key for one unclear person across the page.
+  said      String?
+  person    String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   note      Note     @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+  line      NoteLine @relation(fields: [lineId, userId], references: [id, userId], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   friend    Friend   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
 
   @@unique([noteId, lineId, friendId])
+  @@unique([lineId, friendId])
   @@index([friendId])
   @@index([userId])
   @@map("note_tags")

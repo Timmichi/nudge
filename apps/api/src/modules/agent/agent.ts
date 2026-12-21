@@ -113,11 +113,11 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
 async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string): Promise<AboutFriend> {
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
   const notes = await pool.query<{ written: string; text: string }>(
-    `select n.day::text as written, line->>'text' as text
-     from notes n cross join jsonb_array_elements(n.body) line
-     join note_tags t on t.note_id = n.id and t.line_id = (line->>'id')::uuid
-     where n.user_id = $1 and n.deleted_at is null and t.friend_id = $2
-     order by n.day desc limit $3`,
+    `select l.written_on::text as written, l.text
+     from note_lines l join notes n on n.id = l.note_id
+     join note_tags t on t.line_id = l.id and t.user_id = l.user_id
+     where l.user_id = $1 and n.deleted_at is null and t.friend_id = $2 and t.state in ('you', 'auto')
+     order by l.written_on desc, l.position desc limit $3`,
     [userId, friend.id, NOTES_SENT],
   );
   // The due day of the stretch running today, as the Friends tab shows it; none with rhythm None or on a break.

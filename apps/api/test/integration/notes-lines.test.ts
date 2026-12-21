@@ -5,7 +5,7 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/notes/today/lines (specs/007-hold-drop, decision C and "The API"): "Anything to remember about Noah?" saved
-// as a line in today's note (made if there's none), tagged to every friend it covered as confirmed; a resent actionId
+// as a line in today's note (made if there's none), tagged to every friend it covered as yours (state you); a resent actionId
 // answers the line already saved. The clock is faked; the database and the rest are real.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 
@@ -20,11 +20,15 @@ let a: Signed;
 let sam: string;
 let priya: string;
 
-// Your notes as they're stored: each day's title and lines, and every tag.
+// Your notes as they're stored: each day's title and lines in order (note_lines, spec 015), and every tag.
 const notesOf = async (who: Signed) =>
   (
-    await pool.query<{ day: string; title: string; body: unknown }>(
-      "select day::text as day, title, body from notes where user_id = $1 order by day",
+    await pool.query<{ day: string; title: string; lines: unknown }>(
+      `select n.day::text as day, n.title,
+              coalesce(json_agg(json_build_object('id', l.id, 'text', l.text, 'writtenOn', l.written_on::text)
+                                order by l.position) filter (where l.id is not null), '[]') as lines
+       from notes n left join note_lines l on l.note_id = n.id
+       where n.user_id = $1 group by n.id order by n.day`,
       [who.id],
     )
   ).rows;
@@ -65,16 +69,16 @@ describe("POST /v1/notes/today/lines", () => {
       {
         day: "2026-12-15",
         title: "Tue, Dec 15",
-        body: [
-          { id: first, text: "He has an interview coming up" },
-          { id: second, text: "Both want to try the new ramen place" },
+        lines: [
+          { id: first, text: "He has an interview coming up", writtenOn: "2026-12-15" },
+          { id: second, text: "Both want to try the new ramen place", writtenOn: "2026-12-15" },
         ],
       },
     ]);
     expect(await tagsOf(a)).toEqual([
-      { line_id: first, friend_id: sam, state: "confirmed" },
-      { line_id: second, friend_id: sam, state: "confirmed" },
-      { line_id: second, friend_id: priya, state: "confirmed" },
+      { line_id: first, friend_id: sam, state: "you" },
+      { line_id: second, friend_id: sam, state: "you" },
+      { line_id: second, friend_id: priya, state: "you" },
     ]);
   });
 
@@ -117,6 +121,6 @@ describe("POST /v1/notes/today/lines", () => {
     expect([refused.statusCode, refused.json()]).toEqual([400, { error: "bad_request" }]);
     const mine = await remember(a, [sam], "Sam's own line", actionId);
     expect([mine.statusCode, mine.json()]).toMatchObject([201, { text: "Sam's own line", friendIds: [sam] }]);
-    expect((await notesOf(b))[0]?.body).toEqual([{ id: actionId, text: "Moving to Lisbon" }]);
+    expect((await notesOf(b))[0]?.lines).toEqual([{ id: actionId, text: "Moving to Lisbon", writtenOn: "2026-12-15" }]);
   });
 });
