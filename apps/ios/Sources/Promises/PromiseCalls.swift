@@ -248,10 +248,13 @@ enum PromiseCalls {
     static func comingUp(_ api: Client) async -> [String: [PromiseItem]] {
         guard let body = try? await api.getComingUp().ok.body.json else { return [:] }
         var plans: [String: [PromiseItem]] = [:]
-        // The next 14 days, then the months after them: the same items in two shapes.
-        for day in body.days { plans[day.date, default: []] += day.items.compactMap { PromiseItem($0.promise) } }
+        // The next 14 days, then the months after them: the same items in two shapes. Only the promises: reminders
+        // and types this build doesn't know are skipped.
+        for day in body.days {
+            plans[day.date, default: []] += day.items.compactMap { $0.promise.flatMap { PromiseItem($0.value1) } }
+        }
         for day in body.months.flatMap(\.days) {
-            plans[day.date, default: []] += day.items.compactMap { PromiseItem($0.promise) }
+            plans[day.date, default: []] += day.items.compactMap { $0.promise.flatMap { PromiseItem($0.value1) } }
         }
         return plans
     }

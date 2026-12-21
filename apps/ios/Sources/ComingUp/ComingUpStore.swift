@@ -108,11 +108,14 @@ struct ComingUpMonth: Identifiable, Equatable {
             let body = try await api.getComingUp().ok.body.json
             guard read > readShown else { return }
             readShown = read
+            // Only the promises for now: a day with none isn't listed, and a month counts only its own.
             state = .loaded(
-                days: body.days.map(Self.day),
-                months: body.months.map { month in
-                    ComingUpMonth(
-                        month: month.month, name: month.name, count: month.count, days: month.days.map(Self.day))
+                days: body.days.map(Self.day).filter { !$0.items.isEmpty },
+                months: body.months.compactMap { month in
+                    let days = month.days.map(Self.day).filter { !$0.items.isEmpty }
+                    let count = days.reduce(0) { $0 + $1.items.count }
+                    return days.isEmpty
+                        ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
                 })
         } catch {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
@@ -127,12 +130,13 @@ struct ComingUpMonth: Identifiable, Equatable {
     private typealias MonthDay = Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload
         .daysPayloadPayload
 
+    // The promises; a type this build doesn't know is skipped (spec 012, I5), so a later server can't empty the list.
     private static func day(_ day: Day) -> ComingUpDay {
-        ComingUpDay(date: day.date, items: day.items.map { item($0.promise) })
+        ComingUpDay(date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } })
     }
 
     private static func day(_ day: MonthDay) -> ComingUpDay {
-        ComingUpDay(date: day.date, items: day.items.map { item($0.promise) })
+        ComingUpDay(date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } })
     }
 
     private static func item(_ promise: Components.Schemas.Bubble) -> ComingUpItem {

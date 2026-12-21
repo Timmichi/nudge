@@ -9082,8 +9082,8 @@
     "/v1/coming-up": {
       "get": {
         "operationId": "getComingUp",
-        "summary": "Coming up: your open promises after today",
-        "description": "The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first. Never nudges, never anything deleted, kept or called off.",
+        "summary": "Coming up: your open promises and reminders after today",
+        "description": "The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list.",
         "security": [
           {
             "bearerAuth": []
@@ -9115,17 +9115,25 @@
                               "properties": {
                                 "type": {
                                   "type": "string",
-                                  "enum": [
-                                    "promise"
-                                  ]
+                                  "description": "\"promise\" or \"reminder\", with the field of that name; skip any other"
                                 },
                                 "promise": {
-                                  "$ref": "#/components/schemas/Bubble"
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/components/schemas/Bubble"
+                                    }
+                                  ]
+                                },
+                                "reminder": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/components/schemas/Reminder"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
-                                "type",
-                                "promise"
+                                "type"
                               ]
                             }
                           }
@@ -9171,17 +9179,25 @@
                                     "properties": {
                                       "type": {
                                         "type": "string",
-                                        "enum": [
-                                          "promise"
-                                        ]
+                                        "description": "\"promise\" or \"reminder\", with the field of that name; skip any other"
                                       },
                                       "promise": {
-                                        "$ref": "#/components/schemas/Bubble"
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/components/schemas/Bubble"
+                                          }
+                                        ]
+                                      },
+                                      "reminder": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/components/schemas/Reminder"
+                                          }
+                                        ]
                                       }
                                     },
                                     "required": [
-                                      "type",
-                                      "promise"
+                                      "type"
                                     ]
                                   }
                                 }
@@ -9201,11 +9217,18 @@
                           "days"
                         ]
                       }
+                    },
+                    "noDayYet": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Reminder"
+                      }
                     }
                   },
                   "required": [
                     "days",
-                    "months"
+                    "months",
+                    "noDayYet"
                   ]
                 }
               }

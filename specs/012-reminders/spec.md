@@ -106,7 +106,11 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 - New day's choices: This weekend is the coming Saturday (on a Saturday or Sunday, the next one); Next week is next
   Monday. WHEN IT HAPPENS moves with it, if it had one.
 - Coming up's "No day yet" is one line under Repeating ("No day yet · 2"); tapping it opens the list. The reminder
-  card's REMIND ME can also be set to No day yet.
+  card's REMIND ME can also be set to No day yet. Until Repeating comes (F12) the line is at the top of the list, and
+  it opens in place, like a month (2026-12-21).
+- In Coming up a day lists its promises first, then its reminders by their next ping; a reminder's row is lighter than
+  a promise's, with its next ping on the right ("9 AM", or "Fri 9 AM" on another day). The header says "3 promises ·
+  2 reminders ahead", leaving out a part that's 0 (2026-12-21).
 - A promise more than 7 days ahead pings 7 days before at 9 AM and that morning: 9 AM, or an hour before its time if
   that is earlier (2026-12-16).
 - A promise whose default ping has already passed: with no time, an hour from now (F11's rule); with a time, at the
