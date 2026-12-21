@@ -97,6 +97,14 @@ public enum NudgeMotion {
         reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.82)
     }
 
+    /// A tab change's pages (Tim, 2026-12-20: "less slow, smoother"): the page going away fades out in 0.09 s, then the
+    /// page coming in fades in over 0.17 s, so two pages never show at half strength (Material's "fade through"). The
+    /// backdrop behind them changes with the page coming in. The tabs' pill and the bottom's glass keep the frame's
+    /// spring. Only opacity changes, so Reduce Motion keeps it.
+    public static func tabPage(shown: Bool) -> Animation {
+        shown ? .easeOut(duration: 0.17).delay(0.08) : .easeOut(duration: 0.09)
+    }
+
     /// A page growing out of the action bar's box, pill or orb, and shrinking back into it (the chat; Tim, 2026-12-18):
     /// a little slower than the frame's spring and with less bounce, since it crosses the whole screen. A plain fade
     /// with Reduce Motion.

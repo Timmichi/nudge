@@ -95,7 +95,8 @@ struct ListTabsHeader: View {
             }
         }
         .contentTransition(reduceMotion ? .opacity : .numericText())
-        .opacity(shown ? 1 : 0)
+        // Fades with the list pages under it (`NudgeMotion.tabPage`).
+        .animation(NudgeMotion.tabPage(shown: shown)) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
     }

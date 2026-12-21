@@ -19,13 +19,15 @@ taken from that build, and what is left open. No server change: it is iOS only.
 ## Numbers (from the prototype; to tune on a phone)
 
 - **Motion:** one spring for the chrome, response 0.42 s, damping 0.82; with Reduce Motion an ease of 0.2 s. A tab
-  change crossfades the pages on that spring and plays the selection haptic. Every tab's page stays loaded while
-  another shows, so it keeps its scroll and state, and coming back shows what was there, never a loading state. A
-  hidden page takes no taps, is hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art).
+  change plays the selection haptic; the pill and the bottom's glass move on that spring, and the pages fade through
+  (Tim, 2026-12-20, "less slow, smoother"): the old page fades out in 0.09 s, then the new one fades in over 0.17 s,
+  so two pages never show at half strength. Behind them is one backdrop, Today's sky or the soft page, changing with
+  the page coming in. Every tab's page stays loaded while another shows, so it keeps its scroll and state, and
+  coming back shows what was there, never a loading state. A hidden page takes no taps, is hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art).
   Friends, Coming up and Notes share one header bar; Today keeps its own, with its chips. Going between any two
   tabs, Today included, the menu stays put and the small line rolls over to the next tab's letter by letter ("TUE,
   DEC 15" to "14 FRIENDS" to "3 PROMISES AHEAD") on the same spring. The big title stays with its page and
-  crossfades with it, as do Today's chips, day strip and bubbles (Tim, 2026-12-15, after trying both in the
+  fades with it, as do Today's chips, day strip and bubbles (Tim, 2026-12-15, after trying both in the
   prototype; the big title no longer rolls as it did from 2026-12-14). The bar collapses with the list showing. With
   Reduce Motion the small line only crossfades.
 - **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink
