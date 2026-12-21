@@ -174,7 +174,7 @@ export function dayFor(said: string, today: string): string | null {
   const weekday = new RegExp(`^(this |next )?([a-z]+)${part}$`).exec(words);
   const named = weekday?.[2] === undefined ? undefined : WEEKDAYS.get(weekday[2]);
   if (named !== undefined) return weekday?.[1] === "next " ? nextWeeks(named) : nearest(named);
-  // A month alone ("in March") is its 1st, the next one to come; the month we're in is today.
+  // A month alone ("in March") is its 1st, the next one to come; the month we're in is today (its 1st has passed).
   const month = MONTHS.get(words.replace(/^in /, ""));
   if (month !== undefined) {
     const [year = 0, now = 1] = today.split("-").map(Number);
@@ -228,9 +228,17 @@ export function pingDayFor(said: string, today: string, cardDay: string | null):
 // The day code read from the words, checked against the date the model read them as: code's when they agree or the
 // model gave none; null when they disagree or code can't read the words, so the card asks which day (Tim, 2026-12-20:
 // dates are worked out by code, and never silently one of two).
-export function agreedDay(read: string | null, modelRead: string | null): string | null {
+// A month alone said in that month is today for code and its 1st for the model (the prompt says a month alone is its
+// 1st), so `alsoRead` (monthFirstIfThisMonth) is the one other date the model may have read.
+export function agreedDay(read: string | null, modelRead: string | null, alsoRead: string | null = null): string | null {
   if (read === null) return null;
-  return modelRead === null || modelRead === read ? read : null;
+  return modelRead === null || modelRead === read || modelRead === alsoRead ? read : null;
+}
+
+// The 1st of this month when the words are the month we're in alone ("in December" said in December), else null.
+export function monthFirstIfThisMonth(said: string, today: string): string | null {
+  const month = MONTHS.get(said.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(?:in|on) /, ""));
+  return month === Number(today.slice(5, 7)) ? `${today.slice(0, 8)}01` : null;
 }
 
 // The times some words can mean, as HH:MM: one with am or pm, a 24-hour time, "noon" or "midnight"; two for an hour

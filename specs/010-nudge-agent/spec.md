@@ -442,15 +442,27 @@ is reported to Sentry by name.
   ideas for you ("3 ideas for you", never "3 texts for you": the app shows no Counts as for them), and anyone else
   ("someone from work") ideas for them, headed "3 ideas". A tapped idea goes back as 'picked: "Get tacos"', which no
   line of Nudge's starts with, so the server tells it from its own "Here's a plan.".
-- Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future). A
+- Days and times come from code (Tim, 2026-12-20: "yes make the four changes from the report"). The model returns
+  the user's words for each day and time as typed ("Sunday", "the 3rd", "tomorow", "7") and, beside them, the date
+  and HH:MM it read them as. The server reads the words itself in the user's time zone. When the two dates differ, or
+  the server can't read the words, the card has no day and asks "Which day…?" like any card without one; never one of
+  the two picked quietly. A time the words can't mean is left off the same way. A promise's day is today or later; a
   ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
-  reminder?", so one past ping never costs the whole answer.
+  reminder?", so one past ping never costs the whole answer. The card shows the day it chose ("Today", "Sun 27",
+  "Sat, Jan 3").
 - Days come from the user's own words, read by the server (`rules/day-words.ts`), never worked out by the model (Tim's
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are
   that day with no time; "this weekend" is Saturday; a day with no time stays without one. A reminder with a day and
-  no time pings as one made by hand (9 AM that day). Words the server can't read leave the day empty, and the card asks
-  which day.
+  no time pings as one made by hand (9 AM that day). Dates are copied as said too ("Jan 3", "the 3rd", "1/3", "Friday Dec
+  18", "Jan 3, 2027"): without a year the next one to come, and a weekday that isn't the date's makes it no day. A day word with a typo the model copied ("tomorow", "wensday") is read as the one day word
+  it's a letter or two off. Words the server can't read leave the day empty, and the card asks which day.
+  The written rules for the cases that could go either way: a weekday that is today ("call June Sunday" typed on a
+  Sunday) is today, and "next Sunday" is the one a week on; a day of the month already gone this month ("the 3rd" on
+  Dec 20) is next month's, and one the next month doesn't have ("the 30th" on Jan 31) the first month that does; a
+  month and day gone this year ("Dec 18" on Dec 20) is next year's; an hour from 1 to 11 with no am or pm ("at 7")
+  is the model's pick of the two, or the evening one when it gave none. The same words on the same day always give the
+  same date.
 - The chat can change a card's day, time, friends, title, details, counts as and reminder; the place stays by hand for
   now. It never calls off or deletes: asked to, it answers "You can call it off from the promise itself.", with no
   card.

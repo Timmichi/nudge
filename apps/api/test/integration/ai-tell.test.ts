@@ -88,10 +88,12 @@ const dinner = {
   what: "Dinner with Noah",
   details: "Call [phone 1] to book",
   day: "2031-07-18",
+  dayAsDate: "",
   time: "19:00",
+  timeWords: "",
   friends: [who("noah", "f1"), who("Lily"), who("Sam", null, ["f2", "f3"])],
   countsAs: "meet_up",
-  pings: [{ day: "2031-07-18", time: "18:00" }],
+  pings: [{ day: "2031-07-18", time: "18:00", dayAsDate: "", timeWords: "" }],
   needed: [],
 };
 const cards = (...list: unknown[]) => ({ line: "Here's dinner with Noah on Fri Jul 18.", answer: { kind: "cards", cards: list, offerNote: false } });
@@ -113,7 +115,18 @@ describe("tell", () => {
         kind: "cards",
         offerNote: false,
         cards: [
-          { ...dinner, ref: undefined, details: "Call 415 555 0132 to book", friends: undefined, friendIds: [NOAH], unknownNames: ["Lily", "Sam"] },
+          // The model's readings of days and times stay on the server.
+          {
+            ...dinner,
+            ref: undefined,
+            details: "Call 415 555 0132 to book",
+            friends: undefined,
+            dayAsDate: undefined,
+            timeWords: undefined,
+            pings: [{ day: "2031-07-18", time: "18:00" }],
+            friendIds: [NOAH],
+            unknownNames: ["Lily", "Sam"],
+          },
           { kind: "note", line: "Noah starts at Acme Mon", friendId: NOAH, unknownNames: [] },
         ].map((c) => JSON.parse(JSON.stringify(c)) as unknown),
       },
@@ -155,10 +168,10 @@ describe("tell", () => {
   // would have picked; words code can't read ask which day. Break: the model's date or time used, or the card lost.
   it("reads the user's day words in code, and sets a reminder's time as by hand", async () => {
     const user = await newUser();
-    const next = { ...dinner, day: "next Friday", time: null, pings: [{ day: "the day before", time: null }] };
+    const next = { ...dinner, day: "next Friday", time: null, pings: [{ day: "the day before", time: null, dayAsDate: "", timeWords: "" }] };
     const tonight = { ...dinner, what: "Call Noah", day: "tonight", time: null, pings: [] };
     const sometime = { ...dinner, what: "See Noah", day: "sometime", time: null, pings: [], needed: [] };
-    const sunday = { kind: "reminder", ref: null, what: "Send Sam the photos", details: "", friend: null, happensOn: null, pings: [{ day: "Sunday", time: null }], needed: [] };
+    const sunday = { kind: "reminder", ref: null, what: "Send Sam the photos", details: "", friend: null, happensOn: null, happensOnAsDate: "", pings: [{ day: "Sunday", time: null, dayAsDate: "", timeWords: "" }], needed: [] };
     const answer = await tell(fakeAnthropic(message(cards(next, tonight, sometime, sunday))).ai, pool, user, ask("…"), randomUUID(), NOW);
     expect(answer).toMatchObject({
       answer: {
@@ -193,7 +206,7 @@ describe("tell", () => {
     const brunch = { ...dinner, ref: "1", what: "Brunch with Noah", details: "", friends: [who("Noah", "f1"), who("Lily")] };
     const anthropic = fakeAnthropic(message(cards(brunch, { ...brunch, what: "Brunch with Noah again" }, { ...dinner, ref: "9", friends: [who("Noah", "f1")] })));
     // A promise answered as a reminder with its ref is a new card: the app never swaps a card's kind in place.
-    const asReminder = { kind: "reminder", ref: "1", what: "Brunch with Noah", details: "", friend: who("Noah", "f1"), happensOn: null, pings: [{ day: "2031-07-17", time: "09:00" }], needed: [] };
+    const asReminder = { kind: "reminder", ref: "1", what: "Brunch with Noah", details: "", friend: who("Noah", "f1"), happensOn: null, happensOnAsDate: "", pings: [{ day: "2031-07-17", time: "09:00", dayAsDate: "", timeWords: "" }], needed: [] };
     const kindChanged = await tell(fakeAnthropic(message(cards(asReminder))).ai, pool, user, { ...ask("make it a reminder"), cards: [open] }, randomUUID(), NOW);
     expect((kindChanged as { answer: { cards: { ref?: string }[] } }).answer.cards[0]?.ref).toBeUndefined();
     const told = await tell(anthropic.ai, pool, user, { ...ask("call it brunch"), cards: [open] }, randomUUID(), NOW);
@@ -249,6 +262,8 @@ describe("tell", () => {
       friendIds: [NOAH],
       pings: [{ day: "2031-07-18", time: "18:00" }],
     };
+    // A ping as the model writes it since days and times are read by code: no readings, so code reads the day alone.
+    const ping = (day: string, time: string) => ({ day, dayAsDate: "", time, timeWords: "" });
     const changed = async (card: object) => {
       const answer = { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: [who("Noah", "f1")], ...card }], offerNote: false };
       const told = await tell(fakeAnthropic(message({ line: "Done!", answer })).ai, pool, user, { ...ask("change it"), cards: [open] }, randomUUID(), NOW);
@@ -257,9 +272,13 @@ describe("tell", () => {
     expect(await changed({ pings: [] })).toBe("Here's the plan with no reminder.");
     expect(await changed({ time: null })).toBe("Here's the plan with no time.");
     expect(await changed({ time: "20:00" })).toBe("Here's the plan at 8 PM.");
+    // "make it 8": the user's words and the model's reading agree, so code keeps 8 PM and the line names it.
+    expect(await changed({ time: "20:00", timeWords: "8" })).toBe("Here's the plan at 8 PM.");
     // Wed Jul 16: the 19th is Saturday.
-    expect(await changed({ day: "2031-07-19", pings: [{ day: "2031-07-18", time: "18:00" }] })).toBe("Here's the plan for Sat.");
-    expect(await changed({ pings: [{ day: "2031-07-17", time: "09:00" }] })).toBe("Here's the plan with a reminder at 9 AM on Thu.");
+    expect(await changed({ day: "2031-07-19", pings: [ping("2031-07-18", "18:00")] })).toBe("Here's the plan for Sat.");
+    // "make it Saturday", read by code from the words and checked against the model's date for them.
+    expect(await changed({ day: "Saturday", dayAsDate: "2031-07-19", pings: [ping("2031-07-18", "18:00")] })).toBe("Here's the plan for Sat.");
+    expect(await changed({ pings: [ping("2031-07-17", "09:00")] })).toBe("Here's the plan with a reminder at 9 AM on Thu.");
     expect(await changed({ friends: [] })).toBe("Here's the plan without Noah.");
     expect(await changed({ time: null, pings: [] })).toBe("Here's the updated plan.");
     // A change these lines don't name goes with the general line (from /code-review): "make it a call at 8".
@@ -267,13 +286,13 @@ describe("tell", () => {
     // A ping gone by since it was sent is left off the card, never named as a change (from /code-review).
     const passed = { ...open, pings: [{ day: "2031-07-16", time: "08:00" }, ...open.pings] };
     const told = await tell(
-      fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: [who("Noah", "f1")], pings: passed.pings }], offerNote: false } })).ai,
+      fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: [who("Noah", "f1")], pings: passed.pings.map((p) => ping(p.day, p.time)) }], offerNote: false } })).ai,
       pool, user, { ...ask("same"), cards: [passed] }, randomUUID(), NOW,
     );
     expect((told as { line?: string }).line).toBe("Here's the updated plan.");
     // A reminder's pings are its times (from /code-review: "Here's the reminder with a reminder…").
     const books = { ref: "card-2", kind: "reminder" as const, what: "Book the hotel", friendIds: [], pings: [{ day: "2031-07-20", time: "09:00" }] };
-    const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: null, pings: [{ day: "2031-07-17", time: "09:00" }], needed: [] };
+    const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: null, happensOnAsDate: "", pings: [ping("2031-07-17", "09:00")], needed: [] };
     const reminded = await tell(fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [moved], offerNote: false } })).ai, pool, user, { ...ask("Thursday at 9 instead"), cards: [books] }, randomUUID(), NOW);
     expect((reminded as { line?: string }).line).toBe("Here's the reminder at 9 AM on Thu.");
   });
@@ -311,7 +330,7 @@ describe("tell", () => {
     expect((await rachel("Moved it.", cardsOf({ ...dinner, what: "Dinner with Rachel", friends: [who("Rachel", "f1")] }), hearts)).line).toBe("Here's the updated plan.");
     const otherFriend = [{ from: "nudge" as const, text: 'Here\'s a plan for Ana.\npromise: "Dinner with Noah", with Ana, on 2031-07-18' }];
     expect((await said("Dinner.", cardsOf({ ...dinner, friends: [who("Noah", "f1")] }), otherFriend)).line).toBe("Here's a plan for Noah.");
-    const reminder = { kind: "reminder", ref: null, what: "Call Noah", details: "", friend: who("Noah", "f1"), happensOn: null, pings: [{ day: "2031-07-18", time: "18:00" }], needed: [] };
+    const reminder = { kind: "reminder", ref: null, what: "Call Noah", details: "", friend: who("Noah", "f1"), happensOn: null, happensOnAsDate: "", pings: [{ day: "2031-07-18", time: "18:00", dayAsDate: "", timeWords: "" }], needed: [] };
     expect((await said("Reminder set for Friday at 6 PM.", cardsOf(reminder))).line).toBe("Here's a reminder for Noah.");
     expect((await said("Noted both.", cardsOf({ kind: "note", line: "Noah starts at Acme", friend: who("Noah", "f1") }, reminder))).line).toBe(
       "Here's a note and a reminder for Noah.",
@@ -674,6 +693,16 @@ describe("tell", () => {
       { within: 10_000, retries: 1 },
       { within: 10_000, retries: 1 },
     ]);
+  });
+
+  // Structured outputs refuse an answer form with more than 16 fields that are a union (anyOf, or a nullable type): every
+  // chat message would get a 400 (from /code-review; the API's "Schema complexity limits"). Break: another nullable
+  // field on a card or ping.
+  it("asks for an answer form within the API's limit of 16 unions", async () => {
+    const anthropic = fakeAnthropic(message({ line: "", answer: { kind: "off_topic" } }));
+    await tell(anthropic.ai, pool, await newUser(), ask("Dinner with Noah"), randomUUID(), NOW);
+    const form = JSON.stringify(anthropic.sent.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS)?.output_config?.format);
+    expect((form.match(/"anyOf"/g) ?? []).length + (form.match(/"type":\[/g) ?? []).length).toBeLessThanOrEqual(16);
   });
 
   // Spec, "Notes go in as data": a friend's notes go JSON-encoded in a labelled <saved_notes> block in the user turn,
