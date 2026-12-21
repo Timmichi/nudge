@@ -26,8 +26,8 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    missed at 8:40 PM" pill ("Settle by 8:40 PM to keep your 12-day streak" when that day would end it; "closes at 8:40 PM" when only rows you can leave wait; "tomorrow at 3:05 AM" when it closes after today) brings it back after Finish later.
 4. **Pips that move.** Down one for a broken promise or a rhythm running out (then one more every rhythm length while overdue), up
    one for every three separate days you did something for that friend, at most one change per friend a day.
-5. **Moments.** Every day the streak goes up takes over the screen for a moment: the flame grows in the middle, the
-   number ticks up, and a tap dismisses it. Milestones (3, 7, 14, 30, 50, 100, 200, 365) get a bigger version. The
+5. **Moments.** The streak going up rolls the header flame up by one with a short glow; it takes over the screen only
+   when the flame changes colour (7, 30, 100, 365 days; Tim, 2026-12-20, "Finishing the check-in" below). The
    streak-lost sheet shows once, and tapping the chips opens the streak and stars sheets.
 
 Not in F7: the check-in's "Anything else happen? Tell Nudge…" understanding what you typed (F9: the line opens Tell Nudge
@@ -39,7 +39,7 @@ as it is today), the "closes in 1 hour" notification (F11), pausing (none in v1:
 |---|---|
 | Stars per kind, doubled (`rules/stars.ts`); the Kept your word bonus and its second beat; a promise to yourself pays 10, and the same words twice a day pay once (`rules/promises.ts`) | Once per friend a day (the biggest counts), 800 a week, 30 a day from promises to yourself; the done pill's "why no stars" line from the server |
 | The done pills and Undo (F4); Today's "done of what's still for today" count | The star ledger (`star_events`) and a total computed from it |
-| The living flame in five colours, the drawn rainbow star (#260, #285); the faded flame at 0 | A real streak number; the at-risk, on-hold and evening-pulse states; the month ring; the full-screen moment each time it goes up, bigger at milestones; haptics and the fire sound |
+| The living flame in five colours, the drawn rainbow star (#260, #285); the faded flame at 0 | A real streak number; the at-risk, on-hold and evening-pulse states; the month ring; the flame rolling up by one each time it goes up, full screen when it changes colour; haptics and the fire sound |
 | `friends.pips` (a new friend starts at 3) and the `pip_changes` history (only `new_friend` so far); pips on the hold stage | Every other pip rule, written by the settling code only |
 | Rhythm renewal and overdue (F5) | A rhythm running out costs a pip when its day settles |
 | Next day and Start over (F5) | Next day moves the check-in's clocks too (below) |
@@ -196,11 +196,31 @@ the design (board "Exploring · check-in, each tap counts", row "Steps · v3", w
   settle in date order: a later day all answered waits for an earlier one.
 - **The footer** is a quiet "Finish later" until something is answered, then "Saved · Finish later" while rows wait, and "Back to Today" (the main button) once every row
   is answered; the sheet never closes by itself. The note under the title starts "Your answers save as you tap." With
-  all answered, it says "All answered and saved. Friends' dots update when you go back to Today." The "to settle" pill
+  all answered, it says "All answered and saved. Friends' pips update when you go back to Today." The "to settle" pill
   on Today counts only the rows still unanswered ("1 to settle · closes 8:40 PM"), and Settle opens the sheet with the
   answers already given. A day that closed while the sheet was open goes quiet, with "Monday's check-in closed at 8:40
   PM." under it.
 - **Older builds** keep `POST /check-in` (Submit) as it was, until every tester's build has this.
+
+## Finishing the check-in (Tim, 2026-12-20)
+
+What answering the last row and going back to Today shows. No new notifications, badges or sounds.
+
+- **The last row answered, on a cleared day:** the day's header turns maroon, "Monday ✓ cleared", with a soft haptic;
+  the note says "Monday is cleared. Your streak goes up when you go back to Today."; the footer is the maroon "Back to
+  Today". A changed answer that breaks the day takes the header back.
+- **On a missed day** it stays calm, with no glow: "Monday counts as missed. Your 41-day streak is safe: clear today to
+  keep it." (on a streak that a second miss would end, as today's at-risk words say). A quiet day keeps "All answered
+  and saved. Friends' pips update when you go back to Today."
+- **On Today, about 2 seconds after closing** the sheet on a cleared day: the flame rolls up by one with a short glow and
+  a medium haptic, and a dark chip "Monday cleared · 42" drops in. Under it, a small chip for each friend whose pips
+  moved on that day: up, the pip fills, "Priya ▲ 4 of 5"; down, the pip empties, calm, "Noah ▼ 2 of 5"; both on one
+  day, two rows, up first. Only the arrow is coloured: ▲ green, ▼ red (Tim, 2026-12-20; the exact colours are the
+  board's). No pip chip on a day no pip moved. The chips fade after 4 seconds. Reduce Motion: the same
+  end state, with no motion.
+- **Full screen** only when the flame changes colour (7, 30, 100, 365 days), as main spec F7 now says.
+- The words for the moment and its chips come from the day's settling, read on Today; the API for it comes with its own
+  stack, for Tim to OK.
 
 ## The API (OK'd 2026-12-14)
 
@@ -227,8 +247,7 @@ check-in`, `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, 
 `Notify/check-in-closing` (F11), `Sheet/streak`, `Sheet/streak · missed day`, `Streak/lost`, `Sheet/stars`,
 `Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0`, `Tell/welcome-back · what happened`.
 
-Not drawn yet: the full-screen moment when the streak goes up, its bigger milestone version (with the colour change at
-day 7, 30, 100 and 365), the header chip at risk and on hold, the evening pulse, and the month ring on the chip. They're
+Not drawn yet: the full-screen moment when the flame changes colour (day 7, 30, 100 and 365), the header chip at risk and on hold, the evening pulse, and the month ring on the chip. They're
 motion, so they're tried in the motion prototype first, like Today was, then drawn on a board for the Components page.
 
 ## Questions for the founder
@@ -237,8 +256,8 @@ motion, so they're tried in the motion prototype first, like Today was, then dra
 - **A. Two things for the same friend on the same day:** a, the extra only ("Met up with Sam ★ +70"), with that
   friend's other bubbles updating live so the pill matches the bubble. The weekly limit never rewrites bubbles (above).
 - **B. Pausing and grace (Q37):** a, no pause in v1. Never miss twice is the grace; the testers show whether more is needed.
-- **C. Streak moments:** every day the streak goes up takes over the screen for a moment (the flame grows, the number
-  ticks up, a tap dismisses it), and milestones get a bigger version. Tried in the motion prototype first.
+- **C. Streak moments:** the flame rolls up by one each time the streak goes up, and takes over the screen only when
+  it changes colour (2026-12-20; it was every day, with a bigger version at milestones). Tried in the motion prototype first.
 
 ## Acceptance criteria
 
@@ -247,4 +266,4 @@ motion, so they're tried in the motion prototype first, like Today was, then dra
 - A check-in answer sent twice counts once (and an old build's Submit sent twice settles once); days answered out of order settle in date order; B can't read or answer A's check-in; nothing settles before 3 AM.
 - On your iPhone, with Next day: a day with a miss and the at-risk flame, the next day cleared (the streak kept), two
   misses in a row (the lost sheet once), the check-in after three days away, a pip down for a broken promise and up after three days,
-  "Already got stars for Noah today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "Full week ★", the streak going up full screen, the streak and stars sheets (screenshots).
+  "Already got stars for Noah today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "Full week ★", the flame rolling up after a cleared check-in and full screen at day 7, the streak and stars sheets (screenshots).
