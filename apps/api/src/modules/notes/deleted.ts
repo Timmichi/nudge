@@ -29,12 +29,18 @@ export interface NoteBin {
 
 export function createNoteBin(pool: pg.Pool): NoteBin {
   return {
-    async deleteNote(userId, day, now) {
-      const deleted = await pool.query(
-        "update notes set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and day = $2",
-        [userId, day, now],
-      );
-      return deleted.rowCount !== 0;
+    deleteNote(userId, day, now) {
+      return inTransaction(pool, async (db) => {
+        // Under the note lock, as every save takes it, so a line saved at the same moment lands before the page goes
+        // (and goes with it) or is refused after (from /code-review).
+        await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
+        const deleted = await db.query("update notes set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and day = $2", [
+          userId,
+          day,
+          now,
+        ]);
+        return deleted.rowCount !== 0;
+      });
     },
     async deleteNoteNow(userId, day) {
       const result = await pool.query("delete from notes where user_id = $1 and day = $2 and deleted_at is not null", [userId, day]);
