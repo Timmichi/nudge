@@ -11659,6 +11659,19 @@
                               "time"
                             ]
                           }
+                        },
+                        "guessed": {
+                          "type": "object",
+                          "properties": {
+                            "day": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "time": {
+                              "type": "string",
+                              "maxLength": 40
+                            }
+                          }
                         }
                       },
                       "required": [

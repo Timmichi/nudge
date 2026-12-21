@@ -59,6 +59,8 @@ export interface OpenCard {
   friendIds: string[];
   // Names on it that aren't one of your friends, so "Who is Lily?" stays after a change.
   unknownNames?: string[] | undefined;
+  // Your words for its day or time while they're still Nudge's guess, so a change that leaves them keeps the "?".
+  guessed?: { day?: string | undefined; time?: string | undefined } | undefined;
   pings: { day: string; time: string }[];
 }
 
@@ -809,7 +811,15 @@ function shownCards(
     const open = said === null ? undefined : sent.get(said);
     const ref = open?.kind === card.kind ? open.ref : undefined;
     if (said !== null) sent.delete(said);
-    return ref === undefined ? plain : { ...plain, ref };
+    if (ref === undefined) return plain;
+    // A day or time the change left as it was stays Nudge's guess until you pick it or tap ✓ (from /code-review).
+    if (plain.kind !== "promise" || open?.guessed === undefined) return { ...plain, ref };
+    const kept = {
+      ...(open.guessed.day !== undefined && plain.day === open.day ? { day: open.guessed.day } : {}),
+      ...(open.guessed.time !== undefined && plain.time === open.time ? { time: open.guessed.time } : {}),
+      ...plain.guessed,
+    };
+    return Object.keys(kept).length === 0 ? { ...plain, ref } : { ...plain, ref, guessed: kept };
   });
 }
 

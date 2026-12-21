@@ -185,6 +185,25 @@ describe("tell", () => {
     });
     const plain = told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards[1] : undefined;
     expect(plain).not.toHaveProperty("guessed");
+    // Long words for a guessed time are cut for the tray's line (from /code-review).
+    const rambling = { ...guessed, timeWords: "after work around 7 or so if the train isn't late" };
+    const cut = await tell(fakeAnthropic(message(cards(rambling))).ai, pool, user, ask("dinner with Noah this weekend after work"), randomUUID(), NOW);
+    expect(cut).toMatchObject({ answer: { cards: [{ guessed: { time: "after work around 7 or so if…" } }] } });
+  });
+
+  // From /code-review: a change by talking ("add Leo") keeps the "?" on a day or time it didn't change, since only a pick
+  // or ✓ makes the guess yours. Break: the open card's date, copied back by the model, read as your own words.
+  it("keeps the guess on a day or time a change left as it was", async () => {
+    const user = await newUser();
+    const open = { ref: "card-1", kind: "promise" as const, what: "Dinner with Noah", day: "2031-07-19", time: "19:30", friendIds: [NOAH], pings: [], guessed: { day: "this weekend", time: "after 7" } };
+    const changed = { ...dinner, ref: "1", friends: [who("Noah", "f1")], details: "Bring wine", day: "2031-07-19", time: "19:30", timeWords: "", pings: [] };
+    const told = await tell(fakeAnthropic(message(cards(changed))).ai, pool, user, { ...ask("bring wine"), cards: [open] }, randomUUID(), NOW);
+    expect(told).toMatchObject({ answer: { cards: [{ ref: "card-1", guessed: { day: "this weekend", time: "after 7" } }] } });
+    const moved = { ...changed, day: "Sunday", time: "20:00", timeWords: "8pm" };
+    const after = await tell(fakeAnthropic(message(cards(moved))).ai, pool, user, { ...ask("make it Sunday at 8pm"), cards: [open] }, randomUUID(), NOW);
+    const card = after.outcome === "answered" && after.answer.kind === "cards" ? after.answer.cards[0] : undefined;
+    expect(card).toMatchObject({ ref: "card-1", day: "2031-07-20", time: "20:00" });
+    expect(card).not.toHaveProperty("guessed");
   });
 
   // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,

@@ -194,11 +194,13 @@ function spoken(said: string): string {
 }
 
 // Words that cover more than one day, which dayFor reads as one: a weekend, a month alone, or weeks or months from now
-// ("this weekend" is Saturday, "in March" its 1st). The day is Nudge's guess, and the card shows it with a "?" (spec
+// ("this weekend" is Saturday, "in March" its 1st, "December 2027" too). The day is Nudge's guess, and the card shows it with a "?" (spec
 // 010, "A guessed day or time"). Words that name one day ("Saturday", "Dec 26", "in 3 days") aren't.
 export function dayGuessed(said: string): boolean {
   const words = spoken(said);
-  return /^((this |the )?weekend|next weekend)$/.test(words) || MONTHS.has(words.replace(/^in /, "")) || /^in (\d+|[a-z]+) (week|month)s?$/.test(words);
+  // A month alone or with its year ("in March", "December 2027").
+  const month = MONTHS.has(words.replace(/^in /, "").replace(/ \d{4}$/, ""));
+  return /^((this |the )?weekend|next weekend)$/.test(words) || month || /^in (\d+|[a-z]+) (week|month)s?$/.test(words);
 }
 
 // A ping counted back from the plan's own time ("an hour before", "30 minutes before"), as a calendar ping in real

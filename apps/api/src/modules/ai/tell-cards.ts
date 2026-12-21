@@ -323,7 +323,7 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (card.friends.length > FRIENDS_MAX) return null;
     const guessed = {
       ...(day !== null && words !== null && dayGuessed(words) ? { day: words } : {}),
-      ...(time !== null && card.timeWords != null && timeGuessed(card.timeWords) ? { time: card.timeWords } : {}),
+      ...(time !== null && card.timeWords != null && timeGuessed(card.timeWords) ? { time: cutWords(put(card.timeWords)) } : {}),
     };
     const marked = Object.keys(guessed).length === 0 ? {} : { guessed };
     // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.
@@ -347,6 +347,15 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
 }
 
 // Every card checked, 1 to 5 of them; null when any fails.
+// The most characters of your words a guess shows in the tray's line ('Nudge read "after 7" as 7:30 PM').
+const GUESS_WORDS_MAX = 30;
+
+// Your words for a guess, cut to fit the tray's line ("after work around 7 or so if…"; from /code-review).
+function cutWords(words: string): string {
+  const chars = Array.from(words.trim());
+  return chars.length <= GUESS_WORDS_MAX ? chars.join("") : `${chars.slice(0, GUESS_WORDS_MAX - 1).join("").trimEnd()}…`;
+}
+
 // `put` puts your phone numbers and emails back; `whole` lists them, so a cut never ends inside one.
 export function checkedCards(
   cards: CardForm[],

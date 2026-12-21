@@ -39,6 +39,7 @@ const Message = z.object({
         unknownNames: z.array(Text.max(100)).max(20).optional(),
         // As many as an answered card may have (tell-cards.ts PINGS_MAX).
         pings: z.array(z.object({ day: z.string().max(10), time: z.string().max(5) })).max(20),
+        guessed: z.object({ day: Text.max(40).optional(), time: Text.max(40).optional() }).optional(),
       }),
     )
     // 10: a chat's 3 ideas don't push out the card being changed (from /code-review).

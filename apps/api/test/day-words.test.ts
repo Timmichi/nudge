@@ -121,7 +121,7 @@ describe("dayFor", () => {
 // ("after 7"); "7" is your own words. Break: "Saturday" marked as a guess, or "this weekend" shown as if you'd said it.
 describe("dayGuessed and timeGuessed", () => {
   it("marks words that cover more than one day, and only those", () => {
-    const guesses = ["this weekend", "the weekend", "this wknd", "next weekend", "in March", "march", "in 2 weeks", "in a month", "in 4 months"];
+    const guesses = ["this weekend", "the weekend", "this wknd", "next weekend", "in March", "march", "December 2027", "in jan 2027", "in 2 weeks", "in a month", "in 4 months"];
     expect(guesses.filter((w) => dayGuessed(w))).toEqual(guesses);
     const named = ["Saturday", "sat", "next Friday", "Dec 26", "12/26", "the 3rd", "tomorrow", "tonight", "today", "in 3 days"];
     expect(named.filter((w) => dayGuessed(w))).toEqual([]);
