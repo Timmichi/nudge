@@ -202,7 +202,8 @@ struct ReminderTimesPage: View {
                     lit = pings.firstIndex { !$0.sent } ?? 0
                 }
                 .disabled(ping.sent)
-            } else if canBeNoDay {
+            } else if canBeNoDay, !ping.sent {
+                // A sent ping stays on the server, so the reminder can't go back to No day yet.
                 NudgeButton("No day yet", kind: .quiet) { done([]) }
             }
         }
@@ -226,7 +227,9 @@ struct ReminderTimesPage: View {
             return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: .now) ?? .now
         } set: { date in
             let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-            pings[lit] = .init(day: ping.day, time: String(format: "%02d:%02d", parts.hour ?? 9, parts.minute ?? 0))
+            // A ping left unsent on a past day (the server down) moves to today when its time changes.
+            pings[lit] = .init(
+                day: max(ping.day, today), time: String(format: "%02d:%02d", parts.hour ?? 9, parts.minute ?? 0))
         }
     }
 }
