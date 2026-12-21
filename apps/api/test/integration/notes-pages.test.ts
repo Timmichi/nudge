@@ -63,11 +63,7 @@ describe("GET /v1/notes/:day", () => {
       );
     }
     await pool.query("update note_lines set about_me = 'auto' where id = $1", [tent]);
-    await pool.query(
-      `insert into note_line_dates (line_id, user_id, place, starts_on, ends_on, span, words, state) values
-         ($1, $3, 1, '2027-01-04', null, 'day', 'Jan 4', 'read'), ($2, $3, 1, '2026-12-28', '2027-01-03', 'week', 'next week', 'guessed')`,
-      [job, tent, a.id],
-    );
+    // "Jan 4" and "next week" are dated by code as the lines are saved (S4).
     const read = await page(a, "2026-12-21");
     expect(read).toMatchObject({
       day: "2026-12-21",

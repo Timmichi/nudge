@@ -5,6 +5,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { onDay } from "../../rules/words.js";
 import { allYourFriends } from "../promises/store.js";
+import { dateByCode } from "./dates.js";
 
 export interface NoteLine {
   // The line's id: the actionId it was saved with.
@@ -70,7 +71,7 @@ async function noteFor(db: Db, userId: string, today: string): Promise<string> {
   return noteId;
 }
 
-// Adds the lines after the note's last one, in order, written today.
+// Adds the lines after the note's last one, in order, written today, each with the dates its words name.
 async function addLines(db: Db, userId: string, noteId: string, today: string, lines: { id: string; text: string }[]): Promise<void> {
   await db.query(
     `insert into note_lines (id, note_id, user_id, position, text, written_on)
@@ -79,6 +80,7 @@ async function addLines(db: Db, userId: string, noteId: string, today: string, l
           (select coalesce(max(position) + 1, 0) as next from note_lines where note_id = $1) last`,
     [noteId, userId, lines.map((l) => l.id), lines.map((l) => l.text), today],
   );
+  for (const line of lines) await dateByCode(db, userId, line.id, line.text, today);
 }
 
 // Tags a saved line to each friend, in the order sent, a millisecond apart (one transaction has one now()), so they
