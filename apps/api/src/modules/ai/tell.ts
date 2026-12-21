@@ -93,8 +93,8 @@ const CALL_OFF = "You can call it off from the promise itself.";
 const WHO = "Who's it for?";
 // The most friends "Who's it for?" offers; typing a name works for the rest.
 const WHO_MAX = 5;
-// Nudge's ideas line, "3 ideas for Noah", "3 texts for you": who they're for follows "for".
-export const IDEAS_LINE = /^3 \w+ for (.+)$/;
+// Nudge's ideas line, "3 ideas for Noah", "3 ideas for you", or "3 texts" for no one said: who follows "for".
+export const IDEAS_LINE = /^3 \w+(?: for (.+))?$/;
 // The app's turn for a tapped idea (ChatWords.pickedTurn): 'picked: "Get tacos"', never a line Nudge writes, so the
 // ideas before it are still the ones answered.
 const PICKED = /^picked: /;
@@ -134,8 +134,8 @@ send or change anything yourself, and you write no message of your own: the app 
   Priya?"), for help with what to say or text ("my friend's dad died, help me text her"), or what they could do,
   naming no one ("What can I do?", "Give me some ideas"; the app asks who they're for). Give exactly 3, each
   different; help with what to say or text gets 3 texts. When nudge last asked "Who's it for?", the message answers
-  it: a friend's name means ideas for that friend; "Just me" or anything else means ideas for the user alone, things
-  they do by themselves. A quick reply after ideas ("Low-key", "Outdoors", "Big gesture", "Only calls", "Only texts",
+  it: a friend's name means ideas for that friend; "Just me" or "me" means ideas for the user alone, things they do by
+  themselves; anyone else ("someone from work") means ideas for that person. A quick reply after ideas ("Low-key", "Outdoors", "Big gesture", "Only calls", "Only texts",
   "Something new", "More like the first") asks for 3 new ideas for the same person, in that spirit ("Only texts": all
   text). Saying which idea to do ("let's do the first one", "the tacos") is a promise card for it, with its friend.
 - answer.kind "feedback": the user tells the app's makers something about this app, Nudge: how it works or looks,
@@ -506,14 +506,13 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
   }
 }
 
-// Ideas for nobody named ask "Who's it for?" instead (spec 010, item 7): not when the message says they're for you,
-// answers the question, or follows ideas already shown ("Only texts" keeps who they were for), and not with no
-// friends to offer.
-// Ideas for nobody named are for you when you said so, answered "Who's it for?" with no friend, asked again after
-// ideas for you, or have no friends; otherwise (words for a friend not named: "help me text her") for no one said.
+// Ideas for nobody named are for you when you said so (also "me" to "Who's it for?"), asked again after ideas for
+// you, or have no friends; otherwise (words for a friend not named: "help me text her", "someone from work") for no
+// one said.
 function forYou(ask: TellAsk): boolean {
   const last = lastNudgeLine(ask.turns);
-  return ask.friends.length === 0 || FOR_YOU.test(ask.text) || last === WHO || IDEAS_LINE.exec(last)?.[1] === "you";
+  const me = last === WHO && /^\s*me\b/i.test(ask.text);
+  return ask.friends.length === 0 || FOR_YOU.test(ask.text) || me || IDEAS_LINE.exec(last)?.[1] === "you";
 }
 
 // The friends "Who's it for?" offers, or null when it isn't asked. Not when the ideas have a friend, a pinned bubble

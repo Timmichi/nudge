@@ -385,8 +385,12 @@ describe("tell", () => {
     });
     for (const [said, line] of [
       [ask("ideas for myself"), "3 ideas for you"],
-      [after("someone from work", "Who's it for?"), "3 ideas for you"],
+      [after("me", "Who's it for?"), "3 ideas for you"],
+      // Someone not in your friends: for them, not for you, and not asked again (from /code-review of #620).
+      [after("someone from work", "Who's it for?"), "3 ideas"],
       [after("Only texts", "3 ideas for you\nidea: \"Go for a walk\""), "3 ideas for you"],
+      // A quick reply under ideas for no one said ("3 texts" for a friend's loss) stays theirs, no question.
+      [after("Only calls", "3 texts\nidea: \"Send her a photo\""), "3 ideas"],
     ] as const) {
       expect(await tell(fakeAnthropic(message(three)).ai, pool, user, said, randomUUID(), NOW)).toMatchObject({ line, answer: { ideas: [{}, {}, {}] } });
     }
