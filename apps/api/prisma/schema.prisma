@@ -394,6 +394,9 @@ model SettledDay {
   result    String
   // For a missed day: [{"title", "how": "unanswered" | "broken"}], copied. Empty on every other day.
   leftOpen  Json     @default("[]") @map("left_open")
+  // When the app showed the finishing moment ("Monday cleared · 42"), so it plays once. Set when it settles on a day
+  // that never went through the check-in: there is nothing to finish.
+  finishSeenAt DateTime? @map("finish_seen_at") @db.Timestamptz(3)
   settledAt DateTime @default(now()) @map("settled_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)

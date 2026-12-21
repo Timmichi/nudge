@@ -106,12 +106,12 @@ export async function settleDay(db: Db, you: You, day: string, today: string, un
           ),
         ]
       : [];
-  await db.query("insert into settled_days (user_id, day, result, left_open) values ($1, $2, $3, $4)", [
-    you.id,
-    day,
-    result,
-    JSON.stringify(leftOpen),
-  ]);
+  // A day that never went through the check-in (no check_in_days row) has no finishing moment: it counts as shown.
+  await db.query(
+    `insert into settled_days (user_id, day, result, left_open, finish_seen_at)
+     values ($1, $2, $3, $4, case when exists (select 1 from check_in_days where user_id = $1 and day = $2) then null else now() end)`,
+    [you.id, day, result, JSON.stringify(leftOpen)],
+  );
   // A break already made up when its day settles takes no pip (main spec F4 "Making it up").
   const pips = await settlePips(db, you, day, broken.rows.filter((r) => !r.made_up));
   await recordLoss(db, you, day);

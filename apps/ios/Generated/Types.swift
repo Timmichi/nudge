@@ -382,6 +382,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
     func getStreak(_ input: Operations.getStreak.Input) async throws -> Operations.getStreak.Output
+    /// The app has shown the finishing moment for day
+    ///
+    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    ///
+    /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
+    /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.
+    func checkInFinishedSeen(_ input: Operations.checkInFinishedSeen.Input) async throws -> Operations.checkInFinishedSeen.Output
     /// The app has shown this streak, and the lost sheet for lostOn
     ///
     /// Ends wentUp on GET /v1/today until the streak changes again, and clears lost only when its day is lostOn, so a late call never clears a newer loss.
@@ -1245,6 +1252,21 @@ extension APIProtocol {
         try await getStreak(Operations.getStreak.Input(
             query: query,
             headers: headers
+        ))
+    }
+    /// The app has shown the finishing moment for day
+    ///
+    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    ///
+    /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
+    /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.
+    internal func checkInFinishedSeen(
+        headers: Operations.checkInFinishedSeen.Input.Headers = .init(),
+        body: Operations.checkInFinishedSeen.Input.Body
+    ) async throws -> Operations.checkInFinishedSeen.Output {
+        try await checkInFinishedSeen(Operations.checkInFinishedSeen.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// The app has shown this streak, and the lost sheet for lostOn
