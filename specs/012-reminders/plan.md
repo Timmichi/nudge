@@ -16,7 +16,9 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   `repeats` until F12 (spec, decision 6).
 - **`reminder_pings`**: `id`, `reminder_id` (ON DELETE CASCADE), `day` (the calendar date the clock shows, not the
   Nudge day: a promise at 12:30 AM on its Monday is Tuesday 12:30 AM, so its hour-before ping is Monday 11:30 PM;
-  `rules/day.ts` `dayOrderTime`), `time`, `claimed_at`, `sent_at`; unique (`reminder_id`, `day`, `time`).
+  `rules/day.ts` `dayOrderTime`), `time`, `claimed_at`, `sent_to` (text[], default empty: the device tokens that took
+  it; each phone gets the ping, and a run that tries again sends only to the others; migration 0020, Tim, 2026-12-18),
+  `sent_at` (once every phone left has it); unique (`reminder_id`, `day`, `time`).
 - **`devices`** (the main spec's `device`; 010 called it `push_devices`): `id`, `user_id`, `token` (unique),
   `environment` (`sandbox` or `production`). *Why:* pings go by APNs from the server, which needs each iPhone's address.
 - **`users`, eight columns**: `opened_at` (set by `PUT /me`, sent on every open; "3 days without opening"),
