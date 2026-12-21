@@ -486,19 +486,15 @@ export async function tell(
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   const checkedWords = masked.texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
   const request = tellRequest(ask, masked.texts);
-  const started = performance.now();
-  const took = { answer: 0, check: 0 };
-  const timed = (call: Promise<Message | null>, which: keyof typeof took) =>
-    call.finally(() => {
-      took[which] = Math.round(performance.now() - started);
-    });
-  const [answer, check] = await Promise.all([
-    timed(askOnce(ai, request, TELL_WAIT), "answer"),
-    timed(askOnce(ai, screenRequest(checkedWords), TELL_WAIT), "check"),
+  const [asked, screenAsked] = await Promise.all([
+    askOnce(ai, request, TELL_WAIT),
+    askOnce(ai, screenRequest(checkedWords), TELL_WAIT),
   ]);
+  const [answer, check] = [asked.message, screenAsked.message];
   const safety = screened(check);
   const tokens = (m: Message | null) => ({ inputTokens: m?.usage.input_tokens ?? 0, outputTokens: m?.usage.output_tokens ?? 0 });
-  await logCall(db, { userId: user.id, purpose: "screen", result: safety.result, actionId, ...tokens(check) }, now);
+  const { durationMs } = screenAsked;
+  await logCall(db, { userId: user.id, purpose: "screen", result: safety.result, actionId, durationMs, ...tokens(check) }, now);
   if (safety.result === "blocked") await strike(db, user, now);
 
   const read = answer === null ? null : parsed(answer, Form);
@@ -509,18 +505,18 @@ export async function tell(
   let output = result === "failed" ? null : JSON.stringify(told);
   for (const [marker, value] of masked.kept) output = output?.replaceAll(JSON.stringify(value).slice(1, -1), marker) ?? null;
   const words = told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output };
-  await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, ...tokens(answer) }, now);
+  await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, durationMs: asked.durationMs, ...tokens(answer) }, now);
   // A crisis keeps no words (decision 5), so no trace either.
   if (told.outcome !== "crisis") trace?.({
     sent: request,
     answer: {
       model: answer?.model ?? null,
       ...tokens(answer),
-      ms: took.answer,
+      ms: asked.durationMs,
       text: answer?.content.find((block) => block.type === "text")?.text ?? null,
       stopReason: answer?.stop_reason ?? null,
     },
-    screen: { model: check?.model ?? null, ...tokens(check), ms: took.check, result: safety.result },
+    screen: { model: check?.model ?? null, ...tokens(check), ms: screenAsked.durationMs, result: safety.result },
     result,
     told,
   });

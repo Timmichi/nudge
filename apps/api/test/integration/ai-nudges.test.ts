@@ -178,6 +178,45 @@ describe("writeNudges", () => {
     expect(down.reported).toEqual([]);
   });
 
+  // Spec 010, "The AI calls" (Tim, 2026-12-20): each call's time from sending it to the whole answer, or to giving up,
+  // timed on the server; a capped call is never sent, so it has none. Break: no time saved, one taken before the
+  // answer came, or a time made up for a capped call.
+  it("log how long each call took, and no time for a capped call", async () => {
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const answered = await newUser();
+    const slow: Ai = {
+      ask: async () => {
+        await wait(80);
+        return message({ friends: [{ friend: 1, nudges: [coffee] }] });
+      },
+      report: () => {},
+    };
+    await writeNudges(slow, pool, answered, [sam], NOW);
+    const failed = await newUser();
+    const down: Ai = {
+      ask: async () => {
+        await wait(40);
+        throw new Anthropic.APIConnectionError({ message: "down" });
+      },
+      report: () => {},
+    };
+    await writeNudges(down, pool, failed, [sam], NOW);
+    const capped = await newUser();
+    await made(capped.id, 40, "ok", "2031-03-14T13:00:00Z");
+    await writeNudges(slow, pool, capped, [sam], NOW);
+    // The call each account made now, not the 40 made earlier.
+    const timed = async (userId: string) =>
+      (
+        await pool.query<{ ms: number | null }>("select duration_ms as ms from ai_calls where user_id = $1 and created_at = $2", [
+          userId,
+          NOW,
+        ])
+      ).rows.map((r) => r.ms);
+    const [okMs, failedMs, cappedMs] = [await timed(answered.id), await timed(failed.id), await timed(capped.id)];
+    // A timer can fire a millisecond or two early, so a little under the wait.
+    expect([okMs.length, (okMs[0] ?? 0) >= 75, failedMs.length, (failedMs[0] ?? 0) >= 35, cappedMs]).toEqual([1, true, 1, true, [null]]);
+  });
+
   // Break: a bad key in Railway goes unnoticed, every night using the list for everyone.
   it("fall back to the list on a bad key, and report it", async () => {
     const user = await newUser();

@@ -310,6 +310,10 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   card.
 - `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
+- `ai_calls.duration_ms` (migration 0021, Tim 2026-12-20): how long each call took, for every purpose, timed on the
+  server from sending the request to having the whole answer (the SDK's quick retries included), or to giving up on a
+  failed one. The message and its safety check each log their own. Empty for a capped call, which is never sent, and
+  for calls from before 2026-12-20.
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
 open chat's turns, and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing

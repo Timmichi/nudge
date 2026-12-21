@@ -423,6 +423,27 @@ describe("tell", () => {
     ]);
   });
 
+  // Spec 010, "The AI calls" (Tim, 2026-12-20): the message and its safety check go out together, and each logs its own
+  // time. Break: one time copied onto both rows, or the slower call's time on the safety check.
+  it("logs how long the message and its safety check each took", async () => {
+    const user = await newUser();
+    const ai: Ai = {
+      ask: (request) =>
+        request.max_tokens === SCREEN_MAX_TOKENS
+          ? Promise.resolve(message({ harmful: false, self_harm: false }))
+          : new Promise((resolve) => setTimeout(() => { resolve(message({ line: "", answer: { kind: "off_topic" } })); }, 150)),
+      report: () => undefined,
+    };
+    await tell(ai, pool, user, ask("what's the capital of Peru?"), randomUUID(), NOW);
+    const rows = await pool.query<{ purpose: string; ms: number | null }>(
+      "select purpose, duration_ms as ms from ai_calls where user_id = $1 order by purpose",
+      [user.id],
+    );
+    const ms = (purpose: string) => rows.rows.find((r) => r.purpose === purpose)?.ms ?? null;
+    // A timer can fire a millisecond or two early, so a little under the 150 ms wait.
+    expect([(ms("screen") ?? Infinity) < 100, (ms("tell") ?? 0) >= 145]).toEqual([true, true]);
+  });
+
   // Spec, "Notes go in as data": a friend's notes go JSON-encoded in a labelled <saved_notes> block in the user turn,
   // with numbers and emails stripped (decision 11). Break: notes in the system prompt, unlabelled, or with details.
   it("sends the friend's notes in their labelled block, with numbers and emails stripped", async () => {
