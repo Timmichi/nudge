@@ -38,6 +38,13 @@ import os
     private(set) var problem: Problem?
     /// A save answered that a new or changed line has words about suicide or self-harm: the crisis screen shows once.
     var crisisShown = false
+    /// A pasted line came back from the server in pieces: the keyboard goes from the line to its last piece.
+    private(set) var moved: Moved?
+
+    struct Moved: Equatable {
+        let from: String
+        let to: String
+    }
 
     /// How long after the last keystroke the page saves.
     static let pause: Duration = .seconds(1)
@@ -48,6 +55,8 @@ import os
     private var edited = false
     private var saving: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
+    /// Saves sent, so a read that started before one never lands over its answer.
+    private var sends = 0
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client, day: String, clock: any Clock<Duration> = ContinuousClock()) {
@@ -61,9 +70,10 @@ import os
     /// The page as the server has it. While something typed is unsaved, the save coming up reads it again instead.
     func load() async {
         guard state != .loaded || (!edited && saving == nil) else { return }
+        let before = sends
         do {
             let read = try await read()
-            guard !edited, saving == nil else { return }
+            guard !edited, saving == nil, sends == before else { return }
             adopt(read, words: true)
             title = read.title
             state = .loaded
@@ -116,10 +126,13 @@ import os
     func save() async {
         while let out = saving { await out.value }
         guard edited, state == .loaded else { return }
-        let task = Task { await send() }
+        // The task clears `saving` itself, so whichever waiter wakes first sees the save as done.
+        let task = Task {
+            await send()
+            saving = nil
+        }
         saving = task
         await task.value
-        saving = nil
     }
 
     // MARK: Saving
@@ -136,6 +149,7 @@ import os
 
     private func send() async {
         edited = false
+        sends += 1
         let sent = lines.filter { !$0.isBlank }
         let body = Operations.saveNote.Input.Body.jsonPayload(
             title: sentTitle, version: page?.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
@@ -172,7 +186,21 @@ import os
         page = read
         let theirs = read.lines.map { Typed(id: $0.id, text: $0.text) }
         guard words, theirs != lines.filter({ !$0.isBlank }) else { return }
+        moved = Self.lastPiece(of: lines, in: theirs)
         lines = theirs + [lines.last.flatMap { $0.text.isEmpty ? $0 : nil } ?? .empty()]
+    }
+
+    /// A line here whose words came back cut short, followed by lines new to this phone: the pieces of a long paste.
+    private static func lastPiece(of here: [Typed], in theirs: [Typed]) -> Moved? {
+        let ids = Set(here.map(\.id))
+        for (at, line) in theirs.enumerated() {
+            guard let typed = here.first(where: { $0.id == line.id }), typed.text.count > line.text.count,
+                typed.text.hasPrefix(line.text)
+            else { continue }
+            let pieces = theirs[(at + 1)...].prefix { !ids.contains($0.id) }
+            if let last = pieces.last { return Moved(from: line.id, to: last.id) }
+        }
+        return nil
     }
 
     private func read() async throws -> NotePage {

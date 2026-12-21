@@ -12,7 +12,7 @@ struct NotesView: View {
     @Environment(\.tabShown) private var shown
 
     var body: some View {
-        ListPage(tab: .notes) {
+        ListPage(tab: .notes, pinned: { unsaved }) {
             content
         }
         .refreshable { await store.load() }
@@ -57,6 +57,18 @@ struct NotesView: View {
                         .task(id: days.last?.day) { await store.loadMore() }
                 }
             }
+        }
+    }
+
+    /// A page left before its words were saved: opening it gives them back, with its own Try again or Restore.
+    @ViewBuilder private var unsaved: some View {
+        if let page = store.unsaved {
+            let day = LocalDay.words(page.day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+            Toast(
+                page.isToday ? "Couldn't save today's note" : "Couldn't save your note for \(day)",
+                detail: "Open it to try again.", next: .init("Open") { onOpen(page.day) }
+            )
+            .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
         }
     }
 

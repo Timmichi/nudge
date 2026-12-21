@@ -27,6 +27,9 @@ struct NoteDay: Identifiable, Equatable {
     private(set) var state = State.loading
     /// The last read of older days failed: the end of the list shows Try again in place of the spinner.
     private(set) var moreFailed = false
+    /// A page left with words its last save didn't keep. The list says so, and opening that day again gives back this
+    /// page with the words, where Try again or Restore can save them.
+    private(set) var unsaved: NotePageStore?
     private let api: Client
     /// Reads started, and the latest one showing, so an older read that finishes late never replaces a newer one.
     private var readsStarted = 0
@@ -39,6 +42,23 @@ struct NoteDay: Identifiable, Equatable {
     var countLine: String {
         guard case .loaded(let days, _) = state else { return "Your notes" }
         return days.first?.day == Self.today() ? "Written today" : "Nothing written today"
+    }
+
+    /// Back from a page, once its last words were sent: the list is read again for them, and a page that couldn't
+    /// save is kept.
+    func left(_ page: NotePageStore) async {
+        if page.problem != nil {
+            unsaved = page
+        } else if unsaved?.day == page.day {
+            unsaved = nil
+        }
+        await load()
+    }
+
+    /// The page to open for a day: the one left unsaved, or a new one.
+    func page(_ day: String) -> NotePageStore {
+        if let unsaved, unsaved.day == day { return unsaved }
+        return NotePageStore(api: api, day: day)
     }
 
     func load() async {

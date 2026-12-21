@@ -10,9 +10,11 @@ import Testing
     private let clock = ManualClock()
 
     private func store(_ server: FakeServer) -> NotePageStore {
-        NotePageStore(
-            api: APIClient.make(config: config, transport: server, accessToken: { realToken }), day: "2026-12-21",
-            clock: clock)
+        NotePageStore(api: api(server), day: "2026-12-21", clock: clock)
+    }
+
+    private func api(_ server: FakeServer) -> Client {
+        APIClient.make(config: config, transport: server, accessToken: { realToken })
     }
 
     /// The page as the server answers it: each line an (id, text, tagged friend or nil).
@@ -97,5 +99,65 @@ import Testing
         notes.type("A hard day", into: id)
         await pauseEnds(server, until: 3)
         #expect(await eventually { notes.crisisShown && notes.problem == nil })
+    }
+
+    // Break: a reread that started before a save landing after its answer, so the page shows the words from before
+    // the save (and the next save starts from an old version). Plan: "reads the page again a few seconds later".
+    @Test func aSlowReadNeverLandsOverANewerSave() async throws {
+        let server = FakeServer([.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)]))])
+        let notes = store(server)
+        await notes.load()
+        let slow = FakeServer.Held(.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)])))
+        server.then(.held(slow))
+        let reading = Task { await notes.load() }
+        await slow.sent()
+        notes.type("Noah is sick, flu", into: "a")
+        server.then(.json(.ok, Self.page(version: "v2", [("a", "Noah is sick, flu", nil)])))
+        await notes.flush()
+        slow.release()
+        await reading.value
+        #expect(notes.lines.first?.text == "Noah is sick, flu")
+        #expect(notes.page?.version == "v2")
+    }
+
+    // Break: the keyboard left on the first piece of a long paste the server cut into lines (2,000 characters each),
+    // so the next words go into the middle of the paste instead of after it.
+    @Test func aLongPasteKeepsTheKeyboardAtItsEnd() async throws {
+        let server = FakeServer([.json(.ok, Self.empty)])
+        let notes = store(server)
+        await notes.load()
+        let id = try #require(notes.lines.first).id
+        let first = String(repeating: "a", count: 2000)
+        notes.type(first + "bbb", into: id)
+        server.then(.json(.ok, Self.page(version: "v1", [(id, first, nil), ("rest", "bbb", nil)])))
+        await pauseEnds(server, until: 2)
+        #expect(await eventually { notes.lines.map(\.id).prefix(2) == [id, "rest"] })
+        #expect(notes.moved == .init(from: id, to: "rest"))
+    }
+
+    // Break: a save that fails on the way out of the page going with the page, so the words are lost and nothing
+    // says so, or the Notes list not read again for what was saved. Plan: "saved on leaving the page".
+    @Test func aPageLeftUnsavedStaysOnTheList() async throws {
+        let server = FakeServer([.json(.ok, Self.empty)])
+        let notes = store(server)
+        let list = NotesStore(api: api(server))
+        await notes.load()
+        let id = try #require(notes.lines.first).id
+        notes.type("Noah is back from Denver", into: id)
+        await notes.flush()
+        #expect(notes.problem == .couldntSave)
+        server.then(.json(.ok, #"{"days":[],"more":false}"#))
+        await list.left(notes)
+        #expect(server.requests.last?.path?.hasPrefix("/v1/notes") == true)
+        #expect(list.unsaved?.day == "2026-12-21")
+        #expect(list.page("2026-12-21").lines.first?.text == "Noah is back from Denver")
+        // Opened again and saved: the list lets it go.
+        server.answers += [
+            .json(.ok, Self.page(version: "v1", [(id, "Noah is back from Denver", nil)])),
+            .json(.ok, #"{"days":[],"more":false}"#),
+        ]
+        await list.page("2026-12-21").save()
+        await list.left(notes)
+        #expect(list.unsaved == nil)
     }
 }
