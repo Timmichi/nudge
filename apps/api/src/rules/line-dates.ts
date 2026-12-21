@@ -18,6 +18,8 @@ export interface LineDate {
 export interface FoundDate extends LineDate {
   // The words as they are in the line, so a typo fixed elsewhere keeps the date.
   words: string;
+  // Where the words start in the line.
+  at: number;
 }
 
 // The furthest ahead a date may be, as for chat cards.
@@ -201,12 +203,15 @@ function standsAlone(words: string, next: string | undefined): boolean {
   return true;
 }
 
-// The dates in a line as typed, up to 2, in the order the words come: at each word, the longest words from there
-// that are a date.
-export function datesIn(text: string, writtenOn: string): FoundDate[] {
+// The date words without their lead word, made plain: "on Friday" and "friday" are the same date words.
+export const dateCore = (words: string): string => withoutLeads(plain(words));
+
+// The dates in a line as typed, up to `most` (a line shows 2), in the order the words come: at each word, the longest
+// words from there that are a date.
+export function datesIn(text: string, writtenOn: string, most = MOST_DATES): FoundDate[] {
   const tokens = [...text.matchAll(/[A-Za-z0-9]+(?:['‘’][A-Za-z]+)?|[-–]/g)];
   const found: FoundDate[] = [];
-  for (let i = 0; i < tokens.length && found.length < MOST_DATES; ) {
+  for (let i = 0; i < tokens.length && found.length < most; ) {
     let taken = 0;
     for (let n = Math.min(MOST_WORDS, tokens.length - i); n >= 1 && taken === 0; n -= 1) {
       const first = tokens[i];
@@ -216,7 +221,7 @@ export function datesIn(text: string, writtenOn: string): FoundDate[] {
       const typed = plain(words);
       const read = standsAlone(typed, tokens[i + n]?.[0]) ? dated(withoutLeads(typed), writtenOn) : null;
       if (read !== null) {
-        found.push({ ...read, words });
+        found.push({ ...read, words, at: first.index });
         taken = n;
       }
     }
