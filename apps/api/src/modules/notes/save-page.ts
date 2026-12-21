@@ -40,6 +40,7 @@ export async function yourFriends(db: Db, userId: string): Promise<TaggableFrien
     shortName: shortNameOf({ firstName: f.first_name, lastName: f.last_name }, f.shared),
     firstName: f.first_name,
     otherNames: f.other_names,
+    lastName: f.last_name,
   }));
 }
 
@@ -48,6 +49,14 @@ export async function yourFriends(db: Db, userId: string): Promise<TaggableFrien
 // Sam, so each line's "Sam?" is its own person (from /code-review); only the reading call joins lines.
 async function tagByCode(db: Db, userId: string, noteId: string, lineId: string, text: string, friends: TaggableFriend[]): Promise<void> {
   const found = codeTags(text, friends);
+  // A "Sam?" you already answered on this line (one of them tagged yours or removed) isn't asked again (from
+  // /code-review).
+  const tagged = new Set(
+    (await db.query<{ friend_id: string }>("select friend_id::text from note_tags where line_id = $1 and user_id = $2", [lineId, userId])).rows.map(
+      (r) => r.friend_id,
+    ),
+  );
+  found.unsure = found.unsure.filter((u) => !u.friendIds.some((id) => tagged.has(id)));
   const rows = [
     ...found.friendIds.map((friendId) => ({ friendId, state: "auto", said: null as string | null })),
     ...found.unsure.flatMap((u) => u.friendIds.map((friendId): { friendId: string; state: string; said: string | null } => ({ friendId, state: "unsure", said: u.said }))),

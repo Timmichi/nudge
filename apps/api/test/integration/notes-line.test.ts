@@ -92,6 +92,20 @@ describe("PATCH /v1/notes/lines/:id", () => {
     await changed(a, job.id, { tags: { add: [priya] } });
     const next = await save(a, saved.version, [job, line("Lunch with Pri on Friday")]);
     expect(next.lines[1]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+    // From /code-review: taking the tag off again forgets the name, so the next "Pri" isn't Priya's.
+    await changed(a, job.id, { tags: { remove: [priya] } });
+    const after = await save(a, next.version, [...next.lines.map((l) => ({ id: l.id, text: l.text })), line("Pri is moving")]);
+    expect(after.lines[2]?.tags).toEqual([]);
+  });
+
+  // From /code-review: an answered "Sam?" stays answered when the line is edited. Break: the other Sam asked again.
+  it("keeps a Sam? answered after an edit", async () => {
+    const [samKim] = await sams(a);
+    const tent = line("Sam said he'd bring the tent");
+    const saved = await save(a, null, [tent]);
+    await changed(a, tent.id, { who: { said: "Sam", answer: samKim } });
+    const edited = await save(a, saved.version, [{ id: tent.id, text: "Sam said he'd bring the big tent" }]);
+    expect(edited.lines[0]).toMatchObject({ tags: [{ friendId: samKim, state: "you" }], unsure: [] });
   });
 
   // Plan: "Answering `who` answers every `unsure` row on the page with the same `person`: the friend picked becomes

@@ -66,5 +66,10 @@ describe("the name a hand tag learns", () => {
     expect(learnedName("pri got the job", { firstName: "Priya", lastName: null }, untaught)).toBeNull();
     expect(learnedName("Pri and Priy are both here", { firstName: "Priya", lastName: null }, untaught)).toBeNull();
     expect(learnedName("I saw Bob", { firstName: "Robert", lastName: null }, untaught)).toBeNull();
+    // From /code-review: everyday words and other friends' last names are never learned.
+    expect(learnedName("The party was great", { firstName: "Theo", lastName: null }, untaught)).toBeNull();
+    expect(learnedName("So tired today", { firstName: "Sophie", lastName: null }, untaught)).toBeNull();
+    const kims = [...untaught, { ...friend("sam-kim-2", "Sam K.", "Sam"), lastName: "Kim" }];
+    expect(learnedName("Dinner with Sam Kim", { firstName: "Kimberly", lastName: null }, kims)).toBeNull();
   });
 });

@@ -10,6 +10,8 @@ export interface TaggableFriend {
   shortName: string;
   firstName: string;
   otherNames: string[];
+  // Only for learnedName: a friend's last name is a name code knows.
+  lastName?: string | null;
 }
 
 export interface CodeTags {
@@ -19,7 +21,7 @@ export interface CodeTags {
 
 // Whether the name is in the text as a whole word, starting with a capital where the name has one. A name with no
 // capitals ("李明") is found inside other letters too, as Chinese, Japanese and Thai have no spaces between words.
-function says(text: string, name: string): boolean {
+export function says(text: string, name: string): boolean {
   const plain = plainName(name).trim();
   if (plain === "") return false;
   const escaped = plain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -56,16 +58,27 @@ export function codeTags(text: string, friends: TaggableFriend[]): CodeTags {
   return { friendIds: friends.filter((f) => named.has(f.id)).map((f) => f.id), unsure };
 }
 
-// The name a hand tag teaches (Tim, 2026-12-21): the one capitalised word in the line, 2 letters or more, that starts
-// the friend's first or last name ("Pri" for Priya Shah) and isn't a name code already tags anyone by. Null when
-// there's none or more than one, so "Paris" is never learned for Priya and "Bob" isn't for Robert.
+// Everyday words that start names ("The" for Theo, "And" for Andrew): never learned as one (from /code-review).
+const EVERYDAY = new Set(
+  "the and but for not you she her his him they them this that then than when what with was were will can did had has have our out its are also just jan feb mar apr may jun jul aug sep oct nov dec mon tue wed thu fri sat sun".split(" "),
+);
+
+// The name a hand tag teaches (Tim, 2026-12-21): the one capitalised word in the line, 3 letters or more, that starts
+// the friend's first or last name ("Pri" for Priya Shah) and isn't an everyday word or a name code already knows
+// (any friend's names, last names included). Null when there's none or more than one, so "Paris" is never learned
+// for Priya and "Bob" isn't for Robert.
 export function learnedName(text: string, friend: { firstName: string; lastName: string | null }, friends: TaggableFriend[]): string | null {
   const names = [friend.firstName, friend.lastName ?? ""].map((n) => plainName(n).toLowerCase()).filter((n) => n !== "");
   const known = new Set(
-    friends.flatMap((f) => [plainName(f.shortName), plainName(f.firstName), ...f.otherNames].map((n) => n.trim().toLowerCase())),
+    friends.flatMap((f) =>
+      [plainName(f.shortName), plainName(f.firstName), plainName(f.lastName ?? ""), ...f.otherNames].map((n) => n.trim().toLowerCase()),
+    ),
   );
   const words = new Set([...text.matchAll(/(?<![\p{L}\p{N}])\p{Lu}\p{L}+(?![\p{L}\p{N}])/gu)].map((m) => m[0]));
-  const found = [...words].filter((w) => !known.has(w.toLowerCase()) && names.some((n) => n.startsWith(w.toLowerCase())));
+  const found = [...words].filter((w) => {
+    const word = w.toLowerCase();
+    return Array.from(word).length >= 3 && !EVERYDAY.has(word) && !known.has(word) && names.some((n) => n.startsWith(word));
+  });
   const [only] = found;
   return found.length === 1 && only !== undefined ? only : null;
 }

@@ -4,7 +4,7 @@
 // editor's next save fail.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { learnedName } from "../../rules/note-tags.js";
+import { learnedName, says } from "../../rules/note-tags.js";
 import { allYourFriends } from "../promises/store.js";
 import { type Db, type Page, readPage } from "./pages.js";
 import { yourFriends } from "./save-page.js";
@@ -79,6 +79,17 @@ async function learnName(db: Db, userId: string, text: string, friendId: string)
   );
 }
 
+// Taking a hand tag off forgets the names of theirs the line says, so code stops tagging them by it (from /code-review).
+async function forgetNames(db: Db, userId: string, text: string, friendId: string): Promise<void> {
+  const friend = await db.query<{ other_names: string[] }>("select other_names from friends where user_id = $1 and id = $2", [userId, friendId]);
+  const forgotten = (friend.rows[0]?.other_names ?? []).filter((name) => says(text, name));
+  if (forgotten.length === 0) return;
+  await db.query(
+    "update friends set other_names = array(select n from unnest(other_names) n where not (n = any($3::text[]))) where user_id = $1 and id = $2",
+    [userId, friendId, forgotten],
+  );
+}
+
 // The people the line's "Who?"s are about, by the words said or by a friend among the choices.
 async function waitingOn(db: Db, userId: string, lineId: string, where: string, value: unknown): Promise<string[]> {
   const found = await db.query<{ person: string }>(
@@ -129,6 +140,7 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         }
         await tagAsYours(db, userId, noteId, lineId, [...new Set(change.tags?.add ?? [])]);
         for (const friendId of new Set(change.tags?.add ?? [])) await learnName(db, userId, text, friendId);
+        for (const friendId of new Set(change.tags?.remove ?? [])) await forgetNames(db, userId, text, friendId);
         if ((change.tags?.remove ?? []).length > 0) {
           await db.query("update note_tags set state = 'removed' where line_id = $1 and user_id = $2 and friend_id = any($3::uuid[])", [
             lineId,
