@@ -63,6 +63,9 @@ targets:
       path: Sources/Nudge.entitlements
       properties:
         com.apple.developer.applesignin: [Default]
+        # Push Notifications (specs/012-reminders): reminders' pings come by APNs. "development" here; archiving for
+        # TestFlight signs it as production.
+        aps-environment: development
     info:
       path: Sources/Info.plist
       properties:
