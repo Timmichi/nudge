@@ -168,8 +168,9 @@ queue.jobs = await startJobs(
     }),
   async () => {
     if (push === null) return;
-    // Pings, then Nudge's own notifications (the evening review, still open), each on its own, so one failing never
-    // stops the other (from /code-review). A phone Apple didn't take is reported once a run, with the first reason.
+    // Pings, then Nudge's own notifications (the review, still open, the check-in warning), each on its own, so one
+    // failing never stops the other (from /code-review). A phone Apple didn't take is reported once a run, with the
+    // first reason.
     const now = new Date();
     const run = async (what: string, send: () => Promise<{ sent: number; failed: string[] }>): Promise<Error | null> => {
       let result;
@@ -190,7 +191,14 @@ queue.jobs = await startJobs(
       return null;
     };
     const pingsError = await run("pings", () => sendPings(pool, push, now));
-    const ownError = await run("Nudge's own notifications", () => sendOwnNotes(pool, push, now));
+    // One person's error is reported and the others go on, as for settling. Message and stack only, as above.
+    const ownError = await run("Nudge's own notifications", () =>
+      sendOwnNotes(pool, push, now, (error, userId) => {
+        const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+        app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "one person's notification failed");
+        reportProblem("sending one person's own notification failed", `${reason} (account ${userId})`);
+      }),
+    );
     const error = pingsError ?? ownError;
     if (error !== null) throw error;
   },

@@ -36,6 +36,11 @@ beforeEach(() => {
 });
 
 const at = (iso: string) => new Date(iso);
+const rethrow = (error: unknown) => {
+  throw error;
+};
+const notes = (now: Date, apns: Apns = fake, db: pg.Pool = pool, report: (error: unknown, userId: string) => void = rethrow) =>
+  sendOwnNotes(db, apns, now, report);
 // Someone in New York, signed up (an open) at 10 AM, with a phone: what their phone was sent.
 const person = async (): Promise<{ who: Signed; got: () => Note[] }> => {
   const who = await signedUp("America/New_York");
@@ -53,9 +58,9 @@ describe("the evening review", () => {
     const noah = await friend(who, "Noah");
     await make(who, { text: "Dinner", friendIds: [noah], day: "2026-12-15", time: "19:00" });
     await make(who, { text: "Gym", friendIds: [], day: "2026-12-15", time: "07:00" });
-    await sendOwnNotes(pool, fake, at("2026-12-15T00:59:20Z"));
-    await sendOwnNotes(pool, fake, at("2026-12-15T01:00:20Z"));
-    await sendOwnNotes(pool, fake, at("2026-12-15T01:01:20Z"));
+    await notes(at("2026-12-15T00:59:20Z"));
+    await notes(at("2026-12-15T01:00:20Z"));
+    await notes(at("2026-12-15T01:01:20Z"));
     expect(got()).toEqual([
       { title: "Tomorrow: Gym and 1 more", body: "Moving or calling one off tonight won't count against you.", open: "tomorrow" },
     ]);
@@ -70,9 +75,9 @@ describe("the evening review", () => {
     for (const { who } of [late, off]) await make(who, { text: "Gym", friendIds: [], day: "2026-12-15" });
     await settings(late.who, { reviewAt: "21:30" });
     await settings(off.who, { reviewOn: false });
-    await sendOwnNotes(pool, fake, at("2026-12-15T01:00:20Z"));
+    await notes(at("2026-12-15T01:00:20Z"));
     expect([empty.got(), late.got(), off.got()]).toEqual([[], [], []]);
-    await sendOwnNotes(pool, fake, at("2026-12-15T02:30:20Z"));
+    await notes(at("2026-12-15T02:30:20Z"));
     expect(late.got().map((n) => n.title)).toEqual(["Tomorrow: Gym"]);
   });
 
@@ -80,7 +85,7 @@ describe("the evening review", () => {
   it("sends once when two runs go at once", async () => {
     const { who, got } = await person();
     await make(who, { text: "Gym", friendIds: [], day: "2026-12-15" });
-    await Promise.all([sendOwnNotes(pool, fake, at("2026-12-15T01:00:20Z")), sendOwnNotes(pool, fake, at("2026-12-15T01:00:20Z"))]);
+    await Promise.all([notes(at("2026-12-15T01:00:20Z")), notes(at("2026-12-15T01:00:20Z"))]);
     expect(got()).toHaveLength(1);
   });
 });
@@ -94,8 +99,8 @@ describe("a review after midnight", () => {
     await settings(who, { reviewAt: "02:30" });
     await make(who, { text: "Gym", friendIds: [], day: "2026-12-15" });
     await make(who, { text: "Swim", friendIds: [], day: "2026-12-16" });
-    await sendOwnNotes(pool, fake, at("2026-12-15T07:30:20Z"));
-    await sendOwnNotes(pool, fake, at("2026-12-15T08:10:20Z"));
+    await notes(at("2026-12-15T07:30:20Z"));
+    await notes(at("2026-12-15T08:10:20Z"));
     expect(got().map((n) => n.title)).toEqual(["Tomorrow: Gym"]);
   });
 });
@@ -110,7 +115,7 @@ describe("still open at 6 PM", () => {
     const kept = await person();
     const gym = (await make(kept.who, { text: "Gym", friendIds: [], day: "2026-12-14" })).json<{ id: string }>();
     await call(kept.who, "POST", `/v1/bubbles/${gym.id}/done`, { actionId: randomUUID() });
-    await sendOwnNotes(pool, fake, at("2026-12-14T23:00:20Z"));
+    await notes(at("2026-12-14T23:00:20Z"));
     expect([open.got(), kept.got()]).toEqual([
       [{ title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" }],
       [],
@@ -125,12 +130,105 @@ describe("going quiet", () => {
   it("stops after 3 days without an open, and comes back on the next", async () => {
     const { who, got } = await person();
     await make(who, { text: "Gym", friendIds: [], day: "2026-12-18" });
-    await sendOwnNotes(pool, fake, at("2026-12-18T01:00:20Z"));
+    await notes(at("2026-12-18T01:00:20Z"));
     expect(got()).toEqual([]);
     accounts.clock.now = new Date("2026-12-17T20:00:00Z");
     await call(who, "PUT", "/v1/me", { timeZone: "America/New_York" });
     accounts.clock.now = new Date("2026-12-14T15:00:00Z");
-    await sendOwnNotes(pool, fake, at("2026-12-18T01:00:20Z"));
+    await notes(at("2026-12-18T01:00:20Z"));
     expect(got().map((n) => n.title)).toEqual(["Tomorrow: Gym"]);
+  });
+});
+
+describe("the check-in warning", () => {
+  // Spec 9: about an hour before a check-in closes, "Check-in closes at 10 PM" with what's left; tasks: once; spec 10:
+  // its own switch. Monday's Basketball with Sam, the check-in first shown Thursday 10 AM, closes 10 PM (12 hours).
+  // Unlike the other two it doesn't go quiet: the app last opened Monday, over 3 days before. Break: sent twice, before
+  // the hour, with the switch off, or kept quiet with the other two.
+  it("comes an hour before the check-in closes, once", async () => {
+    const on = await person();
+    const off = await person();
+    for (const { who } of [on, off]) {
+      const sam = await friend(who, "Sam");
+      await make(who, { text: "Basketball", friendIds: [sam], day: "2026-12-14" });
+    }
+    await settings(off.who, { checkInWarningOn: false });
+    accounts.clock.now = new Date("2026-12-17T15:00:00Z");
+    for (const { who } of [on, off]) await call(who, "GET", "/v1/check-in");
+    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    await notes(at("2026-12-18T01:59:20Z"));
+    expect(on.got()).toEqual([]);
+    await notes(at("2026-12-18T02:00:20Z"));
+    await notes(at("2026-12-18T02:10:20Z"));
+    expect([on.got(), off.got()]).toEqual([
+      [{ title: "Check-in closes at 10 PM", body: "Basketball with Sam from Monday", open: "check_in" }],
+      [],
+    ]);
+  });
+});
+
+describe("after an error", () => {
+  // From /code-review and the Claude review: an error while warning one person (here the first send throws) is
+  // reported, and the others are warned in the same run. Break: every closing check-in marked warned at once, before
+  // any is sent, so the others never come; or the run stopping at the first error.
+  it("still warns the others", async () => {
+    const people = [await person(), await person()];
+    for (const { who } of people) await make(who, { text: "Basketball", friendIds: [], day: "2026-12-14" });
+    accounts.clock.now = new Date("2026-12-17T15:00:00Z");
+    for (const { who } of people) await call(who, "GET", "/v1/check-in");
+    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    let thrown = false;
+    const once: Apns = {
+      ...fake,
+      send: async (...args) => {
+        if (!thrown) {
+          thrown = true;
+          throw new Error("the database went away");
+        }
+        return fake.send(...args);
+      },
+    };
+    const reported: unknown[] = [];
+    await notes(at("2026-12-18T02:00:20Z"), once, pool, (error) => reported.push(error));
+    await notes(at("2026-12-18T02:01:20Z"));
+    expect([people.flatMap((p) => p.got()).map((n) => n.title), reported]).toEqual([
+      ["Check-in closes at 10 PM"],
+      [new Error("the database went away")],
+    ]);
+  });
+
+  // From the Claude review: reading one person's promises fails (a database blip). Their review isn't lost: the next
+  // minute's run sends it; the other person's comes in the same run; the blip is reported. Break: the day marked sent
+  // before the read, so theirs never comes; or the run stopping there, so the other's doesn't come either.
+  it("sends the review the next minute, and the others' at once", async () => {
+    const people = [await person(), await person()];
+    for (const { who } of people) await make(who, { text: "Gym", friendIds: [], day: "2026-12-15" });
+    const ids = people.map((p) => p.who.id);
+    const blipped: string[] = [];
+    const blipping = (query: (text: string, params?: unknown[]) => unknown) => (text: string, params?: unknown[]) => {
+      const userId = String(params?.[0]);
+      if (blipped.length === 0 && text.includes("b.kind = 'promise' and b.day = $2") && ids.includes(userId)) {
+        blipped.push(userId);
+        throw new Error("the database went away");
+      }
+      return query(text, params);
+    };
+    // The pool, and each client of a transaction, as they're used: a query, and a release.
+    const flaky = {
+      query: blipping((text, params) => pool.query(text, params)),
+      connect: async () => {
+        const client = await pool.connect();
+        const release = () => {
+          client.release();
+        };
+        return { query: blipping((text, params) => client.query(text, params)), release };
+      },
+    } as unknown as pg.Pool;
+    const reported: string[] = [];
+    await notes(at("2026-12-15T01:00:20Z"), fake, flaky, (_error, userId) => reported.push(userId));
+    const first = people.map((p) => p.got().length);
+    await notes(at("2026-12-15T01:01:20Z"));
+    const blippedFirst = ids.indexOf(blipped[0] ?? "");
+    expect([reported, first[blippedFirst], first[1 - blippedFirst], people.map((p) => p.got().length)]).toEqual([blipped, 0, 1, [1, 1]]);
   });
 });
