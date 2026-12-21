@@ -513,6 +513,7 @@ const ideasAndDrafts: Case[] = [
     group: "Ideas and drafts",
     before: "ideas for Noah",
     say: "let's do the first one",
+    tone: "\"the first one\" is the first of the ideas Nudge gave for Noah. Its card has no day yet, so asking which day is right (spec 010, items 6 and 7).",
     check: (r) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"] })],
   }),
   // Tim's own account then: one friend, Jeun, and "Send Jeun a photo" came for "Just you". Every idea is for Jeun.
