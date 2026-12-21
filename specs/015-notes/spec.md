@@ -190,8 +190,10 @@ knows about u and ur friends and also answer questions about it and encourage yo
    small **Split into lines** button under it. Tapping it splits the line at its sentence ends (code, not the AI),
    shows the new lines at once, and "Split into 5 lines · Undo" for 6 seconds; Undo puts the line back as it was. Each new line is then read
    on its own.
-9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07). Its lines stop going to the AI at
-   once, and open nudges made from them end.
+9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07), listed in Settings → Recently
+   deleted with Restore and Delete now. Its lines stop going to the AI at once, and open nudges made from them end.
+   While today's page is there, "Anything to remember" and Save as a note say "Today's note is in Recently deleted.
+   Restore it to add to it." with **Restore** (Tim, 2026-12-21).
 10. **Save as a note** in the chat turns on (spec 010, item 12), now that saved notes can be seen.
 
 ## What the AI reads, job by job (new)
@@ -292,7 +294,7 @@ Lines get their own table.
 | · `written_on` | The Nudge day the line was first written; edits never move it | What "next week" is read against, and how old news is |
 | `note_line_dates` (new) · `line_id`, `place` | Up to 2 dates a line (place 1 or 2), deleted with the line | A line can show 2 date chips |
 | · `starts_on`, `ends_on`, `span` | Code's date (and last day of a span), and `day`, `days`, `week` or `month` | The nightly job finds "dated tomorrow" with an index |
-| · `words`, `state` | The words it was read from; `guessed` (code, vague words), `read` (code, exact words) or `confirmed` (you) | A typo fix elsewhere keeps the date; the chip shows "?" only while `guessed` |
+| · `words`, `state` | The words it was read from; `guessed` (code, vague words), `read` (code, exact words), `confirmed` (you) or `removed` (No date) | A typo fix elsewhere keeps the date; the chip shows "?" only while `guessed`; a removed date never comes back from the same words |
 | · `known` | `you` or `nudge` (in What Nudge knows, and who put it there), `removed`, or empty | Always sent for that friend; `removed` stops Nudge adding it again |
 | · `known_text` | The short fact the AI worded (≤ 80), or empty to show the line's own words | The source still links the line |
 | · `about_me` | The Me tag: `you`, `auto` (code or Nudge) or `removed`, which never comes back | Me lines go only to the chat |
@@ -317,7 +319,7 @@ and search couldn't use an index, and tags would stay unlinked to their lines.
 | `GET /v1/notes/:day` | One page with its lines, each with tags, date and whether it's in What Nudge knows |
 | `PUT /v1/notes/:day` | Saves the whole page as typed (title and lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
 | `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, Why this nudge): add or remove a tag, confirm or fix the date, add to or remove from What Nudge knows, Me |
-| `DELETE /v1/notes/:day`, `POST /v1/notes/:day/restore` | To and from Recently deleted |
+| `DELETE /v1/notes/:day`, `POST /v1/notes/:day/restore` | To and from Recently deleted, listed in `GET /v1/recently-deleted` with Delete now; wiped 30 days on |
 | `GET /v1/friends/:id/notes?before=` | What Nudge knows about them, then their lines newest first, 50 at a time |
 | `DELETE /v1/friends/:id/patterns/:key` | Removes a pattern from What Nudge knows |
 | `GET /v1/notes/search?q=&friendId=` | Lines matching the words, newest first |
@@ -389,6 +391,13 @@ everything".
     apart from the "?" (2026-12-21).
 19. **Nudge never splits a paragraph by itself;** a line with a "Who?" or more than 2 people offers Split into lines,
     with Undo. Spoken notes arrive one line per thought (2026-12-21).
+
+20. **One line's routes** (Tim, 2026-12-21, "Sure on notes"): a "Who?" is answered by its words (`said`), at most one
+    "Who?" per word on a line; code's "Sam?" is its own on each line; a hand tag learns a name ("Pri") only when one
+    capitalised word in the line starts the friend's name. Search and a friend's lines come 50 at a time in whole days.
+21. **Recently deleted notes** are listed with Restore and Delete now, and wiped 30 days on; saving into today's
+    deleted page from the chat asks you to restore it first. No date keeps the date as removed, so it never comes back
+    from the same words.
 
 ## Later
 

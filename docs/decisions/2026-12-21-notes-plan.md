@@ -9,3 +9,12 @@ Founder's words: "should we be more opinated on making sure people use line brea
 
 Then, the same day: the dates move to a table of their own, `note_line_dates` (up to 2 a line), inside migration 0025, and the Split into lines frames are approved: a quiet button under the chips, and "Split into 5 lines · Undo" in Today's ink toast for 6 seconds. Rule: `specs/015-notes/spec.md`, "Tables" and item 8; board "Split into lines" in `nudge-explore-social.pen`.
 Founder's words: "looks good".
+
+Then, the same day, for the line, delete and search routes (S3): a "Who?" is answered by its words, at most one a word
+on a line, and code's "Sam?" is its own on each line; a hand tag learns a name like "Pri" only when one capitalised
+word in the line starts the friend's name; search and a friend's lines come 50 lines at a time in whole days; deleted
+pages are listed in Recently deleted with Delete now and wiped 30 days on; "Anything to remember" and Save as a note
+into today's deleted page answer "Today's note is in Recently deleted. Restore it to add to it." with Restore; No date
+keeps the date as `removed` (0025's check), so the same words never bring it back. Rule: `specs/015-notes/plan.md`,
+"Routes"; `specs/015-notes/spec.md`, item 9 and decisions 20 and 21.
+Founder's words: "Sure on notes".
