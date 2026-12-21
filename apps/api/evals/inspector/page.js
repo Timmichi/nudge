@@ -191,15 +191,21 @@ async function post(path, body) {
 }
 
 // Runs `work`, with the buttons off meanwhile and any problem shown at the bottom of the page.
+// One at a time: Enter pressed twice sends once (each message costs).
+let working = false;
 async function busy(work) {
-  const buttons = document.querySelectorAll("button");
-  for (const b of buttons) b.disabled = true;
+  if (working) return;
+  working = true;
+  const controls = document.querySelectorAll("button, input");
+  for (const c of controls) c.disabled = true;
   try {
     show(await work());
   } catch (error) {
     document.getElementById("entries").append(el("p", { class: "problem" }, `${error.message} Try again.`));
   } finally {
-    for (const b of buttons) b.disabled = false;
+    for (const c of controls) c.disabled = false;
+    working = false;
+    document.getElementById("text").focus();
   }
 }
 
