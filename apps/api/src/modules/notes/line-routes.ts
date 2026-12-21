@@ -14,9 +14,13 @@ const LineChange = z.object({
   // A "Sam?" or "Who?" on the line, by the words in its `unsure`: the friend picked, or not_a_friend.
   who: z.object({ said: z.string().min(1).max(40), answer: z.union([z.uuid(), z.literal(NOT_A_FRIEND)]) }).optional(),
   me: z.enum(["you", "removed"]).optional(),
-  // The date at `place`: confirm (That's right), { on } (another day), or null (No date).
+  // The date at `place`: confirm (That's right), { on } (another day), or remove (No date). null also means No date,
+  // but the app's generated client never sends null, so it says remove.
   date: z
-    .object({ place: z.union([z.literal(1), z.literal(2)]), to: z.union([z.literal("confirm"), z.object({ on: z.iso.date() }), z.null()]) })
+    .object({
+      place: z.union([z.literal(1), z.literal(2)]),
+      to: z.union([z.enum(["confirm", "remove"]), z.object({ on: z.iso.date() }), z.null()]),
+    })
     .optional(),
 });
 
@@ -44,7 +48,9 @@ export function lineRoutes(notes: LineChanger, users: UserStore) {
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const result = await notes.changeLine(account.id, request.params.id.toLowerCase(), request.body);
+        const { date, ...rest } = request.body;
+        const change = date === undefined ? rest : { ...rest, date: { place: date.place, to: date.to === "remove" ? null : date.to } };
+        const result = await notes.changeLine(account.id, request.params.id.toLowerCase(), change);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         return reply.send(result.page);

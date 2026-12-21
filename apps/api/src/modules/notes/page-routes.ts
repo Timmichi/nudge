@@ -36,9 +36,10 @@ const SavedPage = Page.extend({
   // A new or changed line has words about suicide or self-harm: the app shows the crisis card once. The line is saved.
   crisis: z.boolean(),
 });
+// A title or version left out is null: the app's generated client leaves a nil out instead of sending null.
 const NewPage = z.object({
-  title: z.string().trim().min(1).max(100).nullable(),
-  version: z.string().nullable(),
+  title: z.string().trim().min(1).max(100).nullish(),
+  version: z.string().nullish(),
   lines: z
     .array(z.object({ id: z.uuid(), text: z.string().min(1).max(NOTE_MAX) }))
     .max(1000)
@@ -121,7 +122,11 @@ export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserSt
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const today = todayFor(account, clock()).date;
         if (request.params.day > today) return reply.code(400).send({ error: "bad_request" });
-        const result = await notes.savePage(account.id, request.params.day, today, request.body);
+        const result = await notes.savePage(account.id, request.params.day, today, {
+          ...request.body,
+          title: request.body.title ?? null,
+          version: request.body.version ?? null,
+        });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "saved") return reply.code(409).send({ error: result.status });
         readSoon(account.id);
