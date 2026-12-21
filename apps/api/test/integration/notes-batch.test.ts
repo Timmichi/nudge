@@ -25,7 +25,7 @@ const save = (who: Signed, texts: string[], friendIds: string[][] = []) =>
 const noted = async (who: Signed): Promise<string[]> =>
   (
     await pool.query<{ text: string }>(
-      "select line->>'text' as text from notes n cross join jsonb_array_elements(n.body) line where n.user_id = $1",
+      "select text from note_lines where user_id = $1 order by position",
       [who.id],
     )
   ).rows.map((r) => r.text);

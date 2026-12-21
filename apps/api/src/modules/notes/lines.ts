@@ -1,6 +1,6 @@
 // "Anything to remember about Noah?" (specs/007-hold-drop, decision C): one line added to today's note, made if
 // there's none, tagged to every friend it covered as confirmed. The line's id is the app's actionId, so a resend finds
-// the line and saves nothing twice. F8 adds the Notes page, typed lines and suggested tags on top.
+// the line and saves nothing twice. Lines live in note_lines (spec 015, "Tables"); F8 adds the Notes page on top.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { onDay } from "../../rules/words.js";
@@ -35,15 +35,39 @@ type Db = Pick<pg.PoolClient, "query">;
 // Your line with this id, on any of your notes, with the friends it's tagged to.
 async function savedLine(db: Db, userId: string, lineId: string): Promise<NoteLine | null> {
   const found = await db.query<NoteLine>(
-    `select line->>'id' as id, line->>'text' as text, n.day::text as day,
-            array(select t.friend_id::text from note_tags t where t.note_id = n.id and t.line_id = $3::uuid
+    `select l.id::text as id, l.text, n.day::text as day,
+            array(select t.friend_id::text from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
                   order by t.created_at, t.friend_id) as "friendIds"
-     from notes n, jsonb_array_elements(n.body) line
-     where n.user_id = $1 and line->>'id' = $2::text`,
-    // The id twice: as text for the body's lines, as a uuid for the tags.
-    [userId, lineId, lineId],
+     from note_lines l join notes n on n.id = l.note_id
+     where l.user_id = $1 and l.id = $2::uuid`,
+    [userId, lineId],
   );
   return found.rows[0] ?? null;
+}
+
+// Today's note, made if there's none, titled with the day ("Tue, Dec 15").
+async function noteFor(db: Db, userId: string, today: string): Promise<string> {
+  const title = onDay(today, { weekday: "short", month: "short", day: "numeric" });
+  const note = await db.query<{ id: string }>(
+    `insert into notes (user_id, day, title) values ($1, $2, $3)
+     on conflict (user_id, day) do update set updated_at = now()
+     returning id`,
+    [userId, today, title],
+  );
+  const noteId = note.rows[0]?.id;
+  if (noteId === undefined) throw new Error("saving note lines returned no note");
+  return noteId;
+}
+
+// Adds the lines after the note's last one, in order, written today.
+async function addLines(db: Db, userId: string, noteId: string, today: string, lines: { id: string; text: string }[]): Promise<void> {
+  await db.query(
+    `insert into note_lines (id, note_id, user_id, position, text, written_on)
+     select x.id, $1, $2, last.next + x.ord - 1, x.text, $5
+     from unnest($3::uuid[], $4::text[]) with ordinality as x(id, text, ord),
+          (select coalesce(max(position) + 1, 0) as next from note_lines where note_id = $1) last`,
+    [noteId, userId, lines.map((l) => l.id), lines.map((l) => l.text), today],
+  );
 }
 
 // Tags a saved line to each friend, in the order sent, a millisecond apart (one transaction has one now()), so they
@@ -52,7 +76,7 @@ async function tag(db: Db, userId: string, noteId: string, lineId: string, frien
   for (const [i, friendId] of friends.entries()) {
     await db.query(
       `insert into note_tags (note_id, user_id, line_id, friend_id, state, created_at)
-       values ($1, $2, $3, $4, 'confirmed', now() + $5 * interval '1 millisecond')`,
+       values ($1, $2, $3, $4, 'you', now() + $5 * interval '1 millisecond')`,
       [noteId, userId, lineId, friendId, i],
     );
   }
@@ -71,22 +95,14 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
           return { status: "bad_request" };
         }
         const used = await db.query<{ used: number }>(
-          `select coalesce(sum(char_length(line->>'text')), 0)::int as used
-           from notes n cross join jsonb_array_elements(n.body) line where n.user_id = $1 and n.day = $2`,
+          `select coalesce(sum(char_length(l.text)), 0)::int as used
+           from note_lines l join notes n on n.id = l.note_id where n.user_id = $1 and n.day = $2`,
           [userId, today],
         );
         const adding = lines.reduce((sum, l) => sum + Array.from(l.text).length, 0);
         if ((used.rows[0]?.used ?? 0) + adding > NOTE_MAX) return { status: "note_full" };
-        const title = onDay(today, { weekday: "short", month: "short", day: "numeric" });
-        const body = JSON.stringify(lines.map((l) => ({ id: l.id, text: l.text })));
-        const note = await db.query<{ id: string }>(
-          `insert into notes (user_id, day, title, body) values ($1, $2, $3, $4::jsonb)
-           on conflict (user_id, day) do update set body = notes.body || excluded.body
-           returning id`,
-          [userId, today, title, body],
-        );
-        const noteId = note.rows[0]?.id;
-        if (noteId === undefined) throw new Error("saving note lines returned no note");
+        const noteId = await noteFor(db, userId, today);
+        await addLines(db, userId, noteId, today, lines);
         for (const line of lines) await tag(db, userId, noteId, line.id, line.friendIds);
         return { status: "saved", lines: lines.map((l) => ({ ...l, day: today })) };
       });
@@ -100,15 +116,8 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
         const known = await savedLine(db, userId, lineId);
         if (known !== null) return { status: "resent", line: known };
         if (!(await allYourFriends(db, userId, friends))) return { status: "bad_request" };
-        const title = onDay(today, { weekday: "short", month: "short", day: "numeric" });
-        const note = await db.query<{ id: string }>(
-          `insert into notes (user_id, day, title, body) values ($1, $2, $3, jsonb_build_array(jsonb_build_object('id', $4::text, 'text', $5::text)))
-           on conflict (user_id, day) do update set body = notes.body || excluded.body
-           returning id`,
-          [userId, today, title, lineId, text],
-        );
-        const noteId = note.rows[0]?.id;
-        if (noteId === undefined) throw new Error("saving a note line returned no note");
+        const noteId = await noteFor(db, userId, today);
+        await addLines(db, userId, noteId, today, [{ id: lineId, text }]);
         await tag(db, userId, noteId, lineId, friends);
         return { status: "saved", line: { id: lineId, text, day: today, friendIds: friends } };
       });

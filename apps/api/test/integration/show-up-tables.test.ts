@@ -63,7 +63,12 @@ describe("note_tags", () => {
     const other = await you();
     const noteId = (await note(userId)).rows[0]?.id ?? "";
     const line = randomUUID();
-    const tag = (by: string, friendId: string, state = "confirmed") =>
+    await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, 0, 'Hi', '2026-12-15')", [
+      line,
+      noteId,
+      userId,
+    ]);
+    const tag = (by: string, friendId: string, state = "you") =>
       pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, $5)", [
         noteId,
         by,
@@ -76,7 +81,53 @@ describe("note_tags", () => {
     await expect(tag(userId, other.noah)).rejects.toThrow(/note_tags_friend_id_user_id_fkey/);
     await expect(tag(other.userId, other.noah)).rejects.toThrow(/note_tags_note_id_user_id_fkey/);
     const sam = await pool.query<{ id: string }>("insert into friends (user_id, name) values ($1, 'Sam') returning id", [userId]);
-    await expect(tag(userId, sam.rows[0]?.id ?? "", "maybe")).rejects.toThrow(/note_tags_state/);
+    await expect(tag(userId, sam.rows[0]?.id ?? "", "confirmed")).rejects.toThrow(/note_tags_state/);
+  });
+
+  // Spec 015, "Tables": a tag is a real link to its line. Break: a tag on a line that isn't there, or a deleted line
+  // leaving its tags behind.
+  it("point at a real line, and go with it", async () => {
+    const { userId, noah } = await you();
+    const noteId = (await note(userId)).rows[0]?.id ?? "";
+    const line = randomUUID();
+    const tag = () =>
+      pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'auto')", [noteId, userId, line, noah]);
+    await expect(tag()).rejects.toThrow(/note_tags_line_id_user_id_fkey/);
+    await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, 0, 'Hi', '2026-12-15')", [
+      line,
+      noteId,
+      userId,
+    ]);
+    await tag();
+    await pool.query("delete from note_lines where id = $1", [line]);
+    expect((await pool.query("select 1 from note_tags where line_id = $1", [line])).rowCount).toBe(0);
+  });
+});
+
+describe("note_line_dates", () => {
+  // Spec 015, decision 18: up to 2 dates a line. Break: a third date, a span with no last day, or a state that
+  // isn't guessed, read or confirmed.
+  it("hold up to 2 dates a line, each a day or a span with its last day", async () => {
+    const { userId } = await you();
+    const noteId = (await note(userId)).rows[0]?.id ?? "";
+    const line = randomUUID();
+    await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, 0, 'Hi', '2026-12-21')", [
+      line,
+      noteId,
+      userId,
+    ]);
+    const date = (place: number, span: string, endsOn: string | null, state = "read") =>
+      pool.query(
+        "insert into note_line_dates (line_id, user_id, place, starts_on, ends_on, span, words, state) values ($1, $2, $3, '2026-12-26', $4, $5, 'Saturday', $6)",
+        [line, userId, place, endsOn, span, state],
+      );
+    await date(1, "day", null);
+    await date(2, "days", "2026-12-27", "guessed");
+    await expect(date(3, "day", null)).rejects.toThrow(/note_line_dates_place/);
+    await expect(date(1, "week", null)).rejects.toThrow(/note_line_dates_ends_on|note_line_dates_line_id_place_key/);
+    await pool.query("delete from note_line_dates where line_id = $1", [line]);
+    await expect(date(1, "week", null)).rejects.toThrow(/note_line_dates_ends_on/);
+    await expect(date(1, "day", null, "sure")).rejects.toThrow(/note_line_dates_state/);
   });
 });
 
