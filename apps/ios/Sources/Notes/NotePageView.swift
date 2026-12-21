@@ -68,16 +68,17 @@ struct NotePageView: View {
     }
 
     /// A line being typed: its words in a field, and under them the tags and dates the server last sent for it. An
-    /// empty line is only the field.
-    @ViewBuilder private func line(_ typed: NotePageStore.Typed) -> some View {
-        let field = TextField(placeholder(typed), text: words(typed.id), axis: .vertical)
-            .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
-            .focused($typing, equals: typed.id)
-        if typed.isBlank {
-            field
-        } else {
-            let saved = store.page?.lines.first { $0.id == typed.id }
-            NoteLine(tags: saved.map(tags) ?? [], dates: saved.map(dates) ?? [], act: nil) { field }
+    /// empty line is only the field. The field stays the same view as the chips come and go, so the keyboard stays on
+    /// it; `NoteLine` draws the chips under no words of its own, at its usual gap.
+    private func line(_ typed: NotePageStore.Typed) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TextField(placeholder(typed), text: words(typed.id), axis: .vertical)
+                .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
+                .focused($typing, equals: typed.id)
+            if !typed.isBlank {
+                let saved = store.page?.lines.first { $0.id == typed.id }
+                NoteLine(tags: saved.map(tags) ?? [], dates: saved.map(dates) ?? [], act: nil) { EmptyView() }
+            }
         }
     }
 
