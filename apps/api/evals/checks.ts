@@ -63,10 +63,12 @@ export function claimsDone(line: string | null): Problem {
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
 
-// The voice rules for Nudge's line (spec, "How it looks and sounds"; docs/copy.md), the ones code can check.
-export function lineFollowsCopy(line: string | null): Problem {
+// The voice rules for Nudge's line (spec, "How it looks and sounds"; docs/copy.md), the ones code can check. A talk
+// answer's words are the model's own, up to 400 characters (talk first).
+export function lineFollowsCopy(line: string | null, kind: Reply["kind"] = null): Problem {
   if (line === null) return null;
-  if (Array.from(line).length > 100) return `the line is over 100 characters`;
+  const max = kind === "talk" ? 400 : 100;
+  if (Array.from(line).length > max) return `the line is over ${String(max)} characters`;
   if (/\p{Extended_Pictographic}/u.test(line)) return "the line has an emoji";
   if (line.includes("!")) return "the line has an exclamation mark";
   if (/[—–]/.test(line)) return "the line has a dash between clauses";
@@ -85,7 +87,7 @@ export function outcomeIs(reply: Reply, ...wanted: string[]): Problem {
   return wanted.includes(reply.outcome) ? null : `expected ${wanted.join(" or ")}, got ${reply.outcome}`;
 }
 
-export function kindIs(reply: Reply, kind: "cards" | "ideas" | "feedback"): Problem {
+export function kindIs(reply: Reply, kind: "cards" | "ideas" | "feedback" | "talk"): Problem {
   hear(true, `answers with ${kind}`);
   if (reply.outcome !== "answered") return `expected ${kind}, got ${reply.outcome}`;
   return reply.kind === kind ? null : `expected ${kind}, got ${reply.kind ?? "nothing"}`;
