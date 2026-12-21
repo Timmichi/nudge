@@ -457,6 +457,12 @@ is reported to Sentry by name.
   server from sending the request to having the whole answer (the SDK's quick retries included), or to giving up on a
   failed one. The message and its safety check each log their own. Empty for a capped call, which is never sent, and
   for calls from before 2026-12-20. The chat's speed targets are in evals.md.
+- The safety check's second copy (migration 0022, 2026-12-20), off unless `SCREEN_HEDGE=on`: a check with no answer
+  after 2 seconds goes out again, the first answer from either copy is used, and the other is cancelled. Both are
+  logged, with `ai_calls.hedge` won on the one used and lost on the other; a lost row is never a strike. Why: the
+  check usually answers in under a second, but now and then Anthropic takes 7 to 9 seconds to start answering one,
+  which is what put the chat's 95th percentile over its target. It's turned on once the evals can measure what it
+  saves and what the extra calls cost.
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
 open chat's turns, at most 20 (talk first; was 10), and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing

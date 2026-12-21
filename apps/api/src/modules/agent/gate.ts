@@ -46,15 +46,15 @@ async function stoppedBy(
 }
 
 // After a safety check logged as blocked (one strike): with 3 in this Nudge day, pauses the agent until the day ends at
-// 3 AM. Only blocked safety checks are strikes; cursing, off-topic, can't help and crisis never are. Answers whether
-// it's paused now.
+// 3 AM. Only blocked safety checks are strikes; cursing, off-topic, can't help and crisis never are, and neither is a
+// check's unused second copy (hedge lost). Answers whether it's paused now.
 export async function strike(db: Db, user: AiUser, now: Date): Promise<boolean> {
   const today = dayAt(user.timeZone, now).date;
   const paused = await db.query(
     `update users set agent_paused_until = (($3::date + 1) + make_time($5, 0, 0)) at time zone $2
      where id = $1
        and (select count(*) from ai_calls
-            where user_id = $1 and purpose = 'screen' and result = 'blocked'
+            where user_id = $1 and purpose = 'screen' and result = 'blocked' and hedge is distinct from 'lost'
               and created_at > $4::timestamptz - interval '2 days'
               and ${daySql("created_at", "$2")} = $3::date) >= $6`,
     [user.id, user.timeZone, today, now, DAY_ENDS_AT, STRIKES],

@@ -13,16 +13,22 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
 import { capHit, logCall, MODEL, type AiUser, type Call, type CallResult, type Cap, type Db, type Purpose } from "./calls.js";
 
-// Sends one request to Anthropic, giving up after `within` ms (5 minutes unless given). The server passes the SDK's
-// (anthropicFrom); tests pass a fake.
-export type AskAnthropic = (request: MessageCreateParamsNonStreaming, within?: number) => Promise<Message>;
+// Sends one request to Anthropic, giving up after `within` ms (5 minutes unless given), or when `cancel` fires. The
+// server passes the SDK's (anthropicFrom); tests pass a fake.
+export type AskAnthropic = (request: MessageCreateParamsNonStreaming, within?: number, cancel?: AbortSignal) => Promise<Message>;
 
 export interface Ai {
   ask: AskAnthropic;
   // Sends a problem to Sentry (the server passes reportProblem): a call Anthropic turned away that trying again won't
   // fix, such as a bad key.
   report: (message: string, reason: string) => void;
+  // After how many ms with no answer the safety check goes out again (screenOnce); absent, it goes out once. Off unless
+  // SCREEN_HEDGE=on, until the evals can measure what it saves and costs.
+  hedgeAfter?: number;
 }
+
+// The safety check's second copy, with SCREEN_HEDGE=on: usually it answers in under a second (2026-12-20).
+export const SCREEN_HEDGE_AFTER = 2_000;
 
 // Null without a key (on the Mac, in tests): every friend then gets a hand-written nudge. The key goes to the SDK and
 // nowhere else. The SDK makes its own quick retries (2, within seconds) for an outage, overload or timeout (6b). The
@@ -37,9 +43,11 @@ export function anthropicFrom(
   const apiKey = env.ANTHROPIC_API_KEY;
   if (apiKey === undefined || apiKey === "") return null;
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000, fetch: spendCapFinal(fetch ?? globalThis.fetch) });
-  const ask: AskAnthropic = (request, within = 5 * 60_000) =>
-    client.messages.stream(request, { signal: AbortSignal.timeout(within) }).finalMessage();
-  return { ask, report };
+  const ask: AskAnthropic = (request, within = 5 * 60_000, cancel) => {
+    const signal = AbortSignal.any([AbortSignal.timeout(within), ...(cancel === undefined ? [] : [cancel])]);
+    return client.messages.stream(request, { signal }).finalMessage();
+  };
+  return { ask, report, ...(env.SCREEN_HEDGE === "on" ? { hedgeAfter: SCREEN_HEDGE_AFTER } : {}) };
 }
 
 // The SDK retries every 429, but Anthropic's spend caps (a 429 with one of these codes and no retry-after) keep
@@ -213,11 +221,11 @@ export interface Asked {
   message: Message | null;
   durationMs: number;
 }
-export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, within?: number): Promise<Asked> {
+export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, within?: number, cancel?: AbortSignal): Promise<Asked> {
   const sent = performance.now();
   const took = () => Math.round(performance.now() - sent);
   try {
-    const message = await ai.ask(request, within);
+    const message = await ai.ask(request, within, cancel);
     return { message, durationMs: took() };
   } catch (error) {
     if (!(error instanceof Anthropic.AnthropicError)) throw error;

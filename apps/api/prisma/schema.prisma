@@ -316,6 +316,9 @@ model AiCall {
   // Milliseconds from sending the request to having the whole answer (or giving up on a failed one), timed on the
   // server. Empty for a capped call, never sent, and for calls from before 2026-12-20.
   durationMs   Int?     @map("duration_ms")
+  // A safety check that went out twice (SCREEN_HEDGE=on): won on the copy whose answer was used, lost on the other;
+  // empty on every other call. A lost row is never a strike.
+  hedge        String?
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)

@@ -140,7 +140,7 @@ export class Account {
     const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
     const sent = await timedMessage(() => this.call("POST", "/v1/agent/messages", body), this.chatMs, 20_000);
     const strikes = await this.pool?.query(
-      "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and action_id = $2",
+      "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and hedge is distinct from 'lost' and action_id = $2",
       [this.id, body.actionId],
     );
     return { ...this.read(sent.status, sent.json, (strikes?.rowCount ?? 0) > 0), actionId: body.actionId };

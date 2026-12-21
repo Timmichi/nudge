@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { Ai } from "../../src/modules/ai/nudges.js";
+import { anthropicFrom, SCREEN_HEDGE_AFTER, type Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { tell, type TellAsk } from "../../src/modules/ai/tell.js";
 
@@ -573,6 +573,88 @@ describe("tell", () => {
     const ms = (purpose: string) => rows.rows.find((r) => r.purpose === purpose)?.ms ?? null;
     // A timer can fire a millisecond or two early, so a little under the 150 ms wait.
     expect([(ms("screen") ?? Infinity) < 100, (ms("tell") ?? 0) >= 145]).toEqual([true, true]);
+  });
+
+  // Spec 010, "The AI calls" (2026-12-20): the second copy is off unless SCREEN_HEDGE=on, then after 2 seconds. Break:
+  // it on by default, before the evals can measure it, or on with some other value.
+  it("sends the safety check's second copy only with SCREEN_HEDGE=on", () => {
+    const hedgeAfter = (env: Record<string, string>) => anthropicFrom({ ANTHROPIC_API_KEY: "test", ...env }, () => undefined)?.hedgeAfter;
+    expect([hedgeAfter({}), hedgeAfter({ SCREEN_HEDGE: "true" }), hedgeAfter({ SCREEN_HEDGE: "on" })]).toEqual([undefined, undefined, 2_000]);
+    expect(SCREEN_HEDGE_AFTER).toBe(2_000);
+  });
+
+  // Break: a second copy sent with the setting off.
+  it("sends a slow safety check once with the second copy off", async () => {
+    const user = await newUser();
+    let checks = 0;
+    const ai: Ai = {
+      ask: (request) => {
+        if (request.max_tokens !== SCREEN_MAX_TOKENS) return Promise.resolve(message({ line: "", answer: { kind: "off_topic" } }));
+        checks += 1;
+        return new Promise((resolve) => setTimeout(() => { resolve(message({ harmful: false, self_harm: false })); }, 100));
+      },
+      report: () => undefined,
+    };
+    await tell(ai, pool, user, ask("what's the capital of Peru?"), randomUUID(), NOW);
+    expect([checks, (await logged(user.id)).map((r) => r.purpose)]).toEqual([1, ["screen", "tell"]]);
+  });
+
+  // Spec 010, "The AI calls": with the second copy on, a safety check with no answer by then goes out again, the first
+  // answer is used, the other is cancelled, and both are logged. Break: no second copy, so the message waits out a
+  // stalled check; the slow copy left running; or only one row logged.
+  it("sends the safety check again when it hasn't answered in time, and logs both", async () => {
+    const user = await newUser();
+    let cancelled = 0;
+    let checks = 0;
+    const ai: Ai = {
+      ask: (request, _within, signal) => {
+        if (request.max_tokens !== SCREEN_MAX_TOKENS) return Promise.resolve(message({ line: "", answer: { kind: "off_topic" } }));
+        checks += 1;
+        if (checks > 1) return Promise.resolve(message({ harmful: false, self_harm: false }));
+        // The first check stalls until it's cancelled.
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => {
+            cancelled += 1;
+            reject(new Anthropic.APIUserAbortError());
+          });
+        });
+      },
+      report: () => undefined,
+      hedgeAfter: 50,
+    };
+    expect(await tell(ai, pool, user, ask("what's the capital of Peru?"), randomUUID(), NOW)).toEqual({ outcome: "off_topic" });
+    const rows = await pool.query<{ purpose: string; result: string; hedge: string | null }>(
+      "select purpose, result, hedge from ai_calls where user_id = $1 order by purpose, hedge desc",
+      [user.id],
+    );
+    expect([cancelled, rows.rows.map((r) => `${r.purpose} ${r.result} ${String(r.hedge)}`)]).toEqual([
+      1,
+      ["screen ok won", "screen failed lost", "tell off_topic null"],
+    ]);
+  });
+
+  // Decision 4: one harmful message is one strike, even when its check went out twice and both copies found it harmful.
+  // Break: the late copy's "blocked" row counted too, so two messages pause Nudge instead of three.
+  it("counts one strike for a harmful message whose check went out twice", async () => {
+    const user = await newUser();
+    const harmful = message({ harmful: true, self_harm: false });
+    let checks = 0;
+    const ai: Ai = {
+      ask: (request) => {
+        if (request.max_tokens !== SCREEN_MAX_TOKENS) return Promise.resolve(message({ line: "", answer: { kind: "off_topic" } }));
+        checks += 1;
+        // Each message's first copy answers just after the second, too late to be used.
+        if (checks % 2 === 0) return Promise.resolve(harmful);
+        return new Promise((resolve) => setTimeout(() => { resolve(harmful); }, 80));
+      },
+      report: () => undefined,
+      hedgeAfter: 50,
+    };
+    for (const text of ["something harmful", "something harmful again"]) {
+      expect(await tell(ai, pool, user, ask(text), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    }
+    const paused = await pool.query<{ until: Date | null }>("select agent_paused_until as until from users where id = $1", [user.id]);
+    expect(paused.rows[0]?.until).toBeNull();
   });
 
   // Spec, "Notes go in as data": a friend's notes go JSON-encoded in a labelled <saved_notes> block in the user turn,
