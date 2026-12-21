@@ -146,9 +146,10 @@ import Observation
             let newest = saving[id] == tap
             if newest { saving[id] = nil }
             switch result {
-            case .saved(let answer, let stars, let closed):
+            case .saved(let answer, let stars, let closed, let standing):
                 let before = given[id]
                 given[id] = answer
+                if let i = days.firstIndex(where: { $0.day == tap.row.day }) { days[i].standing = standing }
                 lastSaved = .now
                 NotificationCenter.default.post(name: Self.starsMoved, object: stars)
                 // A row this answer took away doesn't wait any more.

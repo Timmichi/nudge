@@ -50,7 +50,7 @@ import Testing
             await calls(ok).answer(tap)
                 == .saved(
                     CheckInGiven(answer: .no, then: .didItAnotherDay("2026-12-12"), stars: 40),
-                    stars: StarsNow(total: 125, week: 85), closed: []))
+                    stars: StarsNow(total: 125, week: 85), closed: [], standing: .showedUp))
         let body = try #require(ok.bodies.first.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) })
         let sent = try #require(body as? [String: Any])
         #expect(sent["after"] as? String == "another_day")
@@ -71,6 +71,8 @@ import Testing
                 """#)
         let days = await calls(ok).waiting()
         #expect(days?.first?.rows.map(\.given) == [CheckInGiven(answer: .yes, then: nil, stars: 80)])
+        // What the day comes to, for the sheet's header. Break: the server's standing dropped, so it reads open.
+        #expect(days?.first?.standing == .showedUp)
     }
 
     // Break: the friends left out of the call, so the server makes up every missed part again; or sent as [] on a
