@@ -70,9 +70,40 @@ import Testing
         #expect(cards(store).first?.card.notNow == true)
 
         await store.send("ok. what about a gift too?")
-        let nudgeTurn = try #require(try sentTurns(server, 1).last { $0["from"] == "nudge" })
-        #expect(nudgeTurn["text"]?.contains(#"promise: "Dinner to celebrate the new job""#) == true)
-        #expect(nudgeTurn["text"]?.hasSuffix(", not now") == true)
+        let told = try #require(try sentTurns(server, 1).last)
+        #expect(told["from"] == "you")
+        #expect(told["text"]?.hasPrefix(#"not now: promise: "Dinner to celebrate the new job""#) == true)
+    }
+
+    /// From /code-review: Not now still reaches Nudge after the card was changed in place ("make it Sunday"), and after
+    /// Nudge offers the same card again; and Undo still works after Not now. Break: the turned-down offer lost from the
+    /// turns, or Undo saying "That card changed again since" when nothing did.
+    @Test func notNowSurvivesChangesAndUndo() async throws {
+        let sunday = Self.dinner.replacingOccurrences(of: "2026-12-26", with: "2026-12-27")
+        let (store, server) = store([
+            Self.talk("Saturday works. Make it a promise for Sat?", offer: Self.dinner),
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here's the plan for Sun.","answer":{"kind":"cards","cards":[\#(sunday)]}}"#
+            ),
+            Self.talk("Fair enough. Want to look at gifts?", offer: sunday),
+            Self.talk("A sketchbook, since you wrote she draws on weekends."),
+        ])
+        await store.send("oh yes. maybe saturday?")
+        await store.send("make it Sunday")
+        let offered = try #require(cards(store).first)
+        store.leaveOffer(offered.id)
+        await store.send("hmm, not sure about dinner")
+        #expect(cards(store).first?.card.notNow == true)
+        await store.send("ok. what about a gift too?")
+        let told = try sentTurns(server, 3).filter { $0["text"]?.contains("not now") == true }
+        #expect(told.count == 1)
+        #expect(told.first?["text"]?.contains("on 2026-12-27") == true)
+
+        let change = try #require(store.items.first { if case .you(_, _, _?) = $0.body { true } else { false } })
+        store.undo(change.id)
+        #expect(cards(store).first?.card.day == "2026-12-26")
+        #expect(cards(store).first?.card.notNow == true)
     }
 
     /// Fixed words, talk first: "I can only talk about your friends and plans." Break: the old line that lists jobs.

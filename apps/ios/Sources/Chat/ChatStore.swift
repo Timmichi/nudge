@@ -127,12 +127,15 @@ import Observation
     // MARK: Sending
 
     /// The open chat as the next message sends it back: only what Nudge answered, and its answers. A message Nudge
-    /// refused (can't help, off topic, crisis) never goes back.
+    /// refused (can't help, off topic, crisis) never goes back. An offer you turned down goes back as you saying "not
+    /// now" to it, read from the card as it is now, so Nudge doesn't offer it again (talk first).
     var turns: [ChatCalls.Turn] {
         items.compactMap { item in
             switch item.body {
             case .you(let text, true, _): .init(from: .you, text: text)
             case .nudge(_, _, let turn?), .ideas(_, _, _, let turn): .init(from: .nudge, text: turn)
+            case .card(let card, nil) where card.notNow == true:
+                .init(from: .you, text: "not now: " + ChatWords.turn(card, name: name))
             default: nil
             }
         }
@@ -430,22 +433,14 @@ import Observation
 
     // MARK: Saving a card
 
-    /// Not now on an offered card (talk first): it stays, as "Not saved" with Promise it as a link, and the turn its
-    /// line went back in says "not now", so Nudge doesn't offer it again in this chat.
+    /// Not now on an offered card (talk first): it stays, as "Not saved" with Promise it as a link, and goes back to
+    /// Nudge as turned down (`turns`). Waits while a part of a card is open, as the save does.
     func leaveOffer(_ id: UUID) {
-        guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body
+        guard edit == nil, let index = items.firstIndex(where: { $0.id == id }),
+            case .card(var card, nil) = items[index].body
         else { return }
-        var left = card
-        left.notNow = true
-        items[index].body = .card(left, saved: nil)
-        let was = ChatWords.turn(card, name: name)
-        if let line = items[..<index].lastIndex(where: {
-            if case .nudge(_, _, let turn?) = $0.body { turn.contains(was) } else { false }
-        }), case .nudge(let words, let fromAI, let turn?) = items[line].body {
-            items[line].body = .nudge(
-                line: words, fromAI: fromAI,
-                turn: turn.replacingOccurrences(of: was, with: ChatWords.turn(left, name: name)))
-        }
+        card.notNow = true
+        items[index].body = .card(card, saved: nil)
         keep()
     }
 
@@ -586,10 +581,15 @@ import Observation
             case .card(let now, nil) = items[card].body
         else { return }
         // A later message, or a change by hand, changed it again: undoing this one would drop that change unseen.
-        guard now == change.after else {
+        // Not now isn't a change to the card's parts: Undo looks past it, and keeps it (from /code-review).
+        var asLeft = now
+        asLeft.notNow = change.after.notNow
+        guard asLeft == change.after else {
             return say(change.byHand == true ? ChatWords.changedByHand : ChatWords.changedSince)
         }
-        items[card].body = .card(change.before, saved: nil)
+        var back = change.before
+        back.notNow = now.notNow
+        items[card].body = .card(back, saved: nil)
         items[card].actionId = change.beforeActionId
         // Which answer filled it in is no longer known: its save logs nothing.
         items[card].proposed = nil
