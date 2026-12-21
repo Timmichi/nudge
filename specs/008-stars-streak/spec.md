@@ -220,8 +220,10 @@ What answering the last row and going back to Today shows. No new notifications,
   2026-12-20). A missed day shows the pip a broken promise took ("Priya ▼ 2 of 5"). No pip chip on a day no pip moved. The chips fade after 4 seconds. Reduce Motion: the same
   end state, with no motion.
 - **Full screen** only when the flame changes colour (7, 30, 100, 365 days), as main spec F7 now says.
-- The words for the moment and its chips come from the day's settling, read on Today; the API for it comes with its own
-  stack, for Tim to OK.
+- The words for the moment and its chips come from the day's settling, read on Today (`GET /today`'s `finished`, below;
+  Tim OK'd 2026-12-20). It plays once, on one phone: the app marks it shown. Back after several days away, there is
+  one moment, for the newest day settled, with the streak's change and each friend's pips summed over all of them (Tim,
+  2026-12-20, "go with A"): a friend up one day and down another shows the net, and none when it comes to nothing.
 - **Drawn** (`nudge-v1-final.pen`, "Group · Up Next"): row "Row · finishing the check-in": `Sheet/check-in · cleared`,
   `UpNext/check-in cleared · sheet gone`, `· flame`, `· chip drops in`, `· still`, `· Reduce Motion`, `· pip down`,
   `· pips up and down`; row "Row · finishing the check-in · missed day and milestone": `Sheet/check-in · all
@@ -240,6 +242,8 @@ What answering the last row and going back to Today shows. No new notifications,
 | `POST /bubbles/:id/new-day` (F4's) | optional `friendIds` | makes up only those friends' parts; 400 `not_missed` when one isn't missed (or is made up already). Left out, every part as before. The check-in's Pick a new day sends, per promise, the friends who picked the same day: Priya on Monday and Noah on Tuesday make two promises, and Noah left on Skip makes none (OK'd 2026-12-16). |
 | `GET /stars` | new | this week against 800 and the values, for the stars sheet: `{ total, week, weekLimit, values: { text, call, … }, yourself }` |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone: `{ days, best, daysShowedUp, nextMilestone, month: [{ day, result, leftOpen: [{ title, how: unanswered \| broken }] }] }`; a quiet day has its own row, and so has today once it counts (`showed_up`, provisional like `days`, so the flames match the numbers; Tim, 2026-12-16); a day with none isn't settled (today before it counts, one still waiting, or before you joined) |
+| `GET /today`, finishing the check-in (OK'd 2026-12-20) | adds `finished`: the check-in days settled since the app last showed the moment | `finished: { day, cleared, streak: { from, to }, pips: [{ friendId, from, to }] } \| null`: `day` the newest of them; `cleared` whether it was (showed up or quiet); `streak` before and after them; `pips` each friend whose pips changed on those days, net, up first, none when net zero. Days settled before this shipped count as shown (migration `0022`, `check_in_days.finish_seen_at`) |
+| `POST /check-in/finished/seen` | new | `{ day }`: the app has shown the moment for `day`; it and every earlier day's are shown, so a late call never hides a newer one. 204 |
 | `POST /streak/seen` | new | `{ days, lostOn }`: the app has shown this number, and the lost sheet for the loss on `lostOn` if any (ends `wentUp`; clears `streak_lost` only when its day matches) |
 
 Every new route has the two-account test (B never sees or answers A's check-in).

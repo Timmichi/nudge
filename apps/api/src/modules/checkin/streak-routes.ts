@@ -34,6 +34,7 @@ const StreakSheet = z.object({
     }),
   ),
 });
+const FinishedSeen = z.object({ day: Day });
 const Seen = z.object({
   days: z.int().min(0),
   // The day of the loss whose sheet the app showed, if it showed one.
@@ -82,6 +83,27 @@ export function streakRoutes(checkIns: CheckInStore, users: UserStore, clock: ()
         const now = clock();
         const month = request.query.month ?? todayFor(account, now).date.slice(0, 7);
         return checkIns.streak(account, now, month);
+      },
+    );
+
+    routes.post(
+      "/v1/check-in/finished/seen",
+      {
+        schema: {
+          operationId: "checkInFinishedSeen",
+          summary: "The app has shown the finishing moment for day",
+          description:
+            "Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.",
+          security: [{ bearerAuth: [] }],
+          body: FinishedSeen,
+          response: { 204: z.null(), 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        await checkIns.finishedSeen(account, request.body.day, clock());
+        return reply.code(204).send(null);
       },
     );
 

@@ -5565,6 +5565,97 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle`.
                         internal var toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload?
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished`.
+                        internal struct finishedPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/cleared`.
+                            internal var cleared: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/streak`.
+                            internal struct streakPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/streak/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/streak/to`.
+                                internal var to: Swift.Int
+                                /// Creates a new `streakPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/streak`.
+                            internal var streak: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload.streakPayload
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/pipsPayload`.
+                            internal struct pipsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/pipsPayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/pipsPayload/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/pipsPayload/to`.
+                                internal var to: Swift.Int
+                                /// Creates a new `pipsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - from:
+                                ///   - to:
+                                internal init(
+                                    friendId: Swift.String,
+                                    from: Swift.Int,
+                                    to: Swift.Int
+                                ) {
+                                    self.friendId = friendId
+                                    self.from = from
+                                    self.to = to
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case from
+                                    case to
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/pips`.
+                            internal typealias pipsPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload.pipsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished/pips`.
+                            internal var pips: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload.pipsPayload
+                            /// Creates a new `finishedPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - day:
+                            ///   - cleared:
+                            ///   - streak:
+                            ///   - pips:
+                            internal init(
+                                day: Swift.String,
+                                cleared: Swift.Bool,
+                                streak: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload.streakPayload,
+                                pips: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload.pipsPayload
+                            ) {
+                                self.day = day
+                                self.cleared = cleared
+                                self.streak = streak
+                                self.pips = pips
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case day
+                                case cleared
+                                case streak
+                                case pips
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/finished`.
+                        internal var finished: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload?
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/reminders`.
                         internal var reminders: [Components.Schemas.TrayReminder]?
                         /// Creates a new `jsonPayload`.
@@ -5576,6 +5667,7 @@ internal enum Operations {
                         ///   - streak:
                         ///   - stars:
                         ///   - toSettle:
+                        ///   - finished:
                         ///   - reminders:
                         internal init(
                             hasFriends: Swift.Bool,
@@ -5584,6 +5676,7 @@ internal enum Operations {
                             streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload? = nil,
                             stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload? = nil,
                             toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload? = nil,
+                            finished: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload? = nil,
                             reminders: [Components.Schemas.TrayReminder]? = nil
                         ) {
                             self.hasFriends = hasFriends
@@ -5592,6 +5685,7 @@ internal enum Operations {
                             self.streak = streak
                             self.stars = stars
                             self.toSettle = toSettle
+                            self.finished = finished
                             self.reminders = reminders
                         }
                         internal enum CodingKeys: String, CodingKey {
@@ -5601,6 +5695,7 @@ internal enum Operations {
                             case streak
                             case stars
                             case toSettle
+                            case finished
                             case reminders
                         }
                     }
@@ -24244,6 +24339,338 @@ internal enum Operations {
             /// - Throws: An error if `self` is not `.notFound`.
             /// - SeeAlso: `.notFound`.
             internal var notFound: Operations.getStreak.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// The app has shown the finishing moment for day
+    ///
+    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    ///
+    /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
+    /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.
+    internal enum checkInFinishedSeen {
+        internal static let id: Swift.String = "checkInFinishedSeen"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.checkInFinishedSeen.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.checkInFinishedSeen.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.checkInFinishedSeen.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/requestBody/json/day`.
+                    internal var day: Swift.String
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - day:
+                    internal init(day: Swift.String) {
+                        self.day = day
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case day
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/requestBody/content/application\/json`.
+                case json(Operations.checkInFinishedSeen.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.checkInFinishedSeen.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                headers: Operations.checkInFinishedSeen.Input.Headers = .init(),
+                body: Operations.checkInFinishedSeen.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.checkInFinishedSeen.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.checkInFinishedSeen.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/400/content/json/error`.
+                        internal var error: Operations.checkInFinishedSeen.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.checkInFinishedSeen.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/400/content/application\/json`.
+                    case json(Operations.checkInFinishedSeen.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.checkInFinishedSeen.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.checkInFinishedSeen.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.checkInFinishedSeen.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.checkInFinishedSeen.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.checkInFinishedSeen.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/401/content/json/error`.
+                        internal var error: Operations.checkInFinishedSeen.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.checkInFinishedSeen.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/401/content/application\/json`.
+                    case json(Operations.checkInFinishedSeen.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.checkInFinishedSeen.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.checkInFinishedSeen.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.checkInFinishedSeen.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.checkInFinishedSeen.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.checkInFinishedSeen.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/404/content/json/error`.
+                        internal var error: Operations.checkInFinishedSeen.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.checkInFinishedSeen.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/finished/seen/POST/responses/404/content/application\/json`.
+                    case json(Operations.checkInFinishedSeen.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.checkInFinishedSeen.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.checkInFinishedSeen.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.checkInFinishedSeen.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.checkInFinishedSeen.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.checkInFinishedSeen.Output.NotFound {
                 get throws {
                     switch self {
                     case let .notFound(response):
