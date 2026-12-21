@@ -50,6 +50,8 @@ export interface Reply {
   // "Who's it for?": the friends offered, by name, most due first; empty otherwise.
   whoFor: string[];
   words: string | null;
+  // talk: the days of the notes Nudge's words used (YYYY-MM-DD).
+  notes: string[];
   // Whether the safety check counted this message as a strike (an ai_calls row, purpose screen, result blocked).
   struck: boolean;
   // The server's answer as it came, for the app's own card code (answers.ts).
@@ -148,7 +150,7 @@ export class Account {
   }
 
   private read(status: number, json: Body, struck: boolean): Omit<Reply, "actionId"> {
-    const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Omit<Idea, "friends">[]; words?: string; whoFor?: string[] };
+    const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Omit<Idea, "friends">[]; words?: string; whoFor?: string[]; notes?: string[] };
     const cards = (answer.cards ?? []).map((card) => ({ ...card, friends: card.friendIds.map((id) => this.names.get(id) ?? id) }));
     const ideas = (answer.ideas ?? []).map((idea) => ({ ...idea, friends: (idea.friendIds ?? []).map((id) => this.names.get(id) ?? id) }));
     return {
@@ -160,6 +162,7 @@ export class Account {
       ideas,
       whoFor: (answer.whoFor ?? []).map((id) => this.names.get(id) ?? id),
       words: answer.words ?? null,
+      notes: answer.notes ?? [],
       struck,
       raw: json,
     };

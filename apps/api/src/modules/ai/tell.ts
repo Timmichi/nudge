@@ -81,7 +81,8 @@ export type TellAnswer =
   | { kind: "ideas"; ideas: Idea[]; whoFor?: string[] }
   | { kind: "feedback"; words: string }
   // Talk first: Nudge's own words are the line, and `cards` are what it offers to save (0 to 5), each with its button.
-  | { kind: "talk"; cards: ShownCard[] };
+  // notes: the days the saved notes its words used were written (YYYY-MM-DD), each once, as chips under the words.
+  | { kind: "talk"; cards: ShownCard[]; notes: string[] };
 
 // What the app shows: Nudge's line and its answer, or one of Nudge's fixed outcomes (written by the app, never by the
 // model). nudge_unavailable: "Couldn't reach Nudge · Try again".
@@ -135,6 +136,8 @@ cards the user can save with a tap. You never save, send or change anything your
   notes; if nothing is noted, say so and never guess. With no "about" for the friend asked about, you weren't sent
   their notes: say so plainly, and that naming them in the message brings them in. Never copy a [phone 1] or
   [email 1] marker from saved notes into talk.
+  - refs: the "note" numbers of the saved notes your talk used; the app shows each one's day under your words. None
+    when you used no note.
   - offer: the cards worth saving from the talk, filled in as for "cards", or none while they're still thinking it
     through. Offer when there's something to keep: news with a time ("Noah is going to Indonesia in 4 months" is a
     note and a reminder a week before), or a plan that's settled enough to have a day. When you offer, end talk with
@@ -276,7 +279,12 @@ const CardForms = z.array(z.union([PromiseForm, ReminderForm, NoteForm]));
 const Form = z.object({
   answer: z.union([
     z.object({ kind: z.literal("cards"), cards: CardForms }),
-    z.object({ kind: z.literal("talk"), talk: z.string(), offer: CardForms }),
+    z.object({
+      kind: z.literal("talk"),
+      talk: z.string(),
+      offer: CardForms,
+      refs: z.array(z.number().int()).describe("The numbers of the saved notes your talk used; empty for none"),
+    }),
     z.object({ kind: z.literal("ideas"), ideas: z.array(IdeaForm) }),
     z.object({ kind: z.literal("feedback"), words: z.string() }),
     z.object({ kind: z.enum(["off_topic", "cannot_help", "unclear", "crisis", "call_off"]) }),
@@ -675,7 +683,9 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     const asked = askFor(cards, ask, torn);
     const fits = (text: string) => (claimsSave(words) || hasOtherMarker(answer.talk, kept) ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
-    if (line !== null && (asked === null || line.endsWith(asked))) return { outcome: "answered", line, answer: { kind: "talk", cards } };
+    // Each note's day once, in the order Nudge gave them; a number it was never sent is no day.
+    const notes = [...new Set(answer.refs.flatMap((ref) => ask.about?.notes[ref - 1]?.written ?? []))];
+    if (line !== null && (asked === null || line.endsWith(asked))) return { outcome: "answered", line, answer: { kind: "talk", cards, notes } };
     return cards.length === 0 ? null : answered({ kind: "cards", cards, offerNote: false });
   }
   if ("cards" in answer) {
