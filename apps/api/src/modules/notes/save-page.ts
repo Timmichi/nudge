@@ -1,0 +1,116 @@
+// Saving a day's page as typed (specs/015-notes, plan.md "Saving and tagging"): keeps line ids, gives new lines today as
+// their written day, splits pasted text into lines (linePieces), and tags names code knows (codeTags). Never logs the
+// words.
+import { randomUUID } from "node:crypto";
+import type pg from "pg";
+import { inTransaction } from "../../db.js";
+import { soundsLikeCrisis } from "../../rules/crisis.js";
+import { linePieces } from "../../rules/note-lines.js";
+import { codeTags, type TaggableFriend } from "../../rules/note-tags.js";
+import { firstNameShared, shortNameOf } from "../friends/friends.js";
+import { NOTE_MAX } from "./lines.js";
+import { type Db, type Page, readPage, titleFor } from "./pages.js";
+
+export type Saved = { status: "saved"; page: Page; crisis: boolean } | { status: "changed" } | { status: "note_full" } | { status: "bad_request" };
+
+export interface PageSaver {
+  // Saves the page as typed, written `today`, if `version` is still the page's.
+  savePage(
+    userId: string,
+    day: string,
+    today: string,
+    sent: { title: string | null; version: string | null; lines: { id: string; text: string }[] },
+  ): Promise<Saved>;
+}
+
+// Your friends as code tags by them: the short name the app shows ("Sam K."), the first name and other names.
+async function yourFriends(db: Db, userId: string): Promise<TaggableFriend[]> {
+  const found = await db.query<{ id: string; first_name: string; last_name: string | null; other_names: string[]; shared: boolean }>(
+    `select f.id::text, coalesce(f.first_name, f.name) as first_name, f.last_name, f.other_names, ${firstNameShared("f")} as shared
+     from friends f where f.user_id = $1 and f.deleted_at is null order by f.created_at, f.id`,
+    [userId],
+  );
+  return found.rows.map((f) => ({
+    id: f.id,
+    shortName: shortNameOf({ firstName: f.first_name, lastName: f.last_name }, f.shared),
+    firstName: f.first_name,
+    otherNames: f.other_names,
+  }));
+}
+
+// Tags a line by code: new auto tags for names it says, and "Sam?" for a first name two friends share. A tag already
+// on the line in any state (removed included) is left as it is.
+async function tagByCode(db: Db, userId: string, noteId: string, lineId: string, text: string, friends: TaggableFriend[]): Promise<void> {
+  const found = codeTags(text, friends);
+  const rows = [
+    ...found.friendIds.map((friendId) => ({ friendId, state: "auto", said: null as string | null })),
+    ...found.unsure.flatMap((u) => u.friendIds.map((friendId): { friendId: string; state: string; said: string | null } => ({ friendId, state: "unsure", said: u.said }))),
+  ];
+  for (const [i, row] of rows.entries()) {
+    await db.query(
+      `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
+       values ($1, $2, $3, $4, $5, $6, $6, now() + $7 * interval '1 millisecond')
+       on conflict (line_id, friend_id) do nothing`,
+      [noteId, userId, lineId, row.friendId, row.state, row.said, i],
+    );
+  }
+}
+
+export function createPageSaver(pool: pg.Pool): PageSaver {
+  return {
+    savePage(userId, day, today, sent) {
+      // Pasted text split into lines; the first piece keeps the line's id, the rest get new ones.
+      const lines = sent.lines.flatMap((line) => linePieces(line.text).map((text, i) => ({ id: i === 0 ? line.id.toLowerCase() : randomUUID(), text })));
+      if (lines.reduce((sum, l) => sum + Array.from(l.text).length, 0) > NOTE_MAX) return Promise.resolve({ status: "note_full" });
+      return inTransaction(pool, async (db): Promise<Saved> => {
+        await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
+        const note = await db.query<{ id: string; version: string }>(
+          `select id, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as version
+           from notes where user_id = $1 and day = $2 and deleted_at is null`,
+          [userId, day],
+        );
+        if ((note.rows[0]?.version ?? null) !== sent.version) return { status: "changed" };
+        // A line of yours on another page can't move here.
+        const elsewhere = await db.query(
+          "select 1 from note_lines l join notes n on n.id = l.note_id where l.user_id = $1 and l.id = any($2::uuid[]) and n.day <> $3",
+          [userId, lines.map((l) => l.id), day],
+        );
+        if (elsewhere.rowCount !== 0) return { status: "bad_request" };
+        const saved = await db.query<{ id: string }>(
+          `insert into notes (user_id, day, title) values ($1, $2, $3)
+           on conflict (user_id, day) do update set title = excluded.title, updated_at = now()
+           returning id`,
+          [userId, day, sent.title ?? titleFor(day)],
+        );
+        const noteId = saved.rows[0]?.id;
+        if (noteId === undefined) throw new Error("saving a page returned no note");
+        const before = new Map(
+          (await db.query<{ id: string; text: string }>("select id::text, text from note_lines where note_id = $1", [noteId])).rows.map((l) => [l.id, l.text]),
+        );
+        await db.query("delete from note_lines where note_id = $1 and not (id = any($2::uuid[]))", [noteId, lines.map((l) => l.id)]);
+        const friends = await yourFriends(db, userId);
+        let crisis = false;
+        for (const [position, line] of lines.entries()) {
+          const was = before.get(line.id);
+          if (was === line.text) {
+            await db.query("update note_lines set position = $2 where id = $1 and user_id = $3", [line.id, position, userId]);
+            continue;
+          }
+          if (was === undefined) {
+            await db.query(
+              "insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, $6)",
+              [line.id, noteId, userId, position, line.text, today],
+            );
+          } else {
+            // New words are read again; a date whose words are gone goes with them.
+            await db.query("update note_lines set position = $2, text = $3, read_at = null where id = $1 and user_id = $4", [line.id, position, line.text, userId]);
+            await db.query("delete from note_line_dates where line_id = $1 and user_id = $2 and strpos(lower($3), lower(words)) = 0", [line.id, userId, line.text]);
+          }
+          crisis ||= soundsLikeCrisis(line.text);
+          await tagByCode(db, userId, noteId, line.id, line.text, friends);
+        }
+        return { status: "saved", page: await readPage(db, userId, day), crisis };
+      });
+    },
+  };
+}
