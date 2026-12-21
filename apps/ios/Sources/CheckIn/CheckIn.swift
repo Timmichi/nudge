@@ -96,20 +96,20 @@ enum CheckInAnswer: String, Sendable, CaseIterable {
     }
 }
 
-/// After a No on a promise, "Still want to call Priya?" (main spec F4, "What happens to the promised thing"). Skip
-/// unless changed, so Submit stays on and nothing comes back later by surprise.
+/// After a No on a promise, "Still want to call Priya?" (main spec F4, "What happens to the promised thing"). Skip is
+/// the plain No. Each pick saves on its own tap; a pick that needs a day saves once the day is tapped.
 enum StillWant: Equatable, Sendable {
     /// A new promise on one of the next 7 days; nil until a day is picked.
     case pickNewDay(String?)
     /// It happened on another of the last 7 days after all; nil until a day is picked.
     case didItAnotherDay(String?)
-    /// Reminders come with F11: it says so ("Soon") and saves nothing.
+    /// A reminder for today at the default time.
     case remindMe
     case skip
     /// "Priya cancelled": takes the No back as not counting.
     case friendCancelled
 
-    /// Waits for a day before Submit can go.
+    /// Waits for a day before it can be saved.
     var needsDay: Bool {
         switch self {
         case .pickNewDay(nil), .didItAnotherDay(nil): true
@@ -118,21 +118,10 @@ enum StillWant: Equatable, Sendable {
     }
 }
 
-/// What Submit came to.
-enum CheckInSubmitted: Equatable, Sendable {
-    case settled
-    /// None of the answers still waited (a resend, or the check-in closed by itself): read it again, nothing failed.
-    case reload
-    /// It didn't go through: the sheet says so and keeps your answers.
-    case failed
-}
-
 /// Where the check-in comes from: the server (`CheckInCalls`), or a stand-in in the tests.
 @MainActor protocol CheckInSource {
     /// The waiting days, oldest first, with the rows already answered; nil when the read failed.
     func waiting() async -> [CheckInDay]?
     /// Saves one tap.
     func answer(_ tap: CheckInTap) async -> CheckInTapped
-    /// Settles the answered days (until the sheet answers each tap).
-    func submit(actionId: String, answers: [CheckInStore.Sent]) async -> CheckInSubmitted
 }

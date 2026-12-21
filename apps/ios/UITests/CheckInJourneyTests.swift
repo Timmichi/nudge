@@ -3,9 +3,10 @@ import XCTest
 /// The check-in through the real app and server (F7 task 8), run by hand with the "Nudge Journeys" scheme against
 /// `pnpm dev`, like the other journeys. Settings' staging rows make the days: samples on Today, then Next day.
 final class CheckInJourneyTests: XCTestCase {
-    // Break: the sheet not opening by itself once a day waits, Submit going before every row has an answer, a No on a
-    // promise not asking "Still want to…?", Later leaving no way back (the pill under the strip), Submit not settling,
-    // or days away shown as if it were only yesterday.
+    // Break: the sheet not opening by itself once a day waits, a tap not saving at once (the row's line and the
+    // footer saying so), a No on a promise not asking "Still want to…?", Finish later leaving no way back (the pill
+    // under the strip), the reopened sheet losing the answers given, Back to Today missing once every row has an
+    // answer, or days away shown as if it were only yesterday (specs/008-stars-streak, "Each tap counts").
     @MainActor
     func testTheCheckInAsksAboutYesterday() throws {
         let app = XCUIApplication()
@@ -20,35 +21,41 @@ final class CheckInJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Did these happen yesterday?"].waitForExistence(timeout: 20),
             "The check-in should open by itself once yesterday waits")
-        let submit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Submit · '")).firstMatch
-        XCTAssertTrue(submit.exists, "Submit should say how many are left")
-        XCTAssertFalse(submit.isEnabled, "Submit should stay faded until every row has an answer")
-        attachScreenshot(named: "1-yesterday")
+        XCTAssertTrue(app.buttons["Finish later"].exists, "Nothing answered yet: the footer is Finish later")
+        attachScreenshot(named: "1-open")
 
         app.buttons["No"].firstMatch.tap()
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Still want to'")).firstMatch
                 .waitForExistence(timeout: 5),
             "A No on a promise should ask what happens to it")
+        XCTAssertTrue(app.staticTexts["Broken"].waitForExistence(timeout: 10), "The No should save at once")
         let skips = app.buttons.matching(NSPredicate(format: "label == 'Skip'")).allElementsBoundByIndex
-        XCTAssertTrue(skips.contains { $0.isSelected }, "Skip should be picked unless changed")
+        XCTAssertTrue(skips.contains { $0.isSelected }, "Skip should be lit: the plain No")
+        XCTAssertTrue(app.buttons["Saved · Finish later"].exists, "Something saved: the footer says so")
         attachScreenshot(named: "2-after-a-no")
 
-        app.buttons["Later"].tap()
+        app.buttons["Saved · Finish later"].tap()
         let pill = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'settle'")).firstMatch
-        XCTAssertTrue(pill.waitForExistence(timeout: 10), "Later should leave the pill under the strip")
-        attachScreenshot(named: "3-later")
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "Finish later should leave the pill under the strip")
+        attachScreenshot(named: "3-after-closing")
         pill.tap()
         XCTAssertTrue(
             app.staticTexts["Did these happen yesterday?"].waitForExistence(timeout: 5), "The pill should open it again"
         )
+        XCTAssertTrue(app.staticTexts["Broken"].exists, "Opened again, it should show the answer given")
+        attachScreenshot(named: "4-reopened")
 
         answerEveryRowYes(app)
-        XCTAssertTrue(app.buttons["Submit"].isEnabled, "Every row answered should turn Submit on")
-        app.buttons["Submit"].tap()
+        XCTAssertTrue(app.buttons["Back to Today"].waitForExistence(timeout: 10), "Every row answered: Back to Today")
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Kept'")).firstMatch.exists,
+            "A Yes should say what happened in its row")
+        attachScreenshot(named: "5-ready")
+        app.buttons["Back to Today"].tap()
         XCTAssertTrue(
             app.staticTexts["Did these happen yesterday?"].waitForNonExistence(timeout: 10),
-            "Submit should settle the day and close the check-in")
+            "Back to Today should close the check-in")
         XCTAssertFalse(pill.exists, "Nothing left to settle, so no pill")
 
         // Two days away: the check-in asks about both.
@@ -84,14 +91,14 @@ final class CheckInJourneyTests: XCTestCase {
         XCTAssertTrue(button.waitForNonExistence(timeout: 5), "Back should leave Settings")
     }
 
-    /// Taps Yes on every row, scrolling the sheet, until Submit has nothing left. Only Yes buttons above the footer,
-    /// so a tap never lands on Submit.
+    /// Taps Yes on every row, scrolling the sheet, until the footer is Back to Today. Only Yes buttons above the
+    /// footer, so a tap never lands on it.
     @MainActor
     private func answerEveryRowYes(_ app: XCUIApplication) {
-        let footer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Submit'")).firstMatch
+        let footer = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Finish later'")).firstMatch
         // The sheet's own scroll view: its title scrolls away, so swipe on what holds it.
         let sheet = app.scrollViews.containing(NSPredicate(format: "label == 'Did these happen yesterday?'")).firstMatch
-        for _ in 0..<6 where !app.buttons["Submit"].exists {
+        for _ in 0..<6 where !app.buttons["Back to Today"].exists {
             for yes in app.buttons.matching(NSPredicate(format: "label == 'Yes'")).allElementsBoundByIndex
             where yes.isHittable && !yes.isSelected && yes.frame.maxY < footer.frame.minY {
                 yes.tap()
