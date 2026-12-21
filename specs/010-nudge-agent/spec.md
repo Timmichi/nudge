@@ -43,10 +43,12 @@ tap. Nothing is saved, sent or changed until you tap.
    - Asking with no friend named ("What can I do?", "Give me some ideas") gets one question first, "Who's it for?",
      with your friends' chips, the one most due first, then **Just me**. A chip answers as if you'd typed it, and
      typing a name works too.
-   - Tapping an idea (or saying "let's do the tacos") makes that one card: it ticks the line, says "Here's a plan.
-     Which day works?" ("Here's a plan for you. Which day works?" for Just me), and "Which day works?" opens the day
-     tray. The card has the idea's friend and its kind as Counts as, and the AI tag, as every card from Nudge. A Just
-     me idea is a promise to yourself: the app shows no Counts as (the kind stays, as on any promise just for you).
+   - Tapping an idea makes that one card: it ticks the line, says "Here's a plan. Which day works?" ("Here's a plan
+     for you. Which day works?" for Just me), and "Which day works?" opens the day tray. Saying which one ("let's do
+     the tacos") makes the same card, and Nudge asks for its day as for any card with none ("Which day do you want to
+     get tacos with Noah?", item 6). The card has the idea's friend and its kind as Counts as, and the AI tag, as every
+     card from Nudge. A Just me idea is a promise to yourself: the app shows no Counts as (the kind stays, as on any
+     promise just for you).
 8. **Ask Nudge on any card.** Every promise, reminder and note card has the Ask Nudge pill: tap it and the chat
    opens with the card pinned; Nudge shows the change on the card, and nothing changes until you save.
 9. **Draft a text.** On a Text bubble's Show up now sheet (F6), Change it: Warmer, Shorter, More casual, or your
