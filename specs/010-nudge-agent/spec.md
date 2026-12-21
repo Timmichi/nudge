@@ -303,12 +303,15 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   stays on the card for a friend added later). A name two friends share puts neither on it; a name inside a longer
   one is the longer one's ("Sam K." isn't Sam).
 - "Who's it for?", in code: an ideas answer for no friend (none named in the message, and none from the ideas just
-  before it: "Only texts" after "3 ideas for Noah" is still for Noah, also after one of them was tapped) is asked about
-  instead, unless the message says it's for you ("just me", "for myself"), answers the question already asked, or asks
-  for words to send ("my friend's dad died, help me text her": those come straight away, headed "3 texts", with no
-  "for you"). The answer then has no ideas, and `whoFor`: up to 5 friends, the one whose rhythm is due soonest first,
+  before it: "Only texts" after "3 ideas for Noah" is still for Noah, also after one of them was tapped, but "ideas for
+  myself" or "Priya and Sam" isn't) is asked about instead, unless the message says it's for you ("just me", "for
+  myself"), comes from a pinned bubble (it says who), answers the question already asked, or asks for words to send
+  ("my friend's dad died, help me text her": those come straight away, headed "3 texts" or "3 ideas", with no "for
+  you"). The answer then has no ideas, and `whoFor`: up to 5 friends, the one whose rhythm is due soonest first,
   friends with no rhythm or on a break last. The reply to the question is taken as said: a friend's name gives ideas
-  for them, anything else ideas for you ("3 ideas for you": they have no Counts as, so never "3 texts for you").
+  for them, a first name two friends share asks again with just them, anything else ideas for you ("3 ideas for you":
+  they have no Counts as, so never "3 texts for you"). A tapped idea goes back as 'picked: "Get tacos"', which no line
+  of Nudge's starts with, so the server tells it from its own "Here's a plan.".
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future). A
   ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
   reminder?", so one past ping never costs the whole answer.
