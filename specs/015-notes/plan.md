@@ -40,7 +40,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   words. 409 `note_full` (over 20,000), 409 `changed` (another phone saved since `version`, which is the note's
   `updated_at`), 400 for an id on another page.
 - `PATCH /notes/lines/:id` with any of `{ tags: { add, remove }, who: { said, answer: friendId | "not_a_friend" },
-  me: "you" | "removed", date: { place, to: "confirm" | { on } | null }, known }` → the page as `GET` answers it; the
+  me: "you" | "removed", date: { place, to: "confirm" | { on } | null }, known, replaced: false }` (`replaced:
+  false` is Not replaced) → the page as `GET` answers it; the
   page's `version` doesn't change. `who` names the "Who?" by its `said`, as the page sends it; a line has at most one
   "Who?" per word. Answering it answers every `unsure` row on the page with the same `person`: the friend picked
   becomes `you` (except on a line where you removed them by hand), the other choices are dropped, so a later edit
@@ -52,7 +53,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   /recently-deleted` gains `notes: [{ day, title, firstWords, deletedAt, wipedOn }]`, with `DELETE
   /recently-deleted/notes/:day` (Delete now); the hourly wipe deletes a page 30 days on, as for promises.
 - `GET /notes/search?q=&friendId=&before=` and `GET /friends/:id/notes?before=` → `{ lines: [line + day], more }`:
-  newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` joins the
+  newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` (`{ facts, patterns, replaced: [{ lineId, text, until,
+  byLineId }] }`, the 5 newest replaced facts, struck through) joins the
   friend's route in S6. `DELETE /friends/:id/patterns/:key` (S6).
 - `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Into a page in Recently deleted they
   answer 409 `in_recently_deleted`, as `PUT` does, and the app says "Today's note is in Recently deleted. Restore it
@@ -90,9 +92,17 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   `dateWords` into dates with `lineDate` (only words the line says), and stores "Who?" as `unsure` tags only when at
   least one likely friend is on the list: one a word on a line (two "she"s merged), none beside code's "Sam?" for the
   same word or when one of its friends is already on the line. Its `person` keys are `r:<call>:<key>`, so lines join
-  only within one call and never look like code's `<line id>:Sam`. The prompt says never to mark feelings, mental
-  health, religion, sexuality or politics as lasting ("allergic to nuts" stays lasting, as in the spec's example)
-  (an eval case, not a code check). Contact details masked; log words kept 14 days as for `tell`.
+  only within one call and never look like code's `<line id>:Sam`. Back per line also `share`
+  (`open`, `them`, `private`; decision 22), stored as `note_lines.share` (0031) for every line read; `PUT` empties it
+  and Nudge's wording with `read_at` when the words change, and the next read rewords Nudge's fact or drops it when
+  the new words aren't lasting. The prompt keeps only plain statements as lasting, never hints, jokes, plans,
+  feelings or big second-hand news (eval cases in `evals/read-cases.ts`, not a code check). `factsFor(audience,
+  facts, today)` (`modules/notes/knows.ts`; audience you, a friend, or a group) keeps every fact for you; for a
+  friend, `open` ones and that friend's own `them` facts up to 42 days after `written_on`, never a replaced one; for
+  a group, `open` only. Empty `share` counts as `private`. S7 sends facts to the AI only through it. The call also
+  gets each friend's current facts as `k1`, `k2` refs and answers `replaces` (refs); code sets `replaced_by` on an
+  older current fact of a friend the new line is about, only when the new line is lasting and in What Nudge knows
+  (0031 `note_lines.replaced_by`, set null when that line goes). Contact details masked; log words kept 14 days as for `tell`.
 - The app saves a moment after typing stops and reads the page again a few seconds later for Nudge's tags.
 
 ## The app (frames in the board's "Notes" group)
