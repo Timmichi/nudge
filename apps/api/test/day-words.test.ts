@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreedDay, agreedTime, dayFor, pingBefore, pingDayFor } from "../src/rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, monthFirstIfThisMonth, pingBefore, pingDayFor } from "../src/rules/day-words.js";
 
 // Wednesday Dec 16 2026, the day Tim's "on Friday" came back as Friday Dec 25.
 const WED = "2026-12-16";
@@ -216,6 +216,22 @@ describe("days on the edges", () => {
     expect(agreedDay("2026-12-27", "2026-12-27")).toBe("2026-12-27");
     expect(agreedDay("2026-12-27", "2026-12-20")).toBeNull();
     expect(agreedDay(null, "2026-12-27")).toBeNull();
+  });
+
+  // From /code-review: the prompt says a month alone is its 1st, and code says today when it's this month, so the
+  // model's 1st must not make "dinner in December" ask "which day?" in December. Break: code's today and the model's
+  // 1st counted as two disagreeing dates.
+  it("takes a month alone as its 1st, or today when it's this month", () => {
+    const today = "2026-12-21";
+    const agreed = (words: string, model: string | null): string | null =>
+      agreedDay(dayFor(words, today), model, monthFirstIfThisMonth(words, today));
+    expect(agreed("in December", "2026-12-01")).toBe(today);
+    expect(agreed("in December", today)).toBe(today);
+    expect(agreed("in December", "2026-12-25")).toBeNull();
+    // The 1st is no stand-in for other words that read as today.
+    expect(agreed("today", "2026-12-01")).toBeNull();
+    expect(dayFor("in December", "2026-11-20")).toBe("2026-12-01");
+    expect(agreedDay(dayFor("in December", "2026-11-20"), "2026-12-01", monthFirstIfThisMonth("in December", "2026-11-20"))).toBe("2026-12-01");
   });
 
   // Break: "7" read as 7 AM for dinner with no reading, a time the words can't mean kept, or "7pm" overruled.

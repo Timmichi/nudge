@@ -4,7 +4,7 @@
 // list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
-import { agreedDay, agreedTime, dayFor, pingBefore, pingDayFor } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, monthFirstIfThisMonth, pingBefore, pingDayFor } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
@@ -213,7 +213,7 @@ const timeRead = (form: { time: string | null; timeWords?: string | null }): str
 
 // A day from its words (dayFor), checked against the date the model read them as when it gave one.
 const dayRead = (words: string | null, asDate: string | null | undefined, today: string): string | null =>
-  words === null ? null : agreedDay(dayFor(words, today), given(asDate));
+  words === null ? null : agreedDay(dayFor(words, today), given(asDate), monthFirstIfThisMonth(words, today));
 
 // The pings from the model's words: each day read (pingDayFor, counted from the card's day when it says "the day
 // before"), and a ping with no time set as a hand-made reminder's is (9 AM that day, or an hour from now once that has

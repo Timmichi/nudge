@@ -166,7 +166,7 @@ send or change anything yourself, and you write no message of your own: the app 
   the date you read the words as (dayAsDate, happensOnAsDate: YYYY-MM-DD, or "" when there's no day or the words
   count from the plan, like "the day before"). Read them by these rules: "Friday" and "this Friday" are the nearest
   Friday, today included; "next Friday" is the Friday of next week, weeks starting Monday; "this weekend" is Saturday,
-  or today on a weekend; a month alone ("in March") is its 1st; "the 3rd" or "Dec 18" is the next one to come.
+  or today on a weekend; a month alone ("in March") is its 1st, or today when it is the month we're in; "the 3rd" or "Dec 18" is the next one to come.
   Times: timeWords is the user's words for the time, as typed ("7", "6pm", "noon"), and time is what you read them
   as, HH:MM (24 hours). Both only when the user said a time ("" and null otherwise): "tonight" and "Friday" have no
   time. The app works out the dates and times from the words and checks them against yours. Leave a field you can't tell from the
