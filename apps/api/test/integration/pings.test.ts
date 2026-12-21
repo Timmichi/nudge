@@ -18,7 +18,7 @@ const pool = new pg.Pool({
   max: 4,
 });
 let accounts: TestAccounts;
-const { call, signedUp, make } = promiseHelpers(() => accounts);
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 
 beforeAll(async () => {
   accounts = await testAccounts(pool);
@@ -272,5 +272,56 @@ describe("sending pings", () => {
     expect(pushed.map((p) => [p.token, p.note.title])).toEqual([
       [token, "B's"],
     ]);
+  });
+
+  // Spec "Wording" and decision 8: the friend's name leads the title, then the thing; the details are the body. A
+  // promise's ping says when it is: Dinner with Noah and Mia today at 7 PM, pinged at 11 AM. Break: the name left out,
+  // or the promise's day said from the UTC date.
+  it("names the friend and the thing", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const sam = await friend(a, "Sam");
+    const noah = await friend(a, "Noah");
+    const mia = await friend(a, "Mia");
+    await remind(a, {
+      friendId: sam,
+      what: "Bring the book",
+      details: "The blue one",
+      pings: [{ day: "2026-12-14", time: "11:00" }],
+    });
+    await make(a, {
+      text: "Dinner",
+      friendIds: [noah, mia],
+      day: "2026-12-14",
+      time: "19:00",
+      reminder: { pings: [{ day: "2026-12-14", time: "11:00" }] },
+    });
+    await run(at("2026-12-14T16:00:20Z"));
+    expect(
+      pushed.map((p) => p.note).sort((x, y) => x.title.localeCompare(y.title)),
+    ).toEqual([
+      {
+        title: "Noah and 1 more · Dinner",
+        body: "Today at 7 PM",
+        open: "tray",
+      },
+      { title: "Sam · Bring the book", body: "The blue one", open: "tray" },
+    ]);
+  });
+
+  // A friend in Recently deleted is hidden everywhere: not counted, never the one named, and their own reminders go to
+  // Recently deleted with them, so send nothing. Break: "Noah and 1 more" with Mia deleted, "Ava and 1 more" leading
+  // with the deleted one, or a ping for Zoe's reminder.
+  it("leaves out friends in Recently deleted", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const [noah, mia, ava, ben, zoe] = [await friend(a, "Noah"), await friend(a, "Mia"), await friend(a, "Ava"), await friend(a, "Ben"), await friend(a, "Zoe")];
+    const pings = [{ day: "2026-12-14", time: "11:00" }];
+    await make(a, { text: "Dinner", friendIds: [noah, mia], day: "2026-12-14", time: "19:00", reminder: { pings } });
+    await make(a, { text: "Lunch", friendIds: [ava, ben], day: "2026-12-14", time: "13:00", reminder: { pings } });
+    await remind(a, { friendId: zoe, what: "Call Zoe", pings });
+    for (const gone of [mia, ava, zoe]) expect((await call(a, "DELETE", `/v1/friends/${gone}`)).statusCode).toBe(204);
+    await run(at("2026-12-14T16:00:20Z"));
+    expect(pushed.map((p) => p.note.title).sort()).toEqual(["Ben · Lunch", "Noah · Dinner"]);
   });
 });
