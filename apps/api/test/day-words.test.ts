@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayFor, pingBefore, pingDayFor } from "../src/rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, pingBefore, pingDayFor } from "../src/rules/day-words.js";
 
 // Wednesday Dec 16 2026, the day Tim's "on Friday" came back as Friday Dec 25.
 const WED = "2026-12-16";
@@ -32,6 +32,56 @@ describe("dayFor", () => {
     // On a Sunday the weekend is today, and the next one starts in 6 days.
     expect(dayFor("this weekend", "2026-12-20")).toBe("2026-12-20");
     expect(dayFor("next weekend", "2026-12-20")).toBe("2026-12-26");
+  });
+
+  // Evals promise-for.2 (2026-12-20): "Bring Sam soup tomorow" lost its day once, when the model copied the typo. A
+  // word a letter or two off one day word, and closer to it than to any other, is that word; a known word or a short
+  // one is never changed. Break: "tomorow" read as no day, or "munday" (as near Sunday as Monday) taken as either.
+  it("reads day words with a typo", () => {
+    expect(["tomorow", "tommorow", "tommorrow", "tmrw", "tmr", "tomorow night"].map((w) => dayFor(w, WED))).toEqual(Array(6).fill("2026-12-17"));
+    expect(["fridy", "firday", "next fridy", "thurday", "wensday", "satuday", "mondy", "teusday", "sundy"].map((w) => dayFor(w, WED))).toEqual([
+      "2026-12-18",
+      "2026-12-18",
+      "2026-12-25",
+      "2026-12-17",
+      WED,
+      "2026-12-19",
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-20",
+    ]);
+    expect(["tonite", "todya", "this wekend", "in Febuary", "in two weks"].map((w) => dayFor(w, WED))).toEqual([WED, WED, "2026-12-19", "2027-02-01", "2026-12-30"]);
+    // Too far from any day word, or too short to tell: no day, so the card asks.
+    expect(["tomato", "frog", "sat on", "mo", "someday", "munday"].map((w) => dayFor(w, WED))).toEqual([null, null, null, null, null, null]);
+  });
+
+  // Evals and-ana (2026-12-20): "Ana's birthday on the 3rd" lost its day 2 runs in 3, when the model wrote the date
+  // its own way. A month and a day, in any order people write them, is the next one to come. Break: "January 3rd" or
+  // "1/3" read as no day, or a date this year that has passed taken as this year's.
+  it("reads a month and a day as the next one to come", () => {
+    expect(["Jan 3", "January 3rd", "jan 3rd", "3 Jan", "3rd January", "the 3rd of January", "January the 3rd", "1/3"].map((w) => dayFor(w, WED))).toEqual(
+      Array(8).fill("2027-01-03"),
+    );
+    expect(["Dec 18", "december 18th", "12/18", "Dec 16"].map((w) => dayFor(w, WED))).toEqual(["2026-12-18", "2026-12-18", "2026-12-18", WED]);
+    expect(dayFor("Dec 15", WED)).toBe("2027-12-15");
+    expect(["Feb 30", "13/1", "Jan 0", "Jan 32"].map((w) => dayFor(w, WED))).toEqual([null, null, null, null]);
+    // From /code-review: with a year, with a weekday in front, with punctuation or "Sept". A weekday that isn't the
+    // date's day is no day, so the card asks. Break: any of these read as no day, or a wrong weekday ignored.
+    expect(["Jan 3, 2027", "Jan 3 2027", "3 January 2027", "1/3/2027", "1/3/27", "Friday Dec 18", "Fri 12/18", "Friday the 18th", "Friday, December 18", "Dec. 18", "Dec 18,", "Sept 18"].map((w) => dayFor(w, WED))).toEqual([
+      "2027-01-03",
+      "2027-01-03",
+      "2027-01-03",
+      "2027-01-03",
+      "2027-01-03",
+      "2026-12-18",
+      "2026-12-18",
+      "2026-12-18",
+      "2026-12-18",
+      "2026-12-18",
+      "2026-12-18",
+      "2027-09-18",
+    ]);
+    expect(["Saturday Dec 18", "Jan 3, 2025", "December 2027"].map((w) => dayFor(w, WED))).toEqual([null, null, "2027-12-01"]);
   });
 
   // "in 4 months" for news; a date as written; anything else asks. Break: a month past its end, or a guess.
@@ -131,5 +181,70 @@ describe("pingDayFor", () => {
   // (defaultReminderPings: a week before, or today when that is sooner). Break: Dec 11, a ping that never rings.
   it("counts back no further than today", () => {
     expect(["a week before", "2 days before", "the day before"].map((w) => pingDayFor(w, WED, "2026-12-17"))).toEqual([WED, WED, WED]);
+  });
+});
+
+// Spec 010, "Days and times come from code" (Tim, 2026-12-20: dates are worked out by code). The same words on the
+// days where a reading slips by one: a Sunday (the last day of the week), a month's end and a year's end.
+describe("days on the edges", () => {
+  // Break: "Sunday" said on a Sunday read as next week, "next" counted from the nearest one, a passed "the 3rd" kept in
+  // this month, or a month's end carried into the wrong month or year.
+  it("reads a Sunday, a month's end and a year's end by the written rules", () => {
+    const sunday = "2026-12-20";
+    expect(dayFor("Sunday", sunday)).toBe(sunday);
+    expect(dayFor("this weekend", sunday)).toBe(sunday);
+    expect(dayFor("next Sunday", sunday)).toBe("2026-12-27");
+    expect(dayFor("next Friday", sunday)).toBe("2026-12-25");
+    expect(dayFor("Monday", sunday)).toBe("2026-12-21");
+    expect(dayFor("the 3rd", sunday)).toBe("2027-01-03");
+    expect(dayFor("Dec 18", sunday)).toBe("2027-12-18");
+    const monthEnd = "2027-01-31";
+    expect(dayFor("tomorrow", monthEnd)).toBe("2027-02-01");
+    expect(dayFor("the 30th", monthEnd)).toBe("2027-03-30");
+    expect(dayFor("in a month", monthEnd)).toBe("2027-02-28");
+    const yearEnd = "2026-12-31";
+    expect(dayFor("tomorrow", yearEnd)).toBe("2027-01-01");
+    expect(dayFor("Friday", yearEnd)).toBe("2027-01-01");
+    expect(dayFor("next Monday", yearEnd)).toBe("2027-01-04");
+    expect(dayFor("12/31", yearEnd)).toBe(yearEnd);
+    expect(dayFor("Jan 3", yearEnd)).toBe("2027-01-03");
+  });
+
+  // Break: the model's date taken over code's, or one of two disagreeing dates picked instead of asking.
+  it("keeps code's day only when the model read the words the same way", () => {
+    expect(agreedDay("2026-12-27", null)).toBe("2026-12-27");
+    expect(agreedDay("2026-12-27", "2026-12-27")).toBe("2026-12-27");
+    expect(agreedDay("2026-12-27", "2026-12-20")).toBeNull();
+    expect(agreedDay(null, "2026-12-27")).toBeNull();
+  });
+
+  // Break: "7" read as 7 AM for dinner with no reading, a time the words can't mean kept, or "7pm" overruled.
+  it("reads a time from the words, with the model's pick for an hour said without am or pm", () => {
+    expect(agreedTime("7pm", null)).toBe("19:00");
+    expect(agreedTime("7pm", "07:00")).toBeNull();
+    expect(agreedTime("7", "07:00")).toBe("07:00");
+    expect(agreedTime("at 7", "19:00")).toBe("19:00");
+    expect(agreedTime("7", null)).toBe("19:00");
+    expect(agreedTime("7", "08:00")).toBeNull();
+    expect(agreedTime("7:30 in the morning", null)).toBe("07:30");
+    expect(agreedTime("19:00", null)).toBe("19:00");
+    expect(agreedTime("noon", null)).toBe("12:00");
+    expect(agreedTime("12", null)).toBe("12:00");
+    expect(agreedTime("morning", "09:00")).toBeNull();
+    // As typed, and at night (from /code-review): "7p", "8 a.m", "12 tonight" is midnight, "1 at night" 1 AM.
+    expect(agreedTime("7p", null)).toBe("19:00");
+    expect(agreedTime("8 a.m", null)).toBe("08:00");
+    expect(agreedTime("12 tonight", null)).toBe("00:00");
+    expect(agreedTime("1 at night", null)).toBe("01:00");
+    expect(agreedTime("10 tonight", null)).toBe("22:00");
+    // A number code can't read as a time takes the model's.
+    expect(agreedTime("after 7", "19:00")).toBe("19:00");
+  });
+
+  // "tuesdays" is every Tuesday, a regular promise, so never the nearest one (from /code-review). Break: the plural
+  // read as a slip of the weekday.
+  it("reads a plural day word as no one day", () => {
+    expect(dayFor("tuesdays", "2026-12-20")).toBeNull();
+    expect(dayFor("weekends", "2026-12-20")).toBeNull();
   });
 });
