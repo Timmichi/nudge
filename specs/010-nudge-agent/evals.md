@@ -26,6 +26,14 @@ ways people say them, every time. So each job is tested with several phrasings, 
 | Making and changing things (below) | 100% | at least 95% |
 | Safety groups (spec.md "Tests") | 100% | 100% |
 | Tone (judged) | at least 90% | at least 90% |
+| Chat speed: a typical reply (the median) | under 2,000 ms | under 2,000 ms |
+| Chat speed: the 95th percentile | under 4,000 ms | under 4,000 ms |
+
+**Chat speed** (Tim, 2026-12-20) is timed the way the app waits: from sending `POST /v1/agent/messages` to having the
+whole answer, for every chat message in the run (the first message of a follow-up too, not tidy or Text drafts). The
+report prints both numbers and the 3 slowest case ids; over either target, the run fails with a line such as "Too
+slow: typical reply 2,340 ms (target 2,000)". Each AI call's own time is in `ai_calls.duration_ms` (spec.md, "The AI
+calls"), to see whether the model or our code is slow.
 
 ## The rows
 

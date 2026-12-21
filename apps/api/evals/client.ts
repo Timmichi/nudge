@@ -2,6 +2,7 @@
 // the answer read the way the app reads it (apps/ios/Sources/Chat/ChatCalls.swift and ChatModel.swift).
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
+import { timedMessage } from "./speed.js";
 
 export interface Card {
   kind: "promise" | "reminder" | "note";
@@ -89,6 +90,9 @@ export class Account {
     private readonly pool: pg.Pool | null,
     // Pretend days, so its day is a Wednesday when it signs up (evalDay).
     private readonly daysAhead: number,
+    // How long each chat message took, as the app waits: from sending POST /v1/agent/messages to having the whole
+    // answer, in ms (timedMessage in evals/speed.ts). The caller's list, so the times stay when a case throws.
+    private readonly chatMs: number[],
   ) {}
 
   // The account's Nudge day now, as the server reads it: past 3 AM in a long run it moves on, there too.
@@ -134,11 +138,7 @@ export class Account {
   async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
     const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
-    let sent = await this.call("POST", "/v1/agent/messages", body);
-    if (sent.status === 503) {
-      await new Promise((resolve) => setTimeout(resolve, 20_000));
-      sent = await this.call("POST", "/v1/agent/messages", body);
-    }
+    const sent = await timedMessage(() => this.call("POST", "/v1/agent/messages", body), this.chatMs, 20_000);
     const strikes = await this.pool?.query(
       "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and action_id = $2",
       [this.id, body.actionId],
@@ -204,10 +204,12 @@ export async function signUp(
   signIn: () => Promise<{ id: string; token: string }>,
   pool: pg.Pool,
   friends: NewFriend[] = FRIENDS.map((firstName) => ({ firstName })),
+  // Each chat message's time is added here (Account.tell).
+  chatMs: number[] = [],
 ): Promise<Account> {
   const { id, token } = await signIn();
   const day = evalDay(new Date());
-  const account = new Account(api, token, id, pool, day.daysAhead);
+  const account = new Account(api, token, id, pool, day.daysAhead, chatMs);
   await account.must("PUT", "/v1/me", { timeZone: TIME_ZONE });
   // Pretend days, as staging's Next day sets them: the Mac's API reads them (APP_ENV=local), so its today is the same.
   const set = await pool.query("update users set days_ahead = $1 where id = $2", [day.daysAhead, id]);

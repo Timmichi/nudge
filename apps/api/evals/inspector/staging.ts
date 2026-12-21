@@ -48,7 +48,7 @@ export async function signInToStaging(token: string, now: Date): Promise<Staging
   if (claims.iss !== `${supabase}/auth/v1`) return refused("That sign-in isn't from Nudge Staging. Copy it from Nudge Staging's Settings.");
   const until = new Date(claims.exp * 1000);
   if (until <= now) return refused(RAN_OUT);
-  const account = new Account(api, token, claims.sub, null, 0);
+  const account = new Account(api, token, claims.sub, null, 0, []);
   const [list, today] = [await account.call("GET", "/v1/friends"), await account.call("GET", "/v1/today")];
   if (list.status === 401 || today.status === 401) return refused("Staging didn't accept that sign-in. Copy a new one from Nudge Staging.");
   const failed = [list, today].find((answer) => answer.status !== 200);
