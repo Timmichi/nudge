@@ -301,6 +301,13 @@ import SwiftUI
     /// Forgets the board, so the screen shows it loading again (Try again).
     func forget() { result = nil }
 
+    /// The moment after the check-in has shown for `day` (POST /check-in/finished/seen): it and every earlier day's
+    /// won't play again, on any phone. False when it didn't get through: then it plays again on a later open.
+    @discardableResult func finishedShown(_ day: String) async -> Bool {
+        guard case .noContent = try? await api.checkInFinishedSeen(body: .json(.init(day: day))) else { return false }
+        return true
+    }
+
     /// ＋ Promise: a new promise on the day Today's strip shows when Today is the tab showing (Tim, 2026-12-15: "the
     /// app should automatically detect if you're on a different day and default the promise to that day"); else today.
     func newPromise(onToday: Bool) {

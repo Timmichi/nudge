@@ -96,6 +96,9 @@ struct TodayBoard: Equatable, Sendable {
     /// The streak's days, counting today once it's cleared (specs/008-stars-streak, "The API"); 0 from a server that
     /// doesn't send it yet.
     var streak = 0
+    /// What the newest day settled through the check-in did, until the app has shown it (GET /today's `finished`); nil
+    /// for none, and from a server that doesn't send it.
+    var finished: FinishedDay? = nil
 
     struct Stars: Equatable, Sendable {
         let total: Int
@@ -159,7 +162,12 @@ struct TodayBoard: Equatable, Sendable {
                         total: day.total)
                 },
                 rerollsPaused: body.rerollsPaused, stars: body.stars.map { Stars(total: $0.total, week: $0.week) },
-                streak: body.streak?.days ?? 0))
+                streak: body.streak?.days ?? 0,
+                finished: body.finished.map { done in
+                    FinishedDay(
+                        day: done.day, cleared: done.cleared, streak: (done.streak.from, done.streak.to),
+                        pips: done.pips.map { .init(friendId: $0.friendId, from: $0.from, to: $0.to) })
+                }))
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload
