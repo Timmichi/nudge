@@ -38,10 +38,12 @@ reminders tray and Nudge's own notifications.
 6. **See what's ahead.** Coming up's list mixes reminders with promises by day (each on its day); the Reminders chip
    shows only reminders; reminders with no day are in "No day yet"; search finds any of them by friend or words.
    Tapping a row opens its card to change it.
-7. **Every promise reminds you.** A promise card's Remind me row is on by default (an hour before the time; 9 AM that
-   day with no time; 7 days before and that morning for a promise more than 7 days ahead), and every promise gets it,
-   however it was made (Tim, Q33: "for all scenarios, it's always switched on"). Example: "Dinner with Noah, Fri
-   7 PM" pings Fri 6 PM, and its bubble shows "7 PM" and a small bell. Moving it (its day or its time) moves its
+7. **A promise with a time reminds you.** Every promise gets a Remind me row, however it was made, the chat's cards
+   too. With a time it's on by itself, an hour before (7 days before and that morning for a promise more than 7 days
+   ahead). With no time it starts off; turning it on suggests 9 AM that day, or an hour from now once 9 AM has passed.
+   Adding a time turns it on, removing the time turns it back off, and a ping picked by hand is never changed by code
+   (Tim, 2026-12-21; this replaces Q33's "always switched on"). Example: "Dinner with Noah, Fri 7 PM" pings Fri 6 PM,
+   and its bubble shows "7 PM" and a small bell; "Gym, Fri" pings only if you turn it on. Moving it (its day or its time) moves its
    pings by as much, and a quiet line under Remind me says so with a way back: "Reminder moved to Sat 6 PM · Keep
    the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). Keeping it early with a ping still to come asks "Keep your reminder for Sat 9 AM?" (Keep it, Mark it done too);
    calling it off removes its pings.
@@ -75,6 +77,8 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 - The tray and the reminders button agree on the count; a reminder never appears on Today's board or in its count.
 - "Still need it?" shows on the 3rd day after a reminder's day, not before; New day, Done and Delete each act at once
   and Undo puts the reminder back as it was; ignoring it changes nothing anywhere else.
+- A promise with a time starts with Remind me on, one with none starts off, and gaining or losing a time switches it,
+  unless a ping was picked by hand.
 - A promise's default pings match the three cases above, across time zones, the 3 AM day end (a promise on Monday at
   12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM) and daylight-saving nights (rule tests).
 - Moving a promise shifts its pings still to come by the same amount; "Keep the old time" puts those pings back as
@@ -106,7 +110,7 @@ and details he can see at a glance.
 
 2. **A promise's own reminder shows only as the bell** on the bubble and the Remind me row on its card, never as a
    second row in the tray or Coming up; it gets a row only once the promise is kept and you chose Keep it. *Why:*
-   every promise has a reminder by default, so the tray and Coming up would list everything twice.
+   every promise has a reminder, so the tray and Coming up would list everything twice.
 5. **In Coming up, a reminder sits on its day** (WHEN IT HAPPENS, or with none its last ping's day), the row showing
    the bell and its next ping. *Why:* Coming up lists when things happen, as for promises; Tim's Sunday example
    settles the first half.
@@ -132,6 +136,10 @@ and details he can see at a glance.
   that is earlier (2026-12-16).
 - A promise whose default ping has already passed: with no time, an hour from now (F11's rule); with a time, at the
   promise's time; if that has passed too, the row starts off.
+- Reminders keep pinging by default; only a promise's row starts off with no time (Tim, 2026-12-21). On a made
+  promise, the server counts a ping as picked by hand when it is neither the default the promise got when it was made
+  nor an hour before its time, its time, or 9 AM on a day with no time; gaining or losing a time leaves such a row as
+  it is.
 - Promises made before F11 ships start with the row off, so nothing pings by surprise.
 - "Make it a reminder instead" keeps the promise's pings still to come; with none, 9 AM on its day (or an hour from
   now). The promise is called off before its day, which never counts against you.
