@@ -1,7 +1,7 @@
 # Nudge rebuild: spec
 
 Status: phase 1, the skeleton (`specs/001-skeleton/spec.md`), closed on 2026-12-03, except the rollback rehearsal, which is deferred. Phase 2 starts with F1. The questions still open are listed in section 13. Carried over from phase 0: the onboarding cards are drawn before the onboarding feature, and the two new motions (the slide to tomorrow, and the rhythm line half a second after the done pill) are tuned on the prototype during phase 2.
-Why things were decided: `docs/history.md` (the decision log and answered questions). A new decision gets a row at the end of that decision log, with the founder's words, and its rule is written into this file.
+Why things were decided: `docs/history.md` (the decision log and answered questions). A new decision goes in `docs/decisions/` as one file each, with the founder's words, and its rule is written into this file.
 Final screens: `nudge-v1-final.pen` (one frame per screen, tagged FINAL, V1.1 or REFERENCE, every screen redrawn to one set of rules, with the rules every screen follows at the top). Sources: the redesign board (`nudge-ux-rethink.pen`, sections 20 to 37, kept as history), the field guide "Building a production app with AI in 2026", and a read of `nudge-ai` at `origin/main` (45ea8df4, 2026-11-23).
 
 This is the top-level spec: scope, stack, data, guardrails, build order. Each feature in section 8 later gets its own short spec (30 to 60 lines) in `specs/NNN-name/` before it is built. This file stays the source of truth; if building proves it wrong, this file changes first.

@@ -2,7 +2,7 @@
 
 The record of why things were decided: the answered questions, the narration taken out of `nudge-rebuild-spec.md` and the decision log, moved here verbatim on 2026-12-03.
 Read it only to answer "why". It is never the source of current rules: those are in `nudge-rebuild-spec.md`, where "(Qn)" marks the rule a question below decided.
-A new decision gets a row at the end of the decision log (the last section of this file), with the founder's words; its rule is written into the spec.
+A new decision goes in `docs/decisions/` as one file each, with the founder's words (not as a row in the decision log below); its rule is written into the spec.
 
 ## Answered questions (were in spec section 13)
 
@@ -232,6 +232,8 @@ Sentences as they stood before the founder quotes, decision dates and other narr
 - The old app gets no new builds: the new app takes its bundle ID `so.trynudge.app` in phase 1 (decided 2026-12-01), with a new App Store record, because the old app was only ever installed from Xcode and never had one (found 2026-12-02). Once the new Nudge is on the founder's phone from TestFlight, `Timmichi/nudge-ai` is archived and the old API and database are shut down after one last encrypted backup; the landing site stays up (decided 2026-12-01).
 
 ## Decision log (was spec section 14)
+
+Decisions made after 2026-12-20 are one file each in `docs/decisions/`. The rows below stay as they were.
 
 | Date | Decision | Source |
 |---|---|---|
