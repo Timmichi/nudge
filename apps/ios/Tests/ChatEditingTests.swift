@@ -300,7 +300,7 @@ import Testing
 
         store.startEditing(id, .day)
         let edit = try #require(store.edit)
-        #expect(ChatCardTray.guessLine(edit, now: try card(store).card) == "Nudge read “this weekend” as Sat, Dec 19")
+        #expect(ChatCardTray.guessLine(edit, now: try card(store).card) == "A guess from “this weekend”")
         store.putBack()
         #expect(try card(store).card.guessedParts == [.day])
 
@@ -325,7 +325,7 @@ import Testing
 
         store.startEditing(id, .time)
         let edit = try #require(store.edit)
-        #expect(ChatCardTray.guessLine(edit, now: try card(store).card) == "Nudge read “after 7” as 7:30 PM")
+        #expect(ChatCardTray.guessLine(edit, now: try card(store).card) == "A guess from “after 7”")
         store.pick(time: "19:00")
         store.keepEdit()
         #expect(try card(store).card.guessedParts.isEmpty)

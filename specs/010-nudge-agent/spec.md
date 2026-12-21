@@ -473,8 +473,10 @@ is reported to Sentry by name.
   shows in a chip with a "?" ("Sat, Dec 26?"), as the Notes date chip does. Words that name one day ("Saturday", "Dec
   26", "tomorrow", "in 3 days") show it plain. A time is a guess only when it's the model's reading of words code can't
   read ("after 7"); it gets the same chip ("7:30 PM?"). Tapping the row opens the day or time tray as for any change,
-  with 'Nudge read "this weekend" as Sat, Dec 26' under its title; picking a day, ✓ on the same one, or naming it in
-  a message ("make it Saturday") makes it yours and the "?" goes. A saved card never shows the chip. Reminders' days show plain for now (Later).
+  with 'A guess from "this weekend"' under its title (2026-12-21: the day is already on the card, and the longer
+  'Nudge read "this weekend" as Sat, Dec 26' was cut short); picking a day, ✓ on the same one, or naming it in a message
+  ("make it Saturday") makes it yours and the "?" goes. A saved card never shows the chip. Reminders' days show plain
+  for now (Later).
 - Days come from the user's own words, read by the server (`rules/day-words.ts`), never worked out by the model (Tim's
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are

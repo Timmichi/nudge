@@ -347,7 +347,7 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
 }
 
 // Every card checked, 1 to 5 of them; null when any fails.
-// The most characters of your words a guess shows in the tray's line ('Nudge read "after 7" as 7:30 PM').
+// The most characters of your words a guess shows in the tray's line ('A guess from "after 7"').
 const GUESS_WORDS_MAX = 30;
 
 // Your words for a guess, cut to fit the tray's line ("after work around 7 or so if…"; from /code-review).
