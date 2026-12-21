@@ -307,10 +307,13 @@ import Observation
             let beforeActionId = items[open].actionId
             items[open].body = .card(card, saved: nil)
             items[open].actionId = actionId
-            // Your changes so far stay yours, though they come back on Nudge's new card.
+            // Your changes so far stay yours, though they come back on Nudge's new card; a field this answer set itself
+            // is Nudge's again.
             var replaced = proposed
             if let earlier = items[open].proposed {
+                let nudges = Self.edited(from: answered, to: before)
                 replaced.byHand = Self.ordered(earlier.byHand + Self.edited(from: earlier.card, to: before))
+                    .filter { !nudges.contains($0) }
             }
             items[open].proposed = replaced
             light(id, changed)
