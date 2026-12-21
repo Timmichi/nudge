@@ -97,7 +97,7 @@ export function defaultReminderPings(
   return [orAnHourFromNow(timeZone, { day: card.day ?? today, time: card.time ?? MORNING }, now)];
 }
 
-// A promise's default Remind me (spec, "Every promise reminds you", and "Smaller rules"): an hour before its time, or
+// A promise's default Remind me (spec, "A promise with a time reminds you", and "Smaller rules"): an hour before its time, or
 // 9 AM on its day with no time. More than 7 days ahead: 7 days before at 9 AM and that morning (9 AM, or an hour before
 // its time if that is earlier). Once the default has passed: with no time, an hour from now; with a time, at its time;
 // past that too, none (the row starts off). `day` is the promise's Nudge day.
@@ -114,6 +114,20 @@ export function defaultPromisePings(timeZone: string, now: Date, promise: { day:
   const before = hourBefore(timeZone, at);
   if (isAfter(timeZone, before, now)) return [before];
   return isAfter(timeZone, at, now) ? [at] : [];
+}
+
+// Whether a promise's Remind me starts on (Tim, 2026-12-21): with a time, yes; with none it starts off, keeping its
+// default pings for when it's switched on.
+export const remindsByDefault = (promise: { time: string | null }): boolean => promise.time !== null;
+
+// Whether every ping is one the default made for a promise's day and time when its reminder was made at `madeAt`, or
+// would make for it at any moment (an hour before its time or the time; 9 AM on its day with no time). Any other was
+// picked by hand: code leaves those as they are (Tim, 2026-12-21).
+export function byDefault(timeZone: string, madeAt: Date, promise: { day: string; time: string | null }, pings: Ping[]): boolean {
+  const at = promise.time === null ? null : promiseMoment(promise.day, promise.time);
+  const made = defaultPromisePings(timeZone, madeAt, promise);
+  made.push(...(at === null ? [{ day: promise.day, time: MORNING }] : [hourBefore(timeZone, at), at]));
+  return pings.every((ping) => made.some((d) => d.day === ping.day && d.time === ping.time));
 }
 
 // The Nudge day a ping comes on: before 3 AM on the clock is the day before.

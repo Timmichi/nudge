@@ -75,14 +75,60 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
     expect(moved.reminder).toMatchObject({ on: false, pings: [] });
   });
 
-  // A promise that gains a time has no "as much" to move by: its pings are the default for its new moment (spec 7: an
-  // hour before its time). "Gym" on Fri pings Fri 9 AM; at 8 AM it pings Fri 7 AM. Break: a zero shift, so it pings
-  // an hour after the gym started.
-  it("gets the default pings when it gains a time", async () => {
+  // A promise that gains a time has no "as much" to move by: its pings are the default for its new moment, and it
+  // turns on by itself (Tim, 2026-12-21: with a time, on, an hour before). "Gym" on Fri starts off with Fri 9 AM kept;
+  // at 8 AM it pings Fri 7 AM. Break: a zero shift (it pings an hour after the gym started), or the row left off.
+  it("turns on an hour before when it gains a time", async () => {
     const a = await signedUp("America/New_York");
     const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-18" })).json<Bubble>();
-    expect(pingsOf(gym)).toEqual([{ day: "2026-12-18", time: "09:00" }]);
-    expect(pingsOf((await change(a, gym.id, { time: "08:00" })).bubble)).toEqual([{ day: "2026-12-18", time: "07:00" }]);
+    expect(gym.reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-18", time: "09:00" }] });
+    expect((await change(a, gym.id, { time: "08:00" })).bubble.reminder).toMatchObject({
+      on: true,
+      pings: [{ day: "2026-12-18", time: "07:00" }],
+    });
+  });
+
+  // Tim, 2026-12-21: removing the time turns Remind me back off, keeping 9 AM on its day for when it's switched on.
+  // Break: the row left on at 9 AM, pinging for a promise that no longer has a time.
+  it("turns off when it loses its time", async () => {
+    const a = await signedUp("America/New_York");
+    const p = await dinner(a);
+    expect((await change(a, p.id, { remove: ["time"] })).bubble.reminder).toMatchObject({
+      on: false,
+      pings: [{ day: "2026-12-18", time: "09:00" }],
+    });
+  });
+
+  // Tim, 2026-12-21: a ping picked by hand is never changed by code, so gaining or losing a time leaves it and the
+  // switch as they are. Break: Thu 8 PM, picked by hand, replaced by the default or switched off.
+  it("leaves a ping picked by hand when it gains or loses a time", async () => {
+    const a = await signedUp("America/New_York");
+    const picked = { pings: [{ day: "2026-12-17", time: "20:00" }] };
+    const timed = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: picked })).json<Bubble>();
+    const lost = (await change(a, timed.id, { remove: ["time"] })).bubble;
+    expect(lost.reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-17", time: "20:00" }] });
+    const untimed = (await make(a, { friendIds: [], day: "2026-12-18", reminder: picked })).json<Bubble>();
+    const gained = (await change(a, untimed.id, { time: "19:00" })).bubble;
+    expect(gained.reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-17", time: "20:00" }] });
+    // From /code-review: "the morning of" picked by hand for a promise 4 days off isn't its default (an hour before),
+    // and a row switched off keeps its picks too.
+    const morning = { pings: [{ day: "2026-12-18", time: "09:00" }] };
+    const dinner = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: morning })).json<Bubble>();
+    expect((await change(a, dinner.id, { remove: ["time"] })).bubble.reminder).toMatchObject({ on: true, ...morning });
+    const off = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: { on: false, ...picked } })).json<Bubble>();
+    expect((await change(a, off.id, { remove: ["time"] })).bubble.reminder).toMatchObject({ on: false, ...picked });
+  });
+
+  // A promise for today made at 10 AM with no time keeps "an hour from now" (11 AM) for switching on: still its
+  // default, so a time at 6 PM turns it on at 5 PM (from /code-review). Break: 11 AM taken for a pick by hand.
+  it("turns on when today's promise gains a time", async () => {
+    const a = await signedUp("America/New_York");
+    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-14" })).json<Bubble>();
+    expect(gym.reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-14", time: "11:00" }] });
+    expect((await change(a, gym.id, { time: "18:00" })).bubble.reminder).toMatchObject({
+      on: true,
+      pings: [{ day: "2026-12-14", time: "17:00" }],
+    });
   });
 
   // Undo puts back only pings still to come (acceptance: a reminder's pings are in the future). At 10:29:55, a promise

@@ -1,9 +1,17 @@
-// A promise's own reminder (specs/012-reminders, "Every promise reminds you"; plan.md "Changed"): made with the promise,
+// A promise's own reminder (specs/012-reminders, "A promise with a time reminds you"; plan.md "Changed"): made with the promise,
 // in its transaction: by POST /v1/bubbles, promising a nudge, and Pick a new day's make-up. A make-up from the check-in
 // ("Did it another day") is kept the moment it's made, so it has nothing to remind; a regular promise's comes with F12
 // (spec, "Not in this spec"). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
 // own: the promise names who it's with.
-import { allToCome, defaultPromisePings, reminderDay, shiftPings, type Ping } from "../../rules/reminders.js";
+import {
+  allToCome,
+  byDefault,
+  defaultPromisePings,
+  reminderDay,
+  remindsByDefault,
+  shiftPings,
+  type Ping,
+} from "../../rules/reminders.js";
 import { addPings, unique, type Db, type SavedPing } from "./store.js";
 
 // What the Remind me row says when the promise is made: left out, the default; `on: false`, switched off; or pings.
@@ -13,7 +21,11 @@ export interface ReminderChoice {
   pings: Ping[] | null;
 }
 
-export const DEFAULT_CHOICE: ReminderChoice = { on: true, pings: null };
+// The row as it starts with nothing said: on at the default pings with a time, off with none (Tim, 2026-12-21).
+export const defaultChoice = (promise: { time: string | null }): ReminderChoice => ({
+  on: remindsByDefault(promise),
+  pings: null,
+});
 
 // A reminder's WHAT holds 140 code points (the reminders_what check); a promise's title can be up to 160 (rules/title.ts).
 const WHAT_MAX_CODE_POINTS = 140;
@@ -61,19 +73,27 @@ export async function savePromiseReminder(
   reminder: PromiseReminder,
 ): Promise<void> {
   const inserted = await db.query<{ id: string }>(
-    `insert into reminders (user_id, what, promise_id, switched_off_at, day, action_id)
-     values ($1, $2, $3, $4, $5, gen_random_uuid())
+    // Made at `now`, the moment its default pings were worked out from (byDefault reads it back).
+    `insert into reminders (user_id, what, promise_id, switched_off_at, day, action_id, created_at)
+     values ($1, $2, $3, $4, $5, gen_random_uuid(), $6)
      on conflict (promise_id) do nothing returning id`,
-    [userId, whatOf(promise.text), promise.id, reminder.on ? null : now, reminderDay(null, reminder.pings)],
+    [userId, whatOf(promise.text), promise.id, reminder.on ? null : now, reminderDay(null, reminder.pings), now],
   );
   const id = inserted.rows[0]?.id;
   if (id !== undefined) await addPings(db, id, reminder.pings);
 }
 
-// A promise's reminder still to ping (not done, not deleted): whether it's on, and its pings, sent or not.
-async function toPing(db: Db, userId: string, promiseId: string): Promise<{ id: string; on: boolean; pings: SavedPing[] } | null> {
-  const found = await db.query<{ id: string; on: boolean; pings: SavedPing[] }>(
-    `select r.id, r.switched_off_at is null as on,
+// A promise's reminder still to ping (not done, not deleted): whether it's on, when it was made, and its pings, sent or
+// not.
+interface ToPing {
+  id: string;
+  on: boolean;
+  madeAt: Date;
+  pings: SavedPing[];
+}
+async function toPing(db: Db, userId: string, promiseId: string): Promise<ToPing | null> {
+  const found = await db.query<ToPing>(
+    `select r.id, r.switched_off_at is null as on, r.created_at as "madeAt",
             coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI'),
                                                         'sent', p.sent_at is not null) order by p.day, p.time)
                       from reminder_pings p where p.reminder_id = r.id), '[]') as pings
@@ -111,8 +131,9 @@ async function replacePings(db: Db, userId: string, now: Date, reminder: { id: s
 
 // "Move your reminder too?" Move it too (spec acceptance): every ping not sent yet shifted by as much as the promise
 // moved (rules/reminders.ts shiftPings). A promise that gains or loses its time gets the default pings for its new
-// moment instead: there's no "as much" between a day and a time. A ping then in the past is dropped. Answers what it
-// replaced, for Undo; null when there was nothing to move.
+// moment instead, there being no "as much" between a day and a time, and its row turns on with a time and off without
+// (Tim, 2026-12-21); a row with a ping picked by hand is left as it is. A ping then in the past is dropped. Answers
+// what it replaced, for Undo; null when there was nothing to move.
 export async function movePromiseReminder(
   db: Db,
   userId: string,
@@ -125,8 +146,13 @@ export async function movePromiseReminder(
   const before = reminder === null ? [] : notSent(reminder.pings);
   if (reminder === null || before.length === 0) return null;
   const gainsOrLosesTime = (from.time === null) !== (to.time === null);
-  const moved = gainsOrLosesTime ? defaultPromisePings(await timeZoneOf(db, userId), now, to) : shiftPings(before, from, to);
-  await replacePings(db, userId, now, reminder, moved, reminder.on);
+  if (!gainsOrLosesTime) {
+    await replacePings(db, userId, now, reminder, shiftPings(before, from, to), reminder.on);
+    return { pings: before, on: reminder.on };
+  }
+  const timeZone = await timeZoneOf(db, userId);
+  if (!byDefault(timeZone, reminder.madeAt, from, before)) return null;
+  await replacePings(db, userId, now, reminder, defaultPromisePings(timeZone, now, to), remindsByDefault(to));
   return { pings: before, on: reminder.on };
 }
 
