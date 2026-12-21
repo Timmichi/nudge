@@ -356,13 +356,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
     func getCheckIn(_ input: Operations.getCheckIn.Input) async throws -> Operations.getCheckIn.Output
-    /// Answer the waiting days and settle them
+    /// Answer the waiting days and settle them (Submit; builds from before each tap counted)
     ///
     /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
     func submitCheckIn(_ input: Operations.submitCheckIn.Input) async throws -> Operations.submitCheckIn.Output
+    /// Answer one row of the check-in; it counts at once
+    ///
+    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. The same actionId again answers what it did. 400 when the answer isn't one of the row's two; 409 not_waiting when the row isn't waiting any more (answered, or its day settled or closed): read the check-in again.
+    ///
+    /// - Remark: HTTP `POST /v1/check-in/answers`.
+    /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
+    func answerCheckIn(_ input: Operations.answerCheckIn.Input) async throws -> Operations.answerCheckIn.Output
     /// Your stars this week against 800, and what each kind earns
     ///
     /// - Remark: HTTP `GET /v1/stars`.
@@ -1188,7 +1195,7 @@ extension APIProtocol {
     internal func getCheckIn(headers: Operations.getCheckIn.Input.Headers = .init()) async throws -> Operations.getCheckIn.Output {
         try await getCheckIn(Operations.getCheckIn.Input(headers: headers))
     }
-    /// Answer the waiting days and settle them
+    /// Answer the waiting days and settle them (Submit; builds from before each tap counted)
     ///
     /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.
     ///
@@ -1199,6 +1206,21 @@ extension APIProtocol {
         body: Operations.submitCheckIn.Input.Body
     ) async throws -> Operations.submitCheckIn.Output {
         try await submitCheckIn(Operations.submitCheckIn.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Answer one row of the check-in; it counts at once
+    ///
+    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. The same actionId again answers what it did. 400 when the answer isn't one of the row's two; 409 not_waiting when the row isn't waiting any more (answered, or its day settled or closed): read the check-in again.
+    ///
+    /// - Remark: HTTP `POST /v1/check-in/answers`.
+    /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
+    internal func answerCheckIn(
+        headers: Operations.answerCheckIn.Input.Headers = .init(),
+        body: Operations.answerCheckIn.Input.Body
+    ) async throws -> Operations.answerCheckIn.Output {
+        try await answerCheckIn(Operations.answerCheckIn.Input(
             headers: headers,
             body: body
         ))

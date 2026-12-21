@@ -9,6 +9,7 @@ import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
 import { addRows } from "../promises/store.js";
 import { readBubble } from "../promises/read.js";
+import { checkInAnswers, type CheckInAnswers } from "./answers.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { renewRhythms } from "../nudges/renew.js";
@@ -88,8 +89,9 @@ interface CheckIns {
   summary(person: Person, now: Date): Promise<Summary>;
 }
 
-// The check-in, plus the streak and stars sheets' reads (streak-reads.ts), which settle the same way.
-export type CheckInStore = CheckIns & StreakReads;
+// The check-in, plus the streak and stars sheets' reads (streak-reads.ts), which settle the same way, and an answer
+// per tap (answers.ts).
+export type CheckInStore = CheckIns & StreakReads & CheckInAnswers;
 
 // "Did it another day" (a day from the last 7, today included) and "Priya cancelled" follow only a No on a promise
 // with a friend.
@@ -258,6 +260,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
     settleDue,
     summary: summaryOf(pool),
     ...streakReads(pool),
+    ...checkInAnswers(pool),
     async settleEveryone(now, onError) {
       const people = await pool.query<Person>(
         `select id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead" from users order by id`,
