@@ -57,7 +57,8 @@ struct NudgeUISnapshotTests {
 
     /// The same at a large text size. Break: a long date or two tags cut short instead of wrapping to a new line.
     @Test func noteLineLargeText() async throws {
-        try await assertSnapshot(NoteLineStates(), named: "note-line-large-text", .light, typeSize: .accessibility2)
+        try await assertSnapshot(
+            NoteLineStates(longestOnly: true), named: "note-line-large-text", .light, typeSize: .accessibility2)
     }
 
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends

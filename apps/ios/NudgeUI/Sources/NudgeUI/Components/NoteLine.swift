@@ -14,8 +14,8 @@ public struct NoteLine<Words: View>: View {
     ///   - words: the line itself, as text on a friend's page or a text field on today's page.
     ///   - tags: friends, Me, and any "Sam?" Nudge couldn't settle, in the line's order. Empty shows the add spot.
     ///   - date: code's reading of the line's date words; nil for none.
-    ///   - act: what a tap in a menu, or on the add spot, asks for; nil shows the chips with no menus (and no add
-    ///     spot), as the snapshot test draws them, since menus aren't drawn off screen.
+    ///   - act: what a tap in a menu, or on the add spot, asks for; nil draws the same chips with no menus, as the
+    ///     snapshot test needs, since menus aren't drawn off screen.
     public init(
         tags: [NoteTag], date: NoteDate? = nil, act: ((NoteLineAction) -> Void)?,
         @ViewBuilder words: () -> Words
@@ -99,8 +99,8 @@ public struct NoteLine<Words: View>: View {
     private func pill(_ name: String, leading: CGFloat = 2, @ViewBuilder picture: () -> some View) -> some View {
         HStack(spacing: 4) {
             picture()
+            // No line limit: at the largest text sizes a long name wraps inside its chip, never cut with "…".
             Text(name).font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
-                .lineLimit(1)
         }
         .padding(.leading, leading).padding(.trailing, 9).padding(.vertical, 2)
         .frame(minHeight: 26)
@@ -109,19 +109,20 @@ public struct NoteLine<Words: View>: View {
     }
 
     /// The empty spot at the end of a line about nobody: tap it to tag a friend or Me.
-    private var addSpot: some View {
+    @ViewBuilder private var addSpot: some View {
         let spot = Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(NudgeColor.quiet)
             .frame(width: 26, height: 26)
             .overlay(Circle().strokeBorder(NudgeColor.noteTagSpot, style: dotted))
             .contentShape(Circle())
-        return Button {
-            act?(.add)
-        } label: {
-            spot
+        if let act {
+            Button {
+                act(.add)
+            } label: {
+                spot
+            }.buttonStyle(.plain).accessibilityLabel("Add a tag")
+        } else {
+            spot.accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .disabled(act == nil)
-        .accessibilityLabel("Add a tag")
     }
 
     private var dotted: StrokeStyle { StrokeStyle(lineWidth: 1.2, dash: [3, 3]) }
@@ -138,7 +139,7 @@ public struct NoteLine<Words: View>: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
-                Text(date.sure ? date.shown : "\(date.shown)?").lineLimit(1)
+                Text(date.sure ? date.shown : "\(date.shown)?")
             }
             .font(NudgeFont.body(13, .bold, relativeTo: .footnote))
             .foregroundStyle(NudgeColor.inkSoft)
@@ -219,21 +220,30 @@ public enum NoteLineAction: Equatable, Sendable {
 /// The board's lines (Notes/today · tags appear), for the gallery, the previews and the snapshot test.
 public struct NoteLineStates: View {
     let act: ((NoteLineAction) -> Void)?
+    let longestOnly: Bool
 
-    /// - Parameter act: nil draws the chips with no menus, as the snapshot test needs.
-    public init(act: ((NoteLineAction) -> Void)? = nil) { self.act = act }
+    /// - Parameters:
+    ///   - act: nil draws the chips with no menus, as the snapshot test needs.
+    ///   - longestOnly: only the lines with the widest chips, for the large text snapshot (every line at that size is
+    ///     a picture over the 200 KB limit for images in git).
+    public init(act: ((NoteLineAction) -> Void)? = nil, longestOnly: Bool = false) {
+        self.act = act
+        self.longestOnly = longestOnly
+    }
 
     private static let samKim = Bubble.Person(name: "Sam Kim")
     private static let samOrtiz = Bubble.Person(name: "Sam Ortiz", photo: SampleFace.named("sam"))
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            NoteLine(
-                "Priya got the Figma job, starts Jan 4.", tags: [.init(id: "1", .friend(.priya, pips: 4))],
-                date: .init(shown: "Mon Jan 4", reading: "\"Jan 4\", written Mon Dec 21."), act: act)
-            NoteLine(
-                "She's been vegetarian since last year.", tags: [.init(id: "2", .friend(.priya, pips: 4))],
-                act: act)
+            if !longestOnly {
+                NoteLine(
+                    "Priya got the Figma job, starts Jan 4.", tags: [.init(id: "1", .friend(.priya, pips: 4))],
+                    date: .init(shown: "Mon Jan 4", reading: "\"Jan 4\", written Mon Dec 21."), act: act)
+                NoteLine(
+                    "She's been vegetarian since last year.", tags: [.init(id: "2", .friend(.priya, pips: 4))],
+                    act: act)
+            }
             NoteLine(
                 "Noah has an interview next week, he's nervous.", tags: [.init(id: "3", .friend(.noah, pips: 2))],
                 date: .init(
@@ -243,10 +253,12 @@ public struct NoteLineStates: View {
             NoteLine(
                 "Sam said he'd bring the tent for the camping trip.",
                 tags: [.init(id: "4", .unsure(said: "Sam", choices: [Self.samOrtiz, Self.samKim]))], act: act)
-            NoteLine(
-                "I'm away Jan 3 to 10.", tags: [.init(id: "5", .me)],
-                date: .init(shown: "Jan 3 to 10", reading: "\"Jan 3 to 10\", written Mon Dec 21."), act: act)
-            NoteLine("Need to try that lemon pasta recipe.", tags: [], act: act)
+            if !longestOnly {
+                NoteLine(
+                    "I'm away Jan 3 to 10.", tags: [.init(id: "5", .me)],
+                    date: .init(shown: "Jan 3 to 10", reading: "\"Jan 3 to 10\", written Mon Dec 21."), act: act)
+                NoteLine("Need to try that lemon pasta recipe.", tags: [], act: act)
+            }
             NoteLine(
                 "Dinner with Priya and Noah on Friday.",
                 tags: [.init(id: "6", .friend(.priya, pips: 4)), .init(id: "7", .friend(.noah, pips: 2))],
