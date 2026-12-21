@@ -262,6 +262,8 @@ describe("tell", () => {
       friendIds: [NOAH],
       pings: [{ day: "2031-07-18", time: "18:00" }],
     };
+    // A ping as the model writes it since days and times are read by code: no readings, so code reads the day alone.
+    const ping = (day: string, time: string) => ({ day, dayAsDate: "", time, timeWords: "" });
     const changed = async (card: object) => {
       const answer = { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: [who("Noah", "f1")], ...card }], offerNote: false };
       const told = await tell(fakeAnthropic(message({ line: "Done!", answer })).ai, pool, user, { ...ask("change it"), cards: [open] }, randomUUID(), NOW);
@@ -270,9 +272,13 @@ describe("tell", () => {
     expect(await changed({ pings: [] })).toBe("Here's the plan with no reminder.");
     expect(await changed({ time: null })).toBe("Here's the plan with no time.");
     expect(await changed({ time: "20:00" })).toBe("Here's the plan at 8 PM.");
+    // "make it 8": the user's words and the model's reading agree, so code keeps 8 PM and the line names it.
+    expect(await changed({ time: "20:00", timeWords: "8" })).toBe("Here's the plan at 8 PM.");
     // Wed Jul 16: the 19th is Saturday.
-    expect(await changed({ day: "2031-07-19", pings: [{ day: "2031-07-18", time: "18:00" }] })).toBe("Here's the plan for Sat.");
-    expect(await changed({ pings: [{ day: "2031-07-17", time: "09:00" }] })).toBe("Here's the plan with a reminder at 9 AM on Thu.");
+    expect(await changed({ day: "2031-07-19", pings: [ping("2031-07-18", "18:00")] })).toBe("Here's the plan for Sat.");
+    // "make it Saturday", read by code from the words and checked against the model's date for them.
+    expect(await changed({ day: "Saturday", dayAsDate: "2031-07-19", pings: [ping("2031-07-18", "18:00")] })).toBe("Here's the plan for Sat.");
+    expect(await changed({ pings: [ping("2031-07-17", "09:00")] })).toBe("Here's the plan with a reminder at 9 AM on Thu.");
     expect(await changed({ friends: [] })).toBe("Here's the plan without Noah.");
     expect(await changed({ time: null, pings: [] })).toBe("Here's the updated plan.");
     // A change these lines don't name goes with the general line (from /code-review): "make it a call at 8".
@@ -280,13 +286,13 @@ describe("tell", () => {
     // A ping gone by since it was sent is left off the card, never named as a change (from /code-review).
     const passed = { ...open, pings: [{ day: "2031-07-16", time: "08:00" }, ...open.pings] };
     const told = await tell(
-      fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: [who("Noah", "f1")], pings: passed.pings }], offerNote: false } })).ai,
+      fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: [who("Noah", "f1")], pings: passed.pings.map((p) => ping(p.day, p.time)) }], offerNote: false } })).ai,
       pool, user, { ...ask("same"), cards: [passed] }, randomUUID(), NOW,
     );
     expect((told as { line?: string }).line).toBe("Here's the updated plan.");
     // A reminder's pings are its times (from /code-review: "Here's the reminder with a reminder…").
     const books = { ref: "card-2", kind: "reminder" as const, what: "Book the hotel", friendIds: [], pings: [{ day: "2031-07-20", time: "09:00" }] };
-    const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: null, pings: [{ day: "2031-07-17", time: "09:00" }], needed: [] };
+    const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: null, happensOnAsDate: "", pings: [ping("2031-07-17", "09:00")], needed: [] };
     const reminded = await tell(fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [moved], offerNote: false } })).ai, pool, user, { ...ask("Thursday at 9 instead"), cards: [books] }, randomUUID(), NOW);
     expect((reminded as { line?: string }).line).toBe("Here's the reminder at 9 AM on Thu.");
   });
