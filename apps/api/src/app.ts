@@ -28,8 +28,8 @@ import type { ReminderStore } from "./modules/reminders/store.js";
 import type { ReminderAnswers } from "./modules/reminders/answers.js";
 import { reminderAnswerRoutes } from "./modules/reminders/answer-routes.js";
 import { deviceRoutes, type DeviceStore } from "./modules/reminders/devices.js";
-import type { Agent } from "./modules/agent/agent.js";
-import { agentRoutes } from "./modules/agent/routes.js";
+import type { Agent, AgentTraces } from "./modules/agent/agent.js";
+import { agentRoutes, traceRoutes } from "./modules/agent/routes.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
 import { comingUpRoutes } from "./modules/promises/coming-up.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
@@ -69,6 +69,9 @@ export interface AppConfig {
   reminders: ReminderStore & ReminderAnswers & DeviceStore;
   // The chat's Nudge (specs/010-nudge-agent). Tests that don't use it leave it out.
   agent?: Agent;
+  // The agent's message steps, for the chat inspector: on the Mac and staging only (agent.ts, tracesFor). null or left out: no
+  // GET /v1/debug/agent-trace route.
+  traces?: AgentTraces | null;
   // Text drafts (AGENT_ENABLED, and "draft" in AGENT_JOBS when set). Tests that don't set it: on.
   draftsOn?: boolean;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
@@ -172,6 +175,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);
       deviceRoutes(config.reminders, config.users)(signedIn);
       if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now));
+      if (config.traces != null) traceRoutes(config.traces)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.reminders, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       checkInRoutes(config.checkIns, config.users, config.now)(signedIn);

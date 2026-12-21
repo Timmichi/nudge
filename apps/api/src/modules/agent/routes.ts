@@ -7,7 +7,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import { NotFound } from "../promises/routes.js";
 import type { Card } from "../ai/tell-cards.js";
 import type { UserStore } from "../me/users.js";
-import type { Agent, AgentAnswer } from "./agent.js";
+import type { Agent, AgentAnswer, AgentTraces } from "./agent.js";
 
 // The most characters in a message (decision 9), as a person counts them: about 2 minutes of talking.
 export const MESSAGE_MAX = 2000;
@@ -193,5 +193,19 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
         return saved ? reply.code(204).send(null) : reply.code(404).send({ error: "not_found" });
       },
     );
+  };
+}
+
+// The Mac and staging only (the chat inspector, apps/api/evals/inspector): one of your messages' steps, by its
+// actionId; 404 for one that isn't yours or wasn't kept (stopped before the AI, a resend, or the server restarted).
+// The server registers it only with traces (tracesFor: APP_ENV local or staging), so production has no such route.
+// Hidden from openapi.json: the app never calls it.
+export function traceRoutes(traces: AgentTraces) {
+  return (app: FastifyInstance): void => {
+    const route = "/v1/debug/agent-trace/:actionId";
+    app.get<{ Params: { actionId: string } }>(route, { schema: { hide: true } }, async (request, reply) => {
+      const trace = traces.find(request.userId, request.params.actionId);
+      return trace === null ? reply.code(404).send({ error: "not_found" }) : trace;
+    });
   };
 }

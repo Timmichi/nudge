@@ -16,6 +16,11 @@ const PRICES = {
 };
 const LONG_PROMPT = 100_000;
 
+// The prices for a call with this many tokens in: the whole request at the higher prices past 100,000. Also the chat
+// inspector's, for a staging message, whose ai_calls row it can't read.
+export const pricesFor = (inputTokens: number): { input: string; output: string } =>
+  inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
+
 // 40 calls per account a Nudge day (nightly and rerolls together, back at 3 AM) and 20,000 a month for the whole app
 // (a calendar month in UTC, as Anthropic's own spend limit counts it).
 export const DAILY_CAP = 40;
@@ -91,7 +96,7 @@ export interface Call {
 // Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
 // An account deleted while its call was out still has the call logged, with no owner, so it counts towards the month.
 export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
-  const price = call.inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
+  const price = pricesFor(call.inputTokens);
   await db.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id,
                            action_id, input_text, output_text)

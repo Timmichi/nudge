@@ -20,7 +20,7 @@ import { sendPings } from "./modules/reminders/pings.js";
 import { sendOwnNotes } from "./modules/reminders/own-notes.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
-import { createAgent, jobEnabled } from "./modules/agent/agent.js";
+import { createAgent, jobEnabled, tracesFor } from "./modules/agent/agent.js";
 import { forgetOldWords } from "./modules/ai/calls.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
@@ -64,6 +64,8 @@ const queue: { jobs?: Jobs } = {};
 const allowTestUsers = testSignInAllowed(process.env);
 const friends = createFriendStore(pool);
 const users = createUserStore(pool, { pretendDays: stagingRoutes });
+// The chat inspector's traces: on the Mac and staging only (APP_ENV local or staging), never on production.
+const traces = tracesFor(process.env);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
@@ -76,7 +78,9 @@ const app = buildApp(
       on: { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") },
       friends,
       users,
+      traces,
     }),
+    traces,
     draftsOn: jobEnabled(process.env, "draft"),
     now: () => new Date(),
     deletion:
