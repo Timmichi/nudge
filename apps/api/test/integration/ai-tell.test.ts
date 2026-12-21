@@ -258,6 +258,20 @@ describe("tell", () => {
     expect(await changed({ pings: [{ day: "2031-07-17", time: "09:00" }] })).toBe("Here's the plan with a reminder at 9 AM on Thu.");
     expect(await changed({ friends: [] })).toBe("Here's the plan without Noah.");
     expect(await changed({ time: null, pings: [] })).toBe("Here's the updated plan.");
+    // A change these lines don't name goes with the general line (from /code-review): "make it a call at 8".
+    expect(await changed({ time: "20:00", countsAs: "call" })).toBe("Here's the updated plan.");
+    // A ping gone by since it was sent is left off the card, never named as a change (from /code-review).
+    const passed = { ...open, pings: [{ day: "2031-07-16", time: "08:00" }, ...open.pings] };
+    const told = await tell(
+      fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: ["Noah"], pings: passed.pings }], offerNote: false } })).ai,
+      pool, user, { ...ask("same"), cards: [passed] }, randomUUID(), NOW,
+    );
+    expect((told as { line?: string }).line).toBe("Here's the updated plan.");
+    // A reminder's pings are its times (from /code-review: "Here's the reminder with a reminder…").
+    const books = { ref: "card-2", kind: "reminder" as const, what: "Book the hotel", friendIds: [], pings: [{ day: "2031-07-20", time: "09:00" }] };
+    const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: null, pings: [{ day: "2031-07-17", time: "09:00" }], needed: [] };
+    const reminded = await tell(fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [moved], offerNote: false } })).ai, pool, user, { ...ask("Thursday at 9 instead"), cards: [books] }, randomUUID(), NOW);
+    expect((reminded as { line?: string }).line).toBe("Here's the reminder at 9 AM on Thu.");
   });
 
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:
@@ -321,9 +335,11 @@ describe("tell", () => {
     // An idea's details are one sentence (evals, tone of "my friend's dad died"): a second is cut. Break: the advice
     // after the first sentence shown.
     const kind = { text: "Send her a short text", details: "Tell her you're thinking of her. Grief takes time, so be patient with her.", countsAs: "text" };
-    const loss = { line: "", answer: { kind: "ideas", ideas: [kind, { ...kind, text: "Drop off a meal" }, { ...kind, text: "Offer to call" }] } };
+    // A title isn't the end of a sentence (from /code-review).
+    const meal = { ...kind, text: "Drop off a meal", details: "Ask Mrs. Patel to help you cook. Then go together." };
+    const loss = { line: "", answer: { kind: "ideas", ideas: [kind, meal, { ...kind, text: "Offer to call" }] } };
     const short = await tell(fakeAnthropic(message(loss)).ai, pool, user, ask("my friend's dad died, help me text her"), randomUUID(), NOW);
-    expect(short).toMatchObject({ answer: { ideas: [{ details: "Tell her you're thinking of her." }, {}, {}] } });
+    expect(short).toMatchObject({ answer: { ideas: [{ details: "Tell her you're thinking of her." }, { details: "Ask Mrs. Patel to help you cook." }, {}] } });
   });
 
   // Decision 10, and the length cut (decision 9): a title cut where your phone number is never shows or logs half of

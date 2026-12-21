@@ -7,6 +7,7 @@ import { z } from "zod";
 import { plainName } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
+import { allToCome } from "../../rules/reminders.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
@@ -269,12 +270,17 @@ function need(card: Card, { friends }: TellAsk): string | null {
 
 // A change to an open card, said as the one thing that changed ("Here's the plan with no reminder."): the general
 // "Here's the updated plan." said nothing of what changed (evals, tone of edit-ping-remove). The general line when
-// more than one thing changed, or something these don't cover.
+// more than one thing changed, or anything these don't name (the words, details, counts as, a stranger's name).
 function changeLine(card: ShownCard, ask: TellAsk): string {
   const thing = { promise: "plan", reminder: "reminder", note: "note" }[card.kind];
   const general = `Here's the updated ${thing}.`;
   const open = ask.cards.find((c) => c.ref === card.ref);
   if (open === undefined || card.kind === "note") return general;
+  const names = card.unknownNames.join();
+  const unnamed =
+    card.what !== open.what || card.details !== (open.details ?? "") || names !== (open.unknownNames ?? []).join() ||
+    (card.kind === "promise" ? card.countsAs !== open.countsAs : card.happensOn !== (open.happensOn ?? null) || card.friendId !== (open.friendIds[0] ?? null));
+  if (unnamed) return general;
   const name = (id: string) => ask.friends.find((f) => f.id === id)?.shortName ?? "";
   const said: string[] = [];
   if (card.kind === "promise") {
@@ -285,17 +291,22 @@ function changeLine(card: ShownCard, ask: TellAsk): string {
     if (card.day !== null && card.day !== open.day) said.push(`for ${dayWord(card.day, ask.today)}`);
     if (card.time !== (open.time ?? null)) said.push(card.time === null ? "with no time" : `at ${clockWord(card.time)}`);
   }
-  const pings = (list: { day: string; time: string }[]) => list.map((p) => `${p.day} ${p.time}`).join();
+  // Only pings still to come count, in any order: one that has passed since is left off the card, never a change
+  // (from /code-review).
+  const pings = (list: { day: string; time: string }[]) =>
+    list.filter((p) => allToCome(ask.timeZone, [p], ask.clock)).map((p) => `${p.day} ${p.time}`).sort().join();
   if (pings(card.pings) !== pings(open.pings)) {
     const [only, second] = card.pings;
+    const at = (p: { day: string; time: string }, withDay: boolean) => {
+      const day = dayWord(p.day, ask.today);
+      return `at ${clockWord(p.time)}${!withDay ? "" : day === "today" ? " today" : ` on ${day}`}`;
+    };
+    // A reminder's own pings are its times ("Here's the reminder at 9 AM on Thu."); a plan's are its reminder, with
+    // the day only when it isn't the plan's own.
     if (only === undefined) said.push("with no reminder");
-    else if (second === undefined) {
-      // The day only when it isn't the plan's own: "at 6 PM", "at 9 AM on Thu", "at 5 PM today".
-      const own = only.day === (card.kind === "promise" ? card.day : card.happensOn);
-      const day = dayWord(only.day, ask.today);
-      said.push(`with a reminder at ${clockWord(only.time)}${own ? "" : day === "today" ? " today" : ` on ${day}`}`);
-    }
-    else said.push("with new reminders");
+    else if (second !== undefined) said.push(card.kind === "reminder" ? "with new times" : "with new reminders");
+    else if (card.kind === "reminder") said.push(at(only, true));
+    else said.push(`with a reminder ${at(only, only.day !== card.day)}`);
   }
   const [change, more] = said;
   return change === undefined || more !== undefined ? general : fit(`Here's the ${thing} ${change}.`, general);
@@ -433,7 +444,8 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
     const forFriend = ask.about === null ? [] : [ask.about.id];
     const ideas = answer.ideas.map((idea): Idea => {
       // Details are one sentence (the prompt's rule, kept in code): a second one is cut (evals, tone of dad-died).
-      const [sentence = ""] = putBack(idea.details, kept).split(/(?<=[.!?])\s+(?=[A-Z])/);
+      // Not after a title or a short form ("Ask Mrs. Patel", "St. Louis"; from /code-review).
+      const [sentence = ""] = putBack(idea.details, kept).split(/(?<!\b(?:Dr|Mr|Mrs|Ms|St|Mt|Jr|Sr|vs|No)\.)(?<=[.!?])\s+(?=[A-Z])/);
       const { what, details } = fitted(putBack(idea.text, kept), sentence, fitsTitle, [...kept.values()]);
       return { ...idea, text: what, details, friendIds: [...forFriend, ...friendsInWords(what, ask.friends, forFriend)] };
     });
