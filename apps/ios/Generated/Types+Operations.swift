@@ -22632,7 +22632,7 @@ internal enum Operations {
     }
     /// Answer one row of the check-in; it counts at once
     ///
-    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. Another answer for the same row replaces this one, putting its stars and rhythm back first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
+    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
@@ -22672,6 +22672,19 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/answer`.
                     internal var answer: Operations.answerCheckIn.Input.Body.jsonPayload.answerPayload
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/after`.
+                    internal enum afterPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case another_day = "another_day"
+                        case friend_cancelled = "friend_cancelled"
+                        case new_day = "new_day"
+                        case remind_me = "remind_me"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/after`.
+                    internal var after: Operations.answerCheckIn.Input.Body.jsonPayload.afterPayload?
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/doneOn`.
+                    internal var doneOn: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/newDay`.
+                    internal var newDay: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -22680,18 +22693,27 @@ internal enum Operations {
                     ///   - friendId:
                     ///   - day:
                     ///   - answer:
+                    ///   - after:
+                    ///   - doneOn:
+                    ///   - newDay:
                     internal init(
                         actionId: Swift.String,
                         bubbleId: Swift.String,
                         friendId: Swift.String? = nil,
                         day: Swift.String,
-                        answer: Operations.answerCheckIn.Input.Body.jsonPayload.answerPayload
+                        answer: Operations.answerCheckIn.Input.Body.jsonPayload.answerPayload,
+                        after: Operations.answerCheckIn.Input.Body.jsonPayload.afterPayload? = nil,
+                        doneOn: Swift.String? = nil,
+                        newDay: Swift.String? = nil
                     ) {
                         self.actionId = actionId
                         self.bubbleId = bubbleId
                         self.friendId = friendId
                         self.day = day
                         self.answer = answer
+                        self.after = after
+                        self.doneOn = doneOn
+                        self.newDay = newDay
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
@@ -22699,6 +22721,9 @@ internal enum Operations {
                         case friendId
                         case day
                         case answer
+                        case after
+                        case doneOn
+                        case newDay
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/content/application\/json`.
@@ -22743,6 +22768,19 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row/answer`.
                             internal var answer: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload.answerPayload
+                            /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row/after`.
+                            internal enum afterPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case another_day = "another_day"
+                                case friend_cancelled = "friend_cancelled"
+                                case new_day = "new_day"
+                                case remind_me = "remind_me"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row/after`.
+                            internal var after: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload.afterPayload?
+                            /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row/doneOn`.
+                            internal var doneOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row/newDay`.
+                            internal var newDay: Swift.String?
                             /// Creates a new `rowPayload`.
                             ///
                             /// - Parameters:
@@ -22750,22 +22788,34 @@ internal enum Operations {
                             ///   - friendId:
                             ///   - day:
                             ///   - answer:
+                            ///   - after:
+                            ///   - doneOn:
+                            ///   - newDay:
                             internal init(
                                 bubbleId: Swift.String,
                                 friendId: Swift.String? = nil,
                                 day: Swift.String,
-                                answer: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload.answerPayload
+                                answer: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload.answerPayload,
+                                after: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload.afterPayload? = nil,
+                                doneOn: Swift.String? = nil,
+                                newDay: Swift.String? = nil
                             ) {
                                 self.bubbleId = bubbleId
                                 self.friendId = friendId
                                 self.day = day
                                 self.answer = answer
+                                self.after = after
+                                self.doneOn = doneOn
+                                self.newDay = newDay
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case bubbleId
                                 case friendId
                                 case day
                                 case answer
+                                case after
+                                case doneOn
+                                case newDay
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row`.
