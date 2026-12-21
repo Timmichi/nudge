@@ -396,7 +396,7 @@ time; tidying gives your words back as they were, with no "not tidied" mark. The
 ## The AI calls
 
 All server-side, `claude-haiku-5-5`, structured output checked again with Zod, the SDK's 2 quick retries, at most
-15 seconds before "Couldn't reach Nudge · Try again". A spend limit (Anthropic's monthly cap, or one set in the Console)
+15 seconds before "Couldn't reach Nudge · Try again". A spend limit (one of Anthropic's caps, or one set in the Console)
 fails every call until it's raised, so it isn't retried, and each call it stops is reported to Sentry by name.
 
 | Purpose | When | Answer form |

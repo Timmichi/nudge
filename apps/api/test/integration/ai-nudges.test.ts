@@ -279,7 +279,8 @@ describe("writeNudges", () => {
   });
 
   // Break: retrying a spend limit, which keeps failing until it's raised or the month turns, or not reporting it, so
-  // every AI call fails and nobody hears. Anthropic's own cap answers 429 with its code; a limit we set answers 400.
+  // every AI call fails and nobody hears. Anthropic's caps (monthly, or a contract's) answer 429 with their code; a
+  // limit we set in the Console answers 400.
   it("give up at once on a spend limit, and report it", async () => {
     const user = await newUser();
     const reported: string[] = [];
@@ -295,18 +296,24 @@ describe("writeNudges", () => {
       message: "You have reached your API usage limits: your organization has crossed its monthly API usage threshold",
       details: { error_code: "enforced_spend_limit_reached" },
     });
+    const contract = refusing(429, {
+      type: "rate_limit_error",
+      message: "You have reached your contract's API usage limits",
+      details: { error_code: "contract_spend_limit_reached" },
+    });
     const ours = refusing(400, {
       type: "invalid_request_error",
       message: "You have reached your specified API usage limits. You will regain access on 2032-01-01 at 00:00 (UTC).",
     });
-    for (const fetch of [cap, ours]) {
+    for (const fetch of [cap, contract, ours]) {
       const ai = anthropicFrom({ ANTHROPIC_API_KEY: "test" }, report, fetch);
       expect(await writeNudges(ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
     }
     expect([sent, reported]).toEqual([
-      2,
+      3,
       [
         "The Anthropic spend limit is reached, so AI calls fail until it's raised: EnforcedSpendLimitReachedError 429",
+        "The Anthropic spend limit is reached, so AI calls fail until it's raised: ContractSpendLimitReachedError 429",
         "The Anthropic spend limit is reached, so AI calls fail until it's raised: BadRequestError 400",
       ],
     ]);

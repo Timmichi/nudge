@@ -42,16 +42,17 @@ export function anthropicFrom(
   return { ask, report };
 }
 
-// The SDK retries every 429, but Anthropic's spend cap (a 429 with the code enforced_spend_limit_reached and no
-// retry-after) keeps failing until it's raised, so its retries only make people wait. Marking the answer with the
+// The SDK retries every 429, but Anthropic's spend caps (a 429 with one of these codes and no retry-after) keep
+// failing until they're raised, so their retries only make people wait. Marking the answer with the
 // x-should-retry header the SDK obeys stops them.
+const SPEND_CAP_CODES = new Set<unknown>(["enforced_spend_limit_reached", "contract_spend_limit_reached"]);
 function spendCapFinal(fetch: typeof globalThis.fetch): typeof globalThis.fetch {
   return async (input, init) => {
     const response = await fetch(input, init);
     if (response.status !== 429) return response;
     const body = await response.text();
     const headers = new Headers(response.headers);
-    if (errorCode(body) === "enforced_spend_limit_reached") headers.set("x-should-retry", "false");
+    if (SPEND_CAP_CODES.has(errorCode(body))) headers.set("x-should-retry", "false");
     return new Response(body, { status: response.status, statusText: response.statusText, headers });
   };
 }
@@ -184,10 +185,11 @@ function withList(friends: FriendToWrite[], written: (Nudge | null)[]): Nudge[] 
   });
 }
 
-// A spend limit: Anthropic's monthly cap for the account (429, with its own code) or one we set in the Console (400,
-// known only by its message). Either fails every call until it's raised or the month turns.
+// A spend limit: one of Anthropic's caps, monthly or a contract's (429, each with its own code), or one we set in the
+// Console (400, known only by its message). Each fails every call until it's raised or the month turns.
 const spendLimit = (error: unknown): boolean =>
   error instanceof Anthropic.EnforcedSpendLimitReachedError ||
+  error instanceof Anthropic.ContractSpendLimitReachedError ||
   (error instanceof Anthropic.BadRequestError && /^You have reached your specified/.test(apiMessage(error)));
 const apiMessage = (error: InstanceType<typeof Anthropic.APIError>): string => {
   const body = error.error as { error?: { message?: unknown } } | undefined;
