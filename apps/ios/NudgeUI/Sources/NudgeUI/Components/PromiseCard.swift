@@ -99,7 +99,7 @@ public struct FieldRow: View {
         // VoiceOver: "Counts as Meet up", then what tapping does ("Change"), or that it's locked.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            [label, value, guess == .none ? nil : "Nudge's guess"].compactMap(\.self).joined(separator: ", ")
+            [label, value].compactMap(\.self).joined(separator: " ") + (guess == .none ? "" : ", Nudge's guess")
         )
         .accessibilityValue(trailing == .locked ? "Locked on its day" : "")
         .accessibilityHint(trailing == .locked ? "" : trailingWords ?? "")
