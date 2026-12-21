@@ -59,11 +59,16 @@ describe("the job queue", () => {
     // call per keystroke pause), or asks after the first dropped (lines saved then never read).
     const someone = randomUUID();
     await Promise.all([jobs.readSoon(someone), jobs.readSoon(someone), jobs.readSoon(someone)]);
-    const waiting = await client.query<{ later: boolean }>(
-      "select start_after > now() + interval '1 second' as later from pgboss.job where name = $1 and singleton_key = $2 order by start_after",
+    // Each in the person's group, read one at a time (from /code-review: a slow call and the next never overlap).
+    const waiting = await client.query<{ later: boolean; group_id: string }>(
+      `select start_after > now() + interval '1 second' as later, group_id from pgboss.job
+       where name = $1 and singleton_key = $2 order by start_after`,
       [READ_LINES_JOB, someone],
     );
-    expect(waiting.rows).toEqual([{ later: false }, { later: true }]);
+    expect(waiting.rows).toEqual([
+      { later: false, group_id: someone },
+      { later: true, group_id: someone },
+    ]);
     for (let tries = 0; tries < 50 && read.length === 0; tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
     expect(read).toEqual([someone]);
 

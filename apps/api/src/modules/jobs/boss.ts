@@ -28,6 +28,7 @@ export const PINGS_JOB = "send-pings";
 // dropped (pg-boss's debounce, keyed by person). Never retried by pg-boss: lines left unread are read on the next ask.
 export const READ_LINES_JOB = "read-lines";
 const READ_EVERY_SECONDS = 60;
+const READ_AT_ONCE = 5;
 
 // pg-boss runs in the same Postgres as the app (spec section 5), keeping its tables in its own "pgboss" schema. Its
 // jobs are the hourly wipe (`wipe`), the nightly nudges (`makeNudges`) and settling (`settle`); a run that fails is
@@ -45,7 +46,7 @@ export async function startJobs(
   const boss = new PgBoss({ connectionString, application_name: "nudge-api-jobs", max: 2 });
   let running = false;
   const readSoon = async (userId: string): Promise<void> => {
-    await boss.sendDebounced(READ_LINES_JOB, { userId }, null, READ_EVERY_SECONDS, userId);
+    await boss.sendDebounced(READ_LINES_JOB, { userId }, { group: { id: userId } }, READ_EVERY_SECONDS, userId);
   };
   boss.on("error", onError);
   boss.on("stopped", () => {
@@ -78,7 +79,9 @@ export async function startJobs(
       await sendPings();
     });
     await boss.createQueue(READ_LINES_JOB, { retryLimit: 0, expireInSeconds: 5 * 60 });
-    await boss.work<{ userId: string }>(READ_LINES_JOB, async (asked) => {
+    // A few people at once, so one slow call doesn't hold up everyone's tags (from /code-review), and one at a time
+    // per person (their group), so a slow call and the next minute's never read the same lines twice.
+    await boss.work<{ userId: string }>(READ_LINES_JOB, { localConcurrency: READ_AT_ONCE, groupConcurrency: 1 }, async (asked) => {
       for (const job of asked) if (await readLines(job.data.userId)) await readSoon(job.data.userId);
     });
   } catch (error) {
