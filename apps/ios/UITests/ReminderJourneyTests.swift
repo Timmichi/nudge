@@ -175,7 +175,8 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText(" and the fern")
         XCTAssertTrue(app.buttons["More"].exists, "More should be over the keyboard, beside Done")
         attachScreenshot(named: "8-change-in-tray")
-        app.buttons["Done"].tap()
+        // The keyboard's own key says Done too; either saves.
+        app.buttons["Done"].firstMatch.tap()
         let changed = app.buttons["Water the plants and the fern"]
         XCTAssertTrue(changed.waitForExistence(timeout: 10), "Done should keep the new words")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should put the keyboard away")

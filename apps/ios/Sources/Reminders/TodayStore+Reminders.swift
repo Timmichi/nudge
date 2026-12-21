@@ -78,15 +78,19 @@ extension TodayStore {
     }
 
     /// The words changed right in the tray (Tim, 2026-12-21): only they are sent, without the spaces around them. Left
-    /// empty or unchanged, nothing is sent.
-    func changeWords(_ reminder: ReminderItem, to words: String) async {
+    /// empty or unchanged, nothing is sent. `was`: the words last sent, which can be newer than the board's while an
+    /// earlier change is still on its way.
+    func changeWords(_ reminder: ReminderItem, from was: String, to words: String) async {
         let what = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !what.isEmpty, what != reminder.what else { return }
+        guard !what.isEmpty, what != was else { return }
+        let before = ReminderItem(
+            id: reminder.id, friendId: reminder.friendId, what: was, details: reminder.details,
+            happensOn: reminder.happensOn, day: reminder.day, pings: reminder.pings)
         let fields = ReminderDraft(
             what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
             pings: reminder.pings)
         await save("Change reminder words", hiding: nil) { [api] in
-            await ReminderCalls.change(api, reminder, to: fields)
+            await ReminderCalls.change(api, before, to: fields)
         } then: { _ in
         }
     }

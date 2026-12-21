@@ -54,6 +54,8 @@ struct RemindersTray: View {
         // Its reminder gone (ticked or deleted elsewhere), or its details emptied: no bubble, and no catcher left.
         .onChange(of: reminders) { _, now in
             if let peeking, now.first(where: { $0.id == peeking })?.details.isEmpty != false { self.peeking = nil }
+            // The row whose words were changing left (ticked or deleted): nothing to save, and the bar comes back.
+            if let id = changing?.reminder.id, !now.contains(where: { $0.id == id }) { changing = nil }
         }
         .toolbar {
             if changing != nil {
@@ -116,16 +118,19 @@ struct RemindersTray: View {
         openCard(reminder, what: words)
     }
 
-    /// Done, Return, or the tray closing: the new words are saved, and stay on the row while they're sent.
+    /// Done, Return, the keyboard going, or the tray closing: the new words are saved, and stay on the row while
+    /// they're sent. Compared with the words last sent, so a quick second change counts (from /code-review).
     private func finishChanging() {
         guard let (reminder, words) = changing else { return }
         changing = nil
+        let was = sent[reminder.id] ?? reminder.what
         let shown = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !shown.isEmpty, shown != reminder.what else { return }
+        guard !shown.isEmpty, shown != was else { return }
         sent[reminder.id] = shown
         Task {
-            await store.changeWords(reminder, to: words)
-            sent[reminder.id] = nil
+            await store.changeWords(reminder, from: was, to: words)
+            // A newer change on its way keeps its words on the row.
+            if sent[reminder.id] == shown { sent[reminder.id] = nil }
         }
     }
 }

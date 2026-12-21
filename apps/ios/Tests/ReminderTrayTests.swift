@@ -154,20 +154,29 @@ import Testing
     }
 
     // Tim's pick on the quick reminder board (2026-12-21): the words changed right in the tray send only the words,
-    // without the spaces around them; words left empty or unchanged send nothing. Break: the pings sent back too (a
-    // come-due one makes the server refuse the change), or cleared words sent, which the server refuses.
+    // without the spaces around them; words left empty or unchanged send nothing. Changed back while the first change
+    // is still on its way, the old words are sent again (from /code-review on #762). Break: the pings sent back too (a
+    // come-due one makes the server refuse the change), cleared words sent, which the server refuses, or a change back
+    // compared with the board's words, so the server keeps the first change.
     @Test func changingTheWordsInTheTraySendsOnlyTheWords() async throws {
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
-        let (store, server) = await store(with: [gym], then: [Self.answer(done: false), Self.today([gym])])
-        await store.changeWords(gym, to: "  ")
-        await store.changeWords(gym, to: "Gym ")
+        let (store, server) = await store(
+            with: [gym],
+            then: [Self.answer(done: false), Self.today([gym]), Self.answer(done: false), Self.today([gym])])
+        await store.changeWords(gym, from: "Gym", to: "  ")
+        await store.changeWords(gym, from: "Gym", to: "Gym ")
         #expect(server.bodies.count == 1, "Only Today's read")
 
-        await store.changeWords(gym, to: " Gym at 6 ")
+        await store.changeWords(gym, from: "Gym", to: " Gym at 6 ")
         let change = try #require(server.requests.lastIndex { $0.method == .patch })
         #expect(server.requests[change].path == "/v1/reminders/r1")
         let sent = try #require(json(server.bodies[change]))
         #expect(sent as NSDictionary == ["what": "Gym at 6"])
+
+        await store.changeWords(gym, from: "Gym at 6", to: "Gym")
+        let back = try #require(server.requests.lastIndex { $0.method == .patch })
+        #expect(back > change)
+        #expect(try #require(json(server.bodies[back])) as NSDictionary == ["what": "Gym"])
     }
 
     // Spec "Smaller rules": "Make it a promise" opens the promise card with the reminder's words, friend and day, and
