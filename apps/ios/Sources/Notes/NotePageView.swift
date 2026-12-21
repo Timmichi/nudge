@@ -13,6 +13,8 @@ struct NotePageView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The line with the keyboard, by id.
     @FocusState private var typing: String?
+    /// The friend or day tray a line's menu opened.
+    @State private var tray: NoteLineTray.Pick?
 
     var body: some View {
         ScrollView {
@@ -30,6 +32,8 @@ struct NotePageView: View {
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .bottom) { problem.padding(.bottom, NudgeSpace.l).padding(.horizontal, NudgeSpace.l) }
+        .overlay(alignment: .bottom) { trayShown }
+        .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .task { await store.load() }
         .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
@@ -79,9 +83,51 @@ struct NotePageView: View {
                 .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
                 .focused($typing, equals: typed.id)
             if !typed.isBlank {
-                let saved = store.page?.lines.first { $0.id == typed.id }
-                NoteLine(tags: saved.map(tags) ?? [], dates: saved.map(dates) ?? [], act: nil) { EmptyView() }
+                let saved = savedLine(typed.id)
+                NoteLine(tags: tags(saved), dates: dates(saved), act: acting(on: saved)) { EmptyView() }
             }
+        }
+    }
+
+    /// The line as the server last sent it; a line not saved yet has no tags or dates.
+    private func savedLine(_ id: String) -> NotePage.Line {
+        store.page?.lines.first { $0.id == id }
+            ?? NotePage.Line(id: id, text: "", writtenOn: store.day, tags: [], unsure: [], me: nil, dates: [])
+    }
+
+    private func acting(on line: NotePage.Line) -> (NoteLineAction) -> Void { { act($0, on: line) } }
+
+    /// A tap in a line's menu: sent at once, or a tray to pick from first.
+    private func act(_ action: NoteLineAction, on line: NotePage.Line) {
+        switch line.ask(action) {
+        case .send(let change): Task { await store.change(line.id, change) }
+        case .pickWho(let replacing):
+            typing = nil
+            tray = .who(line: line.id, replacing: replacing)
+        case .pickDay(let place):
+            typing = nil
+            tray = .day(line: line.id, place: place, from: line.dates.first { $0.place == place }?.on ?? store.day)
+        case nil: break
+        }
+    }
+
+    @ViewBuilder private var trayShown: some View {
+        if let tray {
+            NoteLineTray(pick: tray, friends: friends, photos: photos) {
+                self.tray = nil
+            } keep: { picked in
+                self.tray = nil
+                switch tray {
+                case .who(let line, let replacing):
+                    guard let change = savedLine(line).picked(picked, replacing: replacing) else { return }
+                    Task { await store.change(line, change) }
+                case .day(let line, let place, _):
+                    Task { await store.change(line, NoteLineChange(date: .init(place: place, to: .on(picked)))) }
+                }
+            }
+            .id(tray.id)
+            .ignoresSafeArea(.container, edges: .bottom)
+            .transition(.move(edge: .bottom))
         }
     }
 
@@ -102,11 +148,14 @@ struct NotePageView: View {
     @ViewBuilder private var problem: some View {
         let note = store.isToday ? "Today's note" : "This note"
         switch store.problem {
-        case .couldntSave:
+        case .couldntSave, .couldntChange:
             Button {
-                Task { await store.save() }
+                Task { await store.tryAgain() }
             } label: {
-                Toast("Couldn't save · Try again", systemImage: "arrow.clockwise")
+                Toast(
+                    store.problem == .couldntChange
+                        ? "Couldn't save your change · Try again" : "Couldn't save · Try again",
+                    systemImage: "arrow.clockwise")
             }
             .buttonStyle(.plain)
         case .full:
@@ -132,7 +181,7 @@ struct NotePageView: View {
             let named = Self.isName(unsure.said, of: choices.map(\.name))
             tags.append(
                 NoteTag(
-                    id: "unsure:\(unsure.said)",
+                    id: NotePage.Line.unsureTag(unsure.said),
                     named ? .unsure(said: unsure.said, choices: choices) : .who(said: unsure.said, choices: choices)))
         }
         return tags

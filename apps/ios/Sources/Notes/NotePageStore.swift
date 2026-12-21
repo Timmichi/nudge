@@ -24,6 +24,8 @@ import os
     /// Why what's typed isn't saved.
     enum Problem: Equatable {
         case couldntSave
+        /// A change from a line's menu didn't get through.
+        case couldntChange
         case full
         case inRecentlyDeleted
     }
@@ -69,6 +71,8 @@ import os
     private var restoring = false
     /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
     private var seen: Set<String> = []
+    /// The menu change that didn't get through, for Try again.
+    private var unsent: (line: String, change: NoteLineChange)?
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client, day: String, clock: any Clock<Duration> = ContinuousClock()) {
@@ -128,6 +132,32 @@ import os
         guard fitted != title else { return }
         title = fitted
         changed()
+    }
+
+    /// A change from a line's menu (PATCH /v1/notes/lines/:id), once what's typed is saved, so a new line is on the
+    /// server first. The answer is the page with the line's tags and dates as they are now; its version doesn't move.
+    func change(_ line: String, _ change: NoteLineChange) async {
+        await flush()
+        do {
+            let answer = try await api.changeNoteLine(path: .init(id: line), body: .json(change.body)).ok.body.json
+            adopt(try NotePage(answer), words: !edited && saving == nil)
+            unsent = nil
+            problem = nil
+        } catch {
+            Self.log.error(
+                "PATCH /v1/notes/lines/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            unsent = (line, change)
+            problem = .couldntChange
+        }
+    }
+
+    /// Try again on "Couldn't save": the menu change that didn't get through, or the page.
+    func tryAgain() async {
+        if let unsent {
+            await change(unsent.line, unsent.change)
+        } else {
+            await save()
+        }
     }
 
     /// Saves now what's waiting for the pause: leaving the page, or before changing a line on the server.
