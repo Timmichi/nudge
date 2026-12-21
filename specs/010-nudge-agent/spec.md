@@ -35,8 +35,17 @@ tap. Nothing is saved, sent or changed until you tap.
    wait until you say or pick one.
 7. **Ask for ideas.** On a rhythm nudge (its sheet, or the top of "More ideas"): three ideas for that friend, each
    with its type and **Use this**; quick replies (Low-key, Outdoors, Big gesture, Only calls, Only texts, Something
-   new, More like the first) or your own words bring three more. Also from the bar: "what should I do with Noah?"
-   gives the same three ideas for Noah (Tim 2026-12-14).
+   new, More like the first) or your own words bring three more (Tim 2026-12-14). In the chat, ideas are a
+   conversation (board "Exploring · asking Nudge for ideas, as a conversation", approved by Tim 2026-12-20):
+   - Ideas are three lines in one message, never cards: each is the idea's words and its kind's icon, under "3 ideas
+     for Noah" ("3 texts for Noah" when they're all texts, "3 ideas for you" for Just me). The same quick replies sit
+     under each set; new ideas come below and older ones stay where they were, still tappable.
+   - Asking with no friend named ("What can I do?", "Give me some ideas") gets one question first, "Who's it for?",
+     with your friends' chips, the one most due first, then **Just me**. A chip answers as if you'd typed it, and
+     typing a name works too.
+   - Tapping an idea (or saying "let's do the tacos") makes that one card: it ticks the line, says "Here's a plan.
+     Which day works?", and "Which day works?" opens the day tray. The card has the idea's friend and its kind as
+     Counts as. A Just me idea is a promise to yourself, with no Counts as.
 8. **Ask Nudge on any card.** Every promise, reminder and note card has the Ask Nudge pill: tap it and the chat
    opens with the card pinned; Nudge shows the change on the card, and nothing changes until you save.
 9. **Draft a text.** On a Text bubble's Show up now sheet (F6), Change it: Warmer, Shorter, More casual, or your
@@ -71,10 +80,10 @@ decision, with their own tests).
 - **Voice:** one short, warm line before the cards, with the friend's name, no emoji, at most 100 characters ("Here's
   a plan for Noah."). No human name, no personality, never asks how you feel. The server writes this line from the
   answer, never the model, so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
-  promise…" with no card): "Here's a plan for Noah.", "Here's a note and a reminder for Noah.", "Here are 3 ideas for
-  Sam.", for a card the chat already shows the one thing that changed ("Here's the plan with no reminder.", "Here's
-  the plan at 8 PM.", "Here's the plan for Sat.", "Here's the plan without Sam.", or "Here's the updated plan." when
-  more than one did), "Which day do you want to call Noah?" for a
+  promise…" with no card): "Here's a plan for Noah.", "Here's a note and a reminder for Noah.", "3 ideas for Sam" (the
+  ideas' heading), for a card the chat already shows the one thing that changed ("Here's the plan with no reminder.",
+  "Here's the plan at 8 PM.", "Here's the plan for Sat.", "Here's the plan without Sam.", or "Here's the updated plan."
+  when more than one did), "Which day do you want to call Noah?" for a
   missing day, "When do you want the reminder?", "Who is Lily?", "Which Sam do you mean?" and "Want to send that as
   feedback?".
 - **Speaking** (Q29, decided 2026-12-14): **tap** the mic to start, ✓ to finish, ✕ to throw it away; there is no
@@ -101,10 +110,11 @@ decision, with their own tests).
   down from its top, shrinks it back into the pill or orb as the keyboard goes down. With Reduce Motion it fades in
   and out. The one-time OK before Nudge uses AI (decision 8) puts the keyboard away, so your words and the card
   both show.
-- **Back to the newest:** scrolled up more than about a screen from the bottom, a glass pill floats centred above the
-  box and its chips: "Latest ⌄", or "2 new ⌄" when 2 messages came while you were up there. Tapping it scrolls
-  smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you to the newest. It
-  floats, so nothing moves, and it hides while a part of a card is being changed (Tim, 2026-12-17).
+- **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows at the
+  right end of the ＋ Promise, ＋ Reminder and ＋ Note row, with a count when messages came while you were up there.
+  Tapping it scrolls smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you
+  to the newest. It sits in the row, outside the chat, so it covers nothing and the row keeps its height; it hides
+  while a part of a card is being changed (Tim, 2026-12-17; moved off the chat 2026-12-20, ideas board).
 
 ## Changing a card by hand
 
@@ -252,6 +262,8 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Crisis screen** (full screen, quiet, one button "Close"): "If you or someone you know is thinking about suicide
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
+- **Asking who ideas are for:** "Who's it for?", with your friends (most due first) and Just me. After an idea is
+  tapped: "Here's a plan. Which day works?" ("Here's a plan for you." for Just me). No AI tag on either.
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
 - **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, then send it again." With the Notes tab (F8): "Shorten
   it, or save it as a note." and **Save as a note**.
@@ -275,7 +287,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 
 | Purpose | When | Answer form |
 |---|---|---|
-| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
+| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
 | `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |
@@ -290,6 +302,11 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   own. Nobody named, nobody picked: the promise is for just you, and the app shows no Counts as (the kind Nudge chose
   stays on the card for a friend added later). A name two friends share puts neither on it; a name inside a longer
   one is the longer one's ("Sam K." isn't Sam).
+- "Who's it for?", in code: an ideas answer for no friend (none named in the message, and none from the ideas just
+  before it: "Only texts" after "3 ideas for Noah" is still for Noah) is asked about instead, unless the message says
+  it's for you ("just me", "for myself") or answers the question already asked. The answer then has no ideas, and
+  `whoFor`: up to 5 friends, the one whose rhythm is due soonest first, friends with no rhythm or on a break last. The
+  reply to the question is taken as said: a friend's name gives ideas for them, anything else ideas for you.
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future). A
   ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
   reminder?", so one past ping never costs the whole answer.
