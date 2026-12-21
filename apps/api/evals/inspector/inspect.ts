@@ -15,6 +15,7 @@ import pg from "pg";
 import { signUp, turnsAfter, type Account, type Card, type Reply, type Turn } from "../client.js";
 import type { TellTrace } from "../../src/modules/ai/tell.js";
 import { apiDir, evalKey, fakeSupabase, prepareDatabase, startApi } from "../harness.js";
+import { stepsOf } from "./steps.js";
 
 const PAGE_PORT = 3150;
 const API_PORT = 3151;
@@ -93,7 +94,8 @@ async function main(): Promise<void> {
       [reply.actionId],
     );
     const trace = traced.status === 200 ? (traced.json as unknown as TellTrace) : null;
-    const entry = { said: text, reply, trace, steps: null, calls: calls.rows };
+    const steps = trace === null ? null : stepsOf(trace, chat.account.names);
+    const entry = { said: text, reply, trace, steps, calls: calls.rows };
     chat.turns = [...chat.turns, ...turnsAfter(text, reply, chat.account.names)].slice(-TURNS_MAX);
     chat.open = placed(chat.open, reply.cards);
     chat.entries.push(entry);
