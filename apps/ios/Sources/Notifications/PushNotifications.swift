@@ -81,8 +81,8 @@ import os
         await refresh()
     }
 
-    /// Signed out: this phone's address is given up, so the signed-out account's pings stop coming here. The next
-    /// sign-in asks iOS for an address again (`refresh`).
+    /// Signed out: this phone's address is given up, so iOS shows none of the old account's pings, and Apple's 410 for
+    /// the next one deletes the server's row. The next sign-in asks iOS for an address again (`refresh`).
     func signedOut() {
         UIApplication.shared.unregisterForRemoteNotifications()
         token = nil
