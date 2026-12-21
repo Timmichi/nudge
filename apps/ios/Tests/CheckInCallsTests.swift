@@ -37,6 +37,58 @@ import Testing
         #expect(answer["doneOn"] as? String == "2026-12-14")
     }
 
+    private static let callPriya = CheckInRow(
+        day: "2026-12-13", bubbleId: "b1", friendId: "priya", title: "Call Priya", kind: .promise,
+        answers: [.yes, .no],
+        needsAnswer: true)
+
+    // Break: a 409 not_waiting on a tap (its day settled or closed meanwhile) read as a tap that couldn't save, so the
+    // row offers Try again for an answer that can never go in.
+    @Test func aTapNoLongerWaitingMeansReadItAgain() async {
+        let conflict = StubTransport(status: .conflict, json: #"{"error":"not_waiting"}"#)
+        let tap = CheckInTap(actionId: UUID().uuidString, row: Self.callPriya, answer: .yes, then: nil)
+        #expect(await calls(conflict).answer(tap) == .notWaiting)
+    }
+
+    // specs/008-stars-streak, "The API": POST /check-in/answers. Break: Did it another day sent without its day, the
+    // stars line missing Kept your word, or the stars chip given the wrong total.
+    @Test func aPickUnderANoGoesWithItsDayAndComesBackSaved() async throws {
+        let ok = StubTransport(
+            json: #"""
+                {"changeId":"c1","row":{"bubbleId":"b1","friendId":"priya","day":"2026-12-13","answer":"no",
+                 "after":"another_day","doneOn":"2026-12-12","newDay":null},
+                 "stars":{"kind":30,"keptYourWord":10,"noneBecause":null,"weekFull":false},
+                 "starsNow":{"total":125,"week":85},"closed":[],"dayAnswered":true}
+                """#)
+        let tap = CheckInTap(
+            actionId: UUID().uuidString, row: Self.callPriya, answer: .no, then: .didItAnotherDay("2026-12-12"))
+        #expect(
+            await calls(ok).answer(tap)
+                == .saved(
+                    CheckInGiven(answer: .no, then: .didItAnotherDay("2026-12-12"), stars: 40),
+                    stars: StarsNow(total: 125, week: 85), closed: []))
+        let body = try #require(ok.bodies.first.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) })
+        let sent = try #require(body as? [String: Any])
+        #expect(sent["after"] as? String == "another_day")
+        #expect(sent["doneOn"] as? String == "2026-12-12")
+        #expect(sent["day"] as? String == "2026-12-13")
+    }
+
+    // "Settle opens the sheet with the answers already given" (GET /check-in's answered). Break: an answered row read
+    // as waiting, or dropped.
+    @Test func answeredRowsComeWithTheirAnswer() async {
+        let ok = StubTransport(
+            json: #"""
+                {"days":[{"day":"2026-12-13","closesAt":"2026-12-14T04:40:00.000Z","streakAtRisk":false,"streak":3,
+                 "rows":[],"answered":[{"bubbleId":"b1","friendId":"priya","shortName":"Priya","title":"Call Priya",
+                 "kind":"promise","day":"2026-12-13","required":true,"answers":["yes","no"],"answer":"yes","after":null,
+                 "doneOn":null,"newDay":null,"changeId":"c1",
+                 "stars":{"kind":80,"keptYourWord":0,"noneBecause":null,"weekFull":false}}]}]}
+                """#)
+        let days = await calls(ok).waiting()
+        #expect(days?.first?.rows.map(\.given) == [CheckInGiven(answer: .yes, then: nil, stars: 80)])
+    }
+
     // Tim, 2026-12-16: a new day is per friend. Break: one call per promise (Noah's Tuesday lost, or made on
     // Monday with Priya), a friend on Skip made up anyway, or a promise to yourself sent with an empty list.
     @Test func newDaysGoPerPromiseAndDay() {
