@@ -5,6 +5,7 @@ import { buildApp } from "../src/app.js";
 import type { FriendStore } from "../src/modules/friends/friends.js";
 import type { BubbleStore } from "../src/modules/today/bubbles.js";
 import type { NoteStore } from "../src/modules/notes/lines.js";
+import type { PageStore } from "../src/modules/notes/pages.js";
 import type { ReminderStore } from "../src/modules/reminders/store.js";
 import type { ReminderAnswers } from "../src/modules/reminders/answers.js";
 import type { DeviceStore } from "../src/modules/reminders/devices.js";
@@ -38,9 +39,11 @@ const noBubbles = new Proxy({} as BubbleStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 
-const noNotes: NoteStore = {
+const noNotes: NoteStore & PageStore = {
   remember: () => Promise.reject(new Error("not used")),
   rememberAll: () => Promise.reject(new Error("not used")),
+  pages: () => Promise.reject(new Error("not used")),
+  page: () => Promise.reject(new Error("not used")),
 };
 const noReminders = new Proxy({} as ReminderStore & ReminderAnswers & DeviceStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),

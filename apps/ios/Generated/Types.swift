@@ -244,6 +244,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
     func addNoteLine(_ input: Operations.addNoteLine.Input) async throws -> Operations.addNoteLine.Output
+    /// The Notes list: your pages, newest first
+    ///
+    /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
+    ///
+    /// - Remark: HTTP `GET /v1/notes`.
+    /// - Remark: Generated from `#/paths//v1/notes/get(listNotes)`.
+    func listNotes(_ input: Operations.listNotes.Input) async throws -> Operations.listNotes.Output
+    /// One day's page with its lines, tags and dates
+    ///
+    /// An empty page (version null) when there's no note for that day yet; it's made on the first save.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/get(getNote)`.
+    func getNote(_ input: Operations.getNote.Input) async throws -> Operations.getNote.Output
     /// The default pings for a promise's Remind me row or a reminder card
     ///
     /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
@@ -977,6 +991,36 @@ extension APIProtocol {
         try await addNoteLine(Operations.addNoteLine.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// The Notes list: your pages, newest first
+    ///
+    /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
+    ///
+    /// - Remark: HTTP `GET /v1/notes`.
+    /// - Remark: Generated from `#/paths//v1/notes/get(listNotes)`.
+    internal func listNotes(
+        query: Operations.listNotes.Input.Query = .init(),
+        headers: Operations.listNotes.Input.Headers = .init()
+    ) async throws -> Operations.listNotes.Output {
+        try await listNotes(Operations.listNotes.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// One day's page with its lines, tags and dates
+    ///
+    /// An empty page (version null) when there's no note for that day yet; it's made on the first save.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/get(getNote)`.
+    internal func getNote(
+        path: Operations.getNote.Input.Path,
+        headers: Operations.getNote.Input.Headers = .init()
+    ) async throws -> Operations.getNote.Output {
+        try await getNote(Operations.getNote.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// The default pings for a promise's Remind me row or a reminder card
