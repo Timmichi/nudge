@@ -14,6 +14,7 @@ import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.j
 import { mask, putBack } from "./contact-details.js";
 import { screened, screenRequest } from "./screen.js";
 import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble } from "./nudges.js";
+import { mentionedIn } from "../../rules/friend-names.js";
 import { checkedCards, fitted, fitsTitle, friendsInWords, type Card, type Idea } from "./tell-cards.js";
 
 export interface TellAsk {
@@ -94,21 +95,23 @@ const WHO = "Who's it for?";
 const WHO_MAX = 5;
 // Nudge's ideas line, "3 ideas for Noah", "3 texts for you": who they're for follows "for".
 export const IDEAS_LINE = /^3 \w+ for (.+)$/;
-// The app's own lines after an idea is tapped (ChatWords.plan): the ideas before them are still the ones answered.
-const PLAN_LINES = new Set(["Here's a plan.", "Here's a plan for you."]);
+// The app's turn for a tapped idea (ChatWords.pickedTurn): 'picked: "Get tacos"', never a line Nudge writes, so the
+// ideas before it are still the ones answered.
+const PICKED = /^picked: /;
 
-// The first line of Nudge's latest turn, looking past the app's lines after a tapped idea, so a quick reply under
+// The first line of Nudge's latest turn, looking past the app's turns for tapped ideas, so a quick reply under
 // "3 ideas for Noah" is still read as after those ideas.
 export function lastNudgeLine(turns: { from: "you" | "nudge"; text: string }[]): string {
   const lines = turns.filter((turn) => turn.from === "nudge").map((turn) => turn.text.split("\n")[0] ?? "");
-  return lines.findLast((line) => !PLAN_LINES.has(line)) ?? "";
+  return lines.findLast((line) => !PICKED.test(line)) ?? "";
 }
 
 // A message asking for words to send ("help me text her", "what should I say"): the words come, not a question.
 const WANTS_WORDS = /\b(text|texting|say|message|write|reply)\b/i;
 
-// A message that says ideas are for you: no friend to ask about.
-const FOR_YOU = /\b(just me|myself|for me|by myself|on my own|alone|solo)\b/i;
+// A message that says ideas are for you: no friend to ask about. Only you as the one doing it: "my friend is alone"
+// is about someone else (from /code-review).
+export const FOR_YOU = /\b(just me|myself|for me|by myself|on my own)\b/i;
 
 const SYSTEM = `You are Nudge, inside an app that helps someone keep up with their friends. The user tells you something;
 you answer in one fixed form, and the app shows your answer as cards the user can save with a tap. You never save,
@@ -473,7 +476,8 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
     return answered({ kind: "cards", cards: shown, offerNote: false });
   }
   if ("ideas" in answer) {
-    if (asksWho(ask, answer.ideas)) return answered({ kind: "ideas", ideas: [], whoFor: ask.friends.slice(0, WHO_MAX).map((f) => f.id) });
+    const whoFor = asksWho(ask);
+    if (whoFor !== null) return answered({ kind: "ideas", ideas: [], whoFor: whoFor.slice(0, WHO_MAX).map((f) => f.id) });
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
     // the message names and any friend its words name ("Send Jeun a photo"); with neither, for no one: nobody is
     // picked for you (Tim, 2026-12-18).
@@ -512,12 +516,19 @@ function forYou(ask: TellAsk): boolean {
   return ask.friends.length === 0 || FOR_YOU.test(ask.text) || last === WHO || IDEAS_LINE.exec(last)?.[1] === "you";
 }
 
-// Help with what to text ("my friend's dad died, help me text her"), asked for or all texts, is given without a
-// question first: bad news shouldn't be met with "Who's it for?".
-function asksWho(ask: TellAsk, ideas: { countsAs: string }[]): boolean {
+// The friends "Who's it for?" offers, or null when it isn't asked. Not when the ideas have a friend, a pinned bubble
+// says who, the message is for you, or it asks for words to send ("my friend's dad died, help me text her": bad news
+// shouldn't be met with a question). An answer to it naming two friends ("Sam", with two) asks again with just them.
+function asksWho(ask: TellAsk): TellAsk["friends"] | null {
+  if (ask.about !== null || ask.pinned !== null || ask.friends.length === 0 || FOR_YOU.test(ask.text)) return null;
   const last = lastNudgeLine(ask.turns);
-  const words = WANTS_WORDS.test(ask.text) || ideas.every((idea) => idea.countsAs === "text");
-  return ask.about === null && ask.friends.length > 0 && !words && !FOR_YOU.test(ask.text) && last !== WHO && !IDEAS_LINE.test(last);
+  if (last === WHO) {
+    // "Sam" with Sam K. and Sam L.: the first name each is saved under, as "Which Sam do you mean?" reads it.
+    const words = new Set(ask.text.toLowerCase().split(/[^\p{L}\p{N}]+/u));
+    const both = ask.friends.filter((f) => words.has(f.shortName.split(" ")[0]?.toLowerCase() ?? ""));
+    return both.length > 1 && mentionedIn(ask.text, ask.friends).length === 0 ? both : null;
+  }
+  return WANTS_WORDS.test(ask.text) || IDEAS_LINE.test(last) ? null : ask.friends;
 }
 
 // What the message gets, and the tell call's result. Self-harm wins over any answer, even none (decision 5). With no

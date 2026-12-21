@@ -44,8 +44,11 @@ describe("ideasFriend", () => {
     expect(ideasFriend(friends, turns("3 ideas for you"))).toBeNull();
     expect(ideasFriend(friends, turns("Here's a plan for Noah."))).toBeNull();
     // Past the app's line after an idea was tapped: the quick replies under those ideas are still for Noah.
-    const tapped = [...turns("3 ideas for Noah"), { from: "you" as const, text: "Get tacos" }, { from: "nudge" as const, text: "Here's a plan.\npromise: \"Get tacos\"" }];
+    const tapped = [...turns("3 ideas for Noah"), { from: "you" as const, text: "Get tacos" }, { from: "nudge" as const, text: "picked: \"Get tacos\"\npromise: \"Get tacos\"" }];
     expect(ideasFriend(friends, tapped)?.id).toBe("n");
+    // The server's own "Here's a plan." is a new answer: the ideas are no longer the last thing (from /code-review).
+    const planned = [...turns("3 ideas for Noah"), { from: "you" as const, text: "gym Friday" }, { from: "nudge" as const, text: "Here's a plan.\npromise: \"Gym\"" }];
+    expect(ideasFriend(friends, planned)).toBeNull();
     expect(ideasFriend(friends, [])).toBeNull();
   });
 });

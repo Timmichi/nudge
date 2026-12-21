@@ -9,7 +9,7 @@ import { mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
+import { FOR_YOU, IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
@@ -201,7 +201,10 @@ export function createAgent(
     if (message.pinnedId !== undefined && pinned === null) return { outcome: "not_found" };
     const today = todayFor(user, now).date;
     const yours = mostDueFirst(await friends.list(userId, user.timeZone), today);
-    const friend = named(yours, message.text) ?? ideasFriend(yours, message.turns);
+    // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
+    // "ideas for myself" or "Priya and Sam" (from /code-review).
+    const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
+    const friend = named(yours, message.text) ?? (carries ? ideasFriend(yours, message.turns) : null);
     // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
     // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
     const clock = clockFor(user, now);

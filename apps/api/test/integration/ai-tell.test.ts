@@ -387,8 +387,6 @@ describe("tell", () => {
       [ask("ideas for myself"), "3 ideas for you"],
       [after("someone from work", "Who's it for?"), "3 ideas for you"],
       [after("Only texts", "3 ideas for you\nidea: \"Go for a walk\""), "3 ideas for you"],
-      // A quick reply after an idea was tapped: the app's "Here's a plan." came after the ideas.
-      [after("Only texts", "3 ideas for you\nidea: \"Go for a walk\"", "Here's a plan for you.\npromise: \"Go for a walk\""), "3 ideas for you"],
     ] as const) {
       expect(await tell(fakeAnthropic(message(three)).ai, pool, user, said, randomUUID(), NOW)).toMatchObject({ line, answer: { ideas: [{}, {}, {}] } });
     }
@@ -398,9 +396,32 @@ describe("tell", () => {
     expect(await tell(fakeAnthropic(message(texts)).ai, pool, user, alone, randomUUID(), NOW)).toMatchObject({ line: "3 ideas for you" });
     // Help with what to text ("my friend's dad died, help me text her"): the words, not a question first.
     const help = ask("my friend's dad died, help me text her");
+    // Three texts for "What can I do?" still ask: only the message says it wants words (from /code-review).
+    expect(await tell(fakeAnthropic(message(texts)).ai, pool, user, asked, randomUUID(), NOW)).toMatchObject({ line: "Who's it for?" });
+    // Asked from a friend's pinned nudge: the pin says who (from /code-review).
+    const pinned = { ...asked, pinned: "nudge: \"Catch up with Noah\", with Noah" };
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, pinned, randomUUID(), NOW)).toMatchObject({ answer: { ideas: [{}, {}, {}] } });
+    // "My friend is alone": about someone else, so still asked (from /code-review).
+    const alone2 = ask("my friend is alone after her breakup, what can I do?");
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, alone2, randomUUID(), NOW)).toMatchObject({ line: "Who's it for?" });
+    // The server's own "Here's a plan." after the ideas: "What can I do?" is a new ask (from /code-review).
+    const later = after("What can I do?", "3 ideas for you\nidea: \"Go for a walk\"", "Here's a plan.\npromise: \"Gym\"");
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, later, randomUUID(), NOW)).toMatchObject({ line: "Who's it for?" });
+    // An idea tapped in the app: its "picked:" turn is looked past, so a quick reply is still after those ideas.
+    const tapped = after("Only texts", "3 ideas for you\nidea: \"Go for a walk\"", "picked: \"Go for a walk\"\npromise: \"Go for a walk\"");
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, tapped, randomUUID(), NOW)).toMatchObject({ line: "3 ideas for you" });
+    // "Sam" when two friends are Sam: asked again with just them (from /code-review).
+    const sams = { ...after("Sam", "Who's it for?"), friends: [{ id: "k", shortName: "Sam K." }, { id: "l", shortName: "Sam L." }, { id: "n", shortName: "Noah" }] };
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, sams, randomUUID(), NOW)).toEqual({
+      outcome: "answered",
+      line: "Who's it for?",
+      answer: { kind: "ideas", ideas: [], whoFor: ["k", "l"] },
+    });
     // They're for her, not for you: no "for you".
     expect(await tell(fakeAnthropic(message(texts)).ai, pool, user, help, randomUUID(), NOW)).toMatchObject({ line: "3 texts" });
     expect(await tell(fakeAnthropic(message(three)).ai, pool, user, help, randomUUID(), NOW)).toMatchObject({ line: "3 ideas" });
+    // Help with what to say, asked plainly: a request for words.
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, ask("what should I say to her?"), randomUUID(), NOW)).toMatchObject({ line: "3 ideas" });
   });
 
   // Spec, "When Anthropic says no": a refusal or a wrong form is never shown; you see "can't help". Break: either passed
