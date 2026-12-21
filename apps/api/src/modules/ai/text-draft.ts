@@ -4,6 +4,7 @@
 // a bad answer) gives no draft: the app shows an empty bubble to type in, or keeps your words on a change.
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
+import { plainName } from "../../rules/friend-names.js";
 import { MODEL, type AiUser, type Db } from "./calls.js";
 import { mask, unmask } from "./contact-details.js";
 import { askCounted, formatOf, parsed, type Ai, type Read } from "./nudges.js";
@@ -49,7 +50,8 @@ friends. The user is about to text a friend; you write the message they will edi
 const Answer = z.object({ text: z.string().describe("The message, as the user would send it") });
 
 function requestFor(ask: DraftAsk, change: { current: string; change: string } | null): MessageCreateParamsNonStreaming {
-  const sent = { friend: ask.shortName, what: ask.what, details: ask.details, kind: ask.countsAs, ...change };
+  // The plain name: the text is a sentence to them (docs/copy.md, "Names in sentences").
+  const sent = { friend: plainName(ask.shortName), what: ask.what, details: ask.details, kind: ask.countsAs, ...change };
   return {
     model: MODEL,
     max_tokens: 500,

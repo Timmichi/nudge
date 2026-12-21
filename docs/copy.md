@@ -15,6 +15,17 @@ How Nudge's words are written. This covers every word a person reads: on screen,
 9. **Use sentence case.** No exclamation marks, except a real celebration. No emoji in text; icons carry the feeling.
 10. **Test it on a stranger.** If the line only makes sense to someone who read the spec, rewrite it.
 
+## Names in sentences
+
+People save friends with emoji ("Rachel ❤️"), often from their phone's contacts, so Nudge keeps names as saved. Tim asked on 2026-12-20, after seeing "Take a break from Rachel ❤️?" on a friend page.
+
+- **Where the name stands alone as a label, show it as saved:** the friend page's big title, a Friends row, a person chip, a face's name.
+- **Inside a sentence, use the plain name:** the name with emoji and decorative symbols taken out ("Rachel"). That covers body text, headers, row titles, buttons, possessives ("Rachel's birthday"), notifications, Nudge's chat lines, the titles Nudge writes, and what is sent to the AI.
+- **A name that is only emoji** ("🐶") stays as saved, since nothing would be left.
+- **Only the name is cleaned.** Emoji you type into a title or details stay.
+
+In code: `plainName` (`apps/api/src/rules/friend-names.ts`, and the app's own of the same name).
+
 ## Never sound like AI
 
 - **Banned words:** delve, crucial, pivotal, vital, key (as an adjective), seamless, robust, leverage, unlock, elevate, empower, foster, journey, landscape, tapestry, testament, navigate, meaningful, effortless, game-changer.

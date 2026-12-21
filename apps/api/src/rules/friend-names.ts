@@ -25,7 +25,27 @@ function edits(a: string, b: string): number {
   return at(x.length, y.length);
 }
 
-const plain = (name: string): string => name.trim().toLowerCase();
+// A whole emoji as the Unicode emoji list has it (\p{RGI_Emoji}): pictographs with their skin tones, joiners and
+// variation selectors, flags and keycaps, one at a time. Made with RegExp, as the "v" flag it needs is newer than the
+// TypeScript target; Node 22 runs it.
+const EMOJI = new RegExp("\\p{RGI_Emoji}", "gv");
+// What an emoji leaves when it isn't on that list ("❤" without its variation selector, a lone skin tone or flag
+// letter), and decorative symbols (\p{So}: ♡ ★).
+// Joiners, keycaps and variation selectors one by one, as they join with the letter before them. A joiner between
+// letters stays: Sinhala and Malayalam write words with it ("ශ්‍රී"; from /code-review).
+const LEFT_OVER =
+  /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\p{So}|(?<![\p{L}\p{M}])\u200D|\u200D(?!\p{L})|\u20E3|\uFE0E|\uFE0F|[\u{E0020}-\u{E007F}]/gu;
+
+// The name as it reads in a sentence (docs/copy.md, "Names in sentences"; Tim, 2026-12-20): "Rachel ❤️" is "Rachel"
+// in "Take a break from Rachel?". Emoji and decorative symbols are taken out and the spaces tidied. A name with no
+// letter or number left ("🐶") stays as saved. Labels (a friend's page title, a chip) show the saved name instead.
+export function plainName(name: string): string {
+  const plain = name.replace(EMOJI, " ").replace(LEFT_OVER, " ").replace(/\s+/gu, " ").trim();
+  return /[\p{L}\p{N}]/u.test(plain) ? plain : name.trim();
+}
+
+// A name for matching: plain (plainName), in lower case.
+const plain = (name: string): string => plainName(name).toLowerCase();
 
 const sorted = (word: string): string => Array.from(word).sort().join("");
 
@@ -72,22 +92,25 @@ export function friendFor(name: string, friends: NamedFriend[]): NamedFriend | n
 }
 
 // The words with a name you wrote swapped for the friend it found, whole words only: "Go to the gym with June" becomes
-// "Go to the gym with Jeun", so the card and the saved promise spell your friend's name the way you saved it. Only the
-// first time it's written: "June" later in the words may be the month (from /code-review).
+// "Go to the gym with Jeun", so the card and the saved promise spell your friend's name the way you saved it, as a plain
+// name ("Rachel", for "Rachel ❤️"). Only the first time it's written: "June" later in the words may be the month (from
+// /code-review).
 export function spelledAs(text: string, said: string, friend: NamedFriend): string {
   const name = said.trim();
-  if (name === "" || plain(name) === plain(friend.shortName)) return text;
+  // The same name in another case stays as written; with the friend's emoji ("Rachel ❤️") it's swapped for the plain
+  // name (from /code-review).
+  if (name === "" || (plainName(name) === name && plain(name) === plain(friend.shortName))) return text;
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // A function, so a "$" in the saved name is kept as written.
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu"), () => friend.shortName);
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu"), () => plainName(friend.shortName));
 }
 
-// The friends whose saved name is in the words as a whole name ("Send Jeun a photo", "Noah's", "Sam K."), in the order
-// of your friends, names two friends share included. A name inside a longer one is the longer one's ("Sam K." isn't
-// Sam). `asAName`: written as a name, with a capital letter, so a friend saved as "Mom" isn't in "Priya's mom" (for
-// the words Nudge writes; your own message may be all lower case). A name with no capitals ("李明"), or saved without
-// one ("jeun"), counts as written; one with no capitals is found inside other letters too, as Chinese, Japanese and
-// Thai have no spaces between words ("给李明打电话").
+// The friends whose saved name, as a plain name, is in the words as a whole name ("Send Jeun a photo", "Noah's", "Sam
+// K.", "Rachel" for "Rachel ❤️"), in the order of your friends, names two friends share included. A name inside a
+// longer one is the longer one's ("Sam K." isn't Sam). `asAName`: written as a name, with a capital letter, so a
+// friend saved as "Mom" isn't in "Priya's mom" (for the words Nudge writes; your own message may be all lower case).
+// A name with no capitals ("李明"), or saved without one ("jeun"), counts as written; one with no capitals is found
+// inside other letters too, as Chinese, Japanese and Thai have no spaces between words ("给李明打电话").
 export function mentionedIn<T extends NamedFriend>(text: string, friends: T[], asAName = false): T[] {
   const asWritten = (found: string, saved: string): boolean => {
     const first = (word: string) => word.charAt(0);
@@ -95,12 +118,12 @@ export function mentionedIn<T extends NamedFriend>(text: string, friends: T[], a
     return /^\p{Lu}/u.test(found) || caseless(first(found)) || !/^\p{Lu}/u.test(saved);
   };
   const spans = friends.map((friend) => {
-    const name = friend.shortName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const name = plainName(friend.shortName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (name === "") return [];
     const edge = /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name) ? "" : "[\\p{L}\\p{N}]";
     const found = new RegExp(edge === "" ? name : `(?<!${edge})${name}(?!${edge})`, "giu");
     return [...text.matchAll(found)]
-      .filter((m) => !asAName || asWritten(m[0], friend.shortName.trim()))
+      .filter((m) => !asAName || asWritten(m[0], plainName(friend.shortName)))
       .map((m) => ({ from: m.index, to: m.index + m[0].length }));
   });
   const inside = (span: { from: number; to: number }) =>
