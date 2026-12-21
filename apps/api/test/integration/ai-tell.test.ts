@@ -230,6 +230,36 @@ describe("tell", () => {
     expect((await logged(user.id)).find((r) => r.purpose === "tell")?.result).toBe("cannot_help");
   });
 
+  // A change to an open card says the one thing that changed (evals, tone of "Take the reminder off": "Here's the
+  // updated plan." said nothing), and the general line for two changes. Break: the general line for one change, or a
+  // change named that didn't happen.
+  it("says what a change to an open card changed", async () => {
+    const user = await newUser();
+    const open = {
+      ref: "card-1",
+      kind: "promise" as const,
+      what: "Dinner with Noah",
+      day: "2031-07-18",
+      time: "19:00",
+      countsAs: "meet_up" as const,
+      friendIds: [NOAH],
+      pings: [{ day: "2031-07-18", time: "18:00" }],
+    };
+    const changed = async (card: object) => {
+      const answer = { kind: "cards", cards: [{ ...dinner, details: "", ref: "1", friends: ["Noah"], ...card }], offerNote: false };
+      const told = await tell(fakeAnthropic(message({ line: "Done!", answer })).ai, pool, user, { ...ask("change it"), cards: [open] }, randomUUID(), NOW);
+      return (told as { line?: string }).line;
+    };
+    expect(await changed({ pings: [] })).toBe("Here's the plan with no reminder.");
+    expect(await changed({ time: null })).toBe("Here's the plan with no time.");
+    expect(await changed({ time: "20:00" })).toBe("Here's the plan at 8 PM.");
+    // Wed Jul 16: the 19th is Saturday.
+    expect(await changed({ day: "2031-07-19", pings: [{ day: "2031-07-18", time: "18:00" }] })).toBe("Here's the plan for Sat.");
+    expect(await changed({ pings: [{ day: "2031-07-17", time: "09:00" }] })).toBe("Here's the plan with a reminder at 9 AM on Thu.");
+    expect(await changed({ friends: [] })).toBe("Here's the plan without Noah.");
+    expect(await changed({ time: null, pings: [] })).toBe("Here's the updated plan.");
+  });
+
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:
   // "Who is Lily?" once, then not again on every message; "Which Sam do you mean?" when two friends are Sam; "Which day do you want to call Noah?" for a day it needs (spec
   // item 6); "Here's the updated plan." for a card the chat already shows; and what the card is for the rest. Break: the
@@ -288,6 +318,12 @@ describe("tell", () => {
     const ideas = { line: "Three ideas.", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Bake her a cake" }, { ...idea, text: "Write her a card" }] } };
     const thought = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for Priya"), randomUUID(), NOW);
     expect(thought).toMatchObject({ outcome: "answered", answer: { kind: "ideas", ideas: [{ text: "Send flowers to Priya's mom", details: flowers }, {}, {}] } });
+    // An idea's details are one sentence (evals, tone of "my friend's dad died"): a second is cut. Break: the advice
+    // after the first sentence shown.
+    const kind = { text: "Send her a short text", details: "Tell her you're thinking of her. Grief takes time, so be patient with her.", countsAs: "text" };
+    const loss = { line: "", answer: { kind: "ideas", ideas: [kind, { ...kind, text: "Drop off a meal" }, { ...kind, text: "Offer to call" }] } };
+    const short = await tell(fakeAnthropic(message(loss)).ai, pool, user, ask("my friend's dad died, help me text her"), randomUUID(), NOW);
+    expect(short).toMatchObject({ answer: { ideas: [{ details: "Tell her you're thinking of her." }, {}, {}] } });
   });
 
   // Decision 10, and the length cut (decision 9): a title cut where your phone number is never shows or logs half of
