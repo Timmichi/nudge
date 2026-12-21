@@ -60,6 +60,11 @@ private struct TrayRow: View {
     @State private var sideways: Bool?
     /// Past the line: letting go ticks or deletes it.
     @State private var armed = false
+    /// A finger is on it. Goes false when iOS cancels a drag too (a scroll or the menu takes over), which skips
+    /// `onEnded`, so the row still springs back.
+    @GestureState private var dragging = false
+    /// Deleted and sliding out: it takes no more taps or swipes.
+    @State private var leaving = false
 
     private typealias Swipe = NudgeMotion.Swipe
     private var deleteAt: CGFloat { width * Swipe.deleteShare }
@@ -83,6 +88,7 @@ private struct TrayRow: View {
         .background { behind }
         // The row slides inside its own place, so it never goes past the tray's edge.
         .clipShape(shape)
+        .allowsHitTesting(!leaving)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: {
@@ -99,6 +105,10 @@ private struct TrayRow: View {
         }
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
         .simultaneousGesture(swipe)
+        .onChange(of: dragging) { _, now in
+            // Cancelled: `onEnded` never came, so the drag's state is still set.
+            if !now && sideways != nil { settle() }
+        }
         .accessibilityAction(named: "Edit", edit)
         .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
     }
@@ -118,6 +128,8 @@ private struct TrayRow: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(offset >= 0 ? NudgeColor.sage : NudgeColor.dangerFill, in: shape)
         .opacity(min(abs(offset) / Swipe.revealFull, 1))
+        // Only the strip the row uncovers: the row's own fill is see-through.
+        .mask(alignment: offset >= 0 ? .leading : .trailing) { Rectangle().frame(width: abs(offset)) }
         .animation(Swipe.pop, value: armed)
         .accessibilityHidden(true)
     }
@@ -144,6 +156,7 @@ private struct TrayRow: View {
     /// drag: an up-and-down one scrolls.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 12)
+            .updating($dragging) { _, state, _ in state = true }
             .onChanged { drag in
                 let move = drag.translation
                 if sideways == nil { sideways = abs(move.width) > abs(move.height) * 1.2 }
@@ -159,26 +172,41 @@ private struct TrayRow: View {
                 }
             }
             .onEnded { _ in
-                defer {
-                    sideways = nil
-                    armed = false
-                }
-                guard sideways == true else { return }
-                if armed && offset > 0 {
+                let wasSideways = sideways == true
+                let wasArmed = armed
+                sideways = nil
+                armed = false
+                guard wasSideways else { return }
+                if wasArmed && offset > 0 {
                     withAnimation(Swipe.ticked) { offset = 0 }
                     tick()
-                } else if armed && offset < 0 {
-                    DoneHaptics.shared.play(.setAside)
-                    withAnimation(Swipe.out) { offset = -width }
-                    Task {
-                        try? await Task.sleep(for: Swipe.outTime)
-                        await store.delete(reminder)
-                        // Still here: the delete didn't go through, so the row comes back into its place.
-                        withAnimation(Swipe.back) { offset = 0 }
-                    }
+                } else if wasArmed && offset < 0 {
+                    leave()
                 } else {
                     withAnimation(Swipe.back) { offset = 0 }
                 }
             }
+    }
+
+    /// Slides out of its place, then is deleted.
+    private func leave() {
+        leaving = true
+        DoneHaptics.shared.play(.setAside)
+        withAnimation(Swipe.out) { offset = -width }
+        Task {
+            try? await Task.sleep(for: Swipe.outTime)
+            await store.delete(reminder)
+            // Still here: the delete didn't go through, so the row comes back into its place.
+            leaving = false
+            withAnimation(Swipe.back) { offset = 0 }
+        }
+    }
+
+    /// A drag iOS cancelled: back into place, ready for the next one.
+    private func settle() {
+        sideways = nil
+        armed = false
+        guard !leaving else { return }
+        withAnimation(Swipe.back) { offset = 0 }
     }
 }
