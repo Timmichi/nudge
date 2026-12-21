@@ -1,0 +1,115 @@
+import SwiftUI
+
+/// The buttons under a card Nudge offers while talking (talk first; board `Chat/talk · the offer` and `· not now`): the
+/// card's save ("Promise it") and a quiet Not now beside it. Not now turns them into a quiet "Not saved" line with the
+/// save as a link, at the same height, so the card keeps its size; the link still saves while the chat is open. Once
+/// saved, the card's saved line takes their place (`ChatCard`'s `saved`).
+public struct ChatOfferButtons: View {
+    let save: String
+    let systemImage: String
+    let notNow: Bool
+    let canSave: Bool
+    let saving: Bool
+    let onSave: () -> Void
+    let onNotNow: () -> Void
+
+    /// - Parameters:
+    ///   - save: the card's save, as on a card asked for ("Promise it", "Add to notes").
+    ///   - notNow: Not now was tapped: "Not saved", with the save as a link.
+    ///   - canSave: false while the card still needs something (a day, who someone is).
+    ///   - saving: the save is on its way: the button spins and Not now waits.
+    public init(
+        _ save: String, systemImage: String = "checkmark", notNow: Bool, canSave: Bool = true, saving: Bool = false,
+        onSave: @escaping () -> Void, onNotNow: @escaping () -> Void
+    ) {
+        self.save = save
+        self.systemImage = systemImage
+        self.notNow = notNow
+        self.canSave = canSave
+        self.saving = saving
+        self.onSave = onSave
+        self.onNotNow = onNotNow
+    }
+
+    public var body: some View {
+        if notNow {
+            HStack(spacing: NudgeSpace.s) {
+                Text("Not saved").font(NudgeFont.buttonQuiet).foregroundStyle(NudgeColor.inkSoft)
+                Spacer(minLength: 0)
+                Button(save, action: onSave).font(NudgeFont.body(14, .bold, relativeTo: .body))
+                    .foregroundStyle(NudgeColor.maroon).buttonStyle(.plain).disabled(!canSave || saving)
+            }
+            .frame(minHeight: 50)
+        } else {
+            HStack(spacing: NudgeSpace.s) {
+                NudgeButton(save, systemImage: systemImage, isLoading: saving, action: onSave).disabled(!canSave)
+                NudgeButton("Not now", kind: .soft, action: onNotNow).fixedSize(horizontal: true, vertical: false)
+                    .disabled(saving)
+            }
+        }
+    }
+}
+
+/// The day of a note Nudge's reply used ("Mon, Dec 21"), as a small glass chip under the reply (talk first).
+struct NoteDayChip: View {
+    let day: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "note.text").font(NudgeFont.body(11, .bold, relativeTo: .caption2))
+                .accessibilityHidden(true)
+            Text(day).font(NudgeFont.body(12, .bold, relativeTo: .caption)).lineLimit(1)
+        }
+        .foregroundStyle(NudgeColor.inkSoft)
+        .padding(.leading, 8).padding(.trailing, 10).frame(height: 24)
+        .background(NudgeColor.paper.opacity(0.72), in: Capsule())
+        .overlay(Capsule().strokeBorder(NudgeColor.paper, lineWidth: 1))
+    }
+}
+
+/// Every state of talking with Nudge, for previews, the gallery and the snapshot tests (board row "talk first, save when
+/// you're ready"): a reply from two notes, the offer, promised, and Not now.
+public struct ChatTalkStates: View {
+    /// The replies and the offer; or the card promised and after Not now: the snapshot takes them apart to keep each
+    /// picture under the repo's 200 KB.
+    public enum Part: Sendable { case offer, after }
+    let parts: Set<Part>
+
+    public init(_ parts: Set<Part> = [.offer, .after]) { self.parts = parts }
+
+    private func card(saved: String? = nil, notNow: Bool = false) -> some View {
+        ChatCard(eyebrow: "New promise · Priya", saved: saved) {
+            ChatPromiseFields(
+                what: "Dinner to celebrate the new job", details: "The Thai place on Valencia", who: "Priya",
+                day: "Sat, Dec 26", time: "7:00 PM", countsAs: .meetUp, reminder: nil, saved: saved != nil
+            ) { _ in }
+        } footer: {
+            ChatOfferButtons("Promise it", notNow: notNow, onSave: {}, onNotNow: {})
+        }
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.l) {
+            if parts.contains(.offer) {
+                NudgeSaid(
+                    "She's vegetarian. You also wrote that she loved the Thai place on Valencia.",
+                    notes: ["Mon, Dec 21", "Sat, Nov 14"])
+                NudgeSaid("Saturday works, nothing else is on that evening. Make it a promise for Sat?")
+                card()
+            }
+            if parts.contains(.after) {
+                card(saved: "Promised · Dinner with Priya · Sat 7:00 PM")
+                card(notNow: true)
+            }
+        }
+    }
+}
+
+#Preview("Talking with Nudge") {
+    ScrollView { ChatTalkStates().padding(NudgeSheetSpace.side) }.background(NudgeColor.background)
+}
+
+#Preview("Talking with Nudge, dark") {
+    ScrollView { ChatTalkStates().padding(NudgeSheetSpace.side) }.background(NudgeColor.background)
+        .preferredColorScheme(.dark)
+}

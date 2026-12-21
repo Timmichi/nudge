@@ -87,6 +87,9 @@ public struct ComponentsGallery: View {
                 ChatIdeasStates()
                 Text("Chat cards").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatCardsStates()
+                Text("Talking with Nudge").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(
+                    .top, NudgeSpace.l)
+                ChatTalkStates()
                 Text("Listening bar").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ListeningBarStates()
                 Text("Latest pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
