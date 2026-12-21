@@ -8,6 +8,7 @@ import { plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
+import { dayFor, timesIn } from "../../rules/day-words.js";
 import { claimsSave, fittedTalk } from "../../rules/talk-reply.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
@@ -812,15 +813,25 @@ function shownCards(
     const ref = open?.kind === card.kind ? open.ref : undefined;
     if (said !== null) sent.delete(said);
     if (ref === undefined) return plain;
-    // A day or time the change left as it was stays Nudge's guess until you pick it or tap ✓ (from /code-review).
-    if (plain.kind !== "promise" || open?.guessed === undefined) return { ...plain, ref };
+    // A day or time the change left as it was stays Nudge's guess until you pick it or tap ✓ (from /code-review), or
+    // name it in this message: "make it Saturday" on a "this weekend" card for Sat makes Saturday yours.
+    if (plain.kind !== "promise" || form?.kind !== "promise" || open?.guessed === undefined) return { ...plain, ref };
+    const namedDay = form.day !== null && typed(ask.text, form.day) && dayFor(form.day, ask.today) === plain.day;
+    const namedTime = plain.time !== null && typed(ask.text, form.timeWords) && timesIn(form.timeWords).includes(plain.time);
     const kept = {
-      ...(open.guessed.day !== undefined && plain.day === open.day ? { day: open.guessed.day } : {}),
-      ...(open.guessed.time !== undefined && plain.time === open.time ? { time: open.guessed.time } : {}),
+      ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay ? { day: open.guessed.day } : {}),
+      ...(open.guessed.time !== undefined && plain.time === open.time && !namedTime ? { time: open.guessed.time } : {}),
       ...plain.guessed,
     };
     return Object.keys(kept).length === 0 ? { ...plain, ref } : { ...plain, ref, guessed: kept };
   });
+}
+
+// Whether words the model gave for a day or time are in what you typed ("Saturday" in "make it Saturday"), as words of
+// their own, so the model copying the card's day back isn't read as you naming it.
+function typed(text: string, words: string): boolean {
+  const plain = (said: string): string => ` ${said.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  return plain(words).trim() !== "" && plain(text).includes(plain(words));
 }
 
 // What the message gets, and the tell call's result. Self-harm wins over any answer, even none (decision 5). With no

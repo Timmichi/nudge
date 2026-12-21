@@ -206,6 +206,26 @@ describe("tell", () => {
     expect(card).not.toHaveProperty("guessed");
   });
 
+  // From /code-review on #709: naming the day or time in the change makes it yours, even when it's the date Nudge
+  // guessed ("make it Saturday" on a "this weekend" card for Sat). The model copying the old day back without you naming
+  // it keeps the "?". Break: the "?" decided by comparing the new date with the old one, or by the model's words alone.
+  it("drops the guess on a day or time you name in the change, even the same one", async () => {
+    const user = await newUser();
+    const open = { ref: "card-1", kind: "promise" as const, what: "Dinner with Noah", day: "2031-07-19", time: "19:30", friendIds: [NOAH], pings: [], guessed: { day: "this weekend", time: "after 7" } };
+    const change = async (text: string, form: Record<string, unknown>) => {
+      const changed = { ...dinner, ref: "1", friends: [who("Noah", "f1")], pings: [], ...form };
+      const told = await tell(fakeAnthropic(message(cards(changed))).ai, pool, user, { ...ask(text), cards: [open] }, randomUUID(), NOW);
+      return told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards[0] : undefined;
+    };
+    const saturday = await change("make it Saturday", { day: "Saturday", time: "19:30", timeWords: "" });
+    expect(saturday).toMatchObject({ ref: "card-1", day: "2031-07-19", time: "19:30", guessed: { time: "after 7" } });
+    expect(saturday).not.toHaveProperty("guessed.day");
+    // "Saturday" is the model's, copied from the card: you only named the time.
+    const half = await change("make it 7:30", { day: "Saturday", time: "19:30", timeWords: "7:30" });
+    expect(half).toMatchObject({ ref: "card-1", day: "2031-07-19", time: "19:30", guessed: { day: "this weekend" } });
+    expect(half).not.toHaveProperty("guessed.time");
+  });
+
   // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,
   // "tonight" has no time, and a reminder with a day and no time pings at 9 AM, as one made by hand, whatever the model
   // would have picked; words code can't read ask which day. Break: the model's date or time used, or the card lost.
