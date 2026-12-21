@@ -125,11 +125,10 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
               [line.id, noteId, userId, position, line.text, today],
             );
           } else {
-            // New words are read again; a date whose words are gone goes with them.
+            // New words are read again (a date whose words are gone goes with them, in dateByCode).
             await db.query("update note_lines set position = $2, text = $3, read_at = null where id = $1 and user_id = $4", [line.id, position, line.text, userId]);
             // New words are asked about afresh: an old "Sam?" goes, and code (here) and the reading call ask again.
             await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = 'unsure'", [line.id, userId]);
-            await db.query("delete from note_line_dates where line_id = $1 and user_id = $2 and strpos(lower($3), lower(words)) = 0", [line.id, userId, line.text]);
           }
           crisis ||= soundsLikeCrisis(line.text);
           await tagByCode(db, userId, noteId, line.id, line.text, friends);
