@@ -47,6 +47,15 @@ describe("lineDate", () => {
     expect(lineDate("yesterday", SUN)).toEqual(day("2026-12-19"));
   });
 
+  // From /code-review: a span from a bare day into the next month, "next December" said in December, and a typo the
+  // reading call copied ("tomorow"), as the chat reads it. Break: the span lost, this month given, or the typo no date.
+  it("reads spans across months, next with this month's name, and copied typos", () => {
+    expect(lineDate("28 to 3 Jan", SUN)).toEqual({ startsOn: "2026-12-28", endsOn: "2027-01-03", span: "days", sure: true });
+    expect(lineDate("31 to 2 Feb", SUN)).toEqual({ startsOn: "2027-01-31", endsOn: "2027-02-02", span: "days", sure: true });
+    expect(lineDate("next December", SUN)).toEqual({ startsOn: "2027-12-01", endsOn: "2027-12-31", span: "month", sure: false });
+    expect([lineDate("tomorow", SUN), lineDate("wensday", SUN)]).toEqual([day(MON), day("2026-12-23")]);
+  });
+
   // The written day is already the line's day. Break: "today" gives every line written today a chip.
   it("gives no date for today or words that aren't a date", () => {
     expect(["today", "tonight", "lemon pasta", "since last year", "Feb 30", ""].map((w) => lineDate(w, SUN))).toEqual(Array(6).fill(null));
@@ -83,7 +92,12 @@ describe("datesIn", () => {
   it("leaves names and everyday words alone", () => {
     const words = ["This may take a while", "June said hi", "I sat down with Sam", "the 3rd time I called", "Mary is in town", "a weekend away"];
     expect(words.flatMap((text) => found(text))).toEqual([]);
+    // From /code-review: counting words after an ordinal, short weekdays with "last" or "this", and words a letter
+    // off a day word ("sundae", "monkey"), which only the reading call's copied date words are fixed for.
+    const more = ["I called her for the 3rd time", "on the 2nd floor", "I last sat with Sam", "sat night after night", "this sun is brutal", "a sundae with the monkey"];
+    expect(more.flatMap((text) => found(text))).toEqual([]);
     expect(found("dinner on sat")).toEqual([["on sat", "2026-12-26", true]]);
+    expect(found("away the 3rd of January 2027 to the 10th")).toEqual([["the 3rd of January 2027 to the 10th", "2027-01-03", true]]);
     expect(found("Noah's interview next week", TUE_DEC_1)).toEqual([["next week", "2026-12-07", false]]);
   });
 });

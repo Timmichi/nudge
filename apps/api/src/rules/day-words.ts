@@ -58,7 +58,7 @@ const SHORT = new Map(Object.entries({ tmrw: "tomorrow", tmr: "tomorrow", tmrow:
 
 // The word as said, or the one day word it's a slip of: from 6 letters up to 2 letters off, from 4 letters 1 (letters
 // swapped count as 1), never under 4, and only when one word is closest ("munday" is as near Monday as Sunday, so neither).
-function typoFixed(word: string): string {
+export function typoFixed(word: string): string {
   const short = SHORT.get(word);
   if (short !== undefined) return short;
   if (SAID_AS.has(word) || word.length < 4 || !/^[a-z]+$/.test(word)) return word;

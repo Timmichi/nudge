@@ -3,7 +3,7 @@
 // reading call's date words); datesIn finds them in a line as typed, when the page is saved. Days are Nudge days
 // (YYYY-MM-DD). dayFor (day-words.ts) reads one day for chat cards; a note line can also hold a span, a week, a month
 // or a day gone by.
-import { addMonths, countOf, isDay, MONTHS, nextDate, WEEKDAYS, weekdayOf, writtenDate } from "./day-words.js";
+import { addMonths, countOf, isDay, MONTHS, nextDate, typoFixed, WEEKDAYS, weekdayOf, writtenDate } from "./day-words.js";
 import { addDays, dayNumber } from "./today.js";
 
 export type DateSpan = "day" | "days" | "week" | "month";
@@ -22,14 +22,19 @@ export interface FoundDate extends LineDate {
 
 // The furthest ahead a date may be, as for chat cards.
 const MOST_DAYS = 3660;
-// The longest date words looked for in a line ("the 3rd of January 2027 to the 10th").
-const MOST_WORDS = 7;
+// The longest date words looked for in a line: "the 3rd of January 2027 to the 10th" is 8.
+const MOST_WORDS = 9;
 // A line shows up to 2 date chips; a third date is left off.
 const MOST_DATES = 2;
 const FULL_WEEKDAYS = new Set(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]);
 const FULL_MONTHS = new Set(["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]);
 // Words before a date that don't change it: "on Friday", "at Christmas", "sometime next month".
 const LEADS = new Set(["on", "at", "by", "until", "till", "from", "sometime", "around", "for", "over"]);
+// The ones that make a short weekday or a day of the month a date in a typed line ("on sat", "by the 7th"); never
+// "for the 3rd time".
+const DATE_LEADS = new Set(["on", "by", "until", "till", "from"]);
+// Words after "the 3rd" that make it a count, not a day: "the 2nd floor", "the 3rd time".
+const COUNTED = new Set(["time", "times", "floor", "try", "attempt", "place", "grade", "round", "row", "day", "week", "month", "year", "go", "level", "step", "one", "kid", "child"]);
 const SHORT = new Map(Object.entries({ tmrw: "tomorrow", tmr: "tomorrow", nxt: "next", wknd: "weekend", wkend: "weekend", xmas: "christmas" }));
 // A few fixed days, the next one to come (after "'s" is taken off: "New Year's Eve" is "new year eve").
 const FIXED_DAYS: [RegExp, number, number][] = [
@@ -42,7 +47,9 @@ const FIXED_DAYS: [RegExp, number, number][] = [
 ];
 
 // Lowercase words with single spaces: "'s" and punctuation out, "3-10" and "Mon - Fri" as "to", short forms written out.
-function plain(said: string): string {
+// With `typos`, a word a letter or two off a day word is that word ("tomorow"), as the chat reads it: only for date
+// words already picked out, since in a typed line "monkey" would be Monday.
+function plain(said: string, typos = false): string {
   return said
     .toLowerCase()
     .replace(/[‘’]/g, "'")
@@ -52,7 +59,7 @@ function plain(said: string): string {
     .replace(/[^a-z0-9'/ ]+/g, " ")
     .trim()
     .split(/\s+/)
-    .map((word) => SHORT.get(word) ?? word)
+    .map((word) => SHORT.get(word) ?? (typos ? typoFixed(word) : word))
     .join(" ");
 }
 
@@ -85,7 +92,7 @@ function guessed(words: string): boolean {
 
 // One day the words name, or null.
 function oneDay(words: string, on: string): string | null {
-  const read = readWords(words, on);
+  const read = readPlain(words, on);
   return read?.span === "day" ? read.startsOn : null;
 }
 
@@ -99,7 +106,10 @@ function span(words: string, on: string): Omit<LineDate, "sure"> | null {
   let endsOn: string | null;
   if (from !== undefined) {
     endsOn = oneDay(ends[2], on);
-    startsOn = endsOn === null ? null : `${endsOn.slice(0, 8)}${from.padStart(2, "0")}`;
+    // The end's month, or the month before when the start's day is later ("28 to 3 Jan" starts Dec 28).
+    const inMonth = (day: string) => `${day.slice(0, 8)}${from.padStart(2, "0")}`;
+    startsOn = endsOn === null ? null : inMonth(endsOn);
+    if (endsOn !== null && startsOn !== null && (!isDay(startsOn) || startsOn >= endsOn)) startsOn = inMonth(addMonths(`${endsOn.slice(0, 8)}01`, -1));
   } else {
     startsOn = oneDay(ends[1], on);
     const after = startsOn === null ? null : addDays(startsOn, 1);
@@ -110,8 +120,8 @@ function span(words: string, on: string): Omit<LineDate, "sure"> | null {
   return length > 0 && length <= 366 ? { startsOn, endsOn, span: "days" } : null;
 }
 
-function readWords(said: string, on: string): Omit<LineDate, "sure"> | null {
-  const words = withoutLeads(plain(said));
+// The date words already made plain (plain, withoutLeads) name.
+function readPlain(words: string, on: string): Omit<LineDate, "sure"> | null {
   const day = (d: string | null) => (d === null ? null : { startsOn: d, endsOn: null, span: "day" as const });
   for (const [pattern, month, date] of FIXED_DAYS) if (pattern.test(words)) return day(nextDate(month, date, on));
   const part = "(?: (?:night|morning|afternoon|evening))?";
@@ -141,12 +151,13 @@ function readWords(said: string, on: string): Omit<LineDate, "sure"> | null {
     if (later[2] === "day") return day(addDays(on, count));
     return later[2] === "week" ? weekOf(addDays(on, 7 * count)) : monthOf(addMonths(on, count));
   }
-  // A month alone ("in March", "December 2027"): the next one to come, the written day's own month included.
-  const alone = /^(?:in |this |next )?([a-z]+)(?: (\d{4}))?$/.exec(words);
-  const month = alone?.[1] === undefined ? undefined : MONTHS.get(alone[1]);
+  // A month alone ("in March", "December 2027"): the next one to come, the written day's own month included, apart from
+  // "next December" said in December.
+  const alone = /^(in |this |next )?([a-z]+)(?: (\d{4}))?$/.exec(words);
+  const month = alone?.[2] === undefined ? undefined : MONTHS.get(alone[2]);
   if (month !== undefined) {
     const [year = 0, now = 1] = on.split("-").map(Number);
-    const y = alone?.[2] !== undefined ? Number(alone[2]) : month >= now ? year : year + 1;
+    const y = alone?.[3] !== undefined ? Number(alone[3]) : month > now || (month === now && alone?.[1] !== "next ") ? year : year + 1;
     const first = `${String(y)}-${String(month).padStart(2, "0")}-01`;
     return y * 12 + month >= year * 12 + now && dayNumber(first) - dayNumber(on) <= MOST_DAYS ? monthOf(first) : null;
   }
@@ -163,27 +174,30 @@ function readWords(said: string, on: string): Omit<LineDate, "sure"> | null {
 // The date some words name, read against `writtenOn`, or null. "Today" and "tonight" are null: the written day is
 // already the line's day.
 export function lineDate(said: string, writtenOn: string): LineDate | null {
-  const read = readWords(said, writtenOn);
-  return read === null ? null : { ...read, sure: !guessed(withoutLeads(plain(said))) };
+  return dated(withoutLeads(plain(said, true)), writtenOn);
+}
+
+function dated(words: string, writtenOn: string): LineDate | null {
+  const read = readPlain(words, writtenOn);
+  return read === null ? null : { ...read, sure: !guessed(words) };
 }
 
 // Whether words found in a typed line are a date there, and not an everyday word or a name: "June said hi", "this
 // may take a while", "I sat down", "the 3rd time" aren't. A month alone needs its full name and "in" or a year; a
-// short weekday or a day of the month needs "on" or another lead word ("on sat", "on the 7th").
-function standsAlone(said: string): boolean {
-  const words = plain(said);
+// short weekday or a day of the month needs "on" or another date lead ("on sat", "by the 7th", "next fri"). `next`
+// is the word after the date words, if any.
+function standsAlone(words: string, next: string | undefined): boolean {
   const core = withoutLeads(words);
-  const led = core !== words;
-  if (/^(?:the )?\d{1,2}(?:st|nd|rd|th)$/.test(core)) return led;
+  const led = DATE_LEADS.has(words.split(" ")[0] ?? "") && core !== words;
+  if (/^(?:the )?\d{1,2}(?:st|nd|rd|th)$/.test(core)) return led && (next === undefined || !COUNTED.has(next.toLowerCase()));
+  const weekday = /^(this |next |last )?([a-z]+)(?: (?:night|morning|afternoon|evening))?$/.exec(core);
+  if (weekday?.[2] !== undefined && WEEKDAYS.has(weekday[2]) && !FULL_WEEKDAYS.has(weekday[2])) return led || weekday[1] === "next ";
   const month = /^(in |this |next )?([a-z]+)( \d{4})?$/.exec(core);
   if (month?.[2] !== undefined && MONTHS.has(month[2])) {
     if (!FULL_MONTHS.has(month[2])) return false;
     return month[3] !== undefined || month[1] === "in " || (month[1] !== undefined && month[2] !== "may");
   }
-  if (!core.includes(" ")) {
-    if (WEEKDAYS.has(core)) return FULL_WEEKDAYS.has(core) || led;
-    return ["tomorrow", "yesterday", "christmas", "halloween"].includes(core);
-  }
+  if (!core.includes(" ")) return FULL_WEEKDAYS.has(core) || ["tomorrow", "yesterday", "christmas", "halloween"].includes(core);
   return true;
 }
 
@@ -199,7 +213,8 @@ export function datesIn(text: string, writtenOn: string): FoundDate[] {
       const last = tokens[i + n - 1];
       if (first === undefined || last === undefined) break;
       const words = text.slice(first.index, last.index + last[0].length);
-      const read = standsAlone(words) ? lineDate(words, writtenOn) : null;
+      const typed = plain(words);
+      const read = standsAlone(typed, tokens[i + n]?.[0]) ? dated(withoutLeads(typed), writtenOn) : null;
       if (read !== null) {
         found.push({ ...read, words });
         taken = n;
