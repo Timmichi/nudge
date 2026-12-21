@@ -22,14 +22,15 @@ taken from that build, and what is left open. No server change: it is iOS only.
   change plays the selection haptic; the pill and the bottom's glass move on that spring, and the pages fade through
   (Tim, 2026-12-20, "less slow, smoother"): the old page fades out in 0.09 s, then the new one fades in over 0.17 s,
   so two pages never show at half strength. Behind them is one backdrop, Today's sky or the soft page, changing with
-  the page coming in. Every tab's page stays loaded while another shows, so it keeps its scroll and state, and
-  coming back shows what was there, never a loading state. A hidden page takes no taps, is hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art).
-  Friends, Coming up and Notes share one header bar; Today keeps its own, with its chips. Going between any two
-  tabs, Today included, the menu stays put and the small line rolls over to the next tab's letter by letter ("TUE,
-  DEC 15" to "14 FRIENDS" to "3 PROMISES AHEAD") on the same spring. The big title stays with its page and
-  fades with it, as do Today's chips, day strip and bubbles (Tim, 2026-12-15, after trying both in the
-  prototype; the big title no longer rolls as it did from 2026-12-14). The bar collapses with the list showing. With
-  Reduce Motion the small line only crossfades.
+  the page coming in. The lists' header bar stays on the spring, for the menu and small line below. Every tab's page
+  stays loaded while another shows, so it keeps its scroll and state, and coming back shows what was there, never a
+  loading state. A hidden page takes no taps, is hidden from VoiceOver and pauses its own motion (Today's bubbles, its
+  header art). Friends, Coming up and Notes share one header bar; Today keeps its own, with its chips. Going between
+  any two tabs, Today included, the menu stays put and the small line rolls over to the next tab's letter by letter
+  ("TUE, DEC 15" to "14 FRIENDS" to "3 PROMISES AHEAD") on the same spring. The big title stays with its page and
+  fades with it, as do Today's chips, day strip and bubbles (Tim, 2026-12-15, after trying both in the prototype; the
+  big title no longer rolls as it did from 2026-12-14). The bar collapses with the list showing. With Reduce Motion
+  the small line only crossfades.
 - **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink
   at 8%, 0.75 pt. The bottom pieces share one glass group (spacing 12) with a shadow (black 10% on the soft page, 5%
   on Today; radius 14, y 4), so they morph into each other: the pill, the orb and the typing box are one piece; the

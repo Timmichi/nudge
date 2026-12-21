@@ -99,8 +99,9 @@ public enum NudgeMotion {
 
     /// A tab change's pages (Tim, 2026-12-20: "less slow, smoother"): the page going away fades out in 0.09 s, then the
     /// page coming in fades in over 0.17 s, so two pages never show at half strength (Material's "fade through"). The
-    /// backdrop behind them changes with the page coming in. The tabs' pill and the bottom's glass keep the frame's
-    /// spring. Only opacity changes, so Reduce Motion keeps it.
+    /// backdrop behind them changes with the page coming in. The tabs' pill, the bottom's glass and the lists' header
+    /// keep the frame's spring, so the menu stays put and the small line rolls (spec 009). Only opacity changes, so
+    /// Reduce Motion keeps it.
     public static func tabPage(shown: Bool) -> Animation {
         shown ? .easeOut(duration: 0.17).delay(0.08) : .easeOut(duration: 0.09)
     }
