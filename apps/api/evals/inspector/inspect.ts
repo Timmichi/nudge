@@ -17,7 +17,7 @@ import { signUp, turnsAfter, type Account, type Card, type Reply, type Turn } fr
 import { pricesFor } from "../../src/modules/ai/calls.js";
 import type { TellTrace } from "../../src/modules/ai/tell.js";
 import { apiDir, evalKey, fakeSupabase, prepareDatabase, startApi } from "../harness.js";
-import { forgetToken, saveToken, savedToken, signInToStaging, type StagingSignIn } from "./staging.js";
+import { forgetToken, RAN_OUT, saveToken, savedToken, signInToStaging, type StagingSignIn } from "./staging.js";
 import { stepsOf } from "./steps.js";
 
 const PAGE_PORT = 3150;
@@ -50,7 +50,6 @@ interface Chat {
 
 // Local: a test account on this Mac. Staging: your own account, while its sign-in lasts.
 type Mode = "local" | "staging";
-const RAN_OUT = "Your sign-in ran out (it lasts an hour). Copy a new one from Nudge Staging and paste it here.";
 
 // What was started, to stop on every way out: Ctrl-C, or a failure after the API is up (it holds the eval key).
 const started: (() => Promise<unknown>)[] = [];
@@ -88,20 +87,31 @@ async function main(): Promise<void> {
   let staging: (StagingSignIn & { chat: Chat }) | null = null;
   let stagingProblem: string | null = null;
 
-  // Signs in with this token, keeping it for the next start when it works; a token that doesn't is forgotten.
+  // Signs in with this token, keeping it for the next start when it works. One staging turns away is forgotten; one
+  // staging didn't answer about is kept to try again.
   async function useToken(token: string): Promise<void> {
     const signedIn = await signInToStaging(token, new Date());
-    if (typeof signedIn === "string") {
+    if ("problem" in signedIn) {
       staging = null;
-      stagingProblem = signedIn;
-      forgetToken();
+      stagingProblem = signedIn.problem;
+      if (!signedIn.keep) forgetToken();
       return;
     }
     saveToken(token);
-    const days = (await signedIn.account.must("GET", "/v1/today")).days as { date: string }[];
-    staging = { ...signedIn, chat: { account: signedIn.account, turns: [], open: [], entries: [], today: days[0]?.date ?? "" } };
+    staging = { ...signedIn, chat: { account: signedIn.account, turns: [], open: [], entries: [], today: signedIn.today } };
     stagingProblem = null;
   }
+  // Staging's sign-in has run out: back to the paste box, and the saved file goes.
+  function ranOut(): void {
+    staging = null;
+    stagingProblem = RAN_OUT;
+    forgetToken();
+  }
+  // In staging mode, a sign-in past its time is turned away here rather than sent.
+  const stillSignedIn = (): boolean => {
+    if (mode === "staging" && staging !== null && staging.until <= new Date()) ranOut();
+    return mode === "local" || staging !== null;
+  };
   const chat = (): Chat | null => (mode === "local" ? local.chat : (staging?.chat ?? null));
 
   // What the page shows besides the steps: the mode, the friends, today, and the open cards with their refs. Never
@@ -120,13 +130,11 @@ async function main(): Promise<void> {
 
   async function say(text: string): Promise<void> {
     const now = chat();
-    if (now === null) return;
+    if (now === null || !stillSignedIn()) return;
     if (mode === "local") await apiReady(api.url);
     const reply = await now.account.tell(text, now.turns, now.open);
-    if (reply.status === 401) {
-      staging = null;
-      stagingProblem = RAN_OUT;
-      forgetToken();
+    if (reply.status === 401 && mode === "staging") {
+      ranOut();
       return;
     }
     const traced = await now.account.call("GET", `/v1/debug/agent-trace/${reply.actionId}`);
@@ -172,13 +180,10 @@ async function main(): Promise<void> {
     } else if (request.url === "/staging-sign-in" && typeof body.token === "string" && body.token.trim() !== "") await useToken(body.token.trim());
     else if (request.url === "/new" && mode === "local") local.chat = await newChat();
     else if (request.url === "/new" && staging !== null) staging.chat = { ...staging.chat, turns: [], open: [], entries: [] };
-    else if (request.url === "/next-day" && now !== null) {
+    else if (request.url === "/next-day" && now !== null && stillSignedIn()) {
       const moved = await now.account.call("POST", "/v1/debug/next-day");
-      if (moved.status === 401) {
-        staging = null;
-        stagingProblem = RAN_OUT;
-        forgetToken();
-      } else if (moved.status === 200) now.today = moved.json.today as string;
+      if (moved.status === 401 && mode === "staging") ranOut();
+      else if (moved.status === 200) now.today = moved.json.today as string;
       else return [moved.status, { error: `Next day answered ${String(moved.status)}.` }];
     } else return [404, { error: "not_found" }];
     return [200, state()];

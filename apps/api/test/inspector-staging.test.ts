@@ -15,16 +15,16 @@ describe("signInToStaging", () => {
   // if staging ever trusted production's keys), or the inspector talks to the wrong place.
   it("turns away a sign-in from another Supabase project, production's included", async () => {
     const said = await signInToStaging(token({ sub: "you", iss: "https://anotherproject.supabase.co/auth/v1", exp: exp(30) }), now);
-    expect(said).toBe("That sign-in isn't from Nudge Staging. Copy it from Nudge Staging's Settings.");
+    expect(said).toEqual({ problem: "That sign-in isn't from Nudge Staging. Copy it from Nudge Staging's Settings.", keep: false });
   });
 
   // Break: a run-out sign-in kept, so every message answers 401 instead of the page asking for a new one.
   it("turns away a sign-in that has run out", async () => {
-    expect(await signInToStaging(token({ sub: "you", iss: STAGING, exp: exp(-1) }), now)).toBe("That sign-in has run out. Copy a new one from Nudge Staging.");
+    expect(await signInToStaging(token({ sub: "you", iss: STAGING, exp: exp(-1) }), now)).toEqual({ problem: "Your sign-in has run out (it lasts an hour). Copy a new one from Nudge Staging and paste it here.", keep: false });
   });
 
   // Break: half a paste (or something else on the clipboard) sent as a bearer token.
   it.each(["", "not a token", "a.b.c", token({ sub: "you", iss: STAGING })])("turns away %j, which isn't a sign-in", async (pasted) => {
-    expect(await signInToStaging(pasted, now)).toBe("That isn't a sign-in. Copy it again from Nudge Staging and paste it whole.");
+    expect(await signInToStaging(pasted, now)).toEqual({ problem: "That isn't a sign-in. Copy it again from Nudge Staging and paste it whole.", keep: false });
   });
 });

@@ -244,8 +244,9 @@ async function send() {
   const text = input.value.trim();
   if (text === "") return;
   await busy(async () => {
-    await post("/say", { text });
-    input.value = "";
+    const state = await post("/say", { text });
+    // Signed out of staging on the way (the hour ran out): the words stay for after the new sign-in.
+    if (state.mode === "local" || state.staging.signedIn) input.value = "";
     return (await fetch("/state")).json();
   });
 }
