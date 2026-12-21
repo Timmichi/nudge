@@ -21705,6 +21705,182 @@ internal enum Operations {
                             internal typealias rowsPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload]
                             /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rows`.
                             internal var rows: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayload
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload`.
+                            internal struct answeredPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/bubbleId`.
+                                internal var bubbleId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/friendId`.
+                                internal var friendId: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/shortName`.
+                                internal var shortName: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/contactId`.
+                                internal var contactId: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/title`.
+                                internal var title: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/kind`.
+                                internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case promise = "promise"
+                                    case rhythm = "rhythm"
+                                    case just_in_time = "just_in_time"
+                                    case birthday = "birthday"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/kind`.
+                                internal var kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.kindPayload
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/day`.
+                                internal var day: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/required`.
+                                internal var required: Swift.Bool
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/answersPayload`.
+                                internal enum answersPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case yes = "yes"
+                                    case no = "no"
+                                    case move_to_today = "move_to_today"
+                                    case skip = "skip"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/answers`.
+                                internal typealias answersPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.answersPayloadPayload]
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/answers`.
+                                internal var answers: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.answersPayload
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/answer`.
+                                internal enum answerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case yes = "yes"
+                                    case no = "no"
+                                    case move_to_today = "move_to_today"
+                                    case skip = "skip"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/answer`.
+                                internal var answer: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.answerPayload
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/after`.
+                                internal enum afterPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case another_day = "another_day"
+                                    case friend_cancelled = "friend_cancelled"
+                                    case new_day = "new_day"
+                                    case remind_me = "remind_me"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/after`.
+                                internal var after: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.afterPayload?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/doneOn`.
+                                internal var doneOn: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/newDay`.
+                                internal var newDay: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/changeId`.
+                                internal var changeId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stars`.
+                                internal struct starsPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stars/kind`.
+                                    internal var kind: Swift.Int
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stars/keptYourWord`.
+                                    internal var keptYourWord: Swift.Int
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stars/noneBecause`.
+                                    internal enum noneBecausePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                        case friend_today = "friend_today"
+                                        case yourself_today = "yourself_today"
+                                        case week_full = "week_full"
+                                    }
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stars/noneBecause`.
+                                    internal var noneBecause: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.starsPayload.noneBecausePayload?
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stars/weekFull`.
+                                    internal var weekFull: Swift.Bool?
+                                    /// Creates a new `starsPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - kind:
+                                    ///   - keptYourWord:
+                                    ///   - noneBecause:
+                                    ///   - weekFull:
+                                    internal init(
+                                        kind: Swift.Int,
+                                        keptYourWord: Swift.Int,
+                                        noneBecause: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.starsPayload.noneBecausePayload? = nil,
+                                        weekFull: Swift.Bool? = nil
+                                    ) {
+                                        self.kind = kind
+                                        self.keptYourWord = keptYourWord
+                                        self.noneBecause = noneBecause
+                                        self.weekFull = weekFull
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case kind
+                                        case keptYourWord
+                                        case noneBecause
+                                        case weekFull
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stars`.
+                                internal var stars: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.starsPayload
+                                /// Creates a new `answeredPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - bubbleId:
+                                ///   - friendId:
+                                ///   - shortName:
+                                ///   - contactId:
+                                ///   - title:
+                                ///   - kind:
+                                ///   - day:
+                                ///   - required:
+                                ///   - answers:
+                                ///   - answer:
+                                ///   - after:
+                                ///   - doneOn:
+                                ///   - newDay:
+                                ///   - changeId:
+                                ///   - stars:
+                                internal init(
+                                    bubbleId: Swift.String,
+                                    friendId: Swift.String? = nil,
+                                    shortName: Swift.String? = nil,
+                                    contactId: Swift.String? = nil,
+                                    title: Swift.String,
+                                    kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.kindPayload,
+                                    day: Swift.String,
+                                    required: Swift.Bool,
+                                    answers: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.answersPayload,
+                                    answer: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.answerPayload,
+                                    after: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.afterPayload? = nil,
+                                    doneOn: Swift.String? = nil,
+                                    newDay: Swift.String? = nil,
+                                    changeId: Swift.String,
+                                    stars: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.starsPayload
+                                ) {
+                                    self.bubbleId = bubbleId
+                                    self.friendId = friendId
+                                    self.shortName = shortName
+                                    self.contactId = contactId
+                                    self.title = title
+                                    self.kind = kind
+                                    self.day = day
+                                    self.required = required
+                                    self.answers = answers
+                                    self.answer = answer
+                                    self.after = after
+                                    self.doneOn = doneOn
+                                    self.newDay = newDay
+                                    self.changeId = changeId
+                                    self.stars = stars
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case bubbleId
+                                    case friendId
+                                    case shortName
+                                    case contactId
+                                    case title
+                                    case kind
+                                    case day
+                                    case required
+                                    case answers
+                                    case answer
+                                    case after
+                                    case doneOn
+                                    case newDay
+                                    case changeId
+                                    case stars
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answered`.
+                            internal typealias answeredPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answered`.
+                            internal var answered: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayload
                             /// Creates a new `daysPayloadPayload`.
                             ///
                             /// - Parameters:
@@ -21713,18 +21889,21 @@ internal enum Operations {
                             ///   - streakAtRisk:
                             ///   - streak:
                             ///   - rows:
+                            ///   - answered:
                             internal init(
                                 day: Swift.String,
                                 closesAt: Foundation.Date,
                                 streakAtRisk: Swift.Bool,
                                 streak: Swift.Int,
-                                rows: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayload
+                                rows: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayload,
+                                answered: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayload
                             ) {
                                 self.day = day
                                 self.closesAt = closesAt
                                 self.streakAtRisk = streakAtRisk
                                 self.streak = streak
                                 self.rows = rows
+                                self.answered = answered
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case day
@@ -21732,6 +21911,7 @@ internal enum Operations {
                                 case streakAtRisk
                                 case streak
                                 case rows
+                                case answered
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/days`.

@@ -5,7 +5,7 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
-import { answersFor, clockFor, type Answer } from "../../rules/checkin.js";
+import { answersFor, clockFor, dayEndsAt, needsAnswer, type Answer } from "../../rules/checkin.js";
 import { defaultReminderPings, reminderDay } from "../../rules/reminders.js";
 import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
@@ -17,7 +17,7 @@ import { putBack, type After, type Before } from "../promises/undo.js";
 import { renewRhythms } from "../nudges/renew.js";
 import { addPings } from "../reminders/store.js";
 import { DEFAULT_CHOICE, doneWithPromise, promiseReminderOf, savePromiseReminder, whatOf } from "../reminders/promise-reminder.js";
-import { toToday, waitingRows, type Waiting } from "./settle.js";
+import { toToday, waitingRows, type Waiting, type You } from "./settle.js";
 import { lock, settleDueIn, type Person } from "./store.js";
 import { starsOf, type Summary } from "./summary.js";
 
@@ -158,6 +158,42 @@ async function standing(db: Db, userId: string, key: RowKey): Promise<Change | n
     [userId, key.bubbleId, key.friendId ?? "", key.day],
   );
   return found.rows[0] ?? null;
+}
+
+// A row answered by tap whose day hasn't settled, with its answer (GET /check-in's `answered`).
+export interface Standing extends Picked {
+  bubble: YourBubble;
+  friendId: string | null;
+  day: string;
+  required: boolean;
+  changeId: string;
+  stars: Paid;
+}
+
+// Every answer standing on a day from `from` on that hasn't settled, oldest day first, so a sheet opened again shows
+// them answered.
+export async function standingAnswers(db: Db, you: You, from: string): Promise<Standing[]> {
+  const found = await db.query<Change>(
+    `select c.id, c.bubble_id, c.kind, c.old, c.new, c.created_at from bubble_changes c
+     where c.user_id = $1 and c.undone_at is null and c.new ? 'checkIn' and (c.new->'checkIn'->>'day')::date >= $2::date
+       and not exists (select 1 from settled_days s where s.user_id = c.user_id and s.day = (c.new->'checkIn'->>'day')::date)
+     order by c.new->'checkIn'->>'day', c.created_at, c.id`,
+    [you.id, from],
+  );
+  const standing: Standing[] = [];
+  for (const change of found.rows) {
+    const mark = change.new.checkIn;
+    const bubble = await readBubble(db, you.id, change.bubble_id);
+    if (bubble === null) continue;
+    const friendId = mark.friendId === "" ? null : mark.friendId;
+    // Whether it needed an answer is judged as it was on its day: Move to today re-dated it since.
+    const wasMoved = change.old.moved_at;
+    const movedAt = change.kind !== "moved" ? bubble.movedAt : typeof wasMoved === "string" ? new Date(wasMoved) : null;
+    const row = { kind: bubble.kind === "promise" ? ("promise" as const) : ("nudge" as const), nudgeType: bubble.nudgeType, friendId };
+    const required = needsAnswer({ ...row, createdAt: bubble.createdAt, movedAt }, dayEndsAt(you.timeZone, addDays(mark.day, -1)));
+    standing.push({ ...pickedOf(mark), bubble, friendId, day: mark.day, required, changeId: change.id, stars: mark.stars });
+  }
+  return standing;
 }
 
 // Puts an answer back: what it made first (a kept make-up's stars and catch-up, then the make-up itself; its
