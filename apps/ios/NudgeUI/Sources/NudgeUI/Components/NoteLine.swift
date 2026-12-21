@@ -8,6 +8,7 @@ public struct NoteLine<Words: View>: View {
     let words: Words
     let tags: [NoteTag]
     let dates: [NoteDate]
+    let offersSplit: Bool
     let act: ((NoteLineAction) -> Void)?
 
     /// - Parameters:
@@ -15,15 +16,18 @@ public struct NoteLine<Words: View>: View {
     ///   - tags: friends, Me, and any "Sam?" or "Who?" Nudge couldn't settle, in the line's order. Empty shows the add
     ///     spot.
     ///   - dates: code's reading of the line's date words, in the line's order; up to 2 are shown.
+    ///   - offersSplit: shows Split into lines under the chips. The screen decides: only a line of more than one
+    ///     sentence with a "Who?" or more than 2 people (spec 015, item 8; board "Split into lines", 2026-12-21).
     ///   - act: what a tap in a menu, or on the add spot, asks for; nil draws the same chips with no menus, as the
     ///     snapshot test needs, since menus aren't drawn off screen.
     public init(
-        tags: [NoteTag], dates: [NoteDate] = [], act: ((NoteLineAction) -> Void)?,
+        tags: [NoteTag], dates: [NoteDate] = [], offersSplit: Bool = false, act: ((NoteLineAction) -> Void)?,
         @ViewBuilder words: () -> Words
     ) {
         self.words = words()
         self.tags = tags
         self.dates = Array(dates.prefix(2))
+        self.offersSplit = offersSplit
         self.act = act
     }
 
@@ -36,6 +40,27 @@ public struct NoteLine<Words: View>: View {
                 if tags.isEmpty { addSpot }
                 ForEach(Array(dates.enumerated()), id: \.offset) { place, date in self.date(date, place: place) }
             }
+            if offersSplit { splitButton }
+        }
+    }
+
+    /// Split into lines: quiet, under the chips, and fine to leave.
+    @ViewBuilder private var splitButton: some View {
+        let label = Label("Split into lines", systemImage: "list.bullet")
+            .labelStyle(SplitLabelStyle())
+            .font(NudgeFont.body(14, .medium, relativeTo: .subheadline))
+            .foregroundStyle(NudgeColor.inkSoft)
+            .padding(.horizontal, 12).frame(minHeight: 28)
+            .background(Capsule().fill(NudgeColor.noteTag))
+            .contentShape(Capsule())
+        if let act {
+            Button {
+                act(.split)
+            } label: {
+                label
+            }.buttonStyle(.plain)
+        } else {
+            label
         }
     }
 
@@ -166,8 +191,11 @@ public struct NoteLine<Words: View>: View {
 
 extension NoteLine where Words == Text {
     /// A line shown as text: on a friend's page, or in the gallery.
-    public init(_ text: String, tags: [NoteTag], dates: [NoteDate] = [], act: ((NoteLineAction) -> Void)?) {
-        self.init(tags: tags, dates: dates, act: act) {
+    public init(
+        _ text: String, tags: [NoteTag], dates: [NoteDate] = [], offersSplit: Bool = false,
+        act: ((NoteLineAction) -> Void)?
+    ) {
+        self.init(tags: tags, dates: dates, offersSplit: offersSplit, act: act) {
             Text(text).font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
         }
     }
@@ -228,6 +256,8 @@ public enum NoteLineAction: Equatable, Sendable {
     case pick(String, Int)
     /// The empty spot: tag a friend or Me.
     case add
+    /// Split into lines: the screen cuts the line at its sentence ends and shows "Split into 5 lines" with Undo.
+    case split
     /// The date chip at this place on the line (0 or 1).
     case confirmDate(Int)
     case pickDate(Int)
@@ -299,10 +329,14 @@ public struct NoteLineStates: View {
 /// be Priya or Maya, then the same words as lines, for the gallery, the previews and the snapshot test.
 public struct NoteLineWhoStates: View {
     let act: ((NoteLineAction) -> Void)?
+    let offersSplit: Bool
 
-    /// - Parameter act: nil draws the chips with no menus, as the snapshot test needs.
-    public init(act: ((NoteLineAction) -> Void)? = nil) {
+    /// - Parameters:
+    ///   - act: nil draws the chips with no menus, as the snapshot test needs.
+    ///   - offersSplit: the paragraph shows Split into lines, as on the board "Split into lines".
+    public init(act: ((NoteLineAction) -> Void)? = nil, offersSplit: Bool = false) {
         self.act = act
+        self.offersSplit = offersSplit
     }
 
     private static let maya = Bubble.Person(name: "Maya")
@@ -320,7 +354,7 @@ public struct NoteLineWhoStates: View {
                     .init(id: "1", .friend(.noah, pips: 2)),
                     .init(id: "2", .who(said: "she", choices: [.priya, Self.maya])),
                 ],
-                dates: [Self.saturday, Self.january], act: act)
+                dates: [Self.saturday, Self.january], offersSplit: offersSplit, act: act)
             NoteLine(
                 "Her sister is in town sometime next month and wants to meet everyone.",
                 tags: [.init(id: "3", .who(said: "her sister", choices: [.priya, Self.maya]))], dates: [Self.january],
@@ -328,6 +362,23 @@ public struct NoteLineWhoStates: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+/// The icon a little smaller than the words, as on the board.
+private struct SplitLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.imageScale(.small)
+            configuration.title
+        }
+    }
+}
+
+#Preview("Split into lines") {
+    VStack(spacing: NudgeSpace.l) {
+        NoteLineWhoStates(act: { _ in }, offersSplit: true)
+        Toast("Split into 5 lines", style: .ink, undo: {})
+    }.padding(22).nudgeSoftPage()
 }
 
 #Preview("Who?") {

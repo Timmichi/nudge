@@ -71,6 +71,17 @@ struct NudgeUISnapshotTests {
             NoteLineWhoStates(), named: "note-line-who-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Split into lines (board "Split into lines", Tim's OK 2026-12-21): a quiet button under the paragraph's chips,
+    /// and the ink toast with Undo the screen shows after the split. Break: the button drawn loud like a main action,
+    /// placed among the chips, or the toast losing its Undo.
+    @Test func noteLineSplit() async throws {
+        let split = VStack(spacing: NudgeSpace.l) {
+            NoteLineWhoStates(offersSplit: true)
+            Toast("Split into 5 lines", style: .ink, undo: {})
+        }
+        try await assertSnapshot(split, named: "note-line-split", .light)
+    }
+
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
     /// picked. Break: the ring or the check lost, Me not first, or the names under the faces gone.
     @Test(arguments: [ColorScheme.light, .dark])
