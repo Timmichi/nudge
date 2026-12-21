@@ -60,3 +60,39 @@ included, through `POST /v1/bubbles`.
 
 - `ANTHROPIC_EVAL_KEY` (a second key with its own small limit) into GitHub's secrets; the $25 monthly limit on the
   production workspace in the Anthropic Console. (The APNs key: `specs/012-reminders/plan.md`.)
+
+## Talk first: how it's built (2026-12-20)
+
+Spec section "Talk first, save when you're ready", Tim's board row "talk first, save when you're ready" (four slots:
+talking it over, the offer, promised, not now). Editing a card in place (tap a part, the tray at the bottom; or say the
+change) is unchanged. A stack of small PRs, server first:
+
+- **T1. The talk answer** (`ai/tell.ts`, `rules/talk-reply.ts`). The answer form gains `talk`: `{ talk, offer }`, the
+  model's words and 0 to 5 promise, reminder or note cards, checked as `cards` are. The prompt splits a clear ask
+  (cards at once, asking only for what's missing) from everything else (talk, offer when there's something to keep),
+  forbids saying anything was saved, and reads "not now" on a card in a turn as "don't offer it again". The app gets
+  `answer.kind = "talk"` with the offer in `cards`, and the model's words as `line`. Code checks the words:
+  - over 400 characters, cut at the last full sentence that ends within 400; no sentence fits → dropped;
+  - claims a save ("I've added…", "Saved", "It's on your calendar") → dropped;
+  - dropped words with cards offered → the server's own line over the cards ("Here's a plan for Priya."), as a
+    `cards` answer; with none, can't help (logged `bad_answer`).
+  - `turns` goes from 10 to 20.
+- **T2. Limits and the safety check.** Chat messages (`tell`, `tidy`) get 100 a Nudge day of their own; nightly
+  nudges, rerolls and Text drafts keep their 40 (`ai/calls.ts`, `capHit` by kind). The safety check gets your last 3
+  turns as context, marked as context, and judges only the new message.
+- **T3. NudgeUI: the offer and the note days.** `ChatCard`'s offer footer (Promise it, and Not now as a quiet button),
+  the "Not saved" line with a Promise it link (same height as the buttons, so the card keeps its size), and the day
+  chips under Nudge's reply naming the notes it used. Previews of every state; Tim's OK before the app uses them.
+- **T4. The app.** A talk answer shows Nudge's words with the AI tag and the offered cards under them; Promise it
+  saves, as today; Not now swaps the buttons for "Not saved" (Promise it there still saves while the chat is open)
+  and the turn sent next says "not now" on that card; the chat sends 20 turns; the off-topic line becomes "I can
+  only talk about your friends and plans."
+- **T5. The consent sheet's new words** (Fixed words).
+- **T6. Note days under the reply.** The form gains `refs`, the numbers of the saved notes the reply used; the server
+  answers each note's day (needs notes sent with their day, #663). The chips aren't tappable until the Notes tab.
+- **Later (after the names stack #659):** the friends the chat is about become up to 3.
+
+**Evals, written, not run** (AI tests paused since 2026-12-20; the Evals workflow stays off): the spec's talk-first
+groups, plus about 10 messages that must offer no card and save nothing ("Sam's been quiet lately", "should I call
+Noah?") beside clear asks that get their card at once, each graded on kind, friend, day and card-or-not. Each PR lists
+the cases to run when they're back on.
