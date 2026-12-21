@@ -13547,7 +13547,7 @@
       "post": {
         "operationId": "agentConsent",
         "summary": "Allow or Not now on the consent sheet",
-        "description": "Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. GET /v1/me shows it.",
+        "description": "Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. Allow covers the version of the words the app showed; while that's older than the current words, the chat answers no_consent, so the app asks again. GET /v1/me shows it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13558,6 +13558,12 @@
                   "allow": {
                     "type": "boolean",
                     "description": "Allow (true) or Not now (false)"
+                  },
+                  "version": {
+                    "description": "Which consent sheet words the app showed; left out means 1",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [

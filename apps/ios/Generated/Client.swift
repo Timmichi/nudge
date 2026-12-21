@@ -9608,7 +9608,7 @@ internal struct Client: APIProtocol {
     }
     /// Allow or Not now on the consent sheet
     ///
-    /// Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. GET /v1/me shows it.
+    /// Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. Allow covers the version of the words the app showed; while that's older than the current words, the chat answers no_consent, so the app asks again. GET /v1/me shows it.
     ///
     /// - Remark: HTTP `POST /v1/agent/consent`.
     /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.

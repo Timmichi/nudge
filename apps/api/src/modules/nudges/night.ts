@@ -9,6 +9,7 @@ import type { CountsAs } from "../../rules/stars.js";
 import type { Db } from "../ai/calls.js";
 import { writeNudges, type Ai, type FriendToWrite, type RecentBubble } from "../ai/nudges.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
+import { CONSENTED_SQL } from "../me/users.js";
 import { insertNudge } from "./birthday-nudges.js";
 
 // Someone whose day to prepare. daysAhead is Next day's (0 in production).
@@ -196,7 +197,7 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
     // it nothing is sent and the words come from the hand-written list. The caps count real days: Claude is told who,
     // never the pretend days.
     const allowed = await pool.query<{ consent: boolean }>(
-      "select agent_consent_at is not null as consent from users where id = $1",
+      `select ${CONSENTED_SQL} as consent from users where id = $1`,
       [person.id],
     );
     const writer = allowed.rows[0]?.consent === true ? ai : null;
