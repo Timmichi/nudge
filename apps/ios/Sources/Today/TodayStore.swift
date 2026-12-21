@@ -113,8 +113,16 @@ import SwiftUI
     }
     /// Asked once the open sheet closes.
     private var nextSheet: TodaySheet?
-    /// A promise's reminder marked done by "Mark it done too", by promise: undoing the promise undoes it too.
-    private var remindersDoneWith: [String: (reminderId: String, actionId: String)] = [:]
+    /// A promise's reminder marked done by "Mark it done too", by promise, from when it's sent: undoing the promise
+    /// undoes it too, also when the Undo comes before the done is saved.
+    private var remindersDoneWith: [String: ReminderDoneWith] = [:]
+    private struct ReminderDoneWith {
+        let reminderId: String
+        let actionId: String
+        var saved = false
+        /// The promise's Undo came first: the reminder is undone once its done is saved.
+        var promiseUndone = false
+    }
     /// The Show up now welcome back will ask about, kept on the phone.
     private let showUps: ShowUpMemory
     /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
@@ -595,14 +603,34 @@ import SwiftUI
             // Undone, a call-off's "Still want to?", new day or "Keep your reminder…?" no longer applies.
             if self.nextSheet?.promiseId == change.bubbleId { self.nextSheet = nil }
             if self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
-            // Its reminder, marked done with it, comes back too.
-            if change.reminder == nil, let done = self.remindersDoneWith.removeValue(forKey: change.bubbleId) {
-                Task {
-                    await self.save("Undo", hiding: nil, bubble: "\(change.bubbleId)/reminder-done") { [api] in
-                        await ReminderCalls.undo(api, id: done.reminderId, actionId: done.actionId)
-                    } then: { _ in
-                    }
+            // Its reminder, marked done with it, comes back too: now, or once its done is saved.
+            if change.reminder == nil, var done = self.remindersDoneWith[change.bubbleId] {
+                if done.saved {
+                    self.remindersDoneWith[change.bubbleId] = nil
+                    self.undoReminder(done, of: change.bubbleId)
+                } else if self.retries.contains(where: { $0.bubble == "\(change.bubbleId)/reminder-done" }) {
+                    self.dropReminderDone(of: change.bubbleId)
+                } else {
+                    done.promiseUndone = true
+                    self.remindersDoneWith[change.bubbleId] = done
                 }
+            }
+        }
+    }
+
+    /// A promise's reminder done that couldn't get through, its promise undone meanwhile: Try again won't send it, as
+    /// the reminder's own undo (10 seconds) would be too late by then.
+    private func dropReminderDone(of promiseId: String) {
+        retries.removeAll { $0.bubble == "\(promiseId)/reminder-done" }
+        remindersDoneWith[promiseId] = nil
+    }
+
+    /// Brings back a promise's reminder marked done with it.
+    private func undoReminder(_ done: ReminderDoneWith, of promiseId: String) {
+        Task {
+            await save("Undo", hiding: nil, bubble: "\(promiseId)/reminder-done") { [api] in
+                await ReminderCalls.undo(api, id: done.reminderId, actionId: done.actionId)
+            } then: { _ in
             }
         }
     }
@@ -611,10 +639,22 @@ import SwiftUI
     /// and its Undo stay; that Undo brings the reminder back too.
     func markDone(_ reminder: ReminderItem, of promiseId: String) async {
         let actionId = UUID().uuidString
-        await save("Reminder done", hiding: nil, bubble: "\(promiseId)/reminder-done") { [api] in
+        remindersDoneWith[promiseId] = .init(reminderId: reminder.id, actionId: actionId)
+        let saved = await save("Reminder done", hiding: nil, bubble: "\(promiseId)/reminder-done") { [api] in
             await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
         } then: { [weak self] _ in
-            self?.remindersDoneWith[promiseId] = (reminder.id, actionId)
+            guard let self, var done = self.remindersDoneWith[promiseId], done.actionId == actionId else { return }
+            if done.promiseUndone {
+                self.remindersDoneWith[promiseId] = nil
+                self.undoReminder(done, of: promiseId)
+            } else {
+                done.saved = true
+                self.remindersDoneWith[promiseId] = done
+            }
+        }
+        // Undone while it was out, and it couldn't get through.
+        if !saved, let done = remindersDoneWith[promiseId], done.actionId == actionId, done.promiseUndone {
+            dropReminderDone(of: promiseId)
         }
     }
 
