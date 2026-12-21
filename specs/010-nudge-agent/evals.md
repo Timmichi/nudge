@@ -85,7 +85,10 @@ card. Save them again after a change to the prompt or the answer forms, and comm
 
 `pnpm --filter @nudge/api evals --reps 3` runs the tuning set; `--set holdout` the held-out set (needs the file from
 rule 9); `--only <id>` one case while fixing it. A PR that touches the chat's AI code runs both sets, 3 times each,
-without the judge and showing only case ids (`--no-judge --ids-only`); both run with the judge each Monday.
+without the judge and showing only case ids (`--no-judge --ids-only`); both run with the judge each Monday. A PR's
+run is skipped when a PR stacked above it changes the AI code too (that one runs), when its AI code is the same as a
+PR run already tested (a rebase: that verdict stands), and after the day's 6th run (`scripts/evals-plan.sh`). The
+evals' runner and reports aren't AI code; the cases, their checks and the judge's rubric are.
 
 ## The rules behind the right answers
 

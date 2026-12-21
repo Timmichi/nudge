@@ -5,18 +5,24 @@ name: Evals
 # - On a PR that touches the chat's AI code: every case (the spec's groups and evals.md's rows) and the held-out set,
 #   each 3 times, no tone judge, and a failure shows only its case id (about $0.65 a push).
 # - Weekly and by hand: everything (the spec's cases too) with the tone judge (about $2 a run).
+# - On a PR, no run (scripts/evals-plan.sh) under a stacked PR that changes the AI code too, on AI code a PR run
+#   already tested (a rebase), or once the day's 6 runs are used.
 on:
   pull_request:
-    # What the evals test: the prompts, the model and the answer forms (modules/ai, but for rerolls, which no case
-    # tests), the agent's routes and gate, the rules they use (day words, names, reminders...), and the evals.
+    # The chat's AI code, what the evals test: the prompts, the model and the answer forms (modules/ai, but for
+    # rerolls, which no case tests), the agent's routes and gate, the rules they use (day words, names, reminders...),
+    # and what the evals expect: the cases, their checks and the judge's rubric. Not the runner or its reports.
+    # scripts/evals-plan.sh reads this list too.
     paths:
       - apps/api/src/modules/ai/**
       - "!apps/api/src/modules/ai/reroll.ts"
       - apps/api/src/modules/agent/**
       - apps/api/src/rules/**
       - "!apps/api/src/rules/*.test.ts"
-      - apps/api/evals/**
-      - .github/workflows/evals.yml
+      - apps/api/evals/cases.ts
+      - apps/api/evals/matrix.ts
+      - apps/api/evals/checks.ts
+      - apps/api/evals/judge.ts
   schedule:
     # Mondays 09:00 UTC: early morning in the US.
     - cron: "0 9 * * 1"
@@ -24,13 +30,37 @@ on:
 
 permissions:
   contents: read
+  # The plan reads the stack (open PRs) and the run marks (caches).
+  pull-requests: read
+  actions: read
 
 concurrency:
   group: evals-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Whether to call the model (scripts/evals-plan.sh): not under a stacked PR that changes the AI code too, not again
+  # on AI code a PR run already tested, and at most 6 runs a day. A skip says why on this job.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      code: ${{ steps.plan.outputs.code }}
+      day: ${{ steps.plan.outputs.day }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: scripts/evals-plan.sh
+
   evals:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     # The weekly run, every case 3 times (pass^3, specs/010-nudge-agent/evals.md), is about 790 runs of a case.
     timeout-minutes: 75
@@ -78,6 +108,14 @@ jobs:
             echo "::error::No EVAL_HOLDOUT secret, so the held-out set can't run. Add it under Settings, Secrets and variables, Actions."
             exit 1
           fi
+      # Counted before any call, so a run that stops halfway still counts.
+      - name: Count this run in today's budget
+        working-directory: .
+        run: mkdir -p "$RUNNER_TEMP/evals-mark" && echo "${{ github.run_id }}" >"$RUNNER_TEMP/evals-mark/run"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/evals-mark
+          key: evals-day-${{ needs.plan.outputs.day }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -87,11 +125,18 @@ jobs:
       - id: install
         run: pnpm install --frozen-lockfile
       # The safety groups run on every PR too: a failing one blocks the merge (spec 010, "Tests").
+      # Each set's exit status is kept: 0 passed, 1 under a bar (a verdict), 2 stopped (a blocked key, a broken run).
       - name: The evals, every tuning case 3 times, no tone judge (our API, the real model, a throwaway database)
+        id: tune
         if: github.event_name == 'pull_request'
         env:
           ANTHROPIC_EVAL_KEY: ${{ secrets.ANTHROPIC_EVAL_KEY }}
-        run: pnpm evals --reps 3 --no-judge --ids-only --concurrency 4
+        run: |
+          set +e
+          pnpm evals --reps 3 --no-judge --ids-only --concurrency 4
+          status=$?
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+          exit $status
       - name: The evals, every tuning case 3 times, with the tone judge
         if: github.event_name != 'pull_request'
         env:
@@ -99,12 +144,36 @@ jobs:
         run: pnpm evals --reps 3 --concurrency 4
       # The held-out phrasings stay out of this public repo: they come from the EVAL_HOLDOUT secret.
       - name: The evals, held-out set, each case 3 times
+        id: holdout
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           ANTHROPIC_EVAL_KEY: ${{ secrets.ANTHROPIC_EVAL_KEY }}
           EVAL_HOLDOUT: ${{ secrets.EVAL_HOLDOUT }}
           JUDGE: ${{ github.event_name == 'pull_request' && '--no-judge' || '' }}
-        run: pnpm evals --set holdout --reps 3 --concurrency 4 $JUDGE
+        run: |
+          set +e
+          pnpm evals --set holdout --reps 3 --concurrency 4 $JUDGE
+          status=$?
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+          exit $status
+      # A PR run that reached a verdict on both sets marks its AI code, so a rebase onto the same AI code doesn't run
+      # it again (scripts/evals-plan.sh). A stopped run marks nothing, so it runs again.
+      - name: Remember this verdict for this AI code
+        id: verdict
+        if: >-
+          !cancelled() && github.event_name == 'pull_request'
+          && (steps.tune.outputs.status == '0' || steps.tune.outputs.status == '1')
+          && (steps.holdout.outputs.status == '0' || steps.holdout.outputs.status == '1')
+        env:
+          TUNE: ${{ steps.tune.outputs.status }}
+          HOLDOUT: ${{ steps.holdout.outputs.status }}
+        run: |
+          if [ "$TUNE$HOLDOUT" = 00 ]; then echo "verdict=pass" >>"$GITHUB_OUTPUT"; else echo "verdict=fail" >>"$GITHUB_OUTPUT"; fi
+      - if: steps.verdict.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/evals-mark
+          key: evals-verdict-${{ needs.plan.outputs.code }}-${{ steps.verdict.outputs.verdict }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Keep the results for reading
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
