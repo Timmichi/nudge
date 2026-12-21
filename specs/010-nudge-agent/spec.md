@@ -72,7 +72,9 @@ decision, with their own tests).
   a plan for Noah."). No human name, no personality, never asks how you feel. The server writes this line from the
   answer, never the model, so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
   promise…" with no card): "Here's a plan for Noah.", "Here's a note and a reminder for Noah.", "Here are 3 ideas for
-  Sam.", "Here's the updated plan." for a card the chat already shows, "Which day do you want to call Noah?" for a
+  Sam.", for a card the chat already shows the one thing that changed ("Here's the plan with no reminder.", "Here's
+  the plan at 8 PM.", "Here's the plan for Sat.", "Here's the plan without Sam.", or "Here's the updated plan." when
+  more than one did), "Which day do you want to call Noah?" for a
   missing day, "When do you want the reminder?", "Who is Lily?", "Which Sam do you mean?" and "Want to send that as
   feedback?".
 - **Speaking** (Q29, decided 2026-12-14): **tap** the mic to start, ✓ to finish, ✕ to throw it away; there is no
@@ -212,7 +214,7 @@ way past, and each has a test.
    and the line says "Today's note is full."; nothing is ever cut. A promise card's What ≤ 40, as when you type a promise (Tim, 2026-12-16; this said 140), a reminder card's What ≤ 140, Details ≤ 500, a note card's
    line ≤ 280, each counted as its save counts it: over, it's cut at the last whole word that fits, and a What's full
    words go first in Details, so a long title still shows as a card (2026-12-17; an idea's text is held to 40 the same
-   way). A note's line or Details cut this way ends in "…", so you can see words are gone and edit it. A cut never ends inside
+   way, and an idea's details are one sentence: a second is cut, so advice tacked on after a loss never shows). A note's line or Details cut this way ends in "…", so you can see words are gone and edit it. A cut never ends inside
    your phone number or email: it goes back to before it, so the log, which masks them whole, never keeps half of
    one (2026-12-18). A title that can't be cut outside them leaves them out, and Details keep them; a title
    that was only them is empty and the card asks for it. A draft ≤ 500 (F6's limit),

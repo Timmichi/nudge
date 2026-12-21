@@ -7,6 +7,8 @@ import { z } from "zod";
 import { plainName } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
+import { allToCome } from "../../rules/reminders.js";
+import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { mask, putBack } from "./contact-details.js";
@@ -134,7 +136,9 @@ send or change anything yourself, and you write no message of your own: the app 
   message empty and list it in needed: a promise with no day ("call Noah", "dinner with Sam sometime") has day null and
   needed ["day"]; a reminder with no day has no pings and needed ["pings"]. Never make up a day.
 - friends and friend: copy each person's name exactly as the user wrote it, typos and all ("June", "Noa"): the app
-  matches names to the user's friends itself. Never add a surname. A promise just for the user has no friends.
+  matches names to the user's friends itself. Never add a surname. A promise just for the user has no friends. A
+  reminder's friend is the one it is about ("remind me to call Noah"); a friend named only along the way in a reminder
+  about something else ("look up train times, book a hotel and send Noah the plan") leaves friend null.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands (a card,
   flowers, a gift, food): give. A
   job for them: help. In the same place: meet_up. Together from different places: play. Talking live: call. Anything
@@ -142,7 +146,8 @@ send or change anything yourself, and you write no message of your own: the app 
 - An idea is a thing to do, never the message itself: Nudge drafts texts later, from the promise. Its text is like a
   promise's what, at most 6 words ("Bring her dinner", "Send Priya a photo", never "Send Priya a photo of something
   from home"); its details say how or why in one plain sentence, in
-  everyday words, with no filler ("just", "really", "simply").
+  everyday words, with no filler ("just", "really", "simply"). After a death, an illness or a loss, keep each
+  idea plain and short (details under 12 words), with no advice about how anyone should feel.
 - what, and an idea's text: a promise's starts with a verb and is 2 to 6 words ("Send Sam a photo", not "Send a photo
   of something that made you think of Sam"). Keep who it's for: flowers for Priya's mom are "Send flowers to Priya's
   mom".
@@ -263,15 +268,57 @@ function need(card: Card, { friends }: TellAsk): string | null {
   return null;
 }
 
+// A change to an open card, said as the one thing that changed ("Here's the plan with no reminder."): the general
+// "Here's the updated plan." said nothing of what changed (evals, tone of edit-ping-remove). The general line when
+// more than one thing changed, or anything these don't name (the words, details, counts as, a stranger's name).
+function changeLine(card: ShownCard, ask: TellAsk): string {
+  const thing = { promise: "plan", reminder: "reminder", note: "note" }[card.kind];
+  const general = `Here's the updated ${thing}.`;
+  const open = ask.cards.find((c) => c.ref === card.ref);
+  if (open === undefined || card.kind === "note") return general;
+  const names = card.unknownNames.join();
+  const unnamed =
+    card.what !== open.what || card.details !== (open.details ?? "") || names !== (open.unknownNames ?? []).join() ||
+    (card.kind === "promise" ? card.countsAs !== open.countsAs : card.happensOn !== (open.happensOn ?? null) || card.friendId !== (open.friendIds[0] ?? null));
+  if (unnamed) return general;
+  const name = (id: string) => ask.friends.find((f) => f.id === id)?.shortName ?? "";
+  const said: string[] = [];
+  if (card.kind === "promise") {
+    const gone = open.friendIds.filter((id) => !card.friendIds.includes(id)).map(name).filter((n) => n !== "");
+    const added = card.friendIds.filter((id) => !open.friendIds.includes(id)).map(name).filter((n) => n !== "");
+    if (gone.length > 0) said.push(`without ${joined(gone)}`);
+    if (added.length > 0) said.push(`with ${joined(added)} too`);
+    if (card.day !== null && card.day !== open.day) said.push(`for ${dayWord(card.day, ask.today)}`);
+    if (card.time !== (open.time ?? null)) said.push(card.time === null ? "with no time" : `at ${clockWord(card.time)}`);
+  }
+  // Only pings still to come count, in any order: one that has passed since is left off the card, never a change
+  // (from /code-review).
+  const pings = (list: { day: string; time: string }[]) =>
+    list.filter((p) => allToCome(ask.timeZone, [p], ask.clock)).map((p) => `${p.day} ${p.time}`).sort().join();
+  if (pings(card.pings) !== pings(open.pings)) {
+    const [only, second] = card.pings;
+    const at = (p: { day: string; time: string }, withDay: boolean) => {
+      const day = dayWord(p.day, ask.today);
+      return `at ${clockWord(p.time)}${!withDay ? "" : day === "today" ? " today" : ` on ${day}`}`;
+    };
+    // A reminder's own pings are its times ("Here's the reminder at 9 AM on Thu."); a plan's are its reminder, with
+    // the day only when it isn't the plan's own.
+    if (only === undefined) said.push("with no reminder");
+    else if (second !== undefined) said.push(card.kind === "reminder" ? "with new times" : "with new reminders");
+    else if (card.kind === "reminder") said.push(at(only, true));
+    else said.push(`with a reminder ${at(only, only.day !== card.day)}`);
+  }
+  const [change, more] = said;
+  return change === undefined || more !== undefined ? general : fit(`Here's the ${thing} ${change}.`, general);
+}
+
 // One card's line: what it needs ("Which day do you want to call Noah?"), that it changed a card the chat shows, or
 // what it is and who it's for.
 function cardLine(card: ShownCard, ask: TellAsk): string {
   const needed = need(card, ask);
   if (needed !== null) return needed;
   // A change to a card already in the chat ("add Sam"): the app changes that card in place and says what changed.
-  if (shownBefore(card, ask)) {
-    return { promise: "Here's the updated plan.", reminder: "Here's the updated reminder.", note: "Here's the updated note." }[card.kind];
-  }
+  if (shownBefore(card, ask)) return changeLine(card, ask);
   const ids = "friendIds" in card ? card.friendIds : card.friendId === null ? [] : [card.friendId];
   const names = joined(ids.map((id) => ask.friends.find((f) => f.id === id)?.shortName ?? "").filter((n) => n !== ""));
   const plain = { promise: "Here's a plan", reminder: "Here's a reminder", note: "Here's a note" }[card.kind];
@@ -396,7 +443,10 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
     // picked for you (Tim, 2026-12-18).
     const forFriend = ask.about === null ? [] : [ask.about.id];
     const ideas = answer.ideas.map((idea): Idea => {
-      const { what, details } = fitted(putBack(idea.text, kept), putBack(idea.details, kept), fitsTitle, [...kept.values()]);
+      // Details are one sentence (the prompt's rule, kept in code): a second one is cut (evals, tone of dad-died).
+      // Not after a title or a short form ("Ask Mrs. Patel", "St. Louis"; from /code-review).
+      const [sentence = ""] = putBack(idea.details, kept).split(/(?<!\b(?:Dr|Mr|Mrs|Ms|St|Mt|Jr|Sr|vs|No)\.)(?<=[.!?])\s+(?=[A-Z])/);
+      const { what, details } = fitted(putBack(idea.text, kept), sentence, fitsTitle, [...kept.values()]);
       return { ...idea, text: what, details, friendIds: [...forFriend, ...friendsInWords(what, ask.friends, forFriend)] };
     });
     if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
