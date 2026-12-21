@@ -44,7 +44,9 @@ struct PromiseSheet: View {
     /// The Remind me row's ping page, over the card.
     @State private var pickingPing: PromiseRemindMe.Pick?
     /// The reminder as this card last saved it: a promise past Today's 7 days has no fresher copy to read back.
-    @State private var savedReminder: ReminderItem?
+    /// Its reminder's pings still to come before a move this card made, and the day and time moved from: "Reminder
+    /// moved to Sat 6 PM · Keep the old time" (spec 7) until the card closes.
+    @State private var movedFrom: (pings: [ReminderItem.Ping], when: String)?
     /// A new promise's Remind me row: on by default; its pings once picked by hand (nil: the server's default, read
     /// into `defaultPings` for the day and time on the card).
     @State private var newRemindOn = true
@@ -221,7 +223,20 @@ struct PromiseSheet: View {
             let read = await ReminderCalls.promiseDefaults(store.api, day: draft.day, time: draft.time)
             if !Task.isCancelled, let read { defaultPings = read }
         }
-        .onChange(of: "\(draft.day) \(draft.time ?? "")") { if promise == nil { newPings = nil } }
+        .onChange(of: "\(draft.day) \(draft.time ?? "")") { before, now in
+            guard promise != nil else {
+                newPings = nil
+                return
+            }
+            // A made promise's move: what its reminder had before, for "Keep the old time"; moved back, nothing to say.
+            if movedFrom == nil, let reminder, reminder.on {
+                movedFrom = (PromiseRemindMe.toCome(reminder), before)
+            } else if movedFrom?.when == now {
+                movedFrom = nil
+            }
+        }
+        // Opened afresh, Today's copy of its reminder is the newest.
+        .onAppear { if let promise { store.promiseReminders[promise.id] = nil } }
         .onKeyboard { up in
             typing = up
             edits?.typing = up
@@ -310,9 +325,21 @@ struct PromiseSheet: View {
                 .disabled(sent != nil)
             } else if let promise = current, let reminder {
                 FieldGroup {
-                    PromiseRemindMe(
-                        reminder: reminder, promise: promise, store: store, pick: openPingPage,
-                        saved: { savedReminder = $0 })
+                    PromiseRemindMe(reminder: reminder, promise: promise, store: store, pick: openPingPage)
+                }
+                if let from = movedFrom,
+                    let moved = PromiseRemindMe.moved(from: from.pings, to: reminder, today: today, now: .now)
+                {
+                    // "Reminder moved to Sat 6 PM · Keep the old time": the card's quiet link, as "Sounds like…".
+                    NudgeButton("Reminder moved to \(moved.to) · Keep the old time", systemImage: "bell", kind: .quiet)
+                    {
+                        Task {
+                            if await store.changePings(reminder, to: moved.back, of: promise.id) != nil {
+                                movedFrom = nil
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             if let kind = soundsLike {
@@ -650,9 +677,10 @@ struct PromiseSheet: View {
         }
     }
 
-    /// Its Remind me row's reminder: Today's copy while it's on Today, else as this card last saved it.
+    /// Its Remind me row's reminder: Today's copy while it's on Today, else as a save on this run answered it.
     private var reminder: ReminderItem? {
-        PromiseRemindMe.shown(onToday: onToday, saved: savedReminder, opened: promise)
+        PromiseRemindMe.shown(
+            onToday: onToday, saved: promise.flatMap { store.promiseReminders[$0.id] }, opened: promise)
     }
 
     /// What a new promise's Remind me row sends: nothing while it's the default.
@@ -688,10 +716,7 @@ struct PromiseSheet: View {
                 guard let reminder else { return }
                 Task {
                     guard let saved = await store.changePings(reminder, to: pings, of: promise.id) else { return }
-                    savedReminder = saved
-                    if pick.turnsOn, let on = await store.switchReminder(saved, on: true, of: promise.id) {
-                        savedReminder = on
-                    }
+                    if pick.turnsOn { await store.switchReminder(saved, on: true, of: promise.id) }
                 }
             }, close: shut)
     }

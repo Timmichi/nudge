@@ -36,11 +36,14 @@ extension TodayStore {
         _ id: String, actionId: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields
     ) async -> InPlaceEdits.Outcome {
         let answer = await Saving.send("Change", pause: retryPause, clock: clock) { [api] in
-            await PromiseCalls.change(api, id: id, actionId: actionId, from: before, to: after)
+            await PromiseCalls.changed(api, id: id, actionId: actionId, from: before, to: after)
         }
         await readAgain(after: answer)
         switch answer {
-        case .saved(let changeId): return .saved(changeId: changeId)
+        case .saved(let changed):
+            // A move moves its reminder's pings (spec 7): the card's Remind me row shows them, wherever it moved to.
+            if let reminder = changed.bubble.reminder { promiseReminders[id] = ReminderCalls.item(reminder.value1) }
+            return .saved(changeId: changed.changeId)
         // It may well have saved: a retry resends it with the same action id, which the server answers as saved.
         case .refused(Saving.unreadable), .failed: return .failed
         case .refused(let reason): return .refused(reason)

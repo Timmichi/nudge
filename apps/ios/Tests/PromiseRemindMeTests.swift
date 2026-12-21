@@ -209,6 +209,52 @@ import Testing
             + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":80,"keptYourWord":0},"starTotal":80,"#
             + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
 
+    // Spec 7 (Tim, 2026-12-20, option c): after a move the card says where the reminder went, "Reminder moved to
+    // Sat 6 PM", and "Keep the old time" puts back the old pings still to come; nothing to say before the server has
+    // moved them, with Remind me off, or when every old time has passed. Break: the line naming the old time, offering
+    // to put back a time already gone (refused as past_ping), or showing before the move is saved.
+    @Test func aMoveSaysWhereTheReminderWent() throws {
+        let friday = ReminderItem.Ping(day: "2027-12-17", time: "18:00")
+        let saturday = ReminderItem.Ping(day: "2027-12-18", time: "18:00")
+        let reminder = { (pings: [ReminderItem.Ping], on: Bool) in
+            ReminderItem(
+                id: "r1", friendId: "sam", what: "Dinner", details: "", happensOn: "2027-12-18", day: "2027-12-18",
+                pings: pings, on: on)
+        }
+        let now = try #require(ReminderWords.moment(.init(day: "2027-12-14", time: "10:00")))
+        let moved = PromiseRemindMe.moved(from: [friday], to: reminder([saturday], true), today: "2027-12-14", now: now)
+        #expect(moved?.to == "Sat 6 PM")
+        #expect(moved?.back == [friday])
+        #expect(
+            PromiseRemindMe.moved(from: [friday], to: reminder([friday], true), today: "2027-12-14", now: now) == nil)
+        #expect(
+            PromiseRemindMe.moved(from: [friday], to: reminder([saturday], false), today: "2027-12-14", now: now) == nil
+        )
+        let fridayNight = try #require(ReminderWords.moment(.init(day: "2027-12-17", time: "20:00")))
+        #expect(
+            PromiseRemindMe.moved(from: [friday], to: reminder([saturday], true), today: "2027-12-17", now: fridayNight)
+                == nil)
+    }
+
+    // Spec 7: the server moves the pings with the promise, and the move's answer carries them; the card reads them
+    // from there, so a promise moved past Today's 7 days shows them too. Break: the card keeping the old pings after a
+    // move (and "Keep the old time" never showing).
+    @Test func aMoveKeepsTheRemindersNewPings() async throws {
+        let answer =
+            #"{"changeId":"change-1","bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","#
+            + #""details":"","countsAs":"meet_up","stars":80,"day":"2028-01-20","time":"19:00","state":"open","#
+            + #""label":"Promise · 7 PM","line":null,"place":null,"firstDay":"2027-12-18","keptYourWord":false,"#
+            + #""bonusStars":40,"makesUpForBubbleId":null,"friends":[],"reminder":{"id":"r1","friendId":"sam","#
+            + #""what":"Dinner","details":"","happensOn":"2028-01-20","day":"2028-01-20","#
+            + #""pings":[{"day":"2028-01-20","time":"18:00","sent":false}],"promiseId":"p1","on":true,"done":false}}}"#
+        let (store, _) = await store([Self.today(on: true), .json(.ok, answer), Self.today(on: true)])
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
+        var moved = PromiseCalls.Fields(promise)
+        moved.day = "2028-01-20"
+        _ = await store.changePromise("p1", actionId: "a1", from: PromiseCalls.Fields(promise), to: moved)
+        #expect(store.promiseReminders["p1"]?.pings == [.init(day: "2028-01-20", time: "18:00")])
+    }
+
     // The ping page changes the ping that was tapped, by value: the list can change while the page is open (a ping
     // sent meanwhile). Break: taking off whichever ping is now at the tapped place, or keeping a time twice.
     @Test func thePingPageChangesThePingTapped() {

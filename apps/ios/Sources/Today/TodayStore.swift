@@ -139,6 +139,9 @@ import SwiftUI
     private var retries: [(bubble: String?, words: String?, send: () async -> Void)] = []
     /// Each bubble's changes from its sheet, saved in the background, while it's open or a save is still out.
     var inPlace: [String: InPlaceEdits] = [:]
+    /// Each promise's reminder as a save this run answered it (a switch, its pings, a move): newer than Today's copy,
+    /// and there for a promise past Today's 7 days too. A promise's card clears its own when it opens.
+    var promiseReminders: [String: ReminderItem] = [:]
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored.
     private var readsStarted = 0
     private var readShown = 0
