@@ -59,6 +59,9 @@ public enum NudgeColor {
     public static let gold = Color(light: 0xE8B04A, dark: 0xE8B04A)
     /// The streak flame. Obsidian keeps one warm colour, so in dark the flame is gold.
     public static let coral = Color(light: 0xFF7A59, dark: 0xE8B04A)
+    /// The streak chip's warm glow as the streak goes up (frame `UpNext/check-in cleared · flame`): the flame's orange;
+    /// gold in dark, like the flame there.
+    public static let flameGlow = Color(light: 0xE8823A, dark: 0xE8B04A)
     /// Words for things that can't be undone ("Delete account" in Settings).
     public static let danger = Color(light: 0xC0392B, dark: 0xE5675A)
     /// The fill behind white words on a button that can't be undone: darker in dark mode so the words stay readable
@@ -100,6 +103,8 @@ public enum NudgeColor {
     public static let dropGhost = Color(light: 0xFFFFFF, lightAlpha: 0.15, dark: 0xFFFFFF, darkAlpha: 0.05)
     public static let dropGhostEdge = Color(light: 0x5E6A85, lightAlpha: 0.6, dark: 0xAEB6C8, darkAlpha: 0.6)
     public static let dropShadow = Color(light: 0x000000, lightAlpha: 0.08, dark: 0x000000, darkAlpha: 0.3)
+    /// The pip chip's soft shadow under the dark chip (frame `UpNext/check-in cleared · still`).
+    public static let pipChipShadow = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0.5)
     /// The "Let go" pill's glow: magenta's, or the dark pill's.
     public static let maroonGlow = Color(light: 0xB3264F, lightAlpha: 0.4, dark: 0x000000, darkAlpha: 0.5)
     public static let toastGlow = Color(light: 0x1C2742, lightAlpha: 0.4, dark: 0x000000, darkAlpha: 0.5)

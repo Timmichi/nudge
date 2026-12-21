@@ -28,6 +28,9 @@ public struct ComponentsGallery: View {
                 WhatFieldStates()
                 Text("Toast").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ToastStates()
+                Text("Finishing the check-in").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                    .padding(.top, NudgeSpace.l)
+                FinishChipsStates()
                 Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Text draft").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

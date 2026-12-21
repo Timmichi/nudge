@@ -8,6 +8,8 @@ public struct Chip: View {
     let after: String?
     let label: String
     let action: (() -> Void)?
+    /// The warm glow round the streak chip as the streak goes up.
+    let glow: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
@@ -23,12 +25,16 @@ public struct Chip: View {
         self.after = nil
         self.label = label
         self.action = action
+        self.glow = false
     }
 
     /// A chip with drawn art for its icon (the streak's flame, the stars' star).
-    /// - Parameter after: quieter, smaller words after the number, such as the week's limit in "770 / 800".
+    /// - Parameters:
+    ///   - after: quieter, smaller words after the number, such as the week's limit in "770 / 800".
+    ///   - glow: a warm glow round the chip, while the streak goes up (frame `UpNext/check-in cleared · flame`). The
+    ///     screen animates it on and off, and the number rolls up as its text changes.
     public init(
-        text: String? = nil, after: String? = nil, label: String, action: (() -> Void)? = nil,
+        text: String? = nil, after: String? = nil, label: String, action: (() -> Void)? = nil, glow: Bool = false,
         @ViewBuilder icon: () -> some View
     ) {
         self.icon = AnyView(icon())
@@ -36,6 +42,7 @@ public struct Chip: View {
         self.after = after
         self.label = label
         self.action = action
+        self.glow = glow
     }
 
     public var body: some View {
@@ -66,6 +73,15 @@ public struct Chip: View {
         // accessibility text sizes the row can squeeze it again, so Settings stays on screen.
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
         .nudgeGlass(.chip, in: Capsule())
+        .overlay {
+            if glow {
+                Capsule().fill(NudgeColor.flameGlow.opacity(0.15))
+                    .overlay(Capsule().strokeBorder(NudgeColor.flameGlow.opacity(0.8), lineWidth: 1.5))
+                    .shadow(color: NudgeColor.flameGlow.opacity(0.6), radius: 9)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
     }
 }
 
