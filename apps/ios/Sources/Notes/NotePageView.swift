@@ -13,12 +13,14 @@ struct NotePageView: View {
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    /// The line with the keyboard, by id.
+    /// The line with the keyboard, by id, or the title (`titleField`).
     @FocusState private var typing: String?
     /// The friend or day tray a line's menu opened.
     @State private var tray: NoteLineTray.Pick?
-    /// "＋ Note"'s keyboard landed on the last line. It comes up once: not again after the crisis screen closes.
+    /// "＋ Note" has put the keyboard on the last line. It does so once: not again after the crisis screen closes.
     @State private var typingStarted = false
+    /// The title's focus id, beside the lines' ids.
+    private static let titleField = "title"
 
     var body: some View {
         ScrollView {
@@ -41,15 +43,15 @@ struct NotePageView: View {
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .task {
             await store.load()
-            // A page already here shows its lines mid-push, where focus may not take: asked again once the push ends,
-            // unless a line has the keyboard by then.
+            // "＋ Note": the keyboard on the last line once the push has ended and the lines are on screen (focus asked
+            // for sooner may not take on a phone), unless the title or a line has it by then.
+            guard startsTyping, !typingStarted else { return }
             try? await Task.sleep(for: .milliseconds(450))
-            if typing == nil, let last = store.lines.last?.id { startTyping(on: last) }
+            guard !Task.isCancelled else { return }
+            typingStarted = true
+            if typing == nil { typing = store.lines.last?.id }
         }
-        .onChange(of: typing) { left, now in
-            if let left { store.leave(left) }
-            if startsTyping, now != nil, now == store.lines.last?.id { typingStarted = true }
-        }
+        .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
         .onDisappear { Task { await left(store) } }
@@ -78,6 +80,7 @@ struct NotePageView: View {
                     }
                 )
                 .font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                .focused($typing, equals: Self.titleField)
                 .submitLabel(.next).onSubmit { typing = store.lines.first?.id }
                 .accessibilityAddTraits(.isHeader)
             }
@@ -95,8 +98,6 @@ struct NotePageView: View {
             TextField(placeholder(typed), text: words(typed.id), axis: .vertical)
                 .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
                 .focused($typing, equals: typed.id)
-                // Once the field is on screen: focus set before it shows may not take.
-                .onAppear { startTyping(on: typed.id) }
             if !typed.isBlank {
                 let saved = savedLine(typed.id)
                 let offered = offered(saved)
@@ -158,11 +159,6 @@ struct NotePageView: View {
             .ignoresSafeArea(.container, edges: .bottom)
             .transition(.move(edge: .bottom))
         }
-    }
-
-    private func startTyping(on id: String) {
-        guard startsTyping, !typingStarted, id == store.lines.last?.id else { return }
-        typing = id
     }
 
     private func words(_ id: String) -> Binding<String> {
