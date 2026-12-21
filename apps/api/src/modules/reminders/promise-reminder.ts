@@ -179,6 +179,14 @@ export async function silencePromiseReminder(db: Db, userId: string, now: Date, 
   return { pings: before, on: reminder.on };
 }
 
+// The promise's reminder's pings still to come, when it's on; [] when it's off or has none.
+export async function promisePingsToCome(db: Db, userId: string, now: Date, promiseId: string): Promise<Ping[]> {
+  const reminder = await toPing(db, userId, promiseId);
+  if (reminder === null || !reminder.on) return [];
+  const timeZone = await timeZoneOf(db, userId);
+  return notSent(reminder.pings).filter((ping) => allToCome(timeZone, [ping], now));
+}
+
 async function timeZoneOf(db: Db, userId: string): Promise<string> {
   const found = await db.query<{ time_zone: string }>("select time_zone from users where id = $1", [userId]);
   const timeZone = found.rows[0]?.time_zone;

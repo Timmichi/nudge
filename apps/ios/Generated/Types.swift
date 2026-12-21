@@ -153,6 +153,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
     func callOffPromise(_ input: Operations.callOffPromise.Input) async throws -> Operations.callOffPromise.Output
+    /// Make it a reminder instead: called off before its day, and a reminder for the same day
+    ///
+    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come, or with none 9 AM on its day (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/make-reminder`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/make-reminder/post(makeReminderInstead)`.
+    func makeReminderInstead(_ input: Operations.makeReminderInstead.Input) async throws -> Operations.makeReminderInstead.Output
     /// "Sam cancelled": on its day, that friend's part is off at no cost
     ///
     /// That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers "I went anyway" (done) or "Pick a new day" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered; 409 not_open on a nudge.
@@ -731,6 +738,23 @@ extension APIProtocol {
         body: Operations.callOffPromise.Input.Body
     ) async throws -> Operations.callOffPromise.Output {
         try await callOffPromise(Operations.callOffPromise.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Make it a reminder instead: called off before its day, and a reminder for the same day
+    ///
+    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come, or with none 9 AM on its day (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/make-reminder`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/make-reminder/post(makeReminderInstead)`.
+    internal func makeReminderInstead(
+        path: Operations.makeReminderInstead.Input.Path,
+        headers: Operations.makeReminderInstead.Input.Headers = .init(),
+        body: Operations.makeReminderInstead.Input.Body
+    ) async throws -> Operations.makeReminderInstead.Output {
+        try await makeReminderInstead(Operations.makeReminderInstead.Input(
             path: path,
             headers: headers,
             body: body
