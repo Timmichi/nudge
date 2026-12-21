@@ -195,6 +195,39 @@ describe("POST /v1/agent/messages", () => {
     expect(notes).toEqual([from(1, 8), from(9, 5), from(14, 5)]);
   });
 
+  // Spec 015 (notes): lines with crisis words are never sent to the AI. The chat still sends the newest 20 lines that
+  // are fine. Break: aboutFriend sending a crisis line, or sending fewer lines because it cut them after the limit.
+  it("leaves crisis lines out of a friend's notes and still sends 20 other lines", async () => {
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-08-10', 'Notes') returning id", [a.id]);
+    const lines = [
+      ...Array.from({ length: 22 }, (_, i) => `Noah plain line ${String(i + 1)}`),
+      "Noah said he wants to die",
+      "Noah is thinking about suicide again",
+    ];
+    for (const [position, text] of lines.entries()) {
+      const line = randomUUID();
+      await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, '2031-08-10')", [
+        line,
+        note.rows[0]?.id,
+        a.id,
+        position,
+        text,
+      ]);
+      await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [note.rows[0]?.id, a.id, line, noah]);
+    }
+    sent.length = 0;
+    await tell(a, { text: "Ideas for Noah's birthday?" });
+    const everything = JSON.stringify(sent);
+    expect(everything).not.toContain("wants to die");
+    expect(everything).not.toContain("thinking about suicide");
+    const request = sent.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS);
+    const content = request?.messages[0]?.content;
+    const texts = Array.isArray(content) ? content.map((block) => (block.type === "text" ? block.text : "")) : [];
+    expect(texts.slice(1).join("").match(/"note":\d+/g)).toHaveLength(20);
+  });
+
   // Spec 010, "The AI calls": your friends go with the message for Nudge to pick from, as plain names, with the full
   // name of each friend whose first name another has, so "Sam Kim" and "Sam Lee" can be told apart. Break: a Sam sent
   // without a full name, a full name sent for everyone, or the heart left in "Rachel ❤️".
