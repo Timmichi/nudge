@@ -93,6 +93,17 @@ describe("the friends tables", () => {
     ).rejects.toThrow(/friends_birthday/);
   });
 
+  // Spec 015: the names you've tagged a friend by ("Pri"), none on a new friend, at most 20. Break: the column
+  // missing or with no default, so adding a friend fails; or no limit.
+  it("start with no other names, and take up to 20", async () => {
+    const { userId, friendId } = await userWithFriend();
+    const names = (await pool.query<{ other_names: string[] }>("select other_names from friends where id = $1", [friendId])).rows[0];
+    expect(names?.other_names).toEqual([]);
+    const many = Array.from({ length: 21 }, (_, i) => `Name ${String(i)}`);
+    await expect(pool.query("update friends set other_names = $2 where id = $1", [friendId, many])).rejects.toThrow(/friends_other_names/);
+    await pool.query("update friends set other_names = $2 where id = $1 and user_id = $3", [friendId, many.slice(0, 20), userId]);
+  });
+
   it("refuse a birthday year with no month and day", async () => {
     const userId = randomUUID();
     await pool.query("insert into users (id, time_zone) values ($1, 'Europe/Paris')", [userId]);
