@@ -149,10 +149,19 @@ import os
     /// Try again on "Couldn't save": the menu change that didn't get through, or the page.
     func tryAgain() async {
         if case .couldntChange(let line, let change) = problem {
+            // The toast goes while it's out, so a second tap doesn't send it twice.
+            problem = nil
             await self.change(line, change)
         } else {
             await save()
         }
+    }
+
+    /// Leaving the page: what's typed is saved, after any menu change still out, so a change that fails stays on the
+    /// list.
+    func finish() async {
+        await changing?.value
+        await flush()
     }
 
     /// Saves now what's waiting for the pause: leaving the page, or before changing a line on the server.

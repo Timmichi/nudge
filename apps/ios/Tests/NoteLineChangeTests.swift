@@ -163,6 +163,46 @@ import Testing
         #expect(notes.page?.lines.first?.tags.map(\.friendId) == ["noah"])
     }
 
+    // Break: Try again tapped twice sending the change twice, so the second (a "Who?" already answered) fails after the
+    // first worked and the toast comes back.
+    @Test func tryAgainTappedTwiceSendsOnce() async throws {
+        let server = FakeServer([.json(.ok, Self.page()), .offline])
+        let notes = Self.store(server)
+        await notes.load()
+        await notes.change("a", Self.noah)
+        let slow = FakeServer.Held(.json(.ok, Self.page()))
+        server.answers += [.held(slow), .json(.ok, Self.page())]
+        let first = Task { await notes.tryAgain() }
+        await slow.sent()
+        let second = Task { await notes.tryAgain() }
+        for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(1)) }
+        slow.release()
+        await first.value
+        await second.value
+        #expect(server.requests.filter { $0.method == .patch }.count == 2)
+    }
+
+    // Break: leaving the page right after a menu tap letting the page go before the change answers, so a change that
+    // fails says nothing on the Notes list.
+    @Test func leavingWaitsForAChange() async throws {
+        let slow = FakeServer.Held(.offline)
+        let server = FakeServer([.json(.ok, Self.page()), .held(slow), .json(.ok, #"{"days":[],"more":false}"#)])
+        let notes = Self.store(server)
+        let list = NotesStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
+                accessToken: { realToken }))
+        await notes.load()
+        let tap = Task { await notes.change("a", Self.noah) }
+        await slow.sent()
+        let leaving = Task { await list.left(notes) }
+        for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(1)) }
+        slow.release()
+        await tap.value
+        await leaving.value
+        #expect(list.unsaved.map(\.day) == ["2026-12-21"])
+    }
+
     // Break: two quick taps sent at once, so the first answer, landing last, shows the tags from before the second.
     @Test func quickChangesShowTheLastAnswer() async throws {
         let first = FakeServer.Held(.json(.ok, Self.page(tags: #"[{"friendId":"noah","state":"you"}]"#)))
