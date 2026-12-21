@@ -294,7 +294,7 @@ describe("tell", () => {
     expect((told as { line?: string }).line).toBe("Here's the updated plan.");
     // A reminder's pings are its times (from /code-review: "Here's the reminder with a reminder…").
     const books = { ref: "card-2", kind: "reminder" as const, what: "Book the hotel", friendIds: [], pings: [{ day: "2031-07-20", time: "09:00" }] };
-    const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: null, happensOnAsDate: "", pings: [ping("2031-07-17", "09:00")], needed: [] };
+    const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: null, happensOnAsDate: "", dayFromNote: 0, pings: [ping("2031-07-17", "09:00")], needed: [] };
     const reminded = await tell(fakeAnthropic(message({ line: "", answer: { kind: "cards", cards: [moved], offerNote: false } })).ai, pool, user, { ...ask("Thursday at 9 instead"), cards: [books] }, randomUUID(), NOW);
     expect((reminded as { line?: string }).line).toBe("Here's the reminder at 9 AM on Thu.");
   });
