@@ -1,0 +1,162 @@
+import { randomUUID } from "node:crypto";
+import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
+import pg from "pg";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { Ai } from "../../src/modules/ai/nudges.js";
+import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
+import { tell, type TellAsk } from "../../src/modules/ai/tell.js";
+
+// Talk first (specs/010-nudge-agent, "Talk first, save when you're ready"; Tim's board, 2026-12-20): Nudge answers in
+// its own words and offers cards only when there's something to keep. Anthropic is faked, ai_calls is the real table.
+// The calls happen in March 2032, which only this test uses and clears.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+// Wed Mar 17 2032, 3 PM in New York.
+const NOW = new Date("2032-03-17T19:00:00Z");
+const PRIYA = randomUUID();
+
+const clearMonth = () => pool.query("delete from ai_calls where created_at >= '2032-03-01' and created_at < '2032-04-01'");
+beforeEach(clearMonth);
+afterAll(async () => {
+  await clearMonth();
+  await pool.end();
+});
+
+async function newUser() {
+  const id = randomUUID();
+  await pool.query("insert into users (id, time_zone, agent_consent_at) values ($1, 'America/New_York', $2)", [id, NOW]);
+  return { id, timeZone: "America/New_York" };
+}
+const results = async (userId: string) =>
+  (await pool.query<{ result: string }>("select result from ai_calls where user_id = $1 and purpose = 'tell'", [userId])).rows.map((r) => r.result);
+
+const message = (json: unknown): Message =>
+  ({
+    id: "msg_test",
+    type: "message",
+    role: "assistant",
+    model: "claude-haiku-5-5",
+    content: [{ type: "text", text: JSON.stringify(json), citations: null }],
+    stop_reason: "end_turn",
+    stop_sequence: null,
+    usage: { input_tokens: 900, output_tokens: 200 },
+  }) as Message;
+// Anthropic, faked: the safety check (the small request) passes, the message answers `talk` with `offer`.
+function talking(talk: string, offer: unknown[] = []) {
+  const sent: MessageCreateParamsNonStreaming[] = [];
+  const ai: Ai = {
+    ask: (request) => {
+      sent.push(request);
+      if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(message({ harmful: false, self_harm: false }));
+      return Promise.resolve(message({ answer: { kind: "talk", talk, offer } }));
+    },
+    report: () => undefined,
+  };
+  return { ai, sent };
+}
+
+const ask = (text: string): TellAsk => ({
+  text,
+  spoken: false,
+  friends: [{ id: PRIYA, shortName: "Priya" }],
+  today: "2032-03-17",
+  date: "2032-03-17",
+  time: "15:00",
+  timeZone: "America/New_York",
+  clock: NOW,
+  pinned: null,
+  // The board's chat starts with the news, so "maybe saturday?" is about Priya (code takes a friend only when the chat
+  // names them).
+  turns: [{ from: "you", text: "Priya got the Figma job!!" }],
+  cards: [],
+  about: null,
+});
+// The board's offer: "Saturday works, nothing else is on that evening. Make it a promise for Sat?"
+const dinner = {
+  kind: "promise",
+  ref: null,
+  what: "Dinner to celebrate the new job",
+  details: "The Thai place on Valencia",
+  day: "Saturday",
+  dayAsDate: "2032-03-20",
+  dayFromNote: 0,
+  time: "19:00",
+  timeWords: "7pm",
+  friends: [{ name: "Priya", friend: "f1", between: [] }],
+  countsAs: "meet_up",
+  pings: [],
+  needed: [],
+};
+const offered = { what: "Dinner to celebrate the new job", day: "2032-03-20", time: "19:00", friendIds: [PRIYA], unknownNames: [] };
+
+describe("a talk answer", () => {
+  // The board's "talking it over": news, then Nudge's own words and a follow-up, no card. Break: the model's words
+  // swapped for a server line, a card made up, or your phone number left as its marker.
+  it("shows Nudge's own words, with no card while you're talking it over", async () => {
+    const user = await newUser();
+    const words = "That's big news. Are you thinking a night out, or a small gift? Her number's [phone 1] if you want to ask.";
+    const told = await tell(talking(words).ai, pool, user, ask("Priya got the Figma job!! 415 555 0132"), randomUUID(), NOW);
+    expect(told).toEqual({
+      outcome: "answered",
+      line: "That's big news. Are you thinking a night out, or a small gift? Her number's 415 555 0132 if you want to ask.",
+      answer: { kind: "talk", cards: [] },
+    });
+    expect(await results(user.id)).toEqual(["ok"]);
+  });
+
+  // The board's "the offer": the filled card under Nudge's question, checked as any card is (Priya matched, Saturday
+  // read by code). Break: the offer dropped, or passed through with the name and day words unread.
+  it("offers filled cards under Nudge's question", async () => {
+    const user = await newUser();
+    const words = "Saturday works, nothing else is on that evening. Make it a promise for Sat?";
+    const told = await tell(talking(words, [dinner]).ai, pool, user, ask("oh yes. maybe saturday?"), randomUUID(), NOW);
+    expect(told).toMatchObject({ outcome: "answered", line: words, answer: { kind: "talk", cards: [offered] } });
+  });
+
+  // Spec: "Code drops any reply that claims something was saved … with cards offered it shows them under the server's
+  // line; with none it shows the fixed can't-help line". Break: "I've added…" shown while nothing is saved.
+  it("drops words that claim a save: the offer stays under Nudge's own line, or can't help with none", async () => {
+    const user = await newUser();
+    const claim = "Done! I've added dinner with Priya on Saturday.";
+    expect(await tell(talking(claim, [dinner]).ai, pool, user, ask("maybe saturday?"), randomUUID(), NOW)).toMatchObject({
+      outcome: "answered",
+      line: "Here's a plan for Priya.",
+      answer: { kind: "cards", cards: [offered] },
+    });
+    expect(await tell(talking(claim).ai, pool, user, ask("maybe saturday?"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    // Logged as an answer that failed a check, so the logs tell it from the model's own can't help.
+    expect((await results(user.id)).sort()).toEqual(["bad_answer", "ok"]);
+  });
+
+  // Spec: Nudge asks only for what's missing ("Who is Lily?", "Which day…?"), also under an offer (from /code-review).
+  // Break: an offered card with a stranger on it, and nobody asks who.
+  it("asks who a name is when an offered card has a stranger on it", async () => {
+    const lily = { ...dinner, friends: [{ name: "Lily", friend: null, between: [] }] };
+    const words = "Sounds fun. Make it a promise for Sat?";
+    const told = await tell(talking(words, [lily]).ai, pool, await newUser(), ask("dinner with Lily saturday?"), randomUUID(), NOW);
+    expect(told).toMatchObject({ line: "Sounds fun. Make it a promise for Sat? Who is Lily?", answer: { kind: "talk" } });
+  });
+
+  // A note's number is masked and never put back, so a reply using it would read "Her number is, from your note."
+  // (from /code-review). Break: a sentence with a hole in it shown as Nudge's words.
+  it("drops words that use a contact detail it was never given back", async () => {
+    const words = "Her new number is [phone 2], from your note.";
+    const told = await tell(talking(words).ai, pool, await newUser(), ask("what's Priya's new number?"), randomUUID(), NOW);
+    expect(told).toEqual({ outcome: "cannot_help" });
+  });
+
+  // Coordinator's pick under Tim's "working well over strict rules" (2026-12-20): a long reply is cut at the last
+  // full sentence within 400 characters; with none, it's dropped like a claim. Break: a long reply thrown away whole,
+  // or shown past 400.
+  it("cuts a long reply at its last full sentence within 400 characters", async () => {
+    const user = await newUser();
+    const first = "She's vegetarian. You also wrote that she loved the Thai place on Valencia.";
+    const long = `${first} ${"x".repeat(400)}.`;
+    expect(await tell(talking(long).ai, pool, user, ask("anything food-wise?"), randomUUID(), NOW)).toMatchObject({ line: first });
+    const unbroken = `${"y".repeat(401)}.`;
+    expect(await tell(talking(unbroken, [dinner]).ai, pool, user, ask("anything food-wise?"), randomUUID(), NOW)).toMatchObject({
+      line: "Here's a plan for Priya.",
+      answer: { kind: "cards" },
+    });
+    expect(await tell(talking(unbroken).ai, pool, user, ask("anything food-wise?"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+  });
+});

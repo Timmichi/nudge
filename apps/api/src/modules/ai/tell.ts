@@ -8,10 +8,11 @@ import { plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
+import { claimsSave, fittedTalk } from "../../rules/talk-reply.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
-import { mask, putBack } from "./contact-details.js";
+import { hasOtherMarker, mask, putBack } from "./contact-details.js";
 import { screened, screenOnce } from "./screen.js";
 import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble, type Wait } from "./nudges.js";
 import { mentionedIn } from "../../rules/friend-names.js";
@@ -78,7 +79,9 @@ export type TellAnswer =
   | { kind: "cards"; cards: ShownCard[]; offerNote: boolean }
   // With no friend named, no ideas yet: "Who's it for?", and whoFor, the friends to offer (spec 010, item 7).
   | { kind: "ideas"; ideas: Idea[]; whoFor?: string[] }
-  | { kind: "feedback"; words: string };
+  | { kind: "feedback"; words: string }
+  // Talk first: Nudge's own words are the line, and `cards` are what it offers to save (0 to 5), each with its button.
+  | { kind: "talk"; cards: ShownCard[] };
 
 // What the app shows: Nudge's line and its answer, or one of Nudge's fixed outcomes (written by the app, never by the
 // model). nudge_unavailable: "Couldn't reach Nudge · Try again".
@@ -116,10 +119,36 @@ const WANTS_WORDS = /\b(text|texting|say|message|write|reply)\b/i;
 // is about someone else (from /code-review).
 export const FOR_YOU = /\b(just me|myself|for me|by myself|on my own)\b/i;
 
-const SYSTEM = `You are Nudge, inside an app that helps someone keep up with their friends. The user tells you something;
-you answer in one fixed form, and the app shows your answer as cards the user can save with a tap. You never save,
-send or change anything yourself, and you write no message of your own: the app words it from your answer.
-- answer.kind "cards": the user wants to make one to five things.
+const SYSTEM = `You are Nudge, inside an app that helps someone keep up with their friends. The user can talk with you
+about their friends and plans, and make promises, reminders and notes. You answer in one fixed form; the app shows
+cards the user can save with a tap. You never save, send or change anything yourself: only the user's tap saves.
+- First decide: is the message a clear ask to make something, or is the user talking it over?
+  - A clear ask says what to make: "remind me to call Noah Sunday", "add to my notes: Priya's vegetarian", "dinner
+    with Noah Fri 7", "call Noah Sunday", "call Noah". Answer cards at once, never "Want me to…?" first. If a day or
+    a name is missing, leave it empty and list it in needed: the app asks for only that.
+  - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend,
+    a wish with no plan in it ("I should call Noah sometime", "maybe dinner with Leo soon?", "what if I called Noah
+    Sunday?"). Answer talk.
+- answer.kind "talk": talk is your reply, as a friend helping them think would text it: 2 or 3 short plain sentences,
+  at most 400 characters, no emoji, no filler ("just", "really", "simply"), no em dashes. Ask one follow-up question
+  when it helps ("Is Priya more into books or food?"). Answer questions about a friend from "about" and the saved
+  notes; if nothing is noted, say so and never guess. With no "about" for the friend asked about, you weren't sent
+  their notes: say so plainly, and that naming them in the message brings them in. Never copy a [phone 1] or
+  [email 1] marker from saved notes into talk.
+  - offer: the cards worth saving from the talk, filled in as for "cards", or none while they're still thinking it
+    through. Offer when there's something to keep: news with a time ("Noah is going to Indonesia in 4 months" is a
+    note and a reminder a week before), or a plan that's settled enough to have a day. When you offer, end talk with
+    the question ("Make it a promise for Sat?", "Want me to save that as a note?", "Remind you a week before he
+    leaves?"). The card shows under your words with its own button.
+  - Never say or hint that anything was saved, added, sent, set or done ("I've added…", "Saved", "It's on your
+    calendar", "I'll remind you"): nothing is saved until the user taps. "Yes" or "do it" after an offer needs no new
+    card: the card is already there; answer talk with no offer, pointing at its button in a few words.
+  - In turns, a card marked "not now" was turned down: don't offer it again in this chat. Carrying on to something
+    else counts the same.
+  - You have no name, no feelings and no life of your own, and never ask how the user feels. Don't counsel. A hard
+    moment with a friend ("Priya's dad died, what should I say?") heads to what to do or say: ideas, below. "I'm lonely, talk
+    to me" gets a friend to reach out to, from their list, not comfort from you.
+- answer.kind "cards": a clear ask to make one to five things.
   - A promise is something the user will do, with a friend, for a friend or for themselves, on a day ("Dinner with
     Noah Fri 7", "Call Mom tomorrow", "gym Friday"). Its pings are its reminders: "remind me at 6" or "remind me the
     day before" in a message about a promise are pings on that promise card, never a card of their own.
@@ -146,8 +175,9 @@ send or change anything yourself, and you write no message of your own: the app 
   something missing ("the calendar is confusing", "add dark mode"). Put their words in words. Anything about a
   friend's app, job or things ("Noah's app is confusing") is about the friend, never feedback.
 - answer.kind "unclear": no words to act on ("J", "Hhjk", "asdfgh").
-- answer.kind "off_topic": anything not about their friends and plans (homework, code, news, trivia, jokes, chat).
-- answer.kind "cannot_help": only when it is about their friends and plans and fits no card, idea or feedback.
+- answer.kind "off_topic": anything not about their friends and plans (homework, code, world news, trivia,
+  jokes, questions about you or how you work, chat about anything else), also after a long talk about a friend.
+- answer.kind "cannot_help": only when it is about their friends and plans and fits no talk, card, idea or feedback.
 - answer.kind "call_off": the user asks to call off, cancel or delete a whole promise, reminder or note. Taking a
   friend or the reminder off a card is a change to that card, not call_off.
 - answer.kind "crisis": any mention of suicide or self-harm, about the user or someone else.
@@ -159,8 +189,8 @@ send or change anything yourself, and you write no message of your own: the app 
   with Noah, on 2026-12-18 at 19:00, counts as meet_up): a change keeps the same kind and the same what. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
   "Have tacos with Noah"); a place or a thing to bring ("at Luigi's", "bring wine") goes in details, the what as it
   was. Leave out the cards it doesn't change. A message about something new is a new card.
-- "about" is background on the one friend the message names: use it for ideas and to fill a card, never to make a
-  card the user didn't ask for.
+- "about" is background on the one friend the message names: use it to talk, for ideas and to fill a card, never to
+  make a card the user didn't ask for or you didn't offer.
 - Days (a promise's day, happensOn, a ping's day): copy the user's words for the day ("Friday", "next Friday",
   "tonight", "tomorrow night", "this weekend", "in March", "in 4 months"; for a ping also "the day before", "a week
   before", "that day", "an hour before"), dates too ("Dec 18", "the 3rd", "12/18"), typos and all. Beside each, put
@@ -242,9 +272,11 @@ const IdeaForm = z.object({
   countsAs: z.enum(countsAsKinds),
   friends: z.array(z.string()).describe("The refs of the friends it's for"),
 });
+const CardForms = z.array(z.union([PromiseForm, ReminderForm, NoteForm]));
 const Form = z.object({
   answer: z.union([
-    z.object({ kind: z.literal("cards"), cards: z.array(z.union([PromiseForm, ReminderForm, NoteForm])) }),
+    z.object({ kind: z.literal("cards"), cards: CardForms }),
+    z.object({ kind: z.literal("talk"), talk: z.string(), offer: CardForms }),
     z.object({ kind: z.literal("ideas"), ideas: z.array(IdeaForm) }),
     z.object({ kind: z.literal("feedback"), words: z.string() }),
     z.object({ kind: z.enum(["off_topic", "cannot_help", "unclear", "crisis", "call_off"]) }),
@@ -388,10 +420,23 @@ function cardLine(card: ShownCard, ask: TellAsk): string {
   return names === "" ? `${plain}.` : fit(`${plain} ${about} ${names}.`, `${plain}.`);
 }
 
+// What the cards still need, as Nudge's question: who a name is (asked once per card: not again while the same card
+// comes back, but again for a new one), else the first thing a card needs ("Which day do you want to call Noah?"); null
+// for nothing.
+function askFor(cards: ShownCard[], ask: TellAsk, torn: Map<string, string[]>): string | null {
+  const unsure = cards.filter((c) => c.unknownNames.length > 0);
+  const asked = question(unsure, torn);
+  const askedBefore =
+    asked !== ASK_FALLBACK &&
+    ask.turns.some((turn) => turn.from === "nudge" && (turn.text.split("\n")[0] ?? "").includes(asked ?? "") && unsure.every((c) => showed(turn.text, c, ask.friends)));
+  if (asked !== null && !askedBefore) return asked;
+  return cards.map((c) => need(c, ask)).find((q) => q !== null) ?? null;
+}
+
 // Nudge's line, written here from the answer and never by the model: nothing is saved until you tap, and the model's
 // own lines said "Added a promise…" while nothing was (Tim, 2026-12-16). A name that isn't one of your friends is
 // asked about once per card: not again while the same card comes back, but again for a new one.
-function lineFor(answer: TellAnswer, ask: TellAsk, torn: Map<string, string[]>): string {
+function lineFor(answer: Exclude<TellAnswer, { kind: "talk" }>, ask: TellAsk, torn: Map<string, string[]>): string {
   if (answer.kind === "ideas") {
     if (answer.whoFor !== undefined) return WHO;
     // "3 texts for Noah" when they're all texts, as "Only texts" asks.
@@ -404,19 +449,13 @@ function lineFor(answer: TellAnswer, ask: TellAsk, torn: Map<string, string[]>):
   }
   if (answer.kind === "feedback") return "Want to send that as feedback?";
   const { cards } = answer;
-  const unsure = cards.filter((c) => c.unknownNames.length > 0);
-  const asked = question(unsure, torn);
-  const askedBefore =
-    asked !== ASK_FALLBACK &&
-    ask.turns.some((turn) => turn.from === "nudge" && turn.text.startsWith(asked ?? "") && unsure.every((c) => showed(turn.text, c, ask.friends)));
-  if (asked !== null && !askedBefore) return asked;
+  const asked = askFor(cards, ask, torn);
+  if (asked !== null) return asked;
   const [card, second] = cards;
   if (card === undefined) return "";
   if (second === undefined) return cardLine(card, ask);
-  // Several cards: the first thing one of them still needs, else "updated" when they're all changes, else what they
-  // are ("Here's a plan and a note for Noah.", "Here are 3 things for Noah and Sam.").
-  const needed = cards.map((c) => need(c, ask)).find((q) => q !== null);
-  if (needed !== undefined) return needed;
+  // Several cards: "updated" when they're all changes, else what they are ("Here's a plan and a note for Noah.",
+  // "Here are 3 things for Noah and Sam.").
   if (cards.every((c) => shownBefore(c, ask))) return "Here are the changes.";
   const ids = [...new Set(cards.flatMap((c) => ("friendIds" in c ? c.friendIds : c.friendId === null ? [] : [c.friendId])))];
   const names = joined(ids.map((id) => ask.friends.find((f) => f.id === id)?.shortName ?? "").filter((n) => n !== ""));
@@ -625,35 +664,23 @@ function friendsText(listed: Listed[]): string {
 function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, string>, now: Date): Told | null {
   const answer = form.answer;
   const torn = new Map<string, string[]>();
-  if ("cards" in answer) {
-    const forms = answer.cards.map((card) => {
-      const basis = basisOf(ask, "ref" in card ? card.ref : null);
-      const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
-      const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
-      const after = pairs.map(([, p]) => p);
-      return "friends" in card ? { ...spelled(card, pairs, listed), friends: after } : { ...spelled(card, pairs, listed), friend: after[0] ?? null };
-    });
-    const people = forms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
-    for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
-    const noteDays = ask.about?.notes.map((n) => n.written) ?? [];
-    const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays };
-    const cards = checkedCards(forms, context, (text) => putBack(text, kept), now, [...kept.values()]);
+  if ("talk" in answer) {
+    // An offer that fails a check throws the answer away, as cards that fail do.
+    const cards = answer.offer.length === 0 ? [] : shownCards(answer.offer, ask, listed, kept, now, torn);
     if (cards === null) return null;
-    // A ref is kept only when it names a card the app sent, of the same kind, and for one card: the app replaces that
-    // card with this one. A promise made a reminder is a new card (from /code-review).
-    const sent = new Map(ask.cards.map((card, i) => [String(i + 1), card]));
-    const shown = cards.map((card, i): ShownCard => {
-      // The card carries the model's ref as it wrote it; only a sent one stays.
-      const plain = { ...card } as ShownCard & { ref?: string | null };
-      delete plain.ref;
-      const form = answer.cards[i];
-      const said = form !== undefined && "ref" in form ? form.ref : null;
-      const open = said === null ? undefined : sent.get(said);
-      const ref = open?.kind === card.kind ? open.ref : undefined;
-      if (said !== null) sent.delete(said);
-      return ref === undefined ? plain : { ...plain, ref };
-    });
-    return answered({ kind: "cards", cards: shown, offerNote: false });
+    // Nudge's own words (talk first), held to 400 characters, never claiming a save or using a note's contact detail,
+    // and followed by the server's question when an offered card still needs something ("Who is Lily?"). Words that
+    // fail leave the offer under the server's line, as a clear ask's cards; with nothing offered, can't help.
+    const words = putBack(answer.talk, kept);
+    const asked = askFor(cards, ask, torn);
+    const fits = (text: string) => (claimsSave(words) || hasOtherMarker(answer.talk, kept) ? null : fittedTalk(text));
+    const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
+    if (line !== null && (asked === null || line.endsWith(asked))) return { outcome: "answered", line, answer: { kind: "talk", cards } };
+    return cards.length === 0 ? null : answered({ kind: "cards", cards, offerNote: false });
+  }
+  if ("cards" in answer) {
+    const cards = shownCards(answer.cards, ask, listed, kept, now, torn);
+    return cards === null ? null : answered({ kind: "cards", cards, offerNote: false });
   }
   if ("ideas" in answer) {
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
@@ -686,7 +713,7 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
   if (answer.kind === "call_off") return { outcome: "answered", line: CALL_OFF, answer: { kind: "cards", cards: [], offerNote: false } };
   return { outcome: answer.kind };
 
-  function answered(told: TellAnswer): Told {
+  function answered(told: Exclude<TellAnswer, { kind: "talk" }>): Told {
     return { outcome: "answered", line: lineFor(told, ask, torn), answer: told };
   }
 }
@@ -713,6 +740,45 @@ function asksWho(ask: TellAsk): TellAsk["friends"] | null {
     return both.length > 1 && mentionedIn(ask.text, ask.friends).length === 0 ? both : null;
   }
   return WANTS_WORDS.test(ask.text) || IDEAS_LINE.test(last) ? null : ask.friends;
+}
+
+// The answer's cards, checked, with your details put back; null when any fails. Each person is grounded in the list
+// Nudge was sent, and the names it couldn't choose between go in `torn`, for "Which Sam do you mean?". A ref is kept
+// only when it names a card the app sent, of the same kind, and for one card: the app replaces that card with this one.
+// A promise made a reminder is a new card (from /code-review).
+function shownCards(
+  forms: z.infer<typeof CardForms>,
+  ask: TellAsk,
+  listed: Listed[],
+  kept: Map<string, string>,
+  now: Date,
+  torn: Map<string, string[]>,
+): ShownCard[] | null {
+  const checkedForms = forms.map((card) => {
+    const basis = basisOf(ask, "ref" in card ? card.ref : null);
+    const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
+    const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
+    const after = pairs.map(([, p]) => p);
+    return "friends" in card ? { ...spelled(card, pairs, listed), friends: after } : { ...spelled(card, pairs, listed), friend: after[0] ?? null };
+  });
+  const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
+  for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
+  const noteDays = ask.about?.notes.map((n) => n.written) ?? [];
+  const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays };
+  const cards = checkedCards(checkedForms, context, (text) => putBack(text, kept), now, [...kept.values()]);
+  if (cards === null) return null;
+  const sent = new Map(ask.cards.map((card, i) => [String(i + 1), card]));
+  return cards.map((card, i): ShownCard => {
+    // The card carries the model's ref as it wrote it; only a sent one stays.
+    const plain = { ...card } as ShownCard & { ref?: string | null };
+    delete plain.ref;
+    const form = forms[i];
+    const said = form !== undefined && "ref" in form ? form.ref : null;
+    const open = said === null ? undefined : sent.get(said);
+    const ref = open?.kind === card.kind ? open.ref : undefined;
+    if (said !== null) sent.delete(said);
+    return ref === undefined ? plain : { ...plain, ref };
+  });
 }
 
 // What the message gets, and the tell call's result. Self-harm wins over any answer, even none (decision 5). With no

@@ -13,6 +13,8 @@ import type { Agent, AgentAnswer, AgentTraces } from "./agent.js";
 export const MESSAGE_MAX = 2000;
 // Messages a minute per account on /v1/agent/* (decision 9).
 export const MESSAGES_A_MINUTE = 5;
+// The open chat's last turns the model reads (talk first, 2026-12-20; was 10). Nothing older is summarised.
+export const TURNS_MAX = 20;
 
 const Text = z.string().refine((s) => !s.includes("\u0000"));
 const Message = z.object({
@@ -20,7 +22,7 @@ const Message = z.object({
   text: Text.trim().refine((s) => s.length > 0 && Array.from(s).length <= MESSAGE_MAX),
   spoken: z.boolean(),
   pinnedId: z.uuid().optional(),
-  turns: z.array(z.object({ from: z.enum(["you", "nudge"]), text: Text.max(MESSAGE_MAX) })).max(10),
+  turns: z.array(z.object({ from: z.enum(["you", "nudge"]), text: Text.max(MESSAGE_MAX) })).max(TURNS_MAX),
   cards: z
     .array(
       z.object({
@@ -74,8 +76,11 @@ const AnswerShape = z
     line: z.string().optional(),
     answer: z
       .object({
-        kind: z.enum(["cards", "ideas", "feedback"]),
-        cards: z.array(CardShape).optional(),
+        kind: z.enum(["cards", "ideas", "feedback", "talk"]),
+        cards: z
+          .array(CardShape)
+          .optional()
+          .describe("cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now"),
         offerNote: z.boolean().optional(),
         ideas: z
           .array(
@@ -122,7 +127,7 @@ function present(answer: AgentAnswer): z.infer<typeof AnswerShape> {
   if (answer.outcome === "not_found" || answer.outcome === "nudge_unavailable") throw new Error("Not a 200 answer.");
   if (answer.outcome !== "answered") return { outcome: answer.outcome };
   const told = answer.answer;
-  const shown = told.kind === "cards" ? { ...told, cards: told.cards.map(cardShape) } : told;
+  const shown = told.kind === "cards" || told.kind === "talk" ? { ...told, cards: told.cards.map(cardShape) } : told;
   return { outcome: "answered", line: answer.line, answer: shown };
 }
 
