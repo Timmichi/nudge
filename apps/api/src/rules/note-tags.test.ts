@@ -20,12 +20,20 @@ describe("code's tags on a note line", () => {
 
   // Spec: "Pri" after one hand tag tags Priya. Break: other names ignored.
   it("tags a friend by another name you've used for them", () => {
-    expect(codeTags("pri is moving to Lisbon", friends).friendIds).toEqual(["priya"]);
+    expect(codeTags("Pri is moving to Lisbon", friends).friendIds).toEqual(["priya"]);
+  });
+
+  // From /code-review: first names that are also words. Break: "I will call" tagged to Will, "in may" to May.
+  it("takes a name only when it starts with a capital", () => {
+    const will = friend("will", "Will");
+    const may = friend("may", "May L.", "May");
+    expect(codeTags("Trip is in may, I will book it", [will, may])).toEqual({ friendIds: [], unsure: [] });
+    expect(codeTags("Will and May are coming", [will, may]).friendIds).toEqual(["will", "may"]);
   });
 
   // Spec: two Sams give "Sam?". Break: one Sam picked, both tagged as sure, or "Sam K." still unsure.
   it("asks which Sam when two friends share the first name said", () => {
-    expect(codeTags("sam said he'd bring the tent", friends)).toEqual({ friendIds: [], unsure: [{ said: "Sam", friendIds: ["sam-kim", "sam-ortiz"] }] });
+    expect(codeTags("Sam said he'd bring the tent", friends)).toEqual({ friendIds: [], unsure: [{ said: "Sam", friendIds: ["sam-kim", "sam-ortiz"] }] });
     expect(codeTags("Sam K. said he'd bring the tent", friends)).toEqual({ friendIds: ["sam-kim"], unsure: [] });
   });
 });
