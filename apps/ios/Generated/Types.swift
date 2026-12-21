@@ -279,6 +279,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/notes/{day}/restore`.
     /// - Remark: Generated from `#/paths//v1/notes/{day}/restore/post(restoreNote)`.
     func restoreNote(_ input: Operations.restoreNote.Input) async throws -> Operations.restoreNote.Output
+    /// Change one line's tags, Me tag or date
+    ///
+    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
+    ///
+    /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
+    func changeNoteLine(_ input: Operations.changeNoteLine.Input) async throws -> Operations.changeNoteLine.Output
     /// The default pings for a promise's Remind me row or a reminder card
     ///
     /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
@@ -1096,6 +1103,23 @@ extension APIProtocol {
         try await restoreNote(Operations.restoreNote.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Change one line's tags, Me tag or date
+    ///
+    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
+    ///
+    /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
+    internal func changeNoteLine(
+        path: Operations.changeNoteLine.Input.Path,
+        headers: Operations.changeNoteLine.Input.Headers = .init(),
+        body: Operations.changeNoteLine.Input.Body
+    ) async throws -> Operations.changeNoteLine.Output {
+        try await changeNoteLine(Operations.changeNoteLine.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// The default pings for a promise's Remind me row or a reminder card

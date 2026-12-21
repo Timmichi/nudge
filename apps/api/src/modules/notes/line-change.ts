@@ -1,0 +1,119 @@
+// One line changed from anywhere (specs/015-notes, plan "Routes": PATCH /notes/lines/:id): tags added or removed by
+// hand, a "Sam?" or "Who?" answered, the Me tag, and a date confirmed, fixed or removed. A removed tag stays removed:
+// code's tags never bring it back (save-page.ts). The page's version doesn't change, so a tap on a tag doesn't make the
+// editor's next save fail.
+import type pg from "pg";
+import { inTransaction } from "../../db.js";
+import { allYourFriends } from "../promises/store.js";
+import { type Db, type Page, readPage } from "./pages.js";
+
+export interface LineChange {
+  tags?: { add?: string[] | undefined; remove?: string[] | undefined } | undefined;
+  // The "Sam?" or "Who?" by its words, and the friend picked (from the list or Someone else…) or Not a friend.
+  who?: { said: string; answer: string } | undefined;
+  me?: "you" | "removed" | undefined;
+  // The date at place 1 or 2: That's right, another day, or No date.
+  date?: { place: 1 | 2; to: "confirm" | { on: string } | null } | undefined;
+}
+
+export const NOT_A_FRIEND = "not_a_friend";
+
+export type LineChanged = { status: "changed"; page: Page } | { status: "not_found" } | { status: "bad_request" };
+
+export interface LineChanger {
+  changeLine(userId: string, lineId: string, change: LineChange): Promise<LineChanged>;
+}
+
+// Tags the line to each friend as yours, a millisecond apart so they read back in order; a tag already there in any
+// state (removed or waiting on a tap) becomes yours.
+async function tagAsYours(db: Db, userId: string, noteId: string, lineId: string, friendIds: string[]): Promise<void> {
+  for (const [i, friendId] of friendIds.entries()) {
+    await db.query(
+      `insert into note_tags (note_id, user_id, line_id, friend_id, state, created_at)
+       values ($1, $2, $3, $4, 'you', now() + $5 * interval '1 millisecond')
+       on conflict (line_id, friend_id) do update set state = 'you', said = null, person = null`,
+      [noteId, userId, lineId, friendId, i],
+    );
+  }
+}
+
+// Answers the "Who?" (or "Sam?") on every line of the page about the same person: the friend picked is tagged as
+// yours, the other choices are removed. Not a friend removes them all and keeps the lines' other tags.
+async function answerWho(db: Db, userId: string, noteId: string, persons: string[], answer: string): Promise<void> {
+  const lines = await db.query<{ line_id: string }>(
+    `update note_tags set state = 'removed'
+     where note_id = $1 and user_id = $2 and state = 'unsure' and person = any($3::text[])
+     returning line_id::text`,
+    [noteId, userId, persons],
+  );
+  if (answer === NOT_A_FRIEND) return;
+  for (const lineId of new Set(lines.rows.map((r) => r.line_id))) await tagAsYours(db, userId, noteId, lineId, [answer]);
+}
+
+export function createLineChanger(pool: pg.Pool): LineChanger {
+  return {
+    changeLine(userId, lineId, change) {
+      return inTransaction(pool, async (db): Promise<LineChanged> => {
+        // Under the note lock, as a save takes it, so a save at the same moment doesn't drop the change.
+        await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
+        // A line on a page in Recently deleted is hidden, so it can't be changed.
+        const found = await db.query<{ note_id: string; day: string }>(
+          `select l.note_id::text, n.day::text from note_lines l join notes n on n.id = l.note_id
+           where l.user_id = $1 and l.id = $2::uuid and n.deleted_at is null`,
+          [userId, lineId],
+        );
+        const line = found.rows[0];
+        if (line === undefined) return { status: "not_found" };
+        const { note_id: noteId, day } = line;
+
+        // Every check first, so a refused change writes nothing.
+        const picked = change.who !== undefined && change.who.answer !== NOT_A_FRIEND ? [change.who.answer] : [];
+        if (!(await allYourFriends(db, userId, [...(change.tags?.add ?? []), ...picked]))) return { status: "bad_request" };
+        let persons: string[] = [];
+        if (change.who !== undefined) {
+          const waiting = await db.query<{ person: string }>(
+            "select distinct person from note_tags where line_id = $1 and user_id = $2 and state = 'unsure' and said = $3",
+            [lineId, userId, change.who.said],
+          );
+          persons = waiting.rows.map((r) => r.person);
+          if (persons.length === 0) return { status: "bad_request" };
+        }
+        if (change.date !== undefined) {
+          const dated = await db.query("select 1 from note_line_dates where line_id = $1 and user_id = $2 and place = $3", [
+            lineId,
+            userId,
+            change.date.place,
+          ]);
+          if (dated.rowCount === 0) return { status: "bad_request" };
+        }
+
+        if (change.who !== undefined) await answerWho(db, userId, noteId, persons, change.who.answer);
+        await tagAsYours(db, userId, noteId, lineId, [...new Set(change.tags?.add ?? [])]);
+        if ((change.tags?.remove ?? []).length > 0) {
+          await db.query("update note_tags set state = 'removed' where line_id = $1 and user_id = $2 and friend_id = any($3::uuid[])", [
+            lineId,
+            userId,
+            change.tags?.remove,
+          ]);
+        }
+        if (change.me !== undefined) {
+          await db.query("update note_lines set about_me = $3 where id = $1 and user_id = $2", [lineId, userId, change.me]);
+        }
+        const date = change.date;
+        if (date !== undefined) {
+          const where = "where line_id = $1 and user_id = $2 and place = $3";
+          const at = [lineId, userId, date.place];
+          if (date.to === null) await db.query(`delete from note_line_dates ${where}`, at);
+          else if (date.to === "confirm") await db.query(`update note_line_dates set state = 'confirmed' ${where}`, at);
+          else {
+            await db.query(`update note_line_dates set starts_on = $4, ends_on = null, span = 'day', state = 'confirmed' ${where}`, [
+              ...at,
+              date.to.on,
+            ]);
+          }
+        }
+        return { status: "changed", page: await readPage(db, userId, day) };
+      });
+    },
+  };
+}
