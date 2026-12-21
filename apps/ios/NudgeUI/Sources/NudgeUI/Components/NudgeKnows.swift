@@ -138,7 +138,13 @@ public enum NudgeKnowsAction: Equatable, Sendable {
 /// The board's two frames (What Nudge knows, then with one removed), for the gallery, the previews and the snapshot
 /// test.
 public struct NudgeKnowsStates: View {
-    public init() {}
+    let firstOnly: Bool
+
+    /// - Parameter firstOnly: only the full card, for the large text snapshot (all three at that size are a picture
+    ///   over the 200 KB limit for images in git).
+    public init(firstOnly: Bool = false) {
+        self.firstOnly = firstOnly
+    }
 
     private static let all: [KnownItem] = [
         .init(id: "1", .fact, "Noah's sister is Lena", source: "From your note, Tue Nov 24"),
@@ -151,8 +157,10 @@ public struct NudgeKnowsStates: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xxl) {
             NudgeKnows(name: "Noah", items: Self.all, lineCount: 12) { _ in }
-            NudgeKnows(name: "Noah", items: Self.all.filter { $0.id != "2" }, lineCount: 12) { _ in }
-            NudgeKnows(name: "Jeun", items: [], lineCount: 0) { _ in }
+            if !firstOnly {
+                NudgeKnows(name: "Noah", items: Self.all.filter { $0.id != "2" }, lineCount: 12) { _ in }
+                NudgeKnows(name: "Jeun", items: [], lineCount: 0) { _ in }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

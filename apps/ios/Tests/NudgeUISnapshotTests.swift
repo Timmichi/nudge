@@ -46,6 +46,13 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The same at the largest text size the app is checked at. Break: a long fact or its source cut short with "…", or
+    /// × squeezed off the row's end instead of the words wrapping.
+    @Test func nudgeKnowsLargeText() async throws {
+        try await assertSnapshot(
+            NudgeKnowsStates(firstOnly: true), named: "nudge-knows-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// A note line with its tags and date chip (spec 015; board "Notes/today · tags appear", 2026-12-20): a friend's
     /// face ringed in their pips' colour, Me, a dotted "Sam?", the empty spot on a line about nobody, and the date chip,
     /// with a "?" only for vague words (Tim, 2026-12-21: "Week of Dec 28?", but plain "Jan 3 to 10" and "Fri Dec 25"),
@@ -75,8 +82,19 @@ struct NudgeUISnapshotTests {
     /// Break: the button drawn loud like a main action, or placed among the chips. The toast after the split is the
     /// existing ink `Toast` with Undo, left out: its Undo ring runs down from when it appears, so a picture of it would
     /// depend on timing.
-    @Test func noteLineSplit() async throws {
-        try await assertSnapshot(NoteLineWhoStates(offersSplit: true), named: "note-line-split", .light)
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteLineSplit(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NoteLineWhoStates(offersSplit: true), named: "note-line-split-\(scheme == .dark ? "dark" : "light")", scheme
+        )
+    }
+
+    /// The same at the largest text size, which also covers "Who?" at that size (the same lines, plus the button). Break:
+    /// "Who?", a date or "Split into lines" cut short or pushed off the line instead of wrapping.
+    @Test func noteLineSplitLargeText() async throws {
+        try await assertSnapshot(
+            NoteLineWhoStates(offersSplit: true), named: "note-line-split-large-text", .light, typeSize: .accessibility2
+        )
     }
 
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
