@@ -14,7 +14,7 @@ import { lineDate, type FoundDate } from "../../rules/line-dates.js";
 import { addDates, foundAt } from "../notes/dates.js";
 import { yourFriends } from "../notes/save-page.js";
 import { capHit, logCall, MODEL } from "./calls.js";
-import { mask } from "./contact-details.js";
+import { hasOtherMarker, mask } from "./contact-details.js";
 import { askOnce, formatOf, parsed, type Ai, type Wait } from "./nudges.js";
 
 // Lines a call reads; the rest wait for the next one.
@@ -114,9 +114,11 @@ export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, no
   const output = message.content.find((b) => b.type === "text")?.text ?? null;
   const { input_tokens: inputTokens, output_tokens: outputTokens } = message.usage;
   await logCall(pool, { ...call, inputTokens, outputTokens, result: answer.result, durationMs, words: { input, output } }, now);
-  if (answer.value === null) return "failed";
   const byRef = new Map(friends.map((f) => [f.ref, f.id]));
-  await saveAnswers(pool, userId, lines, answer.value, byRef, now);
+  // A refused or unreadable answer marks the lines read all the same: sent again, they'd likely get the same answer,
+  // paid for on every save until the day's cap (from /code-review).
+  await saveAnswers(pool, userId, lines, answer.value ?? { lines: [] }, byRef, now);
+  if (answer.value === null) return "failed";
   return "read";
 }
 
@@ -176,7 +178,9 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
     for (const [i, line] of lines.entries()) {
       const said = answer.lines.find((l) => l.ref === `l${String(i + 1)}`);
       if (!(await markRead(db, userId, line, now)) || said === undefined) continue;
-      const friendIds = [...new Set(said.who.flatMap((label) => friendOf.get(label) ?? []))];
+      // Nudge tags only lines nobody tagged yet (spec: "who it's about, for lines code didn't tag").
+      const tagged = await db.query("select 1 from note_tags where line_id = $1 and user_id = $2 and state in ('you', 'auto')", [line.id, userId]);
+      const friendIds = tagged.rowCount === 0 ? [...new Set(said.who.flatMap((label) => friendOf.get(label) ?? []))] : [];
       for (const [n, friendId] of friendIds.entries()) {
         await db.query(
           `insert into note_tags (note_id, user_id, line_id, friend_id, state, created_at)
@@ -186,14 +190,19 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
         );
       }
       if (said.who.includes("me")) await db.query("update note_lines set about_me = 'auto' where id = $1 and user_id = $2 and about_me is null", [line.id, userId]);
-      const dates = said.dateWords.slice(0, 2).flatMap((words): FoundDate[] => {
+      const dates: FoundDate[] = [];
+      for (const words of said.dateWords.slice(0, 2)) {
         const at = foundAt(line.text, words);
         const date = at === null ? null : lineDate(words, line.writtenOn);
-        return date === null || at === null ? [] : [{ ...date, words, at }];
-      });
+        // The same words twice, or words inside the other's ("Jan 3" in "Jan 3 to 10"), are one date.
+        const overlaps = dates.some((d) => at !== null && d.at < at + words.length && at < d.at + d.words.length);
+        if (date !== null && at !== null && !overlaps) dates.push({ ...date, words, at });
+      }
       if (dates.length > 0) await addDates(db, userId, line.id, line.text, dates);
       if (said.lasting) {
-        const fact = said.fact === null ? null : Array.from(said.fact.trim()).slice(0, FACT_MAX).join("") || null;
+        // The AI saw contact details as markers: a fact with one would read "[phone 1]", so the line's own words show.
+        const worded = said.fact === null || hasOtherMarker(said.fact, new Map()) ? null : said.fact;
+        const fact = worded === null ? null : Array.from(worded.trim()).slice(0, FACT_MAX).join("") || null;
         await db.query("update note_lines set known = 'nudge', known_text = $3 where id = $1 and user_id = $2 and known is null", [line.id, userId, fact]);
       }
     }

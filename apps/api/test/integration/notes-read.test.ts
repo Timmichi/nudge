@@ -30,6 +30,7 @@ interface Answer {
 const requests: Sent[] = [];
 // What the fake Anthropic answers for what it was sent.
 let answerFor: (sent: Sent) => Partial<Answer>[] = () => [];
+let stopReason: Message["stop_reason"] = "end_turn";
 const ai: Ai = {
   ask: (request: MessageCreateParamsNonStreaming) => {
     const sent = JSON.parse(request.messages[0]?.content as string) as Sent;
@@ -37,7 +38,7 @@ const ai: Ai = {
     const lines = answerFor(sent).map((l) => ({ who: [], unsure: [], dateWords: [], lasting: false, fact: null, ...l }));
     return Promise.resolve({
       content: [{ type: "text", text: JSON.stringify({ lines }), citations: null }],
-      stop_reason: "end_turn",
+      stop_reason: stopReason,
       usage: { input_tokens: 800, output_tokens: 120 },
     } as Message);
   },
@@ -71,6 +72,7 @@ beforeEach(async () => {
   accounts.clock.now = NOW;
   requests.length = 0;
   answerFor = () => [];
+  stopReason = "end_turn";
   a = await signedUp("America/Los_Angeles");
   await allow(a);
   priya = await friend(a, "Priya");
@@ -145,6 +147,33 @@ describe("readLines", () => {
     ];
     await read(a);
     expect((await page(a)).lines.map((l) => l.dates)).toEqual([[{ place: 1, on: "2032-06-16", until: null, span: "day", sure: true }], []]);
+  });
+
+  // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.
+  it("reads a refused line once", async () => {
+    await save(a, [line("Something the model turns down")]);
+    stopReason = "refusal";
+    await read(a);
+    await read(a);
+    expect(requests).toHaveLength(1);
+  });
+
+  // From /code-review: a fact holding a contact-detail marker isn't kept as "[phone 1]"; Nudge adds no friend to a line
+  // already tagged (spec: "who it's about, for lines code didn't tag"); the same date words twice give one chip.
+  // Break: "[phone 1]" in What Nudge knows, Noah added to a Priya line, or two Wednesday chips.
+  it("keeps facts, tags and dates clean", async () => {
+    const number = line("Noah's new number is 415 555 0142");
+    const lunch = line("Lunch with Priya wensday");
+    await save(a, [number, lunch]);
+    answerFor = (sent) => [
+      { ref: ref(sent, "Noah's new number is [phone 1]"), lasting: true, fact: "Noah's number is [phone 1]" },
+      { ref: ref(sent, lunch.text), who: [friendRef(sent, "Priya"), friendRef(sent, "Noah")], dateWords: ["wensday", "Wensday"] },
+    ];
+    await read(a);
+    const known = await pool.query("select known, known_text from note_lines where id = $1", [number.id]);
+    expect(known.rows).toEqual([{ known: "nudge", known_text: null }]);
+    const read2 = (await page(a)).lines[1];
+    expect([read2?.tags, read2?.dates.map((d) => d.on)]).toEqual([[{ friendId: priya, state: "auto" }], ["2032-06-16"]]);
   });
 
   // Spec: no reading call before Allow; lines saved before Allow are read once it's given; 100 a day of its own. Phone
