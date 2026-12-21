@@ -505,6 +505,20 @@ describe("what a day comes to as it stands", () => {
     expect(await standingAfter({ bubbleId: nudge, friendId: sam, answer: "move_to_today" })).toBe("quiet");
   });
 
+  // A settled day's result stands. Break: a tap sent again after its day settled (missed, with a row left unanswered)
+  // working the standing out from the rows again, which no longer show the unanswered one, and saying it showed up.
+  it("gives a tap sent again after its day settled the result the day settled with", async () => {
+    await rhythmNudge();
+    const id = await basketball();
+    await call(a, "GET", "/v1/check-in");
+    const actionId = randomUUID();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" }, actionId);
+    accounts.clock.now = at("2026-12-13T22:00:00Z");
+    expect(await standing()).toEqual([]);
+    const again = await tap(a, { bubbleId: id, friendId: sam, answer: "yes" }, actionId);
+    expect(again.json<{ standing: string }>().standing).toBe("missed");
+  });
+
   // Why the server says it: a promise called off on Today that day broke it, which the check-in's rows don't show.
   // Break: the standing worked out from the check-in's own answers, calling the day cleared while it will settle
   // missed.
