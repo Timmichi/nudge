@@ -37,14 +37,14 @@ async function beforeTheMove(run: (client: pg.PoolClient) => Promise<void>): Pro
 const migration = () => readFile(new URL("../../prisma/migrations/0025_note_lines/migration.sql", import.meta.url), "utf8");
 
 describe("moving note lines into their own table", () => {
-  // Break: a line lost, given a new id, put out of order or on the wrong day; a tag left with its old state, or a tag
-  // with no line kept; or deleting a line leaving its tags behind.
+  // Break: a line lost, given a new id, put out of order or on the wrong day; a tag left with its old state; or
+  // deleting a line leaving its tags behind.
   it("keeps every line, id, place and tag, and a deleted line takes its tags", async () => {
     await beforeTheMove(async (client) => {
       const you = randomUUID();
       await client.query("insert into users (id, time_zone) values ($1, 'America/Los_Angeles')", [you]);
       const priya = (await client.query<{ id: string }>("insert into friends (user_id, name) values ($1, 'Priya') returning id", [you])).rows[0]?.id;
-      const [job, vegetarian, away, gone] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      const [job, vegetarian, away] = [randomUUID(), randomUUID(), randomUUID()];
       const page = async (day: string, lines: { id: string; text: string }[]) =>
         (
           await client.query<{ id: string }>("insert into notes (user_id, day, title, body) values ($1, $2, 'Note', $3::jsonb) returning id", [
@@ -58,7 +58,7 @@ describe("moving note lines into their own table", () => {
         { id: vegetarian, text: "She's been vegetarian since last year" },
       ]);
       const tuesday = await page("2026-12-15", [{ id: away, text: "I'm away Jan 3 to 10" }]);
-      for (const [line, state] of [[job, "confirmed"], [vegetarian, "suggested"], [gone, "confirmed"]] as const) {
+      for (const [line, state] of [[job, "confirmed"], [vegetarian, "suggested"]] as const) {
         await client.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, $5)", [
           monday,
           you,
@@ -92,6 +92,25 @@ describe("moving note lines into their own table", () => {
         client.query("update note_tags set state = 'confirmed' where line_id = $1", [vegetarian]),
       ).rejects.toThrow(/note_tags_state/);
       await client.query("rollback to savepoint old_state");
+    });
+  });
+
+  // From /code-review: a tag whose line isn't in the body is stopped on, never deleted unseen. Break: the migration
+  // deleting it and carrying on.
+  it("stops, with the count, on a tag whose line isn't in the note", async () => {
+    await beforeTheMove(async (client) => {
+      const you = randomUUID();
+      await client.query("insert into users (id, time_zone) values ($1, 'America/Los_Angeles')", [you]);
+      const noah = (await client.query<{ id: string }>("insert into friends (user_id, name) values ($1, 'Noah') returning id", [you])).rows[0]?.id;
+      const note = (await client.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2026-12-14', 'Note') returning id", [you]))
+        .rows[0]?.id;
+      await client.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'confirmed')", [
+        note,
+        you,
+        randomUUID(),
+        noah,
+      ]);
+      await expect(client.query(await migration())).rejects.toThrow(/1 note tags point at a line that is not in notes.body/);
     });
   });
 });

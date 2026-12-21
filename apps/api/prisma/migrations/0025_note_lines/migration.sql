@@ -1,6 +1,8 @@
 -- F8 (specs/015-notes, plan.md "Tables"): a note's lines move out of notes.body into a table of their own, with up to
--- 2 dates each in note_line_dates, and note_tags point at a real line. notes.body stays until 0027, so the API still
--- running during a deploy keeps working; nothing writes it from this release on.
+-- 2 dates each in note_line_dates, and note_tags point at a real line. From this release on nothing reads or writes
+-- notes.body; 0027 drops it, after copying in any line the release before wrote there during the deploy. For those
+-- few seconds the release before can't save a tagged line (its 'confirmed' tag and its line fail the new checks): the
+-- app says "Couldn't save · Try again", and the retry reaches this release.
 -- Every check and link on an existing table is added NOT VALID and then validated.
 
 -- CreateTable: one line of a day's note. Its id carries over from notes.body (tags already point at it).
@@ -87,8 +89,18 @@ INSERT INTO "note_lines" ("id", "note_id", "user_id", "position", "text", "writt
 SELECT (l.line->>'id')::uuid, n."id", n."user_id", (l.ord - 1)::int, l.line->>'text', n."day"
 FROM "notes" n CROSS JOIN LATERAL jsonb_array_elements(n."body") WITH ORDINALITY AS l(line, ord);
 
--- Tags left behind by a line that's gone (none expected: nothing removed lines before F8) can't point at a line.
-DELETE FROM "note_tags" t WHERE NOT EXISTS (SELECT 1 FROM "note_lines" l WHERE l."id" = t."line_id" AND l."user_id" = t."user_id");
+-- A tag whose line isn't in notes.body can't point at a line. None are expected (nothing removed lines before F8), so
+-- one stops the migration with the count instead of deleting tags nobody has looked at.
+DO $$
+DECLARE
+    "lost" INTEGER;
+BEGIN
+    SELECT count(*) INTO "lost" FROM "note_tags" t
+    WHERE NOT EXISTS (SELECT 1 FROM "note_lines" l WHERE l."id" = t."line_id" AND l."user_id" = t."user_id");
+    IF "lost" > 0 THEN
+        RAISE EXCEPTION '% note tags point at a line that is not in notes.body: look at them before moving lines', "lost";
+    END IF;
+END $$;
 
 -- AlterTable: the tag states become you (was confirmed), auto (was suggested), unsure ("Who?" or "Sam?", one row per
 -- likely friend, waiting for a tap) or removed (never comes back on that line).
