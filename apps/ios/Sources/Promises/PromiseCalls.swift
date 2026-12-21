@@ -282,6 +282,17 @@ enum NewReminder: Equatable, Sendable {
     case off
     case pings([ReminderItem.Ping])
 
+    /// What the New promise card's row sends: nothing while it's the default; `.off` when it shows off.
+    static func from(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> NewReminder? {
+        shownOn(on: on, picked: picked, defaults: defaults) ? picked.map { .pings($0) } : .off
+    }
+
+    /// The row's switch: off when switched off, or when the default is known to be none (every default time has
+    /// passed, so the server would start it off) and no time was picked.
+    static func shownOn(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> Bool {
+        on && (picked != nil || defaults != [])
+    }
+
     fileprivate var sent: Operations.makePromise.Input.Body.jsonPayload.reminderPayload {
         switch self {
         case .off: .init(on: false)

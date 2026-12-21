@@ -61,6 +61,18 @@ struct PromiseCallsTests {
         #expect(reminder["on"] == nil)
     }
 
+    // Spec 7 ("with no ping still to come it starts off"): when every default time has passed and none was picked,
+    // the New promise card's switch shows off, as the server will make it; a default not read yet leaves it to the
+    // server. Break: the row showing on while the promise is made with its reminder off.
+    @Test func aNewPromiseWithNoTimeLeftShowsRemindMeOff() {
+        let five = ReminderItem.Ping(day: "2026-12-12", time: "17:00")
+        #expect(!NewReminder.shownOn(on: true, picked: nil, defaults: []))
+        #expect(NewReminder.from(on: true, picked: nil, defaults: []) == .off)
+        #expect(NewReminder.from(on: true, picked: nil, defaults: nil) == nil)
+        #expect(NewReminder.from(on: true, picked: [five], defaults: []) == .pings([five]))
+        #expect(NewReminder.from(on: false, picked: [five], defaults: [five]) == .off)
+    }
+
     // Spec "Moving": a new day goes with an action id (the server's change, which Undo takes back); a change sends only
     // what changed, and clearing the time is `remove: ["time"]`, never null (#126). Break: resending every field
     // (which on its day would trip `locked_on_its_day` for the unchanged day), or a move without its action id.

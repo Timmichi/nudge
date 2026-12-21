@@ -183,7 +183,7 @@ struct PromiseSheet: View {
         ZStack {
             if pickingDay {
                 dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
-            } else if let pick = pickingPing {
+            } else if let pick = pickingPing, promise == nil || reminder != nil {
                 pingPage(pick).transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingFriends {
                 FriendPicker(
@@ -213,6 +213,15 @@ struct PromiseSheet: View {
             // A failed read answers empty: it never replaces one already read, nor does a read a newer move replaced.
             if !Task.isCancelled, !read.isEmpty || comingUp.isEmpty { comingUp = read }
         }
+        // A new promise's Remind me default follows its day and time; times picked by hand go with a change of either,
+        // so a reminder never lands after the promise. On the sheet, not the card, so a page over the card doesn't
+        // cancel the read; a read cancelled or failed keeps the last one.
+        .task(id: promise == nil ? "\(draft.day) \(draft.time ?? "")" : nil) {
+            guard promise == nil else { return }
+            let read = await ReminderCalls.promiseDefaults(store.api, day: draft.day, time: draft.time)
+            if !Task.isCancelled, let read { defaultPings = read }
+        }
+        .onChange(of: "\(draft.day) \(draft.time ?? "")") { if promise == nil { newPings = nil } }
         .onKeyboard { up in
             typing = up
             edits?.typing = up
@@ -283,7 +292,13 @@ struct PromiseSheet: View {
             if promise == nil {
                 FieldGroup {
                     RemindMeRow(
-                        isOn: $newRemindOn,
+                        isOn: Binding {
+                            newShownOn
+                        } set: { on in
+                            // Every default time has passed: a time is picked first, as on a made promise.
+                            if on, newToCome.isEmpty { return openPingPage(.init(turnsOn: true)) }
+                            newRemindOn = on
+                        },
                         pings: newToCome.map { ReminderWords.onPromise($0, day: draft.day, today: today) },
                         notificationsOff: push?.allowed == false,
                         changePing: { index in
@@ -291,10 +306,8 @@ struct PromiseSheet: View {
                         },
                         addPing: { openPingPage(.init()) }, turnOn: { push?.openSettings() })
                 }
-                // The default follows the day and time until a time is picked by hand.
-                .task(id: "\(draft.day) \(draft.time ?? "")") {
-                    defaultPings = await ReminderCalls.promiseDefaults(store.api, day: draft.day, time: draft.time)
-                }
+                // After a Promise it with no answer, a resend can't change what the first try made: it stays as sent.
+                .disabled(sent != nil)
             } else if let promise = current, let reminder {
                 FieldGroup {
                     PromiseRemindMe(
@@ -643,7 +656,8 @@ struct PromiseSheet: View {
     }
 
     /// What a new promise's Remind me row sends: nothing while it's the default.
-    private var newReminder: NewReminder? { newRemindOn ? newPings.map { .pings($0) } : .off }
+    private var newReminder: NewReminder? { .from(on: newRemindOn, picked: newPings, defaults: defaultPings) }
+    private var newShownOn: Bool { NewReminder.shownOn(on: newRemindOn, picked: newPings, defaults: defaultPings) }
 
     /// A new promise's pings as its row shows them: picked by hand, or the server's default.
     private var newToCome: [ReminderItem.Ping] { newPings ?? defaultPings ?? [] }
@@ -666,10 +680,12 @@ struct PromiseSheet: View {
                 shut()
                 let pings = PromiseRemindMe.pings(toCome, replacing: pick.ping, with: picked)
                 guard pings != toCome else { return }
-                guard let promise = made, let reminder else {
+                guard let promise = made else {
                     newPings = pings
+                    if pick.turnsOn { newRemindOn = true }
                     return
                 }
+                guard let reminder else { return }
                 Task {
                     guard let saved = await store.changePings(reminder, to: pings, of: promise.id) else { return }
                     savedReminder = saved
