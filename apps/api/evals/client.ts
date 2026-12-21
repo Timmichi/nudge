@@ -80,6 +80,9 @@ interface Body {
 export class Account {
   readonly friendIds = new Map<string, string>();
   readonly names = new Map<string, string>();
+  // How long each chat message took, as the app waits: from sending POST /v1/agent/messages to having the whole
+  // answer, in ms (evals/speed.ts). A resend after a 503 is a message of its own; the wait before it isn't counted.
+  readonly chatMs: number[] = [];
 
   constructor(
     private readonly api: string,
@@ -134,16 +137,23 @@ export class Account {
   async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
     const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
-    let sent = await this.call("POST", "/v1/agent/messages", body);
+    let sent = await this.timedMessage(body);
     if (sent.status === 503) {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
-      sent = await this.call("POST", "/v1/agent/messages", body);
+      sent = await this.timedMessage(body);
     }
     const strikes = await this.pool?.query(
       "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and action_id = $2",
       [this.id, body.actionId],
     );
     return { ...this.read(sent.status, sent.json, (strikes?.rowCount ?? 0) > 0), actionId: body.actionId };
+  }
+
+  private async timedMessage(body: Body): Promise<{ status: number; json: Body }> {
+    const sent = performance.now();
+    const answered = await this.call("POST", "/v1/agent/messages", body);
+    this.chatMs.push(Math.round(performance.now() - sent));
+    return answered;
   }
 
   private read(status: number, json: Body, struck: boolean): Omit<Reply, "actionId"> {

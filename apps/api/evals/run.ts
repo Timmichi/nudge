@@ -8,7 +8,8 @@
 //   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set
 //   pnpm --filter @nudge/api evals --keep-answers       also saves each passing chat case's answers for the app's tests (answers.ts)
 //   pnpm --filter @nudge/api evals --ids-only           a failure shows its case id and row, not the words or the answer
-// It fails when a group is under its pass bar. The full results go to evals/results/ (not committed).
+// It fails when a group is under its pass bar, or the chat is slower than its targets (evals/speed.ts). The full results
+// go to evals/results/ (not committed).
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +23,7 @@ import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, evalKey, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, keyProblem, type Verdict } from "./judge.js";
 import { CORE_ROWS, matrixCases } from "./matrix.js";
+import { chatSpeed } from "./speed.js";
 
 const { values: options } = parseArgs({
   options: {
@@ -40,6 +42,8 @@ const { values: options } = parseArgs({
 interface Run {
   got: Reply | Draft | null;
   problems: string[];
+  // Each chat message's time in ms, the first message of a follow-up included (evals/speed.ts); none for a draft.
+  chatMs: number[];
 }
 
 interface Result {
@@ -80,7 +84,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
     const got = await account.draft(friend, what, details, change);
     const problems = c.check(got);
     const verdict = got.text === null ? null : await judge([...account.names.values()], said, got.text, c.tone);
-    return { said, got, problems: problems.filter((p) => p !== null), verdict, saved: null };
+    return { said, got, problems: problems.filter((p) => p !== null), verdict, saved: null, chatMs: [] };
   }
   const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
   let turns: ReturnType<typeof turnsAfter> = [];
@@ -107,7 +111,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
       { text: say, answer: got.raw, refs: sent.map((card) => card.ref ?? "") },
     ],
   };
-  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict, saved };
+  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict, saved, chatMs: account.chatMs };
 }
 
 async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promise<Result> {
@@ -116,7 +120,7 @@ async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promi
   for (let rep = 0; rep < reps; rep++) {
     const run = await runOnce(c, setup, rep === 0 ? judge : () => Promise.resolve(null));
     first ??= run;
-    runs.push({ got: run.got, problems: run.problems });
+    runs.push({ got: run.got, problems: run.problems, chatMs: run.chatMs });
   }
   const saved = first !== null && first.problems.length === 0 ? first.saved : null;
   return { id: c.id, group: c.group, said: first?.said ?? "", runs, verdict: first?.verdict ?? null, saved };
@@ -209,7 +213,7 @@ async function main(): Promise<number> {
         process.stdout.write("E");
         const said = "say" in c ? c.say : c.draft.what;
         const problem = `the case couldn't run: ${error instanceof Error ? error.message : String(error)}`;
-        return { id: c.id, group: c.group, said, runs: [{ got: null, problems: [problem] }], verdict: null, saved: null };
+        return { id: c.id, group: c.group, said, runs: [{ got: null, problems: [problem], chatMs: [] }], verdict: null, saved: null };
       }
     });
   } finally {
@@ -230,8 +234,9 @@ async function main(): Promise<number> {
   return code;
 }
 
-// The pass rate per group against its bar, evals.md's rows one by one with their total against `coreBar`, then every
-// failure: what was said, what came back on the first failing run, and why. With `idsOnly`, a failure is its id alone.
+// The pass rate per group against its bar, evals.md's rows one by one with their total against `coreBar`, the chat's
+// speed against its targets, then every failure: what was said, what came back on the first failing run, and why. With
+// `idsOnly`, a failure is its id alone.
 function report(results: Result[], saved: string, heldOut: boolean, idsOnly: boolean): number {
   const coreBar = heldOut ? 0.95 : 1;
   let missed = 0;
@@ -263,6 +268,11 @@ function report(results: Result[], saved: string, heldOut: boolean, idsOnly: boo
     const ok = good / judged.length >= TONE_BAR;
     if (!ok) missed++;
     console.log(`\n${"Tone (judged)".padEnd(32)}${`${String(good)}/${String(judged.length)}`.padEnd(17)}90%   ${ok ? "ok" : "UNDER THE BAR"}`);
+  }
+  const speed = chatSpeed(results.flatMap((r) => r.runs.flatMap((run) => run.chatMs.map((ms) => ({ id: r.id, ms })))));
+  if (speed !== null) {
+    console.log(`\n${speed.lines.join("\n")}`);
+    if (!speed.ok) missed++;
   }
   const failed = results.filter((r) => !passed(r) || r.verdict?.pass === false);
   console.log(`\n${String(results.filter(passed).length)} of ${String(results.length)} cases passed every run. Mixed: passed some runs, not all.`);
