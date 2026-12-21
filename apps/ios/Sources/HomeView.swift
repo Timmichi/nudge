@@ -22,6 +22,9 @@ struct HomeView: View {
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
     @State private var recentlyDeleted: RecentlyDeletedStore
+    @State private var notificationSettings: NotificationSettingsStore
+    /// Settings › Notifications, over Settings: from its row, or from the link in iOS Settings.
+    @State private var notificationsShown = false
     /// The check-in (F7): opens by itself on the first open with days waiting.
     @State private var checkIn: CheckInStore
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
@@ -65,6 +68,7 @@ struct HomeView: View {
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
+        _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _chat = State(initialValue: ChatStore(api: api, account: account))
         _speaking = State(initialValue: Speaking(api: api, listener: SpeechListener()))
     }
@@ -202,7 +206,8 @@ struct HomeView: View {
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
                             signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
-                            recentlyDeleted: recentlyDeleted)
+                            recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
+                            notificationsShown: $notificationsShown)
                     }
                     // Pushed pages (a friend's, Settings, Recently deleted) hide the system bar; the edge swipe still
                     // goes back from each of them.
@@ -420,10 +425,11 @@ struct HomeView: View {
     private var phoneToday: String { NudgeDay.of(.now) }
 
     /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; "still
-    /// open" opens Today; the check-in warning, the check-in.
+    /// open" opens Today; the check-in warning, the check-in. The link in iOS Settings opens Settings › Notifications.
     private func open(_ opened: PushNotifications.Open) {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
         settingsShown = false
+        notificationsShown = false
         chatShown = false
         addFriendShown = false
         checkIn.shown = false
@@ -448,6 +454,10 @@ struct HomeView: View {
         case .checkIn:
             checkIn.opensOnNextRead = true
             Task { await checkIn.read() }
+        case .notificationSettings:
+            chrome.drawerOpen = false
+            settingsShown = true
+            notificationsShown = true
         }
     }
 

@@ -1,8 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, Recently deleted, then Sign
-/// out and Delete account, and the app version. The other rows in the frame come with their features (spec F1).
+/// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, Notifications, Recently
+/// deleted, then Sign out and Delete account, and the app version. The other rows in the frame come with their features (spec F1).
 struct SettingsView: View {
     let signOut: () async -> Void
     /// Confirms with Apple, then deletes the account; `nil` when you closed Apple's sheet, so nothing happened.
@@ -12,6 +12,10 @@ struct SettingsView: View {
     var staging: StagingTools?
     /// Recently deleted's friends and promises; nil in the -settings preview, which has no server.
     var recentlyDeleted: RecentlyDeletedStore?
+    /// Settings › Notifications' choices; nil in the -settings preview, which has no server.
+    var notifications: NotificationSettingsStore?
+    /// Settings › Notifications is open; HomeView opens it from the link in iOS Settings.
+    var notificationsShown: Binding<Bool> = .constant(false)
     @State private var recentlyDeletedShown = false
     @State private var deleteSheetShown = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
@@ -35,6 +39,11 @@ struct SettingsView: View {
                     SettingsChoiceRow(
                         "Appearance", subtitle: "Dark is Obsidian. Changes right away.",
                         options: Appearance.allCases.map { ($0, $0.label) }, selection: $appearance)
+                }
+                if notifications != nil {
+                    SettingsGroup("Nudge") {
+                        SettingsRow("Notifications") { notificationsShown.wrappedValue = true }
+                    }
                 }
                 if recentlyDeleted != nil {
                     SettingsGroup {
@@ -64,6 +73,9 @@ struct SettingsView: View {
         .settingsBackground()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { deleteSheetShown = showDeleteSheet }
+        .navigationDestination(isPresented: notificationsShown) {
+            if let notifications { NotificationsView(store: notifications) }
+        }
         .navigationDestination(isPresented: $recentlyDeletedShown) {
             if let recentlyDeleted { RecentlyDeletedView(store: recentlyDeleted) }
         }

@@ -17,6 +17,9 @@ import os
         case today
         /// The check-in warning: the check-in.
         case checkIn = "check_in"
+        /// Not from a notification: the "Nudge Notification Settings" link in iOS Settings opens Settings ›
+        /// Notifications (spec 10).
+        case notificationSettings = "notification_settings"
     }
 
     /// Whether iOS lets Nudge notify: nil until read or before iOS has asked; false when they were turned off.
@@ -62,23 +65,32 @@ import os
         center.delegate = self
     }
 
+    /// What Nudge asks iOS for. `providesAppNotificationSettings` puts a link to Settings › Notifications in iOS
+    /// Settings (spec 10).
+    private static let asked: UNAuthorizationOptions = [.alert, .sound, .badge, .providesAppNotificationSettings]
+
     /// Reads whether iOS allows notifications, and asks iOS for this phone's address when it does. Each open.
     func refresh() async {
-        let status = await center.notificationSettings().authorizationStatus
-        allowed = Self.allows(status)
-        if allowed == true { UIApplication.shared.registerForRemoteNotifications() }
+        let settings = await center.notificationSettings()
+        allowed = Self.allows(settings.authorizationStatus)
+        guard allowed == true else { return }
+        UIApplication.shared.registerForRemoteNotifications()
+        // Allowed before the link to Settings › Notifications was asked for: asking again adds it, without a question.
+        if !settings.providesAppNotificationSettings { await request() }
     }
 
     /// Right after a save that will ping: iOS asks once; after that this only reads the answer.
     func askAfterSave() async {
-        if await center.notificationSettings().authorizationStatus == .notDetermined {
-            do {
-                _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
-            } catch {
-                Self.log.error("Asking for notifications failed: \(String(describing: error), privacy: .public)")
-            }
-        }
+        if await center.notificationSettings().authorizationStatus == .notDetermined { await request() }
         await refresh()
+    }
+
+    private func request() async {
+        do {
+            _ = try await center.requestAuthorization(options: Self.asked)
+        } catch {
+            Self.log.error("Asking for notifications failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Signed out: this phone's address is given up, so iOS shows none of the old account's pings, and Apple's 410 for
@@ -139,6 +151,13 @@ extension PushNotifications: UNUserNotificationCenterDelegate {
             opened = open
             completionHandler()
         }
+    }
+
+    /// The "Nudge Notification Settings" link in iOS Settings.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?
+    ) {
+        Task { @MainActor in opened = .notificationSettings }
     }
 }
 
