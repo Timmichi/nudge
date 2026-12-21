@@ -4,8 +4,10 @@
 // editor's next save fail.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
+import { learnedName } from "../../rules/note-tags.js";
 import { allYourFriends } from "../promises/store.js";
 import { type Db, type Page, readPage } from "./pages.js";
+import { yourFriends } from "./save-page.js";
 
 export interface LineChange {
   tags?: { add?: string[] | undefined; remove?: string[] | undefined } | undefined;
@@ -59,6 +61,24 @@ async function answerWho(db: Db, userId: string, noteId: string, lineId: string,
   ]);
 }
 
+// A hand tag teaches the name the line calls the friend by, when there's one (learnedName), so code tags the next
+// line that says it. At most 20 a friend; a name already kept isn't added twice.
+async function learnName(db: Db, userId: string, text: string, friendId: string): Promise<void> {
+  const friend = await db.query<{ first_name: string; last_name: string | null }>(
+    "select coalesce(first_name, name) as first_name, last_name from friends where user_id = $1 and id = $2",
+    [userId, friendId],
+  );
+  const row = friend.rows[0];
+  if (row === undefined) return;
+  const name = learnedName(text, { firstName: row.first_name, lastName: row.last_name }, await yourFriends(db, userId));
+  if (name === null) return;
+  await db.query(
+    `update friends set other_names = array_append(other_names, $3)
+     where user_id = $1 and id = $2 and cardinality(other_names) < 20 and not ($3 = any(other_names))`,
+    [userId, friendId, name],
+  );
+}
+
 // The people the line's "Who?"s are about, by the words said or by a friend among the choices.
 async function waitingOn(db: Db, userId: string, lineId: string, where: string, value: unknown): Promise<string[]> {
   const found = await db.query<{ person: string }>(
@@ -75,14 +95,14 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         // Under the note lock, as a save takes it, so a save at the same moment doesn't drop the change.
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
         // A line on a page in Recently deleted is hidden, so it can't be changed.
-        const found = await db.query<{ note_id: string; day: string }>(
-          `select l.note_id::text, n.day::text from note_lines l join notes n on n.id = l.note_id
+        const found = await db.query<{ note_id: string; day: string; text: string }>(
+          `select l.note_id::text, n.day::text, l.text from note_lines l join notes n on n.id = l.note_id
            where l.user_id = $1 and l.id = $2::uuid and n.deleted_at is null`,
           [userId, lineId],
         );
         const line = found.rows[0];
         if (line === undefined) return { status: "not_found" };
-        const { note_id: noteId, day } = line;
+        const { note_id: noteId, day, text } = line;
 
         // Every check first, so a refused change writes nothing.
         const picked = change.who !== undefined && change.who.answer !== NOT_A_FRIEND ? [change.who.answer] : [];
@@ -93,7 +113,7 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
           if (persons.length === 0) return { status: "bad_request" };
         }
         if (change.date !== undefined) {
-          const dated = await db.query("select 1 from note_line_dates where line_id = $1 and user_id = $2 and place = $3", [
+          const dated = await db.query("select 1 from note_line_dates where line_id = $1 and user_id = $2 and place = $3 and state <> 'removed'", [
             lineId,
             userId,
             change.date.place,
@@ -108,6 +128,7 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
           if (about.length > 0) await answerWho(db, userId, noteId, lineId, about, friendId);
         }
         await tagAsYours(db, userId, noteId, lineId, [...new Set(change.tags?.add ?? [])]);
+        for (const friendId of new Set(change.tags?.add ?? [])) await learnName(db, userId, text, friendId);
         if ((change.tags?.remove ?? []).length > 0) {
           await db.query("update note_tags set state = 'removed' where line_id = $1 and user_id = $2 and friend_id = any($3::uuid[])", [
             lineId,
@@ -122,7 +143,8 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         if (date !== undefined) {
           const where = "where line_id = $1 and user_id = $2 and place = $3";
           const at = [lineId, userId, date.place];
-          if (date.to === null) await db.query(`delete from note_line_dates ${where}`, at);
+          // No date keeps it as removed, never shown, so the same words don't bring it back (Tim, 2026-12-21).
+          if (date.to === null) await db.query(`update note_line_dates set state = 'removed' ${where}`, at);
           else if (date.to === "confirm") await db.query(`update note_line_dates set state = 'confirmed' ${where}`, at);
           else {
             await db.query(`update note_line_dates set starts_on = $4, ends_on = null, span = 'day', state = 'confirmed' ${where}`, [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeTags, type TaggableFriend } from "./note-tags.js";
+import { codeTags, learnedName, type TaggableFriend } from "./note-tags.js";
 
 // Code's tags (spec 015, "Reading a line": "Code first, with no AI"): a friend's name as a whole word, any other name
 // you've tagged them by, and "Sam?" when two friends share the first name said.
@@ -45,5 +45,26 @@ describe("code's tags on a note line", () => {
     const long = "A".repeat(45);
     const [one, two] = [friend("one", long), friend("two", `${long} B.`, long)];
     expect(codeTags(`${long} called`, [one, two]).unsure[0]?.said).toBe("A".repeat(40));
+  });
+});
+
+// Tim, 2026-12-21: a hand tag learns the name it was tagged by only when exactly one capitalised word in the line (2
+// letters or more, no name code knows) starts the friend's first or last name. Break: "Paris" learned for Priya, a
+// known name learned again, or "Pri" missed.
+describe("the name a hand tag learns", () => {
+  // Priya with no other names yet.
+  const untaught = [friend("priya", "Priya"), noah, samKim, samOrtiz];
+  it("learns the one word that starts the friend's name", () => {
+    expect(learnedName("Pri got the Figma job", { firstName: "Priya", lastName: "Shah" }, untaught)).toBe("Pri");
+    expect(learnedName("Lunch with Shah", { firstName: "Priya", lastName: "Shahani" }, untaught)).toBe("Shah");
+    expect(learnedName("Lunch with Noah and Pri", { firstName: "Priya", lastName: null }, untaught)).toBe("Pri");
+  });
+
+  it("learns nothing from a word that isn't the start of the name, a known name, or two candidates", () => {
+    expect(learnedName("Back from Paris", { firstName: "Priya", lastName: null }, untaught)).toBeNull();
+    expect(learnedName("Priya got the job", { firstName: "Priya", lastName: null }, untaught)).toBeNull();
+    expect(learnedName("pri got the job", { firstName: "Priya", lastName: null }, untaught)).toBeNull();
+    expect(learnedName("Pri and Priy are both here", { firstName: "Priya", lastName: null }, untaught)).toBeNull();
+    expect(learnedName("I saw Bob", { firstName: "Robert", lastName: null }, untaught)).toBeNull();
   });
 });

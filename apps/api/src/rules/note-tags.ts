@@ -55,3 +55,17 @@ export function codeTags(text: string, friends: TaggableFriend[]): CodeTags {
   }
   return { friendIds: friends.filter((f) => named.has(f.id)).map((f) => f.id), unsure };
 }
+
+// The name a hand tag teaches (Tim, 2026-12-21): the one capitalised word in the line, 2 letters or more, that starts
+// the friend's first or last name ("Pri" for Priya Shah) and isn't a name code already tags anyone by. Null when
+// there's none or more than one, so "Paris" is never learned for Priya and "Bob" isn't for Robert.
+export function learnedName(text: string, friend: { firstName: string; lastName: string | null }, friends: TaggableFriend[]): string | null {
+  const names = [friend.firstName, friend.lastName ?? ""].map((n) => plainName(n).toLowerCase()).filter((n) => n !== "");
+  const known = new Set(
+    friends.flatMap((f) => [plainName(f.shortName), plainName(f.firstName), ...f.otherNames].map((n) => n.trim().toLowerCase())),
+  );
+  const words = new Set([...text.matchAll(/(?<![\p{L}\p{N}])\p{Lu}\p{L}+(?![\p{L}\p{N}])/gu)].map((m) => m[0]));
+  const found = [...words].filter((w) => !known.has(w.toLowerCase()) && names.some((n) => n.startsWith(w.toLowerCase())));
+  const [only] = found;
+  return found.length === 1 && only !== undefined ? only : null;
+}

@@ -83,6 +83,17 @@ describe("PATCH /v1/notes/lines/:id", () => {
     expect(edited.lines[0]?.tags).toEqual([{ friendId: noah, state: "you" }]);
   });
 
+  // Tasks S3: "a hand tag "Pri" saves Pri for Priya and tags the next line". Break: the name not learned, or the next
+  // line with "Pri" left untagged.
+  it("learns a name from a hand tag, and tags the next line by it", async () => {
+    const job = line("Pri got the Figma job");
+    const saved = await save(a, null, [job]);
+    expect(saved.lines[0]?.tags).toEqual([]);
+    await changed(a, job.id, { tags: { add: [priya] } });
+    const next = await save(a, saved.version, [job, line("Lunch with Pri on Friday")]);
+    expect(next.lines[1]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+  });
+
   // Plan: "Answering `who` answers every `unsure` row on the page with the same `person`: the friend picked becomes
   // `you`, the other choices `removed`"; spec: Not a friend "drops the "Who?" and keeps the line's other tags". Break:
   // one line answered and its twin left waiting, another person's "Who?" answered too, or Not a friend dropping tags.

@@ -29,7 +29,7 @@ export interface PageSaver {
 }
 
 // Your friends as code tags by them: the short name the app shows ("Sam K."), the first name and other names.
-async function yourFriends(db: Db, userId: string): Promise<TaggableFriend[]> {
+export async function yourFriends(db: Db, userId: string): Promise<TaggableFriend[]> {
   const found = await db.query<{ id: string; first_name: string; last_name: string | null; other_names: string[]; shared: boolean }>(
     `select f.id::text, coalesce(f.first_name, f.name) as first_name, f.last_name, f.other_names, ${firstNameShared("f")} as shared
      from friends f where f.user_id = $1 and f.deleted_at is null order by f.created_at, f.id`,

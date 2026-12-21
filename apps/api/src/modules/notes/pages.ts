@@ -67,7 +67,7 @@ export async function readPage(db: Db, userId: string, day: string): Promise<Pag
             case when l.about_me in ('you', 'auto') then l.about_me end as me,
             coalesce((select json_agg(json_build_object('place', d.place, 'on', d.starts_on, 'until', d.ends_on, 'span', d.span,
                                                         'sure', d.state <> 'guessed') order by d.place)
-                      from note_line_dates d where d.line_id = l.id and d.user_id = l.user_id), '[]') as dates
+                      from note_line_dates d where d.line_id = l.id and d.user_id = l.user_id and d.state <> 'removed'), '[]') as dates
      from note_lines l where l.note_id = $1 order by l.position`,
     [found.id],
   );
