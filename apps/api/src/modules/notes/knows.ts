@@ -24,9 +24,40 @@ export interface Fact {
 }
 
 export interface Knows {
-  // Every one, newest day first, so each can be removed.
+  // Every current one, newest day first, so each can be removed.
   facts: Fact[];
   patterns: Pattern[];
+  // The newest replaced facts, struck through; `until` is the newer line's day.
+  replaced: { lineId: string; text: string; until: string; byLineId: string }[];
+}
+
+// The newest replaced facts shown.
+const REPLACED_SHOWN = 5;
+
+// The line that replaced l's fact, while that line is still in What Nudge knows on a page not in Recently deleted;
+// otherwise the old fact is current again (spec decision 22).
+const REPLACER = `(select r.id from note_lines r join notes rn on rn.id = r.note_id and rn.deleted_at is null
+                   where r.id = l.replaced_by and r.user_id = l.user_id and r.known in ('you', 'nudge'))`;
+// A fact of yours on a page not in Recently deleted, tagged to the friend $2 (any friend when $2 is null).
+const FACT_OF = `from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
+                 where l.user_id = $1 and l.known in ('you', 'nudge')
+                   and exists (select 1 from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
+                               where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
+                                 and ($2::uuid is null or t.friend_id = $2::uuid))`;
+
+// Your current facts about a friend, or about any friend with `friendId` null, newest day first. `lineText` is the
+// line's own words, for the crisis check.
+export async function currentFacts(db: Pick<pg.Pool, "query">, userId: string, friendId: string | null): Promise<(Fact & { lineText: string })[]> {
+  const facts = await db.query<Fact & { lineText: string }>(
+    `select l.id::text as "lineId", n.day::text as day, coalesce(l.known_text, l.text) as text, l.text as "lineText", l.share,
+            l.written_on::text as "writtenOn", null as "replacedBy",
+            array(select t.friend_id::text from note_tags t
+                  where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto') order by t.friend_id) as "friendIds"
+     ${FACT_OF} and ${REPLACER} is null
+     order by n.day desc, l.position`,
+    [userId, friendId],
+  );
+  return facts.rows;
 }
 
 // Who will see what the AI writes with the facts: you (Nudge's own answer or suggestion), one friend (a text drafted
@@ -66,16 +97,13 @@ export function createKnowsStore(pool: pg.Pool): KnowsStore {
       );
       const row = friend.rows[0];
       if (row === undefined) return null;
-      const facts = await pool.query<Fact>(
-        `select l.id::text as "lineId", n.day::text as day, coalesce(l.known_text, l.text) as text, l.share,
-                l.written_on::text as "writtenOn", l.replaced_by::text as "replacedBy",
-                array(select t.friend_id::text from note_tags t
-                      where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto') order by t.friend_id) as "friendIds"
-         from note_lines l join notes n on n.id = l.note_id
-         where l.user_id = $1 and n.user_id = $1 and n.deleted_at is null and l.known in ('you', 'nudge')
-           and exists (select 1 from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.friend_id = $2
-                       and t.state in ('you', 'auto'))
-         order by n.day desc, l.position`,
+      const facts = await currentFacts(pool, userId, friendId);
+      const replaced = await pool.query<Knows["replaced"][number]>(
+        `select l.id::text as "lineId", coalesce(l.known_text, l.text) as text, l.replaced_by::text as "byLineId",
+                (select rn.day::text from note_lines r join notes rn on rn.id = r.note_id
+                 where r.id = l.replaced_by and r.user_id = l.user_id) as until
+         ${FACT_OF} and ${REPLACER} is not null
+         order by until desc, n.day desc, l.position limit ${String(REPLACED_SHOWN)}`,
         [userId, friendId],
       );
       // Done counts by its done day, skipped and expired by the bubble's day; bubbles in Recently deleted don't count.
@@ -88,7 +116,7 @@ export function createKnowsStore(pool: pg.Pool): KnowsStore {
         [userId, friendId, addDays(today, -PATTERN_DAYS), today],
       );
       const name = plainName(shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.shared));
-      return { facts: facts.rows, patterns: patternsFor(answered.rows, name, row.hidden_patterns, today) };
+      return { facts, patterns: patternsFor(answered.rows, name, row.hidden_patterns, today), replaced: replaced.rows };
     },
 
     async hidePattern(userId, friendId, key) {

@@ -16,6 +16,8 @@ const LineChange = z.object({
   me: z.enum(["you", "removed"]).optional(),
   // Add the line to What Nudge knows (in your words), or remove it: Nudge never adds it again.
   known: z.enum(["you", "removed"]).optional(),
+  // Not replaced: a struck-through fact is current again. (false, not null: the Swift client can't send null.)
+  replaced: z.literal(false).optional(),
   // The date at `place`: confirm (That's right), { on } (another day), or remove (No date). null also means No date,
   // but the app's generated client never sends null, so it says remove.
   date: z
@@ -39,7 +41,7 @@ export function lineRoutes(notes: LineChanger, users: UserStore) {
             "Any of: tags added (yours) or removed (a removed tag never comes back on that line); a \"Sam?\" or " +
             "\"Who?\" answered, which answers it on every line of the page about the same person; Me set or removed; " +
             "the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or " +
-            "removed from it for good. Answers the line's page as GET does; its " +
+            "removed from it for good; replaced false (Not replaced) makes a struck-through fact current again. Answers the line's page as GET does; its " +
             "version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a " +
             "friend who isn't yours, no \"Who?\" with those words, or no date at that place.",
           security: [{ bearerAuth: [] }],
