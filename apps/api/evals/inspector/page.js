@@ -107,7 +107,7 @@ function codeStep(entry) {
   if (trace === null) {
     const why = STOPPED[reply.outcome];
     if (why) return [pre(`Stopped before the AI: ${why}`)];
-    if (reply.outcome === "answered") return [pre("No steps kept: the server keeps none (production), or it restarted since.")];
+    if (reply.outcome === "answered") return [pre("No steps kept: staging keeps them only once the trace change is deployed there, and the Mac's API loses them when it restarts.")];
     return [pre(`The API answered ${reply.outcome}.`)];
   }
   return [el("ol", {}, (entry.steps ?? [`Logged as ${trace.result}.`]).map((s) => el("li", {}, s)))];
@@ -167,17 +167,47 @@ function entryView(entry) {
   );
 }
 
+// Staging with no sign-in yet: what to do on the phone, first, then the box to paste it in.
+function signInView({ problem }) {
+  const box = el("input", { id: "token", placeholder: "Paste the sign-in here", autocomplete: "off", spellcheck: "false" });
+  const button = el("button", { class: "main", id: "sign-in" }, "Sign in");
+  button.addEventListener("click", () => busy(() => post("/staging-sign-in", { token: box.value })));
+  return el(
+    "section",
+    { class: "step signin" },
+    el("h2", {}, "Sign in to staging as you"),
+    problem ? el("p", { class: "problem" }, problem) : null,
+    el(
+      "ol",
+      {},
+      el("li", {}, "On your phone, open Nudge Staging, then Settings › Staging, and tap Copy sign-in for the chat inspector."),
+      el("li", {}, "Within a minute, click the box below and press Cmd-V, then Sign in. It works for an hour; then this page asks again."),
+    ),
+    el("div", { class: "paste" }, box, button),
+    el("p", { class: "label" }, "Messages here go to staging as you and make real cards there, as the phone does. The sign-in stays on this Mac, in ~/.config/nudge/staging-session."),
+  );
+}
+
 function show(state) {
   friends = state.friends;
   spent = state.entries.flatMap((e) => e.calls).reduce((sum, c) => sum + Number(c.costUsd), 0);
-  document.getElementById("facts").textContent =
-    `Test account, made on this Mac (not your staging account) · Friends: ${friends.map((f) => f.name).join(", ")} · ` +
-    `Today ${day(state.today)} · Spent in this conversation: $${spent.toFixed(4)}`;
+  const staging = state.mode === "staging";
+  document.getElementById("local").className = staging ? "" : "main";
+  document.getElementById("staging").className = staging ? "main" : "";
+  const until = state.staging.until ? new Date(state.staging.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
+  const who = staging ? `Staging · your account · Sign-in works until ${until}` : "Local · test account, made on this Mac";
+  const signedOut = staging && !state.staging.signedIn;
+  for (const id of ["new", "next-day", "send", "text", "open"]) document.getElementById(id).hidden = signedOut;
+  document.getElementById("next-day").title = staging ? "Moves your staging account on a day, as Settings › Staging does" : "Moves the test account on a day";
+  document.getElementById("facts").textContent = signedOut
+    ? "Staging · your account · not signed in"
+    : `${who} · Friends: ${friends.map((f) => f.name).join(", ") || "none"} · Today ${state.today ? day(state.today) : "unknown"} · ` +
+      `Spent in this conversation: $${spent.toFixed(4)}${staging ? " (worked out from the tokens)" : ""}`;
   const open = document.getElementById("open");
   const cards = state.open.map((c) => el("span", { class: "card" }, `${c.kind}: ${c.what ?? c.line}${c.day ? `, ${day(c.day)}` : ""}${c.time ? ` ${time(c.time)}` : ""}`));
   open.replaceChildren("Open cards (sent with the next message): ", ...(cards.length === 0 ? ["none"] : cards));
   const entries = document.getElementById("entries");
-  entries.replaceChildren(...state.entries.map(entryView));
+  entries.replaceChildren(...(signedOut ? [signInView(state.staging)] : state.entries.map(entryView)));
   window.scrollTo(0, document.body.scrollHeight);
   // A list put on the page as text reads "[object HTMLDivElement]": say so at the bottom instead of leaving it.
   if (document.body.innerText.includes("[object ")) throw new Error("A panel shows [object …] instead of its content: the page has a bug.");
@@ -205,7 +235,7 @@ async function busy(work) {
   } finally {
     for (const c of controls) c.disabled = false;
     working = false;
-    document.getElementById("text").focus();
+    document.getElementById(document.getElementById("text").hidden ? "token" : "text")?.focus();
   }
 }
 
@@ -214,8 +244,9 @@ async function send() {
   const text = input.value.trim();
   if (text === "") return;
   await busy(async () => {
-    await post("/say", { text });
-    input.value = "";
+    const state = await post("/say", { text });
+    // Signed out of staging on the way (the hour ran out): the words stay for after the new sign-in.
+    if (state.mode === "local" || state.staging.signedIn) input.value = "";
     return (await fetch("/state")).json();
   });
 }
@@ -224,6 +255,8 @@ document.getElementById("send").addEventListener("click", send);
 document.getElementById("text").addEventListener("keydown", (event) => {
   if (event.key === "Enter") send();
 });
+document.getElementById("local").addEventListener("click", () => busy(() => post("/mode", { mode: "local" })));
+document.getElementById("staging").addEventListener("click", () => busy(() => post("/mode", { mode: "staging" })));
 document.getElementById("new").addEventListener("click", () => busy(() => post("/new")));
 document.getElementById("next-day").addEventListener("click", () => busy(() => post("/next-day")));
 busy(async () => (await fetch("/state")).json());

@@ -2,7 +2,8 @@
 // repo root, with Docker Desktop running:
 //   pnpm --filter @nudge/api inspect
 // It starts the local Postgres, our real API with the real model (the eval key, as the evals use it) and a page on
-// http://127.0.0.1:3150. The API restarts on every saved change, so a change to a rule or to Nudge's instructions shows
+// http://127.0.0.1:3150. Staging mode (the page's switch) sends the messages to staging instead, as you, with the sign-in
+// Nudge Staging copies (staging.ts). The API restarts on every saved change, so a change to a rule or to Nudge's instructions shows
 // on the next message. The page listens on this Mac only; the API listens as `pnpm dev`'s does, on this Mac's network
 // too, with sign-ins only this process can make. What you type goes to the local API and from there to Anthropic, as
 // on the phone, and is kept nowhere else. Ctrl-C stops it all.
@@ -13,8 +14,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { join } from "node:path";
 import pg from "pg";
 import { signUp, turnsAfter, type Account, type Card, type Reply, type Turn } from "../client.js";
+import { pricesFor } from "../../src/modules/ai/calls.js";
 import type { TellTrace } from "../../src/modules/ai/tell.js";
 import { apiDir, evalKey, fakeSupabase, prepareDatabase, startApi } from "../harness.js";
+import { forgetToken, RAN_OUT, saveToken, savedToken, signInToStaging, type StagingSignIn } from "./staging.js";
 import { stepsOf } from "./steps.js";
 
 const PAGE_PORT = 3150;
@@ -30,7 +33,8 @@ interface Entry {
   trace: TellTrace | null;
   // What our code did with the AI's form, one line a step (steps.ts); null with no trace.
   steps: string[] | null;
-  // Each call's tokens and exact cost, as ai_calls logged them.
+  // Each call's tokens and cost: as ai_calls logged them on the Mac; worked out from the trace's tokens on staging,
+  // whose database this Mac can't read.
   calls: { purpose: string; result: string; inputTokens: number; outputTokens: number; costUsd: string }[];
 }
 
@@ -43,6 +47,9 @@ interface Chat {
   // The account's Nudge day, as the API last said it: Next day moves it.
   today: string;
 }
+
+// Local: a test account on this Mac. Staging: your own account, while its sign-in lasts.
+type Mode = "local" | "staging";
 
 // What was started, to stop on every way out: Ctrl-C, or a failure after the API is up (it holds the eval key).
 const started: (() => Promise<unknown>)[] = [];
@@ -74,32 +81,73 @@ async function main(): Promise<void> {
     const account = await signUp(api.url, supabase.signIn, pool);
     return { account, turns: [], open: [], entries: [], today: account.today() };
   };
-  let chat = await newChat();
+  const local = { chat: await newChat() };
+  let mode: Mode = "local";
+  // Staging's conversation while its sign-in works, and what the page says about the sign-in otherwise.
+  let staging: (StagingSignIn & { chat: Chat }) | null = null;
+  let stagingProblem: string | null = null;
 
-  // What the page shows besides the steps: the friends, today, and the open cards with their refs.
-  const state = () => ({
-    today: chat.today,
-    friends: [...chat.account.names].map(([id, name]) => ({ id, name })),
-    open: chat.open,
-    entries: chat.entries,
-  });
+  // Signs in with this token, keeping it for the next start when it works. One staging turns away is forgotten; one
+  // staging didn't answer about is kept to try again.
+  async function useToken(token: string): Promise<void> {
+    const signedIn = await signInToStaging(token, new Date());
+    if ("problem" in signedIn) {
+      staging = null;
+      stagingProblem = signedIn.problem;
+      if (!signedIn.keep) forgetToken();
+      return;
+    }
+    saveToken(token);
+    staging = { ...signedIn, chat: { account: signedIn.account, turns: [], open: [], entries: [], today: signedIn.today } };
+    stagingProblem = null;
+  }
+  // Staging's sign-in has run out: back to the paste box, and the saved file goes.
+  function ranOut(): void {
+    staging = null;
+    stagingProblem = RAN_OUT;
+    forgetToken();
+  }
+  // In staging mode, a sign-in past its time is turned away here rather than sent.
+  const stillSignedIn = (): boolean => {
+    if (mode === "staging" && staging !== null && staging.until <= new Date()) ranOut();
+    return mode === "local" || staging !== null;
+  };
+  const chat = (): Chat | null => (mode === "local" ? local.chat : (staging?.chat ?? null));
 
-  async function say(text: string): Promise<Entry> {
-    await apiReady(api.url);
-    const reply = await chat.account.tell(text, chat.turns, chat.open);
-    const traced = await chat.account.call("GET", `/v1/debug/agent-trace/${reply.actionId}`);
-    const calls = await pool.query<Entry["calls"][number]>(
+  // What the page shows besides the steps: the mode, the friends, today, and the open cards with their refs. Never
+  // the staging sign-in itself: only when it runs out.
+  const state = () => {
+    const now = chat();
+    return {
+      mode,
+      staging: { signedIn: staging !== null, until: staging?.until.toISOString() ?? null, problem: stagingProblem },
+      today: now?.today ?? null,
+      friends: now === null ? [] : [...now.account.names].map(([id, name]) => ({ id, name })),
+      open: now?.open ?? [],
+      entries: now?.entries ?? [],
+    };
+  };
+
+  async function say(text: string): Promise<void> {
+    const now = chat();
+    if (now === null || !stillSignedIn()) return;
+    if (mode === "local") await apiReady(api.url);
+    const reply = await now.account.tell(text, now.turns, now.open);
+    if (reply.status === 401 && mode === "staging") {
+      ranOut();
+      return;
+    }
+    const traced = await now.account.call("GET", `/v1/debug/agent-trace/${reply.actionId}`);
+    const trace = traced.status === 200 ? (traced.json as unknown as TellTrace) : null;
+    const steps = trace === null ? null : stepsOf(trace, now.account.names);
+    const calls = mode === "local" ? (await pool.query<Entry["calls"][number]>(
       `select purpose, result, input_tokens as "inputTokens", output_tokens as "outputTokens", cost_usd::text as "costUsd"
        from ai_calls where action_id = $1 order by purpose`,
       [reply.actionId],
-    );
-    const trace = traced.status === 200 ? (traced.json as unknown as TellTrace) : null;
-    const steps = trace === null ? null : stepsOf(trace, chat.account.names);
-    const entry = { said: text, reply, trace, steps, calls: calls.rows };
-    chat.turns = [...chat.turns, ...turnsAfter(text, reply, chat.account.names)].slice(-TURNS_MAX);
-    chat.open = placed(chat.open, reply.cards);
-    chat.entries.push(entry);
-    return entry;
+    )).rows : costsOf(trace);
+    now.turns = [...now.turns, ...turnsAfter(text, reply, now.account.names)].slice(-TURNS_MAX);
+    now.open = placed(now.open, reply.cards);
+    now.entries.push({ said: text, reply, trace, steps, calls });
   }
 
   const server = createServer((request, response) => {
@@ -122,11 +170,22 @@ async function main(): Promise<void> {
     }
     if (request.method === "GET" && request.url === "/state") return [200, state()];
     if (request.method !== "POST" || request.headers["content-type"] !== "application/json") return [404, { error: "not_found" }];
-    const body = JSON.parse(await read(request)) as { text?: unknown };
-    if (request.url === "/say" && typeof body.text === "string" && body.text.trim() !== "") return [200, await say(body.text.trim())];
-    if (request.url === "/new") chat = await newChat();
-    else if (request.url === "/next-day") chat.today = (await chat.account.must("POST", "/v1/debug/next-day")).today as string;
-    else return [404, { error: "not_found" }];
+    const body = JSON.parse(await read(request)) as { text?: unknown; mode?: unknown; token?: unknown };
+    const now = chat();
+    if (request.url === "/say" && typeof body.text === "string" && body.text.trim() !== "") await say(body.text.trim());
+    else if (request.url === "/mode" && (body.mode === "local" || body.mode === "staging")) {
+      mode = body.mode;
+      const token = savedToken();
+      if (mode === "staging" && staging === null && token !== null) await useToken(token);
+    } else if (request.url === "/staging-sign-in" && typeof body.token === "string" && body.token.trim() !== "") await useToken(body.token.trim());
+    else if (request.url === "/new" && mode === "local") local.chat = await newChat();
+    else if (request.url === "/new" && staging !== null) staging.chat = { ...staging.chat, turns: [], open: [], entries: [] };
+    else if (request.url === "/next-day" && now !== null && stillSignedIn()) {
+      const moved = await now.account.call("POST", "/v1/debug/next-day");
+      if (moved.status === 401 && mode === "staging") ranOut();
+      else if (moved.status === 200) now.today = moved.json.today as string;
+      else return [moved.status, { error: `Next day answered ${String(moved.status)}.` }];
+    } else return [404, { error: "not_found" }];
     return [200, state()];
   }
 
@@ -156,6 +215,18 @@ function placed(open: Card[], answered: Card[]): Card[] {
     else next[at] = card;
   }
   return next;
+}
+
+// A staging message's cost, from the trace's tokens at our prices (calls.ts), since this Mac can't read staging's
+// ai_calls. None without a trace (staging not yet running the trace route, or the gate stopped it first).
+function costsOf(trace: TellTrace | null): Entry["calls"] {
+  if (trace === null) return [];
+  return (["tell", "screen"] as const).map((purpose) => {
+    const call = purpose === "tell" ? trace.answer : trace.screen;
+    const price = pricesFor(call.inputTokens);
+    const costUsd = (call.inputTokens * Number(price.input) + call.outputTokens * Number(price.output)) / 1_000_000;
+    return { purpose, result: purpose === "tell" ? trace.result : trace.screen.result, inputTokens: call.inputTokens, outputTokens: call.outputTokens, costUsd: costUsd.toFixed(6) };
+  });
 }
 
 // After a saved change the API restarts: wait for it, up to 20 seconds, before sending.
