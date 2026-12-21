@@ -124,10 +124,27 @@ describe("note_line_dates", () => {
     await date(1, "day", null);
     await date(2, "days", "2026-12-27", "guessed");
     await expect(date(3, "day", null)).rejects.toThrow(/note_line_dates_place/);
-    await expect(date(1, "week", null)).rejects.toThrow(/note_line_dates_ends_on|note_line_dates_line_id_place_key/);
+    await expect(date(1, "day", null)).rejects.toThrow(/note_line_dates_line_id_user_id_place_key/);
     await pool.query("delete from note_line_dates where line_id = $1", [line]);
     await expect(date(1, "week", null)).rejects.toThrow(/note_line_dates_ends_on/);
     await expect(date(1, "day", null, "sure")).rejects.toThrow(/note_line_dates_state/);
+  });
+
+  // From /code-review: another account's line may carry the same id. Break: its date refused because yours has one.
+  it("let another account's line with the same id have its own dates", async () => {
+    const line = randomUUID();
+    for (const { userId } of [await you(), await you()]) {
+      const noteId = (await note(userId)).rows[0]?.id ?? "";
+      await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, 0, 'Hi', '2026-12-21')", [
+        line,
+        noteId,
+        userId,
+      ]);
+      await pool.query(
+        "insert into note_line_dates (line_id, user_id, place, starts_on, span, words, state) values ($1, $2, 1, '2026-12-26', 'day', 'Saturday', 'read')",
+        [line, userId],
+      );
+    }
   });
 });
 

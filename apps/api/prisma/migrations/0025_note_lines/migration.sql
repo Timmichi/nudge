@@ -75,9 +75,10 @@ CREATE TABLE "note_line_dates" (
     CONSTRAINT "note_line_dates_words" CHECK (char_length("words") BETWEEN 1 AND 200),
     CONSTRAINT "note_line_dates_state" CHECK ("state" IN ('guessed', 'read', 'confirmed'))
 );
--- One date at each place; it leads with line_id, so it's also the index for that foreign key.
+-- One date at each place on your line (another account's line may carry the same id); it leads with line_id, so it's
+-- also the index for that foreign key.
 -- squawk-ignore require-concurrent-index-creation
-CREATE UNIQUE INDEX "note_line_dates_line_id_place_key" ON "note_line_dates"("line_id", "place");
+CREATE UNIQUE INDEX "note_line_dates_line_id_user_id_place_key" ON "note_line_dates"("line_id", "user_id", "place");
 -- The nightly job's "lines dated tomorrow", and the index for the user_id foreign key.
 -- squawk-ignore require-concurrent-index-creation
 CREATE INDEX "note_line_dates_user_id_starts_on_idx" ON "note_line_dates"("user_id", "starts_on");
