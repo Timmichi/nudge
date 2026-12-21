@@ -48,7 +48,8 @@ struct StagingTools {
                 if let session {
                     SettingsRow(
                         "Copy sign-in for the chat inspector",
-                        subtitle: copyResult ?? "Lets the inspector on your Mac send messages as you, for 1 hour."
+                        subtitle: copyResult
+                            ?? "Lets the inspector on your Mac send messages as you, for 1 hour. Signing out here doesn't stop it."
                     ) {
                         run({ await InspectorSignIn.copy(session.accessTokenForInspector) }, saying: "Copying…") {
                             copyResult = $0
