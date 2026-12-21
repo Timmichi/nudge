@@ -24,6 +24,8 @@ jobs:
   app:
     # Every merge puts a new Nudge Staging in TestFlight (plan.md "TestFlight"). CI calls this only after the staging
     # API deploy (publish-image) and the `ios` job have passed, so a failed staging deploy or iOS check skips it.
+    # It holds staging's signing secrets, so it runs for a push to main only, whoever calls it.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: xcode-27
     timeout-minutes: 60
     # Staging's secrets without a deployment record: GitHub's deployment history for `staging` stays the API's, which
