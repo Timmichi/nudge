@@ -332,8 +332,10 @@ written rubric) grades tone and quality; humans check the judge on the first run
 stripping and restoring numbers and emails are ordinary API tests
 (Vitest), not evals: they don't depend on the model.
 
-- **When they run:** on every PR that touches the agent's prompts, forms or model (`apps/api/src/modules/ai/**`,
-  `apps/api/evals/**`), and nightly. A run is cents. The key is a separate `ANTHROPIC_EVAL_KEY` with its own small
+- **When they run:** on every PR that touches the chat's AI code (the prompt, forms and model in
+  `apps/api/src/modules/ai/**`, the agent module, the rules it uses, `apps/api/evals/**`): evals.md's rows and the
+  held-out set, 3 times each, no tone judge, about $0.45 a push. Every case with the judge weekly, about $2. A missing
+  key fails the check. The key is a separate `ANTHROPIC_EVAL_KEY` with its own small
   spend limit. PRs from forks get no secrets, so for them the eval check fails closed; after reading the diff, the
   founder (or an agent) pushes that exact commit to a branch in the repo, where the eval runs with the key.
 - **Before launch, once:** promptfoo's attack scan (`redteam`) against staging, for a few dollars. Its online attack

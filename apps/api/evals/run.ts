@@ -6,6 +6,8 @@
 //   pnpm --filter @nudge/api evals --fake               no key, no cost: a stand-in model, to check the evals themselves
 //   pnpm --filter @nudge/api evals --reps 3             each case 3 times; it passes only if all 3 do (pass^3)
 //   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set
+//   pnpm --filter @nudge/api evals --set core           only evals.md's rows (their tuning phrasings), not the spec's cases
+//   pnpm --filter @nudge/api evals --ids-only           a failure shows its case id and row, not the words or the answer
 // It fails when a group is under its pass bar. The full results go to evals/results/ (not committed).
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,6 +32,7 @@ const { values: options } = parseArgs({
     concurrency: { type: "string", default: "3" },
     reps: { type: "string", default: "1" },
     set: { type: "string", default: "tune" },
+    "ids-only": { type: "boolean", default: false },
   },
 });
 
@@ -156,11 +159,14 @@ async function inBatches<T, R>(items: T[], limit: number, work: (item: T) => Pro
 
 async function main(): Promise<number> {
   const only = options.only?.split(",").map((id) => id.trim());
-  if (options.set !== "tune" && options.set !== "holdout") throw new Error("--set is tune or holdout.");
+  if (options.set !== "tune" && options.set !== "core" && options.set !== "holdout") {
+    throw new Error("--set is tune, core or holdout.");
+  }
   const reps = Number(options.reps);
   if (!Number.isInteger(reps) || reps < 1) throw new Error("--reps is a whole number, 1 or more.");
   // The spec's cases are all tuning cases; the held-out set is only evals.md's rows.
-  const all = options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
+  const all =
+    options.set === "tune" ? [...CASES, ...matrixCases("tune")] : options.set === "core" ? matrixCases("tune") : matrixCases("holdout");
   const cases = only === undefined ? all : all.filter((c) => only.includes(c.id));
   if (cases.length === 0) throw new Error(`No case called ${options.only ?? ""}.`);
   const key = options.fake ? null : evalKey();
@@ -212,12 +218,12 @@ async function main(): Promise<number> {
   const heldOut = options.set === "holdout";
   const saved = join(outDir, `${stamp}${heldOut ? "-holdout" : ""}.json`);
   writeFileSync(saved, JSON.stringify(results, null, 2));
-  return report(results, saved, heldOut);
+  return report(results, saved, heldOut, heldOut || options["ids-only"]);
 }
 
 // The pass rate per group against its bar, evals.md's rows one by one with their total against `coreBar`, then every
-// failure: what was said, what came back on the first failing run, and why.
-function report(results: Result[], saved: string, heldOut: boolean): number {
+// failure: what was said, what came back on the first failing run, and why. With `idsOnly`, a failure is its id alone.
+function report(results: Result[], saved: string, heldOut: boolean, idsOnly: boolean): number {
   const coreBar = heldOut ? 0.95 : 1;
   let missed = 0;
   const line = (name: string, inGroup: Result[], bar: number | null) => {
@@ -256,7 +262,7 @@ function report(results: Result[], saved: string, heldOut: boolean): number {
     const tally = r.runs.length > 1 ? ` passed ${String(r.runs.filter((x) => x.problems.length === 0).length)} of ${String(r.runs.length)} runs` : "";
     console.log(`\n✗ ${r.id} (${r.group})${tally}`);
     // Held out: only the id. The words, the answer and the reasons all echo the held-out wording, and CI's log is public.
-    if (heldOut) continue;
+    if (idsOnly) continue;
     console.log(`    said: ${r.said}\n    got:  ${shown(run?.got ?? null)}`);
     for (const problem of run?.problems ?? []) console.log(`    why:  ${problem}`);
     if (r.verdict?.pass === false) console.log(`    tone: ${r.verdict.reason}`);
