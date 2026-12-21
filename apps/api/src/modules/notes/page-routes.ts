@@ -54,7 +54,8 @@ const NotSaved = z.object({ error: z.enum(["changed", "note_full", "in_recently_
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 // The Notes tab's pages (specs/015-notes, plan.md "Routes"). Needs your account.
-export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserStore, clock: () => Date) {
+// `readSoon` asks for Notes' reading call after a save.
+export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/notes",
@@ -123,6 +124,7 @@ export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserSt
         const result = await notes.savePage(account.id, request.params.day, today, request.body);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "saved") return reply.code(409).send({ error: result.status });
+        readSoon(account.id);
         return reply.send({ ...result.page, crisis: result.crisis });
       },
     );

@@ -82,6 +82,9 @@ export interface AppConfig {
   traces?: AgentTraces | null;
   // Text drafts (AGENT_ENABLED, and "draft" in AGENT_JOBS when set). Tests that don't set it: on.
   draftsOn?: boolean;
+  // Asks for Notes' reading call for an account (the job queue's readSoon): after a page or note line is saved, and
+  // after Allow. Never waited on. Tests that don't use it leave it out.
+  readSoon?: (userId: string) => void;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
   now: () => Date;
   // What DELETE /v1/me needs from Supabase and Apple. null when SUPABASE_SECRET_KEY isn't set: deleting then answers 503.
@@ -163,6 +166,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
     // Schemas with a .meta({ id }) become shared components (Friend), referenced from each route.
     transformObject: openComponents(jsonSchemaTransformObject),
   });
+  const readSoon = config.readSoon ?? (() => undefined);
   app.register(healthRoutes(config.ready, config.commit));
   // Every route below needs a valid session.
   app.register(
@@ -177,15 +181,15 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       nudgeAnswerRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
       rerollRoutes(config.bubbles, config.users, config.now)(signedIn);
       draftRoutes(config.bubbles, config.users, config.now, config.draftsOn ?? true)(signedIn);
-      noteRoutes(config.notes, config.users, config.now)(signedIn);
-      pageRoutes(config.notes, config.users, config.now)(signedIn);
+      noteRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
+      pageRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       lineRoutes(config.notes, config.users)(signedIn);
       findRoutes(config.notes, config.users)(signedIn);
       defaultPingsRoute(config.users, config.now)(signedIn);
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);
       deviceRoutes(config.reminders, config.users)(signedIn);
-      if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now));
+      if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now, readSoon));
       if (config.traces != null) traceRoutes(config.traces)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.reminders, config.notes, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now, config.reminders)(signedIn);

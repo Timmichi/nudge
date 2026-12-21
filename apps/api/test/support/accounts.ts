@@ -104,6 +104,8 @@ export interface TestAccounts {
   clock: { now: Date | null };
   // What would have gone to Sentry: [message, reason].
   reported: [string, string][];
+  // The accounts Notes' reading call was asked for (the job queue's readSoon), in order.
+  readAsked: string[];
   // A fresh signed-in account each call, with its Authorization header and the Apple account it signed in with.
   // Nothing is in the database until it PUTs.
   account(): Promise<{ id: string; authorization: string; appleUserId: string }>;
@@ -126,6 +128,7 @@ export async function testAccounts(
   const supabase = fakeSupabase();
   const apple = fakeApple();
   const reported: [string, string][] = [];
+  const readAsked: string[] = [];
   const clock: { now: Date | null } = { now: null };
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
@@ -155,6 +158,7 @@ export async function testAccounts(
     stagingRoutes,
     nudges: { maker: createNudgeMaker(pool, null, { pretendDays: stagingRoutes }), days: pretendDays(pool) },
     checkIns: checkInStore(pool, { pretendDays: stagingRoutes }),
+    readSoon: (userId) => readAsked.push(userId),
   });
   await app.ready();
   return {
@@ -163,6 +167,7 @@ export async function testAccounts(
     apple,
     clock,
     reported,
+    readAsked,
     async account() {
       const id = randomUUID();
       const appleUserId = `001234.${id.replaceAll("-", "")}`;

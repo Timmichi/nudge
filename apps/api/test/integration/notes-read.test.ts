@@ -262,3 +262,20 @@ describe("readLines", () => {
     expect(requests.map((r) => r.lines.map((l) => l.text))).toEqual([["Noah's new number is [phone 1]"]]);
   });
 });
+
+describe("asking for the reading call", () => {
+  // Plan: the reading call runs a few seconds after a save, and lines saved before Allow are read once it's given.
+  // Infrastructure: what the job queue is asked for. Break: a save from the chat or Allow never asking, or a refused
+  // save asking.
+  it("asks after a saved page or note line, and after Allow", async () => {
+    const b = await signedUp("America/Los_Angeles");
+    const noah = await friend(b, "Noah");
+    accounts.readAsked.length = 0;
+    await save(b, [line("Priya got the job")]);
+    const stale = await call(b, "PUT", `/v1/notes/${DAY}`, { title: null, version: null, lines: [line("From the other phone")] });
+    await call(b, "POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds: [noah], text: "Noah is moving" });
+    await call(b, "POST", "/v1/agent/consent", { allow: false });
+    await allow(b);
+    expect([stale.statusCode, accounts.readAsked]).toEqual([409, [b.id, b.id, b.id]]);
+  });
+});

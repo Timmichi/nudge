@@ -34,7 +34,8 @@ const InRecentlyDeleted = z.object({ error: z.literal("in_recently_deleted") });
 const Crisis = z.object({ error: z.literal("crisis") });
 
 // Lines on today's note (specs/007-hold-drop, "The API"). Needs your account.
-export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date) {
+// `readSoon` asks for Notes' reading call after a line is saved.
+export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().post(
       "/v1/notes/today/lines/batch",
@@ -63,6 +64,7 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
         const result = await notes.rememberAll(account.id, todayFor(account, clock()).date, lines);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "note_full" || result.status === "in_recently_deleted") return reply.code(409).send({ error: result.status });
+        if (result.status === "saved") readSoon(account.id);
         return reply.code(result.status === "saved" ? 201 : 200).send({ lines: result.lines });
       },
     );
@@ -91,6 +93,7 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
         const result = await notes.remember(account.id, today, actionId, friendIds, text);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "in_recently_deleted") return reply.code(409).send({ error: "in_recently_deleted" });
+        if (result.status === "saved") readSoon(account.id);
         return reply.code(result.status === "saved" ? 201 : 200).send(result.line);
       },
     );

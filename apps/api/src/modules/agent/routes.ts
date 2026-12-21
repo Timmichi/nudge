@@ -150,7 +150,8 @@ function present(answer: AgentAnswer): z.infer<typeof AnswerShape> {
 }
 
 // The chat's routes (specs/010-nudge-agent, plan.md "Proposed routes"), 5 a minute per account.
-export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
+// `readSoon` asks for Notes' reading call: lines saved before Allow are read once it's given.
+export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
   return async (app: FastifyInstance): Promise<void> => {
     await app.register(rateLimit, {
       max: MESSAGES_A_MINUTE,
@@ -242,7 +243,9 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
       },
       async (request, reply) => {
         const saved = await users.saveConsent(request.userId, request.body.allow, clock());
-        return saved ? reply.code(204).send(null) : reply.code(404).send({ error: "not_found" });
+        if (!saved) return reply.code(404).send({ error: "not_found" });
+        if (request.body.allow) readSoon(request.userId);
+        return reply.code(204).send(null);
       },
     );
   };
