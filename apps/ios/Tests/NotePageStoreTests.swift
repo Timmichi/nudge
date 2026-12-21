@@ -146,10 +146,11 @@ import Testing
         notes.type("Noah is back from Denver", into: id)
         await notes.flush()
         #expect(notes.problem == .couldntSave)
-        server.then(.json(.ok, #"{"days":[],"more":false}"#))
+        // Leaving tries once more, offline again.
+        server.answers += [.offline, .json(.ok, #"{"days":[],"more":false}"#)]
         await list.left(notes)
         #expect(server.requests.last?.path?.hasPrefix("/v1/notes") == true)
-        #expect(list.unsaved?.day == "2026-12-21")
+        #expect(list.unsaved.map(\.day) == ["2026-12-21"])
         #expect(list.page("2026-12-21").lines.first?.text == "Noah is back from Denver")
         // Opened again and saved: the list lets it go.
         server.answers += [
@@ -158,6 +159,49 @@ import Testing
         ]
         await list.page("2026-12-21").save()
         await list.left(notes)
-        #expect(list.unsaved == nil)
+        #expect(list.unsaved.isEmpty)
+    }
+
+    // Break: the crisis screen coming back at every pause while a line with words about self-harm is typed, since the
+    // server answers crisis for each changed line. Plan: "the crisis card shows once".
+    @Test func theCrisisScreenShowsOnceForALine() async throws {
+        let server = FakeServer([.json(.ok, Self.empty)])
+        let notes = store(server)
+        await notes.load()
+        let id = try #require(notes.lines.first).id
+        notes.type("A hard day", into: id)
+        server.then(.json(.ok, Self.page(version: "v1", [(id, "A hard day", nil)], crisis: true)))
+        await notes.flush()
+        #expect(notes.crisisShown)
+        notes.crisisShown = false
+        notes.type("A hard day, still", into: id)
+        server.then(.json(.ok, Self.page(version: "v2", [(id, "A hard day, still", nil)], crisis: true)))
+        await notes.flush()
+        #expect(!notes.crisisShown)
+    }
+
+    // Break: the title cut at 100 characters rather than the server's 100 UTF-16 units, so a title of emoji is refused
+    // and the page never saves again.
+    @Test func aTitleFitsTheServersLimit() {
+        let notes = store(FakeServer([]))
+        notes.rename(String(repeating: "🎉", count: 60))
+        #expect(notes.title.utf16.count <= 100)
+        #expect(notes.title.hasPrefix("🎉🎉"))
+    }
+
+    // Break: a second day that couldn't save replacing the first on the list, so the first day's words are gone.
+    @Test func everyDayLeftUnsavedIsKept() async throws {
+        let server = FakeServer([])
+        let list = NotesStore(api: api(server))
+        let days = ["2026-12-20", "2026-12-21"].map { NotePageStore(api: api(server), day: $0, clock: clock) }
+        // Offline, each one's save fails: both stay.
+        for page in days {
+            server.answers += [.json(.ok, Self.empty)]
+            await page.load()
+            page.type("Noah", into: try #require(page.lines.first).id)
+            await list.left(page)
+        }
+        #expect(list.unsaved.map(\.day) == ["2026-12-21", "2026-12-20"])
+        #expect(list.page("2026-12-20") === days[0])
     }
 }

@@ -7,7 +7,7 @@ struct NotePageView: View {
     @State var store: NotePageStore
     let friends: FriendsStore
     let photos: ContactPhotos
-    /// Back to the list, once what was typed is sent: the list reads again, and keeps a page that couldn't save.
+    /// Back to the list: what was typed is sent, the list reads again, and a page that couldn't save is kept.
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -35,12 +35,7 @@ struct NotePageView: View {
         .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
-        .onDisappear {
-            Task {
-                await store.flush()
-                await left(store)
-            }
-        }
+        .onDisappear { Task { await left(store) } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { Task { await store.flush() } } }
     }
 

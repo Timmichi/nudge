@@ -62,7 +62,7 @@ struct NotesView: View {
 
     /// A page left before its words were saved: opening it gives them back, with its own Try again or Restore.
     @ViewBuilder private var unsaved: some View {
-        if let page = store.unsaved {
+        if let page = store.unsaved.first {
             let day = LocalDay.words(page.day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
             Toast(
                 page.isToday ? "Couldn't save today's note" : "Couldn't save your note for \(day)",

@@ -36,8 +36,11 @@ import os
     /// The title as typed: the day's own ("Monday, Dec 21") until renamed.
     private(set) var title = ""
     private(set) var problem: Problem?
-    /// A save answered that a new or changed line has words about suicide or self-harm: the crisis screen shows once.
+    /// A save answered that a new or changed line has words about suicide or self-harm: the crisis screen shows once
+    /// for a line, not again at each pause while it's typed.
     var crisisShown = false
+    /// The lines the crisis screen showed for.
+    private var crisisLines: Set<String> = []
     /// A pasted line came back from the server in pieces: the keyboard goes from the line to its last piece.
     private(set) var moved: Moved?
 
@@ -110,7 +113,9 @@ import os
     }
 
     func rename(_ typed: String) {
-        let fitted = String(typed.prefix(100))
+        // The server counts 100 UTF-16 units, so an emoji takes two or more.
+        var fitted = String(typed.prefix(100))
+        while fitted.utf16.count > 100 { fitted.removeLast() }
         guard fitted != title else { return }
         title = fitted
         changed()
@@ -151,6 +156,7 @@ import os
         edited = false
         sends += 1
         let sent = lines.filter { !$0.isBlank }
+        let new = Set(sent.filter { line in page?.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
         let body = Operations.saveNote.Input.Body.jsonPayload(
             title: sentTitle, version: page?.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
         do {
@@ -159,7 +165,10 @@ import os
                 let answer = try ok.body.json
                 adopt(try NotePage(answer), words: !edited)
                 problem = nil
-                if answer.crisis { crisisShown = true }
+                if answer.crisis {
+                    if !new.isSubset(of: crisisLines) { crisisShown = true }
+                    crisisLines.formUnion(new)
+                }
                 return
             // Over 20,000 characters (spec item 7); another phone's save and a page in Recently deleted come next.
             case .conflict(let no): problem = (try? no.body.json.error) == .note_full ? .full : .couldntSave
