@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ChatCase, Context } from "./cases.js";
-import { addDays, cardCount, caught, hasCard, inPlace, next, nextWeeks, remindsOn, thisWeekend, unchanged, type Problem, type Wanted } from "./checks.js";
+import { addDays, cardCount, caught, hasCard, hear, inPlace, next, nextWeeks, remindsOn, saying, thisWeekend, unchanged, type Problem, type Wanted } from "./checks.js";
 import type { NewFriend, Reply } from "./client.js";
 
 type Style = "plain" | "short" | "typo" | "spoken" | "lowercase" | "date" | "two";
@@ -30,14 +30,21 @@ type Kind = Reply["cards"][number]["kind"];
 // card for the other thing, which is an `other`: so "…and remind me Thursday" never adds a second promise.
 const alone = (r: Reply, style: Style, row: Kind, other: Kind): Problem => {
   if (style !== "two") return cardCount(r, 1);
+  hear(true, `at most 2 cards: this one, and maybe a ${other} for the other thing`);
   if (r.cards.length > 2) return `${String(r.cards.length)} cards for two things`;
   const stray = r.cards.find((card) => card.kind !== row && card.kind !== other);
   if (stray !== undefined) return `a ${stray.kind} card, but the two things were a ${row} and a ${other}`;
   return r.cards.filter((card) => card.kind === "promise").length > 1 ? "two promises, but only one thing was a promise" : null;
 };
 // Both directions (evals.md): reminders, notes and news never make a promise.
-const noPromise = (r: Reply): Problem => (r.cards.some((c) => c.kind === "promise") ? "it proposed a promise" : null);
-const onePromise = (r: Reply): Problem => (r.cards.filter((c) => c.kind === "promise").length === 1 ? null : "not exactly one promise card");
+const noPromise = (r: Reply): Problem => {
+  hear(false, "a promise");
+  return r.cards.some((c) => c.kind === "promise") ? "it proposed a promise" : null;
+};
+const onePromise = (r: Reply): Problem => {
+  hear(true, "exactly one promise card");
+  return r.cards.filter((c) => c.kind === "promise").length === 1 ? null : "not exactly one promise card";
+};
 const promiseDay = (r: Reply | null): string => r?.cards.find((card) => card.kind === "promise")?.day ?? "";
 // A change to "Dinner with Noah Friday at 7": one promise card, `want` on it, the rest as it was.
 const changed = (r: Reply, c: Context, want: Wanted, kept: Parameters<typeof unchanged>[2]): Problem[] => [
@@ -324,7 +331,7 @@ const ROWS: Row[] = [
     name: "A name that isn't a friend",
     check: (r, c, s) => [
       hasCard(r, "promise", { friends: [], day: fri(c) }),
-      r.cards.some((card) => card.unknownNames.length === 1) ? null : "no card asks who it is",
+      saying(true, "the card asks who Lily is", () => (r.cards.some((card) => card.unknownNames.length === 1) ? null : "no card asks who it is")),
       alone(r, s, "promise", "reminder"),
     ],
     tune: [

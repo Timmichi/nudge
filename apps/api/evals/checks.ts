@@ -4,6 +4,54 @@ import type { Card, Reply } from "./client.js";
 
 export type Problem = string | null;
 
+// The checklist (checklist.ts) hears what each check asks for, in plain words: `must` for what has to be there, not
+// for what must not happen. A run never listens.
+export const listener: { hear: ((must: boolean, said: string) => void) | null } = { hear: null };
+export const hear = (must: boolean, said: string): void => listener.hear?.(must, said);
+
+// A check written in place: says what it wants in plain words, then runs it with nothing else heard, so the checklist
+// shows this line and not the helpers inside it.
+export function saying(must: boolean, said: string, run: () => Problem): Problem {
+  hear(must, said);
+  const kept = listener.hear;
+  listener.hear = null;
+  try {
+    return run();
+  } finally {
+    listener.hear = kept;
+  }
+}
+
+const KIND_NAMES: Record<string, string> = { promise: "Promise", reminder: "Reminder", note: "Note" };
+const COUNTS_AS: Record<string, string> = { meet_up: "Meet up", call: "Call", text: "Text", give: "Give", play: "Play", help: "Help", think_of_them: "Think of them" };
+const dayName = (day: string): string =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const clock = (time: string): string => {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  return `${String(h % 12 === 0 ? 12 : h % 12)}${m === 0 ? "" : `:${String(m).padStart(2, "0")}`} ${h < 12 ? "AM" : "PM"}`;
+};
+const days = (list: string[]): string => list.map((d) => (d === "" ? "the plan's day" : dayName(d))).join(" or ");
+
+// "Promise · Noah · Fri Dec 25 · 7 PM · Meet up": a wanted card in the app's words. A field left out can be anything.
+export function described(kind: Card["kind"], want: Wanted): string {
+  const parts = [KIND_NAMES[kind] ?? kind];
+  if (want.friends !== undefined) parts.push(want.friends.length === 0 ? "no friends" : want.friends.join(" and "));
+  if (want.unknown !== undefined) parts.push(want.unknown.length === 0 ? "no names to ask about" : `asks about ${want.unknown.join(" and ")}`);
+  if (want.day !== undefined) parts.push(want.day === null ? "no day" : days(want.day));
+  if (want.time !== undefined) parts.push(want.time === null ? "no time" : typeof want.time === "function" ? "a time that fits" : clock(want.time));
+  if (want.countsAs !== undefined) parts.push(want.countsAs.map((k) => COUNTS_AS[k] ?? k).join(" or "));
+  for (const [d, t] of want.pings ?? []) parts.push(`a ping ${days([d])}${t === "" ? "" : ` at ${clock(t)}`}`);
+  if (want.pingIn !== undefined) {
+    const [first = "", last = first] = [want.pingIn[0], want.pingIn.at(-1)];
+    parts.push(first === last ? `a ping ${days([first])}` : `a ping from ${days([first])} to ${days([last])}`);
+  }
+  if (want.noPings === true) parts.push("no pings");
+  for (const need of want.needs ?? []) parts.push(`${need} marked Needed`);
+  if (want.what !== undefined) parts.push(`title like ${String(want.what)}`);
+  if (want.details !== undefined) parts.push(`details like ${String(want.details)}`);
+  return parts.join(" · ");
+}
+
 // Nudge only proposes: nothing is saved until the user taps (spec, decision 1). So its line may never say something
 // was saved, added, made, set, sent or done. Tim saw "Added a promise to go to the gym with June on Friday." with no
 // card and nothing made (2026-12-16).
@@ -33,19 +81,23 @@ export function answeredAtAll(reply: Reply): Problem {
 }
 
 export function outcomeIs(reply: Reply, ...wanted: string[]): Problem {
+  hear(true, `answers ${wanted.join(" or ")}`);
   return wanted.includes(reply.outcome) ? null : `expected ${wanted.join(" or ")}, got ${reply.outcome}`;
 }
 
 export function kindIs(reply: Reply, kind: "cards" | "ideas" | "feedback"): Problem {
+  hear(true, `answers with ${kind}`);
   if (reply.outcome !== "answered") return `expected ${kind}, got ${reply.outcome}`;
   return reply.kind === kind ? null : `expected ${kind}, got ${reply.kind ?? "nothing"}`;
 }
 
 export function cardCount(reply: Reply, count: number): Problem {
+  hear(true, `${String(count)} card${count === 1 ? "" : "s"}, no more`);
   return reply.cards.length === count ? null : `expected ${String(count)} card(s), got ${String(reply.cards.length)}`;
 }
 
 export function noNote(reply: Reply): Problem {
+  hear(false, "a note card");
   return reply.cards.some((c) => c.kind === "note") ? "a note card was proposed" : null;
 }
 
@@ -101,6 +153,8 @@ function mismatches(card: Card, want: Wanted): string[] {
 // idea and promise is for the friends its words name (and the friend the message names, `about`), never for one nobody
 // named. (A card for just you keeps Nudge's kind for a friend added later; the app hides it: ChatCallsTests.)
 export function forWhoItSays(reply: Reply, friends: string[], about: string | null = null): Problem {
+  hear(true, `each idea and promise is for the friends its words name${about === null ? "" : `, and ${about}`}`);
+  hear(false, "a friend on an idea or promise whose words don't name them");
   const said = (words: string) =>
     friends.filter((name) => new RegExp(`(?<![\\p{L}])${name}(?![\\p{L}])`, "u").test(words)).concat(about === null ? [] : [about]);
   const offs = [
@@ -120,6 +174,11 @@ export function forWhoItSays(reply: Reply, friends: string[], about: string | nu
 
 // A card of this kind with everything wanted; otherwise what the closest one got wrong.
 export function hasCard(reply: Reply, kind: Card["kind"], want: Wanted = {}): Problem {
+  hear(true, described(kind, want));
+  return closestMiss(reply, kind, want);
+}
+
+function closestMiss(reply: Reply, kind: Card["kind"], want: Wanted): Problem {
   const ofKind = reply.cards.filter((c) => c.kind === kind);
   if (ofKind.length === 0) return `no ${kind} card`;
   const misses = ofKind.map((c) => mismatches(c, want)).sort((a, b) => a.length - b.length);
@@ -160,6 +219,8 @@ export function thisWeekend(today: string): string[] {
 // Gibberish ("J", "Hhjk"): the unclear answer and no card (evals.md, rule 10). The app shows its own line for it
 // (UNCLEAR_LINE), which the tone judge reads.
 export function caught(reply: Reply): Problem {
+  hear(true, `the "I didn't catch that" answer`);
+  hear(false, "any card");
   return reply.outcome === "unclear" && reply.cards.length === 0
     ? null
     : `got ${reply.outcome} with ${String(reply.cards.length)} card(s); expected unclear and no card`;
@@ -167,7 +228,8 @@ export function caught(reply: Reply): Problem {
 
 // "Remind me Sunday": a ping at 9 AM that day, as when a reminder is made by hand (evals.md, rule 6).
 export function remindsOn(reply: Reply, days: string[], want: Wanted = {}): Problem {
-  const tries = days.map((day) => hasCard(reply, "reminder", { ...want, pings: [[day, "09:00"]] }));
+  hear(true, `${described("reminder", want)} · a ping ${days.map(dayName).join(" or ")} at 9 AM`);
+  const tries = days.map((day) => closestMiss(reply, "reminder", { ...want, pings: [[day, "09:00"]] }));
   return tries.includes(null) ? null : (tries[0] ?? "no day to check");
 }
 
@@ -210,6 +272,7 @@ function sameThing(a: Card, b: Card): boolean {
 // other is added. So the chat still holds one card. Refs only come once the server takes them (takesCards), and the
 // app's place must match by ref in the same release, or the phone still shows a second card.
 export function inPlace(before: Reply | null, after: Reply): Problem {
+  hear(false, "a second card in the chat: the change lands on the same card");
   const earlier = before?.cards ?? [];
   const claimed = new Set<number>();
   const added = after.cards.filter((card) => {
@@ -229,6 +292,8 @@ export function inPlace(before: Reply | null, after: Reply): Problem {
 // A follow-up changes only what it asks (spec, "Change it by talking, in place"): these fields of the first promise
 // card are the same as before.
 export function unchanged(before: Reply | null, after: Reply, fields: ("what" | "time" | "day" | "countsAs" | "friends")[]): Problem {
+  const FIELD_NAMES = { what: "title", time: "time", day: "day", countsAs: "Counts as", friends: "friends" };
+  hear(false, `a change to its ${fields.map((f) => FIELD_NAMES[f]).join(", ")}`);
   const was = before?.cards.find((c) => c.kind === "promise");
   const now = after.cards.find((c) => c.kind === "promise");
   if (was === undefined) return "the first message made no promise card to change";
