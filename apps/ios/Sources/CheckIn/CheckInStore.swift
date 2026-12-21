@@ -171,23 +171,28 @@ import Observation
                 // A newer tap on the row is on its way; its answer stands.
                 if newest { couldntSave[id] = tap }
             case .notWaiting:
-                await readAgain(tap.row.day)
+                // A read that fails too leaves Try again, so the row never looks untapped with nothing said (Claude's
+                // review on #645).
+                if !(await readAgain(tap.row.day)), newest { couldntSave[id] = tap }
             }
         }
     }
 
     /// Reads again after a tap. If `day` no longer waits (settled or closed meanwhile), it stays on the sheet, quiet
     /// ("Monday's check-in closed at 8:40 PM."), until the sheet closes; otherwise the sheet shows what the read says
-    /// (a row taken away elsewhere, one brought back). A read that fails or is overtaken changes nothing.
-    private func readAgain(_ day: String) async {
+    /// (a row taken away elsewhere, one brought back). A read that fails or is overtaken changes nothing; false when it
+    /// failed.
+    @discardableResult private func readAgain(_ day: String) async -> Bool {
         generation += 1
         let mine = generation
-        guard let waiting = await source.waiting(), mine == generation else { return }
+        guard let waiting = await source.waiting() else { return false }
+        guard mine == generation else { return true }
         if waiting.contains(where: { $0.day == day }) {
             take(waiting)
         } else {
             closedDays.insert(day)
         }
+        return true
     }
 
     /// Back to Today: closes the sheet. Today reads again when this returns nil, which settles the days all answered.

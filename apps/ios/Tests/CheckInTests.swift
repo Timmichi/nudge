@@ -239,6 +239,18 @@ import Testing
         #expect(store.closedDays.isEmpty)
     }
 
+    // "Not waiting" and then the read fails too (the network dropped): the row says Couldn't save · Try again. Break:
+    // the row left looking untapped with nothing said (Claude's review on #645).
+    @Test func aRefusedTapWhoseReadFailsOffersTryAgain() async {
+        let server = Server([Self.monday])
+        let store = await store(server)
+        server.tapsCome = .notWaiting
+        server.days = nil
+        store.pick(.yes, for: Self.textNoah)
+        await store.finishTaps()
+        #expect(store.couldntSave[Self.textNoah.id] != nil)
+    }
+
     // A Yes on Basketball with Sam takes his rhythm nudge away; changing it to No brings it back. Break: the nudge
     // staying gone, so the sheet says all answered while it waits (/code-review).
     @Test func changingAnAnswerBringsBackARowItTookAway() async {
