@@ -179,7 +179,9 @@ async function main(): Promise<number> {
   const reps = Number(options.reps);
   if (!Number.isInteger(reps) || reps < 1) throw new Error("--reps is a whole number, 1 or more.");
   // The file is rewritten whole, so it takes the whole tuning set; held-out words stay out of the repo.
-  if (options["keep-answers"] && (options.set !== "tune" || only !== undefined)) throw new Error("--keep-answers runs the whole tuning set: no --set, no --only.");
+  if (options["keep-answers"] && (options.set !== "tune" || only !== undefined || options.fake)) {
+    throw new Error("--keep-answers runs the whole tuning set with the real model: no --set, --only or --fake.");
+  }
   // The spec's cases are all tuning cases; the held-out set is only evals.md's rows.
   const all = options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
   const cases = only === undefined ? all : all.filter((c) => only.includes(c.id));
@@ -235,8 +237,13 @@ async function main(): Promise<number> {
   process.stdout.write("\n\n");
   const saved = join(outDir, `${stamp}.json`);
   writeFileSync(saved, JSON.stringify(results, null, 2));
-  if (options["keep-answers"]) console.log(`The answers for the app's tests: ${keepAnswers(results.flatMap((r) => (r.saved === null ? [] : [r.saved])))}`);
-  return report(results, saved, heldOut, heldOut || options["ids-only"]);
+  const code = report(results, saved, heldOut, heldOut || options["ids-only"]);
+  // Saved only from a run that met every bar, so a bad run (Anthropic overloaded, say) never drops cases from the file.
+  if (options["keep-answers"]) {
+    if (code !== 0) console.log("\nThe answers weren't saved: the run was under a bar.");
+    else console.log(`\nThe answers for the app's tests: ${keepAnswers(results.flatMap((r) => (r.saved === null ? [] : [r.saved])))}`);
+  }
+  return code;
 }
 
 // The pass rate per group against its bar, evals.md's rows one by one with their total against `coreBar`, then every
