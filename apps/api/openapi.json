@@ -9647,7 +9647,7 @@
       "post": {
         "operationId": "answerCheckIn",
         "summary": "Answer one row of the check-in; it counts at once",
-        "description": "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. Another answer for the same row replaces this one, putting its stars and rhythm back first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
+        "description": "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9680,6 +9680,25 @@
                       "move_to_today",
                       "skip"
                     ]
+                  },
+                  "after": {
+                    "type": "string",
+                    "enum": [
+                      "another_day",
+                      "friend_cancelled",
+                      "new_day",
+                      "remind_me"
+                    ]
+                  },
+                  "doneOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "newDay": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   }
                 },
                 "required": [
@@ -9731,13 +9750,34 @@
                             "move_to_today",
                             "skip"
                           ]
+                        },
+                        "after": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "another_day",
+                            "friend_cancelled",
+                            "new_day",
+                            "remind_me"
+                          ]
+                        },
+                        "doneOn": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "newDay": {
+                          "nullable": true,
+                          "type": "string"
                         }
                       },
                       "required": [
                         "bubbleId",
                         "friendId",
                         "day",
-                        "answer"
+                        "answer",
+                        "after",
+                        "doneOn",
+                        "newDay"
                       ]
                     },
                     "stars": {

@@ -26,6 +26,9 @@ interface Tap {
   friendId: string | null;
   day?: string;
   answer: string;
+  after?: string;
+  doneOn?: string;
+  newDay?: string;
 }
 const tap = (who: Signed, body: Tap, actionId = randomUUID()) => call(who, "POST", "/v1/check-in/answers", { day: SAT, ...body, actionId });
 const stateOf = async (bubbleId: string, friendId: string | null) =>
@@ -35,6 +38,13 @@ const stateOf = async (bubbleId: string, friendId: string | null) =>
   )).rows[0];
 const totalStars = async (userId: string) =>
   (await pool.query<{ n: number }>("select coalesce(sum(amount), 0)::int as n from star_events where user_id = $1", [userId])).rows[0]?.n;
+const makeUps = async (bubbleId: string) =>
+  (await pool.query<{ day: string }>("select day::text as day from bubbles where makes_up_for_bubble_id = $1", [bubbleId])).rows;
+const reminders = async (userId: string) =>
+  (await pool.query<{ what: string; friend_id: string | null }>(
+    "select what, friend_id from reminders where user_id = $1 and promise_id is null",
+    [userId],
+  )).rows;
 const caughtUpOn = async (friendId: string) =>
   (await pool.query<{ d: string | null }>("select last_caught_up_on::text as d from friends where id = $1", [friendId])).rows[0]?.d;
 
@@ -109,12 +119,21 @@ describe("one tap", () => {
   });
 
   // Main spec F7: "a promise Yes (counts) or No (breaks it), a rhythm nudge Yes or Move to today, a just-in-time
-  // nudge Yes or Skip". Break: any answer taken for any row.
-  it("refuses an answer the row doesn't offer", async () => {
+  // nudge Yes or Skip"; what's under a No follows only a No. Break: any answer taken for any row.
+  it("refuses an answer the row doesn't offer, or a pick under a No that doesn't fit", async () => {
     const id = await basketball();
+    const run = (await make(a, { day: SAT, friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
     const refused = [
       { bubbleId: id, friendId: sam, answer: "skip" },
-      { bubbleId: id, friendId: sam, answer: "move_to_today" },
+      { bubbleId: id, friendId: sam, answer: "yes", after: "remind_me" },
+      { bubbleId: id, friendId: sam, answer: "no", after: "another_day" },
+      // The last 7 days only, today included.
+      { bubbleId: id, friendId: sam, answer: "no", after: "another_day", doneOn: "2026-12-06" },
+      // The next 7 days only.
+      { bubbleId: id, friendId: sam, answer: "no", after: "new_day", newDay: "2026-12-13" },
+      { bubbleId: id, friendId: sam, answer: "no", after: "new_day", newDay: "2026-12-21" },
+      // "Priya cancelled" and Did it another day are a friend's.
+      { bubbleId: run, friendId: null, answer: "no", after: "friend_cancelled" },
     ];
     for (const body of refused) expect((await tap(a, body)).statusCode, JSON.stringify(body)).toBe(400);
     expect(await stateOf(id, sam)).toMatchObject({ state: "open" });
@@ -189,6 +208,73 @@ describe("changing your mind", () => {
     await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
     expect(await dayOf()).toBe(SAT);
     expect(await stateOf(id, sam)).toEqual({ state: "done", done_on: SAT });
+  });
+
+  // "A make-up promise … it made deleted." Break: Pick a new day's promise left on Monday after a Yes.
+  it("deletes Pick a new day's promise when the row becomes a Yes", async () => {
+    const id = await basketball();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "new_day", newDay: "2026-12-14" });
+    expect(await makeUps(id)).toEqual([{ day: "2026-12-14" }]);
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    expect(await makeUps(id)).toEqual([]);
+    expect(await stateOf(id, sam)).toMatchObject({ state: "done" });
+  });
+
+  // "… or a reminder it made deleted." Break: Remind me's reminder left in the tray after Did it another day.
+  it("deletes Remind me's reminder when the row becomes Did it another day", async () => {
+    const id = await basketball();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "remind_me" });
+    expect(await reminders(a.id)).toEqual([{ what: "Basketball", friend_id: sam }]);
+    // Friday, before its day: kept, counted on Friday.
+    const kept = await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "another_day", doneOn: "2026-12-11" });
+    expect(kept.json()).toMatchObject({ stars: { kind: 80 }, starsNow: { total: 80 } });
+    expect(await reminders(a.id)).toEqual([]);
+    expect(await stateOf(id, sam)).toEqual({ state: "done", done_on: "2026-12-11" });
+  });
+
+  // Did it another day on a later day makes up the broken promise with one kept that day, paying its stars. Skip
+  // goes back to the plain No. Break: the kept make-up or its stars left behind.
+  it("deletes a kept make-up and its stars when Did it another day goes back to a plain No", async () => {
+    const id = await basketball();
+    const later = await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "another_day", doneOn: "2026-12-13" });
+    expect(later.json()).toMatchObject({ stars: { kind: 80 }, starsNow: { total: 80 } });
+    expect(await makeUps(id)).toEqual([{ day: "2026-12-13" }]);
+    await tap(a, { bubbleId: id, friendId: sam, answer: "no" });
+    expect(await makeUps(id)).toEqual([]);
+    expect(await totalStars(a.id)).toBe(0);
+    expect(await caughtUpOn(sam)).toBeNull();
+    expect(await stateOf(id, sam)).toMatchObject({ state: "missed" });
+  });
+
+  // "Priya cancelled" takes the No back as not counting. Break: a Yes's stars kept after it.
+  it("turns a Yes into Priya cancelled, with the stars taken back", async () => {
+    const id = await basketball([priya]);
+    await tap(a, { bubbleId: id, friendId: priya, answer: "yes" });
+    await tap(a, { bubbleId: id, friendId: priya, answer: "no", after: "friend_cancelled" });
+    expect(await stateOf(id, priya)).toMatchObject({ state: "friend_cancelled" });
+    expect(await totalStars(a.id)).toBe(0);
+  });
+
+  // "Priya cancelled" back to a Yes: kept and paid on its day. Break: the row left as cancelled, or the Yes unpaid.
+  it("turns Priya cancelled into a Yes", async () => {
+    const id = await basketball([priya]);
+    await tap(a, { bubbleId: id, friendId: priya, answer: "no", after: "friend_cancelled" });
+    const yes = await tap(a, { bubbleId: id, friendId: priya, answer: "yes" });
+    expect(yes.json()).toMatchObject({ stars: { kind: 80 }, starsNow: { total: 80 } });
+    expect(await stateOf(id, priya)).toEqual({ state: "done", done_on: SAT });
+    expect(await caughtUpOn(priya)).toBe(SAT);
+  });
+
+  // On a promise with two friends, switching one friend's pick under a No takes away only what that pick made.
+  // Break: Priya's change deleting Sam's make-up, or her Pick a new day's promise left behind.
+  it("swaps one friend's pick under a No, leaving the other friend's make-up", async () => {
+    const id = await basketball([sam, priya]);
+    await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "new_day", newDay: "2026-12-14" });
+    await tap(a, { bubbleId: id, friendId: priya, answer: "no", after: "new_day", newDay: "2026-12-15" });
+    await tap(a, { bubbleId: id, friendId: priya, answer: "no", after: "remind_me" });
+    expect(await makeUps(id)).toEqual([{ day: "2026-12-14" }]);
+    expect(await reminders(a.id)).toEqual([{ what: "Basketball", friend_id: priya }]);
+    expect([(await stateOf(id, sam))?.state, (await stateOf(id, priya))?.state]).toEqual(["missed", "missed"]);
   });
 });
 

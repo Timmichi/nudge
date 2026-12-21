@@ -74,18 +74,24 @@ const Settled = z.object({
   streak: z.object({ days: z.int(), best: z.int(), atRisk: z.boolean() }),
 });
 const RowKey = z.object({ bubbleId: z.string(), friendId: z.string().nullable(), day: z.iso.date() });
-// One tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on.
+const Then = z.enum(["another_day", "friend_cancelled", "new_day", "remind_me"]);
+// One tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on. After a No on a promise:
+// Did it another day (doneOn, one of the last 7 days, today included; a friend's part only), "Priya cancelled" (a
+// friend's part only), Pick a new day (newDay, one of the next 7 days) or Remind me (a reminder for today).
 const Tap = z.object({
   actionId: z.uuid(),
   bubbleId: z.string(),
   friendId: z.string().nullish(),
   day: z.iso.date(),
   answer: AnswerWord,
+  after: Then.optional(),
+  doneOn: z.iso.date().optional(),
+  newDay: z.iso.date().optional(),
 });
 const Tapped = z.object({
   // This answer's change.
   changeId: z.string(),
-  row: RowKey.extend({ answer: AnswerWord }),
+  row: RowKey.extend({ answer: AnswerWord, after: Then.nullable(), doneOn: z.string().nullable(), newDay: z.string().nullable() }),
   // What this answer paid (a Yes on its row's day; Did it another day on that day).
   stars: PaidStars,
   // Your stars now, for the stars chip.
@@ -154,10 +160,12 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           summary: "Answer one row of the check-in; it counts at once",
           description:
             "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on " +
-            "today's board; Skip lets a nudge go. Another answer for the same row replaces this one, putting its stars " +
-            "and rhythm back first, until its day settles. The same actionId again answers what it did. 400 when the " +
-            "answer isn't one of the row's two; 409 not_waiting when its day has settled or closed, or the row isn't " +
-            "waiting any more: read the check-in again.",
+            "today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or " +
+            "before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, " +
+            "new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for " +
+            "the same row replaces this one, taking away what it made first, until its day settles. The same actionId " +
+            "again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit; 409 " +
+            "not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
           security: [{ bearerAuth: [] }],
           body: Tap,
           response: { 200: Tapped, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotWaiting },
