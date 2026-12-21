@@ -1,0 +1,229 @@
+// The chat inspector's page (inspect.ts serves it): each message you send, in four steps side by side. Everything the
+// model or you wrote is put on the page as text, never as HTML.
+
+// The app's own lines for answers with none from Nudge (apps/ios/Sources/Chat/ChatModel.swift, ChatWords).
+const FIXED = {
+  off_topic: "I can only help with your friends and plans: promises, reminders, notes, ideas and texts.",
+  cannot_help: "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder.",
+  unclear: "I didn't catch that. Try something like “Dinner with Noah Friday at 7”.",
+  paused: "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder.",
+  no_consent: "(The consent sheet: Allow or Not now.)",
+  daily_limit: "Nudge can't answer right now. Your words are still here. Try again later, or make it by hand.",
+  crisis: "(The crisis screen, with no line and no card.)",
+  nudge_unavailable: "Couldn't reach Nudge · Try again",
+};
+// Why the gate stopped a message before any AI call (modules/agent/gate.ts).
+const STOPPED = {
+  no_consent: "Allow isn't tapped yet.",
+  paused: "3 harmful messages today paused Nudge until 3 AM.",
+  daily_limit: "40 messages today used up, the agent is switched off, or the month's cap is hit.",
+  crisis: "The words matched the crisis word list.",
+};
+const COUNTS_AS = { meet_up: "Meet up", call: "Call", text: "Text", give: "Give", help: "Help", play: "Play", think_of_them: "Think of them" };
+
+let friends = [];
+let spent = 0;
+
+// An element with its children: elements and text, in lists as deep as you like; null and undefined are left out.
+// Anything else stops with an error instead of showing up as "[object HTMLDivElement]" (Tim saw that, 2026-12-20).
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs ?? {})) node.setAttribute(name, value);
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined) continue;
+    if (typeof child !== "string" && !(child instanceof Node)) throw new Error(`Can't show ${String(child)} on the page.`);
+    node.append(child);
+  }
+  return node;
+}
+const labelled = (label, ...value) => [el("div", { class: "label" }, label), ...value];
+const pre = (text) => el("pre", {}, text);
+const json = (value) => pre(JSON.stringify(value, null, 2));
+
+// "Fri Dec 25" and "7:00 PM", as the app writes them.
+function day(date) {
+  if (!date) return null;
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
+}
+function time(hhmm) {
+  if (!hhmm) return null;
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+// Text with [phone 1] and [email 1] markers picked out, so you can see what was hidden from the AI.
+function marked(text) {
+  return el("pre", {}, text.split(/(\[(?:phone|email) \d+\])/).map((part, i) => (i % 2 === 1 ? el("span", { class: "marker" }, part) : part)));
+}
+
+// Step 1: the request as the AI got it.
+function sentStep(trace) {
+  if (trace === null) return [];
+  const { sent } = trace;
+  const [data, notes] = sent.messages[0].content;
+  const asked = JSON.parse(data.text);
+  return [
+    labelled("The message, as sent (phone numbers and emails hidden)", marked(asked.message)),
+    labelled("Today", pre(`Nudge day ${asked.today}; clock ${asked.date} ${asked.time} (${asked.timeZone})`)),
+    labelled("Friends (short names only)", pre(asked.friends.join(", "))),
+    labelled("Open cards (ref is the card's place in this list)", asked.cards ? json(asked.cards) : pre("none")),
+    labelled("Turns so far", asked.turns.length === 0 ? pre("none") : asked.turns.map((t) => marked(`${t.from}: ${t.text}`))),
+    asked.pinned ? labelled("Pinned card", pre(asked.pinned)) : null,
+    asked.about ? labelled("About the friend named", json(asked.about)) : null,
+    notes ? labelled("Saved notes", marked(notes.text)) : null,
+    labelled(
+      `Nudge's instructions (${sent.system.split("\n").length} lines)`,
+      el("details", {}, el("summary", {}, "Show"), pre(sent.system)),
+    ),
+    labelled("Settings", pre(`${sent.model}, effort ${sent.output_config?.effort ?? "-"}, at most ${sent.max_tokens} tokens out`)),
+    labelled("The whole request", el("details", {}, el("summary", {}, "Show"), json(sent))),
+  ];
+}
+
+// Step 2: what the AI wrote, as it wrote it, and what each call cost.
+function answerStep(entry) {
+  const { trace, calls } = entry;
+  if (trace === null) return [pre("Nothing: the AI wasn't called.")];
+  const cost = (purpose) => calls.find((c) => c.purpose === purpose);
+  const facts = (call, logged) =>
+    pre(`${call.model ?? "no answer"} · ${call.ms} ms · ${call.inputTokens} in, ${call.outputTokens} out · $${logged?.costUsd ?? "0"}`);
+  let form = trace.answer.text;
+  try {
+    form = JSON.stringify(JSON.parse(form), null, 2);
+  } catch {
+    // Not JSON: shown as the model wrote it.
+  }
+  return [
+    labelled("Nudge's answer", facts(trace.answer, cost("tell"))),
+    trace.answer.stopReason !== "end_turn" ? labelled("Stopped because", pre(String(trace.answer.stopReason))) : null,
+    labelled("The form it filled in", pre(form ?? "(no answer)")),
+    labelled(`Safety check, beside it: ${trace.screen.result}`, facts(trace.screen, cost("screen"))),
+  ];
+}
+
+// Step 3: what the code did with the form, one line a step (steps.ts).
+function codeStep(entry) {
+  const { reply, trace } = entry;
+  if (trace === null) {
+    const why = STOPPED[reply.outcome];
+    if (why) return [pre(`Stopped before the AI: ${why}`)];
+    if (reply.outcome === "answered") return [pre("No steps kept: the server keeps none (production), or it restarted since.")];
+    return [pre(`The API answered ${reply.outcome}.`)];
+  }
+  return [el("ol", {}, (entry.steps ?? [`Logged as ${trace.result}.`]).map((s) => el("li", {}, s)))];
+}
+
+const row = (label, value) => (value ? el("div", {}, el("span", { class: "label" }, `${label}: `), value) : null);
+
+// One card as the chat shows it, every field.
+function cardView(card) {
+  const people = card.friends.length === 0 ? (card.kind === "promise" ? "Just you" : null) : card.friends.join(" & ");
+  const pings = (card.pings ?? []).map((p) => `${day(p.day)} ${time(p.time)}`).join(", ");
+  return el(
+    "div",
+    { class: "card" },
+    el("div", { class: "kind" }, card.kind),
+    el("div", { class: "what" }, card.what ?? card.line ?? ""),
+    row(card.kind === "note" ? "About" : card.kind === "reminder" ? "For" : "With", people),
+    card.unknownNames.length > 0 ? el("div", { class: "ask" }, `Not a friend: ${card.unknownNames.join(", ")}`) : null,
+    row("Day", day(card.day)),
+    row("Time", time(card.time)),
+    row("Happens on", day(card.happensOn)),
+    card.kind === "promise" && card.friends.length > 0 ? row("Counts as", COUNTS_AS[card.countsAs]) : null,
+    row("Reminder", pings),
+    row("Details", card.details),
+    (card.needed ?? []).length > 0 ? el("div", { class: "ask" }, `Still needs: ${card.needed.join(", ")}`) : null,
+    card.ref ? el("div", { class: "label" }, `ref ${card.ref.slice(0, 8)}`) : null,
+  );
+}
+
+// Step 4: what the phone would show.
+function phoneStep({ reply }) {
+  if (reply.outcome !== "answered") return [el("div", { class: "line" }, FIXED[reply.outcome] ?? reply.outcome)];
+  return [
+    el("div", { class: "line" }, reply.line),
+    reply.cards.map(cardView),
+    reply.ideas.map((idea) =>
+      el("div", { class: "card" }, el("div", { class: "what" }, idea.text), pre(idea.details), row("Counts as", COUNTS_AS[idea.countsAs]), row("For", idea.friends.join(" & ") || "nobody named")),
+    ),
+    reply.words === null ? null : el("div", { class: "card" }, el("div", { class: "kind" }, "feedback"), pre(reply.words)),
+  ];
+}
+
+function entryView(entry) {
+  const step = (title, children) => el("section", { class: "step" }, el("h2", {}, title), children);
+  return el(
+    "div",
+    {},
+    el("div", { class: "said" }, `You: ${entry.said}`),
+    el(
+      "div",
+      { class: "steps" },
+      step("1. What code sent to the AI", sentStep(entry.trace)),
+      step("2. What the AI filled in", answerStep(entry)),
+      step("3. What code did with it", codeStep(entry)),
+      step("4. What the phone shows", phoneStep(entry)),
+    ),
+  );
+}
+
+function show(state) {
+  friends = state.friends;
+  spent = state.entries.flatMap((e) => e.calls).reduce((sum, c) => sum + Number(c.costUsd), 0);
+  document.getElementById("facts").textContent =
+    `Test account, made on this Mac (not your staging account) · Friends: ${friends.map((f) => f.name).join(", ")} · ` +
+    `Today ${day(state.today)} · Spent in this conversation: $${spent.toFixed(4)}`;
+  const open = document.getElementById("open");
+  const cards = state.open.map((c) => el("span", { class: "card" }, `${c.kind}: ${c.what ?? c.line}${c.day ? `, ${day(c.day)}` : ""}${c.time ? ` ${time(c.time)}` : ""}`));
+  open.replaceChildren("Open cards (sent with the next message): ", ...(cards.length === 0 ? ["none"] : cards));
+  const entries = document.getElementById("entries");
+  entries.replaceChildren(...state.entries.map(entryView));
+  window.scrollTo(0, document.body.scrollHeight);
+  // A list put on the page as text reads "[object HTMLDivElement]": say so at the bottom instead of leaving it.
+  if (document.body.innerText.includes("[object ")) throw new Error("A panel shows [object …] instead of its content: the page has a bug.");
+}
+
+async function post(path, body) {
+  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error ?? `The inspector answered ${response.status}.`);
+  return answer;
+}
+
+// Runs `work`, with the buttons off meanwhile and any problem shown at the bottom of the page.
+// One at a time: Enter pressed twice sends once (each message costs).
+let working = false;
+async function busy(work) {
+  if (working) return;
+  working = true;
+  const controls = document.querySelectorAll("button, input");
+  for (const c of controls) c.disabled = true;
+  try {
+    show(await work());
+  } catch (error) {
+    document.getElementById("entries").append(el("p", { class: "problem" }, `${error.message} Try again.`));
+  } finally {
+    for (const c of controls) c.disabled = false;
+    working = false;
+    document.getElementById("text").focus();
+  }
+}
+
+async function send() {
+  const input = document.getElementById("text");
+  const text = input.value.trim();
+  if (text === "") return;
+  await busy(async () => {
+    await post("/say", { text });
+    input.value = "";
+    return (await fetch("/state")).json();
+  });
+}
+
+document.getElementById("send").addEventListener("click", send);
+document.getElementById("text").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") send();
+});
+document.getElementById("new").addEventListener("click", () => busy(() => post("/new")));
+document.getElementById("next-day").addEventListener("click", () => busy(() => post("/next-day")));
+busy(async () => (await fetch("/state")).json());
