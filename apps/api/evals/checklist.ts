@@ -18,7 +18,7 @@ const { today } = evalDay(new Date());
 // An empty answer: every check runs on it and says what it wants (`hear`); the answer itself doesn't matter. A
 // follow-up's first answer stands in as the usual "Dinner with Noah Friday at 7", for checks that count from its day.
 // Nothing is sent, so its actionId is a stand-in too.
-const empty: Reply = { actionId: "checklist", status: 200, outcome: "answered", line: null, kind: "cards", cards: [], ideas: [], words: null, struck: false, raw: null };
+const empty: Reply = { actionId: "checklist", status: 200, outcome: "answered", line: null, kind: "cards", cards: [], ideas: [], whoFor: [], words: null, struck: false, raw: null };
 
 interface Wants {
   must: string[];
