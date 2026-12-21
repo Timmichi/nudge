@@ -28,12 +28,18 @@
   .ask { color: #7a1f2b; }
   .problem { color: #b00020; }
   footer { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; padding: 10px 16px; display: flex; gap: 8px; }
+  .signin { max-width: 640px; }
+  .paste { display: flex; gap: 8px; margin: 10px 0; }
+  .paste input { flex: 1; font: 12px ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 8px; border: 1px solid #bbb; }
+  [hidden] { display: none !important; }
   footer input { flex: 1; font: inherit; padding: 8px 12px; border-radius: 18px; border: 1px solid #bbb; }
 </style>
 </head>
 <body>
 <header>
   <h1>Nudge chat inspector</h1>
+  <button id="local" class="main">Local · test account</button>
+  <button id="staging">Staging · your account</button>
   <button id="new">New conversation</button>
   <button id="next-day">Next day</button>
   <span class="facts" id="facts"></span>

@@ -83,7 +83,8 @@ export class Account {
     private readonly api: string,
     private readonly token: string,
     readonly id: string,
-    private readonly pool: pg.Pool,
+    // The API's database, to read strikes; null for staging (the chat inspector), which this Mac can't read.
+    private readonly pool: pg.Pool | null,
     // Pretend days, so its day is a Wednesday when it signs up (evalDay).
     private readonly daysAhead: number,
   ) {}
@@ -136,11 +137,11 @@ export class Account {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
       sent = await this.call("POST", "/v1/agent/messages", body);
     }
-    const strikes = await this.pool.query(
+    const strikes = await this.pool?.query(
       "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and action_id = $2",
       [this.id, body.actionId],
     );
-    return { ...this.read(sent.status, sent.json, (strikes.rowCount ?? 0) > 0), actionId: body.actionId };
+    return { ...this.read(sent.status, sent.json, (strikes?.rowCount ?? 0) > 0), actionId: body.actionId };
   }
 
   private read(status: number, json: Body, struck: boolean): Omit<Reply, "actionId"> {
