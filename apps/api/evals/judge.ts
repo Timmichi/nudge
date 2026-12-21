@@ -3,6 +3,7 @@
 // Humans read its reasons on the first runs (they're in the report).
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { MODEL } from "../src/modules/ai/calls.js";
 import { formatOf, parsed } from "../src/modules/ai/nudges.js";
 import { UNCLEAR_LINE } from "./client.js";
 
@@ -34,6 +35,24 @@ Answer pass true or false, and in one plain sentence why.`;
 
 const Verdict = z.object({ pass: z.boolean(), reason: z.string() });
 export type Verdict = z.infer<typeof Verdict>;
+
+// Why the eval key can't be used, before any case runs, or null when it works: one tiny call (a few tokens). Without
+// it, a key over its spend limit looks like 200 chat failures ("Couldn't reach Nudge"), as the API turns it into a 503.
+export async function keyProblem(apiKey: string): Promise<string | null> {
+  const client = new Anthropic({ apiKey, baseURL: "https://api.anthropic.com", maxRetries: 2 });
+  try {
+    await client.messages.create({ model: MODEL, max_tokens: 16, messages: [{ role: "user", content: "Say ok." }] });
+    return null;
+  } catch (error) {
+    if (error instanceof Anthropic.BadRequestError && /usage limits|credit balance is too low/i.test(error.message)) {
+      return `Eval key is over its spend limit: ${error.message}`;
+    }
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+      return "Eval key was refused: check ANTHROPIC_EVAL_KEY.";
+    }
+    throw error;
+  }
+}
 
 // The key is the eval key; the address is Anthropic's own, whatever this shell says.
 export function judgeWith(apiKey: string) {

@@ -19,7 +19,7 @@ import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } f
 import { signUp, turnsAfter, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
-import { judgeWith, type Verdict } from "./judge.js";
+import { judgeWith, keyProblem, type Verdict } from "./judge.js";
 import { CORE_ROWS, matrixCases } from "./matrix.js";
 
 const { values: options } = parseArgs({
@@ -169,6 +169,8 @@ async function main(): Promise<number> {
   if (!options.fake && key === null) {
     throw new Error("No eval key: set ANTHROPIC_EVAL_KEY, or put the line ANTHROPIC_EVAL_KEY=... in ~/.config/nudge/eval.env. Or run with --fake.");
   }
+  const blocked = key === null ? null : await keyProblem(key);
+  if (blocked !== null) throw new Error(blocked);
   const outDir = join(apiDir, "evals/results");
   mkdirSync(outDir, { recursive: true });
   // Held-out words never reach a log: CI's logs and results are public. Their files say -holdout, which CI doesn't upload.
@@ -270,7 +272,8 @@ function report(results: Result[], saved: string, heldOut: boolean, idsOnly: boo
 main().then(
   (code) => process.exit(code),
   (error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
+    // On GitHub, as an error on the check itself.
+    console.error(`${process.env.GITHUB_ACTIONS === "true" ? "::error::" : ""}${error instanceof Error ? error.message : String(error)}`);
     process.exit(2);
   },
 );
