@@ -18,7 +18,7 @@ taken from that build, and what is left open. No server change: it is iOS only.
 
 ## Numbers (from the prototype; to tune on a phone)
 
-- **Motion:** one spring for the chrome, response 0.42 s, damping 0.82; with Reduce Motion an ease of 0.2 s. A tab
+- **Motion:** one spring for the chrome, response 0.34 s, damping 0.92; with Reduce Motion an ease of 0.2 s. A tab
   change plays the selection haptic; the pill and the bottom's glass move on that spring, and the pages fade through
   (Tim, 2026-12-20, "less slow, smoother"): the old page fades out in 0.09 s, then the new one fades in over 0.17 s,
   so two pages never show at half strength. Behind them is one backdrop, Today's sky or the soft page, changing with
