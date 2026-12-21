@@ -138,13 +138,10 @@ struct ReminderTimesPage: View {
     @State private var pings: [ReminderItem.Ping]
     @State private var lit: Int
 
-    /// - Parameters:
-    ///   - start: the card's pings; with none (No day yet), one at 9 AM on `startDay`.
-    ///   - lit: the ping to light first; nil for the first one still to send.
-    ///   - adding: opened from "+ Add another time": a new ping, lit.
+    /// - Parameter start: the card's pings; with none (No day yet), one at 9 AM on `startDay`.
     init(
-        start: [ReminderItem.Ping], lit: Int? = nil, adding: Bool = false, startDay: String, today: String,
-        back: String, canBeNoDay: Bool, done: @escaping ([ReminderItem.Ping]) -> Void, close: @escaping () -> Void
+        start: [ReminderItem.Ping], startDay: String, today: String, back: String, canBeNoDay: Bool,
+        done: @escaping ([ReminderItem.Ping]) -> Void, close: @escaping () -> Void
     ) {
         self.today = today
         self.back = back
@@ -152,11 +149,9 @@ struct ReminderTimesPage: View {
         self.done = done
         self.close = close
         opened = Set(start)
-        var pings = start.isEmpty ? [ReminderItem.Ping(day: max(startDay, today), time: "09:00")] : start
-        if adding, !start.isEmpty { pings.append(Self.next(after: pings, today: today)) }
-        let first = lit.flatMap { pings.indices.contains($0) ? $0 : nil } ?? pings.firstIndex { !$0.sent } ?? 0
+        let pings = start.isEmpty ? [ReminderItem.Ping(day: max(startDay, today), time: "09:00")] : start
         _pings = State(initialValue: pings)
-        _lit = State(initialValue: adding ? pings.count - 1 : first)
+        _lit = State(initialValue: pings.firstIndex { !$0.sent } ?? 0)
     }
 
     private var ping: ReminderItem.Ping { pings[lit] }
@@ -209,15 +204,11 @@ struct ReminderTimesPage: View {
         }
     }
 
-    /// A new ping, lit so the pickers change it.
+    /// The day after the last ping, at 9 AM, lit so the pickers change it.
     private func add() {
-        pings.append(Self.next(after: pings, today: today))
+        let last = pings.map(\.day).max() ?? today
+        pings.append(.init(day: LocalDay.adding(1, to: last), time: "09:00"))
         lit = pings.count - 1
-    }
-
-    /// The day after the last ping, at 9 AM.
-    private static func next(after pings: [ReminderItem.Ping], today: String) -> ReminderItem.Ping {
-        .init(day: LocalDay.adding(1, to: pings.map(\.day).max() ?? today), time: "09:00")
     }
 
     private var wheel: Binding<Date> {

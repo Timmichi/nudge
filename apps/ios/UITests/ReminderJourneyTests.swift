@@ -26,12 +26,15 @@ final class ReminderJourneyTests: XCTestCase {
             app.staticTexts["NEW REMINDER · JUST ME"].waitForExistence(timeout: 5)
                 || app.staticTexts["New reminder · Just me"].exists, "The card should open for Just me")
         let what = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "placeholderValue == %@", "What to remember?")).firstMatch
+            .matching(NSPredicate(format: "placeholderValue == %@", "What do you want to remember?")).firstMatch
         XCTAssertTrue(what.waitForExistence(timeout: 5))
         what.tap()
         app.typeText("Call the dentist\n")
-        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today · ")).firstMatch
-        XCTAssertTrue(today.waitForExistence(timeout: 5), "The card should show the server's default ping, today")
+        let time = app.buttons["Remind me"]
+        XCTAssertTrue(time.waitForExistence(timeout: 5), "The card should have the time chip")
+        XCTAssertTrue(
+            (time.value as? String)?.hasSuffix("M") == true, "The chip should show the server's default time, today")
+        XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
         attachScreenshot(named: "1-card")
 
         app.buttons["Save reminder"].tap()
@@ -72,7 +75,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before a reminder that pings")
         plus.tap()
         let what = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "placeholderValue == %@", "What to remember?")).firstMatch
+            .matching(NSPredicate(format: "placeholderValue == %@", "What do you want to remember?")).firstMatch
         XCTAssertTrue(what.waitForExistence(timeout: 5))
         what.tap()
         app.typeText("Call the dentist\n")
@@ -101,7 +104,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
         plus.tap()
         let what = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "placeholderValue == %@", "What to remember?")).firstMatch
+            .matching(NSPredicate(format: "placeholderValue == %@", "What do you want to remember?")).firstMatch
         XCTAssertTrue(what.waitForExistence(timeout: 5))
         what.tap()
         app.typeText("Call the dentist\n")

@@ -1,11 +1,10 @@
 import NudgeUI
 import SwiftUI
 
-/// The reminder card made by hand (spec F11a; frame `Sheet/new-reminder · for a friend`), from ＋ Reminder or a friend's
-/// menu: WHAT, DETAILS, REMIND ME with "+ Add another time", WHEN IT HAPPENS and who it's for, then Save reminder. It
-/// opens on the day ＋ Promise would and shows the server's default ping before saving; changing WHEN IT HAPPENS asks
-/// for the default again until a ping is picked by hand. Each row's picker slides in over the card, as on the promise
-/// card. Saved, the card closes and the pill says so; if it can't be saved it stays as you left it, with the reason.
+/// The reminder card made by hand (spec F11a; board "Exploring · quick reminders", Tim 2026-12-21), from ＋ Reminder or
+/// a friend's menu: WHAT, the time and who chips, "+ Details" and "+ When it happens", then Save reminder. It opens on
+/// the day ＋ Promise would and shows the server's default ping before saving; changing WHEN IT HAPPENS asks for the default again until a ping is
+/// picked by hand. Each chip's picker slides in over the card, as on the promise card. Saved, the card closes and the pill says so; if it can't be saved it stays as you left it, with the reason.
 /// Opened on a reminder in the tray, the same card changes it: Save reminder sends only what you changed.
 struct ReminderSheet: View {
     let store: TodayStore
@@ -20,9 +19,10 @@ struct ReminderSheet: View {
     @State private var draft: ReminderDraft
     /// The server's default pings, shown until a ping is picked by hand; nil until read (or when it can't be).
     @State private var defaults: [ReminderItem.Ping]?
-    /// Reading the default: the ping rows wait for it, so a time added now can't drop the one the card shows.
+    /// Reading the default: the time chip waits for it, so a time added now can't drop the one the card shows.
     @State private var reading: Bool
     @State private var page: Page?
+    @State private var showsDetails: Bool
     @State private var saving = false
     @State private var problem: String?
     /// A resend keeps the same id, so a retry never makes a second reminder; it changes once what's sent changes.
@@ -37,8 +37,8 @@ struct ReminderSheet: View {
 
     /// A picker over the card.
     private enum Page: Equatable {
-        /// Every ping, the one at this place lit; nil for "+ Add another time" (or picking one with No day yet).
-        case times(Int?)
+        /// The time chip: every ping.
+        case times
         case happens
         case who
     }
@@ -62,6 +62,7 @@ struct ReminderSheet: View {
         opened = ReminderDraft(what: what, details: details, friendId: friendId, fromBubbleId: fromBubbleId)
         _draft = State(initialValue: opened)
         _reading = State(initialValue: true)
+        _showsDetails = State(initialValue: !details.isEmpty)
     }
 
     /// The card on a reminder already made, as it is: its pings stay as they are until you change one.
@@ -82,6 +83,7 @@ struct ReminderSheet: View {
             happensOn: reminder.happensOn, pings: reminder.pings)
         _draft = State(initialValue: opened)
         _reading = State(initialValue: false)
+        _showsDetails = State(initialValue: !reminder.details.isEmpty)
     }
 
     /// The pings as the card shows them: picked by hand, or the server's default.
@@ -90,7 +92,7 @@ struct ReminderSheet: View {
     var body: some View {
         ZStack {
             switch page {
-            case .times(let index): timesPage(index).transition(.sheetPage(reduceMotion: reduceMotion))
+            case .times: timesPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case .happens: happensPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case .who: whoPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case nil: card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
@@ -113,16 +115,16 @@ struct ReminderSheet: View {
         let who = self.who
         return NudgeSheet(eyebrow: editing == nil ? who.eyebrow : eyebrow) {
             ReminderFields(
-                what: $draft.what, details: $draft.details, pings: pingWords,
-                happens: draft.happensOn.map(ReminderWords.happens),
-                who: who, changePing: changePing,
-                addPing: { if !reading { open(.times(nil)) } },
-                changeHappens: { open(.happens) }, changeWho: { open(.who) })
+                what: $draft.what, details: $draft.details, time: time,
+                happens: draft.happensOn.map(ReminderWords.happens), who: who, showsDetails: showsDetails,
+                changeTime: { if !reading { open(.times) } }, changeHappens: { open(.happens) },
+                changeWho: { open(.who) },
+                addDetails: { showsDetails = true })
         } footer: {
             if let problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
-            ReminderCardButtons(place: .sheet, saving: saving, canSave: draft.canSave && !saving && !reading) {
+            ReminderCardButtons(place: .sheet, saving: saving, canSave: canSave) {
                 Task { await save() }
             } other: {
                 close()
@@ -133,12 +135,14 @@ struct ReminderSheet: View {
         .nudgeSheetStaysOpen(saving || draft != opened)
     }
 
-    /// Each ping in words. Before the default is read, the card's day alone, so the row has its height from the start.
-    private var pingWords: [String] {
+    private var canSave: Bool { draft.canSave && !saving && !reading }
+
+    /// The time chip's words. Before the default is read, the card's day alone, so the chip has its width from the start.
+    private var time: String {
         if draft.pings == nil, defaults == nil {
-            return [ReminderWords.happens(startDay)]
+            return startDay == today ? "Today" : ReminderWords.happens(startDay)
         }
-        return pings.map { ReminderWords.ping($0, today: today) }
+        return ReminderWords.chip(pings, today: today)
     }
 
     private var who: ReminderFor {
@@ -160,10 +164,9 @@ struct ReminderSheet: View {
         return words.isEmpty ? "New reminder" : words
     }
 
-    private func timesPage(_ index: Int?) -> some View {
+    private var timesPage: some View {
         ReminderTimesPage(
-            start: pings, lit: index, adding: index == nil, startDay: startDay, today: today, back: back,
-            canBeNoDay: draft.happensOn == nil,
+            start: pings, startDay: startDay, today: today, back: back, canBeNoDay: draft.happensOn == nil,
             done: { picked in
                 draft.pings = picked
                 shut()
@@ -195,13 +198,6 @@ struct ReminderSheet: View {
         } cancel: {
             shut()
         }
-    }
-
-    /// A ping row tapped: its page, once the default is read. A sent ping can't change: the server keeps it as it rang.
-    private func changePing(_ index: Int?) {
-        guard !reading else { return }
-        if let index, pings.indices.contains(index), pings[index].sent { return }
-        open(.times(index))
     }
 
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.
