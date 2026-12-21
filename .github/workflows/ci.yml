@@ -42,6 +42,8 @@ jobs:
         run: scripts/test-check-live.sh
       - name: Evals runs only when it should (against a stand-in gh)
         run: scripts/test-evals-plan.sh
+      - name: The iOS job runs only when it should, once per stack (against a stand-in gh)
+        run: scripts/test-ios-needed.sh
 
   api:
     runs-on: ubuntu-latest
@@ -140,9 +142,11 @@ jobs:
         run: ops/backup/test-restore-to-staging.sh
 
   ios-needed:
-    # Says whether a pull request touches anything the iOS job checks. The iOS machines are the scarce ones (a run
-    # can wait 25 minutes for one), so a PR that changes only docs, specs or the API server doesn't ask for one.
-    # Every push to main runs the iOS job, because publishing needs it.
+    # Says whether a pull request needs the iOS job (scripts/ios-needed.sh). The iOS machines are the scarce ones (a
+    # run can wait an hour for one), so a PR that changes only docs, specs or the API server doesn't ask for one, and
+    # neither does a PR with an open PR stacked above it that changes iOS files: the top one's run covers the stack.
+    # A lower PR then shows the iOS job as passed (skipped) even when the top one's fails, so merge a stack only after
+    # its top PR's iOS job has passed. Every push to main runs the iOS job, because publishing needs it.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -151,25 +155,22 @@ jobs:
     outputs:
       run: ${{ steps.files.outputs.run }}
     steps:
-      - name: Does this change touch anything the iOS job checks?
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ios-needed.sh
+          sparse-checkout-cone-mode: false
+      - name: Does this change, or a PR stacked above it, touch anything the iOS job checks?
         id: files
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           REPO: ${{ github.repository }}
-          SKIPPABLE: '^(docs/|specs/|ops/|apps/api/(prisma|src|test)/|[^/]+\.md$|\.github/(pull_request_template\.md|workflows/(size|claude-code-review|secrets|deploy-staging|promote)\.yml)$)'
-        run: |
-          if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          # Files that never change what the iOS job builds or checks. Anything else, including a new kind of file,
-          # runs it. apps/api/openapi.json is not on this list: the Swift client is generated from it.
-          # Renamed files list both names, so a file moved out of an iOS folder still counts.
-          # If GitHub's API fails, run the job: a skipped check counts as passed, so a failure here must never skip it.
-          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)') || files=""
-          other=$(echo "$files" | grep -vE "$SKIPPABLE" || true)
-          echo "Files that need the iOS job:"; echo "${other:-none}"
-          # An empty file list is odd, so it runs the job too.
-          if [ -n "$other" ] || [ -z "$files" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+        run: scripts/ios-needed.sh
 
   ios:
     needs: ios-needed
