@@ -53,7 +53,8 @@ struct NudgeApp: App {
             // for the sample promise sheet over it, -welcome-back or -remember for those sheets, -reminder for the
             // sample reminder card);
             // -tray: the reminders tray's states on the sky; -mark: Nudge's mark, at rest and cooking;
-            // -settings: Settings (add -sheet for the delete sheet).
+            // -settings: Settings (add -sheet for the delete sheet);
+            // -notifications: Settings › Notifications (add -one-off or -blocked).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
             } else if CommandLine.arguments.contains("-today") {
@@ -78,6 +79,10 @@ struct NudgeApp: App {
                 SettingsView(
                     signOut: {}, deleteAccount: { .failed }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
                 )
+            } else if CommandLine.arguments.contains("-notifications") {
+                NotificationsSample(
+                    oneOff: CommandLine.arguments.contains("-one-off"),
+                    blocked: CommandLine.arguments.contains("-blocked"))
             } else if CommandLine.arguments.contains("-components") {
                 ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
             } else {

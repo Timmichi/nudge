@@ -19,6 +19,16 @@ struct PushNotificationsTests {
         #expect(PushNotifications.open([:]) == .today)
     }
 
+    // Spec 10: "iOS Settings links to this page." Break: the "Nudge Notification Settings" link in iOS Settings opens
+    // Today, or nothing, instead of Settings › Notifications.
+    @MainActor @Test func iOSSettingsLinkOpensNotificationSettings() async {
+        let push = PushNotifications()
+        push.userNotificationCenter(.current(), openSettingsFor: nil)
+        // iOS may call from any thread, so the link reaches the page on the main actor, a moment later.
+        for _ in 0..<10 where push.opened == nil { await Task.yield() }
+        #expect(push.opened == .notificationSettings)
+    }
+
     // Decision 7: "Notifications are off · Turn on" shows only when they were turned off, never before iOS has asked
     // (the question comes after the first save that pings). Break: the line showing on a new phone that was never asked.
     @Test func offOnlyAfterTheyWereTurnedOff() {
