@@ -287,9 +287,12 @@ struct ChatSheet: View {
                         systemImage: idea.shownCountsAs?.systemImage ?? ChatIdeas.forYouImage,
                         picked: picked.contains(index))
                 }, pick: { store.pickIdea($0, in: item.id) }, reply: say
-            ).reportable(turn, id: item.actionId, report: report)
+            )
+            // While Nudge answers (its dots show), a tap would be lost or land in the box: they wait (from /code-review).
+            .disabled(store.busy)
+            .reportable(turn, id: item.actionId, report: report)
         case .who(let friendIds):
-            ChatWhoChips(friendIds.map(person), pick: say)
+            ChatWhoChips(friendIds.map(person), pick: say).disabled(store.busy)
         case .feedback(_, true):
             ChatCardSaved("Feedback sent")
         case .feedback(let words, false):

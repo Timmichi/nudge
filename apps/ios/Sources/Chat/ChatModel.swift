@@ -129,6 +129,12 @@ enum ChatWords {
     static let planForYou = "Here's a plan for you."
     static let whichDay = "Which day works?"
 
+    /// A tapped idea as Nudge reads it back: 'picked: "Get tacos"', which the server looks past (never a line Nudge
+    /// writes), so a quick reply under those ideas is still about them; then its card.
+    static func pickedTurn(_ card: ProposedCard, name: (String) -> String) -> String {
+        "picked: \"\(card.what)\"\n" + turn(card, name: name)
+    }
+
     /// An idea as Nudge reads it back in the next message's turns: "Only texts" knows who the ideas were for.
     static func ideaTurn(_ idea: ProposedCard, name: (String) -> String) -> String {
         let people = idea.friendIds.map(name)

@@ -292,7 +292,10 @@ import Observation
                 // Its earlier line, left with no card under it, goes too: the new line says it again (from
                 // /code-review).
                 let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
-                if open > 0, case .nudge(_, true, _) = items[open - 1].body, !nextIsCard {
+                // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
+                if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,
+                    fromAI || [ChatWords.plan, ChatWords.planForYou].contains(line), !nextIsCard
+                {
                     items.remove(at: open - 1)
                     earlier -= 1
                 }
@@ -334,8 +337,7 @@ import Observation
         items.append(
             ChatItem(
                 actionId: actionId,
-                body: .nudge(
-                    line: line, fromAI: false, turn: [line, ChatWords.turn(card, name: name)].joined(separator: "\n"))))
+                body: .nudge(line: line, fromAI: false, turn: ChatWords.pickedTurn(card, name: name))))
         items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil)))
         keep()
     }

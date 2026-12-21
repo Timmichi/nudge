@@ -204,6 +204,36 @@ import Testing
         #expect(cards(store).last?.0.shownCountsAs == nil)
     }
 
+    /// The same card again from Nudge, unchanged, moves down under the new line, and the "Here's a plan." over it goes
+    /// too: a line left with no card would offer a "Which day works?" that's done (from /code-review). Break: the plan
+    /// line left behind.
+    @Test func aPlanLineGoesWithItsCard() async throws {
+        let (store, _) = store([
+            .json(
+                .ok,
+                """
+                {"outcome":"answered","line":"3 ideas for Noah","answer":{"kind":"ideas","ideas":[
+                {"text":"Dinner with Noah","details":"","countsAs":"meet_up","friendIds":["n1"]},
+                {"text":"Call Noah","details":"","countsAs":"call","friendIds":["n1"]},
+                {"text":"Text Noah","details":"","countsAs":"text","friendIds":["n1"]}]}}
+                """),
+            .json(
+                .ok,
+                """
+                {"outcome":"answered","line":"Which day works?","answer":{"kind":"cards","cards":[{"kind":"promise",
+                "what":"Dinner with Noah","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[],
+                "needed":["day"]}]}}
+                """),
+        ])
+        await store.send("Ideas for Noah")
+        let ideas = try #require(store.items.last)
+        store.pickIdea(0, in: ideas.id)
+        await store.send("dinner with Noah")
+        let planLines = store.items.filter { if case .nudge(ChatWords.plan, _, _) = $0.body { true } else { false } }
+        #expect(planLines.isEmpty)
+        #expect(cards(store).count == 1)
+    }
+
     /// Ideas for nobody named (spec 010, item 7): "Who's it for?", with no AI tag, and the friends' chips under it; the
     /// question goes back with the next message, so "Noah" is read as its answer. Break: the question shown as from the
     /// AI, the chips missing, or the question left out of the turns (Nudge would ask again).
