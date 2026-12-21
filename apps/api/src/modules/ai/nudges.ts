@@ -31,7 +31,8 @@ export interface Ai {
   ask: AskAnthropic;
   // Sends a problem to Sentry (the server passes reportProblem): a call Anthropic turned away that trying again won't
   // fix, such as a bad key.
-  report: (message: string, reason: string) => void;
+  // `tags` are searchable in Sentry (the server's reportProblem passes them on).
+  report: (message: string, reason: string, tags?: Record<string, string>) => void;
   // After how many ms with no answer the safety check goes out again (screenOnce); absent, it goes out once. Off unless
   // SCREEN_HEDGE=on, until the evals can measure what it saves and costs.
   hedgeAfter?: number;
@@ -217,6 +218,23 @@ const apiMessage = (error: { error: unknown }): string => {
   return typeof body?.error?.message === "string" ? body.error.message : "";
 };
 
+// A fixed word for why Anthropic refused, picked from the start of its message. The message itself can quote the
+// request (the user's words), so it never goes into a report.
+const reasonWord = (error: Anthropic.AnthropicError): string => {
+  if (!(error instanceof Anthropic.APIError)) return "other";
+  if (error.status === 401 || error.status === 403) return "auth";
+  const message = apiMessage(error);
+  if (message.startsWith("Your credit balance is too low")) return "credit_low";
+  if (message.startsWith("You have reached your specified")) return "spend_limit";
+  return "other";
+};
+
+// The type in an error answer's body (such as invalid_request_error), or "unknown" when it has none.
+const errorType = (error: unknown): string => {
+  const body = error instanceof Anthropic.APIError ? (error.error as { error?: { type?: unknown } } | undefined) : undefined;
+  return typeof body?.error?.type === "string" ? body.error.type : "unknown";
+};
+
 // Errors where waiting may help: no connection, a timeout, too many requests, Anthropic down or overloaded.
 const waitMayHelp = (error: unknown): boolean =>
   error instanceof Anthropic.APIConnectionError ||
@@ -227,7 +245,8 @@ const waitMayHelp = (error: unknown): boolean =>
 // One request: its answer, or null when it failed (an outage, a timeout), and how long it took in milliseconds, from
 // sending it to having the whole answer or giving up (the SDK's quick retries included). Anthropic's own errors count
 // as failed; anything else is a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is
-// reported too, by its name and status only, and running out of money with a line of its own.
+// reported too, with Anthropic's status and error type in the title, a fixed word for the reason as a tag (reasonWord), and
+// the SDK's error name in the extra detail. Never Anthropic's message or the request: either can quote the user's words.
 export interface Asked {
   message: Message | null;
   durationMs: number;
@@ -241,9 +260,16 @@ export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, 
   } catch (error) {
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
     const durationMs = took();
-    const reason = `${error.name}${error instanceof Anthropic.APIError ? ` ${String(error.status)}` : ""}`;
-    if (outOfMoney(error)) ai.report("Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised", reason);
-    else if (!waitMayHelp(error)) ai.report("A call to Anthropic was turned away", reason);
+    const money = outOfMoney(error);
+    if (money || !waitMayHelp(error)) {
+      const status = error instanceof Anthropic.APIError ? String(error.status) : "none";
+      const type = errorType(error);
+      ai.report(`Anthropic ${status} ${type}`, `${money ? "out of credit or at a spend limit" : "turned away"} (${error.name} ${status})`, {
+        anthropic_status: status,
+        anthropic_error_type: type,
+        anthropic_reason: reasonWord(error),
+      });
+    }
     return { message: null, durationMs };
   }
 }
