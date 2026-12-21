@@ -38,6 +38,11 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     var firstDay: String? = nil
     /// The Kept your word bonus per friend, the server's own; on Today, what keeping it now would still add.
     var bonusStars = 0
+    /// Its Remind me row's reminder (specs/012-reminders, spec 7); nil when the server didn't send one.
+    var reminder: ReminderItem?
+
+    /// Remind me is on: the bubble shows a small bell.
+    var reminds: Bool { reminder?.on == true }
 
     var isForYourself: Bool { friends.isEmpty }
     /// Friends whose part is still open: the ones it can be kept or called off for.
@@ -96,5 +101,6 @@ extension PromiseItem {
             friends: bubble.friends.map {
                 Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: $0.state.rawValue)
             }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars)
+        reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
     }
 }

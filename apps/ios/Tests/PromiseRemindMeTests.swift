@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+
+@testable import Nudge
+
+/// A promise's Remind me row (specs/012-reminders, spec 7; frame `Sheet/regular · remind me`): the bell on its bubble,
+/// the switch and the pings, each saved at once.
+@MainActor struct PromiseRemindMeTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+
+    /// Today with "Dinner with Sam" at 7 PM, its reminder on or off, pinging at 6 PM. A year ahead, so its pings are
+    /// still to come.
+    private static func today(on: Bool) -> FakeServer.Answer {
+        .json(
+            .ok,
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2027-12-18","name":"Fri","bubbles":[{"#
+                + #""id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","countsAs":"meet_up","#
+                + #""stars":80,"day":"2027-12-18","time":"19:00","state":"open","label":"Promise · 7 PM","line":null,"#
+                + #""place":null,"firstDay":"2027-12-18","keptYourWord":true,"bonusStars":40,"#
+                + #""makesUpForBubbleId":null,"friends":[{"id":"sam","shortName":"Sam","state":"open","doneOn":null}],"#
+                + #""reminder":{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","#
+                + #""day":"2027-12-18","pings":[{"day":"2027-12-17","time":"21:00","sent":true},"#
+                + #"{"day":"2027-12-18","time":"18:00","sent":false}],"promiseId":"p1","on":\#(on),"done":false}}],"#
+                + #""friends":[],"done":0,"total":1}]}"#)
+    }
+
+    private func store(_ answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {
+        let transport = FakeServer(answers)
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
+            clock: ManualClock(), retryPause: .seconds(1))
+        await store.load()
+        return (store, transport)
+    }
+
+    // Spec 7: "Dinner with Noah, Fri 7 PM" pings Fri 6 PM, and its bubble shows a small bell while Remind me is on.
+    // Break: the bell never showing, or still showing once Remind me is switched off.
+    @Test func theBellShowsWhileRemindMeIsOn() async throws {
+        let (on, _) = await store([Self.today(on: true)])
+        let promise = try #require(on.board?.days.first?.open.first?.promise)
+        #expect(promise.reminds)
+        #expect(PromiseRemindMe.toCome(try #require(promise.reminder)) == [.init(day: "2027-12-18", time: "18:00")])
+        let (off, _) = await store([Self.today(on: false)])
+        #expect(off.board?.days.first?.open.first?.promise?.reminds == false)
+    }
+
+    // Spec 7 and plan.md "Routes": the switch sends `on` to the promise's reminder, and a changed ping replaces the
+    // pings still to come, the sent one kept by the server. Break: the switch sent to another reminder or as a full
+    // change, or a ping change that sends the sent ping back (refused as past_ping).
+    @Test func theSwitchAndThePingsSaveAtOnce() async throws {
+        let reminder =
+            #"{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","day":"2027-12-18","#
+            + #""pings":[],"promiseId":"p1","on":false,"done":false}"#
+        let (store, transport) = await store([
+            Self.today(on: true), .json(.ok, reminder), Self.today(on: false), .json(.ok, reminder),
+            Self.today(on: true),
+        ])
+        let saved = try #require(store.board?.days.first?.open.first?.promise?.reminder)
+        await store.switchReminder(saved, on: false, of: "p1")
+        await store.changePings(saved, to: [.init(day: "2027-12-18", time: "17:30")], of: "p1")
+        let patches = zip(transport.requests, transport.bodies).filter { $0.0.path == "/v1/reminders/r1" }
+            .compactMap { try? JSONSerialization.jsonObject(with: Data($0.1.utf8)) as? [String: AnyHashable] }
+        #expect(patches.count == 2)
+        #expect(patches.first?.count == 1 && patches.first?["on"] as? Bool == false)
+        #expect(patches.last?["pings"] as? [[String: String]] == [["day": "2027-12-18", "time": "17:30"]])
+    }
+
+    // The frame's row: "6 PM" on the promise's own day, "Sat 9 AM" another day. Break: a ping on another day shown
+    // with no day, so it reads as the promise's day.
+    @Test func aPingNamesItsDayUnlessItIsThePromisesDay() {
+        let today = "2026-12-14"
+        #expect(
+            ReminderWords.onPromise(.init(day: "2026-12-19", time: "18:00"), day: "2026-12-19", today: today) == "6 PM")
+        #expect(
+            ReminderWords.onPromise(.init(day: "2026-12-19", time: "09:00"), day: "2026-12-26", today: today)
+                == "Sat 9 AM")
+        #expect(
+            ReminderWords.onPromise(.init(day: "2026-12-15", time: "09:00"), day: "2026-12-26", today: today)
+                == "Tomorrow 9 AM")
+    }
+}
