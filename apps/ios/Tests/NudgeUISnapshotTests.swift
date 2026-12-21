@@ -46,6 +46,21 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A day's note in the Notes list (spec 015; frame `Notes/list`): title, first words, and up to 3 faces; a renamed
+    /// note with its day in ink before the first words; a day about nobody with no faces. Break: the first words wrapping
+    /// to a second line, a fourth face showing, the day lost from a renamed note, or the lines between rows gone.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteDayRow(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NoteDayRowStates(), named: "note-day-row-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The same at the largest text size. Break: a title cut short instead of wrapping, or the faces squeezed out.
+    @Test func noteDayRowLargeText() async throws {
+        try await assertSnapshot(
+            NoteDayRowStates(), named: "note-day-row-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// A note line with its tags and date chip (spec 015; board "Notes/today · tags appear", 2026-12-20): a friend's
     /// face ringed in their pips' colour, Me, a dotted "Sam?", the empty spot on a line about nobody, and the date chip,
     /// with a "?" only for vague words (Tim, 2026-12-21: "Week of Dec 28?", but plain "Jan 3 to 10" and "Fri Dec 25"),
