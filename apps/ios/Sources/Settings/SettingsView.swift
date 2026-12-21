@@ -47,7 +47,7 @@ struct SettingsView: View {
                         SettingsRow("Notifications") { notificationsShown.wrappedValue = true }
                     }
                 }
-                if let aiConsent, let allowed = aiConsent.allowed { privacy(aiConsent, allowed: allowed) }
+                if let aiConsent, aiConsent.allowed != nil || aiConsent.loadFailed { privacy(aiConsent) }
                 if recentlyDeleted != nil {
                     SettingsGroup {
                         SettingsRow("Recently deleted", subtitle: "Friends and promises, for 30 days") {
@@ -102,8 +102,9 @@ struct SettingsView: View {
 
     /// Privacy (board "Exploring · Settings › Privacy · take back AI consent", Tim's OK 2026-12-21): off happens at once;
     /// on asks with the consent sheet first.
-    private func privacy(_ aiConsent: AIConsentStore, allowed: Bool) -> some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+    private func privacy(_ aiConsent: AIConsentStore) -> some View {
+        let allowed = aiConsent.allowed ?? false
+        return VStack(alignment: .leading, spacing: NudgeSpace.s) {
             SettingsGroup("Privacy") {
                 SettingsSwitchRow(
                     "Let Nudge use AI", subtitle: "Your words, notes and plans go to Anthropic (Claude)",
@@ -111,10 +112,15 @@ struct SettingsView: View {
                         allowed
                     } set: { on in
                         Task { await aiConsent.turn(on: on) }
-                    })
+                    }
+                )
+                .disabled(aiConsent.saving || aiConsent.allowed == nil)
             }
             Group {
-                if aiConsent.saveFailed {
+                if aiConsent.loadFailed {
+                    Button("Couldn't check this. Try again") { Task { await aiConsent.load() } }
+                        .foregroundStyle(NudgeColor.danger)
+                } else if aiConsent.saveFailed {
                     Text("Couldn't save that change. Try again.").foregroundStyle(NudgeColor.danger)
                 }
                 Text(

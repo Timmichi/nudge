@@ -13,31 +13,44 @@ import os
     var sheetShown = false
     /// Allow is on its way to the server: the sheet's button spins.
     private(set) var allowing = false
+    /// Off or Allow is on its way to the server: the switch waits, so two saves never cross (from /code-review).
+    var saving: Bool { allowing || turningOff }
+    private var turningOff = false
     /// The last change didn't save; the switch went back to what is saved.
     private(set) var saveFailed = false
+    /// GET /v1/me failed: the group says so, with Try again.
+    private(set) var loadFailed = false
     private let api: Client
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client) { self.api = api }
 
+    /// Reads Allow, unless a save is on its way: the read could answer from before it and flip the switch back.
     func load() async {
+        guard !saving else { return }
         do {
-            allowed = try await api.getMe().ok.body.json.agentConsent
+            let read = try await api.getMe().ok.body.json.agentConsent
+            guard !saving else { return }
+            allowed = read
+            loadFailed = false
         } catch {
             guard !Task.isCancelled else { return }
             Self.log.error("GET /v1/me failed: \(String(describing: type(of: error)), privacy: .public)")
+            loadFailed = allowed == nil
         }
     }
 
     /// The switch. Off shows at once and saves Not now; one that doesn't save goes back on. On asks with the sheet.
     func turn(on: Bool) async {
+        guard !saving, let before = allowed else { return }
         saveFailed = false
         guard !on else {
             sheetShown = true
             return
         }
-        let before = allowed
         allowed = false
+        turningOff = true
+        defer { turningOff = false }
         guard case .saved = await ChatCalls.consent(api, allow: false) else {
             allowed = before
             saveFailed = true
@@ -47,7 +60,7 @@ import os
 
     /// Allow on the sheet: the switch turns on once the server has it.
     func allow() async {
-        guard !allowing else { return }
+        guard !saving else { return }
         allowing = true
         saveFailed = false
         let answer = await ChatCalls.consent(api, allow: true)

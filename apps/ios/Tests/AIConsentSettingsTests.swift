@@ -82,6 +82,18 @@ import Testing
         #expect(transport.requests.map(\.path) == ["/v1/me"])
     }
 
+    // Break: Settings opened offline shows no Privacy group and no way to get it back (from /code-review); or a retry
+    // that works still says it couldn't load.
+    @Test func aReadThatFailedSaysSoAndCanBeTriedAgain() async {
+        let consent = store(ScriptedTransport([(.internalServerError, ""), (.ok, Self.me(allowed: true))]))
+        await consent.load()
+        #expect(consent.loadFailed)
+        #expect(consent.allowed == nil)
+        await consent.load()
+        #expect(!consent.loadFailed)
+        #expect(consent.allowed == true)
+    }
+
     // Break: an off that didn't save (offline, or refused) shows off, so you think nothing goes to Anthropic when it
     // still does.
     @Test(arguments: [(HTTPResponse.Status.notFound, #"{"error":"not_found"}"#), (.internalServerError, "")])
