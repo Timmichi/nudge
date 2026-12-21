@@ -73,6 +73,28 @@ const Settled = z.object({
   ),
   streak: z.object({ days: z.int(), best: z.int(), atRisk: z.boolean() }),
 });
+const RowKey = z.object({ bubbleId: z.string(), friendId: z.string().nullable(), day: z.iso.date() });
+// One tap (specs/008-stars-streak "Each tap counts"): a row's answer, on the day it waits on.
+const Tap = z.object({
+  actionId: z.uuid(),
+  bubbleId: z.string(),
+  friendId: z.string().nullish(),
+  day: z.iso.date(),
+  answer: AnswerWord,
+});
+const Tapped = z.object({
+  // This answer's change.
+  changeId: z.string(),
+  row: RowKey.extend({ answer: AnswerWord }),
+  // What this answer paid (a Yes on its row's day; Did it another day on that day).
+  stars: PaidStars,
+  // Your stars now, for the stars chip.
+  starsNow: z.object({ total: z.int(), week: z.int() }),
+  // Other waiting rows this answer took away, such as a rhythm nudge a kept promise floated off.
+  closed: z.array(RowKey),
+  // Every row on its day that needs an answer has one.
+  dayAnswered: z.boolean(),
+});
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const NotWaiting = z.object({ error: z.literal("not_waiting") });
 
@@ -125,11 +147,44 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
     );
 
     routes.post(
+      "/v1/check-in/answers",
+      {
+        schema: {
+          operationId: "answerCheckIn",
+          summary: "Answer one row of the check-in; it counts at once",
+          description:
+            "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on " +
+            "today's board; Skip lets a nudge go. The same actionId again answers what it did. 400 when the answer " +
+            "isn't one of the row's two; 409 not_waiting when the row isn't waiting any more (answered, or its day " +
+            "settled or closed): read the check-in again.",
+          security: [{ bearerAuth: [] }],
+          body: Tap,
+          response: { 200: Tapped, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotWaiting },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const result = await checkIns.answer(account, clock(), { ...request.body, friendId: request.body.friendId ?? null });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
+        return {
+          changeId: result.changeId,
+          row: result.row,
+          stars: result.stars,
+          starsNow: result.starsNow,
+          closed: result.closed,
+          dayAnswered: result.dayAnswered,
+        };
+      },
+    );
+
+    routes.post(
       "/v1/check-in",
       {
         schema: {
           operationId: "submitCheckIn",
-          summary: "Answer the waiting days and settle them",
+          summary: "Answer the waiting days and settle them (Submit; builds from before each tap counted)",
           description:
             "Every row that's required needs one of its two answers; the others may be left out and settle as they " +
             "stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move " +

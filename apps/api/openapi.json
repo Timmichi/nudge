@@ -9339,7 +9339,7 @@
       },
       "post": {
         "operationId": "submitCheckIn",
-        "summary": "Answer the waiting days and settle them",
+        "summary": "Answer the waiting days and settle them (Submit; builds from before each tap counted)",
         "description": "Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.",
         "requestBody": {
           "required": true,
@@ -9537,6 +9537,281 @@
                   "required": [
                     "days",
                     "streak"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_waiting"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/check-in/answers": {
+      "post": {
+        "operationId": "answerCheckIn",
+        "summary": "Answer one row of the check-in; it counts at once",
+        "description": "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. The same actionId again answers what it did. 400 when the answer isn't one of the row's two; 409 not_waiting when the row isn't waiting any more (answered, or its day settled or closed): read the check-in again.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "bubbleId": {
+                    "type": "string"
+                  },
+                  "friendId": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "day": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "yes",
+                      "no",
+                      "move_to_today",
+                      "skip"
+                    ]
+                  }
+                },
+                "required": [
+                  "actionId",
+                  "bubbleId",
+                  "day",
+                  "answer"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changeId": {
+                      "type": "string"
+                    },
+                    "row": {
+                      "type": "object",
+                      "properties": {
+                        "bubbleId": {
+                          "type": "string"
+                        },
+                        "friendId": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "day": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "answer": {
+                          "type": "string",
+                          "enum": [
+                            "yes",
+                            "no",
+                            "move_to_today",
+                            "skip"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "bubbleId",
+                        "friendId",
+                        "day",
+                        "answer"
+                      ]
+                    },
+                    "stars": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "keptYourWord": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "noneBecause": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "friend_today",
+                            "yourself_today",
+                            "week_full"
+                          ]
+                        },
+                        "weekFull": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "keptYourWord"
+                      ]
+                    },
+                    "starsNow": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "week": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "week"
+                      ]
+                    },
+                    "closed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bubbleId": {
+                            "type": "string"
+                          },
+                          "friendId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "day": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          }
+                        },
+                        "required": [
+                          "bubbleId",
+                          "friendId",
+                          "day"
+                        ]
+                      }
+                    },
+                    "dayAnswered": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "changeId",
+                    "row",
+                    "stars",
+                    "starsNow",
+                    "closed",
+                    "dayAnswered"
                   ]
                 }
               }
