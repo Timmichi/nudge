@@ -31,6 +31,8 @@ public struct ComponentsGallery: View {
                 Text("Finishing the check-in").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 FinishChipsStates()
+                Text("Streak milestone").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                StreakMilestoneStates()
                 Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Text draft").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

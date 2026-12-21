@@ -17,3 +17,9 @@ import Testing
         #expect(chip.spoken == "Priya, up to 4 of 5 pips. Noah, down to 2 of 5 pips.")
     }
 }
+
+/// The milestone screen's days (spec F7: "only when the flame changes colour, at 7, 30, 100 and 365 days"). Break: a
+/// full screen on an ordinary day, or none on day 7.
+@Test func theMilestonesAreTheFlamesColourDays() {
+    #expect([6, 7, 8, 29, 30, 31, 99, 100, 364, 365, 366].filter(StreakMilestone.at) == [7, 30, 100, 365])
+}
