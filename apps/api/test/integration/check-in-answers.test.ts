@@ -318,6 +318,40 @@ describe("when a day settles", () => {
     ]);
   });
 
+  const settledBy = async () =>
+    (await pool.query<{ day: string; settled_by: string | null }>(
+      "select day::text as day, settled_by from check_in_days where user_id = $1 order by day",
+      [a.id],
+    )).rows;
+
+  // check_in_days.settled_by is the product-market-fit report's "check-in answered or closed unanswered". Break: a day
+  // all answered by tap settling with no settled_by.
+  it("marks a day all answered by tap as answered", async () => {
+    const id = await basketball();
+    await call(a, "GET", "/v1/check-in");
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    accounts.clock.now = at("2026-12-13T09:00:11Z");
+    await call(a, "GET", "/v1/today");
+    expect(await settledBy()).toEqual([{ day: SAT, settled_by: "answered" }]);
+  });
+
+  // A promise to yourself left blank never holds the day up, but waits until the check-in closes (12 hours after it was
+  // first shown), then counts as broken. Break: the day marked answered while it waits, so its 12-hour close is lost.
+  it("keeps a day open for a promise to yourself left blank until its check-in closes", async () => {
+    const run = (await make(a, { day: SAT, friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
+    const id = await basketball();
+    await call(a, "GET", "/v1/check-in");
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    accounts.clock.now = at("2026-12-13T09:00:11Z");
+    await call(a, "GET", "/v1/today");
+    expect(await settled(a.id)).toEqual([{ day: SAT, result: "showed_up" }]);
+    expect(await settledBy()).toEqual([{ day: SAT, settled_by: null }]);
+    accounts.clock.now = at("2026-12-13T21:01:00Z");
+    await call(a, "GET", "/v1/today");
+    expect(await settledBy()).toEqual([{ day: SAT, settled_by: "closed" }]);
+    expect(await stateOf(run, null)).toMatchObject({ state: "missed" });
+  });
+
   // "Once the day has settled" its rows can't be changed. Break: an answer rewriting a day already counted.
   it("refuses an answer once its day has settled", async () => {
     const id = await basketball();
@@ -340,5 +374,45 @@ describe("when a day settles", () => {
     expect(submit.statusCode).toBe(200);
     expect(submit.json()).toMatchObject({ days: [{ day: SAT, result: "showed_up" }] });
     expect(await totalStars(a.id)).toBe(160);
+  });
+});
+
+describe("opening the check-in again", () => {
+  interface Day {
+    day: string;
+    rows: { friendId: string | null }[];
+    answered: { bubbleId: string; answer: string }[];
+  }
+  const read = async (who: Signed) => (await call(who, "GET", "/v1/check-in")).json<{ days: Day[] }>().days;
+
+  // "Settle opens the sheet with the answers already given." Break: a reopened sheet showing Sam's row unanswered
+  // (or not at all), so he answers it again.
+  it("shows the rows already answered, and the ones still waiting", async () => {
+    const id = await basketball([sam, priya]);
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    const [day] = await read(a);
+    expect(day?.rows.map((r) => r.friendId)).toEqual([priya]);
+    expect(day?.answered).toMatchObject([{ bubbleId: id, friendId: sam, day: SAT, answer: "yes", after: null, stars: { kind: 80 } }]);
+  });
+
+  // "A day all answered is listed with rows empty", until it settles. Break: the day dropping out of the sheet while
+  // its answers can still change, or listed twice after a change.
+  it("lists a day all answered with no rows waiting, showing only the latest answer", async () => {
+    const id = await basketball();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    await tap(a, { bubbleId: id, friendId: sam, answer: "no", after: "new_day", newDay: "2026-12-15" });
+    const days = await read(a);
+    expect(days.map((d) => [d.day, d.rows.length])).toEqual([[SAT, 0]]);
+    expect(days[0]?.answered).toMatchObject([{ answer: "no", after: "new_day", newDay: "2026-12-15" }]);
+    accounts.clock.now = at("2026-12-13T09:16:00Z");
+    expect(await read(a)).toEqual([]);
+  });
+
+  // "Two accounts": B's check-in never lists A's answers. Break: answers read by bubble id or day alone.
+  it("never shows someone else's answers", async () => {
+    const id = await basketball();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    const b = await signedUp("Europe/Paris");
+    expect(await read(b)).toEqual([]);
   });
 });

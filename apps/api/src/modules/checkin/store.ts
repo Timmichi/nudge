@@ -8,7 +8,7 @@ import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type Un
 import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
 import { readBubble } from "../promises/read.js";
-import { checkInAnswers, makeUp, type CheckInAnswers } from "./answers.js";
+import { checkInAnswers, makeUp, standingAnswers, type CheckInAnswers, type Standing } from "./answers.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { renewRhythms } from "../nudges/renew.js";
@@ -42,6 +42,8 @@ export interface CheckInDay {
   // Settling it as missed (after any earlier waiting days settle missed too) would end the streak: never miss twice.
   streakAtRisk: boolean;
   rows: CheckInRow[];
+  // Its rows answered by tap, so a sheet opened again shows them answered.
+  answered: Standing[];
 }
 
 // The days waiting, and the streak now, for what's at stake ("Settle by 8:40 PM to keep your 12-day streak").
@@ -105,7 +107,21 @@ const afterFits = (g: Given, row: Waiting, today: string): boolean =>
 
 export const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
-const kindOf = (row: Waiting): CheckInRow["kind"] => (row.kind === "promise" ? "promise" : (row.nudgeType ?? "just_in_time"));
+const kindOf = (row: Pick<Waiting, "kind" | "nudgeType">): CheckInRow["kind"] =>
+  row.kind === "promise" ? "promise" : (row.nudgeType ?? "just_in_time");
+
+// A waiting row, or one answered by tap, as the check-in shows it.
+export function checkInRowOf(r: Pick<Waiting, "bubble" | "friendId" | "required">): CheckInRow {
+  const kind = r.bubble.kind === "promise" ? "promise" : "nudge";
+  return {
+    bubbleId: r.bubble.id,
+    friend: r.bubble.rows.find((x) => x.friend?.id === r.friendId)?.friend ?? null,
+    title: r.bubble.text,
+    kind: kindOf({ kind, nudgeType: r.bubble.nudgeType }),
+    required: r.required,
+    answers: answersFor({ kind, nudgeType: r.bubble.nudgeType }),
+  };
+}
 
 // Your days from the first one not settled to yesterday, with their open rows and clocks. With none settled yet, from
 // the day you joined, but no more than 8 days back: an account from before F7 starts its streak now, and anything
@@ -144,7 +160,7 @@ async function unsettled(db: Db, person: Person, today: string, rows: Waiting[])
   return { start, days };
 }
 
-async function markSettled(db: Db, person: Person, day: string, by: "submit" | "closed" | "unvisited", at: Date): Promise<void> {
+async function markSettled(db: Db, person: Person, day: string, by: "answered" | "submit" | "closed" | "unvisited", at: Date): Promise<void> {
   await db.query(
     `insert into check_in_days (user_id, day, settled_at, settled_by) values ($1, $2, $3, $4)
      on conflict (user_id, day) do update set settled_at = excluded.settled_at, settled_by = excluded.settled_by
@@ -196,6 +212,10 @@ export async function settleDueIn(
       await closeRows(db, you, on, today, clock);
       await markSettled(db, person, step.day, step.close, clock);
       rows = rows.filter((r) => r.day !== step.day);
+    } else if (on.length === 0 && days.find((d) => d.day === step.day)?.lastAnswerAt != null) {
+      // All answered by tap, with nothing left open on it: its check-in is done. (A promise to yourself left blank
+      // keeps it open until it closes, below.)
+      await markSettled(db, person, step.day, "answered", clock);
     }
     const day = await settleDay(db, you, step.day, today, step.close === null ? [] : on.filter((r) => r.required));
     if (day !== null) settled.push(day);
@@ -258,9 +278,12 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         // Only a day with a row that must be answered can settle as missed; one with optional rows only (a promise to
         // yourself, a late nudge) settles as it stands, like a day between (CodeRabbit on #373).
         const required = [...new Set(rows.filter((r) => r.required).map((r) => r.day))];
-        const between = await settlingBetween(db, you, settled, required, today, waiting[0]);
+        const answered = await standingAnswers(db, you, await firstUnsettled(db, person, today));
+        // A day all answered by tap waits to settle with nothing open on it, and is listed with its answers.
+        const listed = [...new Set([...waiting, ...answered.map((r) => r.day)])].sort();
+        const between = await settlingBetween(db, you, settled, required, today, listed[0]);
         const days: CheckInDay[] = [];
-        for (const day of waiting) {
+        for (const day of listed) {
           const shown = await db.query<{ closes_at: Date }>(
             `insert into check_in_days (user_id, day, first_shown_at, closes_at) values ($1, $2, $3, $4)
              on conflict (user_id, day) do update set first_shown_at = coalesce(check_in_days.first_shown_at, excluded.first_shown_at),
@@ -272,16 +295,8 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
             day,
             streakAtRisk: atStake(settled, between, required, day),
             closesAt: shown.rows[0]?.closes_at ?? closesAt(person.timeZone, day, clock),
-            rows: rows
-              .filter((r) => r.day === day)
-              .map((r) => ({
-                bubbleId: r.bubble.id,
-                friend: r.bubble.rows.find((x) => x.friend?.id === r.friendId)?.friend ?? null,
-                title: r.bubble.text,
-                kind: kindOf(r),
-                required: r.required,
-                answers: answersFor(r),
-              })),
+            rows: rows.filter((r) => r.day === day).map(checkInRowOf),
+            answered: answered.filter((r) => r.day === day),
           });
         }
         return { days, streak: streakOf(settled).days };
