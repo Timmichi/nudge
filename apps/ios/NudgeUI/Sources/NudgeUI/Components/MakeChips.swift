@@ -6,23 +6,37 @@ import SwiftUI
 public struct MakeChips: View {
     let onSoftPage: Bool
     let glass: Namespace.ID?
+    let latest: LatestPill?
     let onPromise: () -> Void
     let onReminder: () -> Void
     let onNote: () -> Void
 
-    /// - Parameter glass: the namespace of the `GlassEffectContainer` the chips sit in, so they morph with it.
+    /// - Parameters:
+    ///   - glass: the namespace of the `GlassEffectContainer` the chips sit in, so they morph with it.
+    ///   - latest: the chat's back to the newest, at the row's right end (spec 010, "Back to the newest").
     public init(
-        onSoftPage: Bool, glass: Namespace.ID? = nil, onPromise: @escaping () -> Void,
+        onSoftPage: Bool, glass: Namespace.ID? = nil, latest: LatestPill? = nil, onPromise: @escaping () -> Void,
         onReminder: @escaping () -> Void, onNote: @escaping () -> Void
     ) {
         self.onSoftPage = onSoftPage
         self.glass = glass
+        self.latest = latest
         self.onPromise = onPromise
         self.onReminder = onReminder
         self.onNote = onNote
     }
 
     public var body: some View {
+        HStack(alignment: .top, spacing: NudgeSpace.s) {
+            chips
+            if let latest {
+                Spacer(minLength: 0)
+                latest
+            }
+        }
+    }
+
+    private var chips: some View {
         // At large text sizes, or on a small phone, the three don't fit across: they wrap, never cut short.
         ViewThatFits(in: .horizontal) {
             row { all }

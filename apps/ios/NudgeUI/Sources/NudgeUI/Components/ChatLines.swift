@@ -192,9 +192,12 @@ public struct NudgeCooking: View {
 }
 
 /// Nudge's mark beside its lines, the same size in each so they line up.
-private struct ChatMark: View {
+struct ChatMark: View {
+    /// Its column's width, so what sits under a line (the who chips, the quick replies) lines up with the line.
+    static let width: CGFloat = 24
+
     var body: some View {
-        NudgeMark(size: 18).frame(width: 24, height: 40)
+        NudgeMark(size: 18).frame(width: Self.width, height: 40)
     }
 }
 
