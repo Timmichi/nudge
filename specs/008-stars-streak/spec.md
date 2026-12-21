@@ -21,8 +21,9 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    the at-risk flame; a second miss in a row starts it over. A month with no miss gets the white-gold ring.
 3. **The check-in.** When your day ends (3 AM), nothing is decided. Open things wait, and the next open starts with
    "Did these happen yesterday?" (or "Welcome back", a section per day, up to 7 days back). Each row has two answers,
-   and Submit settles each day in order: pips, missed days and the streak, stars, rhythms. The "2 to settle · Monday counts as
-   missed at 8:40 PM" pill ("Settle by 8:40 PM to keep your 12-day streak" when that day would end it; "closes at 8:40 PM" when only rows you can leave wait; "tomorrow at 3:05 AM" when it closes after today) brings it back after Later.
+   and each tap counts at once (stars and rhythms on the tap; "Each tap counts", below). Each day
+   settles in order once it's all answered and you leave the sheet: pips, missed days and the streak. The "2 to settle · Monday counts as
+   missed at 8:40 PM" pill ("Settle by 8:40 PM to keep your 12-day streak" when that day would end it; "closes at 8:40 PM" when only rows you can leave wait; "tomorrow at 3:05 AM" when it closes after today) brings it back after Finish later.
 4. **Pips that move.** Down one for a broken promise or a rhythm running out (then one more every rhythm length while overdue), up
    one for every three separate days you did something for that friend, at most one change per friend a day.
 5. **Moments.** Every day the streak goes up takes over the screen for a moment: the flame grows in the middle, the
@@ -76,7 +77,7 @@ counts on; empty on a `wiped` row, so no week counts it), created at. Unique per
   migration drops `stars_earned` and `stars_from_wiped` (expand-only, as `0006` did).
 
 **`check_in_days`** (new): user, day, first shown at, closes at (first shown + 12 h, never past 7 days after the day
-ended), settled at, settled by (`submit`, `closed` or `unvisited`: nobody came back within 7 days). Unique per user and
+ended), settled at, settled by (`answered`: every row answered by tap, 2026-12-20; `submit`, the old Submit; `closed`; or `unvisited`: nobody came back within 7 days), last answer at (the check-in clock at the latest tap, for the guards in "Each tap counts"). Unique per user and
 day. "Settled by" is the product-market-fit report's "check-in answered or closed unanswered".
 
 **`settled_days`** (new): user, day, result (`showed_up`, `quiet` or `missed`), left open (for a
@@ -108,7 +109,7 @@ and `star_events`, the check-in from `check_in_days.settled_by`, and the pip cha
   best, days showed up, at risk, month ring, the next milestone and the flame's colour.
 - **`pips.ts`**: a friend's change for a settled day: one at most, a loss beats a gain, a day with a loss doesn't count
   toward the next pip, never below 1 or above 5, "made up" cancels its own loss.
-- **`checkin.ts`**: which days wait, each one's closing time, which answers each row offers, and what Submit settles.
+- **`checkin.ts`**: which days wait, each one's closing time, which answers each row offers, and which days settle now (a day all answered waits out its guard).
 - **Property tests (fast-check)**, as section 9 requires: a friend never earns more than their biggest thing in a day;
   a week that started after task 2 shipped never passes 800; any order of done and Undo ends with the same total as doing only what's left; the
   streak never drops after a single miss; two misses in a row always end it, and a quiet day between them doesn't count as one; every
@@ -119,8 +120,9 @@ and `star_events`, the check-in from `check_in_days.settled_by`, and the pip cha
 An hourly job (the F5 job's queue) settles, oldest first and in one transaction per user: every day that ended (3 AM)
 with nothing waiting, at once, unless an earlier day is still waiting (days always settle in date order, so pips come
 out the same whatever order things were answered in: a later finished day waits for the earlier check-in); every check-in day past its closing time; and every day 7 days old that nobody came back
-for. Submit settles the same way at once. A day with something still waiting (promises to yourself and late nudges
-aside, as in Submit) puts the streak "on hold": no strike and no pip until it settles.
+for. A day all answered by tap settles the same way once its guard has passed ("Each tap counts"). A day with
+something still waiting (promises to yourself and late nudges aside) puts the streak "on hold": no strike and no pip
+until it settles.
 
 **Before 3 AM**, today isn't settled, but the streak can already go up: when the last open thing on Today is answered on
 a day you showed up for someone, the done answer carries `streak: { days, wentUp }`, counting today as cleared. It
@@ -139,7 +141,6 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 
 **Later** (fixed before production; CodeRabbit on the F7 stack, 2026-12-15):
 - A Yes on a later day's rhythm nudge is skipped when an earlier promise's catch-up already closed it (#371).
-- Submit doesn't store its `actionId`, so a retry after a new day can answer that day's nudge (#360).
 - The 31-day cleanup of old waiting rows can close a later required day as quiet (#356).
 - After more than 31 days away, one read settles only 31 days, so an older promise can wait past its closing time (#359).
 - A birthday nudge turned off and on again can come back to a settled day and wait there (#359).
@@ -153,7 +154,6 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 - A rhythm loss reads the friend's rhythm as it is now, not as it was on the day settling (#357, #372).
 - A birthday nudge re-dated by an edit still counts as seen before its new day, so it must be answered (#355).
 - An older row shown again (a birthday turned back on) can keep a check-in open past its closing time (#359).
-- A Submit's answer reports nothing for a day its own first settling pass settled (#360).
 - A Yes that renews a rhythm can close your own edited nudge without asking "Still want to do this?" (#360).
 - A make-up moved to a later day is judged by its new day, not the day it was picked (#373): check both that the day
   picked (first_day) is within 7 days and that it was kept within 7 days.
@@ -163,12 +163,44 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
   it for long, the answer comes back later and less of Undo's window is left (CodeRabbit on #397).
 - `POST /streak/seen` keeps whatever `days` the app sends; a value above the real streak would hide the went-up moment
   until the streak passes it (your own account only; Claude review of #396).
-- A Submit whose answer is lost on the way back is retried as "no longer waiting", so a new day picked under a No is
-  never asked for and nothing says so (#364; keep the pick until its own call goes through).
 - "Full week ★" plays again after Undo and a second done reach 800 in the same week: the server keeps
   `full_week_shown_on` but no answer says it already played (#419).
 - The streak sheet shows this month only, with no way back to earlier months (#423).
 - Pips show on the friend page, the hold stage and the check-in's lines, not on Friends' rows (task 12).
+
+## Each tap counts (Tim, 2026-12-16 and 2026-12-20)
+
+Tim, 2026-12-16: "Every time you respond to something, it immediately does that action … no weird behavior where you're
+doing a bunch of stuff and then it just does it in bulk." On 2026-12-20 he OK'd this section, the API rows below and
+the design (board "Exploring · check-in, each tap counts", row "Steps · v3", with no Undo).
+
+- **A tap counts at once.** Yes keeps the promise or does the nudge on the row's day: its stars (the stars chip moves) and
+  its rhythm. No breaks the promise (`missed`). Move to today puts the rhythm nudge on today's board; Skip lets the
+  nudge go. Under a No, each pick is its own tap and replaces the No: Did it another day with a day (kept, or broken
+  and made up), "Priya cancelled", Pick a new day with a day (the make-up is made by the same tap) and Remind me (a
+  reminder for today at the default time).
+- **The row says what happened,** in its line: "Kept · ★ +80", "Broken", "On today's board", "Done · ★ +40", "Kept on
+  Sunday · ★ +40". The row never changes height (the question under a No aside). There is no Undo in the check-in.
+- **A tap that can't save** puts the pick back, and the row's line says "Couldn't save · Try again". Nothing waits to be
+  sent later; the same answer sent twice counts once.
+- **Changing your mind.** Any other option on the row replaces the earlier answer in one step: Yes after a No, or
+  switching between Pick a new day, Did it another day, Remind me, Skip and "Priya cancelled". What the old answer
+  made is taken away first (its stars and the rhythm it renewed put back, a make-up promise or a reminder it made
+  deleted), then the new one counts, and the row's line shows only the new answer. Tapping Skip under a No goes back to
+  the plain No. On a promise with two friends each
+  friend's row changes on its own. Once the day has settled, the row's options are faded and can't be tapped.
+- **When a day settles.** Once every row on it that needs an answer is answered, its result, pips and the lost streak
+  are written on the next read of Today, which the app makes when you leave the sheet (Back to Today, Finish later, or
+  the app going to the background), so an answer can still be changed while the sheet is open. Two guards: never within
+  10 seconds of its last answer, and the hourly job and the check-in's own read wait 15 minutes after it. A check-in that closes (12 hours, 7 days) settles as before. Days still
+  settle in date order: a later day all answered waits for an earlier one.
+- **The footer** is a quiet "Finish later" until something is answered, then "Saved · Finish later" while rows wait, and "Back to Today" (the main button) once every row
+  is answered; the sheet never closes by itself. The note under the title starts "Your answers save as you tap." With
+  all answered, it says "All answered and saved. Friends' dots update when you go back to Today." The "to settle" pill
+  on Today counts only the rows still unanswered ("1 to settle · closes 8:40 PM"), and Settle opens the sheet with the
+  answers already given. A day that closed while the sheet was open goes quiet, with "Monday's check-in closed at 8:40
+  PM." under it.
+- **Older builds** keep `POST /check-in` (Submit) as it was, until every tester's build has this.
 
 ## The API (OK'd 2026-12-14)
 
@@ -177,7 +209,9 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 | `GET /today` (F3's) | adds `streak` (its `days` count today once it's cleared, provisional as in "Before 3 AM"), `stars`, `toSettle` (settling what's due first, never starting a check-in day's 12 hours: `closesAt` is null until the check-in has shown it); each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { on, from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
 | `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null`: the streak as it is after the answer, when today counts then (provisional, above), so also on a later answer that day (`wentUp` only until `POST /streak/seen`). It's read live, not kept with the answer: a resend gets it as it is by then. Null while an earlier day hasn't settled; `GET /today` then has it once that day can settle (a day still waiting in the check-in keeps the streak on hold). Skip, not today, promise and call off carry the same `streak`. Undo and "Sam cancelled" answer with the bare bubble for now (wrapping them changes their shape; Tim's call): after them the app reads `GET /today` |
 | `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, shortName, contactId?, title, kind: promise \| rhythm \| just_in_time \| birthday, day, required, answers }] }`; `required` is false for what may be left blank (main spec F7: a promise to yourself, a nudge Nudge made after the day started); each day also has `streakAtRisk` (settling it as missed, after any earlier waiting days settle missed too, would end the streak) and `streak` (the streak's length now), for the pill's and the closing notification's words (Tim, 2026-12-15); the first read sets `first_shown_at` |
-| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer: yes \| no \| move_to_today \| skip, after?, doneOn? }] }`; after a No on a promise with a friend, `after` is `another_day` (with `doneOn`, one of the last 7 days) or `friend_cancelled` (main spec F4's question under the row; Pick a new day and Remind me stay their own routes, after Submit); 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started (not one your own Undo brought back), which may be left blank and settle as they stand; settles those days in order and returns `{ days: [{ day, result, pips: [{ friendId, from, to, reason }], stars }], streak: { days, best, atRisk } }` (`result` null on a day that had already settled, whose result stands); 409 `not_waiting` when none of it waits any more (sent again, or its check-in closed by itself) |
+| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer: yes \| no \| move_to_today \| skip, after?, doneOn? }] }`; after a No on a promise with a friend, `after` is `another_day` (with `doneOn`, one of the last 7 days) or `friend_cancelled` (main spec F4's question under the row; Pick a new day and Remind me stay their own routes, after Submit; kept only for builds from before "Each tap counts"); 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started (not one your own Undo brought back), which may be left blank and settle as they stand; settles those days in order and returns `{ days: [{ day, result, pips: [{ friendId, from, to, reason }], stars }], streak: { days, best, atRisk } }` (`result` null on a day that had already settled, whose result stands); 409 `not_waiting` when none of it waits any more (sent again, or its check-in closed by itself) |
+| `POST /check-in/answers` | new (2026-12-20) | one row's answer: `{ actionId, bubbleId, friendId?, day, answer: yes \| no \| move_to_today \| skip, after?: another_day \| friend_cancelled \| new_day \| remind_me, doneOn?, newDay? }` (`newDay` with `new_day`: one of the next 7 days); a second answer for a row replaces the first while its day hasn't settled; the same `actionId` again answers the same. 200 `{ changeId, row: { bubbleId, friendId, day, answer, after, doneOn, newDay }, stars: { kind, keptYourWord, noneBecause, weekFull }, starsNow: { total, week }, closed: [{ bubbleId, friendId, day }], dayAnswered }` (`closed`: other waiting rows this answer took away, such as a rhythm nudge a kept promise floated off). 400 `bad_request`; 409 `not_waiting` (its day settled or closed, or another answer took the row away) |
+| `GET /check-in`, each day | adds `answered` (2026-12-20) | the rows answered by tap whose day hasn't settled, each a row as above plus `{ answer, after, doneOn, newDay, changeId, stars }`, so a sheet opened again shows them answered; a day all answered is listed with `rows` empty |
 | `POST /bubbles/:id/new-day` (F4's) | optional `friendIds` | makes up only those friends' parts; 400 `not_missed` when one isn't missed (or is made up already). Left out, every part as before. The check-in's Pick a new day sends, per promise, the friends who picked the same day: Priya on Monday and Noah on Tuesday make two promises, and Noah left on Skip makes none (OK'd 2026-12-16). |
 | `GET /stars` | new | this week against 800 and the values, for the stars sheet: `{ total, week, weekLimit, values: { text, call, … }, yourself }` |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone: `{ days, best, daysShowedUp, nextMilestone, month: [{ day, result, leftOpen: [{ title, how: unanswered \| broken }] }] }`; a quiet day has its own row, and so has today once it counts (`showed_up`, provisional like `days`, so the flames match the numbers; Tim, 2026-12-16); a day with none isn't settled (today before it counts, one still waiting, or before you joined) |
@@ -187,7 +221,9 @@ Every new route has the two-account test (B never sees or answers A's check-in).
 
 ## Screens (frames in `nudge-v1-final.pen`)
 
-Drawn: `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, `· welcome back, several days`, `Toast · to settle`,
+Drawn: the check-in as each tap counts (row "Row · morning check-in", 2026-12-20; the Submit version is in a
+"superseded" row): `Sheet/check-in · did it another day`, `· can't count`, `· reopened`, `UpNext/after closing the
+check-in`, `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, `· welcome back, several days`, `Toast · to settle`,
 `Notify/check-in-closing` (F11), `Sheet/streak`, `Sheet/streak · missed day`, `Streak/lost`, `Sheet/stars`,
 `Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0`, `Tell/welcome-back · what happened`.
 
@@ -208,7 +244,7 @@ motion, so they're tried in the motion prototype first, like Today was, then dra
 
 - The rules above, each as a fast-check property or a test written from this spec, in time zones ahead of and behind UTC.
 - Any order of done and Undo leaves `star_events` matching what's still done; the total never goes down when a row is wiped.
-- A check-in Submit sent twice settles once; B can't read or answer A's check-in; nothing settles before 3 AM.
+- A check-in answer sent twice counts once (and an old build's Submit sent twice settles once); days answered out of order settle in date order; B can't read or answer A's check-in; nothing settles before 3 AM.
 - On your iPhone, with Next day: a day with a miss and the at-risk flame, the next day cleared (the streak kept), two
   misses in a row (the lost sheet once), the check-in after three days away, a pip down for a broken promise and up after three days,
   "Already got stars for Noah today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "Full week ★", the streak going up full screen, the streak and stars sheets (screenshots).
