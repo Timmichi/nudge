@@ -116,6 +116,37 @@ describe("PATCH /v1/notes/lines/:id", () => {
     });
   });
 
+  // From /code-review: code can't tell two lines' Sams are the same Sam, so each "Sam?" is its own; a hand tag for one
+  // of a "Who?"'s friends answers it; an answer never brings back a tag removed by hand on another line; and a friend
+  // turned down as "she" is still tagged when a later edit names them. Break: line 2's Sam answered by line 1's, a
+  // "Who?" left with one choice fewer, a removed tag back, or the edit's Priya tag blocked.
+  it("answers each Sam? on its own, and never blocks or brings back a tag", async () => {
+    const [samKim] = await sams(a);
+    const [tent, birthday] = [line("Sam said he'd bring the tent"), line("Sam's birthday is Friday")];
+    const lands = line("She lands at 6");
+    const [vegetarian, coffee] = [line("She's been vegetarian since last year"), line("Coffee with her soon")];
+    const saved = await save(a, null, [tent, birthday, lands, vegetarian, coffee]);
+    expect((await changed(a, tent.id, { who: { said: "Sam", answer: samKim } })).lines[1]?.unsure).toHaveLength(1);
+
+    await who(vegetarian.id, "She", "p1", [priya, noah]);
+    await who(coffee.id, "her", "p1", [noah]);
+    // Priya removed from the coffee line by hand earlier.
+    await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) select note_id, user_id, id, $2, 'removed' from note_lines where id = $1", [
+      coffee.id,
+      priya,
+    ]);
+    const added = await changed(a, vegetarian.id, { tags: { add: [priya] } });
+    expect(added.lines.slice(3).map((l) => [l.tags, l.unsure])).toEqual([
+      [[{ friendId: priya, state: "you" }], []],
+      [[], []],
+    ]);
+
+    await who(lands.id, "She", "p2", [priya, noah]);
+    await changed(a, lands.id, { who: { said: "She", answer: "not_a_friend" } });
+    const edited = await save(a, saved.version, [tent, birthday, { id: lands.id, text: "She lands at 6, Priya will pick her up" }, vegetarian, coffee]);
+    expect(edited.lines[2]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+  });
+
   // Plan: the Me tag is yours, Nudge's or removed. Break: Me not saved, or removing it leaving it on.
   it("sets and removes the Me tag", async () => {
     const away = line("Away Jan 3 to 10");

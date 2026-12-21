@@ -37,17 +37,35 @@ async function tagAsYours(db: Db, userId: string, noteId: string, lineId: string
   }
 }
 
-// Answers the "Who?" (or "Sam?") on every line of the page about the same person: the friend picked is tagged as
-// yours, the other choices are removed. Not a friend removes them all and keeps the lines' other tags.
-async function answerWho(db: Db, userId: string, noteId: string, persons: string[], answer: string): Promise<void> {
-  const lines = await db.query<{ line_id: string }>(
-    `update note_tags set state = 'removed'
-     where note_id = $1 and user_id = $2 and state = 'unsure' and person = any($3::text[])
-     returning line_id::text`,
-    [noteId, userId, persons],
+// Answers the "Who?" (or "Sam?") on `lineId` and every other line of the page about the same person: the friend picked
+// is tagged as yours, except on another line where you removed them by hand (from /code-review). The choices not
+// picked are dropped, not removed, so a later edit naming one of them still tags it. Not a friend drops them all and
+// keeps the lines' other tags.
+async function answerWho(db: Db, userId: string, noteId: string, lineId: string, persons: string[], answer: string): Promise<void> {
+  if (answer !== NOT_A_FRIEND) {
+    await db.query(
+      `insert into note_tags (note_id, user_id, line_id, friend_id, state)
+       select distinct $1::uuid, $2::uuid, t.line_id, $4::uuid, 'you' from note_tags t
+       where t.note_id = $1 and t.user_id = $2 and t.state = 'unsure' and t.person = any($3::text[]) and t.line_id <> $5
+       on conflict (line_id, friend_id) do update set state = 'you', said = null, person = null where note_tags.state = 'unsure'`,
+      [noteId, userId, persons, answer, lineId],
+    );
+    await tagAsYours(db, userId, noteId, lineId, [answer]);
+  }
+  await db.query("delete from note_tags where note_id = $1 and user_id = $2 and state = 'unsure' and person = any($3::text[])", [
+    noteId,
+    userId,
+    persons,
+  ]);
+}
+
+// The people the line's "Who?"s are about, by the words said or by a friend among the choices.
+async function waitingOn(db: Db, userId: string, lineId: string, where: string, value: unknown): Promise<string[]> {
+  const found = await db.query<{ person: string }>(
+    `select distinct person from note_tags where line_id = $1 and user_id = $2 and state = 'unsure' and ${where}`,
+    [lineId, userId, value],
   );
-  if (answer === NOT_A_FRIEND) return;
-  for (const lineId of new Set(lines.rows.map((r) => r.line_id))) await tagAsYours(db, userId, noteId, lineId, [answer]);
+  return found.rows.map((r) => r.person);
 }
 
 export function createLineChanger(pool: pg.Pool): LineChanger {
@@ -71,11 +89,7 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         if (!(await allYourFriends(db, userId, [...(change.tags?.add ?? []), ...picked]))) return { status: "bad_request" };
         let persons: string[] = [];
         if (change.who !== undefined) {
-          const waiting = await db.query<{ person: string }>(
-            "select distinct person from note_tags where line_id = $1 and user_id = $2 and state = 'unsure' and said = $3",
-            [lineId, userId, change.who.said],
-          );
-          persons = waiting.rows.map((r) => r.person);
+          persons = await waitingOn(db, userId, lineId, "said = $3", change.who.said);
           if (persons.length === 0) return { status: "bad_request" };
         }
         if (change.date !== undefined) {
@@ -87,7 +101,12 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
           if (dated.rowCount === 0) return { status: "bad_request" };
         }
 
-        if (change.who !== undefined) await answerWho(db, userId, noteId, persons, change.who.answer);
+        if (change.who !== undefined) await answerWho(db, userId, noteId, lineId, persons, change.who.answer);
+        // A friend added by hand who was one of a "Who?"'s choices answers it (from /code-review).
+        for (const friendId of new Set(change.tags?.add ?? [])) {
+          const about = await waitingOn(db, userId, lineId, "friend_id = $3::uuid", friendId);
+          if (about.length > 0) await answerWho(db, userId, noteId, lineId, about, friendId);
+        }
         await tagAsYours(db, userId, noteId, lineId, [...new Set(change.tags?.add ?? [])]);
         if ((change.tags?.remove ?? []).length > 0) {
           await db.query("update note_tags set state = 'removed' where line_id = $1 and user_id = $2 and friend_id = any($3::uuid[])", [

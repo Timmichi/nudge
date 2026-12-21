@@ -44,7 +44,8 @@ async function yourFriends(db: Db, userId: string): Promise<TaggableFriend[]> {
 }
 
 // Tags a line by code: new auto tags for names it says, and "Sam?" for a first name two friends share. A tag already
-// on the line in any state (removed included) is left as it is.
+// on the line in any state (removed included) is left as it is. Code can't tell whether two lines' Sams are the same
+// Sam, so each line's "Sam?" is its own person (from /code-review); only the reading call joins lines.
 async function tagByCode(db: Db, userId: string, noteId: string, lineId: string, text: string, friends: TaggableFriend[]): Promise<void> {
   const found = codeTags(text, friends);
   const rows = [
@@ -54,9 +55,9 @@ async function tagByCode(db: Db, userId: string, noteId: string, lineId: string,
   for (const [i, row] of rows.entries()) {
     await db.query(
       `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
-       values ($1, $2, $3, $4, $5, $6, $6, now() + $7 * interval '1 millisecond')
+       values ($1, $2, $3, $4, $5, $6, $8, now() + $7 * interval '1 millisecond')
        on conflict (line_id, friend_id) do nothing`,
-      [noteId, userId, lineId, row.friendId, row.state, row.said, i],
+      [noteId, userId, lineId, row.friendId, row.state, row.said, i, row.said === null ? null : `${lineId}:${row.said}`],
     );
   }
 }
