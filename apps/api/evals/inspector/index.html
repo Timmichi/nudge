@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nudge chat inspector</title>
+<style>
+  body { font: 14px/1.45 -apple-system, system-ui, sans-serif; margin: 0; color: #1d1d1f; background: #f5f5f7; }
+  header { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid #ddd; padding: 10px 16px; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; display: inline; }
+  header .facts { color: #555; margin-left: 8px; }
+  button { font: inherit; padding: 4px 12px; border-radius: 8px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  button.main { background: #7a1f2b; color: #fff; border-color: #7a1f2b; }
+  #open { margin-top: 8px; color: #555; }
+  #open .card { display: inline-block; margin: 2px 6px 2px 0; }
+  main { padding: 16px; padding-bottom: 90px; }
+  .said { font-weight: 600; margin: 18px 0 6px; }
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .step { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 10px; overflow: auto; max-height: 560px; }
+  .step h2 { font-size: 13px; margin: 0 0 8px; color: #555; }
+  .label { font-size: 12px; color: #777; margin-top: 8px; }
+  pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 2px 0; }
+  ol { margin: 0; padding-left: 18px; }
+  .marker { background: #fff3c4; }
+  .line { background: #e9e9eb; border-radius: 14px; padding: 6px 10px; display: inline-block; margin-bottom: 8px; }
+  .card { border: 1px solid #ccc; border-radius: 10px; padding: 6px 8px; margin-bottom: 8px; }
+  .card .kind { font-size: 11px; text-transform: uppercase; color: #7a1f2b; }
+  .card .what { font-weight: 600; }
+  .ask { color: #7a1f2b; }
+  .problem { color: #b00020; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; padding: 10px 16px; display: flex; gap: 8px; }
+  footer input { flex: 1; font: inherit; padding: 8px 12px; border-radius: 18px; border: 1px solid #bbb; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nudge chat inspector</h1>
+  <button id="new">New conversation</button>
+  <button id="next-day">Next day</button>
+  <span class="facts" id="facts"></span>
+  <div id="open"></div>
+</header>
+<main id="entries"></main>
+<footer>
+  <input id="text" placeholder="Tell Nudge anything, as on the phone" autofocus>
+  <button class="main" id="send">Send</button>
+</footer>
+<script src="/page.js"></script>
+</body>
+</html>
