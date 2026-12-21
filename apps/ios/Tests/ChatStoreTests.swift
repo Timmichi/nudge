@@ -470,6 +470,27 @@ import Testing
         #expect(saved["edited"] as? [String] == ["time"])
     }
 
+    /// A time you changed by hand stays yours after "make it Saturday" brings the card back from Nudge with it (from
+    /// /code-review). Break: the 8 PM counted as Nudge's after its change.
+    @Test func yourChangeStaysYoursAfterNudgeChangesTheCard() async throws {
+        let (store, server) = store([
+            Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-19", time: "20:00"), .json(.created, Self.bubble),
+            .json(.noContent, "{}"),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        let item = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        guard case .card(let before, _) = item.body else { return }
+        var after = before
+        after.time = "20:00"
+        store.handChanged(item.id, from: before, to: after)
+        await store.send("make it Saturday")
+        await store.save(item.id, savedWords: "Promised")
+        for _ in 0..<2000 where server.requests.count < 4 { try? await Task.sleep(for: .milliseconds(1)) }
+
+        let saved = try sent(server, 3)
+        #expect(saved["edited"] as? [String] == ["time"])
+    }
+
     private static let bubble =
         #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner with Noah","details":"","countsAs":"meet_up","#
         + #""stars":80,"day":"2026-12-18","time":"19:00","state":"open","label":"Promise","line":null,"place":null,"#

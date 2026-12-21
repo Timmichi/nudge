@@ -307,7 +307,12 @@ import Observation
             let beforeActionId = items[open].actionId
             items[open].body = .card(card, saved: nil)
             items[open].actionId = actionId
-            items[open].proposed = proposed
+            // Your changes so far stay yours, though they come back on Nudge's new card.
+            var replaced = proposed
+            if let earlier = items[open].proposed {
+                replaced.byHand = Self.ordered(earlier.byHand + Self.edited(from: earlier.card, to: before))
+            }
+            items[open].proposed = replaced
             light(id, changed)
             if let index = items.firstIndex(where: { $0.id == you }),
                 case .you(let text, let answered, nil) = items[index].body
@@ -427,9 +432,15 @@ import Observation
             if let index = items.firstIndex(where: { $0.id == id }) {
                 items[index].body = .card(card, saved: savedWords)
                 if let proposed = items[index].proposed {
-                    let edited = Self.edited(from: proposed.card, to: card)
-                    // Never waited on: the card is saved whatever this answers.
-                    Task { _ = await ChatCalls.cardSaved(api, proposed, kind: card.kind, edited: edited) }
+                    let edited = Self.ordered(proposed.byHand + Self.edited(from: proposed.card, to: card))
+                    // Never waited on: the card is saved whatever this answers. Tried again as a save is; the server
+                    // keeps one entry per card, so a retry never counts twice.
+                    let clock = clock
+                    Task {
+                        _ = await Saving.send("chat card saved", pause: .seconds(1), clock: clock) {
+                            await ChatCalls.cardSaved(api, proposed, kind: card.kind, edited: edited)
+                        }
+                    }
                 }
             }
             keep()
@@ -563,6 +574,11 @@ import Observation
         if before.countsAs != after.countsAs { parts.insert(.countsAs) }
         if before.pings != after.pings { parts.insert(.reminder) }
         return parts
+    }
+
+    /// Field names once each, in the server's order.
+    nonisolated static func ordered(_ fields: [String]) -> [String] {
+        ["what", "details", "line", "day", "time", "happensOn", "friends", "countsAs", "pings"].filter(fields.contains)
     }
 
     /// The fields changed by hand since Nudge filled the card in, as the server names them (`edited`).

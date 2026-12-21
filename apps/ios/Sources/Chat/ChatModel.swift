@@ -102,6 +102,9 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
         let actionId: String
         let place: Int
         let card: ProposedCard
+        /// Fields you changed by hand before a later message changed the card: they went back to Nudge and came back
+        /// on its new card, and are still yours (from /code-review).
+        var byHand: [String] = []
     }
 
     var id = UUID()

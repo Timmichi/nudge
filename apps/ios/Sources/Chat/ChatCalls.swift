@@ -1,9 +1,12 @@
 import Foundation
+import OSLog
 import OpenAPIRuntime
 
 /// The chat's calls (specs/010-nudge-agent, plan "Proposed routes"). Only the server calls the AI; the phone sends your
 /// words and saves through the same routes as making things by hand.
 enum ChatCalls {
+    private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
+
     /// What Nudge answered a message.
     enum Answer: Equatable, Sendable {
         case cards(line: String, [ProposedCard], offerNote: Bool)
@@ -150,8 +153,13 @@ enum ChatCalls {
         do {
             switch try await api.chatCardSaved(body: .json(body)) {
             case .noContent: return .saved(.init())
-            case .badRequest: return .refused("bad_request")
-            case .notFound: return .refused("not_found")
+            // The server says this card wasn't in that answer: a mismatch to find, so it's logged.
+            case .badRequest:
+                log.error("chat card saved: the server had no such card")
+                return .refused("bad_request")
+            case .notFound:
+                log.error("chat card saved: the server had no such message")
+                return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
