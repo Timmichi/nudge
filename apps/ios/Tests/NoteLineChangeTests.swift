@@ -129,6 +129,40 @@ import Testing
         #expect(server.requests.filter { $0.method == .patch }.count == 1)
     }
 
+    // Break: a typing save that works clearing "Couldn't save your change · Try again", so the change that didn't get
+    // through is lost without a word.
+    @Test func aTypingSaveKeepsAFailedChangeShowing() async throws {
+        let server = FakeServer([.json(.ok, Self.page()), .offline])
+        let notes = Self.store(server)
+        await notes.load()
+        await notes.change("a", Self.noah)
+        #expect(notes.problem == .couldntChange(line: "a", Self.noah))
+        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        // A save's answer also says whether the lines had crisis words.
+        server.then(.json(.ok, Self.page().replacingOccurrences(of: "}]}", with: #"}],"crisis":false}"#)))
+        await notes.flush()
+        #expect(server.requests.last?.method == .put)
+        #expect(notes.page?.version == "v1")
+        #expect(notes.problem == .couldntChange(line: "a", Self.noah))
+    }
+
+    // Break: a read of the page sent before a change landing after the change's answer, so the tag just added goes
+    // away until the next read.
+    @Test func aSlowReadNeverLandsOverAChange() async throws {
+        let slow = FakeServer.Held(.json(.ok, Self.page()))
+        let server = FakeServer([
+            .json(.ok, Self.page()), .held(slow), .json(.ok, Self.page(tags: #"[{"friendId":"noah","state":"you"}]"#)),
+        ])
+        let notes = Self.store(server)
+        await notes.load()
+        let reading = Task { await notes.load() }
+        await slow.sent()
+        await notes.change("a", Self.noah)
+        slow.release()
+        await reading.value
+        #expect(notes.page?.lines.first?.tags.map(\.friendId) == ["noah"])
+    }
+
     // Break: two quick taps sent at once, so the first answer, landing last, shows the tags from before the second.
     @Test func quickChangesShowTheLastAnswer() async throws {
         let first = FakeServer.Held(.json(.ok, Self.page(tags: #"[{"friendId":"noah","state":"you"}]"#)))
