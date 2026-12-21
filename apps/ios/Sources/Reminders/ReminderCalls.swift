@@ -1,0 +1,97 @@
+import Foundation
+import OpenAPIRuntime
+
+/// A reminder as the server has it (specs/012-reminders): one title, for a friend or Just me, and any number of pings.
+struct ReminderItem: Equatable, Sendable, Identifiable {
+    /// One notification: a calendar day and a clock time in your time zone ("2026-12-18", "09:00").
+    struct Ping: Equatable, Hashable, Sendable {
+        let day: String
+        let time: String
+        /// Already sent: a change keeps it, and it can't be changed.
+        var sent = false
+    }
+
+    let id: String
+    /// nil for Just me.
+    let friendId: String?
+    let what: String
+    let details: String
+    /// WHEN IT HAPPENS; nil when it isn't set.
+    let happensOn: String?
+    /// WHEN IT HAPPENS, or with none its last ping's day; nil for No day yet.
+    let day: String?
+    /// Soonest first.
+    let pings: [Ping]
+}
+
+/// What the reminder card sends to make a reminder (POST /v1/reminders).
+struct ReminderDraft: Equatable, Sendable {
+    var what = ""
+    var details = ""
+    /// nil for Just me.
+    var friendId: String?
+    var happensOn: String?
+    /// The pings; nil leaves them to the server's default, [] with no `happensOn` is No day yet.
+    var pings: [ReminderItem.Ping]?
+
+    /// Save reminder is on once What has words (the server refuses one without).
+    var canSave: Bool { !what.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
+/// The reminder calls (specs/012-reminders, plan.md "Routes"), each read into `Saving.Answer`. The ids sent make each
+/// one safe to repeat.
+enum ReminderCalls {
+    /// GET /v1/reminders/default-pings for a reminder card: with `happensOn`, a week before it at 9 AM (today when
+    /// sooner); without, `day` at 9 AM, or an hour from now once that has passed. nil when it can't be read.
+    static func defaultPings(_ api: Client, day: String, happensOn: String?) async -> [ReminderItem.Ping]? {
+        guard
+            let output = try? await api.defaultPings(
+                query: .init(_for: .reminder, day: happensOn == nil ? day : nil, happensOn: happensOn)),
+            case .ok(let ok) = output, case .json(let body) = ok.body
+        else { return nil }
+        return body.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
+    }
+
+    /// POST /v1/reminders. A resend with the same `actionId` answers the reminder already made. Refused with
+    /// `past_ping` (a ping not in the future), `no_ping` (WHEN IT HAPPENS with no ping) or `not_found` (the friend is
+    /// gone).
+    static func make(_ api: Client, actionId: String, _ fields: ReminderDraft) async -> Saving.Answer<ReminderItem> {
+        let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            switch try await api.makeReminder(
+                body: .json(
+                    .init(
+                        actionId: actionId, friendId: fields.friendId,
+                        what: fields.what.trimmingCharacters(in: .whitespacesAndNewlines),
+                        details: details.isEmpty ? nil : details, happensOn: fields.happensOn,
+                        pings: fields.pings?.map { .init(day: $0.day, time: $0.time) })))
+            {
+            case .created(let made): return .saved(item(try made.body.json))
+            case .ok(let resent): return .saved(item(try resent.body.json))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            // Only with fromBubbleId (Remind me instead), which this card doesn't send: the nudge couldn't be Skipped.
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "not_open")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    static func item(_ reminder: Components.Schemas.Reminder) -> ReminderItem {
+        ReminderItem(
+            id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
+            happensOn: reminder.happensOn, day: reminder.day,
+            pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) })
+    }
+
+    /// Why a reminder couldn't be saved, in words for the card.
+    static func why(_ reason: String) -> String {
+        switch reason {
+        case "past_ping": "That time has passed. Pick a later one."
+        case "no_ping": "Pick when to remind you."
+        case "not_found": "That friend isn't on your list anymore. Pick someone else."
+        default: "Couldn't save · Try again"
+        }
+    }
+}
