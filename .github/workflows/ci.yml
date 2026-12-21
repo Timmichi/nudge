@@ -346,23 +346,37 @@ jobs:
             | sed -E "s|^::error |::warning |; s|file=[^,:]*|file=$spec|"
 
   publish-image:
-    # After CI's checks passed on a push to main: build the API image for this commit once, publish it and sign
-    # it (deploy-staging.yml, plan.md "Build once"; it runs its own secret scan first). Never on pull requests.
+    # After the server checks passed on a push to main: build the API image for this commit once, publish and sign
+    # it, and deploy it to staging (deploy-staging.yml, plan.md "Build once"; it runs its own secret scan first).
+    # It doesn't wait for `ios`: the API never needs the iOS build, and a Mac can take an hour to free up. Never on
+    # pull requests.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [guard, api, api-integration, ios]
+    needs: [guard, api, api-integration]
     permissions:
       contents: read
       packages: write
       id-token: write
       attestations: write
       deployments: write # deploy-staging.yml's api job writes the staging deployment record
-      actions: read # deploy-staging.yml's app job checks whether a newer run has uploaded
     uses: ./.github/workflows/deploy-staging.yml
     # A called workflow's jobs get an environment secret only if the caller passes it by name, even though they
     # name the environment themselves; an unpassed one is an empty string, with no error. These exist only in the
-    # staging environment (no repository secrets), which the api and app jobs name. GitHub docs, "Reuse workflows".
+    # staging environment (no repository secrets), which the called jobs name. GitHub docs, "Reuse workflows".
     secrets:
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+  publish-app:
+    # After the staging API deploy and the `ios` job: upload Nudge Staging to TestFlight (testflight-staging.yml,
+    # plan.md "TestFlight"), so the app never reaches TestFlight before the staging API it calls. Never on pull
+    # requests.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [publish-image, ios]
+    permissions:
+      contents: read
+      actions: read # testflight-staging.yml checks whether a newer run has uploaded
+    uses: ./.github/workflows/testflight-staging.yml
+    # Passed by name, as for publish-image above.
+    secrets:
       DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
       DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
       PROFILE_STAGING: ${{ secrets.PROFILE_STAGING }}

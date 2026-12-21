@@ -11,10 +11,10 @@
 #   scripts/newer-staging-upload.sh
 set -euo pipefail
 
-# The upload job, as CI's runs name it (ci.yml's publish-image job calls deploy-staging.yml, whose job is `app`), and
-# its upload step. If the step is renamed, every started job counts: a run may skip needlessly, but never uploads a
-# lower number.
-job="publish-image / app"
+# The upload job, as CI's runs name it (ci.yml's publish-app job calls testflight-staging.yml, whose job is `app`),
+# and its upload step. If the step is renamed, every started job counts: a run may skip needlessly, but never uploads
+# a lower number. If the job is renamed, rename it here too, or newer uploads go unseen.
+job="publish-app / app"
 step="Build, check, sign and upload Nudge Staging"
 
 # Each lookup is read into a variable first, so a failed one stops here instead of looking like "no newer upload".

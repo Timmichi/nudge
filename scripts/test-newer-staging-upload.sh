@@ -42,7 +42,7 @@ jobs() {
     def steps($upload): [{name: "Set up job", conclusion: "success"}, {name: "Build, check, sign and upload Nudge Staging"} + $upload];
     [{jobs: [$ARGS.positional[] | split(":") | (.[0] | tonumber) as $a
     | {run_id: $id, run_attempt: $a, name: "publish-image / api", status: "completed", conclusion: "success", steps: steps({conclusion: "skipped"})},
-      {run_id: $id, run_attempt: $a, name: "publish-image / app"} + {
+      {run_id: $id, run_attempt: $a, name: "publish-app / app"} + {
         waiting: {status: "pending", conclusion: null, steps: []},
         cancelled: {status: "completed", conclusion: "cancelled", steps: []},
         uploading: {status: "in_progress", conclusion: null, steps: steps({status: "in_progress", conclusion: null})},
