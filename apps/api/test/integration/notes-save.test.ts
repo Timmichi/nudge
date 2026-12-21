@@ -1,0 +1,152 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// Saving a page (specs/015-notes, tasks S2): PUT /v1/notes/:day on the real database. The clock is faked.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+
+let accounts: TestAccounts;
+const { call, signedUp, friend } = promiseHelpers(() => accounts);
+
+// Los Angeles (UTC-8). Monday 21 December 2026, 10 am there.
+const la = (local: string) => new Date(new Date(`${local}Z`).getTime() + 8 * 3600_000);
+let a: Signed;
+let priya: string;
+
+interface Line {
+  id: string;
+  text: string;
+  writtenOn: string;
+  tags: { friendId: string; state: string }[];
+  unsure: { said: string; friendIds: string[] }[];
+}
+interface Page {
+  day: string;
+  title: string;
+  version: string | null;
+  lines: Line[];
+  crisis?: boolean;
+}
+
+const page = async (who: Signed, day: string) => (await call(who, "GET", `/v1/notes/${day}`)).json<Page>();
+const save = (who: Signed, day: string, version: string | null, lines: { id: string; text: string }[], title: string | null = null) =>
+  call(who, "PUT", `/v1/notes/${day}`, { title, version, lines });
+const line = (text: string) => ({ id: randomUUID(), text });
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+
+beforeEach(async () => {
+  accounts.clock.now = la("2026-12-21T10:00:00");
+  a = await signedUp("America/Los_Angeles");
+  priya = await friend(a, "Priya");
+  await friend(a, "Noah");
+});
+
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+describe("PUT /v1/notes/:day", () => {
+  // Spec: "Write 'Priya got the Figma job' and Priya's tag appears"; each line carries the day it was written. Break:
+  // code's tag missing, the page saved under another day, or the written day not today.
+  it("saves today's page, tagging names code knows, each line written today", async () => {
+    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, lines: [] });
+    const job = line("Priya got the Figma job, starts Jan 4");
+    const pasta = line("Need to try that lemon pasta recipe");
+    const saved = await save(a, "2026-12-21", null, [job, pasta]);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json<Page>()).toMatchObject({
+      title: "Monday, Dec 21",
+      crisis: false,
+      lines: [
+        { id: job.id, text: job.text, writtenOn: "2026-12-21", tags: [{ friendId: priya, state: "auto" }], unsure: [] },
+        { id: pasta.id, text: pasta.text, writtenOn: "2026-12-21", tags: [], unsure: [] },
+      ],
+    });
+    expect(await page(a, "2026-12-21")).toEqual({ ...saved.json<Page>(), crisis: undefined });
+  });
+
+  // Spec: "A line added to Monday's page on Wednesday was written Wednesday"; "Editing a line never moves its day".
+  // Break: a new line on an old page given the page's day, or an edit moving the written day.
+  it("writes a new line on an old page today, and an edit keeps a line's day", async () => {
+    const first = line("Noah is sick");
+    const monday = (await save(a, "2026-12-21", null, [first])).json<Page>();
+    accounts.clock.now = la("2026-12-23T10:00:00");
+    const later = line("He's feeling better");
+    const wednesday = await save(a, "2026-12-21", monday.version, [{ id: first.id, text: "Noah is sick, flu" }, later]);
+    expect(wednesday.json<Page>().lines.map((l) => [l.text, l.writtenOn])).toEqual([
+      ["Noah is sick, flu", "2026-12-21"],
+      ["He's feeling better", "2026-12-23"],
+    ]);
+  });
+
+  // Spec: two Sams give "Sam?"; "a removed tag never comes back on that line". Break: one Sam picked, or an edit
+  // bringing back a tag you removed.
+  it("asks which Sam, and never brings back a removed tag", async () => {
+    const samKim = (await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName: "Kim", rhythmDays: 14 })).json<{ id: string }>().id;
+    const samOrtiz = (await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName: "Ortiz", rhythmDays: 14 })).json<{ id: string }>().id;
+    const tent = line("Sam said he'd bring the tent");
+    const dinner = line("Dinner with Priya on Friday");
+    const saved = (await save(a, "2026-12-21", null, [tent, dinner])).json<Page>();
+    expect(saved.lines[0]?.unsure).toEqual([{ said: "Sam", friendIds: [samKim, samOrtiz] }]);
+    await pool.query("update note_tags set state = 'removed' where line_id = $1 and friend_id = $2", [dinner.id, priya]);
+    const edited = await save(a, "2026-12-21", saved.version, [tent, { id: dinner.id, text: "Dinner with Priya on Saturday" }]);
+    expect(edited.json<Page>().lines[1]?.tags).toEqual([]);
+  });
+
+  // Tim, 2026-12-21: code splits pasted text at its line breaks, and a paragraph over 2,000 characters at its last
+  // sentence end; a typed paragraph stays one line. Break: a pasted block kept whole, or a 1,500-character paragraph cut.
+  it("splits pasted text into lines, and keeps a long typed paragraph as one line", async () => {
+    const pasted = line("Priya got the Figma job\nShe's been vegetarian since last year\n\nNoah is moving on Saturday");
+    const typed = line("Had coffee with Noah today and he told me all about the move. ".repeat(24).trimEnd());
+    const saved = (await save(a, "2026-12-21", null, [pasted, typed])).json<Page>();
+    expect(saved.lines.map((l) => l.text)).toEqual([
+      "Priya got the Figma job",
+      "She's been vegetarian since last year",
+      "Noah is moving on Saturday",
+      typed.text,
+    ]);
+    expect(saved.lines[0]?.id).toBe(pasted.id);
+    expect(saved.lines[3]?.id).toBe(typed.id);
+  });
+
+  // Plan: "409 changed if another phone saved first", "409 note_full", "crisis: true". Break: a stale save
+  // overwriting a newer one, a page over 20,000 characters saved, or a crisis line not flagged.
+  it("refuses a stale or overfull save, and flags crisis words while saving them", async () => {
+    const first = (await save(a, "2026-12-21", null, [line("Noah is sick")])).json<Page>();
+    const stale = await save(a, "2026-12-21", null, [line("From the other phone")]);
+    expect([stale.statusCode, stale.json()]).toEqual([409, { error: "changed" }]);
+    const full = await save(a, "2026-12-21", first.version, Array.from({ length: 11 }, () => line("a".repeat(2000))));
+    expect([full.statusCode, full.json()]).toEqual([409, { error: "note_full" }]);
+    const crisis = await save(a, "2026-12-21", first.version, [line("Some days I want to end it all")]);
+    expect(crisis.json<Page>()).toMatchObject({ crisis: true, lines: [{ text: "Some days I want to end it all" }] });
+  });
+
+  // From /code-review: a page whose note is in Recently deleted isn't written into; an edit naming Sam K. in full
+  // settles a "Sam?". Break: lines hidden in a deleted note, or the old "Sam?" kept beside the new tag.
+  it("refuses a day in Recently deleted, and settles a Sam? the words now name", async () => {
+    const samKim = (await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName: "Kim", rhythmDays: 14 })).json<{ id: string }>().id;
+    await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName: "Ortiz", rhythmDays: 14 });
+    const tent = line("Sam said he'd bring the tent");
+    const first = (await save(a, "2026-12-21", null, [tent])).json<Page>();
+    const named = (await save(a, "2026-12-21", first.version, [{ id: tent.id, text: "Sam K. said he'd bring the tent" }])).json<Page>();
+    expect(named.lines[0]).toMatchObject({ tags: [{ friendId: samKim, state: "auto" }], unsure: [] });
+    await pool.query("update notes set deleted_at = now() where user_id = $1", [a.id]);
+    const refused = await save(a, "2026-12-21", null, [line("Back again")]);
+    expect([refused.statusCode, refused.json()]).toEqual([409, { error: "in_recently_deleted" }]);
+  });
+
+  // Two accounts never see each other's pages; no page for a day not yet come. Break: B reading A's lines, or a page
+  // saved for tomorrow.
+  it("keeps each account's pages its own, and refuses a day after today", async () => {
+    await save(a, "2026-12-21", null, [line("Priya got the Figma job")]);
+    const b = await signedUp("America/Los_Angeles");
+    expect((await page(b, "2026-12-21")).lines).toEqual([]);
+    expect((await save(a, "2026-12-22", null, [line("Tomorrow")])).statusCode).toBe(400);
+  });
+});

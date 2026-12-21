@@ -258,6 +258,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/notes/{day}`.
     /// - Remark: Generated from `#/paths//v1/notes/{day}/get(getNote)`.
     func getNote(_ input: Operations.getNote.Input) async throws -> Operations.getNote.Output
+    /// Save a day's page as typed
+    ///
+    /// The whole page: its title (null for the day's own) and its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
+    ///
+    /// - Remark: HTTP `PUT /v1/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/put(saveNote)`.
+    func saveNote(_ input: Operations.saveNote.Input) async throws -> Operations.saveNote.Output
     /// The default pings for a promise's Remind me row or a reminder card
     ///
     /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
@@ -1021,6 +1028,23 @@ extension APIProtocol {
         try await getNote(Operations.getNote.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Save a day's page as typed
+    ///
+    /// The whole page: its title (null for the day's own) and its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
+    ///
+    /// - Remark: HTTP `PUT /v1/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/put(saveNote)`.
+    internal func saveNote(
+        path: Operations.saveNote.Input.Path,
+        headers: Operations.saveNote.Input.Headers = .init(),
+        body: Operations.saveNote.Input.Body
+    ) async throws -> Operations.saveNote.Output {
+        try await saveNote(Operations.saveNote.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// The default pings for a promise's Remind me row or a reminder card

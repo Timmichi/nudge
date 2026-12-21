@@ -5,7 +5,9 @@ import { todayFor } from "../../rules/day.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
+import { NOTE_MAX } from "./lines.js";
 import type { PageStore } from "./pages.js";
+import type { PageSaver } from "./save-page.js";
 
 const Day = z.object({ day: z.iso.date() });
 const PageLine = z.object({
@@ -29,15 +31,29 @@ const Page = z.object({
   version: z.string().nullable(),
   lines: z.array(PageLine),
 });
+const SavedPage = Page.extend({
+  // A new or changed line has words about suicide or self-harm: the app shows the crisis card once. The line is saved.
+  crisis: z.boolean(),
+});
+const NewPage = z.object({
+  title: z.string().trim().min(1).max(100).nullable(),
+  version: z.string().nullable(),
+  lines: z
+    .array(z.object({ id: z.uuid(), text: z.string().min(1).max(NOTE_MAX) }))
+    .max(1000)
+    .refine((lines) => new Set(lines.map((l) => l.id.toLowerCase())).size === lines.length, "each id once"),
+});
 const Pages = z.object({
   days: z.array(z.object({ day: z.string(), title: z.string(), firstWords: z.string(), faces: z.array(z.string()) })),
   more: z.boolean(),
 });
+const BadRequest = z.object({ error: z.literal("bad_request") });
+const NotSaved = z.object({ error: z.enum(["changed", "note_full", "in_recently_deleted"]) });
 
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 // The Notes tab's pages (specs/015-notes, plan.md "Routes"). Needs your account.
-export function pageRoutes(notes: PageStore, users: UserStore, clock: () => Date) {
+export function pageRoutes(notes: PageStore & PageSaver, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/notes",
@@ -76,6 +92,37 @@ export function pageRoutes(notes: PageStore, users: UserStore, clock: () => Date
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         return reply.send(await notes.page(account.id, request.params.day));
+      },
+    );
+
+    app.withTypeProvider<ZodTypeProvider>().put(
+      "/v1/notes/:day",
+      {
+        schema: {
+          operationId: "saveNote",
+          summary: "Save a day's page as typed",
+          description:
+            "The whole page: its title (null for the day's own) and its lines, each with the id the app made, with " +
+            "the version it started from. New lines are written today; pasted text is split into lines at its line " +
+            "breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on " +
+            "it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 " +
+            "in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for " +
+            "a day after today or a line id on another of your pages.",
+          security: [{ bearerAuth: [] }],
+          params: Day,
+          body: NewPage,
+          response: { 200: SavedPage, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSaved },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const today = todayFor(account, clock()).date;
+        if (request.params.day > today) return reply.code(400).send({ error: "bad_request" });
+        const result = await notes.savePage(account.id, request.params.day, today, request.body);
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status !== "saved") return reply.code(409).send({ error: result.status });
+        return reply.send({ ...result.page, crisis: result.crisis });
       },
     );
   };
