@@ -94,7 +94,7 @@ struct ChatCallsTests {
     @Test func ideasKeepTheirFriendsAndJustYouHasNoKind() async throws {
         let transport = StubTransport(
             json: """
-                {"outcome":"answered","line":"Here are 3 ideas.","answer":{"kind":"ideas","ideas":[
+                {"outcome":"answered","line":"3 ideas for you","answer":{"kind":"ideas","ideas":[
                 {"text":"Send Jeun a photo","details":"","countsAs":"text","friendIds":["j1"]},
                 {"text":"Go for a walk","details":"","countsAs":"meet_up","friendIds":[]},
                 {"text":"Cook dinner","details":"","countsAs":"meet_up"}]}}

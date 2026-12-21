@@ -36,9 +36,12 @@ struct ChatSheet: View {
     /// A card whose words were tapped with the keyboard down: shown from its top once the keyboard is up, so the
     /// words being changed aren't pushed out of sight.
     @State private var revealCard: UUID?
-    /// Nudge's lines that offered "Add a time?": once the time is added the link goes but keeps its space.
-    @State private var offered: Set<UUID> = []
+    /// Nudge's lines that offered "Add a time?" or "Which day works?", and the words: once it's there the link goes
+    /// but keeps its space.
+    @State private var offered: [UUID: String] = [:]
     @State private var latest = LatestRule()
+    /// Bumped by the ⌄ in the chips row, which sits outside the chat's scroll reader.
+    @State private var toNewest = 0
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
@@ -79,6 +82,7 @@ struct ChatSheet: View {
                     if !answered { typing = false }
                     scrollToEnd(scroll)
                 }
+                .onChange(of: toNewest) { scrollToEnd(scroll) }
                 .onChange(of: bottomInset) { before, now in
                     if let card = revealCard, now > Self.keyboardFloor {
                         revealCard = nil
@@ -105,13 +109,6 @@ struct ChatSheet: View {
                             .gesture(DragGesture(minimumDistance: 8).onChanged { _ in leaveEdit() })
                             .accessibilityHidden(true)
                     }
-                }
-                // Back to the newest, floating just above the chips; hidden while a part is open.
-                .overlay(alignment: .bottom) {
-                    LatestPill(shown: latest.shown && store.edit == nil, newCount: latest.newCount) {
-                        scrollToEnd(scroll)
-                    }
-                    .padding(.bottom, NudgeSpace.s)
                 }
             }
             bottom
@@ -170,8 +167,11 @@ struct ChatSheet: View {
     private var bottom: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
+                // Back to the newest at the row's right end (spec 010); hidden with the row while a part is open.
                 MakeChips(
-                    onSoftPage: true, onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
+                    onSoftPage: true,
+                    latest: LatestPill(shown: latest.shown, newCount: latest.newCount) { toNewest += 1 },
+                    onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
                     onNote: { store.say("Notes are coming soon") })
                 if speaking.listeningIn == .chat {
                     ListeningBar(
@@ -278,6 +278,18 @@ struct ChatSheet: View {
                 ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
         case .suggestions(let list):
             SuggestionChips(list, pick: fill)
+        case .ideas(let heading, let ideas, let picked, let turn):
+            ChatIdeas(
+                heading: heading,
+                ideas: ideas.enumerated().map { index, idea in
+                    .init(
+                        id: index, text: idea.what,
+                        systemImage: idea.shownCountsAs?.systemImage ?? ChatIdeas.forYouImage,
+                        picked: picked.contains(index))
+                }, pick: { store.pickIdea($0, in: item.id) }, reply: say
+            ).reportable(turn, id: item.actionId, report: report)
+        case .who(let friendIds):
+            ChatWhoChips(friendIds.map(person), pick: say)
         case .feedback(_, true):
             ChatCardSaved("Feedback sent")
         case .feedback(let words, false):
@@ -376,16 +388,39 @@ struct ChatSheet: View {
         editing = false
     }
 
-    /// "Add a time?" after Nudge's line while its card has no time; once added, the link goes but keeps its space.
+    /// "Add a time?" after Nudge's line while its card has no time, and "Which day works?" after "Here's a plan." while
+    /// an idea's card has no day; once it's there, the link goes but keeps its space.
     private func offer(after line: UUID) -> NudgeSaid.Offer? {
+        if let card = store.dayOffer(after: line) {
+            return .init(ChatWords.whichDay) { startEdit(card, .day) }
+        }
         if let card = store.timeOffer(after: line) {
             return .init(ChatWords.addATime) { startEdit(card, .time) }
         }
-        return offered.contains(line) ? .init(ChatWords.addATime, done: true) {} : nil
+        return offered[line].map { .init($0, done: true) {} }
     }
 
     private func noteOffers() {
-        for item in store.items where store.timeOffer(after: item.id) != nil { offered.insert(item.id) }
+        for item in store.items {
+            if store.dayOffer(after: item.id) != nil {
+                offered[item.id] = ChatWords.whichDay
+            } else if store.timeOffer(after: item.id) != nil {
+                offered[item.id] = ChatWords.addATime
+            }
+        }
+    }
+
+    /// A friend's chip under "Who's it for?", or their name alone when they're no longer a friend.
+    private func person(_ id: String) -> Bubble.Person {
+        guard let friend = friends.all.first(where: { $0.id == id }) else {
+            return Bubble.Person(name: store.name(id), shortName: store.name(id))
+        }
+        return Bubble.Person(name: friend.fullName, shortName: friend.name, photo: photos.photo(for: friend.contactId))
+    }
+
+    /// A chip's words sent as if typed: a quick reply under ideas, or who they're for.
+    private func say(_ words: String) {
+        Task { await store.send(words) }
     }
 
     /// The mic (spec 010, "Speaking"): the keyboard goes and the listening bar takes the box's place; after ✓ the words

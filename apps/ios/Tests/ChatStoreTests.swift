@@ -131,18 +131,18 @@ import Testing
         #expect(replaced.body == .card(cards(store)[0].0, saved: nil))
     }
 
-    /// Ideas are open cards too, so after two rounds of 3 the dinner card is the oldest of 7: it still goes with the
-    /// next message (from /code-review). Break: only the latest 5 sent, so "call it brunch" adds a second card.
-    @Test func theCardBeingChangedStillGoesAfterIdeas() async throws {
-        // Each round's own titles: the same titles would change the first round's cards in place.
+    /// Ideas are lines, never cards (spec 010, item 7): after two rounds of 3, only the dinner card goes with the next
+    /// message, and each round goes back as a turn with who it's for. Break: ideas shown as cards, or a round left out
+    /// of the turns ("Only texts" would forget who they were for).
+    @Test func ideasAreLinesThatGoBackAsTurns() async throws {
         let ideas = { (round: String) in
             FakeServer.Answer.json(
                 .ok,
                 """
-                {"outcome":"answered","line":"Here are 3 ideas.","answer":{"kind":"ideas","ideas":[
-                {"text":"Send Sam a photo \(round)","details":"One from the trip.","countsAs":"text"},
-                {"text":"Call Sam \(round)","details":"Ask about the move.","countsAs":"call"},
-                {"text":"Bring Sam lunch \(round)","details":"On a work day.","countsAs":"give"}]}}
+                {"outcome":"answered","line":"3 ideas for Sam","answer":{"kind":"ideas","ideas":[
+                {"text":"Send Sam a photo \(round)","details":"One from the trip.","countsAs":"text","friendIds":["s1"]},
+                {"text":"Call Sam \(round)","details":"Ask about the move.","countsAs":"call","friendIds":["s1"]},
+                {"text":"Bring Sam lunch \(round)","details":"On a work day.","countsAs":"give","friendIds":["s1"]}]}}
                 """)
         }
         let (store, server) = store([
@@ -151,11 +151,78 @@ import Testing
         await store.send("Dinner with Noah Friday at 7")
         let dinner = try #require(store.items.first { if case .card = $0.body { true } else { false } })
         await store.send("Ideas for Sam")
-        await store.send("More ideas for Sam")
+        await store.send("Only texts")
         await store.send("call the dinner brunch")
+        #expect(cards(store).count == 1)
         let sentCards = try #require(try sent(server, 3)["cards"] as? [[String: Any]])
-        #expect(sentCards.count == 7)
-        #expect(sentCards.first?["ref"] as? String == dinner.id.uuidString)
+        #expect(sentCards.map { $0["ref"] as? String } == [dinner.id.uuidString])
+        let turns = try #require(try sent(server, 3)["turns"] as? [[String: Any]])
+        let ideaTurns = turns.compactMap { $0["text"] as? String }.filter { $0.hasPrefix("3 ideas for Sam") }
+        #expect(ideaTurns.count == 2)
+        #expect(ideaTurns.last?.contains(#"idea: "Call Sam 2", with Sam, counts as call"#) == true)
+    }
+
+    /// Tapping an idea (spec 010, item 7): its line is ticked, your words say it, "Here's a plan." comes, and under it
+    /// one promise card with the idea's friend and kind, waiting for its day; the line offers "Which day works?".
+    /// Tapped again, nothing more. For just you: "Here's a plan for you." and no Counts as. Break: a tap making no card,
+    /// a second card for the same idea, the friend or kind lost, or Counts as on a card just for you.
+    @Test func tappingAnIdeaMakesItsCardAskingWhichDay() async throws {
+        let (store, _) = store([
+            .json(
+                .ok,
+                """
+                {"outcome":"answered","line":"3 ideas for Noah","answer":{"kind":"ideas","ideas":[
+                {"text":"Get tacos with Noah","details":"","countsAs":"meet_up","friendIds":["n1"]},
+                {"text":"Call Noah","details":"","countsAs":"call","friendIds":["n1"]},
+                {"text":"Go for a walk","details":"","countsAs":"meet_up","friendIds":[]}]}}
+                """)
+        ])
+        await store.send("What can I do for Noah?")
+        let ideas = try #require(store.items.last)
+        store.pickIdea(0, in: ideas.id)
+        store.pickIdea(0, in: ideas.id)
+
+        guard case .ideas(_, _, let picked, _) = try #require(store.items.first { $0.id == ideas.id }).body else {
+            Issue.record("the ideas went")
+            return
+        }
+        #expect(picked == [0])
+        let added = Array(store.items.suffix(3))
+        #expect(added[0].body == .you(text: "Get tacos with Noah", answered: true, change: nil))
+        guard case .nudge(ChatWords.plan, false, _) = added[1].body, case .card(let card, nil) = added[2].body else {
+            Issue.record("got \(added.map(\.body))")
+            return
+        }
+        #expect(card.friendIds == ["n1"])
+        #expect(card.shownCountsAs == .meetUp)
+        #expect(card.day == nil && card.needed == ["day"])
+        #expect(store.dayOffer(after: added[1].id) == added[2].id)
+        #expect(cards(store).count == 1)
+
+        store.pickIdea(2, in: ideas.id)
+        #expect(store.items.suffix(2).first?.body.isPlanForYou == true)
+        #expect(cards(store).last?.0.shownCountsAs == nil)
+    }
+
+    /// Ideas for nobody named (spec 010, item 7): "Who's it for?", with no AI tag, and the friends' chips under it; the
+    /// question goes back with the next message, so "Noah" is read as its answer. Break: the question shown as from the
+    /// AI, the chips missing, or the question left out of the turns (Nudge would ask again).
+    @Test func ideasForNobodyAskWhoTheyreFor() async throws {
+        let (store, server) = store([
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Who's it for?","answer":{"kind":"ideas","ideas":[],"whoFor":["s1","n1"]}}"#
+            ),
+            Self.outcome("off_topic"),
+        ])
+        await store.send("What can I do?")
+        #expect(
+            store.items.suffix(2).map(\.body) == [
+                .nudge(line: ChatWords.whoFor, fromAI: false, turn: ChatWords.whoFor), .who(friendIds: ["s1", "n1"]),
+            ])
+        await store.send("Noah")
+        let turns = try #require(try sent(server, 1)["turns"] as? [[String: Any]])
+        #expect(turns.last?["text"] as? String == ChatWords.whoFor)
     }
 
     /// "make it Sunday" changed the card, so a Report on it is about the second message's answer. Break: the card
@@ -500,4 +567,10 @@ import Testing
 /// A clock a test can move forward.
 private final class Now: @unchecked Sendable {
     var date = Date.now
+}
+
+extension ChatItem.Body {
+    fileprivate var isPlanForYou: Bool {
+        if case .nudge(ChatWords.planForYou, false, _) = self { true } else { false }
+    }
 }

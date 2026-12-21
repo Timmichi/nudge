@@ -154,6 +154,16 @@ extension ChatStore {
         return items[line + 1].id
     }
 
+    /// The card under "Here's a plan." while it has no day: the line offers "Which day works?" (spec 010, item 7).
+    func dayOffer(after lineId: UUID) -> UUID? {
+        guard let line = items.firstIndex(where: { $0.id == lineId }),
+            case .nudge(let words, false, _) = items[line].body,
+            [ChatWords.plan, ChatWords.planForYou].contains(words),
+            items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body, card.day == nil
+        else { return nil }
+        return items[line + 1].id
+    }
+
     // MARK: Helpers
 
     /// Who a card is for, as the New promise sheet's faces see it: its friends, Me for a promise just for you, or

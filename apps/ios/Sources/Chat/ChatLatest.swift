@@ -38,7 +38,12 @@ struct LatestRule: Equatable {
 
 extension ChatItem {
     /// One of Nudge's lines: a message, for "2 new".
-    var isNudgeLine: Bool { if case .nudge = body { true } else { false } }
+    var isNudgeLine: Bool {
+        switch body {
+        case .nudge, .ideas: true
+        default: false
+        }
+    }
 
     /// A message you sent.
     var isYourLine: Bool { if case .you = body { true } else { false } }

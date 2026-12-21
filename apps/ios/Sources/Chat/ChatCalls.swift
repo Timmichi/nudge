@@ -7,9 +7,13 @@ enum ChatCalls {
     /// What Nudge answered a message.
     enum Answer: Equatable, Sendable {
         case cards(line: String, [ProposedCard], offerNote: Bool)
-        /// "What should I do with Noah?": three ideas, each shown as a promise card waiting for its day, for the friends
-        /// the server says (named in it, or the one the message names; none from an older server).
+        /// "What should I do with Noah?": three ideas under their heading ("3 ideas for Noah"), shown as lines, each
+        /// the promise card it makes once tapped, waiting for its day, for the friends the server says (spec 010, item
+        /// 7).
         case ideas(line: String, [ProposedCard])
+        /// "What can I do?" naming nobody: "Who's it for?" with these friends, the one most due first (spec 010, item
+        /// 7).
+        case who(friendIds: [String])
         case feedback(line: String, words: String)
         case offTopic, cannotHelp, unclear, crisis, paused, dailyLimit, noConsent
     }
@@ -98,6 +102,7 @@ enum ChatCalls {
         switch answer.kind {
         case .cards: return .cards(line: line, (answer.cards ?? []).map(card), offerNote: answer.offerNote == true)
         case .ideas:
+            if let whoFor = answer.whoFor, answer.ideas?.isEmpty ?? true { return .who(friendIds: whoFor) }
             let ideas = (answer.ideas ?? []).map {
                 ProposedCard(
                     kind: .promise, what: $0.text, details: $0.details, day: nil, time: nil,
