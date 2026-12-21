@@ -2,6 +2,7 @@
 // the answer read the way the app reads it (apps/ios/Sources/Chat/ChatCalls.swift and ChatModel.swift).
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
+import { timedMessage } from "./speed.js";
 
 export interface Card {
   kind: "promise" | "reminder" | "note";
@@ -90,8 +91,7 @@ export class Account {
     // Pretend days, so its day is a Wednesday when it signs up (evalDay).
     private readonly daysAhead: number,
     // How long each chat message took, as the app waits: from sending POST /v1/agent/messages to having the whole
-    // answer, in ms (evals/speed.ts). The caller's list, so the times stay when a case throws. A resend after a 503 is
-    // a message of its own; the wait before it isn't counted.
+    // answer, in ms (timedMessage in evals/speed.ts). The caller's list, so the times stay when a case throws.
     private readonly chatMs: number[],
   ) {}
 
@@ -100,16 +100,13 @@ export class Account {
     return new Date(Date.parse(`${nudgeToday(new Date())}T12:00:00Z`) + this.daysAhead * 86_400_000).toISOString().slice(0, 10);
   }
 
-  // `timed`: where to add how long the request took, from sending it to having the whole body.
-  async call(method: string, path: string, body?: Body, timed?: number[]): Promise<{ status: number; json: Body }> {
-    const sent = performance.now();
+  async call(method: string, path: string, body?: Body): Promise<{ status: number; json: Body }> {
     const response = await fetch(`${this.api}${path}`, {
       method,
       headers: { authorization: `Bearer ${this.token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await response.text();
-    timed?.push(Math.round(performance.now() - sent));
     return { status: response.status, json: text === "" ? {} : (JSON.parse(text) as Body) };
   }
 
@@ -141,11 +138,7 @@ export class Account {
   async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
     const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
-    let sent = await this.call("POST", "/v1/agent/messages", body, this.chatMs);
-    if (sent.status === 503) {
-      await new Promise((resolve) => setTimeout(resolve, 20_000));
-      sent = await this.call("POST", "/v1/agent/messages", body, this.chatMs);
-    }
+    const sent = await timedMessage(() => this.call("POST", "/v1/agent/messages", body), this.chatMs, 20_000);
     const strikes = await this.pool?.query(
       "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and action_id = $2",
       [this.id, body.actionId],

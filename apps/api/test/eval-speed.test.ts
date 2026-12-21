@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatSpeed } from "../evals/speed.js";
+import { chatSpeed, timedMessage } from "../evals/speed.js";
 
 // The chat's speed targets (specs/010-nudge-agent/evals.md, Tim 2026-12-20): a typical reply (the median of every chat
 // message in a run) under 2,000 ms and the 95th percentile under 4,000 ms; the report names the 3 slowest cases.
@@ -36,5 +36,28 @@ describe("chatSpeed", () => {
   // A run of Text drafts only has no chat message to time. Break: a run with none failing, or crashing on an empty list.
   it("says nothing when no chat message was timed", () => {
     expect(chatSpeed([])).toBeNull();
+  });
+});
+
+// One chat message's time, as the app waits (evals.md): a resend after a 503 is the same message, its wait before the
+// resend left out, and a message whose request throws is still timed. Break: the quick 503 counted as a reply of its
+// own, pulling the median down, or a timed-out message dropped from the check.
+describe("timedMessage", () => {
+  const after = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(() => { resolve(value); }, ms));
+
+  it("times a message and its resend after a 503 as one, without the pause", async () => {
+    const times: number[] = [];
+    const answers = [{ status: 503 }, { status: 200 }];
+    const send = () => after(answers.length === 2 ? 20 : 60, answers.shift() ?? { status: 0 });
+    expect(await timedMessage(send, times, 200)).toEqual({ status: 200 });
+    // A timer can fire a millisecond or two early: about 80 ms of sending, never the 200 ms pause.
+    expect([times.length, (times[0] ?? 0) >= 75, (times[0] ?? 0) < 200]).toEqual([1, true, true]);
+  });
+
+  it("times a message whose request throws, and throws", async () => {
+    const times: number[] = [];
+    const send = () => after(50, null).then(() => Promise.reject(new Error("timed out")));
+    await expect(timedMessage(send, times, 200)).rejects.toThrow("timed out");
+    expect([times.length, (times[0] ?? 0) >= 45]).toEqual([1, true]);
   });
 });

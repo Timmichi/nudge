@@ -32,3 +32,26 @@ export function chatSpeed(timed: Timed[]): { ok: boolean; lines: string[] } | nu
   if (p95 >= P95_TARGET_MS) lines.push(`Too slow: 95th percentile ${shown(p95)} ms (target ${shown(P95_TARGET_MS)})`);
   return { ok: lines.length === 2, lines };
 }
+
+// Sends one chat message as the app does and adds its time to `times`: on a 503 (Nudge couldn't be reached) it waits
+// `pauseMs` and sends once more, as Try again does, and the message's time is both sends without the pause. A send
+// that throws (a dropped connection) is timed up to the throw, since a slow reply can be what made it throw.
+export async function timedMessage<T extends { status: number }>(send: () => Promise<T>, times: number[], pauseMs: number): Promise<T> {
+  let sending = 0;
+  const timed = async () => {
+    const started = performance.now();
+    try {
+      return await send();
+    } finally {
+      sending += performance.now() - started;
+    }
+  };
+  try {
+    const first = await timed();
+    if (first.status !== 503) return first;
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    return await timed();
+  } finally {
+    times.push(Math.round(sending));
+  }
+}
