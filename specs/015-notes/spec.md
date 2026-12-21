@@ -112,7 +112,7 @@ Tim: "im worried it will start to get cumbersome if u have to tag literally ever
 you write, with no confirm step; one tap removes a wrong one, and a removed tag never comes back on that line.
 - **Code first, with no AI:** a friend's first name or short name as a whole word (the chat's `mentionedIn`), and any
   other name you've used for them. Tagging a line by hand with a name code didn't know ("Pri") saves "Pri" as another
-  name for Priya.
+  name for Priya. Taking that tag off again keeps the name: only you remove a name, on the friend's card.
 - **Then one AI call reads each new or changed line once (decision 1, C),** a few seconds after you stop typing, every
   new or changed line on the page in one call. For each line it answers: who it's about, for lines code didn't tag
   (your friends as short labels `f1`, `f2`, and `me`; or `none`, or `unsure`, as the research report's friend-picking

@@ -10,7 +10,7 @@ import { NOTE_MAX } from "./lines.js";
 import type { PageStore } from "./pages.js";
 import type { PageSaver } from "./save-page.js";
 
-const Day = z.object({ day: z.iso.date() });
+export const Day = z.object({ day: z.iso.date() });
 const PageLine = z.object({
   id: z.string(),
   text: z.string(),
@@ -25,7 +25,7 @@ const PageLine = z.object({
     z.object({ place: z.number().int(), on: z.string(), until: z.string().nullable(), span: z.enum(["day", "days", "week", "month"]), sure: z.boolean() }),
   ),
 });
-const Page = z.object({
+export const Page = z.object({
   day: z.string(),
   title: z.string(),
   // Send it back with the next save; null before the page's first save.
@@ -48,7 +48,7 @@ const Pages = z.object({
   days: z.array(z.object({ day: z.string(), title: z.string(), firstWords: z.string(), faces: z.array(z.string()) })),
   more: z.boolean(),
 });
-const BadRequest = z.object({ error: z.literal("bad_request") });
+export const BadRequest = z.object({ error: z.literal("bad_request") });
 const NotSaved = z.object({ error: z.enum(["changed", "note_full", "in_recently_deleted"]) });
 
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

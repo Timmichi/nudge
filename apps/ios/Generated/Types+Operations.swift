@@ -18252,6 +18252,828 @@ internal enum Operations {
             }
         }
     }
+    /// Change one line's tags, Me tag or date
+    ///
+    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
+    ///
+    /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
+    internal enum changeNoteLine {
+        internal static let id: Swift.String = "changeNoteLine"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.changeNoteLine.Input.Path
+            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.changeNoteLine.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.changeNoteLine.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.changeNoteLine.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/tags`.
+                    internal struct tagsPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/tags/add`.
+                        internal var add: [Swift.String]?
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/tags/remove`.
+                        internal var remove: [Swift.String]?
+                        /// Creates a new `tagsPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - add:
+                        ///   - remove:
+                        internal init(
+                            add: [Swift.String]? = nil,
+                            remove: [Swift.String]? = nil
+                        ) {
+                            self.add = add
+                            self.remove = remove
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case add
+                            case remove
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/tags`.
+                    internal var tags: Operations.changeNoteLine.Input.Body.jsonPayload.tagsPayload?
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who`.
+                    internal struct whoPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who/said`.
+                        internal var said: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who/answer`.
+                        internal struct answerPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who/answer/value1`.
+                            internal var value1: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who/answer/value2`.
+                            internal enum Value2Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case not_a_friend = "not_a_friend"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who/answer/value2`.
+                            internal var value2: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload.answerPayload.Value2Payload?
+                            /// Creates a new `answerPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - value1:
+                            ///   - value2:
+                            internal init(
+                                value1: Swift.String? = nil,
+                                value2: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload.answerPayload.Value2Payload? = nil
+                            ) {
+                                self.value1 = value1
+                                self.value2 = value2
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                var errors: [any Swift.Error] = []
+                                do {
+                                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                                } catch {
+                                    errors.append(error)
+                                }
+                                do {
+                                    self.value2 = try decoder.decodeFromSingleValueContainer()
+                                } catch {
+                                    errors.append(error)
+                                }
+                                try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                    [
+                                        self.value1,
+                                        self.value2
+                                    ],
+                                    type: Self.self,
+                                    codingPath: decoder.codingPath,
+                                    errors: errors
+                                )
+                            }
+                            internal func encode(to encoder: any Swift.Encoder) throws {
+                                try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                                    self.value1,
+                                    self.value2
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who/answer`.
+                        internal var answer: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload.answerPayload
+                        /// Creates a new `whoPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - said:
+                        ///   - answer:
+                        internal init(
+                            said: Swift.String,
+                            answer: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload.answerPayload
+                        ) {
+                            self.said = said
+                            self.answer = answer
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case said
+                            case answer
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/who`.
+                    internal var who: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload?
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/me`.
+                    internal enum mePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case you = "you"
+                        case removed = "removed"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/me`.
+                    internal var me: Operations.changeNoteLine.Input.Body.jsonPayload.mePayload?
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date`.
+                    internal struct datePayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/place`.
+                        internal struct placePayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/place/value1`.
+                            internal var value1: Swift.Double?
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/place/value2`.
+                            internal var value2: Swift.Double?
+                            /// Creates a new `placePayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - value1:
+                            ///   - value2:
+                            internal init(
+                                value1: Swift.Double? = nil,
+                                value2: Swift.Double? = nil
+                            ) {
+                                self.value1 = value1
+                                self.value2 = value2
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                var errors: [any Swift.Error] = []
+                                do {
+                                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                                } catch {
+                                    errors.append(error)
+                                }
+                                do {
+                                    self.value2 = try decoder.decodeFromSingleValueContainer()
+                                } catch {
+                                    errors.append(error)
+                                }
+                                try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                    [
+                                        self.value1,
+                                        self.value2
+                                    ],
+                                    type: Self.self,
+                                    codingPath: decoder.codingPath,
+                                    errors: errors
+                                )
+                            }
+                            internal func encode(to encoder: any Swift.Encoder) throws {
+                                try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                                    self.value1,
+                                    self.value2
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/place`.
+                        internal var place: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.placePayload
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to`.
+                        internal struct toPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to/value1`.
+                            internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case confirm = "confirm"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to/value1`.
+                            internal var value1: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.toPayload.Value1Payload?
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to/value2`.
+                            internal struct Value2Payload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to/value2/on`.
+                                internal var on: Swift.String
+                                /// Creates a new `Value2Payload`.
+                                ///
+                                /// - Parameters:
+                                ///   - on:
+                                internal init(on: Swift.String) {
+                                    self.on = on
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case on
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to/value2`.
+                            internal var value2: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.toPayload.Value2Payload?
+                            /// Creates a new `toPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - value1:
+                            ///   - value2:
+                            internal init(
+                                value1: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.toPayload.Value1Payload? = nil,
+                                value2: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.toPayload.Value2Payload? = nil
+                            ) {
+                                self.value1 = value1
+                                self.value2 = value2
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                var errors: [any Swift.Error] = []
+                                do {
+                                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                                } catch {
+                                    errors.append(error)
+                                }
+                                do {
+                                    self.value2 = try .init(from: decoder)
+                                } catch {
+                                    errors.append(error)
+                                }
+                                try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                    [
+                                        self.value1,
+                                        self.value2
+                                    ],
+                                    type: Self.self,
+                                    codingPath: decoder.codingPath,
+                                    errors: errors
+                                )
+                            }
+                            internal func encode(to encoder: any Swift.Encoder) throws {
+                                try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                                    self.value1
+                                ])
+                                try self.value2?.encode(to: encoder)
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to`.
+                        internal var to: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.toPayload?
+                        /// Creates a new `datePayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - place:
+                        ///   - to:
+                        internal init(
+                            place: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.placePayload,
+                            to: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.toPayload? = nil
+                        ) {
+                            self.place = place
+                            self.to = to
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case place
+                            case to
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date`.
+                    internal var date: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload?
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - tags:
+                    ///   - who:
+                    ///   - me:
+                    ///   - date:
+                    internal init(
+                        tags: Operations.changeNoteLine.Input.Body.jsonPayload.tagsPayload? = nil,
+                        who: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload? = nil,
+                        me: Operations.changeNoteLine.Input.Body.jsonPayload.mePayload? = nil,
+                        date: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload? = nil
+                    ) {
+                        self.tags = tags
+                        self.who = who
+                        self.me = me
+                        self.date = date
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case tags
+                        case who
+                        case me
+                        case date
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/content/application\/json`.
+                case json(Operations.changeNoteLine.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.changeNoteLine.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                path: Operations.changeNoteLine.Input.Path,
+                headers: Operations.changeNoteLine.Input.Headers = .init(),
+                body: Operations.changeNoteLine.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/day`.
+                        internal var day: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/title`.
+                        internal var title: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/version`.
+                        internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload`.
+                        internal struct linesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/text`.
+                            internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/writtenOn`.
+                            internal var writtenOn: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/tagsPayload`.
+                            internal struct tagsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/tagsPayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/tagsPayload/state`.
+                                internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case you = "you"
+                                    case auto = "auto"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/tagsPayload/state`.
+                                internal var state: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                /// Creates a new `tagsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - state:
+                                internal init(
+                                    friendId: Swift.String,
+                                    state: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                ) {
+                                    self.friendId = friendId
+                                    self.state = state
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case state
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/tags`.
+                            internal typealias tagsPayload = [Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/tags`.
+                            internal var tags: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/unsurePayload`.
+                            internal struct unsurePayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/unsurePayload/said`.
+                                internal var said: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/unsurePayload/friendIds`.
+                                internal var friendIds: [Swift.String]
+                                /// Creates a new `unsurePayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - said:
+                                ///   - friendIds:
+                                internal init(
+                                    said: Swift.String,
+                                    friendIds: [Swift.String]
+                                ) {
+                                    self.said = said
+                                    self.friendIds = friendIds
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case said
+                                    case friendIds
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/unsure`.
+                            internal typealias unsurePayload = [Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/unsure`.
+                            internal var unsure: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/me`.
+                            internal enum mePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case auto = "auto"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/me`.
+                            internal var me: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload`.
+                            internal struct datesPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/place`.
+                                internal var place: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/on`.
+                                internal var on: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/until`.
+                                internal var until: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/span`.
+                                internal enum spanPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case day = "day"
+                                    case days = "days"
+                                    case week = "week"
+                                    case month = "month"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/span`.
+                                internal var span: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload.spanPayload
+                                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/sure`.
+                                internal var sure: Swift.Bool
+                                /// Creates a new `datesPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - place:
+                                ///   - on:
+                                ///   - until:
+                                ///   - span:
+                                ///   - sure:
+                                internal init(
+                                    place: Swift.Int,
+                                    on: Swift.String,
+                                    until: Swift.String? = nil,
+                                    span: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload.spanPayload,
+                                    sure: Swift.Bool
+                                ) {
+                                    self.place = place
+                                    self.on = on
+                                    self.until = until
+                                    self.span = span
+                                    self.sure = sure
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case place
+                                    case on
+                                    case until
+                                    case span
+                                    case sure
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/dates`.
+                            internal typealias datesPayload = [Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/dates`.
+                            internal var dates: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
+                            /// Creates a new `linesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - text:
+                            ///   - writtenOn:
+                            ///   - tags:
+                            ///   - unsure:
+                            ///   - me:
+                            ///   - dates:
+                            internal init(
+                                id: Swift.String,
+                                text: Swift.String,
+                                writtenOn: Swift.String,
+                                tags: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
+                                unsure: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
+                                me: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                dates: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
+                            ) {
+                                self.id = id
+                                self.text = text
+                                self.writtenOn = writtenOn
+                                self.tags = tags
+                                self.unsure = unsure
+                                self.me = me
+                                self.dates = dates
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case text
+                                case writtenOn
+                                case tags
+                                case unsure
+                                case me
+                                case dates
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/lines`.
+                        internal typealias linesPayload = [Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/lines`.
+                        internal var lines: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - day:
+                        ///   - title:
+                        ///   - version:
+                        ///   - lines:
+                        internal init(
+                            day: Swift.String,
+                            title: Swift.String,
+                            version: Swift.String? = nil,
+                            lines: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayload
+                        ) {
+                            self.day = day
+                            self.title = title
+                            self.version = version
+                            self.lines = lines
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case day
+                            case title
+                            case version
+                            case lines
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/application\/json`.
+                    case json(Operations.changeNoteLine.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeNoteLine.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeNoteLine.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeNoteLine.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.changeNoteLine.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.changeNoteLine.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/400/content/json/error`.
+                        internal var error: Operations.changeNoteLine.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeNoteLine.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/400/content/application\/json`.
+                    case json(Operations.changeNoteLine.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeNoteLine.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeNoteLine.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeNoteLine.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.changeNoteLine.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.changeNoteLine.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/401/content/json/error`.
+                        internal var error: Operations.changeNoteLine.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeNoteLine.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/401/content/application\/json`.
+                    case json(Operations.changeNoteLine.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeNoteLine.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeNoteLine.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeNoteLine.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.changeNoteLine.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.changeNoteLine.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/404/content/json/error`.
+                        internal var error: Operations.changeNoteLine.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeNoteLine.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/404/content/application\/json`.
+                    case json(Operations.changeNoteLine.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeNoteLine.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeNoteLine.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeNoteLine.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.changeNoteLine.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.changeNoteLine.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// The default pings for a promise's Remind me row or a reminder card
     ///
     /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.

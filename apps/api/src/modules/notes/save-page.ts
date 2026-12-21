@@ -29,7 +29,7 @@ export interface PageSaver {
 }
 
 // Your friends as code tags by them: the short name the app shows ("Sam K."), the first name and other names.
-async function yourFriends(db: Db, userId: string): Promise<TaggableFriend[]> {
+export async function yourFriends(db: Db, userId: string): Promise<TaggableFriend[]> {
   const found = await db.query<{ id: string; first_name: string; last_name: string | null; other_names: string[]; shared: boolean }>(
     `select f.id::text, coalesce(f.first_name, f.name) as first_name, f.last_name, f.other_names, ${firstNameShared("f")} as shared
      from friends f where f.user_id = $1 and f.deleted_at is null order by f.created_at, f.id`,
@@ -40,13 +40,23 @@ async function yourFriends(db: Db, userId: string): Promise<TaggableFriend[]> {
     shortName: shortNameOf({ firstName: f.first_name, lastName: f.last_name }, f.shared),
     firstName: f.first_name,
     otherNames: f.other_names,
+    lastName: f.last_name,
   }));
 }
 
 // Tags a line by code: new auto tags for names it says, and "Sam?" for a first name two friends share. A tag already
-// on the line in any state (removed included) is left as it is.
+// on the line in any state (removed included) is left as it is. Code can't tell whether two lines' Sams are the same
+// Sam, so each line's "Sam?" is its own person (from /code-review); only the reading call joins lines.
 async function tagByCode(db: Db, userId: string, noteId: string, lineId: string, text: string, friends: TaggableFriend[]): Promise<void> {
   const found = codeTags(text, friends);
+  // A "Sam?" you already answered on this line (one of them tagged yours or removed) isn't asked again (from
+  // /code-review).
+  const tagged = new Set(
+    (await db.query<{ friend_id: string }>("select friend_id::text from note_tags where line_id = $1 and user_id = $2", [lineId, userId])).rows.map(
+      (r) => r.friend_id,
+    ),
+  );
+  found.unsure = found.unsure.filter((u) => !u.friendIds.some((id) => tagged.has(id)));
   const rows = [
     ...found.friendIds.map((friendId) => ({ friendId, state: "auto", said: null as string | null })),
     ...found.unsure.flatMap((u) => u.friendIds.map((friendId): { friendId: string; state: string; said: string | null } => ({ friendId, state: "unsure", said: u.said }))),
@@ -54,9 +64,9 @@ async function tagByCode(db: Db, userId: string, noteId: string, lineId: string,
   for (const [i, row] of rows.entries()) {
     await db.query(
       `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
-       values ($1, $2, $3, $4, $5, $6, $6, now() + $7 * interval '1 millisecond')
+       values ($1, $2, $3, $4, $5, $6, $8, now() + $7 * interval '1 millisecond')
        on conflict (line_id, friend_id) do nothing`,
-      [noteId, userId, lineId, row.friendId, row.state, row.said, i],
+      [noteId, userId, lineId, row.friendId, row.state, row.said, i, row.said === null ? null : `${lineId}:${row.said}`],
     );
   }
 }
