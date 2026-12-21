@@ -90,6 +90,10 @@ public enum NudgeColor {
     /// Pips at 1 or 2: coral, and berry in dark, where coral turns gold and would look like 3.
     public static let pipLow = Color(light: 0xFF7A59, dark: 0xFF5C8A)
     public static let ghost = Color(light: 0xDCE7F5, dark: 0x1B1D25)
+    /// A tag under a note line (board "Notes/today · tags appear", 2026-12-20): its pill, and the dotted rim of the
+    /// empty spot that adds one. The board has no dark frame; dark follows the field's lift.
+    public static let noteTag = Color(light: 0xDFE6F2, dark: 0xFFFFFF, darkAlpha: 0.10)
+    public static let noteTagSpot = Color(light: 0xB9C0CF, dark: 0x5A6175)
     public static let ghostInitials = Color(light: 0x4A5570, dark: 0xAEB6C8)
     public static let field = Color(light: 0xF1F3F7, dark: 0xFFFFFF, darkAlpha: 0.06)
     /// A person chip's edge (#1C27421A), also the hairline round a face with no photo.

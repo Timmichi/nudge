@@ -1,0 +1,270 @@
+import SwiftUI
+
+/// One line of a day's note, with what Nudge read from it underneath (spec 015; board "Notes/today · tags appear",
+/// "which Sam" and "the date chip", approved 2026-12-20): who it's about, as tags that appear by themselves, and the
+/// date code read from its words, with a "?" until you confirm it. A line about nobody shows the empty spot that adds
+/// a tag. Tapping a tag or the date opens its menu, anchored to it, never a sheet of its own.
+public struct NoteLine<Words: View>: View {
+    let words: Words
+    let tags: [NoteTag]
+    let date: NoteDate?
+    let act: ((NoteLineAction) -> Void)?
+
+    /// - Parameters:
+    ///   - words: the line itself, as text on a friend's page or a text field on today's page.
+    ///   - tags: friends, Me, and any "Sam?" Nudge couldn't settle, in the line's order. Empty shows the add spot.
+    ///   - date: code's reading of the line's date words; nil for none.
+    ///   - act: what a tap in a menu, or on the add spot, asks for; nil shows the chips with no menus (and no add
+    ///     spot), as the snapshot test draws them, since menus aren't drawn off screen.
+    public init(
+        tags: [NoteTag], date: NoteDate? = nil, act: ((NoteLineAction) -> Void)?,
+        @ViewBuilder words: () -> Words
+    ) {
+        self.words = words()
+        self.tags = tags
+        self.date = date
+        self.act = act
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // Every word shown, however tall the line grows: never cut short to fit.
+            words.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            ChipFlow(spacing: 6) {
+                ForEach(tags) { tag in self.tag(tag) }
+                if tags.isEmpty { addSpot }
+                if let date { self.date(date) }
+            }
+        }
+    }
+
+    /// The chip, opening its menu on a tap when the line can be changed.
+    @ViewBuilder
+    private func menu(
+        _ spoken: String, @ViewBuilder items: (@escaping (NoteLineAction) -> Void) -> some View,
+        @ViewBuilder label: () -> some View
+    ) -> some View {
+        if let act {
+            Menu {
+                items(act)
+            } label: {
+                label()
+            }.buttonStyle(.plain).accessibilityLabel(spoken)
+        } else {
+            label().accessibilityElement(children: .ignore).accessibilityLabel(spoken)
+        }
+    }
+
+    // MARK: Tags
+
+    @ViewBuilder private func tag(_ tag: NoteTag) -> some View {
+        switch tag.kind {
+        case .friend(let person, let pips):
+            menu("About \(person.calledBy)") { act in
+                Button("Change who it's about", systemImage: "person.2") { act(.change(tag.id)) }
+                Button("Not about \(person.calledBy)", systemImage: "xmark") { act(.remove(tag.id)) }
+            } label: {
+                pill(person.calledBy) {
+                    PersonPhoto(name: person.name, photo: person.photo, size: 22)
+                        .overlay(Circle().strokeBorder(Pips.color(for: pips), lineWidth: 2))
+                }
+            }
+        case .me:
+            menu("About you") { act in
+                Button("Not about me", systemImage: "xmark") { act(.remove(tag.id)) }
+            } label: {
+                pill("Me", leading: 4) {
+                    Image(systemName: "person.fill").font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(NudgeColor.paper)
+                        .frame(width: 20, height: 20).background(Circle().fill(NudgeColor.ink))
+                }
+            }
+        case .unsure(let said, let choices):
+            menu("\(said)? Nudge can't tell which \(said). Pick one.") { act in
+                ForEach(Array(choices.enumerated()), id: \.offset) { index, person in
+                    Button(person.name) { act(.pick(tag.id, index)) }
+                }
+                Button("Not about a friend", systemImage: "xmark") { act(.remove(tag.id)) }
+            } label: {
+                Text("\(said)?").font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+                    .foregroundStyle(NudgeColor.inkSoft)
+                    .padding(.horizontal, 10).frame(minHeight: 26)
+                    .overlay(Capsule().strokeBorder(NudgeColor.inkSoft, style: dotted))
+                    .contentShape(Capsule())
+            }
+        }
+    }
+
+    /// A tag's pill: its picture, then the name.
+    private func pill(_ name: String, leading: CGFloat = 2, @ViewBuilder picture: () -> some View) -> some View {
+        HStack(spacing: 4) {
+            picture()
+            Text(name).font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
+                .lineLimit(1)
+        }
+        .padding(.leading, leading).padding(.trailing, 9).padding(.vertical, 2)
+        .frame(minHeight: 26)
+        .background(Capsule().fill(NudgeColor.noteTag))
+        .contentShape(Capsule())
+    }
+
+    /// The empty spot at the end of a line about nobody: tap it to tag a friend or Me.
+    private var addSpot: some View {
+        let spot = Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(NudgeColor.quiet)
+            .frame(width: 26, height: 26)
+            .overlay(Circle().strokeBorder(NudgeColor.noteTagSpot, style: dotted))
+            .contentShape(Circle())
+        return Button {
+            act?(.add)
+        } label: {
+            spot
+        }
+        .buttonStyle(.plain)
+        .disabled(act == nil)
+        .accessibilityLabel("Add a tag")
+    }
+
+    private var dotted: StrokeStyle { StrokeStyle(lineWidth: 1.2, dash: [3, 3]) }
+
+    // MARK: Date
+
+    private func date(_ date: NoteDate) -> some View {
+        menu(date.sure ? "Date, \(date.shown)" : "Date, \(date.shown), not checked yet") { act in
+            Section(date.reading) {
+                if !date.sure { Button("That's right", systemImage: "checkmark") { act(.confirmDate) } }
+                Button("Pick another day or week", systemImage: "calendar") { act(.pickDate) }
+                Button("No date", systemImage: "xmark") { act(.noDate) }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
+                Text(date.sure ? date.shown : "\(date.shown)?").lineLimit(1)
+            }
+            .font(NudgeFont.body(13, .bold, relativeTo: .footnote))
+            .foregroundStyle(NudgeColor.inkSoft)
+            .padding(.leading, 8).padding(.trailing, 10).frame(minHeight: 26)
+            .background(Capsule().fill(NudgeColor.paper))
+            .overlay(Capsule().strokeBorder(NudgeColor.chipEdge, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+    }
+}
+
+extension NoteLine where Words == Text {
+    /// A line shown as text: on a friend's page, or in the gallery.
+    public init(_ text: String, tags: [NoteTag], date: NoteDate? = nil, act: ((NoteLineAction) -> Void)?) {
+        self.init(tags: tags, date: date, act: act) {
+            Text(text).font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
+        }
+    }
+}
+
+/// The words of a note line: 17 pt, regular, as on the board. Also for the text field on today's page.
+public enum NoteLineFont {
+    public static let words = NudgeFont.body(17, .regular, relativeTo: .body)
+}
+
+/// Who a line is tagged to.
+public struct NoteTag: Identifiable, Sendable {
+    public enum Kind: Sendable {
+        /// A friend, with their pips for the ring round their face.
+        case friend(Bubble.Person, pips: Int)
+        /// You: a practical fact about yourself (spec 015, decision 2).
+        case me
+        /// Nudge couldn't tell which friend the name means ("Sam", with two Sams): the friends it could be.
+        case unsure(said: String, choices: [Bubble.Person])
+    }
+
+    public let id: String
+    public let kind: Kind
+
+    public init(id: String, _ kind: Kind) {
+        self.id = id
+        self.kind = kind
+    }
+}
+
+/// The date code read from a line's words.
+public struct NoteDate: Sendable {
+    /// On the chip: "Mon Jan 4", "Week of Dec 28", "Jan 3 to 10".
+    public let shown: String
+    /// Over the menu: what was read and against which day ("\"Next week\", written Mon Dec 21, reads as the week of
+    /// Mon Dec 28.").
+    public let reading: String
+    /// You confirmed it: the chip drops its "?" and the menu its That's right.
+    public let sure: Bool
+
+    public init(shown: String, reading: String, sure: Bool = false) {
+        self.shown = shown
+        self.reading = reading
+        self.sure = sure
+    }
+}
+
+/// What a tap on a note line asks for. Tag ids are `NoteTag.id`.
+public enum NoteLineAction: Equatable, Sendable {
+    /// Not about this friend, Me, or ("Not about a friend") anyone Nudge wasn't sure of.
+    case remove(String)
+    /// Another friend instead of this one.
+    case change(String)
+    /// The friend picked for a "Sam?", by their place in its choices.
+    case pick(String, Int)
+    /// The empty spot: tag a friend or Me.
+    case add
+    case confirmDate
+    case pickDate
+    case noDate
+}
+
+/// The board's lines (Notes/today · tags appear), for the gallery, the previews and the snapshot test.
+public struct NoteLineStates: View {
+    let act: ((NoteLineAction) -> Void)?
+
+    /// - Parameter act: nil draws the chips with no menus, as the snapshot test needs.
+    public init(act: ((NoteLineAction) -> Void)? = nil) { self.act = act }
+
+    private static let samKim = Bubble.Person(name: "Sam Kim")
+    private static let samOrtiz = Bubble.Person(name: "Sam Ortiz", photo: SampleFace.named("sam"))
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            NoteLine(
+                "Priya got the Figma job, starts Jan 4.", tags: [.init(id: "1", .friend(.priya, pips: 4))],
+                date: .init(shown: "Mon Jan 4", reading: "\"Jan 4\", written Mon Dec 21."), act: act)
+            NoteLine(
+                "She's been vegetarian since last year.", tags: [.init(id: "2", .friend(.priya, pips: 4))],
+                act: act)
+            NoteLine(
+                "Noah has an interview next week, he's nervous.", tags: [.init(id: "3", .friend(.noah, pips: 2))],
+                date: .init(
+                    shown: "Week of Dec 28",
+                    reading: "\"Next week\", written Mon Dec 21, reads as the week of Mon Dec 28."),
+                act: act)
+            NoteLine(
+                "Sam said he'd bring the tent for the camping trip.",
+                tags: [.init(id: "4", .unsure(said: "Sam", choices: [Self.samOrtiz, Self.samKim]))], act: act)
+            NoteLine(
+                "I'm away Jan 3 to 10.", tags: [.init(id: "5", .me)],
+                date: .init(shown: "Jan 3 to 10", reading: "\"Jan 3 to 10\", written Mon Dec 21."), act: act)
+            NoteLine("Need to try that lemon pasta recipe.", tags: [], act: act)
+            NoteLine(
+                "Dinner with Priya and Noah on Friday.",
+                tags: [.init(id: "6", .friend(.priya, pips: 4)), .init(id: "7", .friend(.noah, pips: 2))],
+                date: .init(shown: "Fri Dec 25", reading: "\"Friday\", written Mon Dec 21.", sure: true),
+                act: act)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+#Preview("Note lines") {
+    NoteLineStates { _ in }.padding(22).nudgeSoftPage()
+}
+
+#Preview("Note lines, dark") {
+    NoteLineStates { _ in }.padding(22).nudgeSoftPage().preferredColorScheme(.dark)
+}
+
+#Preview("Note lines, large text") {
+    NoteLineStates { _ in }.padding(22).nudgeSoftPage().dynamicTypeSize(.accessibility2)
+}

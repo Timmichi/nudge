@@ -46,6 +46,20 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A note line with its tags and date chip (spec 015; board "Notes/today · tags appear", 2026-12-20): a friend's
+    /// face ringed in their pips' colour, Me, a dotted "Sam?", the empty spot on a line about nobody, and the date with
+    /// its "?" until confirmed. Break: a tag losing its face or ring, "Sam?" looking settled, the add spot showing on a
+    /// tagged line, the "?" staying after a confirm, or chips running off the edge instead of wrapping.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteLine(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(NoteLineStates(), named: "note-line-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The same at a large text size. Break: a long date or two tags cut short instead of wrapping to a new line.
+    @Test func noteLineLargeText() async throws {
+        try await assertSnapshot(NoteLineStates(), named: "note-line-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
     /// picked. Break: the ring or the check lost, Me not first, or the names under the faces gone.
     @Test(arguments: [ColorScheme.light, .dark])
