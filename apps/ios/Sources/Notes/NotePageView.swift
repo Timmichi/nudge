@@ -17,7 +17,7 @@ struct NotePageView: View {
     @FocusState private var typing: String?
     /// The friend or day tray a line's menu opened.
     @State private var tray: NoteLineTray.Pick?
-    /// "＋ Note" has put the keyboard on the last line. It does so once: not again after the crisis screen closes.
+    /// "＋ Note"'s keyboard landed on the last line. It comes up once: not again after the crisis screen closes.
     @State private var typingStarted = false
 
     var body: some View {
@@ -39,8 +39,17 @@ struct NotePageView: View {
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .task { await store.load() }
-        .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
+        .task {
+            await store.load()
+            // A page already here shows its lines mid-push, where focus may not take: asked again once the push ends,
+            // unless a line has the keyboard by then.
+            try? await Task.sleep(for: .milliseconds(450))
+            if typing == nil, let last = store.lines.last?.id { startTyping(on: last) }
+        }
+        .onChange(of: typing) { left, now in
+            if let left { store.leave(left) }
+            if startsTyping, now != nil, now == store.lines.last?.id { typingStarted = true }
+        }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
         .onDisappear { Task { await left(store) } }
@@ -153,7 +162,6 @@ struct NotePageView: View {
 
     private func startTyping(on id: String) {
         guard startsTyping, !typingStarted, id == store.lines.last?.id else { return }
-        typingStarted = true
         typing = id
     }
 
