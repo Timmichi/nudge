@@ -146,6 +146,18 @@ describe("capHit", () => {
     expect([await capHit(pool, other, NOW, "nightly_nudges"), await capHit(pool, other, NOW, "tell")]).toEqual(["day", null]);
   });
 
+  // Spec 015, "Limits": Notes' reading call has 100 a day of its own, apart from the chat's and the other 40. Break: the
+  // reading call counted in the chat's 100 (a long page stops the chat) or the nightly 40.
+  it("give Notes' reading call 100 a day of its own", async () => {
+    const user = await newUser();
+    await made(user.id, 99, "ok", "2031-03-14T13:00:00Z", "read_lines");
+    await made(user.id, 39, "ok", "2031-03-14T13:00:00Z", "reroll");
+    expect(await Promise.all(["read_lines", "tell", "reroll"].map((p) => capHit(pool, user, NOW, p as "tell")))).toEqual([null, null, null]);
+    await made(user.id, 1, "ok", "2031-03-14T13:00:00Z", "read_lines");
+    await made(user.id, 99, "ok", "2031-03-14T13:00:00Z", "tell");
+    expect(await Promise.all(["read_lines", "tell", "reroll"].map((p) => capHit(pool, user, NOW, p as "tell")))).toEqual(["day", null, null]);
+  });
+
   // The day ends at 3 AM. Break: counting by the calendar date or the last 24 hours, so 2:30 AM's calls (the Nudge day
   // before) use up today's.
   it("start each day's count at 3 AM", async () => {
