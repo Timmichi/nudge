@@ -2,10 +2,12 @@ import NudgeUI
 import SwiftUI
 
 /// The reminder card made by hand (spec F11a; board "Exploring · quick reminders", Tim 2026-12-21), from ＋ Reminder or
-/// a friend's menu: WHAT, the time and who chips, "+ Details" and "+ When it happens", then Save reminder. It opens on
-/// the day ＋ Promise would and shows the server's default ping before saving; changing WHEN IT HAPPENS asks for the default again until a ping is
-/// picked by hand. Each chip's picker slides in over the card, as on the promise card. Saved, the card closes and the pill says so; if it can't be saved it stays as you left it, with the reason.
-/// Opened on a reminder in the tray, the same card changes it: Save reminder sends only what you changed.
+/// a friend's menu: WHAT, the time and who chips, "+ Details" and "+ When it happens", then Save reminder. A blank card
+/// opens with the keyboard up in WHAT, and Return saves once WHAT has words. It opens on the day ＋ Promise would and
+/// shows the server's default ping before saving; changing WHEN IT HAPPENS asks for the default again until a ping is
+/// picked by hand. Each chip's picker slides in over the card, as on the promise card. Saved, the card closes and the
+/// pill says so; if it can't be saved it stays as you left it, with the reason. Opened on a reminder in the tray, the
+/// same card changes it: Save reminder sends only what you changed.
 struct ReminderSheet: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -23,6 +25,10 @@ struct ReminderSheet: View {
     @State private var reading: Bool
     @State private var page: Page?
     @State private var showsDetails: Bool
+    @FocusState private var whatTyping: Bool
+    @FocusState private var detailsTyping: Bool
+    /// The blank card gave What the keyboard once; coming back from a picker doesn't again.
+    @State private var gaveKeyboard = false
     @State private var saving = false
     @State private var problem: String?
     /// A resend keeps the same id, so a retry never makes a second reminder; it changes once what's sent changes.
@@ -117,9 +123,13 @@ struct ReminderSheet: View {
             ReminderFields(
                 what: $draft.what, details: $draft.details, time: time,
                 happens: draft.happensOn.map(ReminderWords.happens), who: who, showsDetails: showsDetails,
+                whatTyping: $whatTyping, detailsTyping: $detailsTyping, onReturn: returned,
                 changeTime: { if !reading { open(.times) } }, changeHappens: { open(.happens) },
                 changeWho: { open(.who) },
-                addDetails: { showsDetails = true })
+                addDetails: {
+                    showsDetails = true
+                    detailsTyping = true
+                })
         } footer: {
             if let problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
@@ -133,9 +143,24 @@ struct ReminderSheet: View {
         // Saving, the card can't be closed: a failure would go unseen, or a late success close another sheet.
         .disabled(saving)
         .nudgeSheetStaysOpen(saving || draft != opened)
+        // ＋ Reminder opens ready to type (Tim, 2026-12-21). Asked while the sheet still slides up, the keyboard may not
+        // come, so it asks once more.
+        .task {
+            guard editing == nil, opened.what.isEmpty, !gaveKeyboard else { return }
+            gaveKeyboard = true
+            whatTyping = true
+            try? await Task.sleep(for: .milliseconds(500))
+            if !whatTyping, draft.what.isEmpty { whatTyping = true }
+        }
     }
 
-    private var canSave: Bool { draft.canSave && !saving && !reading }
+    /// Before the default is read, the server picks it, so a quick Return still saves.
+    private var canSave: Bool { draft.canSave && !saving }
+
+    /// Return in What saves, once What has words (Tim, 2026-12-21); before, it does nothing and the keyboard stays.
+    private func returned() {
+        if canSave { Task { await save() } }
+    }
 
     /// The time chip's words. Before the default is read, the card's day alone, so the chip has its width from the start.
     private var time: String {
@@ -214,6 +239,8 @@ struct ReminderSheet: View {
 
     /// Makes the reminder, or changes the one it's on. With the default not yet read, the server picks it.
     private func save() async {
+        // Return pressed twice: one save.
+        guard !saving else { return }
         if let editing {
             await change(editing)
             return
