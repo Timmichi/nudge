@@ -205,12 +205,17 @@ import Testing
 /// Answers each request with the next of a list of answers, in order. No network.
 final class ScriptedTransport: ClientTransport, @unchecked Sendable {
     private var answers: [(HTTPResponse.Status, String)]
+    private(set) var requests: [HTTPRequest] = []
+    /// The body of each request, as text.
+    private(set) var bodies: [String] = []
 
     init(_ answers: [(HTTPResponse.Status, String)]) { self.answers = answers }
 
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
+        requests.append(request)
+        if let body { bodies.append(try await String(collecting: body, upTo: 100_000)) }
         let (status, json) = answers.isEmpty ? (.internalServerError, "") : answers.removeFirst()
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"

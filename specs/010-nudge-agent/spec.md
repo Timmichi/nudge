@@ -315,6 +315,10 @@ way past, and each has a test.
    id is the message's `actionId`, which `ai_calls` keeps. A Text draft's Report waits (Later): its words are a text
    field, where press and hold already moves the cursor; the founder reads reports within a few days. The support email
    is published in Settings › Help and on the App Store page.
+   **Settings › Privacy** (Tim, 2026-12-21): a Privacy group with one switch, "Let Nudge use AI", subtitle "Your
+   words, notes and plans go to Anthropic (Claude)". Off saves Not now at once, with no confirm; under it, "Nothing
+   goes to Anthropic. Nudge asks again the next time you send it a message." On shows the consent sheet first, and only
+   Allow turns it on ("You can turn it off at any time and still make everything by hand." under it).
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Pasted or spoken text is never cut:
    all of it goes in the box, and Send gives the line "Too long for Nudge ·
