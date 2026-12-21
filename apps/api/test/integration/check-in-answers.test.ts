@@ -141,8 +141,98 @@ describe("one tap", () => {
   });
 });
 
-describe("a settled day", () => {
-  // A row answered and settled waits no more. Break: an answer rewriting a day already counted.
+describe("changing your mind", () => {
+  // Tim's example: Priya was "Broken"; tapping Yes changed it. Break: a second answer refused, or stacked on the first.
+  it("turns a No into a Yes", async () => {
+    const id = await basketball([priya]);
+    await tap(a, { bubbleId: id, friendId: priya, answer: "no" });
+    expect(await stateOf(id, priya)).toMatchObject({ state: "missed" });
+    const yes = await tap(a, { bubbleId: id, friendId: priya, answer: "yes" });
+    expect(yes.json()).toMatchObject({ row: { answer: "yes" }, starsNow: { total: 80 } });
+    expect(await stateOf(id, priya)).toEqual({ state: "done", done_on: SAT });
+  });
+
+  // "Its stars and the rhythm it renewed put back." Break: Yes's stars or catch-up left after changing to a No.
+  it("takes a Yes's stars and catch-up back when it becomes a No", async () => {
+    const id = await basketball();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    const no = await tap(a, { bubbleId: id, friendId: sam, answer: "no" });
+    expect(no.json()).toMatchObject({ row: { answer: "no" }, stars: NO_STARS, starsNow: { total: 0, week: 0 } });
+    expect(await stateOf(id, sam)).toEqual({ state: "missed", done_on: null });
+    expect(await caughtUpOn(sam)).toBeNull();
+  });
+
+  // "On a promise with two friends each friend's row changes on its own." Break: changing Priya's answer putting back
+  // Sam's.
+  it("changes one friend's row on a promise with two, leaving the other's", async () => {
+    const id = await basketball([sam, priya]);
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    await tap(a, { bubbleId: id, friendId: priya, answer: "no" });
+    await tap(a, { bubbleId: id, friendId: priya, answer: "yes" });
+    expect([await stateOf(id, sam), await stateOf(id, priya)]).toEqual([
+      { state: "done", done_on: SAT },
+      { state: "done", done_on: SAT },
+    ]);
+    expect(await totalStars(a.id)).toBe(160);
+    await tap(a, { bubbleId: id, friendId: sam, answer: "no" });
+    expect([(await stateOf(id, sam))?.state, (await stateOf(id, priya))?.state]).toEqual(["missed", "done"]);
+    expect(await totalStars(a.id)).toBe(80);
+  });
+
+  // A rhythm nudge moved to today goes back to its day when the row becomes a Yes. Break: it stays on Today too.
+  it("puts a nudge moved to today back on its day when it becomes a Yes", async () => {
+    const id = await rhythmNudge();
+    accounts.clock.now = SUN_10AM;
+    await tap(a, { bubbleId: id, friendId: sam, answer: "move_to_today" });
+    const dayOf = async () => (await pool.query<{ day: string }>("select day::text as day from bubbles where id = $1", [id])).rows[0]?.day;
+    expect(await dayOf()).toBe("2026-12-13");
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    expect(await dayOf()).toBe(SAT);
+    expect(await stateOf(id, sam)).toEqual({ state: "done", done_on: SAT });
+  });
+});
+
+describe("when a day settles", () => {
+  const settled = async (userId: string) =>
+    (await pool.query<{ day: string; result: string }>("select day::text as day, result from settled_days where user_id = $1 order by day", [
+      userId,
+    ])).rows;
+
+  // "Never within 10 seconds of its last answer, and the hourly job and the check-in's own read wait 15 minutes."
+  // Break: the day settling on its last tap, so a changed answer comes too late; or Today's read waiting 15 minutes.
+  it("settles a day answered by tap on Today's read after 10 seconds, and on other reads after 15 minutes", async () => {
+    const id = await basketball();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    await call(a, "GET", "/v1/today");
+    expect(await settled(a.id)).toEqual([]);
+    accounts.clock.now = at("2026-12-13T09:00:11Z");
+    await call(a, "GET", "/v1/check-in");
+    expect(await settled(a.id)).toEqual([]);
+    await call(a, "GET", "/v1/today");
+    expect(await settled(a.id)).toEqual([{ day: SAT, result: "showed_up" }]);
+  });
+
+  // Main spec F7: "Misses are judged by date, not by when the app was opened"; days settle in date order. Saturday
+  // answered last still settles first. Break: Sunday settling as soon as it's answered, ahead of Saturday.
+  it("settles days answered out of order in date order", async () => {
+    const saturday = await basketball();
+    accounts.clock.now = at("2026-12-13T10:00:00Z");
+    const sunday = (await make(a, { day: "2026-12-13", friendIds: [priya] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-14T09:00:00Z");
+    await tap(a, { bubbleId: sunday, friendId: priya, day: "2026-12-13", answer: "no" });
+    accounts.clock.now = at("2026-12-14T09:01:00Z");
+    await call(a, "GET", "/v1/today");
+    expect(await settled(a.id)).toEqual([]);
+    await tap(a, { bubbleId: saturday, friendId: sam, answer: "yes" });
+    accounts.clock.now = at("2026-12-14T09:02:00Z");
+    await call(a, "GET", "/v1/today");
+    expect(await settled(a.id)).toEqual([
+      { day: SAT, result: "showed_up" },
+      { day: "2026-12-13", result: "missed" },
+    ]);
+  });
+
+  // "Once the day has settled" its rows can't be changed. Break: an answer rewriting a day already counted.
   it("refuses an answer once its day has settled", async () => {
     const id = await basketball();
     await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });

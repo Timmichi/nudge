@@ -154,9 +154,10 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           summary: "Answer one row of the check-in; it counts at once",
           description:
             "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on " +
-            "today's board; Skip lets a nudge go. The same actionId again answers what it did. 400 when the answer " +
-            "isn't one of the row's two; 409 not_waiting when the row isn't waiting any more (answered, or its day " +
-            "settled or closed): read the check-in again.",
+            "today's board; Skip lets a nudge go. Another answer for the same row replaces this one, putting its stars " +
+            "and rhythm back first, until its day settles. The same actionId again answers what it did. 400 when the " +
+            "answer isn't one of the row's two; 409 not_waiting when its day has settled or closed, or the row isn't " +
+            "waiting any more: read the check-in again.",
           security: [{ bearerAuth: [] }],
           body: Tap,
           response: { 200: Tapped, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotWaiting },
