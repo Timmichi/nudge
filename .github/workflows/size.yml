@@ -20,8 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Check out the PR's own head, not the default refs/pull/N/merge. For a stacked PR whose base is behind main,
+      # that merge commit also holds main's newer commits, and pr-size.sh would count them as this PR's lines.
+      # Read-only token and no secrets beyond GITHUB_TOKEN; the script comes from the PR head, as it did from the merge ref.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
       - name: At most 400 hand-written lines, unless the founder approved an exception
         env:
