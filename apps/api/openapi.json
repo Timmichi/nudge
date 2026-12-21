@@ -475,10 +475,12 @@
                 "enum": [
                   "cards",
                   "ideas",
-                  "feedback"
+                  "feedback",
+                  "talk"
                 ]
               },
               "cards": {
+                "description": "cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now",
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -1094,10 +1096,12 @@
                 "enum": [
                   "cards",
                   "ideas",
-                  "feedback"
+                  "feedback",
+                  "talk"
                 ]
               },
               "cards": {
+                "description": "cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now",
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -11157,7 +11161,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "turns": {
-                    "maxItems": 10,
+                    "maxItems": 20,
                     "type": "array",
                     "items": {
                       "type": "object",

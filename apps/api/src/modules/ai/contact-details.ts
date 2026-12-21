@@ -55,6 +55,14 @@ export function unmask(answer: string, kept: Map<string, string>): string | null
   return text.replace(MARKER, "").trim();
 }
 
+// Whether the answer has a marker that isn't one of yours: a note's number or email, never put back, so words using it
+// would read "Her number is, from your note."
+export function hasOtherMarker(answer: string, kept: Map<string, string>): boolean {
+  let text = answer;
+  for (const marker of kept.keys()) text = text.replaceAll(marker, "");
+  return text.replace(MARKER, "") !== text;
+}
+
 // A field of an answer that needn't keep every detail (one card of several): the details it has put back, any other
 // marker taken out.
 export function putBack(answer: string, kept: Map<string, string>): string {

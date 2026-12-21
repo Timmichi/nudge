@@ -114,6 +114,8 @@ enum ChatCalls {
             }
             return .ideas(line: line, ideas)
         case .feedback: return .feedback(line: line, words: answer.words ?? "")
+        // Talk first: Nudge's own words, with what it offers to save under them (none while you're talking it over).
+        case .talk: return .cards(line: line, (answer.cards ?? []).map(card), offerNote: false)
         }
     }
 

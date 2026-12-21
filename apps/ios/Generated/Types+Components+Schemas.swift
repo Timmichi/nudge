@@ -629,6 +629,7 @@ extension Components {
                     case cards = "cards"
                     case ideas = "ideas"
                     case feedback = "feedback"
+                    case talk = "talk"
                 }
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/kind`.
                 internal var kind: Components.Schemas.AgentAnswerInput.answerPayload.kindPayload
@@ -768,8 +769,12 @@ extension Components {
                         case needed
                     }
                 }
+                /// cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now
+                ///
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cards`.
                 internal typealias cardsPayload = [Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload]
+                /// cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now
+                ///
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cards`.
                 internal var cards: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayload?
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/offerNote`.
@@ -835,7 +840,7 @@ extension Components {
                 ///
                 /// - Parameters:
                 ///   - kind:
-                ///   - cards:
+                ///   - cards: cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now
                 ///   - offerNote:
                 ///   - ideas:
                 ///   - words:
@@ -1512,6 +1517,7 @@ extension Components {
                     case cards = "cards"
                     case ideas = "ideas"
                     case feedback = "feedback"
+                    case talk = "talk"
                 }
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/kind`.
                 internal var kind: Components.Schemas.AgentAnswer.answerPayload.kindPayload
@@ -1651,8 +1657,12 @@ extension Components {
                         case needed
                     }
                 }
+                /// cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now
+                ///
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cards`.
                 internal typealias cardsPayload = [Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload]
+                /// cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now
+                ///
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cards`.
                 internal var cards: Components.Schemas.AgentAnswer.answerPayload.cardsPayload?
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/offerNote`.
@@ -1718,7 +1728,7 @@ extension Components {
                 ///
                 /// - Parameters:
                 ///   - kind:
-                ///   - cards:
+                ///   - cards: cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now
                 ///   - offerNote:
                 ///   - ideas:
                 ///   - words:
