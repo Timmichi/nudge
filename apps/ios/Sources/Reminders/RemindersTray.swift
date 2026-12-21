@@ -14,6 +14,8 @@ struct RemindersTray: View {
     /// Notifications off: the tray says so, with Turn on (decision 7).
     @Environment(PushNotifications.self) private var push: PushNotifications?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The reminder whose details bubble is open; a tap anywhere else in the tray closes it.
+    @State private var peeking: String?
 
     var body: some View {
         let reminders = store.board?.reminders ?? []
@@ -28,9 +30,19 @@ struct RemindersTray: View {
             ForEach(reminders) { reminder in
                 TrayRow(
                     reminder: reminder, today: today, friend: reminder.friendId.flatMap(friend), photos: photos,
-                    store: store, closeTray: close
-                )
+                    store: store, peeking: peeking == reminder.id, closeTray: close
+                ) {
+                    peeking = reminder.id
+                }
+                // Its bubble over the rows under it.
+                .zIndex(peeking == reminder.id ? 1 : 0)
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+        }
+        .overlay {
+            if peeking != nil {
+                Color.clear.contentShape(Rectangle()).onTapGesture { peeking = nil }
+                    .accessibilityAddTraits(.isButton).accessibilityLabel("Close the details")
             }
         }
         .animation(NudgeMotion.Swipe.leave, value: reminders.map(\.id))
@@ -51,8 +63,12 @@ private struct TrayRow: View {
     let friend: FriendItem?
     let photos: ContactPhotos
     let store: TodayStore
+    /// Its details bubble is open.
+    let peeking: Bool
     /// The tray goes down before a card opens over Today, as for its +.
     let closeTray: () -> Void
+    /// The note mark was tapped: its details bubble opens.
+    let peek: () -> Void
     @State private var ticked = false
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 320
@@ -72,8 +88,7 @@ private struct TrayRow: View {
 
     var body: some View {
         ReminderRow(
-            what: reminder.what, detail: detail,
-            when: ReminderWords.when(reminder, today: today),
+            what: reminder.what, glance: ReminderWords.glance(reminder, who: who, today: today),
             person: friend.map {
                 Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
             },
@@ -81,13 +96,23 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: ticked, tick: tick
+            }, done: ticked, tick: tick, peek: reminder.details.isEmpty ? nil : peek
         )
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
         .background { behind }
         // The row slides inside its own place, so it never goes past the tray's edge.
         .clipShape(shape)
+        // Hanging under the row, its tail at the note mark, outside the row's clip.
+        .overlay(alignment: .bottomLeading) {
+            if peeking {
+                ReminderDetailsPeek(details: reminder.details)
+                    .alignmentGuide(.bottom) { $0[.top] - NudgeSpace.s }
+                    .padding(.leading, friend == nil ? 32 : 68)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading)))
+            }
+        }
+        .animation(NudgeMotion.settle, value: peeking)
         .allowsHitTesting(!leaving)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
@@ -139,10 +164,10 @@ private struct TrayRow: View {
         store.editReminder(reminder)
     }
 
-    /// "For Sam", "Just me", or nothing while its friend isn't loaded (never "Just me" for a friend's reminder).
-    private var detail: String? {
+    /// "Sam", "Just me", or nothing while its friend isn't loaded (never "Just me" for a friend's reminder).
+    private var who: String? {
         guard reminder.friendId != nil else { return "Just me" }
-        return friend.map { "For \(plainName($0.name))" }
+        return friend.map { plainName($0.name) }
     }
 
     private func tick() {

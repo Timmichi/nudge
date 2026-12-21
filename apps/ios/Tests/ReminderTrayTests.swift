@@ -36,6 +36,20 @@ import Testing
         #expect(ReminderWords.when(bins, today: "2026-12-14", now: tenAM) == "1 AM")
     }
 
+    // Board "Exploring · quick reminders" (Tim, 2026-12-21): under the words, when and who it's for. Another day shows
+    // its ping that day ("Sun 9 AM · Mom"), or only the day when its pings come before. Break: the day losing its time,
+    // a friend's reminder saying "Just me" before its friend loads, or a stray " · " with no name.
+    @Test func aRowsQuietLine() throws {
+        let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
+        let card = reminder(day: "2026-12-20", pings: [("2026-12-20", "09:00")])
+        #expect(ReminderWords.glance(card, who: "Mom", today: "2026-12-14", now: tenAM) == "Sun 9 AM · Mom")
+        let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "18:00"), ("2026-12-18", "09:00")])
+        #expect(ReminderWords.glance(photos, who: "Sam", today: "2026-12-14", now: tenAM) == "Sun · Sam")
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        #expect(ReminderWords.glance(gym, who: "Just me", today: "2026-12-14", now: tenAM) == "6 PM · Just me")
+        #expect(ReminderWords.glance(gym, who: nil, today: "2026-12-14", now: tenAM) == "6 PM")
+    }
+
     // Spec 4: ticking one with a ping still to come asks "Keep your reminder for Fri 9 AM?" and sends nothing; Keep it
     // leaves it as it is. Break: the tick marking it done at once, so Friday's ping never comes.
     @Test func tickingWithAPingToComeAsksFirst() async throws {

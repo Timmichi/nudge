@@ -20,10 +20,11 @@ public enum ReminderNewDay: CaseIterable, Sendable {
     }
 }
 
-/// One reminder in Today's tray (the approved `ReminderRow` design, 2026-11-28; tray frame "ReminderTray · open",
-/// 2026-12-14): a box to tick, the friend's face (none for Just me), what, a quiet line under it, and on the right its
-/// time, or its day when that isn't today ("Sun"). Drawn only: the tray's screen adds the swipes, the tap that opens
-/// the card and the menu (`ReminderRowMenu`). Ticking acts at once; the screen shows the Undo toast.
+/// One reminder in Today's tray (the approved `ReminderRow` design, 2026-11-28; board "Exploring · quick reminders",
+/// 2026-12-21): a box to tick, the friend's face (none for Just me), what, with the full width, and under it one quiet
+/// line with when and who it's for ("6 PM · Sam"), then a note mark when it has details. Drawn only: the tray's screen
+/// adds the swipes, the taps, the details bubble (`ReminderDetailsPeek`) and the menu (`ReminderRowMenu`). Ticking acts
+/// at once; the screen shows the Undo toast.
 ///
 /// 3 days after its day, still unticked, the row asks "Still need it?" with New day (its four choices), Done and
 /// Delete, each acting at once (spec F11a; no frame yet, so this is a proposal in the tray's own language).
@@ -44,40 +45,39 @@ public struct ReminderRow: View {
     }
 
     let what: String
-    let detail: String?
-    let when: String
+    let glance: String
     let person: Bubble.Person?
     let late: Late?
     let done: Bool
     let tick: () -> Void
+    let peek: (() -> Void)?
     /// New day was tapped: its four choices show in the row in place of the answers.
     @State private var choosingDay: Bool
 
     /// - Parameters:
-    ///   - detail: the quiet line under it ("For Noah", "Basketball with Sam"); nil for none.
-    ///   - when: "6 PM", or its day when that isn't today ("Sun").
+    ///   - glance: the quiet line under it: when, then who it's for ("6 PM · Sam", "Sun 9 AM · Mom").
     ///   - person: the friend whose face shows; nil for Just me.
     ///   - late: how late it is and what New day and Delete do; nil when it isn't late.
     ///   - done: ticked, for the moment before it leaves the tray.
+    ///   - peek: it has details: the note mark shows, and tapping it runs this; nil for none.
     public init(
-        what: String, detail: String? = nil, when: String, person: Bubble.Person?, late: Late? = nil,
-        done: Bool = false, tick: @escaping () -> Void
+        what: String, glance: String, person: Bubble.Person?, late: Late? = nil, done: Bool = false,
+        tick: @escaping () -> Void, peek: (() -> Void)? = nil
     ) {
         self.what = what
-        self.detail = detail
-        self.when = when
+        self.glance = glance
         self.person = person
         self.late = late
         self.done = done
         self.tick = tick
+        self.peek = peek
         _choosingDay = State(initialValue: false)
     }
 
     /// Late, with New day's choices already showing, for the snapshot tests (which can't tap).
-    init(lateChoosingDay what: String, detail: String, person: Bubble.Person?) {
+    init(lateChoosingDay what: String, glance: String, person: Bubble.Person?) {
         self.init(
-            what: what, detail: detail, when: "", person: person, late: Late(days: 3, newDay: { _ in }, delete: {}),
-            tick: {})
+            what: what, glance: glance, person: person, late: Late(days: 3, newDay: { _ in }, delete: {}), tick: {})
         _choosingDay = State(initialValue: true)
     }
 
@@ -94,16 +94,16 @@ public struct ReminderRow: View {
                 if let person { PersonPhoto(name: person.name, photo: person.photo, size: 26) }
                 VStack(alignment: .leading, spacing: 1) {
                     title
-                    if let detail {
-                        Text(detail).font(NudgeFont.body(12, .regular, relativeTo: .caption))
-                            .foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(glance).lineLimit(1)
+                        if let peek {
+                            Text("·").accessibilityHidden(true)
+                            NoteMark(action: peek)
+                        }
                     }
+                    .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if asking == nil {
-                    Text(when).font(NudgeFont.body(12, .bold, relativeTo: .caption)).foregroundStyle(NudgeColor.ink)
-                        .fixedSize()
-                }
             }
             if let asking { stillNeedIt(asking) }
         }
@@ -186,6 +186,62 @@ public struct ReminderRow: View {
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The note mark on a row with details: a small pill with a note, tapped to see them (Tim, 2026-12-21).
+private struct NoteMark: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "note.text").font(NudgeFont.body(10, .semibold, relativeTo: .caption2))
+                .foregroundStyle(NudgeColor.inkSoft)
+                .frame(width: 22, height: 16).background(NudgeColor.field, in: Capsule())
+                // Drawn 22 by 16; the tap area is the full 44.
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -11).padding(.vertical, -14)
+        .accessibilityLabel("Details")
+        .accessibilityHint("Shows the details")
+    }
+}
+
+/// A row's details at a glance (Tim, 2026-12-21): a small white bubble under the row, its tail pointing up at the note
+/// mark, in the reminder menu's white style. The tray shows one at a time; a tap anywhere else closes it.
+public struct ReminderDetailsPeek: View {
+    let details: String
+
+    public init(details: String) { self.details = details }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: NudgeRadius.row)
+        VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+            Text("Details").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+            Text(details).font(NudgeFont.body(14, .regular, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, NudgeSpace.m).padding(.horizontal, 14)
+        .frame(maxWidth: 280, alignment: .leading)
+        .background(NudgeColor.paper, in: shape)
+        .overlay(shape.strokeBorder(NudgeColor.chipEdge))
+        .overlay(alignment: .topLeading) {
+            Tail().fill(NudgeColor.paper).frame(width: 18, height: 10).offset(x: NudgeSpace.xl, y: -9)
+        }
+        .shadow(color: NudgeColor.dropShadow, radius: 12, y: 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private struct Tail: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                path.closeSubpath()
+            }
+        }
     }
 }
 
@@ -275,8 +331,8 @@ public struct ReminderRowMenu: View {
 }
 
 /// Every state of the tray and its rows, for previews, the gallery and the snapshot tests: today's tray with a friend's
-/// reminder at its time, one on another day ("Sun"), Just me, both "Still need it?" steps, and one just ticked; then
-/// the empty tray with notifications off. `.lateRow` is the late row alone, for a snapshot small enough to see one
+/// reminder at its time and its note mark, one on another day ("Sun 9 AM"), Just me, both "Still need it?" steps, and
+/// one just ticked; a row with its details bubble open; then the empty tray with notifications off. `.lateRow` is the late row alone, for a snapshot small enough to see one
 /// word's colour.
 public struct ReminderTrayStates: View {
     public enum Part: Sendable { case all, lateRow }
@@ -290,12 +346,16 @@ public struct ReminderTrayStates: View {
         case .all:
             VStack(spacing: NudgeSpace.xl) {
                 ReminderTray(count: 6, add: {}, onClose: {}) {
-                    ReminderRow(what: "Pick up Sam's jersey", detail: "For Sam", when: "6 PM", person: .sam, tick: {})
-                    ReminderRow(what: "Buy a card for Mom", detail: "For Mom", when: "Sun", person: .mom, tick: {})
-                    ReminderRow(what: "Gym", detail: "Just me", when: "7 PM", person: nil, tick: {})
+                    jersey
+                    ReminderRow(what: "Buy a card for Mom", glance: "Sun 9 AM · Mom", person: .mom, tick: {})
+                    ReminderRow(what: "Gym", glance: "7 PM · Just me", person: nil, tick: {})
                     lateRow
-                    ReminderRow(lateChoosingDay: "Water Mom's plants", detail: "For Mom", person: .mom)
-                    ReminderRow(what: "Call the dentist", when: "9 AM", person: nil, done: true, tick: {})
+                    ReminderRow(lateChoosingDay: "Water Mom's plants", glance: "Sat · Mom", person: .mom)
+                    ReminderRow(what: "Call the dentist", glance: "9 AM · Just me", person: nil, done: true, tick: {})
+                }
+                VStack(alignment: .leading, spacing: NudgeSpace.l) {
+                    jersey
+                    ReminderDetailsPeek(details: "Size M, number 23. The shop on Elm St closes at 7 PM.")
                 }
                 ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
             }
@@ -306,8 +366,12 @@ public struct ReminderTrayStates: View {
 
     private var lateRow: ReminderRow {
         ReminderRow(
-            what: "Send Sam the photos", detail: "For Sam", when: "Sat", person: .sam,
+            what: "Send Sam the photos", glance: "Sat · Sam", person: .sam,
             late: ReminderRow.Late(days: 3, newDay: { _ in }, delete: {}), tick: {})
+    }
+
+    private var jersey: ReminderRow {
+        ReminderRow(what: "Pick up Sam's jersey", glance: "6 PM · Sam", person: .sam, tick: {}, peek: {})
     }
 }
 
@@ -324,7 +388,7 @@ public struct ReminderTrayStates: View {
 }
 
 #Preview("A row's menu") {
-    ReminderRow(what: "See Noah before he leaves", detail: "For Noah", when: "9 AM", person: .noah, tick: {})
+    ReminderRow(what: "See Noah before he leaves", glance: "9 AM · Noah", person: .noah, tick: {})
         .contextMenu { ReminderRowMenu(makePromise: {}, done: {}, edit: {}, delete: {}) }
         .padding(NudgeChrome.side).nudgeSky()
 }
