@@ -39,7 +39,7 @@ import Testing
         let store = await store([CheckInDay(day: "2026-12-14", closesAt: closes, rows: Self.monday.rows)])
         #expect(
             store.noteWords(severalDays: false, now: Self.at(14, 15, 5))
-                == "Nothing counts until you submit. Answer by tomorrow \(CheckInStore.time(closes)), or Monday counts as missed."
+                == "Your answers save as you tap. Answer by tomorrow \(CheckInStore.time(closes)), or Monday counts as missed."
         )
     }
 
@@ -50,6 +50,28 @@ import Testing
         let store = await store([sunday])
         #expect(
             store.noteWords(severalDays: false, now: Self.at(14, 15, 5))
-                == "Nothing counts until you submit. It closes at \(CheckInStore.time(sunday.closesAt)).")
+                == "Your answers save as you tap. It closes at \(CheckInStore.time(sunday.closesAt)).")
+    }
+
+    // The row's line once answered (specs/008-stars-streak, "Each tap counts": "Kept · ★ +80", "Broken", "On today's
+    // board", "Done · ★ +40", "Kept on Sunday · ★ +40"). Break: a Yes on a nudge called Kept, a later day called Kept,
+    // or the stars shown when nothing was paid.
+    @Test func anAnsweredRowSaysWhatHappened() {
+        let monday = Self.row("2026-12-14", needsAnswer: true)
+        let noah = CheckInRow(
+            day: "2026-12-14", bubbleId: "b2", friendId: "noah", title: "Text Noah", kind: .rhythm,
+            answers: [.yes, .moveToToday], needsAnswer: true)
+        func line(_ answer: CheckInAnswer, _ then: StillWant? = nil, _ stars: Int = 0, _ row: CheckInRow? = nil)
+            -> String
+        {
+            CheckInGiven(answer: answer, then: then, stars: stars).words(row: row ?? monday, friendName: "Priya")
+        }
+        #expect(line(.yes, nil, 80) == "Kept · ★ +80")
+        #expect(line(.no) == "Broken")
+        #expect(line(.moveToToday, nil, 0, noah) == "On today's board")
+        #expect(line(.yes, nil, 40, noah) == "Done · ★ +40")
+        #expect(line(.no, .didItAnotherDay("2026-12-13"), 40) == "Kept on Sunday · ★ +40")
+        #expect(line(.no, .didItAnotherDay("2026-12-15"), 40) == "Made up on Tuesday · ★ +40")
+        #expect(line(.no, .friendCancelled) == "Priya cancelled · No penalty")
     }
 }
