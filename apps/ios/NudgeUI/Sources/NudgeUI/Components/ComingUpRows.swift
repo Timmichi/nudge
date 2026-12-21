@@ -185,7 +185,7 @@ public struct NoDayYetRow: View {
     public var body: some View {
         Button(action: action) {
             HStack(spacing: NudgeSpace.m) {
-                Image(systemName: "bell.slash").font(NudgeFont.label).foregroundStyle(NudgeColor.onFill)
+                Image(systemName: "bell.slash").font(NudgeFont.label).foregroundStyle(NudgeColor.paper)
                     .frame(width: 40, height: 40).background(NudgeColor.inkSoft, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("No day yet · \(whats.count)").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
