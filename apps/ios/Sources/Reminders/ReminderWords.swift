@@ -23,6 +23,20 @@ enum ReminderWords {
         return happens(day)
     }
 
+    /// A tray row's right side (spec 4): its day when that isn't today ("Sun", or "Dec 28" past the week ahead);
+    /// today, the time of its next ping still to come today, or of its last one today ("6 PM"), or "Today" with none
+    /// today (WHEN IT HAPPENS is today, its pings were earlier).
+    static func when(_ reminder: ReminderItem, today: String, now: Date = .now) -> String {
+        guard let day = reminder.day else { return "" }
+        if day != today {
+            let near = day >= LocalDay.adding(-6, to: today) && day <= LocalDay.adding(6, to: today)
+            return LocalDay.words(day, near ? .dateTime.weekday(.abbreviated) : .dateTime.month(.abbreviated).day())
+        }
+        let todays = reminder.pings.filter { NudgeDay.of(ping: $0) == today }
+        let next = todays.first { moment($0).map { $0 > now } ?? false } ?? todays.last
+        return next.map { PromiseItem.clock($0.time) } ?? "Today"
+    }
+
     /// The moment a ping rings on this phone's clock, to tell whether it has passed; nil for one that can't be read.
     static func moment(_ ping: ReminderItem.Ping, in zone: TimeZone = .current) -> Date? {
         let day = ping.day.split(separator: "-").compactMap { Int($0) }
@@ -32,5 +46,20 @@ enum ReminderWords {
         calendar.timeZone = zone
         return calendar.date(
             from: DateComponents(year: day[0], month: day[1], day: day[2], hour: time[0], minute: time[1]))
+    }
+}
+
+extension ReminderItem {
+    /// Its next ping still to come, not yet sent: ticking it asks "Keep your reminder for Fri 9 AM?" (spec 4).
+    func pingToCome(now: Date = .now) -> Ping? {
+        pings.first { !$0.sent && (ReminderWords.moment($0).map { $0 > now } ?? false) }
+    }
+}
+
+extension NudgeDay {
+    /// The Nudge day a ping comes on: before 3 AM on the clock it's the day before (the day ends at 3 AM).
+    static func of(ping: ReminderItem.Ping) -> String {
+        let hour = Int(ping.time.prefix(2)) ?? 12
+        return hour < 3 ? LocalDay.adding(-1, to: ping.day) : ping.day
     }
 }
