@@ -5,6 +5,13 @@ import Testing
 
 @testable import Nudge
 
+/// GET and PUT /v1/me's answer: you, with the notification settings at their defaults (specs/012-reminders).
+func meJSON(id: String, timeZone: String) -> String {
+    #"{"id":"\#(id)","timeZone":"\#(timeZone)","agentConsent":false,"#
+        + #""notifications":{"reviewOn":true,"reviewAt":"20:00","stillOpenOn":true,"stillOpenAt":"18:00","#
+        + #""checkInWarningOn":true}}"#
+}
+
 /// Answers every request with a fixed JSON body and remembers what it was sent. No network.
 final class StubTransport: ClientTransport, @unchecked Sendable {
     let status: HTTPResponse.Status
@@ -54,7 +61,7 @@ struct APIClientTests {
     }
 
     @Test func sendsTheSessionTokenWhenSignedIn() async throws {
-        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris","agentConsent":false}"#)
+        let transport = StubTransport(json: meJSON(id: "8f3c2a1e", timeZone: "Europe/Paris"))
         let client = APIClient.make(config: config, transport: transport, accessToken: { realToken })
         let me = try await client.getMe().ok.body.json
         #expect(me.id == "8f3c2a1e")
@@ -76,7 +83,7 @@ struct APIClientTests {
 
     /// The Authorization header the API receives for /v1/me from a client at `apiBaseURL` holding `token`.
     func authorizationSent(apiBaseURL: String, token: SessionToken) async throws -> String? {
-        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris","agentConsent":false}"#)
+        let transport = StubTransport(json: meJSON(id: "8f3c2a1e", timeZone: "Europe/Paris"))
         let client = APIClient.make(
             config: appConfig(apiBaseURL: apiBaseURL), transport: transport, accessToken: { token })
         _ = try await client.getMe()

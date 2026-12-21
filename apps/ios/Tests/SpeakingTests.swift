@@ -125,7 +125,7 @@ import Testing
     /// Before Allow nothing is tidied, and no line says so: Nudge asks for its OK when the words are sent (spec 010,
     /// decision 8, option B). Break: "Not tidied" on every recording before Allow.
     @Test func beforeAllowTheWordsStayWithNoLine() async {
-        let me = FakeServer.Answer.json(.ok, #"{"id":"u1","timeZone":"America/Los_Angeles","agentConsent":false}"#)
+        let me = FakeServer.Answer.json(.ok, meJSON(id: "u1", timeZone: "America/Los_Angeles"))
         let (speaking, _) = speaking([Self.tidy("hi noah", tidied: false), me])
         listener.words = "hi noah"
         await speaking.start(in: .chat, into: place.box)
