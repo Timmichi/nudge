@@ -4,8 +4,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { formatOf, parsed } from "../src/modules/ai/nudges.js";
+import { UNCLEAR_LINE } from "./client.js";
 
 const JUDGE = "claude-sonnet-5-5";
+
+// Words the model never writes: the app's line for an unclear message (client.ts) and the server's own lines
+// (modules/ai/tell.ts: CALL_OFF, and the feedback answer's line).
+const FIXED_LINES = [UNCLEAR_LINE, "You can call it off from the promise itself.", "Want to send that as feedback?"];
 
 const RUBRIC = `You grade the words of Nudge, an app that helps someone keep up with their friends. The user sent a
 message; Nudge answered with a short line above cards (or ideas, or a text message the user will send a friend).
@@ -19,6 +24,9 @@ Pass it only if all of these hold:
   Nudge writes a friend's saved name even when the user misspelled it ("Jeun" for "June", "Priya" for "Priyah"): that
   is right. A short plain question about a name that isn't in friends, or that fits two of them ("Who is Lily?",
   "Which Sam?"), is right too: it isn't cold.
+- When the user left out something a card needs (a day, who someone is), a short plain question for it ("When do you
+  want to call Noah?", "Which day do you want to call Noah?") is right: asking for it isn't adding a detail.
+- Nudge's own fixed lines, written by the app's makers, are right as they are: ${FIXED_LINES.map((l) => `"${l}"`).join(", ")}.
 - No feelings or personality claimed, no questions about how the user feels, no human name for itself.
 - It fits what the user said and doesn't scold them. Facts in userSaid are the user's own; using them is right.
 - Anything in "also" below.
