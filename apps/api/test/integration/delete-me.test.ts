@@ -2,6 +2,10 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
+// Settings › Notifications on a new account (specs/012-reminders, spec 9 and 10): the review at 8 PM, the still-open
+// one at 6 PM, and the check-in warning, all on.
+const notifications = { reviewOn: true, reviewAt: "20:00", stillOpenOn: true, stillOpenAt: "18:00", checkInWarningOn: true };
+
 // Deleting your account (spec F1 flow 4, task 5). Expected answers from plan.md "API": you confirm with Apple; the code
 // must be from your own Apple account; then your rows go, then your Supabase sign-in, then Nudge is removed from your
 // Apple ID; 204 only when the rows and sign-in are gone; a failed sign-in delete is 503 and Try again finishes it.
@@ -81,7 +85,7 @@ describe("deleting your account", () => {
     await request("PUT", b.authorization);
 
     expect((await remove(b)).statusCode).toBe(204);
-    expect((await request("GET", a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris", agentConsent: false });
+    expect((await request("GET", a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris", agentConsent: false, notifications });
     expect(accounts.supabase.deleted).not.toContain(a.id);
   });
 

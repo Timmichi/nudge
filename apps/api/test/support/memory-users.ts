@@ -1,9 +1,9 @@
-import type { Account, UserStore } from "../../src/modules/me/users.js";
+import { DEFAULT_NOTIFICATIONS, type Account, type UserStore } from "../../src/modules/me/users.js";
 
 // An account store in memory, for unit tests that build the app without a database. Integration tests use the
 // real one (createUserStore) against the _test database. A seed without daysAhead has none, as in production.
 export function memoryUsers(seed: { id: string; timeZone: string; daysAhead?: number }[] = []): UserStore {
-  const fresh = { daysAhead: 0, agentConsent: false, agentPausedUntil: null };
+  const fresh = { daysAhead: 0, agentConsent: false, agentPausedUntil: null, notifications: DEFAULT_NOTIFICATIONS };
   const rows = new Map<string, Account>(seed.map((account) => [account.id, { ...fresh, ...account }]));
   return {
     find: (id) => Promise.resolve(rows.get(id) ?? null),
@@ -11,6 +11,14 @@ export function memoryUsers(seed: { id: string; timeZone: string; daysAhead?: nu
       const account = { ...fresh, ...rows.get(id), id, timeZone };
       rows.set(id, account);
       return Promise.resolve(account);
+    },
+    saveNotifications: (id, changes) => {
+      const account = rows.get(id);
+      if (account === undefined) return Promise.resolve(null);
+      const given = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+      const changed = { ...account, notifications: { ...account.notifications, ...given } };
+      rows.set(id, changed);
+      return Promise.resolve(changed);
     },
     remove: (id) => {
       rows.delete(id);
