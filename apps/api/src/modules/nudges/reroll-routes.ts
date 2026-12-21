@@ -25,7 +25,7 @@ const Reroll = z
 const Rerolled = z.object({ bubble: BubbleShape, rerollsLeft: z.int() });
 // An actionId already used for something else, or a body that doesn't fit.
 const BadRequest = z.object({ error: z.literal("bad_request") });
-const CantReroll = z.object({ error: z.enum(["not_rhythm", "not_open", "no_rerolls_left", "daily_limit"]) });
+const CantReroll = z.object({ error: z.enum(["no_consent", "not_rhythm", "not_open", "no_rerolls_left", "daily_limit"]) });
 const Unavailable = z.object({ error: z.literal("nudge_unavailable") });
 
 // Reroll (specs/006-nudges, "The API"). Needs your account; anyone else's bubble is 404.
@@ -41,7 +41,8 @@ export function rerollRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. " +
             "how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to " +
             "300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's " +
-            "answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable " +
+            "answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM), no_consent before Allow on " +
+            "Nudge's consent sheet, with no call and the roll not used. 503 nudge_unavailable " +
             "when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -52,6 +53,8 @@ export function rerollRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
+        // Allow covers rerolls, as it covers the chat and Text drafts (specs/010-nudge-agent, "What Allow covers").
+        if (!account.agentConsent) return reply.code(409).send({ error: "no_consent" });
         const moment = clock();
         // The caps count real days, never Next day's pretend ones.
         const user = { id: account.id, timeZone: account.timeZone };

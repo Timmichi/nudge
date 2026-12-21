@@ -123,6 +123,35 @@ import Testing
         #expect(await store.reroll("n1", .surprise) == words)
     }
 
+    // Spec 010, decision 8 and "What Allow covers": a reroll before Allow asks with the consent sheet; Allow saves it and
+    // rolls again, the same roll. Break: the toast "Send Nudge a message" with no way to Allow from the sheet.
+    @Test func aRerollBeforeAllowAsksThenAllowRollsAgain() async throws {
+        let noConsent = FakeServer.Answer.json(.conflict, #"{"error":"no_consent"}"#)
+        let (store, transport) = await store(then: [
+            noConsent, Self.today, .json(.noContent, ""), Self.rolled, Self.today,
+        ])
+        #expect(await store.reroll("n1", .surprise) == nil)
+        #expect(store.rollWaitingOnConsent?.id == "n1")
+        #expect(await store.allowRoll() == nil)
+        #expect(store.rollWaitingOnConsent == nil)
+        let rolls = sent(transport, to: "/v1/bubbles/n1/reroll")
+        #expect(rolls.count == 2)
+        #expect(rolls.last?["how"] as? String == "surprise")
+        #expect(sent(transport, to: "/v1/agent/consent").first?["allow"] as? Bool == true)
+    }
+
+    // Not now leaves the nudge as it was: no roll, the answer sent to the server. Break: Not now rolling anyway, or
+    // the sheet staying up.
+    @Test func notNowOnARerollLeavesTheNudgeAsItWas() async throws {
+        let noConsent = FakeServer.Answer.json(.conflict, #"{"error":"no_consent"}"#)
+        let (store, transport) = await store(then: [noConsent, Self.today, .json(.noContent, "")])
+        _ = await store.reroll("n1", .surprise)
+        await store.notNowRoll()
+        #expect(store.rollWaitingOnConsent == nil)
+        #expect(sent(transport, to: "/v1/bubbles/n1/reroll").count == 1)
+        #expect(sent(transport, to: "/v1/agent/consent").first?["allow"] as? Bool == false)
+    }
+
     // spec "The API": Tell Nudge sends your words, at most 300 characters. Break: the words dropped (a plain roll),
     // or a long message sent whole and refused with a 400.
     @Test func tellNudgeSendsYourWordsUpTo300() async {

@@ -175,6 +175,10 @@ import SwiftUI
     var pendingRoll: PendingRoll?
     /// The nudge a roll is on its way for: the sheet stays locked until its answer, and no second roll starts.
     var rolling: String?
+    /// A roll the consent sheet is stopping, before Allow: the sheet asks, and Allow rolls it again. Not now drops it.
+    var rollWaitingOnConsent: (id: String, how: NudgeCalls.Reroll)?
+    /// Allow is on its way to the server: the sheet's spinner shows.
+    var allowingRoll = false
     private var saved: Set<String> = []
 
     /// - Parameters:

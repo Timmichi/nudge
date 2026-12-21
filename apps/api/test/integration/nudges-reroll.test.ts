@@ -76,6 +76,9 @@ const saved = async (id: string) =>
     )
   ).rows[0];
 
+// Allow on the consent sheet (specs/010-nudge-agent, decision 8): a reroll needs it.
+const allow = (who: Signed) => pool.query("update users set agent_consent_at = now() where id = $1", [who.id]);
+
 beforeAll(async () => {
   accounts = await testAccounts(pool, { ai });
 });
@@ -86,6 +89,7 @@ beforeEach(async () => {
   accounts.clock.now = la("2026-12-10T10:00:00");
   a = await signedUp("America/Los_Angeles");
   sam = await friend(a, "Sam");
+  await allow(a);
 });
 
 afterAll(async () => {
@@ -111,6 +115,20 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     expect((await reroll(a, rhythm)).json()).toMatchObject({ bubble: { text: game.text }, rerollsLeft: 0 });
     const fourth = await reroll(a, rhythm);
     expect([fourth.statusCode, fourth.json()]).toEqual([409, { error: "no_rerolls_left" }]);
+  });
+
+  // Spec 010, "What Allow covers": before Allow (or after Not now) a reroll answers no_consent with no AI call, as a
+  // Text draft does, and the roll isn't used. Break: the check left out, so Sam's name, recent plans and your typed
+  // words go to Anthropic without your OK.
+  it("answers no_consent before Allow, with no AI call, the roll kept", async () => {
+    await pool.query("update users set agent_consent_at = null where id = $1", [a.id]);
+    const rhythm = await nudge("rhythm");
+    replies.push(answer([coffee]));
+    const refused = await reroll(a, rhythm, { how: "tell", words: "something outside" });
+    expect([refused.statusCode, refused.json()]).toEqual([409, { error: "no_consent" }]);
+    expect(sent).toEqual([]);
+    expect(await calls(a)).toEqual([]);
+    expect(await saved(rhythm)).toMatchObject({ text: "Send that playlist", rerolls_left: 3 });
   });
 
   // 6c, 7b: "if it fails ... the roll isn't used" (the call itself: ai-reroll.test.ts). Break: a failed call using a
@@ -253,6 +271,7 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     expect((await reroll(a, promise)).json()).toEqual({ error: "not_rhythm" });
     const rhythm = await nudge("rhythm");
     const b = await signedUp("America/Los_Angeles");
+    await allow(b);
     expect((await reroll(b, rhythm)).statusCode).toBe(404);
     expect([...(await calls(a)), ...(await calls(b))]).toEqual([]);
   });

@@ -200,7 +200,9 @@ Priya's birthday Sat Dec 19):
 - **What it is sent** (question B): for each friend needing an idea, their short name (no surname, no birthday,
   no contact details), the rhythm, the due day's date and weekday ("due Sat Dec 19", 6d), and the last 10 bubbles
   with them (title, kind, what happened to it). A reroll adds
-  the current idea and how to roll ("tell Nudge" adds your words).
+  the current idea and how to roll ("tell Nudge" adds your words). Only with Allow on Nudge's consent sheet
+  (`specs/010-nudge-agent`, "What Allow covers"): without it nothing is sent, and the words come from the hand-written
+  list.
 - **When a call fails** (6b): the Anthropic SDK's own quick retries (2, within seconds) for an outage, overload or
   timeout; at night, one more try about a minute later, then the hand-written list. A refusal or a bad answer isn't
   retried. A **reroll** (6c) waits at most 15 seconds; if it fails, "Couldn't reroll · Try again" and the roll isn't
@@ -222,7 +224,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 |---|---|---|
 | `POST /bubbles/:id/skip` | `{ actionId }` | 200 the bubble, `changeId`. 409 `not_skippable` (a rhythm nudge or a promise), 409 `not_open`. |
 | `POST /bubbles/:id/not-today` | `{ actionId }` | 200 the bubble, `changeId`. 409 `due_today`, 409 `not_rhythm`, 409 `not_open`. |
-| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same nudge); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it` (needs `kind`), `tell` (needs `words`, up to 300 characters, else 400) | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `not_open` (answered), 409 `daily_limit`; 503 `nudge_unavailable`, the roll not used (7b), also at the app's monthly cap. |
+| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same nudge); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it` (needs `kind`), `tell` (needs `words`, up to 300 characters, else 400) | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `not_open` (answered), 409 `daily_limit`, 409 `no_consent` before Allow (no call, the roll not used); 503 `nudge_unavailable`, the roll not used (7b), also at the app's monthly cap. |
 | `PATCH /bubbles/:id` (F4's) on a nudge | `text`, `details`, `countsAs` | 200 the bubble, still a nudge, now `writtenBy: "you"` (Today reads it). 400 for a day, time, place or friends: those are Nudge's (Promise picks a day). 409 `not_open` once answered. |
 | `POST /bubbles/:id/done` (F4's) | | Also answers `rhythmRenewed: [{ friendId, shortName, nextDueOn }]` and `stillWant: { bubbleId, text } \| null`. |
 | `POST /bubbles/:id/promise` (F4's) | | 400 `past_due_day` for a rhythm nudge promised after its due day (overdue: after today plus 7). |

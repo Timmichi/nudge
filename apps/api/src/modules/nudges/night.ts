@@ -1,5 +1,5 @@
 // The nightly job (specs/006-nudges "The nightly job and the AI"): for one person, the nudges a day brings,
-// picked by rules/nudges.ts, a rhythm nudge's words from Claude (modules/ai) or the hand-written list. Every query
+// picked by rules/nudges.ts, a rhythm nudge's words from Claude (modules/ai, only with Allow) or the hand-written list. Every query
 // starts from one person's own rows, so nothing of one account reaches another's.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
@@ -192,8 +192,15 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
         .filter((r) => r.friend_id === row.id)
         .map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
     }));
-    // The caps count real days: Claude is told who, never the pretend days.
-    const written = await writeNudges(ai, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now);
+    // Claude writes the words only with Allow on the consent sheet (specs/010-nudge-agent, "What Allow covers"); without
+    // it nothing is sent and the words come from the hand-written list. The caps count real days: Claude is told who,
+    // never the pretend days.
+    const allowed = await pool.query<{ consent: boolean }>(
+      "select agent_consent_at is not null as consent from users where id = $1",
+      [person.id],
+    );
+    const writer = allowed.rows[0]?.consent === true ? ai : null;
+    const written = await writeNudges(writer, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now);
     if (holdIfFailed && written.result === "failed") return "failed";
     const toMake = wanted.map(({ row, wanted: w }): ToMake => {
       if (w.nudgeType === "birthday") return { friendId: row.id, wanted: w, text: w.text, details: "", countsAs: w.countsAs };
