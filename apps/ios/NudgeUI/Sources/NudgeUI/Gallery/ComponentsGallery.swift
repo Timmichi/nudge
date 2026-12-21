@@ -51,6 +51,8 @@ public struct ComponentsGallery: View {
                 TitleWithButtonsStates()
                 Text("Make chips").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 MakeChipsStates()
+                Text("What Nudge knows").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                NudgeKnowsStates()
                 Text("Nudge's mark").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeMarkStates()
                 Text("Remind me").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
