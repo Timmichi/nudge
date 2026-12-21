@@ -266,8 +266,9 @@ import Observation
         var matched = 0
         // Each earlier card answers to one card of this answer at most.
         var claimed: Set<UUID> = []
-        for answered in cards {
+        for (place, answered) in cards.enumerated() {
             var card = answered
+            let proposed = ChatItem.Proposed(actionId: actionId, place: place, card: answered)
             card.ref = nil
             let unclaimed = { (item: ChatItem) -> ProposedCard? in
                 guard !claimed.contains(item.id), case .card(let shown, nil) = item.body else { return nil }
@@ -279,7 +280,7 @@ import Observation
             }
             let open = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
             guard let open, case .card(let before, _) = items[open].body else {
-                items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil)))
+                items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil), proposed: proposed))
                 continue
             }
             claimed.insert(items[open].id)
@@ -306,6 +307,15 @@ import Observation
             let beforeActionId = items[open].actionId
             items[open].body = .card(card, saved: nil)
             items[open].actionId = actionId
+            // Your changes so far stay yours, though they come back on Nudge's new card; a field this answer set itself
+            // is Nudge's again.
+            var replaced = proposed
+            if let earlier = items[open].proposed {
+                let nudges = Self.edited(from: answered, to: before)
+                replaced.byHand = Self.ordered(earlier.byHand + Self.edited(from: earlier.card, to: before))
+                    .filter { !nudges.contains($0) }
+            }
+            items[open].proposed = replaced
             light(id, changed)
             if let index = items.firstIndex(where: { $0.id == you }),
                 case .you(let text, let answered, nil) = items[index].body
@@ -424,6 +434,17 @@ import Observation
         case .saved:
             if let index = items.firstIndex(where: { $0.id == id }) {
                 items[index].body = .card(card, saved: savedWords)
+                if let proposed = items[index].proposed {
+                    let edited = Self.ordered(proposed.byHand + Self.edited(from: proposed.card, to: card))
+                    // Never waited on: the card is saved whatever this answers. Tried again as a save is; the server
+                    // keeps one entry per card, so a retry never counts twice.
+                    let clock = clock
+                    Task {
+                        _ = await Saving.send("chat card saved", pause: .seconds(1), clock: clock) {
+                            await ChatCalls.cardSaved(api, proposed, kind: card.kind, edited: edited)
+                        }
+                    }
+                }
             }
             keep()
             await afterSave()
@@ -538,6 +559,8 @@ import Observation
         }
         items[card].body = .card(change.before, saved: nil)
         items[card].actionId = change.beforeActionId
+        // Which answer filled it in is no longer known: its save logs nothing.
+        items[card].proposed = nil
         light(change.cardId, parts(changedFrom: now, to: change.before))
         change.undone = true
         items[index].body = .you(text: text, answered: answered, change: change)
@@ -554,6 +577,26 @@ import Observation
         if before.countsAs != after.countsAs { parts.insert(.countsAs) }
         if before.pings != after.pings { parts.insert(.reminder) }
         return parts
+    }
+
+    /// Field names once each, in the server's order.
+    nonisolated static func ordered(_ fields: [String]) -> [String] {
+        ["what", "details", "line", "day", "time", "happensOn", "friends", "countsAs", "pings"].filter(fields.contains)
+    }
+
+    /// The fields changed by hand since Nudge filled the card in, as the server names them (`edited`).
+    nonisolated static func edited(from proposed: ProposedCard, to saved: ProposedCard) -> [String] {
+        var fields: [String] = []
+        if proposed.what != saved.what { fields.append(saved.kind == .note ? "line" : "what") }
+        if proposed.details != saved.details { fields.append("details") }
+        if proposed.friendIds != saved.friendIds || proposed.unknownNames != saved.unknownNames {
+            fields.append("friends")
+        }
+        if proposed.day != saved.day { fields.append(saved.kind == .reminder ? "happensOn" : "day") }
+        if proposed.time != saved.time { fields.append("time") }
+        if proposed.countsAs != saved.countsAs { fields.append("countsAs") }
+        if proposed.pings != saved.pings { fields.append("pings") }
+        return fields
     }
 
     /// Lights what changed, and puts it out a moment later.
