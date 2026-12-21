@@ -174,6 +174,15 @@ struct NudgeUISnapshotTests {
             ChatTalkStates([.after]), named: "chat-talk-after-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A guessed day and time (spec 010, "A guessed day or time"; board "Guessed day marker"): each in a white chip with
+    /// a hairline and a "?", and the day's chip maroon while its tray is open; the card the same height as with a plain
+    /// day. Break: the "?" lost, the chip changing the row's height, or the open chip not turning maroon.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatTalkGuess(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatTalkStates([.guess]), named: "chat-talk-guess-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
     /// …", the Change links go and an empty part says "No time" or "No details"; and sent feedback as one line. Break:
     /// the saved card shrinking to one line again (everything under it would jump), the button still showing, or a
