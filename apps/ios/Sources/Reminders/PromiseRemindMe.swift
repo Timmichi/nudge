@@ -10,8 +10,6 @@ struct PromiseRemindMe: View {
     let store: TodayStore
     /// Opens the ping page.
     let pick: (Pick) -> Void
-    /// The reminder as the server saved it, after a change here.
-    let saved: (ReminderItem) -> Void
     @Environment(PushNotifications.self) private var push: PushNotifications?
     /// Switched here, until the server has answered.
     @State private var switched: Bool?
@@ -33,7 +31,7 @@ struct PromiseRemindMe: View {
                 if on, toCome.isEmpty { return pick(Pick(turnsOn: true)) }
                 switched = on
                 Task {
-                    if let answer = await store.switchReminder(reminder, on: on, of: promise.id) { saved(answer) }
+                    await store.switchReminder(reminder, on: on, of: promise.id)
                     // Saved, refused or not sent: the row shows the switch as it is now.
                     switched = nil
                 }
@@ -75,8 +73,9 @@ extension TodayStore {
         // Its own key: a ping change saved later never drops this one's Try again.
         await save("Remind me", hiding: nil, bubble: "\(promiseId)/reminder-on") { [api] in
             await ReminderCalls.switchOn(api, id: reminder.id, on: on)
-        } then: {
+        } then: { [weak self] in
             answer = $0
+            self?.promiseReminders[promiseId] = $0
         }
         return answer
     }
@@ -93,10 +92,25 @@ extension TodayStore {
         var answer: ReminderItem?
         await save("Reminder times", hiding: nil, bubble: "\(promiseId)/reminder-pings") { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
-        } then: {
+        } then: { [weak self] in
             answer = $0
+            self?.promiseReminders[promiseId] = $0
         }
         return answer
+    }
+}
+
+extension PromiseRemindMe {
+    /// After a move (spec 7): where its reminder's next ping went ("Sat 6 PM"), and the pings still to come from
+    /// before, to put back. nil while the server hasn't moved them yet, when switched off, or when every old time has
+    /// passed.
+    static func moved(from before: [ReminderItem.Ping], to reminder: ReminderItem, today: String, now: Date)
+        -> (to: String, back: [ReminderItem.Ping])?
+    {
+        let after = toCome(reminder)
+        let back = before.filter { ping in ReminderWords.moment(ping).map { $0 > now } ?? false }
+        guard reminder.on, after != before, let next = after.first, !back.isEmpty else { return nil }
+        return (KeepReminderSheet.words(next, today: today), back)
     }
 }
 

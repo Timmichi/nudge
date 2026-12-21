@@ -41,8 +41,9 @@ reminders tray and Nudge's own notifications.
 7. **Every promise reminds you.** A promise card's Remind me row is on by default (an hour before the time; 9 AM that
    day with no time; 7 days before and that morning for a promise more than 7 days ahead), and every promise gets it,
    however it was made (Tim, Q33: "for all scenarios, it's always switched on"). Example: "Dinner with Noah, Fri
-   7 PM" pings Fri 6 PM, and its bubble shows "7 PM" and a small bell. Moving it asks "Move your reminder too?";
-   keeping it early with a ping still to come asks "Keep your reminder for Sat 9 AM?" (Keep it, Mark it done too);
+   7 PM" pings Fri 6 PM, and its bubble shows "7 PM" and a small bell. Moving it (its day or its time) moves its
+   pings by as much, and a quiet line under Remind me says so with a way back: "Reminder moved to Sat 6 PM · Keep
+   the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). Keeping it early with a ping still to come asks "Keep your reminder for Sat 9 AM?" (Keep it, Mark it done too);
    calling it off removes its pings.
 8. **Turn something into a reminder.** "Make it a reminder instead" on a promise before its day; "Remind me instead"
    on a just-in-time or birthday nudge opens the reminder card filled in (the friend, the nudge's words, the nudge's
@@ -73,7 +74,8 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
   and Undo puts the reminder back as it was; ignoring it changes nothing anywhere else.
 - A promise's default pings match the three cases above, across time zones, the 3 AM day end (a promise on Monday at
   12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM) and daylight-saving nights (rule tests).
-- "Move it too" shifts every ping by the same amount; "Keep it as it is" changes none.
+- Moving a promise shifts its pings still to come by the same amount; "Keep the old time" puts those pings back as
+  they were.
 - The evening review lists tomorrow's promises at the time set, once; the 6 PM one comes only with something open;
   neither comes after 3 days without an open, and both come back on the next open.
 - Two accounts: B can't read, change, tick, move, delete or restore A's reminders (404, per route), and a device

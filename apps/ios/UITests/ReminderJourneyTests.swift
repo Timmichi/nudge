@@ -237,6 +237,22 @@ final class ReminderJourneyTests: XCTestCase {
         let ping = app.buttons["Reminder at 6 PM"]
         XCTAssertTrue(ping.waitForExistence(timeout: 5), "The card should show Remind me with its 6 PM ping")
         attachScreenshot(named: "16-remind-me")
+
+        // Tim, 2026-12-20 (option c): a new time moves the reminder by as much, and the card says so, with a way back.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7 PM'")).firstMatch.tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "The time row should open the wheel")
+        wheel.adjust(toPickerWheelValue: "8")
+        let movedLine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminder moved to'")).firstMatch
+        XCTAssertTrue(movedLine.waitForExistence(timeout: 10), "The card should say the reminder moved")
+        XCTAssertTrue(app.buttons["Reminder at 7 PM"].exists, "The ping should move with the time")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '8 PM'")).firstMatch.tap()
+        sleep(1)
+        attachScreenshot(named: "21-moved")
+        movedLine.tap()
+        XCTAssertTrue(ping.waitForExistence(timeout: 10), "Keep the old time should put 6 PM back")
+        XCTAssertTrue(movedLine.waitForNonExistence(timeout: 5), "Kept, the line should go")
+
         let remindMe = app.switches.matching(NSPredicate(format: "label CONTAINS 'Remind me'")).firstMatch
         remindMe.switches.firstMatch.exists ? remindMe.switches.firstMatch.tap() : remindMe.tap()
         XCTAssertTrue(ping.waitForNonExistence(timeout: 5), "Switched off, the pings should hide")
