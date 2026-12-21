@@ -42,6 +42,13 @@ import Testing
         + #""writtenOn":"2026-12-21","tags":[],"unsure":[],"me":null,"dates":[],"known":null}],"crisis":CRISIS}"#
 
     /// A page with the paragraph on line "a", loaded, then split.
+    private static func store(_ server: FakeServer) -> NotePageStore {
+        NotePageStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
+                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+    }
+
     private static func split(_ server: FakeServer) async -> NotePageStore {
         let store = NotePageStore(
             api: APIClient.make(
@@ -52,11 +59,13 @@ import Testing
         return store
     }
 
-    private static func answer(_ text: String = paragraph, crisis: Bool = false) -> FakeServer.Answer {
+    private static func answer(_ text: String = paragraph, crisis: Bool = false, id: String = "a") -> FakeServer.Answer
+    {
         .json(
             .ok,
             page.replacingOccurrences(of: #""P""#, with: "\"\(text)\"").replacingOccurrences(
-                of: "CRISIS", with: "\(crisis)"))
+                of: "CRISIS", with: "\(crisis)"
+            ).replacingOccurrences(of: #""id":"a""#, with: #""id":"\#(id)""#))
     }
 
     // Break: a split whose save failed showing "Split into 4 lines · Undo" over "Couldn't save · Try again", so the
@@ -87,13 +96,32 @@ import Testing
         #expect(store.lines.contains { $0.id == piece })
     }
 
-    // Break: splitting a line with words about self-harm, saved and answered with the crisis screen already, showing
-    // the crisis screen again because the server reads the pieces as new lines.
-    @Test func splittingDoesntShowTheCrisisScreenAgain() async {
-        let store = await Self.split(
-            FakeServer([Self.answer(), Self.answer("Had coffee with Noah today.", crisis: true)]))
+    // Break: splitting a line whose words about self-harm showed the crisis screen when typed showing it again,
+    // because the server reads the pieces as new lines.
+    @Test func splittingDoesntShowTheCrisisScreenAgain() async throws {
+        let server = FakeServer([.json(.ok, #"{"day":"2026-12-21","title":"","version":null,"lines":[]}"#)])
+        let store = Self.store(server)
+        await store.load()
+        let id = try #require(store.lines.first).id
+        store.type(Self.paragraph, into: id)
+        server.then(Self.answer(crisis: true, id: id))
+        await store.flush()
+        #expect(store.crisisShown)
+        store.crisisShown = false
+        server.then(Self.answer("Had coffee with Noah today.", crisis: true, id: id))
+        await store.splitLine(id)
         #expect(store.split != nil)
         #expect(!store.crisisShown)
+    }
+
+    // Break: Undo after a tag or date change on a piece deleting that piece with its change.
+    @Test func aMenuChangeOnAPieceEndsUndo() async throws {
+        let server = FakeServer([Self.answer(), Self.answer("Had coffee with Noah today.")])
+        let store = await Self.split(server)
+        let piece = try #require(store.split?.pieces[1])
+        server.then(Self.answer("Had coffee with Noah today."))
+        await store.change(piece, .init(tags: .init(add: ["noah"])))
+        #expect(store.split == nil)
     }
 
     private func lines(_ body: String) throws -> [[String: String]]? {

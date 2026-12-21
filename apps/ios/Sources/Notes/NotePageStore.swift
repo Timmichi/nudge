@@ -268,6 +268,8 @@ import os
     // MARK: Saving
 
     private func send(_ line: String, _ change: NoteLineChange) async {
+        // A change on a piece ends the split's Undo, which would delete the piece with its change.
+        if split?.pieces.contains(line) == true { split = nil }
         await flush()
         // A read out now would land with the tags from before this change.
         sends += 1
@@ -353,6 +355,14 @@ import os
         seen.formUnion(read.lines.map(\.id))
         let theirs = read.lines.map { Typed(id: $0.id, text: $0.text) }
         guard words, theirs != lines.filter({ !$0.isBlank }) else { return }
+        // Words saved elsewhere into a piece end the split's Undo, which would put the old line back over them.
+        if let split,
+            theirs.contains(where: { line in
+                split.pieces.contains(line.id) && lines.first { $0.id == line.id }.map { $0.text != line.text } == true
+            })
+        {
+            self.split = nil
+        }
         moved = Self.lastPiece(of: lines, in: theirs)
         lines = theirs + [lines.last.flatMap { $0.text.isEmpty ? $0 : nil } ?? .empty()]
     }
