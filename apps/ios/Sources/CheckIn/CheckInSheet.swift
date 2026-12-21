@@ -151,9 +151,13 @@ private struct CheckInCard: View {
 }
 
 extension CheckInStore {
-    /// The one day waiting is all answered and, as the server says, will clear with something done for a friend: the
-    /// header turns maroon, "MONDAY ✓ CLEARED" (specs/008-stars-streak, "Finishing the check-in").
-    var clears: Bool { allAnswered && days.count == 1 && days[0].standing == .showedUp }
+    /// The one day waiting has every row's answer saved and, as the server says, will clear with something done for a
+    /// friend: the header turns maroon, "MONDAY ✓ CLEARED" (specs/008-stars-streak, "Finishing the check-in"). A change
+    /// still saving keeps it as it was (so its haptic plays once, /code-review); a tap that didn't save takes it back.
+    var clears: Bool {
+        days.count == 1 && days[0].standing == .showedUp && couldntSave.isEmpty
+            && rows.allSatisfy { given[$0.id] != nil }
+    }
 
     /// The sheet's eyebrow: "MONDAY · 3 LEFT", "MONDAY · ALL ANSWERED", "MONDAY ✓ CLEARED"; after days away "MON, NOV
     /// 30 · AWAY SINCE WED".
