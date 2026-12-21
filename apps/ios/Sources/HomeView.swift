@@ -172,6 +172,7 @@ struct HomeView: View {
                     // again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
                     .onChange(of: friends.changes) { refresh += 1 }
+                    .onChange(of: checkIn.shown) { _, shown in if !shown { leftCheckIn() } }
                     // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
                     // tabs open on what's there (specs/005-promises, decision 5). Opening a tab doesn't load it again.
                     .task(id: refresh) {
@@ -232,7 +233,7 @@ struct HomeView: View {
                         store: checkIn,
                         today: today.board?.days.first?.date ?? phoneToday,
                         friend: { id in friends.all.first { $0.id == id } }, photos: photos,
-                        onLater: laterCheckIn, onSubmit: submitCheckIn,
+                        onLater: { checkIn.shown = false }, onBackToToday: { checkIn.shown = false },
                         onTellNudge: {
                             checkIn.shown = false
                             withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.boxOpen = true }
@@ -387,36 +388,16 @@ struct HomeView: View {
     /// yesterday (/code-review).
     private var phoneToday: String { NudgeDay.of(.now) }
 
-    /// Later: the sheet closes and says until when (main spec F7); the pill under the strip brings it back.
-    private func laterCheckIn() {
-        checkIn.shown = false
-        if let closes = checkIn.closesAt {
-            today.show(.note("You can finish this until \(CheckInStore.time(closes))", detail: nil))
-        }
-    }
-
-    /// Submit: settles the days, then does what was picked under a No. Today reads again for what changed.
-    private func submitCheckIn() {
+    /// However the check-in closes (Back to Today, Finish later, a swipe), every answer is saved already, so Today reads
+    /// again, which settles the days all answered (specs/008-stars-streak, "When a day settles"). The server settles
+    /// none within 10 seconds of its last answer, so a sheet closed sooner reads Today again once they've passed.
+    private func leftCheckIn() {
+        refresh += 1
+        guard let saved = checkIn.lastSaved else { return }
+        let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
+        guard wait > 0 else { return }
         Task {
-            guard let sent = await checkIn.submit() else {
-                // Already settled (a resend, or it closed by itself): the check-in read itself again; Today too.
-                if !checkIn.failed { refresh += 1 }
-                return
-            }
-            var newDayFailed = false
-            for ask in NewDayAsk.from(sent) {
-                let saved = await PromiseCalls.newDay(
-                    api, id: ask.bubbleId, newId: UUID().uuidString, day: ask.day, friendIds: ask.friendIds)
-                if case .saved = saved {} else { newDayFailed = true }
-            }
-            if newDayFailed {
-                today.show(.note("Settled · couldn't make the new promise", detail: "Make it again with Promise"))
-            } else if sent.contains(where: { $0.stillWant == .remindMe }) {
-                // Reminders come with F11.
-                today.show(.soon)
-            } else {
-                today.show(.note("Settled", detail: nil))
-            }
+            try? await Task.sleep(for: .seconds(wait))
             refresh += 1
         }
     }

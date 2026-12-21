@@ -6,7 +6,7 @@ final class CheckInJourneyTests: XCTestCase {
     // Break: the sheet not opening by itself once a day waits, a tap not saving at once (the row's line and the
     // footer saying so), a No on a promise not asking "Still want to…?", Finish later leaving no way back (the pill
     // under the strip), the reopened sheet losing the answers given, Back to Today missing once every row has an
-    // answer, or days away shown as if it were only yesterday (specs/008-stars-streak, "Each tap counts").
+    // answer, the day not settling after a quick Back to Today, or days away shown as if it were only yesterday (specs/008-stars-streak, "Each tap counts").
     @MainActor
     func testTheCheckInAsksAboutYesterday() throws {
         let app = XCUIApplication()
@@ -57,6 +57,11 @@ final class CheckInJourneyTests: XCTestCase {
             app.staticTexts["Did these happen yesterday?"].waitForNonExistence(timeout: 10),
             "Back to Today should close the check-in")
         XCTAssertFalse(pill.exists, "Nothing left to settle, so no pill")
+        // The day settles on a read of Today at least 10 seconds after its last answer: closing sooner reads it again.
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label == '1 day streak'")).firstMatch
+                .waitForExistence(timeout: 25),
+            "Yesterday cleared with a Yes for a friend: the streak should go up once the day settles")
 
         // Two days away: the check-in asks about both.
         staging(app, "Fill Today with samples", until: "Go back to Today")

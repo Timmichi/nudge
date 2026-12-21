@@ -307,19 +307,6 @@ import Testing
         #expect(store.rows.map(\.id) == [Self.callPriya.id, Self.run.id])
     }
 
-    // "The sheet never closes by itself"; Back to Today closes it, and Today reads again. Break: Back to Today
-    // sending anything, or leaving the sheet up.
-    @Test func backToTodayClosesTheSheet() async {
-        let server = Server([Self.monday])
-        let store = await store(server)
-        store.pick(.yes, for: Self.callPriya)
-        await store.finishTaps()
-        #expect(store.shown)
-        #expect(await store.submit() == nil)
-        #expect(!store.shown && !store.failed)
-        #expect(server.taps.count == 1)
-    }
-
     // Break: opening the app with nothing waiting leaving the sheet to pop open on some later read (/code-review).
     @Test func theReadAfterOpeningDecidesEvenWhenNothingWaits() async {
         let server = Server([])
