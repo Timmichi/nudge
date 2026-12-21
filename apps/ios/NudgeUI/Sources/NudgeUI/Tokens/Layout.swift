@@ -99,12 +99,16 @@ public enum NudgeMotion {
 
     /// A tab change's pages (Tim, 2026-12-20: "less slow, smoother"): the page going away fades out in 0.09 s, then the
     /// page coming in fades in over 0.17 s, so two pages never show at half strength (Material's "fade through"). The
-    /// backdrop behind them changes with the page coming in. The tabs' pill, the bottom's glass and the lists' header
-    /// keep the frame's spring, so the menu stays put and the small line rolls (spec 009). Only opacity changes, so
-    /// Reduce Motion keeps it.
+    /// backdrop behind them changes with the page coming in. The tabs' pill and the bottom's glass keep the frame's
+    /// spring. Only opacity changes, so Reduce Motion keeps it.
     public static func tabPage(shown: Bool) -> Animation {
         shown ? .easeOut(duration: 0.17).delay(0.08) : .easeOut(duration: 0.09)
     }
+
+    /// The lists' header bar between Today and a list: it crossfades with Today's own header, which fades with Today's
+    /// page, so it comes in on the curve Today leaves on and leaves on the curve Today comes in on. The two menus, in
+    /// the same spot, always add up to one, and the small line rolls on the frame's spring (spec 009).
+    public static func tabHeader(shown: Bool) -> Animation { tabPage(shown: !shown) }
 
     /// A page growing out of the action bar's box, pill or orb, and shrinking back into it (the chat; Tim, 2026-12-18):
     /// a little slower than the frame's spring and with less bounce, since it crosses the whole screen. A plain fade
