@@ -11,9 +11,10 @@ extension TodayStore {
     }
 
     /// Remind me instead, on a just-in-time or birthday nudge (spec 8): the reminder card filled in with its friend, its
-    /// words and its day (9 AM, or an hour from now once that has passed). Saving it Skips the nudge, so it leaves Today.
-    func remindInstead(of nudgeId: String, friendId: String?, what: String, day: String?) {
-        sheet = .reminder(friendId: friendId, day: day, what: what, fromBubbleId: nudgeId)
+    /// words and details, and its day (9 AM, or an hour from now once that has passed). Saving it Skips the nudge, so it
+    /// leaves Today.
+    func remindInstead(of nudgeId: String, friendId: String?, what: String, details: String, day: String?) {
+        sheet = .reminder(friendId: friendId, day: day, what: what, details: details, fromBubbleId: nudgeId)
     }
 
     /// Make it a reminder instead, on a promise before its day (spec 8): it leaves Today at once, called off at no cost,

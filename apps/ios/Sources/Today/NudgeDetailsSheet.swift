@@ -129,7 +129,7 @@ struct NudgeDetailsSheet: View {
             if item.kind != .rhythm {
                 NudgeButton("Remind me instead", systemImage: "bell", kind: .quiet) {
                     store.remindInstead(
-                        of: item.id, friendId: item.friends.first?.id, what: draft.text,
+                        of: item.id, friendId: item.friends.first?.id, what: draft.text, details: draft.details,
                         day: nudge.day)
                 }
             }

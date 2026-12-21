@@ -40,6 +40,15 @@ struct ReminderDraft: Equatable, Sendable {
 
     /// Save reminder is on once What has words (the server refuses one without).
     var canSave: Bool { !what.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Refused because the nudge it answers was answered meanwhile (409): the card stays as a plain reminder, so the
+    /// next Save makes it. nil for any other refusal, which leaves the card as it is.
+    func withoutItsNudge(after reason: String) -> ReminderDraft? {
+        guard fromBubbleId != nil, ["not_open", "not_skippable"].contains(reason) else { return nil }
+        var plain = self
+        plain.fromBubbleId = nil
+        return plain
+    }
 }
 
 /// The reminder calls (specs/012-reminders, plan.md "Routes"), each read into `Saving.Answer`. The ids sent make each
@@ -209,7 +218,7 @@ enum ReminderCalls {
         case "past_ping": "That time has passed. Pick a later one."
         case "no_ping": "Pick when to remind you."
         case "not_found": "That friend isn't on your list anymore. Pick someone else."
-        case "not_open", "not_skippable": "That nudge was answered already. Use ＋ Reminder to save this one."
+        case "not_open", "not_skippable": "That nudge was answered already. Save again to keep this as a reminder."
         default: "Couldn't save · Try again"
         }
     }

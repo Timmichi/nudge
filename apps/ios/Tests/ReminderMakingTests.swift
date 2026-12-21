@@ -66,34 +66,42 @@ import Testing
         #expect(startDay(store.sheet) == .some(nil))
     }
 
-    // Spec 8, Remind me instead: the card opens with the nudge's friend, words and day, and saving it sends the nudge's
-    // id, so the server Skips it with the reminder made; a nudge answered meanwhile (409) says what to do. Break: the
-    // card saving without the nudge's id, so the nudge stays on Today unanswered.
+    // Spec 8, Remind me instead: the card opens with the nudge's friend, words, details and day, and saving it sends the
+    // nudge's id, so the server Skips it with the reminder made. A nudge answered meanwhile (409) leaves the card a plain
+    // reminder, so Save again makes it. Break: the card saving without the nudge's id (the nudge stays on Today), its
+    // details dropped (lost with the Skipped nudge), or every later Save refused again for the same nudge.
     @Test func remindMeInsteadAnswersTheNudge() async throws {
         let store = TodayStore(
             api: APIClient.make(config: config, transport: FakeServer([]), accessToken: { realToken }),
             clock: ManualClock(), retryPause: .seconds(1))
-        store.remindInstead(of: "n1", friendId: "f1", what: "Ask Sam about the trip", day: "2026-12-18")
-        guard case .reminder(let friendId, let day, let what, let from) = store.sheet else {
+        store.remindInstead(
+            of: "n1", friendId: "f1", what: "Ask Sam about the trip", details: "The Lisbon one", day: "2026-12-18")
+        guard case .reminder(let friendId, let day, let what, let details, let from) = store.sheet else {
             Issue.record("no reminder card: \(String(describing: store.sheet))")
             return
         }
-        #expect([friendId, day, what, from] == ["f1", "2026-12-18", "Ask Sam about the trip", "n1"])
+        #expect(
+            [friendId, day, what, details, from] == [
+                "f1", "2026-12-18", "Ask Sam about the trip", "The Lisbon one", "n1",
+            ])
 
         let transport = FakeServer([.json(.conflict, #"{"error":"not_open"}"#)])
         let api = APIClient.make(config: config, transport: transport, accessToken: { realToken })
-        let made = await ReminderCalls.make(
-            api, actionId: UUID().uuidString, ReminderDraft(what: what, friendId: friendId, fromBubbleId: from))
+        let draft = ReminderDraft(what: what, details: details, friendId: friendId, fromBubbleId: from)
+        let made = await ReminderCalls.make(api, actionId: UUID().uuidString, draft)
         #expect(try #require(json(transport.bodies[0]))["fromBubbleId"] as? String == "n1")
         guard case .refused(let reason) = made else {
             Issue.record("not refused: \(made)")
             return
         }
-        #expect(ReminderCalls.why(reason) == "That nudge was answered already. Use ＋ Reminder to save this one.")
+        #expect(ReminderCalls.why(reason) == "That nudge was answered already. Save again to keep this as a reminder.")
+        let plain = try #require(draft.withoutItsNudge(after: reason))
+        #expect(plain.fromBubbleId == nil && plain.what == what && plain.details == details)
+        #expect(draft.withoutItsNudge(after: "past_ping") == nil)
     }
 
     private func startDay(_ sheet: TodaySheet?) -> String?? {
-        if case .reminder(_, let day, _, _) = sheet { return .some(day) }
+        if case .reminder(_, let day, _, _, _) = sheet { return .some(day) }
         return nil
     }
 

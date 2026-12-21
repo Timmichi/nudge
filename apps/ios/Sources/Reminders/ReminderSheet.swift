@@ -46,10 +46,10 @@ struct ReminderSheet: View {
     /// - Parameters:
     ///   - friendId: who it's for (a friend's menu); nil for Just me.
     ///   - day: the day ＋ Promise would start on; nil for today.
-    ///   - what, fromBubbleId: Remind me instead's words, and the nudge that saving it answers.
+    ///   - what, details, fromBubbleId: Remind me instead's words, and the nudge that saving it answers.
     init(
-        friendId: String?, day: String?, what: String = "", fromBubbleId: String? = nil, store: TodayStore,
-        photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
+        friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil,
+        store: TodayStore, photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
     ) {
         self.store = store
         self.photos = photos
@@ -59,7 +59,7 @@ struct ReminderSheet: View {
         self.today = today
         startDay = day.flatMap { $0 > today ? $0 : nil } ?? today
         editing = nil
-        opened = ReminderDraft(what: what, friendId: friendId, fromBubbleId: fromBubbleId)
+        opened = ReminderDraft(what: what, details: details, friendId: friendId, fromBubbleId: fromBubbleId)
         _draft = State(initialValue: opened)
         _reading = State(initialValue: true)
     }
@@ -245,6 +245,8 @@ struct ReminderSheet: View {
         // A new id only when you changed the card: a retry with the default filled in since is still the same reminder.
         if let sent, sent != draft { actionId = UUID().uuidString }
         sent = draft
+        // Remind me instead: the nudge's own changes go first, so none lands on it after it's Skipped.
+        if let nudge = draft.fromBubbleId { await store.inPlace[nudge]?.settle() }
         let made = await Saving.send("Make reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
             [api = store.api, actionId, fields] in
             await ReminderCalls.make(api, actionId: actionId, fields)
@@ -263,6 +265,11 @@ struct ReminderSheet: View {
             await store.load()
             if let afterSave = store.afterSave { Task { await afterSave() } }
         case .refused(let reason):
+            if let plain = draft.withoutItsNudge(after: reason) {
+                // The nudge was answered meanwhile: Today reads it gone.
+                draft = plain
+                await store.load()
+            }
             problem = ReminderCalls.why(reason)
         case .failed:
             problem = "Couldn't save · Try again"

@@ -38,10 +38,10 @@ struct TodaySheetView: View {
             StarsSheet(api: store.api)
         case .streak:
             StreakSheet(api: store.api, today: store.board?.days.first?.date ?? "")
-        case .reminder(let friendId, let day, let what, let fromBubbleId):
+        case .reminder(let friendId, let day, let what, let details, let fromBubbleId):
             ReminderSheet(
-                friendId: friendId, day: day, what: what, fromBubbleId: fromBubbleId, store: store, photos: photos,
-                friends: friends
+                friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,
+                photos: photos, friends: friends
             ) { store.sheet = nil }
         case .keepReminder(let reminder, let ping):
             KeepReminderSheet(reminder: reminder, ping: ping, store: store)
