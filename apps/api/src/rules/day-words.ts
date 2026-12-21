@@ -18,7 +18,7 @@ const WEEKDAYS = new Map<string, number>(Object.entries({
 const MONTHS = new Map<string, number>(
   ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"].flatMap(
     (name, i) => [[name, i + 1], [name.slice(0, 3), i + 1]] as [string, number][],
-  ),
+  ).concat([["sept", 9]]),
 );
 const COUNTS = new Map<string, number>(Object.entries({
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11,
@@ -26,6 +26,102 @@ const COUNTS = new Map<string, number>(Object.entries({
 }));
 // The furthest ahead a day may be: a promise or reminder ten years out is a slip, and a bigger count breaks the date.
 const MOST_DAYS = 3660;
+// How many letters to add, take out, change or swap with the one beside it to turn one word into the other. Its own
+// copy of the one in friend-names.ts, which the friend-picking change (#658) takes out.
+function edits(a: string, b: string): number {
+  const x = Array.from(a);
+  const y = Array.from(b);
+  // table[i][j]: the edits from the first i letters of a to the first j letters of b.
+  const table = Array.from({ length: x.length + 1 }, (_, i) => Array.from({ length: y.length + 1 }, (_, j) => (i === 0 ? j : i)));
+  const at = (i: number, j: number): number => table[i]?.[j] ?? 0;
+  for (let i = 1; i <= x.length; i += 1) {
+    for (let j = 1; j <= y.length; j += 1) {
+      let best = Math.min(at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + (x[i - 1] === y[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && x[i - 1] === y[j - 2] && x[i - 2] === y[j - 1]) best = Math.min(best, at(i - 2, j - 2) + 1);
+      const row = table[i];
+      if (row !== undefined) row[j] = best;
+    }
+  }
+  return at(x.length, y.length);
+}
+
+// The words a day is said with, each read as it is. A word that is none of them but a letter or two off one of the
+// longer ones ("tomorow", "wensday", "Febuary") is that one (typoFixed).
+const SAID_AS = new Set([
+  ...WEEKDAYS.keys(), ...MONTHS.keys(), ...COUNTS.keys(),
+  "today", "tonight", "tomorrow", "weekend", "this", "next", "the", "of", "on", "in",
+  "day", "days", "week", "weeks", "month", "months", "night", "morning", "afternoon", "evening",
+]);
+const TYPO_TARGETS = [...SAID_AS].filter((word) => word.length >= 4);
+// As people shorten them.
+const SHORT = new Map(Object.entries({ tmrw: "tomorrow", tmr: "tomorrow", tmrow: "tomorrow", tonite: "tonight", nxt: "next" }));
+
+// The word as said, or the one day word it's a slip of: from 6 letters up to 2 letters off, from 4 letters 1 (letters
+// swapped count as 1), never under 4, and only when one word is closest ("munday" is as near Monday as Sunday, so neither).
+function typoFixed(word: string): string {
+  const short = SHORT.get(word);
+  if (short !== undefined) return short;
+  if (SAID_AS.has(word) || word.length < 4 || !/^[a-z]+$/.test(word)) return word;
+  // "tuesdays" and "weekends" mean every one, a regular promise: never the nearest one (from /code-review).
+  if (word.endsWith("s") && SAID_AS.has(word.slice(0, -1))) return word;
+  const allowed = (target: string): number => (Math.min(word.length, target.length) >= 6 ? 2 : 1);
+  const near = TYPO_TARGETS.map((target) => ({ target, off: edits(word, target) })).filter(({ target, off }) => off <= allowed(target));
+  const best = Math.min(...near.map(({ off }) => off));
+  const closest = near.filter(({ off }) => off === best);
+  return closest.length === 1 && closest[0] !== undefined ? closest[0].target : word;
+}
+
+// A month and a day of it, the next one to come: this year's if it's today or later, else next year's. Null if
+// there's no such day ("Feb 30").
+function nextDate(month: number, date: number, today: string): string | null {
+  const [year = 0] = today.split("-").map(Number);
+  for (const y of [year, year + 1]) {
+    const day = `${String(y)}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
+    if (isDay(day) && dayNumber(day) >= dayNumber(today)) return day;
+  }
+  return null;
+}
+
+// A day of the month alone ("the 3rd", "21st"), or a month and a day as people write them: "Jan 3", "January 3rd 2027", "3 Jan", "the 3rd of January", "1/3", "1/3/27"
+// (month first), or a month and a year ("December 2027", its 1st). Without a year, the next one to come; with one,
+// that day if it's today or later and within ten years. Undefined when the words aren't a written date at all; null
+// when they are one but no such day ("Feb 30", one gone by).
+function writtenDate(words: string, today: string): string | null | undefined {
+  const yearPart = "(?: (\\d{4}|\\d{2}))?";
+  const dayFirst = new RegExp(`^(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z]+)${yearPart}$`).exec(words);
+  const monthFirst = new RegExp(`^([a-z]+)(?: the)? (\\d{1,2})(?:st|nd|rd|th)?${yearPart}$`).exec(words);
+  const slashed = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?$/.exec(words);
+  const monthYear = /^([a-z]+) (\d{4})$/.exec(words);
+  // A day of the month ("the 3rd", "21st"): the next one to come, this month if it hasn't passed (and exists).
+  const ordinal = /^(?:the )?(\d{1,2})(?:st|nd|rd|th)$/.exec(words);
+  if (ordinal?.[1] !== undefined) {
+    const [year = 0, now = 1, date = 1] = today.split("-").map(Number);
+    const wanted = Number(ordinal[1]);
+    for (let ahead = 0; ahead < 13; ahead += 1) {
+      const m = ((now - 1 + ahead) % 12) + 1;
+      const y = year + Math.floor((now - 1 + ahead) / 12);
+      const day = `${String(y)}-${String(m).padStart(2, "0")}-${String(wanted).padStart(2, "0")}`;
+      if (isDay(day) && (ahead > 0 || wanted >= date)) return day;
+    }
+    return null;
+  }
+  let parts: [string | undefined, string | undefined, string | undefined] | null = null;
+  if (dayFirst !== null && MONTHS.has(dayFirst[2] ?? "")) parts = [String(MONTHS.get(dayFirst[2] ?? "")), dayFirst[1], dayFirst[3]];
+  else if (monthFirst !== null && MONTHS.has(monthFirst[1] ?? "")) parts = [String(MONTHS.get(monthFirst[1] ?? "")), monthFirst[2], monthFirst[3]];
+  else if (slashed !== null) parts = [slashed[1], slashed[2], slashed[3]];
+  else if (monthYear !== null && MONTHS.has(monthYear[1] ?? "")) {
+    const first = `${monthYear[2] ?? ""}-${String(MONTHS.get(monthYear[1] ?? "")).padStart(2, "0")}-01`;
+    if (today.startsWith(first.slice(0, 7))) return today;
+    return isDay(first) && dayNumber(first) > dayNumber(today) && dayNumber(first) - dayNumber(today) <= MOST_DAYS ? first : null;
+  }
+  if (parts === null) return undefined;
+  const [month, date, yearWord] = parts.map(Number);
+  if (month === undefined || date === undefined) return null;
+  if (yearWord === undefined || Number.isNaN(yearWord)) return nextDate(month, date, today);
+  const day = `${String(yearWord < 100 ? 2000 + yearWord : yearWord)}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
+  return isDay(day) && dayNumber(day) >= dayNumber(today) && dayNumber(day) - dayNumber(today) <= MOST_DAYS ? day : null;
+}
+
 const countOf = (word: string): number | undefined => COUNTS.get(word) ?? (/^\d{1,4}$/.test(word) ? Number(word) : undefined);
 
 const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
@@ -52,12 +148,21 @@ export function dayFor(said: string, today: string): string | null {
   const words = said
     .trim()
     .toLowerCase()
+    .replace(/[.,]/g, " ")
+    .trim()
     .replace(/\s+/g, " ")
-    .replace(/^on /, "")
-    .replace(/^nxt /, "next ")
     .replace(/\b(wknd|wkend|week-end)\b/, "weekend")
+    .split(" ")
+    .map(typoFixed)
+    .join(" ")
+    .replace(/^on /, "")
     .replace(/^([a-z]+) (?:of )?next week$/, "next $1");
   if (isDay(words)) return dayNumber(words) >= dayNumber(today) && dayNumber(words) - dayNumber(today) <= MOST_DAYS ? words : null;
+  // A date as written, maybe after its weekday ("Friday Dec 18"): a weekday that isn't the date's is no day.
+  const withWeekday = /^([a-z]+) (.+)$/.exec(words);
+  const saidWeekday = withWeekday?.[1] === undefined ? undefined : WEEKDAYS.get(withWeekday[1]);
+  const date = writtenDate(saidWeekday === undefined ? words : (withWeekday?.[2] ?? ""), today);
+  if (date !== undefined) return date === null || saidWeekday === undefined || weekdayOf(date) === saidWeekday ? date : null;
   const part = "(?: (?:night|morning|afternoon|evening))?";
   if (new RegExp(`^(today|tonight|this (?:morning|afternoon|evening))$`).test(words)) return today;
   if (new RegExp(`^tomorrow${part}$`).test(words)) return addDays(today, 1);
@@ -75,19 +180,6 @@ export function dayFor(said: string, today: string): string | null {
     const [year = 0, now = 1] = today.split("-").map(Number);
     if (month === now) return today;
     return `${String(month > now ? year : year + 1)}-${String(month).padStart(2, "0")}-01`;
-  }
-  // A day of the month ("the 3rd", "21st"): the next one to come, this month if it hasn't passed (and exists).
-  const ordinal = /^(?:the )?(\d{1,2})(?:st|nd|rd|th)$/.exec(words);
-  if (ordinal?.[1] !== undefined) {
-    const [year = 0, now = 1, date = 1] = today.split("-").map(Number);
-    const wanted = Number(ordinal[1]);
-    for (let ahead = 0; ahead < 13; ahead += 1) {
-      const m = ((now - 1 + ahead) % 12) + 1;
-      const y = year + Math.floor((now - 1 + ahead) / 12);
-      const day = `${String(y)}-${String(m).padStart(2, "0")}-${String(wanted).padStart(2, "0")}`;
-      if (isDay(day) && (ahead > 0 || wanted >= date)) return day;
-    }
-    return null;
   }
   const later = /^in (\d+|[a-z]+) (day|week|month)s?$/.exec(words);
   const count = later?.[1] === undefined ? undefined : countOf(later[1]);
@@ -131,4 +223,54 @@ export function pingDayFor(said: string, today: string, cardDay: string | null):
   const back = dayBefore ? 1 : (count ?? 0) * (before?.[2] === "week" ? 7 : 1);
   const day = addDays(cardDay, -back);
   return dayNumber(day) < dayNumber(today) ? today : day;
+}
+
+// The day code read from the words, checked against the date the model read them as: code's when they agree or the
+// model gave none; null when they disagree or code can't read the words, so the card asks which day (Tim, 2026-12-20:
+// dates are worked out by code, and never silently one of two).
+export function agreedDay(read: string | null, modelRead: string | null): string | null {
+  if (read === null) return null;
+  return modelRead === null || modelRead === read ? read : null;
+}
+
+// The times some words can mean, as HH:MM: one with am or pm, a 24-hour time, "noon" or "midnight"; two for an hour
+// from 1 to 11 said without am or pm ("7", "at 7:30", "7ish"), morning and evening; none for words that aren't a time.
+export function timesIn(said: string): string[] {
+  const words = said.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(at|around|about) /, "").replace(/ ?(ish|o'clock)$/, "");
+  if (words === "noon" || words === "midday") return ["12:00"];
+  if (words === "midnight") return ["00:00"];
+  const found = /^(\d{1,2})(?:[:.]([0-5]\d))? ?(a\.?m?\.?|p\.?m?\.?|in the morning|in the evening|at night|tonight)?$/.exec(words);
+  if (found?.[1] === undefined) return [];
+  const hours = Number(found[1]);
+  const minutes = found[2] ?? "00";
+  const at = (h: number): string => `${String(h).padStart(2, "0")}:${minutes}`;
+  const half = found[3];
+  if (half !== undefined) {
+    if (hours < 1 || hours > 12) return [];
+    // At night, 12 is midnight and 1 to 4 the small hours ("1 at night"); 5 to 11 the evening.
+    if (half === "at night" || half === "tonight") return [at(hours === 12 ? 0 : hours <= 4 ? hours : hours + 12)];
+    return [at((hours % 12) + (half.startsWith("p") || half === "in the evening" ? 12 : 0))];
+  }
+  if (hours > 23) return [];
+  // "07:00" and "19:00" as written; "12" is noon.
+  if (hours === 0 || hours >= 12 || found[1].length === 2 && found[1].startsWith("0")) return [at(hours)];
+  return [at(hours), at(hours + 12)];
+}
+
+// A card's time from the user's words for it and the model's reading (HH:MM): the one time the words mean, if the
+// model's agrees or it gave none; for "7" with no am or pm, the model's pick of the two, or the evening one when it
+// gave none (spec 010, "Days and times come from code"). Words with a number that code can't read ("after 7", "by
+// 7") take the model's reading. Null when the words aren't a time or the model read a time the words can't mean: the
+// card then has no time, never a guessed one.
+export function agreedTime(said: string | null, modelRead: string | null): string | null {
+  if (said === null) return null;
+  const times = timesIn(said);
+  // A bare clock time that can't exist ("25:00", "13pm", "0 pm") is no time, whatever the model read. Other words with a
+  // number code can't read ("after 7", "by 7"): the model's reading, as with no words.
+  if (times.length === 0) {
+    if (/^(?:(?:at|around|about) )?\d{1,2}(?:[:.]\d{1,2})? ?(?:[ap]\.?m?\.?|in the (?:morning|evening)|at night|tonight)?(?: ?(?:ish|o'clock))?$/i.test(said.trim())) return null;
+    return /\d/.test(said) ? modelRead : null;
+  }
+  if (modelRead === null) return times.at(-1) ?? null;
+  return times.includes(modelRead) ? modelRead : null;
 }
