@@ -246,7 +246,18 @@ describe("days from a saved note", () => {
     expect(check({ ...promise, day: "in 2 weeks", dayFromNote: 0 })?.[0]).toMatchObject({ day: "2031-07-30" });
     expect(check({ ...promise, day: "in a week", dayFromNote: 2 })?.[0]).toMatchObject({ day: null, needed: ["day"] });
     expect(check({ ...promise, day: "in 2 weeks", dayFromNote: 3 })?.[0]).toMatchObject({ day: null, needed: ["day"] });
-    expect(check({ ...reminder, happensOn: "in a week", dayFromNote: 2 })?.[0]).toMatchObject({ happensOn: null });
+    // A reminder from a note whose day has gone by gets no ping, even one whose words would be a day still to come
+    // ("Friday" from Jun 2 is Jun 6), and asks when (from /code-review). Break: a ping read from today instead.
+    expect(check({ ...reminder, happensOn: "in a week", dayFromNote: 2, pings: [{ day: "Friday", time: "09:00" }] })?.[0]).toMatchObject({
+      happensOn: null,
+      pings: [],
+      needed: ["pings"],
+    });
+    // A ping's own day words count from the note's day too: "in 2 weeks" from Jul 14 is Jul 28.
+    expect(check({ ...reminder, happensOn: "in 2 weeks", dayFromNote: 1, pings: [{ day: "in 2 weeks", time: "09:00" }] })?.[0]).toMatchObject({
+      happensOn: "2031-07-28",
+      pings: [{ day: "2031-07-28", time: "09:00" }],
+    });
   });
 });
 

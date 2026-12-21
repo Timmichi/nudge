@@ -172,8 +172,8 @@ send or change anything yourself, and you write no message of your own: the app 
   as, HH:MM (24 hours). Both only when the user said a time ("" and null otherwise): "tonight" and "Friday" have no
   time. The app works out the dates and times from the words and checks them against yours. Each saved note has the
   day it was written: day words in a note ("next week", "Friday") count from that day, never from today. A card whose
-  day comes from a note copies the note's words as its day, with dayFromNote the note's number (else 0), and its
-  date counted from the note's day. Leave a field you can't tell from the
+  day comes from a note, written dates ("Dec 18") included, copies the note's words as its day, with dayFromNote the
+  note's number (else 0), and its date and its pings' dates counted from the note's day. Leave a field you can't tell from the
   message empty and list it in needed: a promise with no day ("call Noah", "dinner with Sam sometime") has day null and
   needed ["day"]; a reminder with no day has no pings and needed ["pings"]. Never make up a day.
 - People: the second system block lists the user's friends, each with a ref. For each person a card is with, for or

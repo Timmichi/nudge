@@ -230,7 +230,14 @@ function dayRead(words: string | null, asDate: string | null | undefined, from: 
 // The pings from the model's words: each day read (pingDayFor, counted from the card's day when it says "the day
 // before"), and a ping with no time set as a hand-made reminder's is (9 AM that day, or an hour from now once that has
 // passed; Tim's answer 6 of 2026-12-17). A day it can't read is left off; a made-up time throws the card away (null).
-function pingsFrom(pings: PingForm[], card: { day: string | null; time: string | null }, context: Context, now: Date): Ping[] | null {
+// `from` is the day the words count from: today, or the day of the note the card's day came from.
+function pingsFrom(
+  pings: PingForm[],
+  card: { day: string | null; time: string | null },
+  context: Context,
+  now: Date,
+  from: string,
+): Ping[] | null {
   const cardDay = card.day;
   const read: Ping[] = [];
   for (const ping of pings) {
@@ -248,14 +255,14 @@ function pingsFrom(pings: PingForm[], card: { day: string | null; time: string |
       time === null &&
       card.day !== null &&
       !/morning/i.test(ping.day) &&
-      pingDayFor(ping.day, context.today, card.day) === card.day &&
+      pingDayFor(ping.day, from, card.day) === card.day &&
       agrees(card.day);
     const before = pingBefore(plain ? "an hour before" : ping.day, card.day, card.time, context.timeZone, now);
     if (before !== null) {
       read.push(before);
       continue;
     }
-    const day = pingDayFor(ping.day, context.today, cardDay);
+    const day = pingDayFor(ping.day, from, cardDay);
     if (!agrees(day)) continue;
     // A day already past is left off; only today's passed 9 AM becomes an hour from now, as by hand (from /code-review).
     if (day === null || day < context.today) continue;
@@ -287,7 +294,13 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   const day = from === null ? null : dayRead(words, asDate, from, context.today);
   // Pings counted from the card's day only when that day is still to come.
   const time = card.kind === "promise" ? timeRead(card) : null;
-  const read = pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time }, context, now);
+  // A card from a note whose day has gone by, or can't be read, gets no ping at all: Nudge never reminds you of a day
+  // gone by (from /code-review), and a reminder then asks when.
+  const fromNote = card.dayFromNote != null && card.dayFromNote > 0;
+  const read =
+    from === null || (fromNote && day === null)
+      ? []
+      : pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time }, context, now, from);
   if (read === null) return null;
   // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
   // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from
