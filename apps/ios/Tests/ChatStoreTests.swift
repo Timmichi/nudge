@@ -446,6 +446,17 @@ import Testing
         #expect(server.requests.filter { $0.path == "/v1/bubbles" }.count == 1)
     }
 
+    /// "Remind me at 6" on a chat's promise card is saved as its Remind me (Tim, 2026-12-21: a promise with no time
+    /// otherwise starts off, so it would never ping). Break: the card's pings dropped on Promise it.
+    @Test func promiseItSendsTheCardsPings() async throws {
+        let (store, server) = store([Self.dinner(on: "2099-12-18"), .json(.created, Self.bubble)])
+        await store.send("Dinner with Noah Fri 7, remind me at 6")
+        let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        await store.save(card.id, savedWords: "Promised")
+        let reminder = try #require(try sent(server, 1)["reminder"] as? [String: Any])
+        #expect(reminder["pings"] as? [[String: String]] == [["day": "2099-12-18", "time": "18:00"]])
+    }
+
     /// A note card saved while today's page is in Recently deleted: the server's 409 `in_recently_deleted` shows what
     /// happened and what to do, not "Couldn't save · Try again" (a retry fails the same way). Break: the general line.
     @Test func aNoteCardSaysTodaysPageIsDeleted() async throws {

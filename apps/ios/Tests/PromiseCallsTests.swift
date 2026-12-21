@@ -88,6 +88,19 @@ struct PromiseCallsTests {
         #expect(NewReminder.startsOn(time: nil, picked: [five]))
     }
 
+    // Tim, 2026-12-21: code never changes a time picked by hand, so a change of day or time keeps the picked ones and
+    // takes out only the default ones, which the new default replaces (from /code-review). Break: Thu 9 AM, picked
+    // beside the default 6 PM for "Dinner 7 PM", dropped when the time moves, or 6 PM kept for a 9 PM dinner.
+    @Test func aNewPromiseKeepsTimesPickedByHand() {
+        let thu = ReminderItem.Ping(day: "2026-12-17", time: "09:00")
+        let six = ReminderItem.Ping(day: "2026-12-18", time: "18:00")
+        #expect(NewReminder.handPicked([thu, six], defaults: [six]) == .init(picked: [thu], joinsDefaults: true))
+        #expect(NewReminder.handPicked([thu], defaults: [six]) == .init(picked: [thu], joinsDefaults: false))
+        #expect(NewReminder.handPicked([six], defaults: [six]) == .init(picked: nil, joinsDefaults: true))
+        let eight = ReminderItem.Ping(day: "2026-12-18", time: "20:00")
+        #expect(NewReminder.joined([thu], defaults: [eight]) == [thu, eight])
+    }
+
     // Spec "Moving": a new day goes with an action id (the server's change, which Undo takes back); a change sends only
     // what changed, and clearing the time is `remove: ["time"]`, never null (#126). Break: resending every field
     // (which on its day would trip `locked_on_its_day` for the unchanged day), or a move without its action id.

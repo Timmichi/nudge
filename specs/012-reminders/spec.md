@@ -167,3 +167,6 @@ and details he can see at a glance.
 - A friend's page listing that friend's reminders (it can already make one).
 - A reminder for several people (v1.1, with groups).
 - A master switch in Settings for all of Nudge's own notifications at once.
+- A mark on each ping picked by hand. Until then the server guesses from the times (Smaller rules), so a ping picked at
+  the promise's own time counts as the default, and a default a move shifted counts as picked.
+- A line on the New promise card when a time picked by hand ends up after the promise (its day moved earlier).

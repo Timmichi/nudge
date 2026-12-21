@@ -291,6 +291,24 @@ enum NewReminder: Equatable, Sendable {
     /// neither.
     static func startsOn(time: String?, picked: [ReminderItem.Ping]?) -> Bool { time != nil || picked != nil }
 
+    /// The times picked by hand, and whether the default ones go with them.
+    struct Kept: Equatable {
+        var picked: [ReminderItem.Ping]?
+        var joinsDefaults: Bool
+    }
+
+    /// The row's times once the day or time changes (Tim, 2026-12-21: code never changes a time picked by hand): the
+    /// default ones taken out, as the new default takes their place; nil picked when only default ones were there.
+    static func handPicked(_ picked: [ReminderItem.Ping], defaults: [ReminderItem.Ping]?) -> Kept {
+        let hand = picked.filter { !(defaults ?? []).contains($0) }
+        return .init(picked: hand.isEmpty ? nil : hand, joinsDefaults: hand.count < picked.count)
+    }
+
+    /// Times picked by hand with the default ones, each once, soonest first.
+    static func joined(_ picked: [ReminderItem.Ping], defaults: [ReminderItem.Ping]?) -> [ReminderItem.Ping] {
+        Array(Set(picked + (defaults ?? []))).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
+    }
+
     /// What the New promise card's row sends: what it shows, since on with no time differs from the server's default.
     static func from(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> NewReminder {
         guard shownOn(on: on, picked: picked, defaults: defaults) else { return .off }
