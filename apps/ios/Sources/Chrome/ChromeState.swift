@@ -31,6 +31,8 @@ import SwiftUI
     var condensed = false
     /// Today's reminders tray is open, risen from the reminders button.
     var trayOpen = false
+    /// A reminder's words are being changed in the tray: it rides on the keyboard, with the row and tabs under it gone.
+    var trayTyping = false
     /// A bubble is held on Today: the row (the make chips, the action bar and the reminders button) steps aside for the
     /// hold stage.
     var staged = false

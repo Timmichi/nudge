@@ -4,7 +4,8 @@ import SwiftUI
 /// Today's reminders tray (spec 4; tray frame "ReminderTray · open"), risen from the reminders button: each reminder
 /// from its first ping's day until it's ticked or deleted, soonest first, with its friend's face (none for Just me), its
 /// time or day, and a box to tick. Swipe right to tick, left to delete. "Still need it?" on a row 3 days late acts at
-/// once. The + opens the reminder card.
+/// once. The + opens the reminder card. Tapping a row's words changes them right there, with More (the full card) and
+/// Done over the keyboard; tapping its time, name or face opens its card on that picker (Tim, 2026-12-21).
 struct RemindersTray: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -16,6 +17,10 @@ struct RemindersTray: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The reminder whose details bubble is open; a tap anywhere else in the tray closes it.
     @State private var peeking: String?
+    /// The reminder whose words are changing in its row, and the words so far.
+    @State private var changing: (reminder: ReminderItem, words: String)?
+    /// Words saved from the tray, on their row until Today reads them back.
+    @State private var sent: [String: String] = [:]
 
     var body: some View {
         let reminders = store.board?.reminders ?? []
@@ -29,11 +34,11 @@ struct RemindersTray: View {
         ) {
             ForEach(reminders) { reminder in
                 TrayRow(
-                    reminder: reminder, today: today, friend: reminder.friendId.flatMap(friend), photos: photos,
-                    store: store, peeking: peeking == reminder.id, closeTray: close
-                ) {
-                    peeking = reminder.id
-                }
+                    reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
+                    friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
+                    peeking: peeking == reminder.id, changing: changing?.reminder.id == reminder.id ? words : nil,
+                    closeTray: close, peek: { peeking = reminder.id }, open: { open(reminder, $0) }
+                )
                 // Its bubble over the rows under it.
                 .zIndex(peeking == reminder.id ? 1 : 0)
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
@@ -50,10 +55,78 @@ struct RemindersTray: View {
         .onChange(of: reminders) { _, now in
             if let peeking, now.first(where: { $0.id == peeking })?.details.isEmpty != false { self.peeking = nil }
         }
+        .toolbar {
+            if changing != nil {
+                ToolbarItemGroup(placement: .keyboard) {
+                    // The word and the icon, as on the board; a toolbar draws a plain Label as its icon only.
+                    Button(action: more) {
+                        HStack(spacing: NudgeSpace.xs) {
+                            Image(systemName: "rectangle.bottomthird.inset.filled")
+                            Text("More")
+                        }
+                    }
+                    Spacer()
+                    Button("Done", action: finishChanging).fontWeight(.semibold)
+                }
+            }
+        }
+        .onChange(of: changing == nil) { _, done in
+            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayTyping = !done }
+        }
+        // Closed with a tap outside, or another tab: the words typed are kept, as with Done.
+        .onDisappear {
+            finishChanging()
+            chrome.trayTyping = false
+        }
+    }
+
+    private var words: ReminderRow.Changing {
+        ReminderRow.Changing(
+            words: Binding {
+                changing?.words ?? ""
+            } set: {
+                changing?.words = $0
+            }, done: finishChanging)
     }
 
     private func close() {
         withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayOpen = false }
+    }
+
+    /// The words change in the row; the time, the name or the face open its card on that picker.
+    private func open(_ reminder: ReminderItem, _ part: ReminderRow.Part) {
+        peeking = nil
+        finishChanging()
+        switch part {
+        case .words: changing = (reminder, sent[reminder.id] ?? reminder.what)
+        case .time: openCard(reminder, page: .times)
+        case .who: openCard(reminder, page: .who)
+        }
+    }
+
+    private func openCard(_ reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil) {
+        close()
+        store.editReminder(reminder, what: what, page: page)
+    }
+
+    /// More: the full card, with the words typed so far.
+    private func more() {
+        guard let (reminder, words) = changing else { return }
+        changing = nil
+        openCard(reminder, what: words)
+    }
+
+    /// Done, Return, or the tray closing: the new words are saved, and stay on the row while they're sent.
+    private func finishChanging() {
+        guard let (reminder, words) = changing else { return }
+        changing = nil
+        let shown = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !shown.isEmpty, shown != reminder.what else { return }
+        sent[reminder.id] = shown
+        Task {
+            await store.changeWords(reminder, to: words)
+            sent[reminder.id] = nil
+        }
     }
 }
 
@@ -63,16 +136,22 @@ struct RemindersTray: View {
 /// promise, Done, Edit, Delete).
 private struct TrayRow: View {
     let reminder: ReminderItem
+    /// Its words, or the ones just changed in the tray while they're sent.
+    let what: String
     let today: String
     let friend: FriendItem?
     let photos: ContactPhotos
     let store: TodayStore
     /// Its details bubble is open.
     let peeking: Bool
+    /// Its words are changing in the row.
+    let changing: ReminderRow.Changing?
     /// The tray goes down before a card opens over Today, as for its +.
     let closeTray: () -> Void
     /// The note mark was tapped: its details bubble opens.
     let peek: () -> Void
+    /// Its words, time, or name or face were tapped.
+    let open: (ReminderRow.Part) -> Void
     @State private var ticked = false
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 320
@@ -92,7 +171,7 @@ private struct TrayRow: View {
 
     var body: some View {
         ReminderRow(
-            what: reminder.what, glance: ReminderWords.glance(reminder, who: who, today: today),
+            what: what, time: ReminderWords.rowTime(reminder, today: today), who: who,
             person: friend.map {
                 Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
             },
@@ -100,7 +179,7 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: ticked, tick: tick, peek: reminder.details.isEmpty ? nil : peek
+            }, done: ticked, tick: tick, peek: reminder.details.isEmpty ? nil : peek, open: open, changing: changing
         )
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
@@ -124,7 +203,7 @@ private struct TrayRow: View {
             width = $0
         }
         .contentShape(.rect)
-        .onTapGesture(perform: edit)
+        .onTapGesture { if changing == nil { edit() } }
         .contextMenu {
             ReminderRowMenu(
                 makePromise: {
@@ -133,7 +212,7 @@ private struct TrayRow: View {
                 }, done: tick, edit: edit, delete: { Task { await store.delete(reminder) } })
         }
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
-        .simultaneousGesture(swipe)
+        .simultaneousGesture(swipe, including: changing == nil ? .all : .subviews)
         .onChange(of: dragging) { _, now in
             // Cancelled: `onEnded` never came, so the drag's state is still set.
             if !now && sideways != nil { settle() }

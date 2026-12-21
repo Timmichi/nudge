@@ -1,6 +1,14 @@
 import NudgeUI
 import SwiftUI
 
+/// A picker over the reminder card.
+enum ReminderPage: Equatable {
+    /// The time chip: every ping.
+    case times
+    case happens
+    case who
+}
+
 /// The reminder card made by hand (spec F11a; board "Exploring · quick reminders", Tim 2026-12-21), from ＋ Reminder or
 /// a friend's menu: WHAT, the time and who chips, "+ Details" and "+ When it happens", then Save reminder. A blank card
 /// opens with the keyboard up in WHAT, and Return saves once WHAT has words. It opens on the day ＋ Promise would and
@@ -23,7 +31,7 @@ struct ReminderSheet: View {
     @State private var defaults: [ReminderItem.Ping]?
     /// Reading the default: the time chip waits for it, so a time added now can't drop the one the card shows.
     @State private var reading: Bool
-    @State private var page: Page?
+    @State private var page: ReminderPage?
     @State private var showsDetails: Bool
     @FocusState private var whatTyping: Bool
     @FocusState private var detailsTyping: Bool
@@ -40,14 +48,6 @@ struct ReminderSheet: View {
     /// iOS asks to send notifications right after the first save that will ping (decision 7).
     @Environment(PushNotifications.self) private var push: PushNotifications?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// A picker over the card.
-    private enum Page: Equatable {
-        /// The time chip: every ping.
-        case times
-        case happens
-        case who
-    }
 
     /// - Parameters:
     ///   - friendId: who it's for (a friend's menu); nil for Just me.
@@ -71,10 +71,11 @@ struct ReminderSheet: View {
         _showsDetails = State(initialValue: !details.isEmpty)
     }
 
-    /// The card on a reminder already made, as it is: its pings stay as they are until you change one.
+    /// The card on a reminder already made, as it is: its pings stay as they are until you change one. From the tray,
+    /// with the words typed there (More), or on the picker for what was tapped (Tim, 2026-12-21).
     init(
-        editing reminder: ReminderItem, store: TodayStore, photos: ContactPhotos, friends: FriendsStore,
-        close: @escaping () -> Void
+        editing reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil, store: TodayStore,
+        photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
     ) {
         self.store = store
         self.photos = photos
@@ -87,7 +88,10 @@ struct ReminderSheet: View {
         opened = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId,
             happensOn: reminder.happensOn, pings: reminder.pings)
-        _draft = State(initialValue: opened)
+        var typed = opened
+        if let what { typed.what = what }
+        _draft = State(initialValue: typed)
+        _page = State(initialValue: page)
         _reading = State(initialValue: false)
         _showsDetails = State(initialValue: !reminder.details.isEmpty)
     }
@@ -115,6 +119,8 @@ struct ReminderSheet: View {
             reading = false
         }
         .task { if friends.all.isEmpty { await friends.load() } }
+        // Opened on a picker: full height, as `open` makes it.
+        .onAppear { if page != nil { expanded?.wrappedValue = true } }
     }
 
     private var card: some View {
@@ -229,7 +235,7 @@ struct ReminderSheet: View {
     }
 
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.
-    private func open(_ next: Page) {
+    private func open(_ next: ReminderPage) {
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
             expanded?.wrappedValue = true
             page = next

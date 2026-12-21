@@ -854,8 +854,9 @@ enum TodaySheet {
     /// A reminder ticked with a ping still to come: "Keep your reminder for Fri 9 AM?". `promiseId`: its promise was
     /// just done, so the reminder is the promise's (spec 7).
     case keepReminder(ReminderItem, ReminderItem.Ping, promiseId: String? = nil)
-    /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu.
-    case editReminder(ReminderItem)
+    /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu. From the tray's words, with what
+    /// was typed there; from its time or who, on that picker.
+    case editReminder(ReminderItem, what: String? = nil, page: ReminderPage? = nil)
 
     /// How tall: every sheet on Today is as tall as what's on it; a promise's, new or not, keeps the rest a swipe up
     /// away (frames Sheet/details · promise and Sheet/new-promise), Pick a new day fits its seven days (full height
@@ -900,7 +901,7 @@ enum TodaySheet {
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         case .reminder: "reminder-new"
         case .keepReminder(let reminder, _, _): "keep-reminder-\(reminder.id)"
-        case .editReminder(let reminder): "reminder-\(reminder.id)"
+        case .editReminder(let reminder, _, _): "reminder-\(reminder.id)"
         }
     }
 }
