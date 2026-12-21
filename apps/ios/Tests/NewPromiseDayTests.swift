@@ -23,7 +23,7 @@ import Testing
     }
 
     private func day(_ sheet: TodaySheet?) -> String?? {
-        if case .card(.new(_, _, let day)) = sheet { return .some(day) }
+        if case .card(.new(_, _, let day, _)) = sheet { return .some(day) }
         return nil
     }
 
