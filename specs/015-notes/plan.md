@@ -76,7 +76,9 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   down" or "the 3rd time"). `datesIn` reads on save; S5's date words go through `lineDate`.
 - `PUT` runs in one transaction under the note lock (as `remember` does): keeps ids, sets `written_on` to today on new
   lines, empties `read_at` on changed words, drops a date only when its `words` are no longer in the line,
-  and tags by code (`mentionedIn` plus `other_names`; two Sams give one `unsure` tag each). Never logs the words.
+  and tags by code (`mentionedIn` plus `other_names`; two Sams give one `unsure` tag each). Changed words also drop
+  Nudge's own tags and Me (`auto`, `unsure`), for code and the reading call to add again, so a split's first piece
+  doesn't keep the paragraph's people; tags you set or removed stay. Never logs the words.
 - **The reading call** (`modules/ai/read-lines.ts`): a pg-boss job per person, at most once a minute, reads every line
   of theirs not yet read, in one call, and only with Allow given, the agent on, and under 100 `read_lines` calls that
   day and the month's cap. Lines with crisis words are marked read without being sent. Sent per line: `{ ref, text }`
