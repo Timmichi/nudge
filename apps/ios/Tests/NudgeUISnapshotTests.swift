@@ -288,6 +288,16 @@ struct NudgeUISnapshotTests {
     /// A promise card's Remind me row (spec F4, Q33; frame `Sheet/regular · remind me`), with the switch drawn (the
     /// renderer can't draw iOS's). Break: the pings showing while it's off; the pills losing their maroon; "+ Add
     /// another time" turning maroon; "Notifications are off" going.
+    /// Settings › Notifications' rows (board "Settings/notifications", Tim 2026-12-20): a switch with a time; off, the
+    /// row keeps its size; dimmed while iOS blocks notifications. Break: the row growing or shrinking when switched off,
+    /// the switch losing its maroon, or the dimmed rows looking like the others. The time picker is UIKit, not drawn.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func settingsSwitchRow(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            SettingsSwitchStates().toggleStyle(DrawnSwitch()),
+            named: "settings-switch-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     @Test(arguments: [ColorScheme.light, .dark])
     func remindMeRow(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
