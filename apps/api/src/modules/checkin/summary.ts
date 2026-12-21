@@ -2,6 +2,7 @@
 // what's due first, as the check-in does, but never starts a day's 12 hours (only the check-in sheet does).
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
+import { ANSWERED_WAIT_ON_TODAY_MS } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { weekOf } from "../../rules/stars.js";
 import { monthRing, stateOf, streakOf, wentUp, type Settled, type StreakState } from "../../rules/streak.js";
@@ -65,7 +66,9 @@ export function summaryOf(pool: pg.Pool) {
   return (person: Person, now: Date): Promise<Summary> =>
     inTransaction(pool, async (db) => {
       await lock(db, person.id);
-      const { today, waiting, onHold, settled, streak } = await streakNow(db, person, now);
+      // Today is what the app reads when you leave the check-in, so a day all answered settles here after 10 s.
+      await settleDueIn(db, person, now, { waitFor: ANSWERED_WAIT_ON_TODAY_MS });
+      const { today, waiting, onHold, settled, streak } = await streakNow(db, person, now, false);
       let toSettle: Summary["toSettle"] = null;
       if (waiting.length > 0) {
         const days = [...new Set(waiting.map((r) => r.day))];

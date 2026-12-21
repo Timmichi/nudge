@@ -9,6 +9,11 @@ const HOUR = 60 * MINUTE;
 // A shown day stays open for 12 hours, but never past 7 days after the day ended.
 export const OPEN_FOR_MS = 12 * HOUR;
 export const WAITS_FOR_DAYS = 7;
+// A day answered by tap settles only once its last answer is this old (specs/008-stars-streak "Each tap counts"): on
+// the read of Today the app makes when you leave the sheet, 10 seconds; on every other read and the hourly job, 15
+// minutes, so an answer can still be changed while the sheet is open.
+export const ANSWERED_WAIT_ON_TODAY_MS = 10_000;
+export const ANSWERED_WAIT_MS = 15 * MINUTE;
 
 // One open thing from a day, for one friend (null: a promise to yourself).
 export interface WaitingRow {
@@ -86,6 +91,8 @@ export interface UnsettledDay {
   optional: number;
   firstShownAt: Date | null;
   closesAt: Date | null;
+  // The check-in clock at its latest tap; null if nothing on it was answered by tap.
+  lastAnswerAt?: Date | null;
 }
 
 // Whether a day's check-in has closed at `now`: 12 hours after it was first shown (closesAt), or, never shown, at its
@@ -108,14 +115,15 @@ export interface Step {
 // Which days settle at `now`, oldest first. A day can't settle before it has ended (3 AM), or before every earlier
 // day: days settle in date order, so a later day with nothing waiting waits for an earlier check-in. A day with nothing
 // that needs an answer settles at once; one with something that does settles when its check-in closes, or when Submit
-// answers it (not here). Optional rows (promises to yourself, late nudges) never hold a day up: they stay in the
-// check-in until it closes (closedBy).
-export function stepsAt(timeZone: string, days: UnsettledDay[], now: Date): Step[] {
+// answers it (not here). One all answered by tap waits until its last answer is `waitFor` old. Optional rows (promises
+// to yourself, late nudges) never hold a day up: they stay in the check-in until it closes (closedBy).
+export function stepsAt(timeZone: string, days: UnsettledDay[], now: Date, waitFor = ANSWERED_WAIT_MS): Step[] {
   const steps: Step[] = [];
   for (const d of days) {
     if (now < dayEndsAt(timeZone, d.day)) break;
     const close = d.required > 0 ? closedBy(timeZone, d, now) : null;
     if (d.required > 0 && close === null) break;
+    if (d.required === 0 && d.lastAnswerAt != null && now.getTime() - d.lastAnswerAt.getTime() < waitFor) break;
     steps.push({ day: d.day, close });
   }
   return steps;

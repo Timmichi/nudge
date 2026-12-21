@@ -371,8 +371,10 @@ model CheckInDay {
   // First shown + 12 h, never past 7 days after the day ended.
   closesAt     DateTime? @map("closes_at") @db.Timestamptz(3)
   settledAt    DateTime? @map("settled_at") @db.Timestamptz(3)
-  // submit, closed or unvisited.
+  // answered (every row answered by tap), submit (older builds), closed or unvisited.
   settledBy    String?   @map("settled_by")
+  // The check-in clock at the latest tap: a day all answered settles only once this is a moment old.
+  lastAnswerAt DateTime? @map("last_answer_at") @db.Timestamptz(3)
   // When the "Check-in closes at 8:40 PM" warning went, so it goes once (F11).
   warnedAt     DateTime? @map("warned_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

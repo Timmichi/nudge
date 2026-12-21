@@ -19,7 +19,7 @@ export interface UndoStore {
 
 // What a change row keeps (bubble_changes.old and new): every bubble value it touched by column, who was on it, your
 // rows' answers before; after it, the friends it caught up and the bubble's fingerprint.
-interface Before extends Record<string, unknown> {
+export interface Before extends Record<string, unknown> {
   friendIds?: string[];
   promisedOn?: Record<string, string | null>;
   rows?: { friendId: string | null; state: MemberState; doneOn: string | null; starsEarned: number | null }[];
@@ -31,7 +31,7 @@ interface Before extends Record<string, unknown> {
   // A move's reminder: its pings not sent yet and its row on or off, before Move it too (specs/012-reminders).
   reminder?: PingsBefore;
 }
-interface After {
+export interface After {
   after?: string;
   caughtUp?: string[];
   // The day a keep or catch-up was done on.
@@ -120,7 +120,7 @@ export function undoStore(pool: pg.Pool): UndoStore {
         if (change.kind === "cancelled" && (change.old.rows ?? []).some((r) => madeUp.includes(r.friendId ?? ""))) {
           return { status: "too_late" };
         }
-        const { rows, friendIds } = change.old;
+        const { friendIds } = change.old;
         // Anyone the move took off comes back; if one of them was deleted since, there's nobody to bring back.
         if (friendIds !== undefined && !(await allYourFriends(db, userId, friendIds))) return { status: "too_late" };
         // A rhythm the catch-up renewed, changed since on the rhythm sheet, is a later change too (specs/006-nudges
@@ -128,42 +128,57 @@ export function undoStore(pool: pg.Pool): UndoStore {
         if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? []))) {
           return { status: "too_late" };
         }
-        // Only the bubble's own columns are written back (writeBubble takes column names from this code only).
-        const known = Object.keys(valuesOf(bubble));
-        await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));
-        if (change.old.reminder !== undefined) await putPingsBack(db, userId, now, bubble.id, change.old.reminder);
-        if (change.new.reminderDone === true) await notDoneWithPromise(db, userId, bubble.id, change.created_at);
-        if (friendIds !== undefined && bubble.firstDay !== null) {
-          await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
-          // Each back as they were promised, so the Kept your word bonus comes back with them.
-          for (const [friendId, promisedOn] of Object.entries(change.old.promisedOn ?? {})) {
-            await db.query(
-              `update bubble_members set promised_on = $4
-               where bubble_id = $1 and user_id = $2 and friend_id is not distinct from nullif($3, '')::uuid`,
-              [bubble.id, userId, friendId, promisedOn],
-            );
-          }
-        }
-        // A keep's or catch-up's week, read before its rows leave the ledger, so the rows done after it this week can
-        // be worked out again from what's left.
-        const week = change.kind === "done" && change.new.doneOn !== undefined ? await weekParts(db, userId, change.new.doneOn) : null;
-        for (const row of rows ?? []) {
-          await db.query(
-            `update bubble_members set state = $4, done_on = $5, stars_earned = $6
-             where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
-            [bubble.id, userId, row.friendId, row.state, row.doneOn, row.starsEarned],
-          );
-          // Every change keeps a row as it was before anything was earned (starsEarned null): its stars leave the ledger.
-          await forgetStars(db, { userId, bubbleId: bubble.id, friendId: row.friendId });
-        }
-        await recatchUp(db, userId, change.new.caughtUp ?? []);
-        if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
-        // Every row done after it this week pays again from what's left: the meet-up after an undone text goes back
-        // to 80, a call stopped by the week's 800 pays, the next promise to yourself with the same words is paid.
-        if (week !== null) await repayAfterUndo(db, userId, week, (rows ?? []).map((r) => `${bubble.id} ${r.friendId?.toLowerCase() ?? ""}`));
+        await putBack(db, userId, bubble, change, now);
         await db.query("update bubble_changes set undone_at = $2 where id = $1", [changeId, now]);
         return { status: "undone", bubble: await reread(db, userId, bubble.id) };
       });
     },
   };
+}
+
+// Puts a change back as it was: the bubble's own columns, its friends, your rows' answers and their stars, the
+// catch-ups and rhythms it renewed, its reminder; then every row done after it this week pays again from what's left.
+// The caller checks it may (Undo's window, the check-in's day not settled) and marks the change undone. Runs inside
+// the caller's transaction, under the 'keep:' lock.
+export async function putBack(
+  db: Db,
+  userId: string,
+  bubble: YourBubble,
+  change: { kind: string; old: Before; new: After; created_at: Date },
+  now: Date,
+): Promise<void> {
+  const { rows, friendIds } = change.old;
+  // Only the bubble's own columns are written back (writeBubble takes column names from this code only).
+  const known = Object.keys(valuesOf(bubble));
+  await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));
+  if (change.old.reminder !== undefined) await putPingsBack(db, userId, now, bubble.id, change.old.reminder);
+  if (change.new.reminderDone === true) await notDoneWithPromise(db, userId, bubble.id, change.created_at);
+  if (friendIds !== undefined && bubble.firstDay !== null) {
+    await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
+    // Each back as they were promised, so the Kept your word bonus comes back with them.
+    for (const [friendId, promisedOn] of Object.entries(change.old.promisedOn ?? {})) {
+      await db.query(
+        `update bubble_members set promised_on = $4
+         where bubble_id = $1 and user_id = $2 and friend_id is not distinct from nullif($3, '')::uuid`,
+        [bubble.id, userId, friendId, promisedOn],
+      );
+    }
+  }
+  // A keep's or catch-up's week, read before its rows leave the ledger, so the rows done after it this week can
+  // be worked out again from what's left.
+  const week = change.kind === "done" && change.new.doneOn !== undefined ? await weekParts(db, userId, change.new.doneOn) : null;
+  for (const row of rows ?? []) {
+    await db.query(
+      `update bubble_members set state = $4, done_on = $5, stars_earned = $6
+       where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
+      [bubble.id, userId, row.friendId, row.state, row.doneOn, row.starsEarned],
+    );
+    // Every change keeps a row as it was before anything was earned (starsEarned null): its stars leave the ledger.
+    await forgetStars(db, { userId, bubbleId: bubble.id, friendId: row.friendId });
+  }
+  await recatchUp(db, userId, change.new.caughtUp ?? []);
+  if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
+  // Every row done after it this week pays again from what's left: the meet-up after an undone text goes back
+  // to 80, a call stopped by the week's 800 pays, the next promise to yourself with the same words is paid.
+  if (week !== null) await repayAfterUndo(db, userId, week, (rows ?? []).map((r) => `${bubble.id} ${r.friendId?.toLowerCase() ?? ""}`));
 }
