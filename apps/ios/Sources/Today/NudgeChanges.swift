@@ -57,7 +57,10 @@ extension TodayStore {
         }
         await readAgain(after: answer)
         switch answer {
-        case .saved: return .saved(changeId: nil)
+        case .saved:
+            // The server put the old pings back: the move's answer no longer holds.
+            promiseReminders[id] = nil
+            return .saved(changeId: nil)
         case .refused(let reason): return .refused(reason)
         case .failed: return .failed
         }

@@ -677,7 +677,8 @@ struct PromiseSheet: View {
         }
     }
 
-    /// Its Remind me row's reminder: Today's copy while it's on Today, else as a save on this run answered it.
+    /// Its Remind me row's reminder: Today's copy while it's on Today (read again after every save, so never older);
+    /// past Today's 7 days, the last save's answer, else the card's own copy.
     private var reminder: ReminderItem? {
         PromiseRemindMe.shown(
             onToday: onToday, saved: promise.flatMap { store.promiseReminders[$0.id] }, opened: promise)
@@ -714,6 +715,8 @@ struct PromiseSheet: View {
                     return
                 }
                 guard let reminder else { return }
+                // Changed by hand: "Keep the old time" would undo this too.
+                movedFrom = nil
                 Task {
                     guard let saved = await store.changePings(reminder, to: pings, of: promise.id) else { return }
                     if pick.turnsOn { await store.switchReminder(saved, on: true, of: promise.id) }

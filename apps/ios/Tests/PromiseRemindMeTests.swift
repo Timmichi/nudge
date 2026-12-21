@@ -237,8 +237,9 @@ import Testing
     }
 
     // Spec 7: the server moves the pings with the promise, and the move's answer carries them; the card reads them
-    // from there, so a promise moved past Today's 7 days shows them too. Break: the card keeping the old pings after a
-    // move (and "Keep the old time" never showing).
+    // from there, so a promise moved past Today's 7 days shows them too; an Undo of the move drops that copy. Break:
+    // the card keeping the old pings after a move (and "Keep the old time" never showing), or the moved ones after
+    // its Undo.
     @Test func aMoveKeepsTheRemindersNewPings() async throws {
         let answer =
             #"{"changeId":"change-1","bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","#
@@ -247,12 +248,18 @@ import Testing
             + #""bonusStars":40,"makesUpForBubbleId":null,"friends":[],"reminder":{"id":"r1","friendId":"sam","#
             + #""what":"Dinner","details":"","happensOn":"2028-01-20","day":"2028-01-20","#
             + #""pings":[{"day":"2028-01-20","time":"18:00","sent":false}],"promiseId":"p1","on":true,"done":false}}}"#
-        let (store, _) = await store([Self.today(on: true), .json(.ok, answer), Self.today(on: true)])
+        let (store, _) = await store([
+            Self.today(on: true), .json(.ok, answer), Self.today(on: true), .json(.ok, Self.undone),
+            Self.today(on: true),
+        ])
         let promise = try #require(store.board?.days.first?.open.first?.promise)
         var moved = PromiseCalls.Fields(promise)
         moved.day = "2028-01-20"
         _ = await store.changePromise("p1", actionId: "a1", from: PromiseCalls.Fields(promise), to: moved)
         #expect(store.promiseReminders["p1"]?.pings == [.init(day: "2028-01-20", time: "18:00")])
+        // Saved · Undo: the server puts the old pings back, so the move's copy goes.
+        _ = await store.undoMove("p1", changeId: "change-1")
+        #expect(store.promiseReminders["p1"] == nil)
     }
 
     // The ping page changes the ping that was tapped, by value: the list can change while the page is open (a ping
