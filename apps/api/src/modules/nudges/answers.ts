@@ -72,28 +72,31 @@ const offTheBoard = (bubble: YourBubble, today: string): boolean =>
 // waits and finds it.
 export const lockYou = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
+// Skip, inside the caller's transaction ("Remind me instead" runs it with making the reminder).
+export async function skipIn(db: Db, userId: string, today: string, now: Date, id: string, actionId: string): Promise<SkippedAnswer> {
+    await lockYou(db, userId);
+    const known = await resent(db, userId, id, actionId, "skipped");
+    if (known !== null) return known;
+    const bubble = await lockYours(db, userId, id);
+    if (bubble === null) return { status: "not_found" };
+    if (bubble.kind !== "nudge" || bubble.nudgeType === "rhythm") return { status: "not_skippable" };
+    const rows = bubble.rows.filter((r) => r.state === "open");
+    if (rows.length === 0 || offTheBoard(bubble, today)) return { status: "not_open" };
+    // Only the rows read (a friend in Recently deleted keeps theirs), so Undo puts back all it changed.
+    for (const row of rows) {
+      await db.query(
+        "update bubble_members set state = 'skipped' where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid",
+        [bubble.id, userId, row.friend?.id ?? null],
+      );
+    }
+    const old = { rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })) };
+    return recordChange(db, userId, bubble, "skipped", actionId, old, now);
+}
+
 export function nudgeAnswerStore(pool: pg.Pool): NudgeAnswerStore {
   return {
     skip(userId, today, now, id, actionId) {
-      return inTransaction(pool, async (db) => {
-        await lockYou(db, userId);
-        const known = await resent(db, userId, id, actionId, "skipped");
-        if (known !== null) return known;
-        const bubble = await lockYours(db, userId, id);
-        if (bubble === null) return { status: "not_found" };
-        if (bubble.kind !== "nudge" || bubble.nudgeType === "rhythm") return { status: "not_skippable" };
-        const rows = bubble.rows.filter((r) => r.state === "open");
-        if (rows.length === 0 || offTheBoard(bubble, today)) return { status: "not_open" };
-        // Only the rows read (a friend in Recently deleted keeps theirs), so Undo puts back all it changed.
-        for (const row of rows) {
-          await db.query(
-            "update bubble_members set state = 'skipped' where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid",
-            [bubble.id, userId, row.friend?.id ?? null],
-          );
-        }
-        const old = { rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })) };
-        return recordChange(db, userId, bubble, "skipped", actionId, old, now);
-      });
+      return inTransaction(pool, (db) => skipIn(db, userId, today, now, id, actionId));
     },
     notToday(userId, today, now, id, actionId) {
       return inTransaction(pool, async (db) => {

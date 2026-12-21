@@ -51,6 +51,20 @@ struct ChatCallsTests {
         }
     }
 
+    /// POST /v1/reminders answers 409 when Remind me instead's nudge can't be Skipped (specs/012-reminders), and the
+    /// code comes back as it is. Break: the app no longer builds against the client, or the code is lost.
+    @Test func aRefusedReminderSaysWhy() async {
+        let transport = StubTransport(status: .conflict, json: #"{"error":"not_skippable"}"#)
+        let card = ProposedCard(
+            kind: .reminder, what: "Ask about the new job", details: "", day: "2026-12-17", time: nil,
+            countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
+        let answer = await ChatCalls.makeReminder(api(transport), actionId: UUID().uuidString, card)
+        guard case .refused("not_skippable") = answer else {
+            Issue.record("got \(answer)")
+            return
+        }
+    }
+
     /// A reminder card's day is when its thing happens, and a note card's words are its line (the API's card shape).
     /// Break: a reminder shown with no day, or a note card with no words.
     @Test func readsEachKindOfCard() async throws {

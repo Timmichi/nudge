@@ -148,6 +148,9 @@ enum ChatCalls {
             case .ok, .created: return .saved(.init())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .notFound: return .refused("not_found")
+            // Only with fromBubbleId (Remind me instead), which the chat doesn't send yet: the nudge couldn't be
+            // Skipped (not_open, not_skippable), so nothing was made.
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "not_open")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
