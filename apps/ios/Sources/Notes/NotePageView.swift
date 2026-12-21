@@ -17,6 +17,8 @@ struct NotePageView: View {
     @FocusState private var typing: String?
     /// The friend or day tray a line's menu opened.
     @State private var tray: NoteLineTray.Pick?
+    /// "＋ Note" has put the keyboard on the last line. It does so once: not again after the crisis screen closes.
+    @State private var typingStarted = false
 
     var body: some View {
         ScrollView {
@@ -37,10 +39,7 @@ struct NotePageView: View {
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .task {
-            await store.load()
-            if startsTyping { typing = store.lines.last?.id }
-        }
+        .task { await store.load() }
         .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
@@ -87,6 +86,8 @@ struct NotePageView: View {
             TextField(placeholder(typed), text: words(typed.id), axis: .vertical)
                 .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
                 .focused($typing, equals: typed.id)
+                // Once the field is on screen: focus set before it shows may not take.
+                .onAppear { startTyping(on: typed.id) }
             if !typed.isBlank {
                 let saved = savedLine(typed.id)
                 let offered = offered(saved)
@@ -148,6 +149,12 @@ struct NotePageView: View {
             .ignoresSafeArea(.container, edges: .bottom)
             .transition(.move(edge: .bottom))
         }
+    }
+
+    private func startTyping(on id: String) {
+        guard startsTyping, !typingStarted, id == store.lines.last?.id else { return }
+        typingStarted = true
+        typing = id
     }
 
     private func words(_ id: String) -> Binding<String> {
