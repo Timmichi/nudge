@@ -618,7 +618,7 @@
                 "type": "string"
               },
               "notes": {
-                "description": "talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, shown under the words",
+                "description": "talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, at most 2, shown under the words",
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -1246,7 +1246,7 @@
                 "type": "string"
               },
               "notes": {
-                "description": "talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, shown under the words",
+                "description": "talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, at most 2, shown under the words",
                 "type": "array",
                 "items": {
                   "type": "string"
