@@ -42,14 +42,19 @@ chmod 000 "$work/unreadable.app/Nudge"
 expect fail "a search that can't read the app stops, not reported clean" require_no_test_sign_in "$work/unreadable.app"
 chmod 600 "$work/unreadable.app/Nudge"
 
-# --- The "Send test error" button (expected: plan.md "Sentry and uptime", Staging only) ---
-mkdir -p "$work/staging.app"
-printf 'xx\0send-test-error-button\0yy' >"$work/staging.app/Nudge"
+# --- The "Send test error" button and "Copy sign-in for the chat inspector" (plan.md "Sentry and uptime"; Tim's
+# option A, 2026-12-20: Staging only) ---
+mkdir -p "$work/staging.app" "$work/copy-row.app" "$work/error-button.app"
+printf 'xx\0send-test-error-button\0yy\0copy-inspector-sign-in\0' >"$work/staging.app/Nudge"
+printf 'xx\0copy-inspector-sign-in\0yy' >"$work/copy-row.app/Nudge"
+printf 'xx\0send-test-error-button\0yy' >"$work/error-button.app/Nudge"
 expect pass "a Staging app with the button passes" require_test_error_button_for "$work/staging.app" staging
 expect fail "a Staging app without the button is refused (the search must see it)" require_test_error_button_for "$work/clean.app" staging
 expect pass "a Production app without the button passes" require_test_error_button_for "$work/clean.app" production
 expect fail "a Production app with the button is refused" require_test_error_button_for "$work/staging.app" production
 expect fail "a missing app is refused for either target" require_test_error_button_for "$work/missing.app" production
+expect fail "a Production app with only the copy sign-in row is refused" require_test_error_button_for "$work/copy-row.app" production
+expect fail "a Staging app without the copy sign-in row is refused (the search must see it)" require_test_error_button_for "$work/error-button.app" staging
 
 # --- The local network text (expected: project.yml removes it from every TestFlight build) ---
 mkdir -p "$work/plain.app" "$work/local-net.app"

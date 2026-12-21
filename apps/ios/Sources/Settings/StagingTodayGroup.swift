@@ -17,7 +17,10 @@ struct StagingTools {
     /// week of nudges in a minute, and +7 days in one tap; Start over is the only way back, so it asks first.
     struct StagingTodayGroup: View {
         let tools: StagingTools
+        /// Who is signed in (RootView), for Copy sign-in; nil in previews.
+        @Environment(SessionStore.self) private var session: SessionStore?
         @State private var samplesResult: String?
+        @State private var copyResult: String?
         @State private var dayResult: String?
         @State private var weekResult: String?
         @State private var startOverResult: String?
@@ -41,6 +44,18 @@ struct StagingTools {
                 .accessibilityIdentifier("next-day-button")
                 SettingsRow("+7 days →", subtitle: weekResult ?? "Seven Next days in a row, one night at a time.") {
                     run({ await tools.nextDay(7) }, saying: "Moving a week ahead…") { weekResult = $0 }
+                }
+                if let session {
+                    SettingsRow(
+                        "Copy sign-in for the chat inspector",
+                        subtitle: copyResult
+                            ?? "Lets the inspector on your Mac send messages as you, for 1 hour. Signing out here doesn't stop it."
+                    ) {
+                        run({ await InspectorSignIn.copy(session.accessTokenForInspector) }, saying: "Copying…") {
+                            copyResult = $0
+                        }
+                    }
+                    .accessibilityIdentifier(InspectorSignIn.rowID)
                 }
                 SettingsRow(
                     "Start over",

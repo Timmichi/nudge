@@ -240,3 +240,16 @@ extension SessionStore {
         }
     }
 }
+
+#if NUDGE_TEST_ERROR_BUTTON
+    extension SessionStore {
+        /// Staging and Debug builds only: your own access token, for the chat inspector on your Mac
+        /// (apps/api/evals/inspector), refreshed first so a paste lasts the full hour. The refresh is the SDK's own,
+        /// shared with its auto-refresh (one at a time per refresh token), so the phone stays signed in; one Supabase
+        /// refuses means the session had already ended, and the row says to try again.
+        func accessTokenForInspector() async throws -> (value: String, expiresAt: Date) {
+            let fresh = try await auth.refreshSession()
+            return (fresh.accessToken, Date(timeIntervalSince1970: fresh.expiresAt))
+        }
+    }
+#endif

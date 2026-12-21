@@ -18,6 +18,7 @@ set -euo pipefail
 
 TEST_SIGN_IN_MARKER="test-sign-in-button" # SessionStore.testSignInButtonID, compiled only into Debug builds
 TEST_ERROR_MARKER="send-test-error-button" # SendTestErrorButton, compiled only into Debug and Staging builds
+INSPECTOR_SIGN_IN_MARKER="copy-inspector-sign-in" # InspectorSignIn.rowID, compiled only into Debug and Staging builds
 SIGN_IN_WITH_APPLE="com.apple.developer.applesignin"
 PROFILE_DIRS=("$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles")
 
@@ -53,16 +54,19 @@ require_test_sign_in_found() {
     || fail "A build with the test sign-in compiled in has no \"$TEST_SIGN_IN_MARKER\": the search can't see it."
 }
 
-# The "Send test error" button (plan.md "Sentry and uptime") must be in Staging, which also proves the search can see
-# it in an optimised build, and never in Production.
+# The "Send test error" button (plan.md "Sentry and uptime") and "Copy sign-in for the chat inspector" must be in
+# Staging, which also proves the search can see them in an optimised build, and never in Production: the copy row
+# hands out your sign-in.
 require_test_error_button_for() {
-  local app=$1 target=$2
-  if [ "$target" = staging ]; then
-    contains "$app" "$TEST_ERROR_MARKER" \
-      || fail "The Staging app has no \"$TEST_ERROR_MARKER\": the search can't see it, or the button is missing."
-  elif contains "$app" "$TEST_ERROR_MARKER"; then
-    fail "$app contains \"$TEST_ERROR_MARKER\": the \"Send test error\" button must never reach the real app. Not uploading."
-  fi
+  local app=$1 target=$2 marker
+  for marker in "$TEST_ERROR_MARKER" "$INSPECTOR_SIGN_IN_MARKER"; do
+    if [ "$target" = staging ]; then
+      contains "$app" "$marker" \
+        || fail "The Staging app has no \"$marker\": the search can't see it, or the row is missing."
+    elif contains "$app" "$marker"; then
+      fail "$app contains \"$marker\": Staging's test rows must never reach the real app. Not uploading."
+    fi
+  done
 }
 
 # The local network usage text is for Xcode builds only (project.yml removes it from these builds). A TestFlight build
