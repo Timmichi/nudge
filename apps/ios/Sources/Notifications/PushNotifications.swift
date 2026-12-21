@@ -122,16 +122,23 @@ import os
 extension PushNotifications: UNUserNotificationCenterDelegate {
     /// With Nudge open, a ping still shows as a banner: the tray may be closed.
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
     }
 
+    /// The completion-handler form, called back on the main thread: UIKit stops the app when the async form's hidden
+    /// completion handler runs off it (seen tapping a banner in the simulator).
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
         let open = Self.open(response.notification.request.content.userInfo)
-        await MainActor.run { opened = open }
+        Task { @MainActor in
+            opened = open
+            completionHandler()
+        }
     }
 }
 

@@ -417,8 +417,8 @@ struct HomeView: View {
     private var phoneToday: String { NudgeDay.of(.now) }
 
     /// Later: the sheet closes and says until when (main spec F7); the pill under the strip brings it back.
-    /// A tapped notification: a ping opens Today with the tray up; the evening review and "still open" open Today (on
-    /// tomorrow comes with the evening review, S7); the check-in warning, the check-in.
+    /// A tapped notification: a ping opens Today with the tray up; the evening review opens Today on tomorrow; "still
+    /// open" opens Today; the check-in warning, the check-in.
     private func open(_ opened: PushNotifications.Open) {
         // Whatever is open closes, so what the notification opens isn't hidden behind it.
         settingsShown = false
@@ -432,9 +432,17 @@ struct HomeView: View {
         chrome.boxOpen = false
         switch opened {
         case .tray:
-            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayOpen = true }
-        case .tomorrow, .today:
-            break
+            // The tray is today's: on another day, Today goes back first (a day change closes the tray), then opens it.
+            let away = today.shownDay != nil
+            if away { today.goToDay = 0 }
+            Task {
+                if away { try? await Task.sleep(for: .milliseconds(450)) }
+                withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayOpen = true }
+            }
+        case .tomorrow:
+            today.goToDay = 1
+        case .today:
+            today.goToDay = 0
         case .checkIn:
             checkIn.opensOnNextRead = true
             Task { await checkIn.read() }

@@ -33,6 +33,9 @@ struct TodayView: View {
     var onLift: () -> Void = {}
     /// The day showing changed, as the server's date ("2026-12-17"; nil for today): ＋ Promise opens on it.
     var onDayShown: (String?) -> Void = { _ in }
+    /// A day to go to from outside (a tapped notification; 1 is tomorrow); `onWentToDay` says it was taken.
+    var goToDay: Int?
+    var onWentToDay: () -> Void = {}
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
     /// The done moment to play over the board (`TodayStore.moment`).
@@ -130,6 +133,12 @@ struct TodayView: View {
             // The small line rolls when it changes with an animation: a tab change. A day swipe changes it with animation
             // off, so it doesn't. Only the line takes this: the title and the chips' numbers keep their own.
             .contentTransition(reduceMotion ? .opacity : .numericText())
+            // On the header, not the body's long chain, which the compiler can't check in time with one more.
+            .onChange(of: goToDay, initial: true) { _, day in
+                guard let day else { return }
+                onWentToDay()
+                go(to: day)
+            }
             // The menu sits where it does on the other tabs' bars.
             .padding(.top, 2)
             DayStrip(

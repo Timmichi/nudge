@@ -113,6 +113,8 @@ import SwiftUI
     var drafts: [String: TextDraftDesk] = [:]
     /// A friend's page to open over the tabs (a nudge's "Nudges about Noah" row), by the friend's id. HomeView shows it.
     var friendPage: String?
+    /// A day for Today to go to, by its place on the strip (0 is today, 1 tomorrow): a tapped notification.
+    var goToDay: Int?
     let api: Client
     let clock: any Clock<Duration>
     let retryPause: Duration
