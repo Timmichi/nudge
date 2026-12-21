@@ -105,7 +105,8 @@ private struct CheckInCard: View {
                 }
             }
             if let picked = store.shownThen(row) {
-                StillWantPicks(row: row, picked: picked, store: store, today: today, friendName: friend?.name)
+                StillWantPicks(
+                    row: row, picked: picked, store: store, today: today, friendName: friend.map { plainName($0.name) })
             }
         }
         .disabled(closed)
@@ -195,7 +196,7 @@ extension CheckInGiven {
             what = day <= row.day ? "Kept on \(weekday)" : "Made up on \(weekday)"
         case (.no, .pickNewDay(let day?)): what = "Broken · again on \(LocalDay.words(day, .dateTime.weekday(.wide)))"
         case (.no, .remindMe): what = "Broken · reminder today"
-        case (.no, .friendCancelled): what = "\(friendName ?? "They") cancelled · No penalty"
+        case (.no, .friendCancelled): what = "\(friendName.map(plainName) ?? "They") cancelled · No penalty"
         case (.no, _): what = "Broken"
         }
         return stars > 0 ? "\(what) · ★ +\(stars)" : what
