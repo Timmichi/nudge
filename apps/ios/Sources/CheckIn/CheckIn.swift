@@ -6,7 +6,7 @@ struct CheckInDay: Identifiable, Equatable, Sendable {
     /// "2026-12-14".
     let day: String
     let closesAt: Date
-    let rows: [CheckInRow]
+    var rows: [CheckInRow]
     /// Whether this day, missed, would end the streak, and how long that streak is.
     var streakAtRisk = false
     var streak = 0
@@ -35,8 +35,48 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     /// False for a row that may be left blank and settle as it stands: a promise to yourself, or a nudge Nudge made
     /// after the day had started.
     let needsAnswer: Bool
+    /// Its answer, when a tap already saved one (a sheet opened again shows it).
+    var given: CheckInGiven?
 
-    var id: String { "\(day)/\(bubbleId)/\(friendId ?? "")" }
+    var id: String { Self.id(day: day, bubbleId: bubbleId, friendId: friendId) }
+
+    static func id(day: String, bubbleId: String, friendId: String?) -> String {
+        "\(day)/\(bubbleId.lowercased())/\(friendId?.lowercased() ?? "")"
+    }
+}
+
+/// A row's saved answer (specs/008-stars-streak, "Each tap counts"): the answer, what was picked under a No (nil for a
+/// plain No), and the stars it paid.
+struct CheckInGiven: Equatable, Sendable {
+    let answer: CheckInAnswer
+    let then: StillWant?
+    let stars: Int
+}
+
+/// One tap, as sent: the row, its answer and what was picked under a No. A retry sends the same `actionId`, so it
+/// counts once.
+struct CheckInTap: Equatable, Sendable {
+    let actionId: String
+    let row: CheckInRow
+    let answer: CheckInAnswer
+    let then: StillWant?
+}
+
+/// What a tap came to.
+enum CheckInTapped: Equatable, Sendable {
+    /// Saved: the answer, your stars now (for the stars chip), and the other rows it took away (a kept promise
+    /// floats off that friend's rhythm nudge), by bubble, friend and day.
+    case saved(CheckInGiven, stars: StarsNow, closed: [String])
+    /// The row doesn't wait any more: its day settled or closed. Read the check-in again.
+    case notWaiting
+    /// It didn't go through: the row says "Couldn't save · Try again".
+    case failed
+}
+
+/// All your stars and this week's, as the stars chip shows them.
+struct StarsNow: Equatable, Sendable {
+    let total: Int
+    let week: Int
 }
 
 /// A row's answer, in the API's words.
@@ -89,8 +129,10 @@ enum CheckInSubmitted: Equatable, Sendable {
 
 /// Where the check-in comes from: the server (`CheckInCalls`), or a stand-in in the tests.
 @MainActor protocol CheckInSource {
-    /// The waiting days, oldest first; nil when the read failed.
+    /// The waiting days, oldest first, with the rows already answered; nil when the read failed.
     func waiting() async -> [CheckInDay]?
-    /// Settles the answered days.
+    /// Saves one tap.
+    func answer(_ tap: CheckInTap) async -> CheckInTapped
+    /// Settles the answered days (until the sheet answers each tap).
     func submit(actionId: String, answers: [CheckInStore.Sent]) async -> CheckInSubmitted
 }

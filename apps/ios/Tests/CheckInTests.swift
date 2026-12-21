@@ -29,6 +29,8 @@ import Testing
             return answer
         }
 
+        func answer(_ tap: CheckInTap) async -> CheckInTapped { .failed }
+
         func submit(actionId: String, answers: [CheckInStore.Sent]) async -> CheckInSubmitted {
             sent.append(answers)
             return answer
