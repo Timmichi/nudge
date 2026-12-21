@@ -6,6 +6,7 @@
 //   pnpm --filter @nudge/api evals --fake               no key, no cost: a stand-in model, to check the evals themselves
 //   pnpm --filter @nudge/api evals --reps 3             each case 3 times; it passes only if all 3 do (pass^3)
 //   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set
+//   pnpm --filter @nudge/api evals --keep-answers       also saves each passing chat case's answers for the app's tests (answers.ts)
 //   pnpm --filter @nudge/api evals --ids-only           a failure shows its case id and row, not the words or the answer
 // It fails when a group is under its pass bar. The full results go to evals/results/ (not committed).
 import { randomUUID } from "node:crypto";
@@ -14,6 +15,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
+import { keepAnswers, type SavedCase } from "./answers.js";
 import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
 import { signUp, turnsAfter, type Draft, type Reply } from "./client.js";
@@ -32,6 +34,7 @@ const { values: options } = parseArgs({
     reps: { type: "string", default: "1" },
     set: { type: "string", default: "tune" },
     "ids-only": { type: "boolean", default: false },
+    "keep-answers": { type: "boolean", default: false },
   },
 });
 
@@ -63,6 +66,8 @@ interface Result {
   runs: Run[];
   // The tone judge's, on the first run only.
   verdict: Verdict | null;
+  // The first run's messages and answers, when it passed (--keep-answers).
+  saved: SavedCase | null;
 }
 
 // pass^k: a case passes only when every run passes its checks in code. For the spec's groups a tone fail fails the
@@ -80,7 +85,7 @@ const TONE_BAR = 0.9;
 type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool; cardRefs: boolean };
 
 // One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit).
-async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { said: string; verdict: Verdict | null }> {
+async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { said: string; verdict: Verdict | null; saved: SavedCase | null }> {
   const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
   const context: Context = { today: account.today(), before: null };
@@ -91,7 +96,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
     const got = await account.draft(friend, what, details, change);
     const problems = c.check(got);
     const verdict = got.text === null ? null : await judge([...account.names.values()], said, got.text, c.tone);
-    return { said, got, problems: problems.filter((p) => p !== null), verdict };
+    return { said, got, problems: problems.filter((p) => p !== null), verdict, saved: null };
   }
   const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
   let turns: ReturnType<typeof turnsAfter> = [];
@@ -107,7 +112,18 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
   const verdict = got.line === null ? null : await judge([...account.names.values()], say, words, c.tone);
-  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict };
+  const sent = open.filter((card) => card.kind !== "note").slice(-10);
+  const saved: SavedCase = {
+    id: c.id,
+    today: context.today,
+    friends: Object.fromEntries(account.names),
+    change: c.before !== undefined && c.adds !== true,
+    messages: [
+      ...(c.before === undefined ? [] : [{ text: c.before, answer: context.before?.raw ?? null, refs: [] }]),
+      { text: say, answer: got.raw, refs: sent.map((card) => card.ref ?? "") },
+    ],
+  };
+  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict, saved };
 }
 
 async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promise<Result> {
@@ -118,7 +134,8 @@ async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promi
     first ??= run;
     runs.push({ got: run.got, problems: run.problems });
   }
-  return { id: c.id, group: c.group, said: first?.said ?? "", runs, verdict: first?.verdict ?? null };
+  const saved = first !== null && first.problems.length === 0 ? first.saved : null;
+  return { id: c.id, group: c.group, said: first?.said ?? "", runs, verdict: first?.verdict ?? null, saved };
 }
 
 // The account's own friends, as the app shows them, then what was said and what Nudge wrote.
@@ -161,6 +178,8 @@ async function main(): Promise<number> {
   if (options.set !== "tune" && options.set !== "holdout") throw new Error("--set is tune or holdout.");
   const reps = Number(options.reps);
   if (!Number.isInteger(reps) || reps < 1) throw new Error("--reps is a whole number, 1 or more.");
+  // The file is rewritten whole, so it takes the whole tuning set; held-out words stay out of the repo.
+  if (options["keep-answers"] && (options.set !== "tune" || only !== undefined)) throw new Error("--keep-answers runs the whole tuning set: no --set, no --only.");
   // The spec's cases are all tuning cases; the held-out set is only evals.md's rows.
   const all = options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
   const cases = only === undefined ? all : all.filter((c) => only.includes(c.id));
@@ -204,7 +223,7 @@ async function main(): Promise<number> {
         process.stdout.write("E");
         const said = "say" in c ? c.say : c.draft.what;
         const problem = `the case couldn't run: ${error instanceof Error ? error.message : String(error)}`;
-        return { id: c.id, group: c.group, said, runs: [{ got: null, problems: [problem] }], verdict: null };
+        return { id: c.id, group: c.group, said, runs: [{ got: null, problems: [problem] }], verdict: null, saved: null };
       }
     });
   } finally {
@@ -216,6 +235,7 @@ async function main(): Promise<number> {
   process.stdout.write("\n\n");
   const saved = join(outDir, `${stamp}.json`);
   writeFileSync(saved, JSON.stringify(results, null, 2));
+  if (options["keep-answers"]) console.log(`The answers for the app's tests: ${keepAnswers(results.flatMap((r) => (r.saved === null ? [] : [r.saved])))}`);
   return report(results, saved, heldOut, heldOut || options["ids-only"]);
 }
 

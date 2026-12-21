@@ -9,6 +9,7 @@ limit=400
 excludes=(
   ':(exclude)apps/ios/Generated' ':(exclude)apps/api/openapi.json' ':(exclude)apps/api/prisma/migrations'
   ':(exclude)pnpm-lock.yaml' ':(glob,exclude)tools/*/Package.resolved' ':(exclude)apps/ios/Package.resolved'
+  ':(exclude)apps/ios/Tests/AgentAnswers.json'
 )
 # Count the net change the PR would make to its base: merge it with the base in memory, then diff the base against
 # that result. When the PR below it was squash-merged, this branch still holds that PR's original commits, and a

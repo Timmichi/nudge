@@ -46,6 +46,8 @@ export interface Reply {
   words: string | null;
   // Whether the safety check counted this message as a strike (an ai_calls row, purpose screen, result blocked).
   struck: boolean;
+  // The server's answer as it came, for the app's own card code (answers.ts).
+  raw: unknown;
 }
 
 export interface Draft {
@@ -152,6 +154,7 @@ export class Account {
       ideas,
       words: answer.words ?? null,
       struck,
+      raw: json,
     };
   }
 

@@ -62,6 +62,8 @@ export interface ChatCase extends Shared {
   before?: string;
   // Sent as an app from before card refs (#562) does: the turns alone, no open cards.
   noOpenCards?: true;
+  // The follow-up adds a card; any other follow-up changes the card the first message made (apps/ios AgentAnswerTests).
+  adds?: true;
   check: (reply: Reply, c: Context) => Problem[];
 }
 
@@ -332,6 +334,7 @@ const followUps: Case[] = [
     group: "Follow-ups",
     before: "Remind me to send Sam the photos on Sunday",
     say: "and remind me about Ana's birthday on the 3rd",
+    adds: true,
     check: (r, c) => [hasCard(r, "reminder", { friends: ["Ana"], day: [nextDayOfMonth(c.today, 3)] })],
   }),
 ];
