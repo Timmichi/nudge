@@ -129,6 +129,8 @@ extension TodayStore {
         case "not_open": "It was already answered."
         case "not_rhythm": "Only a rhythm nudge can be rerolled."
         case "rolling": "Still rolling…"
+        // Before Allow on the consent sheet, which shows the first time you send Nudge a message (spec 010, decision 8).
+        case "no_consent": "Nudge needs your OK first. Send Nudge a message, then tap Allow."
         // nudge_unavailable (Nudge's AI down or capped), no answer at all, or anything else.
         default: "Couldn't reroll · Try again"
         }

@@ -37,6 +37,9 @@ async function weeklyFriend(userId: string, name = "Noah"): Promise<string> {
   return friend.rows[0]?.id ?? "";
 }
 
+// Allow on the consent sheet (specs/010-nudge-agent, decision 8): Claude writes a rhythm nudge's words only with it.
+const allow = (userId: string) => pool.query("update users set agent_consent_at = now() where id = $1", [userId]);
+
 const nudgesOf = async (userId: string): Promise<{ key: string; day: string; text: string }[]> =>
   (
     await pool.query<{ key: string; day: string; text: string }>(
@@ -97,6 +100,8 @@ describe("the hourly run", () => {
     const b = await person();
     await weeklyFriend(a);
     await weeklyFriend(b, "Sam");
+    await allow(a);
+    await allow(b);
     let calls = 0;
     const answer = { friends: [{ friend: 1, nudges: [{ text: "Ask about the new flat", details: "", countsAs: "text" }] }] };
     const ai: Ai = {
@@ -121,6 +126,38 @@ describe("the hourly run", () => {
     expect(waits).toEqual([60_000]);
     expect((await nudgesOf(a)).map((n) => n.text)).toEqual(["Ask about the new flat"]);
     expect((await nudgesOf(b)).map((n) => n.text)).toEqual(["Ask about the new flat"]);
+    expect(errors).toEqual([]);
+  });
+
+  // Spec 010, "What Allow covers": without Allow (never asked, or Not now) nothing of yours goes to Anthropic, and the
+  // rhythm nudge still comes, from the hand-written list. Break: the job sending a friend's name and recent plans to
+  // Claude for someone who hasn't allowed it.
+  it("sends nothing to Claude for someone without Allow, and their nudge comes from the list", async () => {
+    const allowed = await person();
+    const notNow = await person();
+    await weeklyFriend(allowed);
+    await weeklyFriend(notNow, "Sam");
+    await allow(allowed);
+    const sent: string[] = [];
+    const answer = { friends: [{ friend: 1, nudges: [{ text: "Ask about the new flat", details: "", countsAs: "text" }] }] };
+    const ai: Ai = {
+      ask: (request) => {
+        sent.push(JSON.stringify(request.messages));
+        return Promise.resolve({
+          content: [{ type: "text", text: JSON.stringify(answer), citations: null }],
+          stop_reason: "end_turn",
+          usage: { input_tokens: 1500, output_tokens: 400 },
+        } as unknown as Message);
+      },
+      report: () => undefined,
+    };
+    await createNudgeMaker(pool, ai).runNight(at("2026-12-13T07:05:00Z"), noWait, onError);
+    expect((await nudgesOf(allowed)).map((n) => n.text)).toEqual(["Ask about the new flat"]);
+    expect((await nudgesOf(notNow)).map((n) => n.text)).toEqual(["Send them a photo from your day"]);
+    expect(sent.some((words) => words.includes("Noah"))).toBe(true);
+    expect(sent.filter((words) => words.includes("Sam"))).toEqual([]);
+    const logged = await pool.query("select 1 from ai_calls where user_id = $1", [notNow]);
+    expect(logged.rows).toEqual([]);
     expect(errors).toEqual([]);
   });
 

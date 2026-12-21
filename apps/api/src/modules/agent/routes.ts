@@ -217,8 +217,9 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
           operationId: "agentConsent",
           summary: "Allow or Not now on the consent sheet",
           description:
-            "Allow lets the chat, tidying of speech and Text drafts call Nudge's AI; until then the chat and drafts " +
-            "answer no_consent and tidying gives your words as they were. The nightly nudge ideas don't wait for it. " +
+            "Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; " +
+            "until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and " +
+            "rhythm nudges come from the hand-written list. " +
             "GET /v1/me shows it.",
           security: [{ bearerAuth: [] }],
           body: Consent,

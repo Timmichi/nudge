@@ -24,8 +24,8 @@ export interface Account {
   timeZone: string;
   // Next day's pretend days (specs/006-nudges "The rules"); todayFor adds them. Always 0 in production.
   daysAhead: number;
-  // Allow on the consent sheet (specs/010-nudge-agent, decision 8): checked by the chat, tidying and Text drafts; the
-  // nightly nudge ideas don't check it (Tim, 2026-12-16).
+  // Allow on the consent sheet (specs/010-nudge-agent, decision 8): checked by the chat, tidying, Text drafts, rerolls
+  // and the nightly nudge ideas ("What Allow covers").
   agentConsent: boolean;
   // Nudge paused for you until then (3 harmful messages in a Nudge day, decision 9); null when it never was.
   agentPausedUntil: Date | null;

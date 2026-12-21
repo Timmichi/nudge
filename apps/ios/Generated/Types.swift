@@ -204,7 +204,7 @@ internal protocol APIProtocol: Sendable {
     func notTodayNudge(_ input: Operations.notTodayNudge.Input) async throws -> Operations.notTodayNudge.Output
     /// Reroll a rhythm nudge: different words from Nudge
     ///
-    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.
+    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM), no_consent before Allow on Nudge's consent sheet, with no call and the roll not used. 503 nudge_unavailable when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/reroll`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/reroll/post(rerollNudge)`.
@@ -447,7 +447,7 @@ internal protocol APIProtocol: Sendable {
     func chatCardSaved(_ input: Operations.chatCardSaved.Input) async throws -> Operations.chatCardSaved.Output
     /// Allow or Not now on the consent sheet
     ///
-    /// Allow lets the chat, tidying of speech and Text drafts call Nudge's AI; until then the chat and drafts answer no_consent and tidying gives your words as they were. The nightly nudge ideas don't wait for it. GET /v1/me shows it.
+    /// Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. GET /v1/me shows it.
     ///
     /// - Remark: HTTP `POST /v1/agent/consent`.
     /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.
@@ -885,7 +885,7 @@ extension APIProtocol {
     }
     /// Reroll a rhythm nudge: different words from Nudge
     ///
-    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.
+    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM), no_consent before Allow on Nudge's consent sheet, with no call and the roll not used. 503 nudge_unavailable when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/reroll`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/reroll/post(rerollNudge)`.
@@ -1380,7 +1380,7 @@ extension APIProtocol {
     }
     /// Allow or Not now on the consent sheet
     ///
-    /// Allow lets the chat, tidying of speech and Text drafts call Nudge's AI; until then the chat and drafts answer no_consent and tidying gives your words as they were. The nightly nudge ideas don't wait for it. GET /v1/me shows it.
+    /// Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. GET /v1/me shows it.
     ///
     /// - Remark: HTTP `POST /v1/agent/consent`.
     /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.

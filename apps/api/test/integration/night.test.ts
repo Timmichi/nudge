@@ -31,6 +31,9 @@ async function weeklyFriend(userId: string, name = "Noah"): Promise<string> {
   return friend.rows[0]?.id ?? "";
 }
 
+// Allow on the consent sheet (specs/010-nudge-agent, decision 8): Claude writes a rhythm nudge's words only with it.
+const allow = (userId: string) => pool.query("update users set agent_consent_at = now() where id = $1", [userId]);
+
 interface Row {
   friend_id: string;
   nudge_key: string;
@@ -100,6 +103,7 @@ describe("preparing a day", () => {
   it("takes the hand-written list at once when Claude is down", async () => {
     const a = await person();
     await weeklyFriend(a.id);
+    await allow(a.id);
     const ai: Ai = {
       ask: () => Promise.reject(new Anthropic.APIConnectionError({ message: "down" })),
       report: () => undefined,
@@ -114,6 +118,7 @@ describe("preparing a day", () => {
   it("makes nothing for a friend you started a break with while Claude was writing", async () => {
     const a = await person();
     const noah = await weeklyFriend(a.id);
+    await allow(a.id);
     const ai: Ai = {
       ask: async () => {
         await pool.query("update friends set break_started_on = '2026-12-13' where id = $1", [noah]);
