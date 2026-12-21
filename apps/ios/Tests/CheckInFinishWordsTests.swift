@@ -74,6 +74,28 @@ import Testing
         #expect(note(store) == "All answered and saved. Friends' pips update when you go back to Today.")
     }
 
+    // The haptic plays once, when the day clears. Break: the header flipping to ink and back to maroon while a changed
+    // answer saves, which plays the soft haptic again.
+    @Test func aChangeStillSavingKeepsTheHeader() async {
+        let (store, server) = await answered(.showedUp)
+        server.holdTaps = 1
+        store.pick(.moveToToday, for: Self.textNoah)
+        while server.heldTaps.isEmpty { await Task.yield() }
+        #expect(store.clears)
+        server.heldTaps[0].resume()
+        await store.finishTaps()
+        #expect(store.clears)
+    }
+
+    // Break: "Monday ✓ cleared" beside a row that says "Couldn't save · Try again".
+    @Test func notClearedBesideARowThatDidntSave() async {
+        let (store, server) = await answered(.showedUp)
+        server.tapsCome = .failed
+        store.pick(.no, for: Self.callPriya)
+        await store.finishTaps()
+        #expect(!store.clears)
+    }
+
     // Break: the header turning maroon while a row still waits (the server says the day is open until then).
     @Test func notClearedUntilEveryRowIsAnswered() async {
         let monday = CheckInDay(
