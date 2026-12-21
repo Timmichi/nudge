@@ -108,6 +108,25 @@ import Testing
         #expect(await server.patches == ["20:05", "20:10"])
     }
 
+    // Break: a read still on its way lands after you flip a switch and puts the switch back, so the review you just
+    // turned off looks on again (/code-review).
+    @Test func aSlowReadDoesNotUndoASwitchYouFlipped() async throws {
+        let server = HeldSecondGet(me: Self.me)
+        let settings = NotificationSettingsStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }))
+        await settings.load()
+        let reload = Task { await settings.load() }
+        while await !server.secondGetStarted { await Task.yield() }
+        await settings.change(.reviewOn(false)).value
+        await server.releaseGet()
+        await reload.value
+        guard case .loaded(let chosen) = settings.state else {
+            Issue.record("expected your choices, got \(settings.state)")
+            return
+        }
+        #expect(!chosen.reviewOn)
+    }
+
     // Break: a page that couldn't load shows the defaults, which look like your choices.
     @Test func aFailedReadSaysSo() async {
         let settings = store(StubTransport(status: .internalServerError, json: "{}"))
@@ -141,6 +160,35 @@ private actor HeldFirstPatch: ClientTransport {
             let sent = (json as? [String: [String: Any]])?["notifications"]?["reviewAt"] as? String
             patches.append(sent ?? "?")
             if patches.count == 1 && !released { await withCheckedContinuation { release = $0 } }
+        }
+        var response = HTTPResponse(status: .ok)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(me))
+    }
+}
+
+/// Answers every request with `me`, but holds the second GET until released (a slow read). No network.
+private actor HeldSecondGet: ClientTransport {
+    private let me: String
+    private var gets = 0
+    private var release: CheckedContinuation<Void, Never>?
+    private var released = false
+    var secondGetStarted: Bool { gets >= 2 }
+
+    init(me: String) { self.me = me }
+
+    func releaseGet() {
+        released = true
+        release?.resume()
+        release = nil
+    }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        if request.method == .get {
+            gets += 1
+            if gets == 2 && !released { await withCheckedContinuation { release = $0 } }
         }
         var response = HTTPResponse(status: .ok)
         response.headerFields[.contentType] = "application/json"

@@ -31,6 +31,8 @@ typealias NotificationSettings = Operations.getMe.Output.Ok.Body.jsonPayload.not
     private var saved: NotificationSettings?
     /// The latest save. Each waits for the one before, so the server gets your changes in the order you made them.
     private var lastSave: Task<Void, Never>?
+    /// How many changes you have made; a read that started before the latest one doesn't overwrite it.
+    private var changesMade = 0
     private let api: Client
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
@@ -41,8 +43,11 @@ typealias NotificationSettings = Operations.getMe.Output.Ok.Body.jsonPayload.not
     func load() async {
         // A save still on its way would make the read show what was there before it.
         await lastSave?.value
+        let changesAtStart = changesMade
         do {
             let read = try await api.getMe().ok.body.json.notifications
+            // You flipped something while this read was on its way; it would put that back.
+            guard changesMade == changesAtStart else { return }
             saved = read
             state = .loaded(read)
         } catch {
@@ -71,6 +76,7 @@ typealias NotificationSettings = Operations.getMe.Output.Ok.Body.jsonPayload.not
         guard case .loaded(var chosen) = state else { return Task {} }
         chosen[keyPath: field] = value
         state = .loaded(chosen)
+        changesMade += 1
         saveFailed = false
         var sent = Sent()
         fill(&sent)
