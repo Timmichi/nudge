@@ -91,6 +91,18 @@ const Today = z.object({
   stars: z.object({ total: z.int(), week: z.int() }).optional(),
   // The rows waiting in the check-in, and when the soonest closes (null until the check-in has shown it).
   toSettle: z.object({ count: z.int(), closesAt: z.string().nullable() }).nullable().optional(),
+  // Finishing the check-in (specs/008-stars-streak): the days settled since the app last showed the moment (POST
+  // /v1/check-in/finished/seen). day is the newest; streak and pips are summed over all of them; pips lists each friend
+  // whose pips changed, net, up first. Optional here like streak, so the app's Today fixtures keep building.
+  finished: z
+    .object({
+      day: z.string(),
+      cleared: z.boolean(),
+      streak: z.object({ from: z.int(), to: z.int() }),
+      pips: z.array(z.object({ friendId: z.string(), from: z.int(), to: z.int() })),
+    })
+    .nullable()
+    .optional(),
   // Today's reminders tray, soonest first (specs/012-reminders): each from its first ping's day until ticked or
   // deleted. Never on the board or in its counts. Always sent, but optional here so the app's existing Today fixtures
   // keep building until the tray reads it (I4).
@@ -305,6 +317,7 @@ export function todayRoutes(
           rerollsPaused,
           streak: summary.streak,
           stars: summary.stars,
+          finished: summary.finished,
           toSettle:
             toSettle === null
               ? null
