@@ -215,8 +215,9 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
   });
 }
 
-// The line's "Who?"s: one a word (two "she"s merged), only with a likely friend on the list, and none for words the
-// line already asks about ("Sam?") or for a person one of whose friends is already on the line, tagged or removed.
+// The line's "Who?"s: one a word (two "she"s merged, and two words sharing a likely friend), only with a likely friend
+// on the list, and none for words the line already asks about ("Sam?") or for a person one of whose friends is already
+// on the line, tagged or removed.
 async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, unsure: Answers["lines"][number]["unsure"], friendOf: Map<string, string>, call: string) {
   const groups = new Map<string, { said: string; friendIds: string[]; person: string }>();
   for (const person of unsure) {
@@ -227,13 +228,20 @@ async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Un
     if (group === undefined) groups.set(said.toLowerCase(), { said, friendIds, person: `r:${call}:${person.person.slice(0, 20)}` });
     else group.friendIds.push(...friendIds);
   }
+  // Two words with a likely friend in common are one "Who?" (a friend has one row a line), asked by the first word.
+  const merged: { said: string; friendIds: string[]; person: string }[] = [];
+  for (const group of groups.values()) {
+    const same = merged.find((m) => m.friendIds.some((id) => group.friendIds.includes(id)));
+    if (same === undefined) merged.push(group);
+    else same.friendIds.push(...group.friendIds);
+  }
   const onLine = await db.query<{ friend_id: string; said: string | null }>(
     "select friend_id::text, lower(said) as said from note_tags where line_id = $1 and user_id = $2",
     [line.id, userId],
   );
-  for (const [word, group] of groups) {
+  for (const group of merged) {
     const friendIds = [...new Set(group.friendIds)];
-    if (onLine.rows.some((row) => row.said === word || friendIds.includes(row.friend_id))) continue;
+    if (onLine.rows.some((row) => row.said === group.said.toLowerCase() || friendIds.includes(row.friend_id))) continue;
     for (const [n, friendId] of friendIds.entries()) {
       await db.query(
         `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)

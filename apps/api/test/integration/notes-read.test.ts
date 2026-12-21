@@ -149,6 +149,14 @@ describe("readLines", () => {
     ];
     await read(a);
     expect((await page(a)).lines.map((l) => l.dates)).toEqual([[{ place: 1, on: "2032-06-16", until: null, span: "day", sure: true }], []]);
+    // From /code-review: a removed span written another way ("Jan 3 - 10") still keeps "Jan 3" from coming back.
+    const trip = line("Priya's trip Jan 3 to 10");
+    await save(a, [surgery, dinner, trip]);
+    await call(a, "PATCH", `/v1/notes/lines/${trip.id}`, { date: { place: 1, to: null } });
+    await save(a, [surgery, dinner, { id: trip.id, text: "Priya's trip Jan 3 - 10" }]);
+    answerFor = (sent) => [{ ref: ref(sent, "Priya's trip Jan 3 - 10"), dateWords: ["Jan 3"] }];
+    await read(a);
+    expect((await page(a)).lines[2]?.dates).toEqual([]);
   });
 
   // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.
@@ -183,7 +191,8 @@ describe("readLines", () => {
     const lena = await friend(a, "Lena");
     const moving = line("She said her sister is moving");
     const stranger = line("He was rude at the cafe");
-    await save(a, [moving, stranger]);
+    const visit = line("Her mum said she can visit");
+    await save(a, [moving, stranger, visit]);
     answerFor = (sent) => [
       {
         ref: ref(sent, moving.text),
@@ -195,9 +204,18 @@ describe("readLines", () => {
         ],
       },
       { ref: ref(sent, stranger.text), who: ["unsure"], unsure: [{ said: "He", likely: ["f9"], person: "p4" }] },
+      {
+        ref: ref(sent, visit.text),
+        who: ["unsure"],
+        unsure: [
+          { said: "Her", likely: [friendRef(sent, "Lena")], person: "p5" },
+          { said: "she", likely: [friendRef(sent, "Priya"), friendRef(sent, "Lena")], person: "p5" },
+        ],
+      },
     ];
     await read(a);
-    expect((await page(a)).lines.map((l) => l.unsure)).toEqual([[{ said: "She", friendIds: [priya, lena] }], []]);
+    // From /code-review: two words sharing a likely friend are one "Who?", with every friend it could be.
+    expect((await page(a)).lines.map((l) => l.unsure)).toEqual([[{ said: "She", friendIds: [priya, lena] }], [], [{ said: "Her", friendIds: [lena, priya] }]]);
   });
 
   // Spec: "answering "Who?" on one line answers those lines too", for lines the reading call said are the same person;
