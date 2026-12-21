@@ -289,6 +289,18 @@ struct NudgeUISnapshotTests {
             StreakSheetStates(.monthAndTiles), named: "streak-sheet-largest-text", .light, typeSize: .accessibility5)
     }
 
+    /// After the check-in (specs/008-stars-streak, "Finishing the check-in"; frames `UpNext/check-in cleared · still`,
+    /// `· pip down`, `· pips up and down`, `UpNext/missed day`, `· flame`): the dark chip with the flame and 42, the
+    /// missed chip, the pip chip up, down, both and two down, and the streak chip glowing. Break: the arrow or count
+    /// losing green or red, the pips taking that colour, the rows' columns drifting apart, a lost pip filled instead
+    /// of an outline, down coming before up, or the glow lost.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func finishChips(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FinishChipsStates(sky: false).environment(\.tabShown, false),
+            named: "finish-chips-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Seconds a picture may take to render. A normal one takes under 2.
     private static let renderLimit = 60
 

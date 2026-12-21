@@ -22,6 +22,7 @@ public struct Toast: View {
     let systemImage: String?
     let stars: Int?
     let star: Bool
+    let streak: Int?
     let style: Style
     let next: Next?
     let undo: (() -> Void)?
@@ -45,11 +46,13 @@ public struct Toast: View {
     ///     changed ("Basketball with Sam").
     ///   - stars: the stars just earned, shown after the title; nil for none.
     ///   - star: the star alone after the title, with no number ("Full week ★").
+    ///   - streak: the streak after the title, past a thin line, with its flame ("Monday cleared | 🔥 42"; frame
+    ///     `UpNext/check-in cleared · still`); nil for none.
     ///   - next: a next step after the title ("· Add a time"); nil for none.
     ///   - undo: puts it back; nil for a pill with nothing to undo ("Reminders are coming soon").
     public init(
         _ title: String, detail: String? = nil, systemImage: String? = nil, stars: Int? = nil,
-        star: Bool = false, style: Style = .ink, next: Next? = nil,
+        star: Bool = false, streak: Int? = nil, style: Style = .ink, next: Next? = nil,
         undo: (() -> Void)? = nil
     ) {
         self.title = title
@@ -57,6 +60,7 @@ public struct Toast: View {
         self.systemImage = systemImage
         self.stars = stars
         self.star = star
+        self.streak = streak
         self.style = style
         self.next = next
         self.undo = undo
@@ -80,7 +84,9 @@ public struct Toast: View {
 
     /// What VoiceOver says: everything the pill shows, in order ("Met up with Sam, 30 stars").
     var spoken: String {
-        [title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, detail].compactMap(\.self).joined(
+        [
+            title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, streak.map { "\($0) day streak" }, detail,
+        ].compactMap(\.self).joined(
             separator: ", ")
     }
 
@@ -90,13 +96,20 @@ public struct Toast: View {
             if let systemImage {
                 Image(systemName: systemImage).font(NudgeFont.pill).accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 1) {
-                titleLine.font(NudgeFont.pill)
-                if let detail {
-                    Text(detail).font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.7))
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
+                    titleLine.font(NudgeFont.pill)
+                    if let detail {
+                        Text(detail).font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.7))
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                if let streak {
+                    Rectangle().fill(words.opacity(0.3)).frame(width: 1, height: 14)
+                    StreakFlame(days: streak, size: 15)
+                    Text("\(streak)").font(NudgeFont.pill).fixedSize()
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken)
             if let next {
@@ -298,6 +311,9 @@ struct ToastStates: View {
             Toast("Moved to Sat", detail: "No Kept your word bonus") {}
             Toast("Called off", detail: "Basketball with Sam") {}
             Toast("Reminders are coming soon")
+            // After the check-in (specs/008-stars-streak, "Finishing the check-in").
+            Toast("Monday cleared", streak: 42)
+            Toast("Monday missed · clear today to keep your streak")
             // After a done, once Undo is gone: the rhythm it renewed (title only, the rhythm's icon, no button).
             Toast("Rhythm with Noah renewed · next due Dec 16", systemImage: "arrow.triangle.2.circlepath")
             Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}

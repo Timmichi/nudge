@@ -15,6 +15,7 @@ public struct TodayHeader: View {
     let onMenu: () -> Void
     let onStreak: (() -> Void)?
     let onStars: (() -> Void)?
+    let streakGlow: Bool
 
     /// - Parameters:
     ///   - week: the week's stars and its limit, when the chip shows the week (main spec F7: within 100 of the limit);
@@ -24,10 +25,12 @@ public struct TodayHeader: View {
     ///   - onMenu: tapping ≡ (opens the drawer).
     ///   - onStreak: tapping the streak chip (opens the streak sheet); nil for a chip that only shows.
     ///   - onStars: tapping the stars chip (opens the stars sheet); nil for a chip that only shows.
+    ///   - streakGlow: the streak chip glows warm while the streak goes up (frame `UpNext/check-in cleared · flame`);
+    ///     its number rolls up as `streak` changes.
     public init(
         date: String, title: String = "Today", streak: Int, stars: Int, week: (stars: Int, limit: Int)? = nil,
         starsLanded: Date? = nil, onTitle: @escaping () -> Void = {}, onMenu: @escaping () -> Void = {},
-        onStreak: (() -> Void)? = nil, onStars: (() -> Void)? = nil
+        onStreak: (() -> Void)? = nil, onStars: (() -> Void)? = nil, streakGlow: Bool = false
     ) {
         self.date = date
         self.title = title
@@ -39,6 +42,7 @@ public struct TodayHeader: View {
         self.onMenu = onMenu
         self.onStreak = onStreak
         self.onStars = onStars
+        self.streakGlow = streakGlow
     }
 
     /// The stars chip's number: the total, or the week's stars, with its limit after them, quieter (" / 800").
@@ -54,8 +58,10 @@ public struct TodayHeader: View {
                 Text(date).eyebrow(.header).foregroundStyle(NudgeColor.headerLine).lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: NudgeSpace.xs)
-                Chip(text: "\(streak)", label: "\(streak) day streak", action: onStreak) { StreakFlame(days: streak) }
-                    .accessibilityIdentifier("streak-chip")
+                Chip(text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow) {
+                    StreakFlame(days: streak)
+                }
+                .accessibilityIdentifier("streak-chip")
                 Chip(text: starsText, after: week.map { " / \($0.limit)" }, label: starsLabel, action: onStars) {
                     GlowingStar(boostedAt: starsLanded)
                 }
