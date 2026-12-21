@@ -113,6 +113,11 @@ import SwiftUI
 
     private func stop() {
         run += 1
+        if milestone != nil {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { milestone = nil }
+        }
         withAnimation(NudgeMotion.pillOut) {
             chipsShown = false
             glow = false

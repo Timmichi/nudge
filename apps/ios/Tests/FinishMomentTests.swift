@@ -173,4 +173,14 @@ import Testing
         let (moment, _) = await playing(Self.monday)
         #expect(moment.milestone == nil)
     }
+
+    // Something else ending the moment (a sheet opening over Today) closes the full screen too, so it can't be left
+    // up with nothing able to close it. Break: `end()` leaving `milestone` set.
+    @Test func endingItClosesTheFullScreen() async {
+        let thirty = FinishedDay(day: "2026-12-14", cleared: true, streak: (29, 30), pips: [])
+        let (moment, _) = await playing(thirty)
+        moment.end()
+        #expect(moment.milestone == nil)
+        #expect(!moment.chipsShown)
+    }
 }
