@@ -46,9 +46,10 @@ struct ReminderSheet: View {
     /// - Parameters:
     ///   - friendId: who it's for (a friend's menu); nil for Just me.
     ///   - day: the day ＋ Promise would start on; nil for today.
+    ///   - what, fromBubbleId: Remind me instead's words, and the nudge that saving it answers.
     init(
-        friendId: String?, day: String?, store: TodayStore, photos: ContactPhotos, friends: FriendsStore,
-        close: @escaping () -> Void
+        friendId: String?, day: String?, what: String = "", fromBubbleId: String? = nil, store: TodayStore,
+        photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
     ) {
         self.store = store
         self.photos = photos
@@ -58,7 +59,7 @@ struct ReminderSheet: View {
         self.today = today
         startDay = day.flatMap { $0 > today ? $0 : nil } ?? today
         editing = nil
-        opened = ReminderDraft(friendId: friendId)
+        opened = ReminderDraft(what: what, friendId: friendId, fromBubbleId: fromBubbleId)
         _draft = State(initialValue: opened)
         _reading = State(initialValue: true)
     }

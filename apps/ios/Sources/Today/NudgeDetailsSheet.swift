@@ -124,12 +124,13 @@ struct NudgeDetailsSheet: View {
                 }
             }
             answers(item, nudge: nudge, today: today)
-            // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it only says
-            // reminders are coming (specs/011-one-tap-promise, frame Sheet/details · nudge).
+            // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). It opens the reminder
+            // card in this sheet's place, with the words as the sheet shows them (frame Sheet/details · nudge).
             if item.kind != .rhythm {
-                NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
-                    store.sheet = nil
-                    store.show(.soon)
+                NudgeButton("Remind me instead", systemImage: "bell", kind: .quiet) {
+                    store.remindInstead(
+                        of: item.id, friendId: item.friends.first?.id, what: draft.text,
+                        day: nudge.day)
                 }
             }
             if let friend = friend(item) {

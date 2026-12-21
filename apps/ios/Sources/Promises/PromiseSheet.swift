@@ -463,10 +463,10 @@ struct PromiseSheet: View {
             }
             if let day, day > today {
                 HStack(spacing: NudgeSpace.xl) {
-                    // Until F11 it only says reminders are coming (spec F4, board h option 1).
-                    NudgeButton("Make it a reminder instead · Soon", kind: .quiet) {
+                    // Called off at no cost, and a reminder for its day instead (specs/012-reminders, spec 8).
+                    NudgeButton("Make it a reminder instead", kind: .quiet) {
                         close()
-                        store.show(.soon)
+                        Task { await store.makeReminderInstead(promise) }
                     }
                     // Only before its day: it waits 30 days in Settings → Recently deleted.
                     NudgeButton("Delete", kind: .quiet) {
