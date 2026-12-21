@@ -41,8 +41,10 @@ struct PromiseSheet: View {
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
     @State private var pickingFriends = false
-    /// The Remind me row's ping page: a ping's place among those still to come, or nil for "+ Add another time".
-    @State private var pickingPing: Int??
+    /// The Remind me row's ping page, over the card.
+    @State private var pickingPing: PromiseRemindMe.Pick?
+    /// The reminder as this card last saved it: a promise past Today's 7 days has no fresher copy to read back.
+    @State private var savedReminder: ReminderItem?
     @Environment(\.nudgeSheetExpanded) private var expanded
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
@@ -174,8 +176,8 @@ struct PromiseSheet: View {
         ZStack {
             if pickingDay {
                 dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
-            } else if let index = pickingPing, let promise = current, let reminder = promise.reminder {
-                pingPage(index, reminder: reminder, promise: promise).transition(.sheetPage(reduceMotion: reduceMotion))
+            } else if let pick = pickingPing, let promise = current, let reminder {
+                pingPage(pick, reminder: reminder, promise: promise).transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingFriends {
                 FriendPicker(
                     friends: friendList, photos: photos, chosen: friends,
@@ -271,10 +273,12 @@ struct PromiseSheet: View {
                 }
                 if !friends.isEmpty { countsAs }
             }
-            if let promise = current, let reminder = promise.reminder {
+            if let promise = current, let reminder {
                 FieldGroup {
-                    PromiseRemindMe(reminder: reminder, promise: promise, store: store) { index in
-                        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = .some(index) }
+                    PromiseRemindMe(reminder: reminder, promise: promise, store: store) { pick in
+                        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = pick }
+                    } saved: {
+                        savedReminder = $0
                     }
                 }
             }
@@ -614,20 +618,28 @@ struct PromiseSheet: View {
     }
 
     /// A Remind me ping, changed, added or taken off (one of two or more); Done saves the pings at once.
-    private func pingPage(_ index: Int?, reminder: ReminderItem, promise: PromiseItem) -> some View {
+    /// Its Remind me row's reminder: as this card last saved it, else as Today (or Coming up) read it.
+    private var reminder: ReminderItem? { savedReminder ?? current?.reminder }
+
+    /// A Remind me ping, changed, added or taken off (one of two or more); Done saves the pings at once. Switched on
+    /// with none still to come, the time picked comes first, then the switch.
+    private func pingPage(_ pick: PromiseRemindMe.Pick, reminder: ReminderItem, promise: PromiseItem) -> some View {
         let toCome = PromiseRemindMe.toCome(reminder)
-        let shown = index.flatMap { toCome.indices.contains($0) ? toCome[$0] : nil }
         let shut = { withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = nil } }
         return ReminderPingPage(
-            start: shown ?? .init(day: promise.day, time: "09:00"), today: today, plans: plans, back: promise.text,
-            off: shown != nil && toCome.count > 1 ? .remove : nil,
+            start: pick.ping ?? .init(day: promise.day, time: "09:00"), today: today, plans: plans,
+            back: promise.text, off: pick.ping != nil && toCome.count > 1 ? .remove : nil,
             done: { picked in
-                var next = toCome
-                if let index, next.indices.contains(index) { next.remove(at: index) }
-                if let picked { next.append(picked) }
-                let pings = Array(Set(next)).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
                 shut()
-                Task { await store.changePings(reminder, to: pings, of: promise.id) }
+                let pings = PromiseRemindMe.pings(toCome, replacing: pick.ping, with: picked)
+                guard pings != toCome else { return }
+                Task {
+                    guard let saved = await store.changePings(reminder, to: pings, of: promise.id) else { return }
+                    savedReminder = saved
+                    if pick.turnsOn, let on = await store.switchReminder(saved, on: true, of: promise.id) {
+                        savedReminder = on
+                    }
+                }
             }, close: shut)
     }
 

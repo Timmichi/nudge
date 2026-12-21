@@ -46,23 +46,39 @@ import Testing
 
     // Spec 7 and plan.md "Routes": the switch sends `on` to the promise's reminder, and a changed ping replaces the
     // pings still to come, the sent one kept by the server. Break: the switch sent to another reminder or as a full
-    // change, or a ping change that sends the sent ping back (refused as past_ping).
+    // change, a ping change that sends the sent ping back (refused as past_ping), or a refused switch read as saved
+    // (the row would stay on while the server keeps it off).
     @Test func theSwitchAndThePingsSaveAtOnce() async throws {
         let reminder =
             #"{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","day":"2027-12-18","#
             + #""pings":[],"promiseId":"p1","on":false,"done":false}"#
         let (store, transport) = await store([
             Self.today(on: true), .json(.ok, reminder), Self.today(on: false), .json(.ok, reminder),
-            Self.today(on: true),
+            Self.today(on: true), .json(.badRequest, #"{"error":"no_ping"}"#), Self.today(on: false),
         ])
         let saved = try #require(store.board?.days.first?.open.first?.promise?.reminder)
-        await store.switchReminder(saved, on: false, of: "p1")
-        await store.changePings(saved, to: [.init(day: "2027-12-18", time: "17:30")], of: "p1")
+        #expect(await store.switchReminder(saved, on: false, of: "p1")?.on == false)
+        #expect(await store.changePings(saved, to: [.init(day: "2027-12-18", time: "17:30")], of: "p1") != nil)
+        #expect(await store.switchReminder(saved, on: true, of: "p1") == nil)
+        #expect(
+            store.pill?.kind
+                == .note("Couldn't save that", detail: "Every reminder time has passed. Add a later one first."))
         let patches = zip(transport.requests, transport.bodies).filter { $0.0.path == "/v1/reminders/r1" }
             .compactMap { try? JSONSerialization.jsonObject(with: Data($0.1.utf8)) as? [String: AnyHashable] }
-        #expect(patches.count == 2)
+        #expect(patches.count == 3)
         #expect(patches.first?.count == 1 && patches.first?["on"] as? Bool == false)
-        #expect(patches.last?["pings"] as? [[String: String]] == [["day": "2027-12-18", "time": "17:30"]])
+        #expect(patches.dropFirst().first?["pings"] as? [[String: String]] == [["day": "2027-12-18", "time": "17:30"]])
+    }
+
+    // The ping page changes the ping that was tapped, by value: the list can change while the page is open (a ping
+    // sent meanwhile). Break: taking off whichever ping is now at the tapped place, or keeping a time twice.
+    @Test func thePingPageChangesThePingTapped() {
+        let six = ReminderItem.Ping(day: "2027-12-18", time: "18:00")
+        let halfPast = ReminderItem.Ping(day: "2027-12-18", time: "18:30")
+        let five = ReminderItem.Ping(day: "2027-12-18", time: "17:00")
+        #expect(PromiseRemindMe.pings([halfPast], replacing: six, with: nil) == [halfPast])
+        #expect(PromiseRemindMe.pings([six, halfPast], replacing: halfPast, with: five) == [five, six])
+        #expect(PromiseRemindMe.pings([six], replacing: nil, with: six) == [six])
     }
 
     // The frame's row: "6 PM" on the promise's own day, "Sat 9 AM" another day. Break: a ping on another day shown

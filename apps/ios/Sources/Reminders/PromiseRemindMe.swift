@@ -8,53 +8,88 @@ struct PromiseRemindMe: View {
     let reminder: ReminderItem
     let promise: PromiseItem
     let store: TodayStore
-    /// Opens the ping page: a ping's place among `toCome`, or nil for "+ Add another time".
-    let pick: (Int?) -> Void
+    /// Opens the ping page.
+    let pick: (Pick) -> Void
+    /// The reminder as the server saved it, after a change here.
+    let saved: (ReminderItem) -> Void
     @Environment(PushNotifications.self) private var push: PushNotifications?
-    /// Switched here, until the reminder read back says the same.
+    /// Switched here, until the server has answered.
     @State private var switched: Bool?
 
+    /// What the ping page is for: the ping tapped (by value, as the list can change while the page is open), or a new
+    /// one; `turnsOn` when the switch went on with no ping still to come, so the time picked comes first.
+    struct Pick: Equatable {
+        var ping: ReminderItem.Ping?
+        var turnsOn = false
+    }
+
     var body: some View {
+        let toCome = Self.toCome(reminder)
         RemindMeRow(
             isOn: Binding {
                 switched ?? reminder.on
             } set: { on in
+                // Nothing still to come: the server would refuse it on (no_ping), so a time is picked first.
+                if on, toCome.isEmpty { return pick(Pick(turnsOn: true)) }
                 switched = on
-                Task { await store.switchReminder(reminder, on: on, of: promise.id) }
+                Task {
+                    if let answer = await store.switchReminder(reminder, on: on, of: promise.id) { saved(answer) }
+                    // Saved, refused or not sent: the row shows the switch as it is now.
+                    switched = nil
+                }
             },
-            pings: Self.toCome(reminder).map { ReminderWords.onPromise($0, day: promise.day, today: today) },
-            notificationsOff: push?.allowed == false, changePing: pick, addPing: { pick(nil) },
-            turnOn: { push?.openSettings() }
-        )
-        // Read back (or put back by a refusal): the saved switch shows.
-        .onChange(of: reminder) { switched = nil }
+            pings: toCome.map { ReminderWords.onPromise($0, day: promise.day, today: today) },
+            notificationsOff: push?.allowed == false,
+            changePing: { index in if toCome.indices.contains(index) { pick(Pick(ping: toCome[index])) } },
+            addPing: { pick(Pick()) }, turnOn: { push?.openSettings() })
     }
 
     private var today: String { store.board?.days.first?.date ?? NudgeDay.of(.now) }
 
     /// The pings the row shows: those not sent yet, soonest first.
     static func toCome(_ reminder: ReminderItem) -> [ReminderItem.Ping] { reminder.pings.filter { !$0.sent } }
+
+    /// The pings after the ping page: `old` (nil for a new one) taken out, `new` (nil when taken off) put in, each
+    /// once, soonest first.
+    static func pings(_ toCome: [ReminderItem.Ping], replacing old: ReminderItem.Ping?, with new: ReminderItem.Ping?)
+        -> [ReminderItem.Ping]
+    {
+        let next = toCome.filter { $0 != old } + (new.map { [$0] } ?? [])
+        return Array(Set(next)).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
+    }
 }
 
 extension TodayStore {
     /// Remind me switched on a promise's card: off keeps its pings and sends none; on again needs one still to come
-    /// (refused with `no_ping`, and the pill says so).
-    func switchReminder(_ reminder: ReminderItem, on: Bool, of promiseId: String) async {
-        await save("Remind me", hiding: nil, bubble: "\(promiseId)/reminder") { [api] in
+    /// (refused with `no_ping`, and the pill says so). Answers the reminder as saved; nil when it wasn't.
+    @discardableResult
+    func switchReminder(_ reminder: ReminderItem, on: Bool, of promiseId: String) async -> ReminderItem? {
+        var answer: ReminderItem?
+        // Its own key: a ping change saved later never drops this one's Try again.
+        await save("Remind me", hiding: nil, bubble: "\(promiseId)/reminder-on") { [api] in
             await ReminderCalls.switchOn(api, id: reminder.id, on: on)
-        } then: { _ in
+        } then: {
+            answer = $0
         }
+        return answer
     }
 
-    /// A ping changed, added or taken off on a promise's card: the pings still to come become `pings`.
-    func changePings(_ reminder: ReminderItem, to pings: [ReminderItem.Ping], of promiseId: String) async {
+    /// A ping changed, added or taken off on a promise's card: the pings still to come become `pings`. Answers the
+    /// reminder as saved; nil when it wasn't.
+    @discardableResult
+    func changePings(_ reminder: ReminderItem, to pings: [ReminderItem.Ping], of promiseId: String) async
+        -> ReminderItem?
+    {
         let fields = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
             pings: pings)
-        await save("Reminder times", hiding: nil, bubble: "\(promiseId)/reminder") { [api] in
+        var answer: ReminderItem?
+        await save("Reminder times", hiding: nil, bubble: "\(promiseId)/reminder-pings") { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
-        } then: { _ in
+        } then: {
+            answer = $0
         }
+        return answer
     }
 }
 
