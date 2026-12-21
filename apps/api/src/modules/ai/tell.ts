@@ -289,8 +289,8 @@ function question(cards: Card[], torn: Map<string, string[]>): string | null {
   const whichLine = which.length === 0 ? "" : `which ${joined(which)} do you mean?`;
   // One name, two friends: both to pick from ("Which Sam do you mean, Sam K. or Sam L.?"; Tim's answer 7, 2026-12-17).
   const [only] = which;
-  // Options only when they read differently.
-  if (who.length === 0 && which.length === 1 && only !== undefined && new Set(named(only)).size === named(only).length) {
+  // Options only for two or three that read differently; more, and it asks with none.
+  if (who.length === 0 && which.length === 1 && only !== undefined && named(only).length <= 3 && new Set(named(only)).size === named(only).length) {
     const both = named(only);
     const options = `${both.slice(0, -1).join(", ")} or ${both.at(-1) ?? ""}`;
     return fit(`Which ${only} do you mean, ${options}?`, fit(`Which ${only} do you mean?`, ASK_FALLBACK));
@@ -427,15 +427,104 @@ function listFor(ask: TellAsk): Listed[] {
 }
 
 // The names Nudge couldn't choose a friend for, in lower case, with the short names of the friends on the list it was
-// between, when they're two or three (two friends can read the same: "Sam" and "Sam", from /code-review).
+// between, when they're two or more (two friends can read the same: "Sam" and "Sam", from /code-review).
 function tornBetween(people: PersonForm[], listed: Listed[]): Map<string, string[]> {
   const torn = new Map<string, string[]>();
   for (const person of people.filter((p) => !listed.some((f) => f.ref === p.friend))) {
     const friends = listed.filter((f) => person.between.includes(f.ref));
-    if (friends.length >= 2) torn.set(person.name.trim().toLowerCase(), friends.slice(0, 3).map((f) => f.shortName));
+    if (friends.length >= 2) torn.set(person.name.trim().toLowerCase(), friends.map((f) => f.shortName));
   }
   return torn;
 }
+
+// What code checks a pick against: your own words (the message, the pinned card and what you said in the turns), the
+// whole chat with Nudge's lines too ("make it 8" after "Dinner with Rachel"), the friends on the chat's cards, the
+// friends already chosen (on the open card a card changes, or the one the chat is about), and the first name Nudge
+// last asked "Which … do you mean?" about.
+interface Basis {
+  message: string;
+  words: string;
+  chat: string;
+  onCards: string[];
+  chosen: string[];
+  asked: string | null;
+}
+function basisOf(ask: TellAsk, ref: string | null): Basis {
+  const words = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)].join("\n");
+  const open = ref === null ? undefined : ask.cards[Number(ref) - 1];
+  const chosen = [...(open?.friendIds ?? []), ...(ask.about === null ? [] : [ask.about.id])];
+  const last = ask.turns.filter((t) => t.from === "nudge").at(-1)?.text ?? "";
+  const asked = /which (\S+) do you mean/iu.exec(last)?.[1]?.toLowerCase() ?? null;
+  const chat = [words, ...ask.turns.filter((t) => t.from === "nudge").map((t) => t.text)].join("\n");
+  return { message: ask.text, words, chat, onCards: [...ask.cards.flatMap((card) => card.friendIds), ...chosen], chosen, asked };
+}
+
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const edged = (name: string): string =>
+  /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name) ? escaped(name) : `(?<![\\p{L}\\p{N}])${escaped(name)}(?![\\p{L}\\p{N}])`;
+// Whether the words have this, as whole words in any case; a name with no capitals (Chinese) anywhere in them.
+const written = (words: string, name: string): boolean => name !== "" && new RegExp(edged(name), "iu").test(words);
+
+const firstWord = (f: Listed): string => plainName(f.shortName).toLowerCase().split(" ")[0] ?? "";
+
+// Whether your own words say which of the friends with this first name you mean: the first name and then their last
+// name, or its first letter on its own ("Sam K", "Sam Kim", never "Sam's"); for a friend with no last name, the
+// first name with no other one's last name. A reply to "Which Sam do you mean?" without the name counts too ("Lee",
+// "the second one"); "also lunch with Sam" doesn't.
+function toldApart(friend: Listed, same: Listed[], basis: Basis): boolean {
+  if (basis.asked === firstWord(friend) && !written(basis.message, firstWord(friend))) return true;
+  const lastOf = (f: Listed) => plainName(f.fullName ?? f.shortName).toLowerCase().split(" ").slice(1).join(" ").replace(/\.$/u, "");
+  const says = (f: Listed): boolean => {
+    const last = lastOf(f);
+    const initial = Array.from(last)[0] ?? "";
+    const firsts = [firstWord(f), plainName(f.fullName ?? "").toLowerCase().split(" ")[0] ?? ""].filter((w) => w !== "");
+    return last !== "" && firsts.some((first) => [last, `${initial}.`, initial].some((rest) => written(basis.words, `${first} ${rest}`)));
+  };
+  return lastOf(friend) === "" ? written(basis.words, firstWord(friend)) && !same.some(says) : says(friend);
+}
+
+// The friends on the list with this friend's first name, when there are two or more and your words don't say which.
+// Nudge can give a different Sam from one try to the next, so code asks instead (spec 010, "The AI calls").
+function sameNameAs(friend: Listed, listed: Listed[], basis: Basis): Listed[] {
+  const same = listed.filter((f) => firstWord(f) === firstWord(friend));
+  if (same.length < 2 || basis.chosen.includes(friend.id)) return [];
+  return toldApart(friend, same, basis) ? [] : same;
+}
+
+// A person as code takes them: Nudge's pick only when it's on the chat's cards or the name it gives is in the chat (else
+// no friend, so it asks), and no pick between friends who share the name your own words give (sameNameAs).
+function grounded(person: PersonForm, listed: Listed[], basis: Basis): PersonForm {
+  const friend = listed.find((f) => f.ref === person.friend);
+  if (friend === undefined) return person;
+  if (!basis.onCards.includes(friend.id) && !written(basis.chat, plainName(person.name))) return { ...person, friend: null, between: [] };
+  const same = sameNameAs(friend, listed, basis);
+  return same.length === 0 ? person : { ...person, friend: null, between: same.map((f) => f.ref) };
+}
+
+// A card's words with each person's name as code took them: a kept pick spelled as the friend is saved, the first
+// time only ("Call Jeum" is "Call Jeun", and a later "June" may be the month); a dropped pick named as you wrote it,
+// wherever Nudge wrote the friend's listed or full name ("Dinner with Sam K." beside "Which Sam do you mean?").
+function spelled<T extends { what?: string; details?: string; line?: string }>(card: T, people: [PersonForm, PersonForm][], listed: Listed[]): T {
+  const words = { ...card };
+  for (const [before, after] of people) {
+    const friend = listed.find((f) => f.ref === before.friend);
+    const name = before.name.trim();
+    if (friend === undefined || name === "") continue;
+    const kept = after.friend !== null;
+    // The friend as the card's words name them: without the emoji they're saved with (docs/copy.md, "Names in sentences").
+    const plain = plainName(friend.shortName);
+    if (kept && plainName(name).toLowerCase() === plain.toLowerCase() && plainName(name) === name) continue;
+    const from = kept ? new RegExp(edged(name), "iu") : new RegExp([friend.fullName ?? "", friend.shortName].filter((n) => n !== "").map(edged).join("|"), "gu");
+    const to = kept ? plain : name;
+    for (const key of ["what", "details", "line"] as const) {
+      const text = words[key];
+      if (typeof text === "string") Object.assign(words, { [key]: text.replace(from, () => to) });
+    }
+  }
+  return words;
+}
+
+const IDEA_FRIENDS_MAX = 5; // as a card's friends (tell-cards.ts)
 
 function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageCreateParamsNonStreaming {
   const [message = "", pinned = "", ...rest] = masked;
@@ -511,15 +600,22 @@ function friendsText(listed: Listed[]): string {
 }
 
 // The answer with every limit checked and your details put back; null when anything fails (thrown away). A friend is
-// taken only from the list Nudge was sent (`listed`); any other ref is no friend.
+// taken only from the list Nudge was sent (`listed`), and only as grounded() allows; any other ref is no friend.
 function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, string>, now: Date): Told | null {
   const answer = form.answer;
   const torn = new Map<string, string[]>();
   if ("cards" in answer) {
-    const people = answer.cards.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
+    const forms = answer.cards.map((card) => {
+      const basis = basisOf(ask, "ref" in card ? card.ref : null);
+      const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
+      const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
+      const after = pairs.map(([, p]) => p);
+      return "friends" in card ? { ...spelled(card, pairs, listed), friends: after } : { ...spelled(card, pairs, listed), friend: after[0] ?? null };
+    });
+    const people = forms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
     for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
     const context = { friends: listed, today: ask.today, timeZone: ask.timeZone };
-    const cards = checkedCards(answer.cards, context, (text) => putBack(text, kept), now, [...kept.values()]);
+    const cards = checkedCards(forms, context, (text) => putBack(text, kept), now, [...kept.values()]);
     if (cards === null) return null;
     // A ref is kept only when it names a card the app sent, of the same kind, and for one card: the app replaces that
     // card with this one. A promise made a reminder is a new card (from /code-review).
@@ -538,16 +634,19 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     return answered({ kind: "cards", cards: shown, offerNote: false });
   }
   if ("ideas" in answer) {
-    // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the
-    // friends Nudge picked from the list ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18) plus the friend the message
-    // is about ("ideas for Noah" is for Noah and Jeun), or no one.
+    // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
+    // the message is about ("ideas for Noah") and the friends Nudge picked from the list whose names are in the chat
+    // or the idea ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18), but no one of two who share the name your words
+    // give (sameNameAs); none, for no one. The first 5, as a card.
+    const basis = basisOf(ask, null);
     const ideas = answer.ideas.map(({ friends, ...idea }): Idea => {
       // Details are one sentence (the prompt's rule, kept in code): a second one is cut (evals, tone of dad-died).
       // Not after a title or a short form ("Ask Mrs. Patel", "St. Louis"; from /code-review).
       const [sentence = ""] = putBack(idea.details, kept).split(/(?<!\b(?:Dr|Mr|Mrs|Ms|St|Mt|Jr|Sr|vs|No)\.)(?<=[.!?])\s+(?=[A-Z])/);
       const { what, details } = fitted(putBack(idea.text, kept), sentence, fitsTitle, [...kept.values()]);
-      const picked = friends.flatMap((ref) => listed.filter((f) => f.ref === ref));
-      const friendIds = [...new Set([...(ask.about === null ? [] : [ask.about.id]), ...picked.map((f) => f.id)])];
+      const named = (f: Listed) => written(`${basis.chat}\n${what}`, f.shortName) || written(`${basis.chat}\n${what}`, firstWord(f));
+      const picked = listed.filter((f) => friends.includes(f.ref) && named(f) && sameNameAs(f, listed, basis).length === 0);
+      const friendIds = [...new Set([...basis.chosen, ...picked.map((f) => f.id)])].slice(0, IDEA_FRIENDS_MAX);
       return { ...idea, text: what, details, friendIds };
     });
     if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
