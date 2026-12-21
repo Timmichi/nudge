@@ -14,8 +14,7 @@ struct CheckInSheet: View {
     let friend: (String) -> FriendItem?
     let photos: ContactPhotos
     let onLater: () -> Void
-    /// Back to Today.
-    let onSubmit: () -> Void
+    let onBackToToday: () -> Void
     /// "Anything else happen? Tell Nudge…": the action bar's box.
     let onTellNudge: () -> Void
 
@@ -36,7 +35,7 @@ struct CheckInSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
         } footer: {
             if store.done {
-                NudgeButton("Back to Today", action: onSubmit)
+                NudgeButton("Back to Today", action: onBackToToday)
             } else {
                 // Full width, so the footer's backing runs across the sheet over rows scrolled under it, as it does
                 // behind a main button; alone, the quiet link's backing was a box over the note.
