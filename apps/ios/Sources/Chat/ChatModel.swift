@@ -106,6 +106,9 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
     /// AI call by, so a Report can be found. Nil for your words and the app's fixed lines.
     var actionId: String?
     var body: Body
+    /// On Nudge's talk reply, the days (YYYY-MM-DD) of the saved notes its words used. Optional, so chats kept before it
+    /// still load.
+    var notes: [String]?
 }
 
 /// The chat's words that aren't the model's (spec 010, "Fixed words"), and how the app words a change.
@@ -190,6 +193,11 @@ enum ChatWords {
         if day == today { return "Today" }
         if day <= LocalDay.adding(6, to: today) { return LocalDay.words(day, .dateTime.weekday(.abbreviated).day()) }
         return LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// The days of the notes Nudge's words on this line used, as its chips: "Mon, Dec 14" (talk first).
+    static func noteDays(_ item: ChatItem) -> [String] {
+        (item.notes ?? []).map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
     }
 
     /// A card as Nudge reads it back in the next message's turns, so "make it Sunday" knows what "it" is.

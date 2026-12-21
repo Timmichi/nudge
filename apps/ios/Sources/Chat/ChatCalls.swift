@@ -15,8 +15,9 @@ enum ChatCalls {
         /// 7).
         case who(friendIds: [String])
         case feedback(line: String, words: String)
-        /// Talk first: Nudge's own words, and the cards it offers to save under them (none while you're talking it over).
-        case talk(line: String, [ProposedCard])
+        /// Talk first: Nudge's own words, the cards it offers to save under them (none while you're talking it over),
+        /// and the days of the notes its words used (YYYY-MM-DD).
+        case talk(line: String, [ProposedCard], notes: [String])
         case offTopic, cannotHelp, unclear, crisis, paused, dailyLimit, noConsent
     }
 
@@ -114,7 +115,7 @@ enum ChatCalls {
             return .ideas(line: line, ideas)
         case .feedback: return .feedback(line: line, words: answer.words ?? "")
         // Talk first: Nudge's own words, with what it offers to save under them (none while you're talking it over).
-        case .talk: return .talk(line: line, (answer.cards ?? []).map(card))
+        case .talk: return .talk(line: line, (answer.cards ?? []).map(card), notes: answer.notes ?? [])
         }
     }
 

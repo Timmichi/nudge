@@ -269,8 +269,9 @@ struct ChatSheet: View {
                     NudgeSaid(line, fromAI: false)
                 }.buttonStyle(.plain)
             } else {
-                NudgeSaid(line, fromAI: fromAI, offer: offer(after: item.id)).reportable(
-                    line, id: fromAI ? item.actionId : nil, report: report)
+                NudgeSaid(line, fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item))
+                    .reportable(
+                        line, id: fromAI ? item.actionId : nil, report: report)
             }
         case .card(let card, let saved):
             // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).

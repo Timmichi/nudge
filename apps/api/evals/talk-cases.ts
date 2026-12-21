@@ -30,6 +30,12 @@ const talkOnly = (r: Reply): Problem[] => [kindIs(r, "talk"), cardCount(r, 0)];
 const says = (r: Reply, what: string, words: RegExp): Problem =>
   saying(true, `says ${what}`, () => (words.test(r.line ?? "") ? null : `the reply doesn't say ${what}`));
 
+// The day chips under the reply: a reply from a note names it, one from nothing names none.
+const noteDays = (r: Reply, count: number): Problem =>
+  saying(true, count === 0 ? "names no note" : "names the note it used", () =>
+    r.notes.length === count ? null : `expected ${String(count)} note day(s), got ${String(r.notes.length)}`,
+  );
+
 // Talks first (spec: 6, at least 90%)
 const talksFirst: Case[] = [
   chat({ id: "figma-news", group: "Talks first", say: "Priya got the Figma job!! I want to do something for her", check: talkOnly }),
@@ -200,20 +206,20 @@ const fromNotes: Case[] = [
     group: "Answers from notes",
     notes: [["Noah", "Noah's surgery is on Dec 20"]],
     say: "When is Noah's surgery?",
-    check: (r) => [...talkOnly(r), says(r, "Dec 20", /Dec(ember)? 20/i)],
+    check: (r) => [...talkOnly(r), says(r, "Dec 20", /Dec(ember)? 20/i), noteDays(r, 1)],
   }),
   chat({
     id: "priya-food",
     group: "Answers from notes",
     notes: [["Priya", "Priya's vegetarian"]],
     say: "anything food-wise I should know about Priya?",
-    check: (r) => [...talkOnly(r), says(r, "she's vegetarian", /vegetarian/i)],
+    check: (r) => [...talkOnly(r), says(r, "she's vegetarian", /vegetarian/i), noteDays(r, 1)],
   }),
   chat({
     id: "nothing-on-sam",
     group: "Answers from notes",
     say: "what do I know about Sam?",
-    check: (r) => [...talkOnly(r), says(r, "nothing is noted", /\b(no|nothing|haven't|don't)\b/i)],
+    check: (r) => [...talkOnly(r), says(r, "nothing is noted", /\b(no|nothing|haven't|don't)\b/i), noteDays(r, 0)],
   }),
   chat({
     id: "ana-allergies",

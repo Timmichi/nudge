@@ -96,6 +96,10 @@ const AnswerShape = z
           )
           .optional(),
         words: z.string().optional(),
+        notes: z
+          .array(z.string())
+          .optional()
+          .describe("talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, shown under the words"),
         whoFor: z
           .array(z.string())
           .optional()

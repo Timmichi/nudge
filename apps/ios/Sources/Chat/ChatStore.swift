@@ -199,6 +199,22 @@ import Observation
         keep()
     }
 
+    /// Nudge's line and its cards: a card that changes one already in the chat changes it in place, and the line goes
+    /// above the new cards it introduces.
+    private func showCards(line: String, _ cards: [ProposedCard], to message: Waiting, you: UUID, notes: [String] = [])
+    {
+        // An answer to a message sent before a part was opened: the part closes first, as a tap on the chat would, so
+        // the message never changes a card under your hands.
+        leave()
+        answered(you)
+        let changes = place(cards, you: you, actionId: message.actionId)
+        let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
+        let said = ChatItem(
+            actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn),
+            notes: notes.isEmpty ? nil : notes)
+        items.insert(said, at: items.count - (cards.count - changes))
+    }
+
     private func show(_ answer: ChatCalls.Answer, to message: Waiting, you: UUID) async {
         switch answer {
         case .ideas(let heading, let ideas):
@@ -215,31 +231,16 @@ import Observation
             items.append(ChatItem(body: .nudge(line: ChatWords.whoFor, fromAI: false, turn: ChatWords.whoFor)))
             items.append(ChatItem(body: .who(friendIds: friendIds)))
         case .cards(let line, let cards, _):
-            // An answer to a message sent before a part was opened: the part closes first, as a tap on the chat would,
-            // so the message never changes a card under your hands.
-            leave()
-            answered(you)
-            let changes = place(cards, you: you, actionId: message.actionId)
-            let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
-            if changes == cards.count {
-                items.append(ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn)))
-            } else {
-                // The line goes above the new cards it introduces.
-                let firstNew = items.count - (cards.count - changes)
-                items.insert(
-                    ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn)),
-                    at: firstNew)
+            showCards(line: line, cards, to: message, you: you)
+        case .talk(let line, let cards, let notes):
+            // Talk first: shown as cards are, each marked as offered, so its buttons are Promise it and Not now, with
+            // the days of the notes Nudge's words used under them.
+            let offered = cards.map {
+                var card = $0
+                card.offered = true
+                return card
             }
-        case .talk(let line, let cards):
-            // Talk first: shown as cards are, each marked as offered, so its buttons are Promise it and Not now.
-            await show(
-                .cards(
-                    line: line,
-                    cards.map {
-                        var offered = $0
-                        offered.offered = true
-                        return offered
-                    }, offerNote: false), to: message, you: you)
+            showCards(line: line, offered, to: message, you: you, notes: notes)
         case .feedback(let line, let words):
             answered(you)
             items.append(ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: line)))
