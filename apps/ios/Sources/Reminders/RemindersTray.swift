@@ -30,10 +30,10 @@ struct RemindersTray: View {
                     reminder: reminder, today: today, friend: reminder.friendId.flatMap(friend), photos: photos,
                     store: store, closeTray: close
                 )
-                .transition(.opacity)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
-        .animation(NudgeMotion.settle, value: reminders.map(\.id))
+        .animation(NudgeMotion.Swipe.leave, value: reminders.map(\.id))
     }
 
     private func close() {
@@ -41,8 +41,10 @@ struct RemindersTray: View {
     }
 }
 
-/// One row, with its swipes. A tick shows the sage check for a moment before the row leaves. Tapped, its card opens
-/// to change it; held, its menu (Make it a promise, Done, Edit, Delete).
+/// One row, with its swipes, which feel like the motion prototype's (Tim, 2026-12-21): the row follows the finger over
+/// sage (tick) or red (delete), with a click as it crosses the line. A tick shows the sage check for a moment before
+/// the row leaves; a delete slides it out of its place. Tapped, its card opens to change it; held, its menu (Make it a
+/// promise, Done, Edit, Delete).
 private struct TrayRow: View {
     let reminder: ReminderItem
     let today: String
@@ -53,9 +55,20 @@ private struct TrayRow: View {
     let closeTray: () -> Void
     @State private var ticked = false
     @State private var offset: CGFloat = 0
+    @State private var width: CGFloat = 320
+    /// Whether this drag is sideways (a swipe) or up and down (a scroll), decided once as it starts.
+    @State private var sideways: Bool?
+    /// Past the line: letting go ticks or deletes it.
+    @State private var armed = false
+    /// A finger is on it. Goes false when iOS cancels a drag too (a scroll or the menu takes over), which skips
+    /// `onEnded`, so the row still springs back.
+    @GestureState private var dragging = false
+    /// Deleted and sliding out: it takes no more taps or swipes.
+    @State private var leaving = false
 
-    /// How far a swipe goes before it acts.
-    private static let far: CGFloat = 90
+    private typealias Swipe = NudgeMotion.Swipe
+    private var deleteAt: CGFloat { width * Swipe.deleteShare }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: NudgeRadius.field) }
 
     var body: some View {
         ReminderRow(
@@ -70,6 +83,17 @@ private struct TrayRow: View {
                     delete: { Task { await store.delete(reminder) } })
             }, done: ticked, tick: tick
         )
+        .offset(x: offset)
+        // Under the row and staying put as it slides, at the row's own size.
+        .background { behind }
+        // The row slides inside its own place, so it never goes past the tray's edge.
+        .clipShape(shape)
+        .allowsHitTesting(!leaving)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .contentShape(.rect)
         .onTapGesture(perform: edit)
         .contextMenu {
@@ -79,11 +103,35 @@ private struct TrayRow: View {
                     store.makePromise(from: reminder, friend: friend)
                 }, done: tick, edit: edit, delete: { Task { await store.delete(reminder) } })
         }
-        .offset(x: offset)
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
         .simultaneousGesture(swipe)
+        .onChange(of: dragging) { _, now in
+            // Cancelled: `onEnded` never came, so the drag's state is still set.
+            if !now && sideways != nil { settle() }
+        }
         .accessibilityAction(named: "Edit", edit)
         .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
+    }
+
+    /// What the row uncovers as it slides: sage with a check to the right, red with a bin to the left. The icon pops
+    /// once the row is past the line.
+    private var behind: some View {
+        HStack {
+            Image(systemName: "checkmark").font(NudgeFont.body(17, .heavy, relativeTo: .body))
+                .scaleEffect(offset > 0 && armed ? 1.25 : 0.9).opacity(offset > 0 ? 1 : 0)
+            Spacer()
+            Image(systemName: "trash.fill").font(NudgeFont.body(16, .bold, relativeTo: .callout))
+                .scaleEffect(offset < 0 && armed ? 1.25 : 0.9).opacity(offset < 0 ? 1 : 0)
+        }
+        .foregroundStyle(NudgeColor.onFill)
+        .padding(.horizontal, NudgeSpace.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(offset >= 0 ? NudgeColor.sage : NudgeColor.dangerFill, in: shape)
+        .opacity(min(abs(offset) / Swipe.revealFull, 1))
+        // Only the strip the row uncovers: the row's own fill is see-through.
+        .mask(alignment: offset >= 0 ? .leading : .trailing) { Rectangle().frame(width: abs(offset)) }
+        .animation(Swipe.pop, value: armed)
+        .accessibilityHidden(true)
     }
 
     private func edit() {
@@ -100,23 +148,67 @@ private struct TrayRow: View {
     private func tick() {
         // Ticked already: its done is on its way, so a second tap or swipe sends nothing.
         guard !ticked, store.tick(reminder, pause: .milliseconds(450)) else { return }
-        withAnimation(NudgeMotion.settle) { ticked = true }
+        // The prototype's light tap: a reminder earns no stars, so never the star's haptic.
+        DoneHaptics.shared.play(.tick)
+        withAnimation(Swipe.ticked) { ticked = true }
     }
 
-    /// Right ticks it, left deletes it; a short swipe springs back. Only a sideways drag: an up-and-down one scrolls.
+    /// Right past the line ticks it, left past the line deletes it; short of it the row springs back. Only a sideways
+    /// drag: an up-and-down one scrolls.
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 20)
+        DragGesture(minimumDistance: 12)
+            .updating($dragging) { _, state, _ in state = true }
             .onChanged { drag in
-                if abs(drag.translation.width) > abs(drag.translation.height) { offset = drag.translation.width }
-            }
-            .onEnded { _ in
-                let width = offset
-                withAnimation(NudgeMotion.settle) { offset = 0 }
-                if width > Self.far {
-                    tick()
-                } else if width < -Self.far, !ticked {
-                    Task { await store.delete(reminder) }
+                let move = drag.translation
+                if sideways == nil { sideways = abs(move.width) > abs(move.height) * 1.2 }
+                guard sideways == true else { return }
+                // Some pull past the tick line, none towards delete.
+                offset =
+                    move.width > Swipe.completeAt
+                    ? Swipe.completeAt + (move.width - Swipe.completeAt) * Swipe.pull : move.width
+                let past = move.width > 0 ? move.width >= Swipe.completeAt : !ticked && -move.width >= deleteAt
+                if past != armed {
+                    armed = past
+                    if past { DoneHaptics.shared.play(.click) }
                 }
             }
+            .onEnded { _ in
+                let wasSideways = sideways == true
+                let wasArmed = armed
+                sideways = nil
+                armed = false
+                guard wasSideways else { return }
+                if wasArmed && offset > 0 {
+                    withAnimation(Swipe.ticked) { offset = 0 }
+                    tick()
+                } else if wasArmed && offset < 0 {
+                    leave()
+                } else {
+                    withAnimation(Swipe.back) { offset = 0 }
+                }
+            }
+    }
+
+    /// Slides out of its place, then is deleted.
+    private func leave() {
+        leaving = true
+        DoneHaptics.shared.play(.setAside)
+        withAnimation(Swipe.out) { offset = -width }
+        Task {
+            try? await Task.sleep(for: Swipe.outTime)
+            // Deleted, the row has left the tray. If the delete didn't go through, it comes back into its place.
+            let deleted = await store.delete(reminder)
+            guard !deleted else { return }
+            leaving = false
+            withAnimation(Swipe.back) { offset = 0 }
+        }
+    }
+
+    /// A drag iOS cancelled: back into place, ready for the next one.
+    private func settle() {
+        sideways = nil
+        armed = false
+        guard !leaving else { return }
+        withAnimation(Swipe.back) { offset = 0 }
     }
 }

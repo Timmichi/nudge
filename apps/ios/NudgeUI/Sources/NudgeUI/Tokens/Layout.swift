@@ -307,6 +307,27 @@ public enum NudgeMotion {
         public static let blinkIntensity: Double = 1
         public static let blinkSharpness: Double = 0.8
     }
+
+    /// Swiping a reminder in the tray (Tim, 2026-12-21: "the same feel as the motion prototype"): the prototype's
+    /// numbers. Right past `completeAt` points ticks it, with some pull past that; left past `deleteShare` of the row's
+    /// width deletes it.
+    public enum Swipe {
+        public static let completeAt: CGFloat = 90
+        public static let deleteShare: CGFloat = 0.42
+        /// How much of the finger's travel past `completeAt` the row still follows.
+        public static let pull: CGFloat = 0.35
+        /// The colour behind the row is full strength this far out.
+        public static let revealFull: CGFloat = 40
+        /// A short swipe springs back; the icon behind pops as the row crosses the line.
+        public static let back = Animation.spring(response: 0.3, dampingFraction: 0.7)
+        public static let pop = Animation.spring(response: 0.25, dampingFraction: 0.6)
+        /// Ticked, the row springs home showing its tick.
+        public static let ticked = Animation.spring(response: 0.3, dampingFraction: 0.65)
+        /// Deleted, the row slides out of its place; then it fades and shrinks a little as the rows below close up.
+        public static let outTime: Duration = .milliseconds(180)
+        public static let out = Animation.easeIn(duration: 0.18)
+        public static let leave = Animation.spring(response: 0.35, dampingFraction: 0.85)
+    }
 }
 
 /// Today's board of bubbles.
