@@ -6,6 +6,7 @@ import type { FriendStore } from "../friends/friends.js";
 import { FriendShape, present as presentFriend } from "../friends/routes.js";
 import { dayAt, todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
+import type { NoteBin } from "../notes/deleted.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { present as presentReminder } from "../reminders/routes.js";
 import { ReminderShape } from "../reminders/shape.js";
@@ -22,10 +23,13 @@ const DeletedPromise = BubbleShape.extend({ deletedAt: z.iso.datetime(), wipedOn
 const DeletedFriend = FriendShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
 // A reminder in Recently deleted, the same way (F11).
 const DeletedReminder = ReminderShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
+// A day's page in Recently deleted (specs/015-notes, item 9), the same way.
+const DeletedNote = z.object({ day: z.string(), title: z.string(), firstWords: z.string(), deletedAt: z.iso.datetime(), wipedOn: z.string() });
 const RecentlyDeleted = z.object({
   promises: z.array(DeletedPromise),
   friends: z.array(DeletedFriend),
   reminders: z.array(DeletedReminder),
+  notes: z.array(DeletedNote),
 });
 const FriendId = z.object({ id: z.string() });
 
@@ -36,6 +40,7 @@ export function deletedRoutes(
   bubbles: BubbleStore,
   friends: FriendStore,
   reminders: ReminderStore,
+  notes: NoteBin,
   users: UserStore,
   clock: () => Date,
 ) {
@@ -103,7 +108,7 @@ export function deletedRoutes(
           operationId: "getRecentlyDeleted",
           summary: "Settings → Recently deleted: what can still be restored",
           description:
-            "Your deleted promises, friends and reminders, each newest first, with when it was deleted and the day it's " +
+            "Your deleted promises, friends, reminders and notes, each newest first, with when it was deleted and the day it's " +
             "wiped.",
           security: [{ bearerAuth: [] }],
           response: { 200: RecentlyDeleted, 401: Unauthorized, 404: NotFound },
@@ -116,10 +121,11 @@ export function deletedRoutes(
         const now = todayFor(account, moment);
         // Real days, as restore and the wipe count them.
         const real = dayAt(account.timeZone, moment).date;
-        const [deleted, deletedFriends, deletedReminders] = await Promise.all([
+        const [deleted, deletedFriends, deletedReminders, deletedNotes] = await Promise.all([
           bubbles.recentlyDeleted(request.userId, account.timeZone, real),
           friends.recentlyDeleted(request.userId, account.timeZone, real),
           reminders.recentlyDeleted(request.userId, account.timeZone, real),
+          notes.deletedNotes(account.id, account.timeZone, real),
         ]);
         return {
           promises: deleted.map(({ bubble, deletedAt, deletedOn }) => ({
@@ -137,6 +143,7 @@ export function deletedRoutes(
             deletedAt: deletedAt.toISOString(),
             wipedOn: wipedOn(deletedOn),
           })),
+          notes: deletedNotes.map(({ deletedAt, deletedOn, ...note }) => ({ ...note, deletedAt: deletedAt.toISOString(), wipedOn: wipedOn(deletedOn) })),
         };
       },
     );
@@ -175,6 +182,25 @@ export function deletedRoutes(
       },
       async (request, reply) => {
         if (!(await friends.deleteNow(request.userId, request.params.id))) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
+    routes.delete(
+      "/v1/recently-deleted/notes/:day",
+      {
+        schema: {
+          operationId: "deleteNoteNow",
+          summary: "Delete now: a day's page in Recently deleted, gone for good with its lines",
+          description: "404 when you have no page that day in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          params: z.object({ day: z.iso.date() }),
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        if (!(await notes.deleteNoteNow(account.id, request.params.day))) return reply.code(404).send({ error: "not_found" });
         return reply.code(204).send(null);
       },
     );

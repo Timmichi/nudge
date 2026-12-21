@@ -28,7 +28,9 @@ const NewLines = z.object({
     .refine((lines) => new Set(lines.map((l) => l.actionId.toLowerCase())).size === lines.length, "each actionId once"),
 });
 const SavedLines = z.object({ lines: z.array(NoteLine) });
-const Full = z.object({ error: z.literal("note_full") });
+const NotSaved = z.object({ error: z.enum(["note_full", "in_recently_deleted"]) });
+// Today's page is in Recently deleted: the app asks you to restore it first.
+const InRecentlyDeleted = z.object({ error: z.literal("in_recently_deleted") });
 const Crisis = z.object({ error: z.literal("crisis") });
 
 // Lines on today's note (specs/007-hold-drop, "The API"). Needs your account.
@@ -45,10 +47,11 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
             "character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) " +
             "answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app " +
             "shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 " +
-            "characters a day): nothing is saved. 400 when a friend isn't yours.",
+            "characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted " +
+            "(restore it first): nothing is saved. 400 when a friend isn't yours.",
           security: [{ bearerAuth: [] }],
           body: NewLines,
-          response: { 200: SavedLines, 201: SavedLines, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: Full, 422: Crisis },
+          response: { 200: SavedLines, 201: SavedLines, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSaved, 422: Crisis },
         },
       },
       async (request, reply) => {
@@ -59,7 +62,7 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
         if (soundsLikeCrisis(lines.map((l) => l.text).join(" "))) return reply.code(422).send({ error: "crisis" });
         const result = await notes.rememberAll(account.id, todayFor(account, clock()).date, lines);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
-        if (result.status === "note_full") return reply.code(409).send({ error: "note_full" });
+        if (result.status === "note_full" || result.status === "in_recently_deleted") return reply.code(409).send({ error: result.status });
         return reply.code(result.status === "saved" ? 201 : 200).send({ lines: result.lines });
       },
     );
@@ -73,10 +76,11 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
           description:
             "\"Anything to remember about Noah?\": the line (1 to 500 characters) goes on today's note (made if " +
             "there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the " +
-            "line already saved (200) and saves nothing. 400 when a friend isn't yours.",
+            "line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently " +
+            "deleted (restore it first). 400 when a friend isn't yours.",
           security: [{ bearerAuth: [] }],
           body: NewLine,
-          response: { 200: NoteLine, 201: NoteLine, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+          response: { 200: NoteLine, 201: NoteLine, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: InRecentlyDeleted },
         },
       },
       async (request, reply) => {
@@ -86,6 +90,7 @@ export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date
         const today = todayFor(account, clock()).date;
         const result = await notes.remember(account.id, today, actionId, friendIds, text);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status === "in_recently_deleted") return reply.code(409).send({ error: "in_recently_deleted" });
         return reply.code(result.status === "saved" ? 201 : 200).send(result.line);
       },
     );

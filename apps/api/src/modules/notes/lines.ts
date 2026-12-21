@@ -15,8 +15,12 @@ export interface NoteLine {
   friendIds: string[];
 }
 
-export type Remembered = { status: "saved" | "resent"; line: NoteLine } | { status: "bad_request" };
-export type RememberedAll = { status: "saved" | "resent"; lines: NoteLine[] } | { status: "bad_request" } | { status: "note_full" };
+export type Remembered = { status: "saved" | "resent"; line: NoteLine } | { status: "bad_request" } | { status: "in_recently_deleted" };
+export type RememberedAll =
+  | { status: "saved" | "resent"; lines: NoteLine[] }
+  | { status: "bad_request" }
+  | { status: "note_full" }
+  | { status: "in_recently_deleted" };
 
 // The most characters a day's note holds (spec F8), as a person counts them.
 export const NOTE_MAX = 20_000;
@@ -43,6 +47,13 @@ async function savedLine(db: Db, userId: string, lineId: string): Promise<NoteLi
     [userId, lineId],
   );
   return found.rows[0] ?? null;
+}
+
+// Whether your page for `today` is in Recently deleted: a line saved into it would be hidden (Tim, 2026-12-21: the app
+// asks you to restore it first).
+async function todayDeleted(db: Db, userId: string, today: string): Promise<boolean> {
+  const found = await db.query("select 1 from notes where user_id = $1 and day = $2 and deleted_at is not null", [userId, today]);
+  return found.rowCount !== 0;
 }
 
 // Today's note, made if there's none, titled with the day ("Tue, Dec 15").
@@ -91,6 +102,7 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
         const known = await Promise.all(lines.map((l) => savedLine(db, userId, l.id)));
         const saved = known.filter((l) => l !== null);
         if (saved.length === lines.length) return { status: "resent", lines: saved };
+        if (await todayDeleted(db, userId, today)) return { status: "in_recently_deleted" };
         if (saved.length > 0 || !(await allYourFriends(db, userId, [...new Set(lines.flatMap((l) => l.friendIds))]))) {
           return { status: "bad_request" };
         }
@@ -115,6 +127,7 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
         const known = await savedLine(db, userId, lineId);
         if (known !== null) return { status: "resent", line: known };
+        if (await todayDeleted(db, userId, today)) return { status: "in_recently_deleted" };
         if (!(await allYourFriends(db, userId, friends))) return { status: "bad_request" };
         const noteId = await noteFor(db, userId, today);
         await addLines(db, userId, noteId, today, [{ id: lineId, text }]);

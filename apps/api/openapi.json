@@ -6788,7 +6788,7 @@
       "post": {
         "operationId": "addNoteLines",
         "summary": "Save as a note: every line on today's note, or none",
-        "description": "For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 400 when a friend isn't yours.",
+        "description": "For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted (restore it first): nothing is saved. 400 when a friend isn't yours.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7005,7 +7005,8 @@
                     "error": {
                       "type": "string",
                       "enum": [
-                        "note_full"
+                        "note_full",
+                        "in_recently_deleted"
                       ]
                     }
                   },
@@ -7044,7 +7045,7 @@
       "post": {
         "operationId": "addNoteLine",
         "summary": "Add a line to today's note, tagged to friends",
-        "description": "\"Anything to remember about Noah?\": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.",
+        "description": "\"Anything to remember about Noah?\": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently deleted (restore it first). 400 when a friend isn't yours.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7207,6 +7208,27 @@
                       "type": "string",
                       "enum": [
                         "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "in_recently_deleted"
                       ]
                     }
                   },
@@ -7843,6 +7865,287 @@
                         "changed",
                         "note_full",
                         "in_recently_deleted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteNote",
+        "summary": "Move a day's page to Recently deleted",
+        "description": "It waits there 30 days with its lines and tags, hidden from the Notes list, search, your friends' pages and Nudge's AI, until restored. 404 when you have no note that day.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "path",
+            "name": "day",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notes/{day}/restore": {
+      "post": {
+        "operationId": "restoreNote",
+        "summary": "Bring a day's page back from Recently deleted",
+        "description": "Answers the page as GET does, with its lines and tags as they were. Not deleted: answered as it is. 404 when you have no note that day, or its 30 days are up.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "path",
+            "name": "day",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "writtenOn": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "friendId": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "you",
+                                    "auto"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "friendId",
+                                "state"
+                              ]
+                            }
+                          },
+                          "unsure": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "said": {
+                                  "type": "string"
+                                },
+                                "friendIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "said",
+                                "friendIds"
+                              ]
+                            }
+                          },
+                          "me": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "you",
+                              "auto"
+                            ]
+                          },
+                          "dates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "place": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "on": {
+                                  "type": "string"
+                                },
+                                "until": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "span": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day",
+                                    "days",
+                                    "week",
+                                    "month"
+                                  ]
+                                },
+                                "sure": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "place",
+                                "on",
+                                "until",
+                                "span",
+                                "sure"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "writtenOn",
+                          "tags",
+                          "unsure",
+                          "me",
+                          "dates"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "title",
+                    "version",
+                    "lines"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
                       ]
                     }
                   },
@@ -9150,7 +9453,7 @@
       "get": {
         "operationId": "getRecentlyDeleted",
         "summary": "Settings → Recently deleted: what can still be restored",
-        "description": "Your deleted promises, friends and reminders, each newest first, with when it was deleted and the day it's wiped.",
+        "description": "Your deleted promises, friends, reminders and notes, each newest first, with when it was deleted and the day it's wiped.",
         "security": [
           {
             "bearerAuth": []
@@ -9559,12 +9862,45 @@
                           "wipedOn"
                         ]
                       }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "firstWords": {
+                            "type": "string"
+                          },
+                          "deletedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "wipedOn": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "day",
+                          "title",
+                          "firstWords",
+                          "deletedAt",
+                          "wipedOn"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "promises",
                     "friends",
-                    "reminders"
+                    "reminders",
+                    "notes"
                   ]
                 }
               }
@@ -9696,6 +10032,77 @@
             },
             "in": "path",
             "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recently-deleted/notes/{day}": {
+      "delete": {
+        "operationId": "deleteNoteNow",
+        "summary": "Delete now: a day's page in Recently deleted, gone for good with its lines",
+        "description": "404 when you have no page that day in Recently deleted.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "path",
+            "name": "day",
             "required": true
           }
         ],

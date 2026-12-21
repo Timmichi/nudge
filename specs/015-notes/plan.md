@@ -32,20 +32,31 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 
 - `GET /notes?before=2026-12-20` → `{ days: [{ day, title, firstWords, faces: [friendId] }], more }`, 30 days a page.
 - `GET /notes/:day` → `{ day, title, version, lines: [{ id, text, writtenOn, tags: [{ friendId, state }], me,
-  dates: [{ place, on, until, span, sure }] (0 to 2), who: { said, choices: [friendId] } | null, known }] }`;
-  `sure` is false only while the date's `state` is `guessed`. A day with no note answers an empty page (it's made on the
+  dates: [{ place, on, until, span, sure }] (0 to 2), unsure: [{ said, friendIds }], known }] }`; `sure` is false
+  only while the date's `state` is `guessed`, and a `removed` date isn't sent. A day with no note answers an empty page (it's made on the
   first save).
 - `PUT /notes/:day` with `{ title, version, lines: [{ id, text }] }`: the app makes a new line's id (a UUID). Answers
   the page as `GET` does, with code's tags already on it, and `crisis: true` when a new or changed line has the crisis
   words. 409 `note_full` (over 20,000), 409 `changed` (another phone saved since `version`, which is the note's
   `updated_at`), 400 for an id on another page.
-- `PATCH /notes/lines/:id` with any of `{ tags: { add, remove }, who: friendId | "not_a_friend", me, date: { place,
-  to: "confirm" | { on } | null }, known }`. Answering `who` answers every `unsure` row on the page with the same
-  `person`: the friend picked becomes `you`, the other choices `removed`.
-- `DELETE /notes/:day`, `POST /notes/:day/restore`; `GET /notes/search?q=&friendId=`.
-- `GET /friends/:id/notes?before=` → `{ knows: [{ key, text, lineId?, writtenOn? }], lines, more }`, 50 a page;
-  `DELETE /friends/:id/patterns/:key`.
-- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`.
+- `PATCH /notes/lines/:id` with any of `{ tags: { add, remove }, who: { said, answer: friendId | "not_a_friend" },
+  me: "you" | "removed", date: { place, to: "confirm" | { on } | null }, known }` → the page as `GET` answers it; the
+  page's `version` doesn't change. `who` names the "Who?" by its `said`, as the page sends it; a line has at most one
+  "Who?" per word. Answering it answers every `unsure` row on the page with the same `person`: the friend picked
+  becomes `you` (except on a line where you removed them by hand), the other choices are dropped, so a later edit
+  naming one still tags it. Code's "Sam?" is its own person on each line; only the reading call joins lines. Adding
+  one of a "Who?"'s friends by hand answers it. A hand tag learns a name when exactly one capitalised word in the line
+  (2 letters or more, not a name code knows) starts the friend's first or last name ("Pri" for Priya; never "Paris").
+  No date keeps the date as `removed`.
+- `DELETE /notes/:day` (204), `POST /notes/:day/restore` (the page; 404 once its 30 days are up). `GET
+  /recently-deleted` gains `notes: [{ day, title, firstWords, deletedAt, wipedOn }]`, with `DELETE
+  /recently-deleted/notes/:day` (Delete now); the hourly wipe deletes a page 30 days on, as for promises.
+- `GET /notes/search?q=&friendId=&before=` and `GET /friends/:id/notes?before=` → `{ lines: [line + day], more }`:
+  newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` joins the
+  friend's route in S6. `DELETE /friends/:id/patterns/:key` (S6).
+- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Into a page in Recently deleted they
+  answer 409 `in_recently_deleted`, as `PUT` does, and the app says "Today's note is in Recently deleted. Restore it
+  to add to it." with **Restore**.
 
 ## Saving and tagging
 
@@ -54,6 +65,7 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   keeps the id, the rest get new ones. Code only, never the AI. A line under 2,000 is never split by the server; Split
   into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line with a "Who?" or more
   than 2 people.
+- **Removed dates** stay removed: S4 and S5 never write a date over a `removed` one with the same words.
 - **Dates** (`lineDate` in `rules/day-words.ts`, beside `dayFor`): `guessed` for "next week", "this weekend", a month
   alone, "in N weeks/months", "sometime next month" (the chat's `dayGuessed` words, #709, plus "next week");
   `read` for exact words ("Jan 3 to 10", "Friday", "on the 7th", "at Christmas"). "This weekend" is a 2-day span

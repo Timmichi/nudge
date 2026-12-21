@@ -446,6 +446,25 @@ import Testing
         #expect(server.requests.filter { $0.path == "/v1/bubbles" }.count == 1)
     }
 
+    /// A note card saved while today's page is in Recently deleted: the server's 409 `in_recently_deleted` shows what
+    /// happened and what to do, not "Couldn't save · Try again" (a retry fails the same way). Break: the general line.
+    @Test func aNoteCardSaysTodaysPageIsDeleted() async throws {
+        let (store, server) = store([
+            .json(
+                .ok,
+                """
+                {"outcome":"answered","line":"Here you go.","answer":{"kind":"cards","cards":[{"kind":"note",
+                "line":"His 10K is on Dec 6","friendIds":["s1"],"unknownNames":[]}]}}
+                """),
+            .json(.conflict, #"{"error":"in_recently_deleted"}"#),
+        ])
+        await store.send("Sam's 10K is Dec 6")
+        let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        await store.save(card.id, savedWords: "Saved")
+        #expect(store.problems[card.id] == "Today's page is in Recently deleted · Restore it to add lines")
+        #expect(server.requests.last?.path == "/v1/notes/today/lines/batch")
+    }
+
     /// After a save, which fields of Nudge's card you changed by hand go to the server, with the message's id and the
     /// card's place in its answer (spec 010, `ai_calls.saved_cards`; Tim, 2026-12-20). Break: nothing sent, the
     /// fields Nudge itself changed counted as yours, or the wrong message named.

@@ -62,6 +62,7 @@ enum NoteCalls {
             {
             case .ok, .created: return .saved(Saving.Saved())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict: return .refused("in_recently_deleted")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
@@ -73,17 +74,26 @@ enum NoteCalls {
 extension TodayStore {
     /// Saves the line for `ask`'s friends, tried again quietly when it can't get through. Nothing typed (or only
     /// spaces) saves nothing: Done is then the same as Skip. `actionId` is the sheet's, so a resend never saves twice.
-    /// Answers whether the sheet can close.
-    func remember(_ ask: RememberAsk, line: String, actionId: UUID) async -> Bool {
+    /// Answers whether the sheet can close, or the line to show when it can't.
+    func remember(_ ask: RememberAsk, line: String, actionId: UUID) async -> RememberResult {
         let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return true }
+        guard !text.isEmpty else { return .done }
         let answer = await Saving.send("Remember", pause: retryPause, clock: clock) { [api] in
             await NoteCalls.addLine(
                 api, actionId: actionId.uuidString.lowercased(), friendIds: ask.friends.map(\.id), text: text)
         }
-        if case .saved = answer { return true }
-        return false
+        switch answer {
+        case .saved: return .done
+        case .refused("in_recently_deleted"): return .problem(ChatWords.todaysPageDeleted)
+        case .refused, .failed: return .problem("Couldn't save that. Try again.")
+        }
     }
+}
+
+/// How saving the Remember line ended.
+enum RememberResult: Equatable {
+    case done
+    case problem(String)
 }
 
 /// The sheet, over Today.
@@ -95,20 +105,20 @@ struct RememberHost: View {
     /// same words never saves twice and changed words are never answered with the old line.
     @State private var actionId = UUID()
     @State private var isSaving = false
-    @State private var failed = false
+    @State private var problem: String?
 
     var body: some View {
         RememberSheet(
             did: ask.did, question: ask.question, text: $line, placeholder: ask.placeholder,
             // "Nudge will bring it back at a good time." waits for F8's nudges from notes: until then it isn't true.
-            hint: nil, problem: failed ? "Couldn't save that. Try again." : nil, isSaving: isSaving,
+            hint: nil, problem: problem, isSaving: isSaving,
             onDone: save, onSkip: { store.sheet = nil }
         )
         .onChange(of: line) { _, typed in
             let fitted = RememberAsk.fitted(typed)
             if fitted != typed { line = fitted }
-            if failed {
-                failed = false
+            if problem != nil {
+                problem = nil
                 actionId = UUID()
             }
         }
@@ -117,12 +127,12 @@ struct RememberHost: View {
     private func save() {
         guard !isSaving else { return }
         isSaving = true
-        failed = false
+        problem = nil
         Task {
-            if await store.remember(ask, line: line, actionId: actionId) {
+            switch await store.remember(ask, line: line, actionId: actionId) {
+            case .done:
                 if case .remember(let open)? = store.sheet, open.bubbleId == ask.bubbleId { store.sheet = nil }
-            } else {
-                failed = true
+            case .problem(let words): problem = words
             }
             isSaving = false
         }
