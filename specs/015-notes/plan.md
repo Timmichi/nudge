@@ -66,10 +66,14 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line with a "Who?" or more
   than 2 people.
 - **Removed dates** stay removed: S4 and S5 never write a date over a `removed` one with the same words.
-- **Dates** (`lineDate` in `rules/day-words.ts`, beside `dayFor`): `guessed` for "next week", "this weekend", a month
-  alone, "in N weeks/months", "sometime next month" (the chat's `dayGuessed` words, #709, plus "next week");
-  `read` for exact words ("Jan 3 to 10", "Friday", "on the 7th", "at Christmas"). "This weekend" is a 2-day span
-  in notes (`dayFor` keeps one day for chat cards). Up to 2 dates a line, in the order the words come.
+- **Dates** (`lineDate` and `datesIn` in `rules/line-dates.ts`, beside `dayFor` in `day-words.ts`): `guessed` for
+  "next week", "this weekend", a month alone, "in N weeks/months", "sometime next month" (the chat's `dayGuessed`
+  words, #709, plus this, next or last week or month); `read` for exact words ("Jan 3 to 10", "Friday", "on the 7th",
+  "at Christmas"). "This weekend" is a 2-day span in notes (`dayFor` keeps one day for chat cards). Up to 2 dates a
+  line, in the order the words come. "Today" and "tonight" give no date (the written day says it). In a typed line, a
+  month alone needs its full name with "in" or a year ("in March", never "June said hi" or "this may take a while"),
+  and a short weekday or a day of the month needs a word like "on" before it ("on sat", "on the 7th", never "I sat
+  down" or "the 3rd time"). `datesIn` reads on save; S5's date words go through `lineDate`.
 - `PUT` runs in one transaction under the note lock (as `remember` does): keeps ids, sets `written_on` to today on new
   lines, empties `read_at` on changed words, drops a date only when its `words` are no longer in the line,
   and tags by code (`mentionedIn` plus `other_names`; two Sams give one `unsure` tag each). Never logs the words.
