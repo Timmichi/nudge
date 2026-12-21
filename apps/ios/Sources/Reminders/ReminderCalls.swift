@@ -35,9 +35,20 @@ struct ReminderDraft: Equatable, Sendable {
     var happensOn: String?
     /// The pings; nil leaves them to the server's default, [] with no `happensOn` is No day yet.
     var pings: [ReminderItem.Ping]?
+    /// Remind me instead: the just-in-time or birthday nudge it answers, Skipped as it's made.
+    var fromBubbleId: String?
 
     /// Save reminder is on once What has words (the server refuses one without).
     var canSave: Bool { !what.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Refused because the nudge it answers was answered meanwhile (409): the card stays as a plain reminder, so the
+    /// next Save makes it. nil for any other refusal, which leaves the card as it is.
+    func withoutItsNudge(after reason: String) -> ReminderDraft? {
+        guard fromBubbleId != nil, ["not_open", "not_skippable"].contains(reason) else { return nil }
+        var plain = self
+        plain.fromBubbleId = nil
+        return plain
+    }
 }
 
 /// The reminder calls (specs/012-reminders, plan.md "Routes"), each read into `Saving.Answer`. The ids sent make each
@@ -66,14 +77,32 @@ enum ReminderCalls {
                         actionId: actionId, friendId: fields.friendId,
                         what: fields.what.trimmingCharacters(in: .whitespacesAndNewlines),
                         details: details.isEmpty ? nil : details, happensOn: fields.happensOn,
-                        pings: fields.pings?.map { .init(day: $0.day, time: $0.time) })))
+                        pings: fields.pings?.map { .init(day: $0.day, time: $0.time) },
+                        fromBubbleId: fields.fromBubbleId)))
             {
             case .created(let made): return .saved(item(try made.body.json))
             case .ok(let resent): return .saved(item(try resent.body.json))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .notFound: return .refused("not_found")
-            // Only with fromBubbleId (Remind me instead), which this card doesn't send: the nudge couldn't be Skipped.
+            // Remind me instead: the nudge couldn't be Skipped (answered already, or not on today's board).
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "not_open")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /v1/bubbles/:id/make-reminder, Make it a reminder instead (spec 8): before its day the promise is called off
+    /// at no cost and becomes a reminder for the same day, keeping its pings still to come. A resend with the same
+    /// `actionId` answers what the first made.
+    static func instead(_ api: Client, promiseId: String, actionId: String) async -> Saving.Answer<ReminderItem> {
+        do {
+            switch try await api.makeReminderInstead(path: .init(id: promiseId), body: .json(.init(actionId: actionId)))
+            {
+            case .ok(let ok): return .saved(item(try ok.body.json.reminder))
+            case .badRequest: return .refused("bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "not_open")
+            case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
@@ -189,6 +218,7 @@ enum ReminderCalls {
         case "past_ping": "That time has passed. Pick a later one."
         case "no_ping": "Pick when to remind you."
         case "not_found": "That friend isn't on your list anymore. Pick someone else."
+        case "not_open", "not_skippable": "That nudge was answered already. Save again to keep this as a reminder."
         default: "Couldn't save · Try again"
         }
     }

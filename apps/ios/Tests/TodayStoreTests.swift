@@ -348,6 +348,22 @@ import Testing
         #expect(sent(transport, to: "/v1/bubbles/p1/call-off").map { $0["countsAsBroken"] as? Bool } == [true, nil])
     }
 
+    // specs/012-reminders, spec 8: Make it a reminder instead sends the promise to make-reminder with an action id (a
+    // resend makes one reminder), the promise leaves Today, and the pill names the reminder. Break: the answer misread
+    // as a refusal, so the pill says Couldn't save though the promise is now a reminder.
+    @Test func makeItAReminderInsteadLeavesTodayAndSaysSo() async throws {
+        let reminder =
+            #"{"id":"r1","friendId":"sam","what":"Basketball","details":"","happensOn":"2026-12-08","day":"2026-12-08","#
+            + #""pings":[{"day":"2026-12-08","time":"09:00","sent":false}],"promiseId":null,"on":true,"done":false}"#
+        let made = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubbleJSON),"reminder":\#(reminder)}"#)
+        let (store, transport) = await store(then: [made, Self.today([])])
+        await store.makeReminderInstead(try basketball(store))
+        #expect(store.board?.days.first?.open.isEmpty == true)
+        #expect(store.pill?.kind == .note("Now a reminder", detail: "Basketball"))
+        let sent = try #require(sent(transport, to: "/v1/bubbles/p1/make-reminder").first)
+        #expect(UUID(uuidString: sent["actionId"] as? String ?? "") != nil)
+    }
+
     // Spec "The API": "Sam cancelled" names Sam; Pick a new day sends the app's id for the new promise and the day.
     // Break: the wrong friend's part answered, or a new promise sent without the app's id (a retry would make two).
     @Test func samCancelledThenANewDay() async throws {

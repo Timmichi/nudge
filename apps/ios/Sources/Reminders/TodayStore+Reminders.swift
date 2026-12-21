@@ -10,6 +10,24 @@ extension TodayStore {
         sheet = .reminder(friendId: friendId, day: startDay(onToday: onToday))
     }
 
+    /// Remind me instead, on a just-in-time or birthday nudge (spec 8): the reminder card filled in with its friend, its
+    /// words and details, and its day (9 AM, or an hour from now once that has passed). Saving it Skips the nudge, so it
+    /// leaves Today.
+    func remindInstead(of nudgeId: String, friendId: String?, what: String, details: String, day: String?) {
+        sheet = .reminder(friendId: friendId, day: day, what: what, details: details, fromBubbleId: nudgeId)
+    }
+
+    /// Make it a reminder instead, on a promise before its day (spec 8): it leaves Today at once, called off at no cost,
+    /// and its reminder joins the tray on its day. No Undo: the reminder can be made a promise again from its menu.
+    func makeReminderInstead(_ promise: PromiseItem) async {
+        let actionId = UUID().uuidString
+        await save("Make it a reminder", hiding: promise.id) { [api] in
+            await ReminderCalls.instead(api, promiseId: promise.id, actionId: actionId)
+        } then: { [weak self] reminder in
+            self?.show(.note("Now a reminder", detail: reminder.what))
+        }
+    }
+
     /// "Make it a promise" in a reminder's menu: the promise card with its words, its friend and its day; saving the
     /// promise marks the reminder done (specs/012-reminders, "Smaller rules").
     func makePromise(from reminder: ReminderItem, friend: FriendItem?) {
