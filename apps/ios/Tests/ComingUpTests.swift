@@ -64,6 +64,31 @@ import Testing
         #expect(days.first?.items.map(\.text) == ["Dinner"])
     }
 
+    // Until this build shows reminders (spec 012, I5), a day with only reminders isn't listed, and a month counts only
+    // its promises. Break: an empty day heading, or a month line saying 2 over one promise.
+    @Test func leavesOutDaysWithOnlyRemindersAndCountsThePromises() async {
+        let reminder =
+            #"{"type":"reminder","reminder":{"id":"r","friendId":null,"what":"Call Mom","details":"","#
+            + #""happensOn":null,"day":"2027-01-09","pings":[],"promiseId":null,"on":true,"done":false}}"#
+        let json =
+            #"{"days":[{"date":"2026-12-13","name":"Sun","items":[\#(reminder)]}],"#
+            + #""months":[{"month":"2027-01","name":"January","count":2,"days":[{"date":"2027-01-09","name":"Sat","#
+            + #""items":[\#(Self.promise("b", "Ski trip")),\#(reminder)]}]},"#
+            + #"{"month":"2027-02","name":"February","count":1,"days":[{"date":"2027-02-01","name":"Mon","#
+            + #""items":[\#(reminder)]}]}],"noDayYet":[]}"#
+        let store = ComingUpStore(
+            api: APIClient.make(config: config, transport: StubTransport(json: json), accessToken: { realToken }))
+        await store.load()
+        guard case .loaded(let days, let months) = store.state else {
+            Issue.record("expected Coming up, got \(store.state)")
+            return
+        }
+        #expect(days.isEmpty)
+        #expect(months.map(\.name) == ["January"])
+        #expect(months.first?.count == 1)
+        #expect(store.countLine == "1 promise ahead")
+    }
+
     // Break: a failed read showing an empty Coming up would look like every promise was gone.
     @Test func saysSoWhenItCantBeRead() async {
         let transport = StubTransport(status: .unauthorized, json: #"{"error":"unauthorized"}"#)

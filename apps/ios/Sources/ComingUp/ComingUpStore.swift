@@ -108,11 +108,14 @@ struct ComingUpMonth: Identifiable, Equatable {
             let body = try await api.getComingUp().ok.body.json
             guard read > readShown else { return }
             readShown = read
+            // Only the promises for now: a day with none isn't listed, and a month counts only its own.
             state = .loaded(
-                days: body.days.map(Self.day),
-                months: body.months.map { month in
-                    ComingUpMonth(
-                        month: month.month, name: month.name, count: month.count, days: month.days.map(Self.day))
+                days: body.days.map(Self.day).filter { !$0.items.isEmpty },
+                months: body.months.compactMap { month in
+                    let days = month.days.map(Self.day).filter { !$0.items.isEmpty }
+                    let count = days.reduce(0) { $0 + $1.items.count }
+                    return days.isEmpty
+                        ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
                 })
         } catch {
             // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
