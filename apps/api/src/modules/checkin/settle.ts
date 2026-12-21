@@ -119,9 +119,13 @@ export async function settleDay(db: Db, you: You, day: string, today: string, un
 }
 
 // What `day` comes to as it stands, if nothing more is answered (GET /check-in's standing; specs/008-stars-streak
-// "Finishing the check-in"): open while a row on it that needs an answer waits (`waiting`), else the result settling
-// it would write now, by the same rule, so the sheet never says cleared for a day that settles missed.
+// "Finishing the check-in"): once settled, the result it settled with; open while a row on it that needs an answer
+// waits (`waiting`); else the result settling it would write now, by the same rule, so the sheet never says cleared for
+// a day that settles missed.
 export async function standingOf(db: Db, you: You, day: string, waiting: Waiting[]): Promise<DayResult | "open"> {
+  const settled = await db.query<{ result: DayResult }>("select result from settled_days where user_id = $1 and day = $2", [you.id, day]);
+  const result = settled.rows[0]?.result;
+  if (result !== undefined) return result;
   if (waiting.some((r) => r.day === day && r.required)) return "open";
   return resultAsItStands(db, you, day);
 }
