@@ -132,7 +132,7 @@ import Observation
         items.compactMap { item in
             switch item.body {
             case .you(let text, true, _): .init(from: .you, text: text)
-            case .nudge(_, _, let turn?): .init(from: .nudge, text: turn)
+            case .nudge(_, _, let turn?), .ideas(_, _, _, let turn): .init(from: .nudge, text: turn)
             default: nil
             }
         }
@@ -198,7 +198,20 @@ import Observation
 
     private func show(_ answer: ChatCalls.Answer, to message: Waiting, you: UUID) async {
         switch answer {
-        case .cards(let line, let cards, _), .ideas(let line, let cards):
+        case .ideas(let heading, let ideas):
+            leave()
+            answered(you)
+            let turn = ([heading] + ideas.map { ChatWords.ideaTurn($0, name: name) }).joined(separator: "\n")
+            items.append(
+                ChatItem(
+                    actionId: message.actionId, body: .ideas(heading: heading, ideas: ideas, picked: [], turn: turn)))
+        case .who(let friendIds):
+            leave()
+            answered(you)
+            // It goes back with the next message, so the answer ("Noah", "Just me") is read as the answer.
+            items.append(ChatItem(body: .nudge(line: ChatWords.whoFor, fromAI: false, turn: ChatWords.whoFor)))
+            items.append(ChatItem(body: .who(friendIds: friendIds)))
+        case .cards(let line, let cards, _):
             // An answer to a message sent before a part was opened: the part closes first, as a tap on the chat would,
             // so the message never changes a card under your hands.
             leave()
@@ -279,7 +292,10 @@ import Observation
                 // Its earlier line, left with no card under it, goes too: the new line says it again (from
                 // /code-review).
                 let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
-                if open > 0, case .nudge(_, true, _) = items[open - 1].body, !nextIsCard {
+                // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
+                if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,
+                    fromAI || [ChatWords.plan, ChatWords.planForYou].contains(line), !nextIsCard
+                {
                     items.remove(at: open - 1)
                     earlier -= 1
                 }
@@ -302,6 +318,28 @@ import Observation
             }
         }
         return matched
+    }
+
+    // MARK: Ideas
+
+    /// Tapping an idea (spec 010, item 7): its line keeps a tick, your words say it, and its card comes under "Here's a
+    /// plan." with the day to pick. Not while Nudge answers or a part of a card is open: nothing moves under you.
+    func pickIdea(_ index: Int, in id: UUID) {
+        guard !busy, edit == nil, let at = items.firstIndex(where: { $0.id == id }),
+            case .ideas(let heading, let ideas, let picked, let turn) = items[at].body, ideas.indices.contains(index),
+            !picked.contains(index)
+        else { return }
+        items[at].body = .ideas(heading: heading, ideas: ideas, picked: picked + [index], turn: turn)
+        let card = ideas[index]
+        let line = card.friendIds.isEmpty ? ChatWords.planForYou : ChatWords.plan
+        let actionId = items[at].actionId
+        items.append(ChatItem(body: .you(text: card.what, answered: true, change: nil)))
+        items.append(
+            ChatItem(
+                actionId: actionId,
+                body: .nudge(line: line, fromAI: false, turn: ChatWords.pickedTurn(card, name: name))))
+        items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil)))
+        keep()
     }
 
     // MARK: Consent
@@ -444,6 +482,7 @@ import Observation
         /// `-sample-chat`: a chat with Nudge's "Dinner with Noah" card, two days from today, with no time, so the
         /// journey test can change a card without the AI (the local API has no AI key).
         func showSample() {
+            if CommandLine.arguments.contains("-sample-ideas") { return showSampleIdeas() }
             let card = ProposedCard(
                 kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
                 countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
@@ -460,6 +499,27 @@ import Observation
                     ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
                     ChatItem(body: .card(card, saved: nil)),
                 ]
+        }
+
+        /// `-sample-ideas` too: "3 ideas for Noah" under a message, so the journey test can pick one without the AI. Noah
+        /// isn't one of the test account's friends, so the card names "a friend"; it's never saved.
+        private func showSampleIdeas() {
+            let idea = { (text: String, kind: String) in
+                ProposedCard(
+                    kind: .promise, what: text, details: "", day: nil, time: nil, countsAs: kind,
+                    friendIds: ["sample-noah"],
+                    unknownNames: [], pings: [], needed: ["day"])
+            }
+            items = [
+                ChatItem(body: .you(text: "What can I do for Noah?", answered: true, change: nil)),
+                ChatItem(
+                    body: .ideas(
+                        heading: "3 ideas for Noah",
+                        ideas: [
+                            idea("Get tacos with Noah", "meet_up"), idea("Call Noah on his walk home", "call"),
+                            idea("Send Noah the road trip playlist", "text"),
+                        ], picked: [], turn: "3 ideas for Noah")),
+            ]
         }
     #endif
 

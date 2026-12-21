@@ -89,6 +89,11 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
         case suggestions([String])
         /// Feedback about the app Nudge offers to send (spec 010, item 10): your words, editable, until you send it.
         case feedback(words: String, sent: Bool)
+        /// Nudge's ideas: lines under their heading, never cards (spec 010, item 7). `picked`: the ones tapped, each of
+        /// which made its card. `turn`: the heading and the ideas as the next message sends them back.
+        case ideas(heading: String, ideas: [ProposedCard], picked: [Int], turn: String)
+        /// The chips under "Who's it for?": these friends, then Just me.
+        case who(friendIds: [String])
     }
 
     var id = UUID()
@@ -117,6 +122,25 @@ enum ChatWords {
     static let changedByHand = "You changed that card since. Change it on the card."
     /// The one offer after Nudge's line when its card has no time (spec 010, "Helpful, not wordy").
     static let addATime = "Add a time?"
+    /// Ideas for nobody named (spec 010, item 7): the chips under it answer.
+    static let whoFor = "Who's it for?"
+    /// A tapped idea's card comes under this, with the day still to pick.
+    static let plan = "Here's a plan."
+    static let planForYou = "Here's a plan for you."
+    static let whichDay = "Which day works?"
+
+    /// A tapped idea as Nudge reads it back: 'picked: "Get tacos"', which the server looks past (never a line Nudge
+    /// writes), so a quick reply under those ideas is still about them; then its card.
+    static func pickedTurn(_ card: ProposedCard, name: (String) -> String) -> String {
+        "picked: \"\(card.what)\"\n" + turn(card, name: name)
+    }
+
+    /// An idea as Nudge reads it back in the next message's turns: "Only texts" knows who the ideas were for.
+    static func ideaTurn(_ idea: ProposedCard, name: (String) -> String) -> String {
+        let people = idea.friendIds.map(name)
+        let with = people.isEmpty ? "" : ", with \(PromiseItem.joined(people))"
+        return "idea: \"\(idea.what)\"\(with), counts as \(idea.countsAs)"
+    }
 
     /// The three a new chat offers, different each time, with your friends' names where it can (spec 010, item 11).
     static func suggestions(friends: [String]) -> [String] {
