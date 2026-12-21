@@ -141,6 +141,93 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "7-deleted")
     }
 
+    /// Spec 8: Remind me instead on a just-in-time nudge opens the reminder card with its words and friend, and saving
+    /// it answers the nudge, which leaves Today; Make it a reminder instead on a later day's promise takes it off the
+    /// strip and says it's a reminder now. Break: the card opening empty, the nudge staying on Today after the save, or
+    /// the promise only called off.
+    @MainActor
+    func testRemindMeInsteadAndMakeItAReminderInstead() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        fillTodayWithSamples(app)
+
+        let offer = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "how the offer went")
+        )
+        .firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 10), "Today should show the sample just-in-time nudge")
+        sleep(2)
+        offer.tap()
+        let instead = app.buttons["Remind me instead"]
+        XCTAssertTrue(
+            instead.waitForExistence(timeout: 5), "A just-in-time nudge's sheet should offer Remind me instead")
+        instead.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Ask how the offer went"))
+                .firstMatch.waitForExistence(timeout: 5), "The card should have the nudge's words")
+        attachScreenshot(named: "12-remind-me-instead")
+        app.buttons["Save reminder"].tap()
+        XCTAssertTrue(offer.waitForNonExistence(timeout: 10), "Saving should answer the nudge, so it leaves Today")
+        attachScreenshot(named: "13-nudge-answered")
+
+        // "Bring some soup" is two days ahead: its pill on the strip, then its card.
+        let inTwoDays = Calendar.current.date(byAdding: .day, value: 2, to: .now) ?? .now
+        let dayName = inTwoDays.formatted(.dateTime.weekday(.abbreviated))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", dayName)).firstMatch.tap()
+        let soup = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Bring some soup"))
+            .firstMatch
+        XCTAssertTrue(soup.waitForExistence(timeout: 10), "The strip's day should show Bring some soup")
+        sleep(1)
+        soup.tap()
+        let makeIt = app.buttons["Make it a reminder instead"]
+        XCTAssertTrue(
+            makeIt.waitForExistence(timeout: 5), "A later day's promise should offer Make it a reminder instead")
+        if !makeIt.isHittable { app.swipeUp() }
+        makeIt.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Now a reminder"))
+                .firstMatch.waitForExistence(timeout: 10), "The pill should say it's a reminder now")
+        XCTAssertTrue(soup.waitForNonExistence(timeout: 10), "The promise should leave its day")
+        attachScreenshot(named: "14-now-a-reminder")
+    }
+
+    @MainActor
+    private func addFriend(_ name: String, _ app: XCUIApplication) {
+        let add = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        let deadline = Date.now.addingTimeInterval(20)
+        var onScreen: XCUIElement?
+        while onScreen == nil && Date.now < deadline {
+            onScreen = add.allElementsBoundByIndex.first { $0.isHittable }
+            if onScreen == nil { sleep(1) }
+        }
+        XCTAssertNotNil(onScreen, "Should land on Today, with Add a friend")
+        onScreen?.tap()
+        app.textFields["First name"].typeText(name + "\n")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch.tap()
+        app.buttons["Add \(name)"].tap()
+        XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 10), "\(name) should be in the list")
+    }
+
+    /// Settings' "Fill Today with samples" (Debug and Staging builds), then back to Today.
+    @MainActor
+    private func fillTodayWithSamples(_ app: XCUIApplication) {
+        app.buttons.matching(NSPredicate(format: "label == 'Menu'")).allElementsBoundByIndex.first { $0.isHittable }?
+            .tap()
+        app.buttons["Settings"].tap()
+        let fill = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fill Today with samples'")).firstMatch
+        XCTAssertTrue(fill.waitForExistence(timeout: 5), "Settings should have the staging rows")
+        fill.tap()
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Go back to Today'"))
+            .firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The samples should be added")
+        app.buttons["Back"].tap()
+        app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }?.tap()
+    }
+
     private func attachScreenshot(named name: String) {
         Thread.sleep(forTimeInterval: 0.6)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
