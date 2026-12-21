@@ -370,6 +370,12 @@ describe("tell", () => {
     const about = { id: NOAH, shortName: "Noah", rhythm: null, recent: [], notes: [] };
     const forNoah = await tell(fakeAnthropic(message({ line: "", answer: { kind: "ideas", ideas: ideas.map((i) => ({ ...i, friends: [] })) } })).ai, pool, user, ask("ideas for Noah", about), randomUUID(), NOW);
     expect(forNoah).toMatchObject({ line: "3 ideas for Noah", answer: { ideas: [{ friendIds: [NOAH] }, { friendIds: [NOAH] }, { friendIds: [NOAH] }] } });
+    // More than 5 friends on an idea are cut to 5, not the whole answer thrown away. Break: a null answer ("failed").
+    const six = ["A", "B", "C", "D", "E", "F"].map((l) => ({ id: randomUUID(), shortName: `Pat${l}` }));
+    const crowd = { ...ask("ideas for PatA PatB PatC PatD PatE PatF"), friends: six };
+    const many = { ...idea, text: "Cook for PatA PatB PatC PatD PatE PatF", friends: ["f1", "f2", "f3", "f4", "f5", "f6"] };
+    const cut = await tell(fakeAnthropic(message({ line: "", answer: { kind: "ideas", ideas: [many, many, many] } })).ai, pool, user, crowd, randomUUID(), NOW);
+    expect(cut).toMatchObject({ outcome: "answered", answer: { kind: "ideas", ideas: [{ friendIds: six.slice(0, 5).map((f) => f.id) }, {}, {}] } });
     // The chat's own friend stays on the idea beside the ones Nudge picks, once each: "ideas for Noah" with a
     // "Send Jeun a photo" is for Noah and Jeun. Break: the pick replacing Noah, or Noah listed twice.
     const JEUN = randomUUID();
@@ -659,6 +665,9 @@ describe("tell", () => {
     );
     const four = { ...ask("call sam friday"), friends: ["A", "B", "C", "D"].map((l) => ({ id: randomUUID(), shortName: `Sam ${l}.` })) };
     expect((await run(four, cards({ ...dinner, what: "Call Sam", friends: [who("sam", "f4")] }))).line).toBe("Which Sam do you mean?");
+    // A friend saved with an emoji is named plainly in the card's words (docs/copy.md, "Names in sentences").
+    const rachel = { ...ask("Dinner with Rachel"), friends: [{ id: NOAH, shortName: "Rachel ❤️" }] };
+    expect((await run(rachel, cards({ ...dinner, what: "Dinner with Rachel", friends: [who("Rachel", "f1")] }))).answer.cards[0]?.what).toBe("Dinner with Rachel");
     const idea = { text: "Cook dinner", details: "", countsAs: "meet_up", friends: ["f1"] };
     const unnamed = await run(ask("ideas for this weekend, just me"), { line: "", answer: { kind: "ideas", ideas: [idea, idea, idea] } });
     expect(unnamed.answer.ideas.map((i) => i.friendIds)).toEqual([[], [], []]);

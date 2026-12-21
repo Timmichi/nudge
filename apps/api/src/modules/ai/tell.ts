@@ -511,9 +511,11 @@ function spelled<T extends { what?: string; details?: string; line?: string }>(c
     const name = before.name.trim();
     if (friend === undefined || name === "") continue;
     const kept = after.friend !== null;
-    if (kept && plainName(name).toLowerCase() === friend.shortName.toLowerCase() && plainName(name) === name) continue;
+    // The friend as the card's words name them: without the emoji they're saved with (docs/copy.md, "Names in sentences").
+    const plain = plainName(friend.shortName);
+    if (kept && plainName(name).toLowerCase() === plain.toLowerCase() && plainName(name) === name) continue;
     const from = kept ? new RegExp(edged(name), "iu") : new RegExp([friend.fullName ?? "", friend.shortName].filter((n) => n !== "").map(edged).join("|"), "gu");
-    const to = kept ? friend.shortName : name;
+    const to = kept ? plain : name;
     for (const key of ["what", "details", "line"] as const) {
       const text = words[key];
       if (typeof text === "string") Object.assign(words, { [key]: text.replace(from, () => to) });
@@ -635,7 +637,7 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
     // the message is about ("ideas for Noah") and the friends Nudge picked from the list whose names are in the chat
     // or the idea ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18), but no one of two who share the name your words
-    // give (sameNameAs); none, for no one. At most 5, as a card.
+    // give (sameNameAs); none, for no one. The first 5, as a card.
     const basis = basisOf(ask, null);
     const ideas = answer.ideas.map(({ friends, ...idea }): Idea => {
       // Details are one sentence (the prompt's rule, kept in code): a second one is cut (evals, tone of dad-died).
@@ -644,10 +646,10 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
       const { what, details } = fitted(putBack(idea.text, kept), sentence, fitsTitle, [...kept.values()]);
       const named = (f: Listed) => written(`${basis.chat}\n${what}`, f.shortName) || written(`${basis.chat}\n${what}`, firstWord(f));
       const picked = listed.filter((f) => friends.includes(f.ref) && named(f) && sameNameAs(f, listed, basis).length === 0);
-      const friendIds = [...new Set([...basis.chosen, ...picked.map((f) => f.id)])];
+      const friendIds = [...new Set([...basis.chosen, ...picked.map((f) => f.id)])].slice(0, IDEA_FRIENDS_MAX);
       return { ...idea, text: what, details, friendIds };
     });
-    if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text) || i.friendIds.length > IDEA_FRIENDS_MAX)) return null;
+    if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
     // Nobody named and Nudge picked nobody: ask "Who's it for?" instead (spec 010, item 7).
     const whoFor = ideas.some((i) => i.friendIds.length > 0) ? null : asksWho(ask);
     if (whoFor !== null) return answered({ kind: "ideas", ideas: [], whoFor: whoFor.slice(0, WHO_MAX).map((f) => f.id) });
