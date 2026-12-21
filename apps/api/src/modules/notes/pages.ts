@@ -46,16 +46,8 @@ const FACES = 5;
 
 export const titleFor = (day: string) => onDay(day, { weekday: "long", month: "short", day: "numeric" });
 
-export async function readPage(db: Db, userId: string, day: string): Promise<Page> {
-  const note = await db.query<{ id: string; title: string; version: string }>(
-    `select id, title, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as version
-     from notes where user_id = $1 and day = $2 and deleted_at is null`,
-    [userId, day],
-  );
-  const found = note.rows[0];
-  if (found === undefined) return { day, title: titleFor(day), version: null, lines: [] };
-  const lines = await db.query<PageLine>(
-    `select l.id::text as id, l.text, l.written_on::text as "writtenOn",
+// SQL: a line `l` of note_lines as PageLine: its tags and "Sam?"s (friends in Recently deleted left out) and dates.
+export const LINE_COLUMNS = `l.id::text as id, l.text, l.written_on::text as "writtenOn",
             coalesce((select json_agg(json_build_object('friendId', t.friend_id, 'state', t.state) order by t.created_at, t.friend_id)
                       from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                       where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')), '[]') as tags,
@@ -67,7 +59,18 @@ export async function readPage(db: Db, userId: string, day: string): Promise<Pag
             case when l.about_me in ('you', 'auto') then l.about_me end as me,
             coalesce((select json_agg(json_build_object('place', d.place, 'on', d.starts_on, 'until', d.ends_on, 'span', d.span,
                                                         'sure', d.state <> 'guessed') order by d.place)
-                      from note_line_dates d where d.line_id = l.id and d.user_id = l.user_id and d.state <> 'removed'), '[]') as dates
+                      from note_line_dates d where d.line_id = l.id and d.user_id = l.user_id and d.state <> 'removed'), '[]') as dates`;
+
+export async function readPage(db: Db, userId: string, day: string): Promise<Page> {
+  const note = await db.query<{ id: string; title: string; version: string }>(
+    `select id, title, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as version
+     from notes where user_id = $1 and day = $2 and deleted_at is null`,
+    [userId, day],
+  );
+  const found = note.rows[0];
+  if (found === undefined) return { day, title: titleFor(day), version: null, lines: [] };
+  const lines = await db.query<PageLine>(
+    `select ${LINE_COLUMNS}
      from note_lines l where l.note_id = $1 order by l.position`,
     [found.id],
   );

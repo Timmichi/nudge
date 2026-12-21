@@ -8512,6 +8512,450 @@
         }
       }
     },
+    "/v1/notes/search": {
+      "get": {
+        "operationId": "searchNotes",
+        "summary": "Search all notes: lines with every word typed",
+        "description": "Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "friendId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "before",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "writtenOn": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "friendId": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "you",
+                                    "auto"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "friendId",
+                                "state"
+                              ]
+                            }
+                          },
+                          "unsure": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "said": {
+                                  "type": "string"
+                                },
+                                "friendIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "said",
+                                "friendIds"
+                              ]
+                            }
+                          },
+                          "me": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "you",
+                              "auto"
+                            ]
+                          },
+                          "dates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "place": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "on": {
+                                  "type": "string"
+                                },
+                                "until": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "span": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day",
+                                    "days",
+                                    "week",
+                                    "month"
+                                  ]
+                                },
+                                "sure": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "place",
+                                "on",
+                                "until",
+                                "span",
+                                "sure"
+                              ]
+                            }
+                          },
+                          "day": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "writtenOn",
+                          "tags",
+                          "unsure",
+                          "me",
+                          "dates",
+                          "day"
+                        ]
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "lines",
+                    "more"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/notes": {
+      "get": {
+        "operationId": "getFriendNotes",
+        "summary": "A friend's page: every line tagged to them",
+        "description": "Lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "before",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "writtenOn": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "friendId": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "you",
+                                    "auto"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "friendId",
+                                "state"
+                              ]
+                            }
+                          },
+                          "unsure": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "said": {
+                                  "type": "string"
+                                },
+                                "friendIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "said",
+                                "friendIds"
+                              ]
+                            }
+                          },
+                          "me": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "you",
+                              "auto"
+                            ]
+                          },
+                          "dates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "place": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "on": {
+                                  "type": "string"
+                                },
+                                "until": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "span": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day",
+                                    "days",
+                                    "week",
+                                    "month"
+                                  ]
+                                },
+                                "sure": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "place",
+                                "on",
+                                "until",
+                                "span",
+                                "sure"
+                              ]
+                            }
+                          },
+                          "day": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "writtenOn",
+                          "tags",
+                          "unsure",
+                          "me",
+                          "dates",
+                          "day"
+                        ]
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "lines",
+                    "more"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/reminders/default-pings": {
       "get": {
         "operationId": "defaultPings",
