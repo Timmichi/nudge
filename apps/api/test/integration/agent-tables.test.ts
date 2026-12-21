@@ -59,14 +59,16 @@ const wordsOf = async (id: string) =>
 const words = { input: "Dinner with Noah Friday at 7", output: '{"line":"Here\'s a plan for Noah."}' };
 
 describe("ai_calls for the agent", () => {
-  // Plan: purposes gain tell, tidy and screen; results gain off_topic, cannot_help, crisis and blocked. Break: one of
-  // them left out of a check, so the agent's first call of that kind fails to log.
+  // Plan: purposes gain tell, tidy, screen and (spec 015) read_lines; results gain off_topic, cannot_help, crisis and
+  // blocked. Break: one of them left out of a check, so the agent's first call of that kind fails to log.
   it("take the agent's purposes and results", async () => {
     const userId = await newUser();
     for (const result of ["off_topic", "cannot_help", "crisis"]) await call(userId, { result });
     await call(userId, { purpose: "tidy", actionId: null });
     await call(userId, { purpose: "screen", result: "blocked" });
     await call(userId, { purpose: "screen", actionId: null });
+    // Notes' reading call (spec 015, migration 0026), a background job with no actionId.
+    await call(userId, { purpose: "read_lines", actionId: null });
     await expect(call(userId, { result: "maybe" })).rejects.toThrow(/ai_calls_result/);
     await expect(call(userId, { purpose: "chat", actionId: null })).rejects.toThrow(/ai_calls_purpose/);
   });

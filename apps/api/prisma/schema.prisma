@@ -77,6 +77,8 @@ model Friend {
   firstName      String?        @map("first_name")
   middleName     String?        @map("middle_name")
   lastName       String?        @map("last_name")
+  // Names you've tagged them by by hand ("Pri"), so code tags the next line that says them (spec 015).
+  otherNames     String[]       @default([]) @map("other_names")
   // The phone's Contacts identifier, so the app reads the photo on the phone. No photo is ever uploaded.
   contactId      String?        @map("contact_id")
   // Empty means rhythm None: never overdue.
