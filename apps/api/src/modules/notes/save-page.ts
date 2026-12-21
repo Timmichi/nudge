@@ -11,7 +11,12 @@ import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { NOTE_MAX } from "./lines.js";
 import { type Db, type Page, readPage, titleFor } from "./pages.js";
 
-export type Saved = { status: "saved"; page: Page; crisis: boolean } | { status: "changed" } | { status: "note_full" } | { status: "bad_request" };
+export type Saved =
+  | { status: "saved"; page: Page; crisis: boolean }
+  | { status: "changed" }
+  | { status: "note_full" }
+  | { status: "in_recently_deleted" }
+  | { status: "bad_request" };
 
 export interface PageSaver {
   // Saves the page as typed, written `today`, if `version` is still the page's.
@@ -64,11 +69,14 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
       if (lines.reduce((sum, l) => sum + Array.from(l.text).length, 0) > NOTE_MAX) return Promise.resolve({ status: "note_full" });
       return inTransaction(pool, async (db): Promise<Saved> => {
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
-        const note = await db.query<{ id: string; version: string }>(
-          `select id, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as version
-           from notes where user_id = $1 and day = $2 and deleted_at is null`,
+        const note = await db.query<{ id: string; version: string; deleted: boolean }>(
+          `select id, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as version, deleted_at is not null as deleted
+           from notes where user_id = $1 and day = $2`,
           [userId, day],
         );
+        // The day's note is in Recently deleted: writing into it would hide the new lines and drop its own (from
+        // /code-review). It has to be restored first (S3).
+        if (note.rows[0]?.deleted === true) return { status: "in_recently_deleted" };
         if ((note.rows[0]?.version ?? null) !== sent.version) return { status: "changed" };
         // A line of yours on another page can't move here.
         const elsewhere = await db.query(
@@ -104,6 +112,8 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
           } else {
             // New words are read again; a date whose words are gone goes with them.
             await db.query("update note_lines set position = $2, text = $3, read_at = null where id = $1 and user_id = $4", [line.id, position, line.text, userId]);
+            // New words are asked about afresh: an old "Sam?" goes, and code (here) and the reading call ask again.
+            await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = 'unsure'", [line.id, userId]);
             await db.query("delete from note_line_dates where line_id = $1 and user_id = $2 and strpos(lower($3), lower(words)) = 0", [line.id, userId, line.text]);
           }
           crisis ||= soundsLikeCrisis(line.text);

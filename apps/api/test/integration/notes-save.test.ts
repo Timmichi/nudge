@@ -127,6 +127,20 @@ describe("PUT /v1/notes/:day", () => {
     expect(crisis.json<Page>()).toMatchObject({ crisis: true, lines: [{ text: "Some days I want to end it all" }] });
   });
 
+  // From /code-review: a page whose note is in Recently deleted isn't written into; an edit naming Sam K. in full
+  // settles a "Sam?". Break: lines hidden in a deleted note, or the old "Sam?" kept beside the new tag.
+  it("refuses a day in Recently deleted, and settles a Sam? the words now name", async () => {
+    const samKim = (await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName: "Kim", rhythmDays: 14 })).json<{ id: string }>().id;
+    await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName: "Ortiz", rhythmDays: 14 });
+    const tent = line("Sam said he'd bring the tent");
+    const first = (await save(a, "2026-12-21", null, [tent])).json<Page>();
+    const named = (await save(a, "2026-12-21", first.version, [{ id: tent.id, text: "Sam K. said he'd bring the tent" }])).json<Page>();
+    expect(named.lines[0]).toMatchObject({ tags: [{ friendId: samKim, state: "auto" }], unsure: [] });
+    await pool.query("update notes set deleted_at = now() where user_id = $1", [a.id]);
+    const refused = await save(a, "2026-12-21", null, [line("Back again")]);
+    expect([refused.statusCode, refused.json()]).toEqual([409, { error: "in_recently_deleted" }]);
+  });
+
   // Two accounts never see each other's pages; no page for a day not yet come. Break: B reading A's lines, or a page
   // saved for tomorrow.
   it("keeps each account's pages its own, and refuses a day after today", async () => {

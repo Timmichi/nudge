@@ -16778,7 +16778,7 @@ internal enum Operations {
     }
     /// Save a day's page as typed
     ///
-    /// The whole page: its title (null for the day's own) and its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 400 for a day after today or a line id on another of your pages.
+    /// The whole page: its title (null for the day's own) and its lines, each with the id the app made, with the version it started from. New lines are written today; pasted text is split into lines at its line breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for a day after today or a line id on another of your pages.
     ///
     /// - Remark: HTTP `PUT /v1/notes/{day}`.
     /// - Remark: Generated from `#/paths//v1/notes/{day}/put(saveNote)`.
@@ -17363,6 +17363,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case changed = "changed"
                             case note_full = "note_full"
+                            case in_recently_deleted = "in_recently_deleted"
                         }
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/409/content/json/error`.
                         internal var error: Operations.saveNote.Output.Conflict.Body.jsonPayload.errorPayload

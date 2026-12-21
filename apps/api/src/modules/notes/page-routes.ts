@@ -48,7 +48,7 @@ const Pages = z.object({
   more: z.boolean(),
 });
 const BadRequest = z.object({ error: z.literal("bad_request") });
-const NotSaved = z.object({ error: z.enum(["changed", "note_full"]) });
+const NotSaved = z.object({ error: z.enum(["changed", "note_full", "in_recently_deleted"]) });
 
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
@@ -105,7 +105,8 @@ export function pageRoutes(notes: PageStore & PageSaver, users: UserStore, clock
             "The whole page: its title (null for the day's own) and its lines, each with the id the app made, with " +
             "the version it started from. New lines are written today; pasted text is split into lines at its line " +
             "breaks, and a line over 2,000 characters at its last sentence end. Answers the page with code's tags on " +
-            "it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 400 for " +
+            "it. 409 changed when another phone saved since `version`; 409 note_full over 20,000 characters; 409 " +
+            "in_recently_deleted when the day's note is in Recently deleted (restore it first); 400 for " +
             "a day after today or a line id on another of your pages.",
           security: [{ bearerAuth: [] }],
           params: Day,
