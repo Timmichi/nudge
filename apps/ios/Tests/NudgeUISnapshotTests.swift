@@ -153,6 +153,16 @@ struct NudgeUISnapshotTests {
             LatestPillStates(), named: "latest-pill-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The page growing out of the action bar's pill (spec 010, "Opening and closing"; Tim approved it 2026-12-20):
+    /// starting, halfway, open, and halfway with Reduce Motion. Break: the page no longer starting from the pill's
+    /// rounded shape, not reaching the whole page when open, the dim under it gone, or Reduce Motion growing it instead
+    /// of fading the whole page.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func growingPage(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            GrowingPageStates(), named: "growing-page-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// The box as a chat card's editor, and the bar on a picker tray (spec 010, "Changing a card by hand"; board frames
     /// 1 to 3 and 7): the pink bar with the pencil, what's changing and ×, the maroon edge, and ✓ (faded with nothing
     /// typed). Break: the bar losing its pink or its line, the edge losing its maroon, ✓ turning back into the mic or
