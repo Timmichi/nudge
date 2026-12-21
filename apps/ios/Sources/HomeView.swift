@@ -21,6 +21,9 @@ struct HomeView: View {
     @State private var friends: FriendsStore
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
+    @State private var notes: NotesStore
+    /// The note page open, by its day (YYYY-MM-DD).
+    @State private var noteDay: String?
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
     @State private var aiConsent: AIConsentStore
@@ -71,6 +74,7 @@ struct HomeView: View {
         _today = State(initialValue: today)
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
+        _notes = State(initialValue: NotesStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -129,6 +133,9 @@ struct HomeView: View {
                                             ]))
                                     },
                                     onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
+                            }
+                            tabPage(.notes) {
+                                NotesView(store: notes, friends: friends, photos: photos) { noteDay = $0 }
                             }
                         }
                         .safeAreaBar(edge: .top) {
@@ -201,7 +208,8 @@ struct HomeView: View {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
                         async let checkInRead: Void = checkIn.read()
-                        _ = await (friendsRead, comingUpRead, checkInRead)
+                        async let notesRead: Void = notes.load()
+                        _ = await (friendsRead, comingUpRead, checkInRead, notesRead)
                     }
                     // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
                     .navigationDestination(
@@ -211,6 +219,9 @@ struct HomeView: View {
                             today.friendPage = $0
                         }
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
+                    .navigationDestination(item: $noteDay) { day in
+                        NotePageView(store: NotePageStore(api: api, day: day), friends: friends, photos: photos)
+                    }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
                             signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
@@ -517,8 +528,9 @@ struct HomeView: View {
         switch tab {
         case .friends: friends.countLine
         case .comingUp: comingUp.countLine
-        // Notes' page comes with F8, and Today has its own header.
-        case .notes, .today: ""
+        case .notes: notes.countLine
+        // Today has its own header.
+        case .today: ""
         }
     }
 
