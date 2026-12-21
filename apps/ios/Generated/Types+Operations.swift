@@ -21713,6 +21713,15 @@ internal enum Operations {
                             internal var closesAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/streakAtRisk`.
                             internal var streakAtRisk: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/standing`.
+                            internal enum standingPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case showed_up = "showed_up"
+                                case quiet = "quiet"
+                                case missed = "missed"
+                                case open = "open"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/standing`.
+                            internal var standing: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.standingPayload
                             /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/streak`.
                             internal var streak: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload`.
@@ -21982,6 +21991,7 @@ internal enum Operations {
                             ///   - day:
                             ///   - closesAt:
                             ///   - streakAtRisk:
+                            ///   - standing:
                             ///   - streak:
                             ///   - rows:
                             ///   - answered:
@@ -21989,6 +21999,7 @@ internal enum Operations {
                                 day: Swift.String,
                                 closesAt: Foundation.Date,
                                 streakAtRisk: Swift.Bool,
+                                standing: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.standingPayload,
                                 streak: Swift.Int,
                                 rows: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayload,
                                 answered: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayload
@@ -21996,6 +22007,7 @@ internal enum Operations {
                                 self.day = day
                                 self.closesAt = closesAt
                                 self.streakAtRisk = streakAtRisk
+                                self.standing = standing
                                 self.streak = streak
                                 self.rows = rows
                                 self.answered = answered
@@ -22004,6 +22016,7 @@ internal enum Operations {
                                 case day
                                 case closesAt
                                 case streakAtRisk
+                                case standing
                                 case streak
                                 case rows
                                 case answered
@@ -23198,6 +23211,15 @@ internal enum Operations {
                         internal var closed: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.closedPayload
                         /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/dayAnswered`.
                         internal var dayAnswered: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/standing`.
+                        internal enum standingPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case showed_up = "showed_up"
+                            case quiet = "quiet"
+                            case missed = "missed"
+                            case open = "open"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/standing`.
+                        internal var standing: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.standingPayload
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -23207,13 +23229,15 @@ internal enum Operations {
                         ///   - starsNow:
                         ///   - closed:
                         ///   - dayAnswered:
+                        ///   - standing:
                         internal init(
                             changeId: Swift.String,
                             row: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload,
                             stars: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.starsPayload,
                             starsNow: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.starsNowPayload,
                             closed: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.closedPayload,
-                            dayAnswered: Swift.Bool
+                            dayAnswered: Swift.Bool,
+                            standing: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.standingPayload
                         ) {
                             self.changeId = changeId
                             self.row = row
@@ -23221,6 +23245,7 @@ internal enum Operations {
                             self.starsNow = starsNow
                             self.closed = closed
                             self.dayAnswered = dayAnswered
+                            self.standing = standing
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case changeId
@@ -23229,6 +23254,7 @@ internal enum Operations {
                             case starsNow
                             case closed
                             case dayAnswered
+                            case standing
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/application\/json`.

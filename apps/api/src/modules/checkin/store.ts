@@ -13,10 +13,20 @@ import { paidInAll, type Paid } from "../promises/star-events.js";
 import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { renewRhythms } from "../nudges/renew.js";
 import type { Award } from "../../rules/stars.js";
-import { atStake, dayResult, streakOf, type Settled, type Streak } from "../../rules/streak.js";
+import { atStake, streakOf, type DayResult, type Settled, type Streak } from "../../rules/streak.js";
 import type { Db, FriendOn } from "../promises/read.js";
-import { brokenOn, closeRows, settleDay, settledDays, toToday, waitingRows, type DaySettled, type Waiting, type You } from "./settle.js";
-import { doneFor } from "./settle-pips.js";
+import {
+  closeRows,
+  resultAsItStands,
+  settleDay,
+  settledDays,
+  standingOf,
+  toToday,
+  waitingRows,
+  type DaySettled,
+  type Waiting,
+  type You,
+} from "./settle.js";
 import { summaryOf, type Summary } from "./summary.js";
 import { streakReads, type StreakReads } from "./streak-reads.js";
 
@@ -41,6 +51,8 @@ export interface CheckInDay {
   closesAt: Date;
   // Settling it as missed (after any earlier waiting days settle missed too) would end the streak: never miss twice.
   streakAtRisk: boolean;
+  // What it comes to as it stands (settle.ts standingOf), for the sheet's header.
+  standing: DayResult | "open";
   rows: CheckInRow[];
   // Its rows answered by tap, so a sheet opened again shows them answered.
   answered: Standing[];
@@ -184,9 +196,7 @@ async function settlingBetween(
   const between: Settled[] = [];
   for (let day = last === undefined ? first : addDays(last, 1); day < today; day = addDays(day, 1)) {
     if (waiting.includes(day)) continue;
-    const broken = (await brokenOn(db, you, day)).rowCount ?? 0;
-    const did = (await doneFor(db, you, day, day)).size > 0;
-    between.push({ day, result: dayResult({ unanswered: 0, broken, didSomething: did }) });
+    between.push({ day, result: await resultAsItStands(db, you, day) });
   }
   return between;
 }
@@ -294,6 +304,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
           days.push({
             day,
             streakAtRisk: atStake(settled, between, required, day),
+            standing: await standingOf(db, you, day, rows),
             closesAt: shown.rows[0]?.closes_at ?? closesAt(person.timeZone, day, clock),
             rows: rows.filter((r) => r.day === day).map(checkInRowOf),
             answered: answered.filter((r) => r.day === day),

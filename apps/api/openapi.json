@@ -9271,6 +9271,15 @@
                           "streakAtRisk": {
                             "type": "boolean"
                           },
+                          "standing": {
+                            "type": "string",
+                            "enum": [
+                              "showed_up",
+                              "quiet",
+                              "missed",
+                              "open"
+                            ]
+                          },
                           "streak": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -9472,6 +9481,7 @@
                           "day",
                           "closesAt",
                           "streakAtRisk",
+                          "standing",
                           "streak",
                           "rows",
                           "answered"
@@ -10036,6 +10046,15 @@
                     },
                     "dayAnswered": {
                       "type": "boolean"
+                    },
+                    "standing": {
+                      "type": "string",
+                      "enum": [
+                        "showed_up",
+                        "quiet",
+                        "missed",
+                        "open"
+                      ]
                     }
                   },
                   "required": [
@@ -10044,7 +10063,8 @@
                     "stars",
                     "starsNow",
                     "closed",
-                    "dayAnswered"
+                    "dayAnswered",
+                    "standing"
                   ]
                 }
               }
