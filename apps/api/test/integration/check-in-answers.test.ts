@@ -150,6 +150,30 @@ describe("one tap", () => {
     expect(answer.json<{ closed: unknown[] }>().closed).toEqual([{ bubbleId: nudgeId, friendId: sam, day: SAT }]);
   });
 
+  // A lost answer retried after the row was changed: the answer standing now comes back, not the old one
+  // (/code-review). Break: the app shown Yes while the server holds No.
+  it("answers a retried tap with the answer standing now when the row has changed since", async () => {
+    const id = await basketball();
+    const first = randomUUID();
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" }, first);
+    await tap(a, { bubbleId: id, friendId: sam, answer: "no" });
+    const again = await tap(a, { bubbleId: id, friendId: sam, answer: "yes" }, first);
+    expect([again.statusCode, again.json<{ row: { answer: string } }>().row.answer]).toEqual([200, "no"]);
+    expect(await stateOf(id, sam)).toMatchObject({ state: "missed" });
+  });
+
+  // specs/012-reminders: a kept promise's reminder is done once nothing of it is open, whichever part was answered
+  // last (as Submit does). Break: Priya's No leaving the reminder in the tray after Sam's Yes.
+  it("marks the promise's reminder done when its last part is answered No", async () => {
+    const id = await basketball([sam, priya]);
+    const doneAt = async () =>
+      (await pool.query<{ done: boolean }>("select done_at is not null as done from reminders where promise_id = $1", [id])).rows;
+    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    expect(await doneAt()).toEqual([{ done: false }]);
+    await tap(a, { bubbleId: id, friendId: priya, answer: "no" });
+    expect(await doneAt()).toEqual([{ done: true }]);
+  });
+
   // "Two accounts": B can't answer A's check-in. Break: a row found by bubble id alone.
   it("never answers someone else's row", async () => {
     const id = await basketball();
@@ -208,6 +232,19 @@ describe("changing your mind", () => {
     await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
     expect(await dayOf()).toBe(SAT);
     expect(await stateOf(id, sam)).toEqual({ state: "done", done_on: SAT });
+  });
+
+  // A Move to today whose nudge is hidden by a break started since can't be changed: nothing of the change stays
+  // (/code-review). Break: a 500, or the nudge put back on Saturday with the answer refused.
+  it("refuses a change whose row wouldn't wait again, and leaves the first answer", async () => {
+    const id = await rhythmNudge();
+    accounts.clock.now = SUN_10AM;
+    await tap(a, { bubbleId: id, friendId: sam, answer: "move_to_today" });
+    await pool.query("update friends set break_started_on = $2, break_until = '2026-12-31' where id = $1", [sam, SAT]);
+    const changed = await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
+    expect([changed.statusCode, changed.json()]).toEqual([409, { error: "not_waiting" }]);
+    const dayOf = (await pool.query<{ day: string }>("select day::text as day from bubbles where id = $1", [id])).rows[0]?.day;
+    expect(dayOf).toBe("2026-12-13");
   });
 
   // "A make-up promise … it made deleted." Break: Pick a new day's promise left on Monday after a Yes.
@@ -350,6 +387,23 @@ describe("when a day settles", () => {
     await call(a, "GET", "/v1/today");
     expect(await settledBy()).toEqual([{ day: SAT, settled_by: "closed" }]);
     expect(await stateOf(run, null)).toMatchObject({ state: "missed" });
+  });
+
+  // A kept promise on Sunday floats off Sam's Saturday rhythm nudge: Saturday waits out the guard too, so the answer
+  // can still change (/code-review). Break: Saturday settling at once, then reopened on a settled day.
+  it("holds a day whose rows a tap took away, like the tapped day", async () => {
+    await pool.query("update friends set created_at = '2026-11-28T09:00:00Z' where id = $1", [sam]);
+    await rhythmNudge();
+    accounts.clock.now = at("2026-12-13T10:00:00Z");
+    const sunday = (await make(a, { day: "2026-12-13", friendIds: [sam] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-14T09:00:00Z");
+    const kept = await tap(a, { bubbleId: sunday, friendId: sam, day: "2026-12-13", answer: "yes" });
+    expect(kept.json<{ closed: { day: string }[] }>().closed.map((r) => r.day)).toEqual([SAT]);
+    await call(a, "GET", "/v1/today");
+    expect(await settled(a.id)).toEqual([]);
+    accounts.clock.now = at("2026-12-14T09:00:11Z");
+    await call(a, "GET", "/v1/today");
+    expect((await settled(a.id)).map((d) => d.day)).toEqual([SAT, "2026-12-13"]);
   });
 
   // "Once the day has settled" its rows can't be changed. Break: an answer rewriting a day already counted.
