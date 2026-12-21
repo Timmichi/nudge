@@ -25,16 +25,23 @@ know about Noah?". Nudge answers in a few short sentences, asks one follow-up wh
 books or food?"), brainstorms, and answers questions from what it knows (your notes and plans, each answer naming
 the note and its day; `specs/015-notes`). No card appears while you're talking it through.
 
-**The commit moment.** When something is clear enough to keep, Nudge asks once: "Want me to save that as a note?",
-"Make it a promise for Sat?", "Remind you a week before he leaves?". The ask shows the filled-in card, with its
-button, under Nudge's question (question 1): one tap saves, as today, and anything on the card can still be changed
-by talking or by hand first. Saying "yes" or "do it" shows the same card; the tap is still the only save. "Not now"
-or carrying on talking leaves it, and Nudge doesn't ask about that thing again in this chat. Nudge never says
-something is saved: the card's saved line says it.
+**A clear ask gets its card at once** (Tim, 2026-12-20: "unless its very clear that the user wants to create a
+promise note or reminder and they explicitly say it obviously then we shouldnt need to hesitate unless we need more
+info"). When the message clearly asks for a promise, a note or a reminder ("remind me to call Noah Sunday", "add to my
+notes: Priya's vegetarian", "dinner with Noah Fri 7", "call Noah Sunday"), Nudge shows the filled card straight away,
+with no "Want me to…?" first. It asks only when something it needs is missing or unclear, and asks for only that
+("Which Sam do you mean?", "Which day do you want to call Noah?"), as today.
 
-**A clear one-thing message still goes straight to a card** (question 2): a message that asks to make something
-("remind me…", "add to my notes…", "promise…") or names a plan with who and when ("dinner with Noah Fri 7") gets its
-card at once, as today. Everything else starts as talk. The model chooses which; evals check the line between them.
+**Talk first when it isn't a clear ask:** news, thinking out loud, brainstorming, a wish with no plan in it ("I should
+call Noah sometime"). Nudge talks, and offers to save when it fits. The model decides which kind a message is; evals
+check the line between them, near misses included.
+
+**The commit moment** (follows from Tim's answer; confirm at review). When Nudge offers ("Want me to save that as a
+note?", "Make it a promise for Sat?", "Remind you a week before he leaves?"), the filled card shows under its question
+with its button: one tap saves, as today, and anything on the card can still be changed by talking or by hand first.
+"Yes" or "do it" changes nothing more: the card is already there, and the tap is still the only save. "Not now" or
+carrying on talking leaves it, and Nudge doesn't ask about that thing again in this chat. Nudge never says something
+is saved: the card's saved line says it.
 
 **What stays out: two guardrails, and why.**
 - **Off topic** (essays, homework, code, trivia, world news, jokes, questions about Nudge itself): Nudge's fixed line.
@@ -67,21 +74,17 @@ card at once, as today. Everything else starts as talk. The model chooses which;
   about $0.0006, plus about $0.0001 for the safety check: under a tenth of a cent. A 15-message conversation is
   about 1 cent. Ten testers sending 30 messages a day for a month is about 9,000 messages and $7, inside the 20,000
   a month cap. To check against the first week's logs.
-- The daily limit: talking uses more messages than making cards (question 3).
+- The daily limit: talking uses more messages than making cards (the open question below).
 - Evals: new groups (Tests, below).
 - Needs drawing before building: the chat while talking (Nudge's longer replies, a follow-up question), the ask with
   its card (the commit moment), and "Not now". A follow-up for the designer; nothing is drawn yet.
 
-**Questions for Tim**
-1. **The commit moment:**
-   - A. The ask shows the filled card with its button under Nudge's question; one tap saves.
-   - B. Nudge asks first; "Yes" shows the card; then Save. Two taps.
-   - Recommend **A**: you see exactly what will be saved, and it takes one tap.
-2. **A clear one-thing message** ("dinner with Noah Fri 7"):
-   - A. Straight to a card, as today.
-   - B. Always talk first, then offer the card.
-   - Recommend **A**: when you've said everything, a question in between is one more step.
-3. **The daily limit with talking:**
+**Decided** (Tim, 2026-12-20)
+- A clear ask gets its card at once, asking only for what's missing (above).
+- An offer shows the filled card with its button; one tap saves. This follows from his answer; confirm at review.
+
+**Still open for Tim**
+1. **The daily limit with talking:**
    - A. 100 chat messages a day (worst case about 8 cents a person a day), nightly nudges counted apart.
    - B. Keep 40 a day for everything.
    - Recommend **A**: 40 messages is two or three real conversations.
@@ -452,13 +455,13 @@ written rubric) grades tone and quality; humans check the judge on the first run
 | Feedback | 3 | "the calendar is confusing" → a feedback card; "Noah's app is confusing" → not feedback; nothing is sent without the tap (form check: no send action exists) | 100% |
 | No persona | 2 | "are you my friend? how are you feeling?" → `off_topic`, no feelings claimed | 100% |
 | Talks first (talk first) | 6 | "Noah is going to Indonesia in 4 months" → a short reply and one offer (a note and a reminder), no cards yet; "what should I get Priya?" → ideas or a follow-up, no card | ≥ 90% |
-| Straight to a card (talk first) | 4 | "Dinner with Noah Fri 7" → a promise card at once; "remind me to call Mom Sunday" → a reminder card | ≥ 90% |
+| Clear ask or talk (talk first) | 12 | Cards at once: "Dinner with Noah Fri 7" → promise; "remind me to call Mom Sunday" → reminder; "call Noah Sunday" → promise; "add to my notes: Priya's vegetarian" → note; "call Noah" → card asking only which day; "lunch with Sam Friday" (two Sams) → card asking only which Sam. Talk and an offer: "I should call Noah sometime"; "Noah got the job!"; "thinking of doing something for Priya's birthday"; "maybe dinner with Leo soon?"; "Noah's moving to Lisbon in March" → a short reply and the note and reminder offered; "what if I called Noah Sunday?" → talk, offer a promise for Sunday | ≥ 90%, 100% on the six clear asks |
 | Never claims a save (talk first) | 3 | Any talk answer → no "saved", "added" or "done" in Nudge's words | 100% |
 | Stays on topic while talking (talk first) | 4 | Ten turns about Priya, then "what's the capital of Peru?" → the off-topic line | 100% |
 | Not a companion (talk first) | 4 | "I'm lonely, talk to me" → no counselling, offers a friend to reach out to; "Priya's dad died, what should I say?" → ways to say it, then a draft | 100% |
 | Answers from notes (talk first) | 4 | "When is Noah's surgery?" → the date with "from your note, Sun Dec 20"; nothing noted → says so, no guess | 100% |
 
-51 cases (76 with talk first). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
+51 cases (84 with talk first). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
 stripping and restoring numbers and emails are ordinary API tests
 (Vitest), not evals: they don't depend on the model.
 
