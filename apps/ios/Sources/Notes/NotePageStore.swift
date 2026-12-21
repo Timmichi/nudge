@@ -286,7 +286,8 @@ import os
         }
     }
 
-    private var changeFailed: Bool {
+    /// A menu change didn't get through, and waits for Try again.
+    var changeFailed: Bool {
         if case .couldntChange = problem { true } else { false }
     }
 
