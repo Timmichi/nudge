@@ -172,3 +172,51 @@ extension UIColor {
             blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }
+
+/// The streak milestone screen's colours (boards `Moment/streak milestone · 1 · day 29`, `· 2`, `· 3 · gold`; the other
+/// colours on the explore board's "streak milestones at 7, 100 and 365"). Night is the same for every colour.
+enum MilestoneColor {
+    static let night = [Color(hex: 0x2B3A66), Color(hex: 0x141C33), Color(hex: 0x0D1324)]
+}
+
+extension StreakFlame.Tier {
+    /// The colour's sparks: the embers round the flame it grows out of, and the swirl as it changes.
+    var spark: Color {
+        switch self {
+        case .starter, .orange: Color(hex: 0xFF9A4A)
+        case .gold: Color(hex: 0xFFD36B)
+        case .blue: Color(hex: 0x7CC0FF)
+        case .violet: Color(hex: 0xB48CFF)
+        }
+    }
+
+    /// The screen it fills once it has changed, top to bottom.
+    var fill: [Color] {
+        switch self {
+        case .starter, .orange: [Color(hex: 0xFFE9D9), Color(hex: 0xFFB27A), Color(hex: 0xF2702E)]
+        case .gold: [Color(hex: 0xFFF4D1), Color(hex: 0xFFD86E), Color(hex: 0xF5A93A)]
+        case .blue: [Color(hex: 0xE6F2FF), Color(hex: 0x93C7FF), Color(hex: 0x3E80E0)]
+        case .violet: [Color(hex: 0xF2E8FF), Color(hex: 0xC7A6FF), Color(hex: 0x7A4FE0)]
+        }
+    }
+
+    /// The words on that screen.
+    var words: Color {
+        switch self {
+        case .starter, .orange: Color(hex: 0x3A1405)
+        case .gold: Color(hex: 0x3B1D0A)
+        case .blue: Color(hex: 0x0B2447)
+        case .violet: Color(hex: 0x2A0F4D)
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .starter: "small"
+        case .orange: "orange"
+        case .gold: "gold"
+        case .blue: "blue"
+        case .violet: "violet"
+        }
+    }
+}

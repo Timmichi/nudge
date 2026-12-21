@@ -301,6 +301,21 @@ struct NudgeUISnapshotTests {
             named: "finish-chips-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    // The milestone screen (frames `Moment/streak milestone · 1` to `· 3 · gold`, and the explore board's 7, 100 and
+    // 365): gold's three steps, then orange, blue and violet filling the screen, each drawn small to keep its picture
+    // under 200 KB. One look, the same in dark mode. Break: a colour's fill, words or flame changed, the old number
+    // missing while it rolls, or the waving Nudge gone.
+    @Test(arguments: [
+        (30, StreakMilestone.Step.before), (30, .rolling), (30, .after), (7, .after), (100, .after), (365, .after),
+    ])
+    func streakMilestone(_ days: Int, _ step: StreakMilestone.Step) async throws {
+        let small = 0.2
+        try await assertSnapshot(
+            StreakMilestone(days: days, dayName: "Monday", step: step).frame(width: 402, height: 874)
+                .scaleEffect(small).frame(width: 402 * small, height: 874 * small).environment(\.tabShown, false),
+            named: "streak-milestone-\(days)-\(step)", .light)
+    }
+
     /// Seconds a picture may take to render. A normal one takes under 2.
     private static let renderLimit = 60
 
