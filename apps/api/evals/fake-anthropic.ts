@@ -4,9 +4,10 @@
 import { createServer, type Server } from "node:http";
 import { listen } from "./harness.js";
 
-function answerFor(request: { max_tokens: number; system: string; messages: { content: unknown }[] }): unknown {
+function answerFor(request: { max_tokens: number; system: string | { text: string }[]; messages: { content: unknown }[] }): unknown {
   if (request.max_tokens === 50) return { harmful: false, self_harm: false };
-  if (request.system.startsWith("You write a short text message")) return { text: "Thinking of you. Want to talk tonight?" };
+  const system = typeof request.system === "string" ? request.system : (request.system[0]?.text ?? "");
+  if (system.startsWith("You write a short text message")) return { text: "Thinking of you. Want to talk tonight?" };
   const content = request.messages[0]?.content;
   const sent = JSON.stringify(content);
   const today = /\\"today\\":\\"(\d{4}-\d{2}-\d{2})\\"/.exec(sent)?.[1] ?? "2099-01-01";

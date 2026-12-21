@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendFor, mentionedIn, namedIn, plainName, spelledAs } from "../src/rules/friend-names.js";
+import { friendFor, mentionedIn, namedIn, plainName, shortlist, spelledAs } from "../src/rules/friend-names.js";
 
 // Which friend a name means (specs/010-nudge-agent, "The AI calls"). Friends as in the evals (Noah, Jeun, Priya, Mom,
 // Ana), plus Ken to show short names.
@@ -80,6 +80,29 @@ describe("namedIn", () => {
     const noahs = [{ id: "a", shortName: "Noah" }, { id: "b", shortName: "Noah" }, { id: "s", shortName: "Sam" }];
     expect(namedIn("ideas for Noah and Sam", noahs).map((f) => f.id)).toEqual(["s"]);
     expect(mentionedIn("ideas for Noah and Sam", noahs).map((f) => f.id)).toEqual(["a", "b", "s"]);
+  });
+});
+
+describe("shortlist", () => {
+  // Spec 010, "The AI calls": every friend up to 50; past that the 20 closest to the message's words, and the friends
+  // the chat's cards are about, in the order of your friends. Break: a friend left out under 51, the misspelled friend
+  // ("Prya") not sent, or a friend on an open card dropped.
+  it("sends every friend up to 50, else the 20 closest and the ones to keep", () => {
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ id: String(i), shortName: `Friend${String(i)}` }));
+    expect(shortlist("dinner", fifty, [])).toEqual(fifty);
+    const many = [...fifty, { id: "p", shortName: "Priya ❤️" }, { id: "k", shortName: "Ken" }];
+    const sent = shortlist("dinner with Prya", many, ["k"]);
+    expect(sent.length).toBe(21);
+    expect(sent.map((f) => f.id)).toEqual(expect.arrayContaining(["p", "k"]) as unknown);
+    expect(sent.at(-1)?.id).toBe("k");
+  });
+
+  // From /code-review: Chinese, Japanese and Thai have no spaces between words, so "给李明打电话" is one word. Break:
+  // 李明 ranked with everyone else and left off.
+  it("finds a name with no capitals inside the words", () => {
+    const fifty = Array.from({ length: 60 }, (_, i) => ({ id: String(i), shortName: `Friend${String(i)}` }));
+    const sent = shortlist("给李明打电话", [...fifty, { id: "l", shortName: "李明" }], []);
+    expect(sent.map((f) => f.id)).toContain("l");
   });
 });
 

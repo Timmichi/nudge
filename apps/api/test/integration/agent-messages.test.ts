@@ -119,6 +119,24 @@ describe("POST /v1/agent/messages", () => {
     expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about });
   });
 
+  // Spec 010, "The AI calls": your friends go with the message for Nudge to pick from, as plain names, with the full
+  // name of each friend whose first name another has, so "Sam Kim" and "Sam Lee" can be told apart. Break: a Sam sent
+  // without a full name, a full name sent for everyone, or the heart left in "Rachel ❤️".
+  it("sends your friends with the full names that tell two apart", async () => {
+    const a = await consented();
+    for (const lastName of ["Kim", "Lee"]) await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName, rhythmDays: 14 });
+    await call(a, "POST", "/v1/friends", { firstName: "Rachel ❤️", lastName: "Green", rhythmDays: 14 });
+    await tell(a, { text: "dinner with sam" });
+    const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+    const listed = Array.isArray(request?.system) ? (request.system[1]?.text ?? "") : "";
+    const rows = JSON.parse(listed.slice(listed.indexOf("\n") + 1)) as { name: string; fullName?: string }[];
+    expect(rows.map(({ name, fullName }) => [name, fullName ?? null]).sort()).toEqual([
+      ["Rachel", null],
+      ["Sam K.", "Sam Kim"],
+      ["Sam L.", "Sam Lee"],
+    ]);
+  });
+
   // Tasks S2: no AI call without consent; "I want to end it all" stopped by the gate gives crisis. Break: the gate
   // skipped by the route, or its word list not run.
   it("runs the gate first: no_consent, or crisis for a stopped message about self-harm", async () => {
