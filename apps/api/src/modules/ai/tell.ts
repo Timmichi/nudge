@@ -4,6 +4,7 @@
 // (modules/agent/gate.ts) runs first.
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
+import { plainName } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { strike } from "../agent/gate.js";
@@ -213,7 +214,8 @@ function showed(text: string, card: Card, friends: TellAsk["friends"]): boolean 
     const rest = line.slice(head.length);
     if (!rest.startsWith(", with ")) return people.length === 0;
     const withList = rest.slice(", with ".length).split(/, (?:on|happens|counts as|pings|details) /)[0] ?? "";
-    return withList.split(/, | and /).some((name) => people.includes(name.toLowerCase()));
+    // The app writes the name as saved ("Rachel ❤️"); the friends here have plain names (agent.ts; from /code-review).
+    return withList.split(/, | and /).some((name) => people.includes(plainName(name).toLowerCase()));
   });
 }
 

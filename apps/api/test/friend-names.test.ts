@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendFor, mentionedIn, namedIn, spelledAs } from "../src/rules/friend-names.js";
+import { friendFor, mentionedIn, namedIn, plainName, spelledAs } from "../src/rules/friend-names.js";
 
 // Which friend a name means (specs/010-nudge-agent, "The AI calls"). Friends as in the evals (Noah, Jeun, Priya, Mom,
 // Ana), plus Ken to show short names.
@@ -80,5 +80,42 @@ describe("namedIn", () => {
     const noahs = [{ id: "a", shortName: "Noah" }, { id: "b", shortName: "Noah" }, { id: "s", shortName: "Sam" }];
     expect(namedIn("ideas for Noah and Sam", noahs).map((f) => f.id)).toEqual(["s"]);
     expect(mentionedIn("ideas for Noah and Sam", noahs).map((f) => f.id)).toEqual(["a", "b", "s"]);
+  });
+});
+
+describe("plainName", () => {
+  // docs/copy.md, "Names in sentences" (Tim, 2026-12-20: "Take a break from Rachel ❤️?"). Break: an emoji, a flag, a
+  // skin tone or a family's joiners left in, or a letter, digit or dash taken out of a real name.
+  it("takes emoji and decorative symbols out of a name, and keeps every letter", () => {
+    const said = ["Rachel ❤️", "❤️ Mom", "Sam 🏀🔥", "Ana 🇵🇹", "Jo 👍🏽", "Mum 👨‍👩‍👧", "Kai 1️⃣", "Lou ♡", "Bea ★ Kim", "Ren❤Ito"];
+    expect(said.map(plainName)).toEqual(["Rachel", "Mom", "Sam", "Ana", "Jo", "Mum", "Kai", "Lou", "Bea Kim", "Ren Ito"]);
+    // "ශ්‍රී" (Sri) has a joiner between its letters, as Sinhala and Malayalam write (from /code-review).
+    const kept = ["Zoë", "李明", "Jean-Luc", "Sam K.", "Agent 47", "O'Neil", "#1 Fan", "ශ්\u200Dරී"];
+    expect(kept.map(plainName)).toEqual(kept);
+  });
+
+  // Break: a friend saved as only emoji named "" in a sentence ("Take a break from ?").
+  it("keeps a name that is only emoji as saved", () => {
+    expect(["🐶", "❤️🔥"].map(plainName)).toEqual(["🐶", "❤️🔥"]);
+  });
+});
+
+describe("names with emoji", () => {
+  // Tim, 2026-12-20: his friend is saved as "Rachel ❤️". Break: "rachel" in the chat finds no one, or the words Nudge
+  // writes ("Dinner with Rachel") don't find her.
+  const rachel = { id: "r", shortName: "Rachel ❤️" };
+  it("finds a friend saved with emoji by the plain name", () => {
+    expect(friendFor("rachel", [rachel, ...friends])?.id).toBe("r");
+    expect(friendFor("Rachel ❤️", [rachel, ...friends])?.id).toBe("r");
+    expect(friendFor("mom", [{ id: "m", shortName: "❤️ Mom" }])?.id).toBe("m");
+    expect(namedIn("Dinner with Rachel", [rachel], true).map((f) => f.id)).toEqual(["r"]);
+    expect(mentionedIn("Call Rachel's mom", [rachel]).map((f) => f.id)).toEqual(["r"]);
+  });
+
+  // Break: the card's title gets the heart ("Dinner with Rachel ❤️"), against "Names in sentences".
+  it("spells a slip as the plain name", () => {
+    expect(spelledAs("Dinner with Rachl", "Rachl", rachel)).toBe("Dinner with Rachel");
+    // Written with the heart, as saved (from /code-review). Break: "Dinner with Rachel ❤️" kept.
+    expect(spelledAs("Dinner with Rachel ❤️", "Rachel ❤️", rachel)).toBe("Dinner with Rachel");
   });
 });

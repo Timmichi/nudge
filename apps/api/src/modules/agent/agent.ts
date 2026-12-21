@@ -5,7 +5,7 @@ import type pg from "pg";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
-import { mentionedIn } from "../../rules/friend-names.js";
+import { mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
@@ -79,7 +79,8 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
   const stretch = stretchOf(friend, today);
   return {
     id: friend.id,
-    shortName: friend.shortName,
+    // Nudge's lines and the model read the plain name ("Rachel", for "Rachel ❤️"; docs/copy.md, "Names in sentences").
+    shortName: plainName(friend.shortName),
     rhythm: friend.rhythmDays === null || stretch === null ? null : { days: friend.rhythmDays, dueOn: stretch.dueOn },
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
     notes: notes.rows.map((n) => n.text),
@@ -187,7 +188,8 @@ export function createAgent(
     const ask = {
       text: message.text,
       spoken: message.spoken,
-      friends: yours.map((f) => ({ id: f.id, shortName: f.shortName })),
+      // Plain names, as Nudge writes them in its lines and titles ("Dinner with Rachel"; docs/copy.md).
+      friends: yours.map((f) => ({ id: f.id, shortName: plainName(f.shortName) })),
       today,
       date: localAt(user.timeZone, clock).day,
       time: localAt(user.timeZone, clock).time,

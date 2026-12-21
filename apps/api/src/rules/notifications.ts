@@ -1,5 +1,6 @@
 // Nudge's own notifications (specs/012-reminders, spec 9): when each is due and what it says. Plain values: no database
 // and no clock. The words follow docs/copy.md: what happened and what to do, a title of a few words.
+import { plainName } from "./friend-names.js";
 import { pingNudgeDay, type Ping } from "./reminders.js";
 import { addDays } from "./today.js";
 import { clockWord, onDay } from "./words.js";
@@ -32,8 +33,8 @@ export function dueDay(at: string, now: Ping): string | null {
   return pingNudgeDay({ day: dueOn, time: at });
 }
 
-// "Basketball with Sam", or "Basketball" for just you.
-const named = (thing: Named): string => (thing.friend === null ? thing.text : `${thing.text} with ${thing.friend}`);
+// "Basketball with Sam", or "Basketball" for just you. The plain name ("Sam", for "Sam 🏀"; docs/copy.md).
+const named = (thing: Named): string => (thing.friend === null ? thing.text : `${thing.text} with ${plainName(thing.friend)}`);
 
 // "Basketball with Sam and 2 more".
 const andMore = (things: [Named, ...Named[]]): string =>

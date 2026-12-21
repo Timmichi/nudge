@@ -7,6 +7,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { fallbackFor } from "../../rules/fallbacks.js";
+import { plainName } from "../../rules/friend-names.js";
 import { firstPassing } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
@@ -97,7 +98,8 @@ export const formatOf = (schema: z.ZodType) => ({ type: "json_schema" as const, 
 
 // What is sent about one friend (question B).
 export const sentAbout = (friend: FriendToWrite) => ({
-  name: friend.shortName,
+  // The plain name, so the nudges Nudge writes say "Call Rachel", not "Call Rachel ❤️" (docs/copy.md).
+  name: plainName(friend.shortName),
   rhythm: `every ${String(friend.rhythmDays)} days`,
   due: `${onDay(friend.dueOn, { weekday: "short" })} ${onDay(friend.dueOn, { month: "short", day: "numeric" })}`,
   recent: friend.recent.slice(0, 10).map(({ title, countsAs, outcome }) => ({ title, countsAs, outcome })),

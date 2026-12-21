@@ -100,6 +100,11 @@ Decided 2026-12-06 (see `docs/history.md`).
   The server works it out on every read (nothing is stored), so adding a second Sam changes the first Sam's short
   name too, and every screen says the same thing. A bubble's person chip shows the current short name; words already
   saved on a bubble keep what they said, as any saved words do.
+- **Emoji in a name** (decided 2026-12-20): allowed and kept as saved ("Rachel ❤️"). A name on its own, as a label
+  (the page's title, a Friends row, a chip), shows as saved; inside a sentence, a notification, Nudge's chat lines, the
+  titles Nudge writes and what is sent to the AI, the plain name is used, with emoji and decorative symbols taken out
+  ("Take a break from Rachel?"). A name that is only emoji stays as saved. The chat finds "rachel" as "Rachel ❤️".
+  `docs/copy.md`, "Names in sentences".
 - **Initials:** first letters of the first and last names ("SK"), or of the first name alone.
 - **Add from Contacts:** fills in the names, the birthday and the link to the contact. The name can still be typed.
 - **The photo lives on the phone:** Nudge asks for Contacts access once (full or "only these contacts"), keeps each

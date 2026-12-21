@@ -4,6 +4,7 @@
 // ping's moment is its day and time in the owner's current time zone. Over an hour late (the server was down), it
 // isn't sent: it's already in the tray.
 import type pg from "pg";
+import { plainName } from "../../rules/friend-names.js";
 import { pingNudgeDay } from "../../rules/reminders.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
@@ -34,8 +35,9 @@ export interface Due {
 // What a ping shows (spec, "Wording" and decision 8): the friend's name leads the title, then the thing. A reminder's
 // body is its details; a promise's says when it is ("Today at 7 PM").
 export function pingNote(due: Due): Note {
+  // The plain name ("Rachel", for "Rachel ❤️"; docs/copy.md, "Names in sentences").
   const name =
-    due.firstName === null ? null : shortNameOf({ firstName: due.firstName, lastName: due.lastName }, due.shared === true);
+    due.firstName === null ? null : plainName(shortNameOf({ firstName: due.firstName, lastName: due.lastName }, due.shared === true));
   const who = name === null ? null : due.others > 0 ? `${name} and ${String(due.others)} more` : name;
   const title = who === null ? due.what : `${who} · ${due.what}`;
   if (due.promiseDay === null) return { title, body: due.details, open: "tray" };
