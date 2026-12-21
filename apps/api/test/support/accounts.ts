@@ -9,6 +9,7 @@ import { createUserStore } from "../../src/modules/me/users.js";
 import { createFriendStore } from "../../src/modules/friends/friends.js";
 import { createBubbleStore } from "../../src/modules/today/bubbles.js";
 import { createNoteStore } from "../../src/modules/notes/lines.js";
+import { createPageStore } from "../../src/modules/notes/pages.js";
 import { createReminderStore } from "../../src/modules/reminders/store.js";
 import { createReminderAnswers } from "../../src/modules/reminders/answers.js";
 import { createDeviceStore } from "../../src/modules/reminders/devices.js";
@@ -127,7 +128,7 @@ export async function testAccounts(
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool, ai),
-    notes: createNoteStore(pool),
+    notes: { ...createNoteStore(pool), ...createPageStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
     // On, with Anthropic faked by `ai` (or none: the agent is off).
     agent: createAgent(pool, ai, {
