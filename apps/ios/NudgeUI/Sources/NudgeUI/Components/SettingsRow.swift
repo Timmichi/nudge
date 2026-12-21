@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// One row on a settings page: the title, an optional line under it, and an optional value and chevron (the Settings
 /// frames, option B). Rows go inside a `SettingsGroup`, which draws the lines between them.
@@ -139,6 +140,93 @@ private struct SegmentedChoice<Value: Hashable>: View {
     }
 }
 
+/// A settings row with a switch, and an optional time beside it (board "Settings/notifications", Tim 2026-12-20):
+/// tap the time to change it in iOS's small time picker, in 5-minute steps; flip the switch to turn it off. Off, the
+/// time stays where it is, greyed and not tappable, so the card never changes size. `dimmed` when iOS Settings blocks
+/// the app's notifications: the row stays as chosen and can still be changed.
+public struct SettingsSwitchRow: View {
+    let title: String
+    let subtitle: String
+    @Binding var isOn: Bool
+    let time: Binding<Date>?
+    let dimmed: Bool
+
+    public init(
+        _ title: String, subtitle: String, isOn: Binding<Bool>, time: Binding<Date>? = nil, dimmed: Bool = false
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self._isOn = isOn
+        self.time = time
+        self.dimmed = dimmed
+    }
+
+    public var body: some View {
+        HStack(spacing: NudgeSpace.m) {
+            SettingsRowTitle(title, subtitle: subtitle, tint: NudgeColor.ink)
+            if let time {
+                TimeChip(time: time).fixedSize().disabled(!isOn).accessibilityLabel("\(title) time")
+            }
+            Toggle(isOn: $isOn) { EmptyView() }.labelsHidden().tint(NudgeColor.maroonFill).accessibilityLabel(title)
+                .accessibilityHint(subtitle)
+        }
+        .settingsRowPadding(hasSubtitle: true)
+        .opacity(dimmed ? 0.5 : 1)
+    }
+}
+
+/// iOS's compact time picker, which SwiftUI's `DatePicker` can't set to 5-minute steps. It saves as soon as the wheel
+/// stops.
+private struct TimeChip: UIViewRepresentable {
+    @Binding var time: Date
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeUIView(context: Context) -> UIDatePicker {
+        let picker = UIDatePicker()
+        picker.datePickerMode = .time
+        picker.preferredDatePickerStyle = .compact
+        picker.minuteInterval = 5
+        picker.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+        return picker
+    }
+
+    func updateUIView(_ picker: UIDatePicker, context: Context) {
+        context.coordinator.time = $time
+        if picker.date != time { picker.date = time }
+        picker.isEnabled = isEnabled
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(time: $time) }
+
+    final class Coordinator: NSObject {
+        var time: Binding<Date>
+        init(time: Binding<Date>) { self.time = time }
+        @objc func changed(_ picker: UIDatePicker) { time.wrappedValue = picker.date }
+    }
+}
+
+/// Every state, for previews, the gallery and the snapshot tests: all on, one off (its time greyed in place), and
+/// dimmed while iOS Settings blocks notifications. The times are iOS's own picker, which a snapshot can't draw.
+public struct SettingsSwitchStates: View {
+    public init() {}
+
+    public var body: some View {
+        let six = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: .now) ?? .now
+        VStack(spacing: NudgeSpace.l) {
+            ForEach(0..<3) { state in
+                SettingsGroup {
+                    SettingsSwitchRow(
+                        "Still open", subtitle: "When something on Today isn't answered yet",
+                        isOn: .constant(state != 1), time: .constant(six), dimmed: state == 2)
+                    SettingsSwitchRow(
+                        "Check-in warning", subtitle: "About an hour before a check-in closes", isOn: .constant(true),
+                        dimmed: state == 2)
+                }
+            }
+        }
+    }
+}
+
 /// A rounded card of settings rows with an optional small label above it ("LOOK"); lines go between the rows.
 public struct SettingsGroup<Content: View>: View {
     let label: String?
@@ -233,4 +321,26 @@ private enum Appearance: Hashable { case system, light, dark }
         }
     }
     .padding(NudgeSpace.l).frame(maxHeight: .infinity).settingsBackground()
+}
+
+#Preview("Switch rows") {
+    ScrollView { SettingsSwitchStates().padding(NudgeSpace.l) }.settingsBackground()
+}
+
+#Preview("Switch rows, dark") {
+    ScrollView { SettingsSwitchStates().padding(NudgeSpace.l) }.settingsBackground().preferredColorScheme(.dark)
+}
+
+#Preview("Switch rows, largest text") {
+    ScrollView { SettingsSwitchStates().padding(NudgeSpace.l) }.settingsBackground().dynamicTypeSize(.accessibility3)
+}
+
+#Preview("Switch row, try it") {
+    @Previewable @State var isOn = true
+    @Previewable @State var time = Date.now
+    SettingsGroup {
+        SettingsSwitchRow(
+            "Evening review", subtitle: "Tomorrow's promises, while you can still move them", isOn: $isOn, time: $time)
+    }
+    .padding().settingsBackground()
 }

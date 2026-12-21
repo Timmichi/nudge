@@ -113,6 +113,7 @@ public struct ComponentsGallery: View {
                         "Appearance", subtitle: "Dark is Obsidian. Changes right away.",
                         options: [(0, "System"), (1, "Light"), (2, "Dark")], selection: $sampleChoice)
                 }
+                SettingsSwitchStates()
                 SettingsGroup {
                     SettingsRow("Sign out", style: .signOut) {}
                     SettingsRow("Delete account", subtitle: "Everything goes. Asks you first.", style: .danger) {}
