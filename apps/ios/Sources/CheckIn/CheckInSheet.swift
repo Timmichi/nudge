@@ -38,7 +38,10 @@ struct CheckInSheet: View {
             if store.done {
                 NudgeButton("Back to Today", action: onSubmit)
             } else {
+                // Full width, so the footer's backing runs across the sheet over rows scrolled under it, as it does
+                // behind a main button; alone, the quiet link's backing was a box over the note.
                 NudgeButton(store.anySaved ? "Saved · Finish later" : "Finish later", kind: .quiet, action: onLater)
+                    .frame(maxWidth: .infinity)
             }
         }
     }
