@@ -46,6 +46,13 @@ struct PromiseRemindMe: View {
 
     private var today: String { store.board?.days.first?.date ?? NudgeDay.of(.now) }
 
+    /// The reminder the row shows: Today's copy while the promise is on Today (read again after every save, so never
+    /// older); past Today's 7 days, what the card last saved, else the copy it opened with.
+    static func shown(onToday: PromiseItem?, saved: ReminderItem?, opened: PromiseItem?) -> ReminderItem? {
+        if let onToday { return onToday.reminder }
+        return saved ?? opened?.reminder
+    }
+
     /// The pings the row shows: those not sent yet, soonest first.
     static func toCome(_ reminder: ReminderItem) -> [ReminderItem.Ping] { reminder.pings.filter { !$0.sent } }
 

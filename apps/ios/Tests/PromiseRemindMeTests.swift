@@ -81,6 +81,22 @@ import Testing
         #expect(PromiseRemindMe.pings([six], replacing: nil, with: six) == [six])
     }
 
+    // The row reads Today's copy while the promise is on Today (read again after every save), and what the card last
+    // saved only past Today's 7 days. Break: the card's saved copy winning over Today's newer one (a ping sent, a
+    // change made elsewhere), so a sent ping shows as still to come and the next change sends an old `was` and pings
+    // list; or a promise moved past Today's 7 days showing the copy it opened with, not what the card saved.
+    @Test func theRowShowsTheNewestCopy() async throws {
+        let (store, _) = await store([Self.today(on: true)])
+        let onToday = try #require(store.board?.days.first?.open.first?.promise)
+        let opened = try #require(onToday.reminder)
+        let saved = ReminderItem(
+            id: "r1", friendId: "sam", what: "Dinner", details: "", happensOn: "2027-12-18", day: "2027-12-18",
+            pings: [.init(day: "2027-12-18", time: "17:00")])
+        #expect(PromiseRemindMe.shown(onToday: onToday, saved: saved, opened: onToday) == opened)
+        #expect(PromiseRemindMe.shown(onToday: nil, saved: saved, opened: onToday) == saved)
+        #expect(PromiseRemindMe.shown(onToday: nil, saved: nil, opened: onToday) == opened)
+    }
+
     // The frame's row: "6 PM" on the promise's own day, "Sat 9 AM" another day. Break: a ping on another day shown
     // with no day, so it reads as the promise's day.
     @Test func aPingNamesItsDayUnlessItIsThePromisesDay() {

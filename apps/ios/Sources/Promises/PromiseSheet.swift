@@ -617,9 +617,10 @@ struct PromiseSheet: View {
         }
     }
 
-    /// A Remind me ping, changed, added or taken off (one of two or more); Done saves the pings at once.
-    /// Its Remind me row's reminder: as this card last saved it, else as Today (or Coming up) read it.
-    private var reminder: ReminderItem? { savedReminder ?? current?.reminder }
+    /// Its Remind me row's reminder: Today's copy while it's on Today, else as this card last saved it.
+    private var reminder: ReminderItem? {
+        PromiseRemindMe.shown(onToday: onToday, saved: savedReminder, opened: promise)
+    }
 
     /// A Remind me ping, changed, added or taken off (one of two or more); Done saves the pings at once. Switched on
     /// with none still to come, the time picked comes first, then the switch.
