@@ -29,6 +29,11 @@ struct ProposedCard: Codable, Equatable, Sendable {
     var pings: [Ping]
     /// What Nudge couldn't tell ("what", "day", "friends", "pings"): the card waits for it.
     var needed: [String]
+    /// Nudge offered it while talking (talk first): its buttons are Promise it and a quiet Not now. Optional, so chats
+    /// kept before it still load.
+    var offered: Bool? = nil
+    /// Not now was tapped on the offer: "Not saved", with the save as a link, and Nudge is told not to offer it again.
+    var notNow: Bool? = nil
     /// In an answer only: the open card this one replaces, as the app sent it (its chat item's id). Never kept.
     var ref: String? = nil
     /// The id its save sends (a promise's id, or an action id). New whenever the card changes, so a save that got no
@@ -105,7 +110,7 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
 
 /// The chat's words that aren't the model's (spec 010, "Fixed words"), and how the app words a change.
 enum ChatWords {
-    static let offTopic = "I can only help with your friends and plans: promises, reminders, notes, ideas and texts."
+    static let offTopic = "I can only talk about your friends and plans."
     static let cannotHelp = "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder."
     /// Words Nudge can't read ("J", "Hhjk"; Tim's answer 10, 2026-12-17).
     static let unclear = "I didn't catch that. Try something like \u{201C}Dinner with Noah Friday at 7\u{201D}."
@@ -199,6 +204,8 @@ enum ChatWords {
             words += ", pings " + card.pings.map { "\($0.day) \($0.time)" }.joined(separator: ", ")
         }
         if !card.details.isEmpty { words += ", details \"\(card.details)\"" }
+        // An offer turned down: Nudge doesn't offer it again in this chat (talk first).
+        if card.notNow == true { words += ", not now" }
         return words
     }
 }

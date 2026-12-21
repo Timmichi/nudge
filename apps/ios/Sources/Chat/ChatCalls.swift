@@ -15,6 +15,8 @@ enum ChatCalls {
         /// 7).
         case who(friendIds: [String])
         case feedback(line: String, words: String)
+        /// Talk first: Nudge's own words, and the cards it offers to save under them (none while you're talking it over).
+        case talk(line: String, [ProposedCard])
         case offTopic, cannotHelp, unclear, crisis, paused, dailyLimit, noConsent
     }
 
@@ -32,7 +34,7 @@ enum ChatCalls {
     static func length(_ text: String) -> Int { text.unicodeScalars.count }
 
     /// The most turns sent back, and the longest each may be in UTF-16 units (the route's limits).
-    static let turnsSent = 10
+    static let turnsSent = 20
     static let turnLongest = 2000
 
     /// An open card sent with a message, so a change can name it: `ref` is its chat item's id.
@@ -112,7 +114,7 @@ enum ChatCalls {
             return .ideas(line: line, ideas)
         case .feedback: return .feedback(line: line, words: answer.words ?? "")
         // Talk first: Nudge's own words, with what it offers to save under them (none while you're talking it over).
-        case .talk: return .cards(line: line, (answer.cards ?? []).map(card), offerNote: false)
+        case .talk: return .talk(line: line, (answer.cards ?? []).map(card))
         }
     }
 
