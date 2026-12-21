@@ -165,7 +165,9 @@ public struct SettingsSwitchRow: View {
         HStack(spacing: NudgeSpace.m) {
             SettingsRowTitle(title, subtitle: subtitle, tint: NudgeColor.ink)
             if let time {
+                // Off, VoiceOver skips the greyed time, which can't be changed; the switch says it's off.
                 TimeChip(time: time, isOn: isOn).fixedSize().accessibilityLabel("\(title) time")
+                    .accessibilityHidden(!isOn)
             }
             Toggle(isOn: $isOn) { EmptyView() }.labelsHidden().tint(NudgeColor.maroonFill).accessibilityLabel(title)
                 .accessibilityHint(subtitle)
