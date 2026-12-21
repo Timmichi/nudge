@@ -2,6 +2,9 @@ name: Evals
 
 # The Nudge agent's evals with the real model (specs/010-nudge-agent, "Tests"; tasks.md S7). A group under its pass
 # bar fails the check.
+# Manual only for now (Tim, 2026-12-21: he tests the evals and the golden set by hand first): a PR or a push runs
+# nothing, and Run workflow on the Actions tab is the only way to call the model. The PR paths stay because
+# scripts/evals-plan.sh reads them. When automatic runs come back:
 # - On a PR that touches the chat's AI code: every case (the spec's groups and evals.md's rows) and the held-out set,
 #   each 3 times, no tone judge, and a failure shows only its case id (about $0.65 a push).
 # - Weekly and by hand: everything (the spec's cases too) with the tone judge (about $2 a run).
@@ -29,9 +32,6 @@ on:
       - apps/api/evals/matrix.ts
       - apps/api/evals/checks.ts
       - apps/api/evals/judge.ts
-  schedule:
-    # Mondays 09:00 UTC: early morning in the US.
-    - cron: "0 9 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -48,6 +48,8 @@ jobs:
   # Whether to call the model (scripts/evals-plan.sh): not under a stacked PR that changes the AI code too, not again
   # on AI code a PR run already tested, and at most 6 runs a day. A skip says why on this job.
   plan:
+    # Manual only for now (see the top): a PR skips the whole check without calling the model.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

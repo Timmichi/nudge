@@ -110,8 +110,7 @@ for i in 1 2 3 4 5; do echo "evals-day-$today-90$i-1"; done >"$work/caches"
 echo "evals-day-2026-01-01-800-1" >>"$work/caches"
 expect 0 run=true "" "5 runs today (and one on another day) leave room for a 6th"
 echo "evals-day-$today-906-1" >>"$work/caches"
-expect 1 run=false "Eval budget for today used; runs again tomorrow or on the weekly run." "the 7th run today is red, with the line saying when it runs"
-expect 0 run=true "" "...but the weekly run goes ahead" schedule
+expect 1 run=false "Eval budget for today used; runs again tomorrow." "the 7th run today is red, with the line saying when it runs"
 expect 0 run=true "" "...and so does a run by hand" workflow_dispatch
 
 touch "$work/down"
