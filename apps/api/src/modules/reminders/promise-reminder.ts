@@ -156,6 +156,25 @@ export async function movePromiseReminder(
   return { pings: before, on: reminder.on };
 }
 
+// Switched on with no ping still to come, a row holding only its default (kept for switching on, or made once the
+// default had passed) gets the default for now: 9 AM, or an hour from now once that has passed (Tim, 2026-12-21).
+// null when a ping is still to come or none is kept, one was picked by hand, or the default for now is none.
+export async function defaultsToSwitchOn(db: Db, userId: string, timeZone: string, now: Date, promiseId: string): Promise<Ping[] | null> {
+  const reminder = await toPing(db, userId, promiseId);
+  const found = await db.query<{ day: string; time: string | null }>(
+    "select day::text, to_char(time, 'HH24:MI') as time from bubbles where id = $1",
+    [promiseId],
+  );
+  const promise = found.rows[0];
+  if (reminder === null || promise === undefined) return null;
+  const before = notSent(reminder.pings);
+  // None kept (each sent, or none made): nothing to bring up to date.
+  if (before.length === 0 || before.some((ping) => allToCome(timeZone, [ping], now))) return null;
+  if (!byDefault(timeZone, reminder.madeAt, promise, before)) return null;
+  const pings = defaultPromisePings(timeZone, now, promise);
+  return pings.length === 0 ? null : pings;
+}
+
 // Undo of a move: the pings it replaced, back, those still to come; and the row on or off as it was. A reminder done or
 // deleted since is left as it is.
 export async function putPingsBack(db: Db, userId: string, now: Date, promiseId: string, before: PingsBefore): Promise<void> {

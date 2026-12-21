@@ -196,6 +196,19 @@ describe("PATCH /v1/reminders/:id switches a promise's Remind me row", () => {
     await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [sent.reminder.id]);
     await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: false });
     expect((await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: true })).json()).toEqual({ error: "no_ping" });
+    // Tim, 2026-12-21: turning on a promise with no time suggests 9 AM, or an hour from now once that has passed. "Gym"
+    // for today kept 11 AM when made at 10 AM; switched on at 2 PM it pings at 3 PM (from /code-review). Break: no_ping
+    // for a row the user never touched, as its kept default has passed.
+    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-14" })).json<Bubble & { reminder: { id: string } }>();
+    accounts.clock.now = new Date("2026-12-14T19:00:00Z");
+    try {
+      expect((await call(a, "PATCH", `/v1/reminders/${gym.reminder.id}`, { on: true })).json()).toMatchObject({
+        on: true,
+        pings: [{ day: "2026-12-14", time: "15:00", sent: false }],
+      });
+    } finally {
+      accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    }
     const byHand = (await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Pick up Sam's jersey" })).json<{ id: string }>();
     const refused = await call(a, "PATCH", `/v1/reminders/${byHand.id}`, { on: false });
     expect(refused.statusCode).toBe(400);
