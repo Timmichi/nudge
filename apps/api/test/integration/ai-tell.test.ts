@@ -606,6 +606,20 @@ describe("tell", () => {
     expect(JSON.stringify(anthropic.sent)).not.toContain(SAM_K);
   });
 
+  // Decision 11: phone numbers and emails are stripped from everything sent, friends' names too. Break: shortName or
+  // fullName going into the friends list as saved.
+  it("strips a phone number or email saved in a friend's name", async () => {
+    const user = await newUser();
+    const anthropic = fakeAnthropic(message(cards(dinner)));
+    const friends = [{ id: NOAH, shortName: "Dan 415-555-0134", fullName: "Dan Fox dan@example.com" }];
+    await tell(anthropic.ai, pool, user, { ...ask("dinner with dan"), friends }, randomUUID(), NOW);
+    const sent = JSON.stringify(anthropic.sent[0]);
+    expect([sent.includes("415"), sent.includes("dan@example.com")]).toEqual([false, false]);
+    const system = anthropic.sent[0]?.system;
+    const listed = Array.isArray(system) ? system[1]?.text ?? "" : "";
+    expect(JSON.parse(listed.slice(listed.indexOf("\n") + 1)) as unknown).toEqual([{ ref: "f1", name: "Dan [phone 1]", fullName: "Dan Fox [email 1]" }]);
+  });
+
   // With prompt caching (tell's rules and friends list), most of the prompt is billed as cache
   // reads and writes, each at its own price (calls.ts). Break: ai_calls keeping only the fresh tokens, so the month's
   // cost reads too low.

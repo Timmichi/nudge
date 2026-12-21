@@ -432,7 +432,15 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
   }));
   const recent = ask.about?.recent ?? [];
   const titles = rest.slice(after, after + recent.length);
-  const notes = rest.slice(after + recent.length);
+  const noteCount = ask.about?.notes.length ?? 0;
+  const notes = rest.slice(after + recent.length, after + recent.length + noteCount);
+  // Each listed friend's names, masked with the rest (see tell), follow the notes: short name, then full name.
+  const friendTexts = rest.slice(after + recent.length + noteCount);
+  const maskedFriends = listed.map((f, i) => ({
+    ...f,
+    shortName: friendTexts[2 * i] ?? "",
+    ...(f.fullName === undefined ? {} : { fullName: friendTexts[2 * i + 1] ?? "" }),
+  }));
   const sent = {
     today: ask.today,
     date: ask.date,
@@ -462,7 +470,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     // byte to each block's end); your friends change only when you add, remove or rename one.
     system: [
       { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
-      { type: "text", text: friendsText(listed), cache_control: { type: "ephemeral" } },
+      { type: "text", text: friendsText(maskedFriends), cache_control: { type: "ephemeral" } },
     ],
     messages: [{ role: "user", content }],
   };
@@ -619,11 +627,13 @@ export async function tell(
   // The friend's bubble titles and notes are masked too, never put back.
   const yours = yourWords(ask);
   const theirs = [...(ask.about?.recent.map((b) => b.title) ?? []), ...(ask.about?.notes ?? [])];
-  const masked = mask([...yours, ...theirs], yours.length);
+  // The friends' names too: a number or email saved in one never goes (tellRequest reads them back from the tail).
+  const listed = listFor(ask);
+  const masked = mask([...yours, ...theirs, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length);
   // The check reads the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   const checkedWords = masked.texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
-  const request = tellRequest(ask, masked.texts, listFor(ask));
+  const request = tellRequest(ask, masked.texts, listed);
   const [asked, screenAsked] = await Promise.all([
     askOnce(ai, request, TELL_WAIT),
     askOnce(ai, screenRequest(checkedWords), TELL_WAIT),
