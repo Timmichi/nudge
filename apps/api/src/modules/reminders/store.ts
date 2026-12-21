@@ -52,12 +52,15 @@ export interface ReminderChange {
   happensOn?: string | null | undefined;
   // Replaces the pings not sent yet.
   pings?: Ping[] | undefined;
+  // A promise's Remind me row: false switches it off, keeping its pings; true back on.
+  on?: boolean | undefined;
 }
 
 // past_ping: a ping not in the future; no_ping: a day (WHEN IT HAPPENS) but no ping.
 type Refused = { status: "not_found" | "past_ping" | "no_ping" };
 export type Made = { status: "made" | "resent"; reminder: Reminder } | Refused;
-export type Changed = { status: "changed"; reminder: Reminder } | Refused;
+// not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row.
+export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" };
 
 export interface DeletedReminder {
   reminder: Reminder;
@@ -184,6 +187,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         const before = await read(db, userId, id, true);
         if (before === null || before.deleted) return { status: "not_found" };
         if (change.friendId != null && !(await allYourFriends(db, userId, [change.friendId]))) return { status: "not_found" };
+        if (change.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
         const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
         const toCome = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
         // A change ends the last answer's Undo (reminders/answers.ts), so Undo never puts back what it replaced; its
@@ -193,13 +197,17 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         const timing = change.pings !== undefined || change.happensOn !== undefined;
         if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
         if (timing && toCome.length === 0 && happensOn !== null) return { status: "no_ping" };
+        // A promise's Remind me row on with nothing still to come would show on and never ping.
+        if (change.on === true && !toCome.some((ping) => allToCome(timeZone, [ping], now))) return { status: "no_ping" };
         if (change.pings !== undefined) {
           await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [id]);
           await addPings(db, id, toCome);
         }
         await db.query(
           `update reminders set what = coalesce($3, what), details = coalesce($4, details), undo = undo || '{"ended": true}',
-             friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8
+             friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8,
+             switched_off_at = case when $9::boolean is null then switched_off_at when $9 then null
+                                    else coalesce(switched_off_at, $10) end
            where user_id = $1 and id = $2`,
           [
             userId,
@@ -210,6 +218,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
             change.friendId ?? null,
             happensOn,
             timing ? reminderDay(happensOn, toCome) : before.day,
+            change.on ?? null,
+            now,
           ],
         );
         const reminder = await read(db, userId, id);
