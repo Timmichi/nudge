@@ -56,7 +56,10 @@ reminders tray and Nudge's own notifications.
    Monday"). After 3 days without opening Nudge, the first two go quiet until the next open; your reminders keep
    pinging.
 10. **Choose them in Settings › Notifications.** Each of the three has its own switch, and the first two their own
-    time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings.
+    time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings. A time
+    switched off stays in place, greyed, so nothing on the page moves; while iOS Settings blocks Nudge, a card on top
+    says so with "Turn on in iOS Settings", and the rows stay as chosen, dimmed, and can still be changed (Tim
+    approved the board, 2026-12-20).
 11. **Delete and bring back.** A deleted reminder waits 30 days in Settings › Recently deleted, like a promise.
 
 Wording (F11): a title names the friend and the thing and fits on one line; the stakes go in the body; at most one
