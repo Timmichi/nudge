@@ -37,6 +37,15 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(MakeChipsStates(), named: "make-chips-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// What Nudge knows about a friend (spec 015; board "Friend/about · What Nudge knows" and "removed one",
+    /// 2026-12-20): facts with their source and arrow, patterns with none, × on each, then "Tell Nudge something about
+    /// Noah" and "12 lines about Noah"; and a friend Nudge knows nothing about. Break: the arrow on a pattern, × lost,
+    /// a fact's source line gone, or the card showing with nothing in it.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnows(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
     /// picked. Break: the ring or the check lost, Me not first, or the names under the faces gone.
     @Test(arguments: [ColorScheme.light, .dark])
