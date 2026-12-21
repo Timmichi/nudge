@@ -24,6 +24,8 @@ struct HomeView: View {
     @State private var notes: NotesStore
     /// The note page open, by its day (YYYY-MM-DD).
     @State private var noteDay: String?
+    /// The page opened from "＋ Note": the keyboard comes up on its last line.
+    @State private var noteTyping = false
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
     @State private var aiConsent: AIConsentStore
@@ -135,7 +137,10 @@ struct HomeView: View {
                                     onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
                             }
                             tabPage(.notes) {
-                                NotesView(store: notes, friends: friends, photos: photos) { noteDay = $0 }
+                                NotesView(store: notes, friends: friends, photos: photos) {
+                                    noteTyping = false
+                                    noteDay = $0
+                                }
                             }
                         }
                         .safeAreaBar(edge: .top) {
@@ -174,6 +179,12 @@ struct HomeView: View {
                             RemindersTray(store: today, photos: photos) { id in friends.all.first { $0.id == id } }),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
+                        // Notes, then today's page over it, so back goes to the list.
+                        onNote: {
+                            chrome.select(.notes)
+                            noteTyping = true
+                            noteDay = NotesStore.today()
+                        },
                         onSend: { text in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
@@ -221,9 +232,9 @@ struct HomeView: View {
                         }
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(item: $noteDay) { day in
-                        NotePageView(store: notes.page(day), friends: friends, photos: photos) { page in
-                            await notes.left(page)
-                        }
+                        NotePageView(
+                            store: notes.page(day), friends: friends, photos: photos, startsTyping: noteTyping
+                        ) { page in await notes.left(page) }
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(

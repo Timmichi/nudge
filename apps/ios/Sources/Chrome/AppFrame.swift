@@ -12,13 +12,15 @@ extension View {
     func appFrame(
         chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, tray: AnyView = AnyView(EmptyView()),
         onPromise: @escaping () -> Void,
-        onReminder: @escaping () -> Void = {}, onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void,
+        onReminder: @escaping () -> Void = {}, onNote: @escaping () -> Void = {}, onSend: @escaping (String) -> Void,
+        onSoon: @escaping (String) -> Void,
         reopenChat: @escaping () -> Bool = { false }, @ViewBuilder drawer: () -> Drawer
     ) -> some View {
         modifier(
             AppFrame(
                 chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, onPromise: onPromise,
-                onReminder: onReminder, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
+                onReminder: onReminder, onNote: onNote, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat,
+                drawer: drawer()))
     }
 }
 
@@ -29,6 +31,7 @@ private struct AppFrame: ViewModifier {
     let tray: AnyView
     let onPromise: () -> Void
     let onReminder: () -> Void
+    let onNote: () -> Void
     let onSend: (String) -> Void
     let onSoon: (String) -> Void
     let reopenChat: () -> Bool
@@ -49,7 +52,7 @@ private struct AppFrame: ViewModifier {
             .overlay(alignment: .bottom) {
                 BottomChrome(
                     chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, onPromise: onPromise,
-                    onReminder: onReminder, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
+                    onReminder: onReminder, onNote: onNote, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
             }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)

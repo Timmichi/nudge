@@ -7,6 +7,8 @@ struct NotePageView: View {
     @State var store: NotePageStore
     let friends: FriendsStore
     let photos: ContactPhotos
+    /// Opened from "＋ Note": the keyboard comes up on the last line, where new words go.
+    var startsTyping = false
     /// Back to the list: what was typed is sent, the list reads again, and a page that couldn't save is kept.
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
@@ -35,7 +37,10 @@ struct NotePageView: View {
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .task { await store.load() }
+        .task {
+            await store.load()
+            if startsTyping { typing = store.lines.last?.id }
+        }
         .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
