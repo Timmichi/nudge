@@ -438,6 +438,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/agent/tidy`.
     /// - Remark: Generated from `#/paths//v1/agent/tidy/post(tidyWords)`.
     func tidyWords(_ input: Operations.tidyWords.Input) async throws -> Operations.tidyWords.Output
+    /// A chat card was saved
+    ///
+    /// After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId, 400 when its answer had no such card. The app never waits for it.
+    ///
+    /// - Remark: HTTP `POST /v1/agent/saved`.
+    /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)`.
+    func chatCardSaved(_ input: Operations.chatCardSaved.Input) async throws -> Operations.chatCardSaved.Output
     /// Allow or Not now on the consent sheet
     ///
     /// Allow lets the chat, tidying of speech and Text drafts call Nudge's AI; until then the chat and drafts answer no_consent and tidying gives your words as they were. The nightly nudge ideas don't wait for it. GET /v1/me shows it.
@@ -1352,6 +1359,21 @@ extension APIProtocol {
         body: Operations.tidyWords.Input.Body
     ) async throws -> Operations.tidyWords.Output {
         try await tidyWords(Operations.tidyWords.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A chat card was saved
+    ///
+    /// After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId, 400 when its answer had no such card. The app never waits for it.
+    ///
+    /// - Remark: HTTP `POST /v1/agent/saved`.
+    /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)`.
+    internal func chatCardSaved(
+        headers: Operations.chatCardSaved.Input.Headers = .init(),
+        body: Operations.chatCardSaved.Input.Body
+    ) async throws -> Operations.chatCardSaved.Output {
+        try await chatCardSaved(Operations.chatCardSaved.Input(
             headers: headers,
             body: body
         ))

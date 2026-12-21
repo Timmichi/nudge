@@ -33,6 +33,19 @@ export interface Agent {
   message(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer>;
   // Your spoken words tidied, or as they were (not tidied) when Nudge can't be used.
   tidy(userId: string, now: Date, words: string): Promise<Tidied>;
+  // A card of a message's answer saved, with the fields changed by hand first: not_found when no answered message of
+  // yours has that actionId, no_card when its answer had no such card.
+  saved(userId: string, saved: SavedCard): Promise<"saved" | "not_found" | "no_card">;
+}
+
+// The fields of a chat card you can change before saving it (the app's card, ChatModel's comparison).
+export const EDITABLE = ["what", "details", "line", "day", "time", "happensOn", "friends", "countsAs", "pings"] as const;
+export interface SavedCard {
+  actionId: string;
+  // The card's place in the answer, from 0.
+  card: number;
+  kind: "promise" | "reminder" | "note";
+  edited: (typeof EDITABLE)[number][];
 }
 
 // The most saved notes sent about a friend, newest first.
@@ -191,6 +204,31 @@ export function createAgent(
       if (user === null) return { text: words, tidied: false };
       const allowed = (await gate(pool, userId, now, words, on.tidy && ai !== null)) === null;
       return tidyWords(ai, pool, { id: userId, timeZone: user.timeZone }, words, now, allowed);
+    },
+    // Once per card: a second save of the same card (a retry) changes nothing.
+    async saved(userId, saved) {
+      const call = await pool.query<{ id: string; saved_cards: { card: number }[] | null; output_text: string | null }>(
+        `select id, saved_cards, output_text from ai_calls
+         where user_id = $1 and purpose = 'tell' and action_id = $2 and result = 'ok'
+         order by created_at desc limit 1`,
+        [userId, saved.actionId],
+      );
+      const row = call.rows[0];
+      if (row === undefined) return "not_found";
+      // While the answer is kept (14 days), the card must be one it had, of that kind (from /code-review).
+      if (row.output_text !== null) {
+        const told = JSON.parse(row.output_text) as { answer?: { kind?: string; cards?: { kind: string }[] } };
+        const card = told.answer?.kind === "cards" ? told.answer.cards?.[saved.card] : undefined;
+        if (card?.kind !== saved.kind) return "no_card";
+      }
+      if (row.saved_cards?.some((c) => c.card === saved.card) === true) return "saved";
+      const entry = { card: saved.card, kind: saved.kind, edited: [...new Set(saved.edited)] };
+      await pool.query(
+        `update ai_calls set saved_cards = coalesce(saved_cards, '[]'::jsonb) || jsonb_build_array($2::jsonb)
+         where id = $1 and not coalesce(saved_cards, '[]'::jsonb) @> jsonb_build_array(jsonb_build_object('card', $3::int))`,
+        [row.id, JSON.stringify(entry), saved.card],
+      );
+      return "saved";
     },
     message(userId, now, message) {
       const key = `${userId} ${message.actionId}`;

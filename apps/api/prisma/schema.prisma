@@ -319,6 +319,9 @@ model AiCall {
   // A safety check that went out twice (SCREEN_HEDGE=on): won on the copy whose answer was used, lost on the other;
   // empty on every other call. A lost row is never a strike.
   hedge        String?
+  // A tell call's cards you saved, each { card, kind, edited }: the fields you changed by hand first (F9). Kept past
+  // the 14-day wipe: it holds no words.
+  savedCards   Json?    @map("saved_cards")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
