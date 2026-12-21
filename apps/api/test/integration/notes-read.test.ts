@@ -52,6 +52,7 @@ interface Line {
   text: string;
   tags: { friendId: string; state: string }[];
   me: string | null;
+  unsure: { said: string; friendIds: string[] }[];
   dates: { place: number; on: string; until: string | null; span: string; sure: boolean }[];
 }
 const line = (text: string) => ({ id: randomUUID(), text });
@@ -157,6 +158,53 @@ describe("readLines", () => {
     const known = await pool.query("select known, known_text from note_lines where id = $1", [number.id]);
     expect(known.rows).toEqual([{ known: "nudge", known_text: null }]);
     expect((await page(a)).lines[1]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+  });
+
+  // Spec: "Who?" lists the likely friends, and with none likely there is no "Who?"; at most one "Who?" a word on a line
+  // (two "she"s become one). Break: a "Who?" with nobody in it, a friend off the list offered, or two menus for "she".
+  it("asks Who? only with a likely friend, once a word", async () => {
+    const lena = await friend(a, "Lena");
+    const moving = line("She said her sister is moving");
+    const stranger = line("He was rude at the cafe");
+    await save(a, [moving, stranger]);
+    answerFor = (sent) => [
+      {
+        ref: ref(sent, moving.text),
+        who: ["unsure"],
+        unsure: [
+          { said: "She", likely: [friendRef(sent, "Priya"), "f9"], person: "p1" },
+          { said: "she", likely: [friendRef(sent, "Lena")], person: "p2" },
+          { said: "her sister", likely: [], person: "p3" },
+        ],
+      },
+      { ref: ref(sent, stranger.text), who: ["unsure"], unsure: [{ said: "He", likely: ["f9"], person: "p4" }] },
+    ];
+    await read(a);
+    expect((await page(a)).lines.map((l) => l.unsure)).toEqual([[{ said: "She", friendIds: [priya, lena] }], []]);
+  });
+
+  // Spec: "answering "Who?" on one line answers those lines too", for lines the reading call said are the same person;
+  // a key from another call is another person, and never looks like code's "<line id>:Sam". Break: one answer missing
+  // the page's other line, or joining a line read in another call.
+  it("answers the same person on the page's other lines, within one call", async () => {
+    const lena = await friend(a, "Lena");
+    const veg = line("She's vegetarian");
+    const job = line("She got the job");
+    await save(a, [veg, job]);
+    const unsure = (sent: Sent) => [{ said: "She", likely: [friendRef(sent, "Priya"), friendRef(sent, "Lena")], person: "p1" }];
+    answerFor = (sent) => sent.lines.map((l) => ({ ref: l.ref, who: ["unsure"], unsure: unsure(sent) }));
+    await read(a);
+    const later = line("She moved to Denver");
+    await save(a, [veg, job, later]);
+    await read(a);
+    const keys = await pool.query<{ person: string }>("select distinct person from note_tags where user_id = $1 and state = 'unsure'", [a.id]);
+    expect(keys.rows.every((r) => r.person.startsWith("r:"))).toBe(true);
+    await call(a, "PATCH", `/v1/notes/lines/${veg.id}`, { who: { said: "She", answer: lena } });
+    expect((await page(a)).lines.map((l) => [l.tags, l.unsure.length])).toEqual([
+      [[{ friendId: lena, state: "you" }], 0],
+      [[{ friendId: lena, state: "you" }], 0],
+      [[], 1],
+    ]);
   });
 
   // Spec: no reading call before Allow; lines saved before Allow are read once it's given; 100 a day of its own. Phone

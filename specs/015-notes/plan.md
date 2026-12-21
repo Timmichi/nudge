@@ -83,8 +83,11 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   plus up to 2 tagged lines above it as context; friends as `f1`, `f2` labels, `me`, `none`, `unsure`. Back per line:
   `who`, `dateWords` (up to 2), `lasting`, `fact` (up to 80), and for `unsure`: `said`, `likely` (labels) and
   `person` (the same key on lines about the same unclear person). Code checks each label is on the list, turns
-  `dateWords` into dates with `lineDate`, and stores "Who?" as `unsure` tags only when at least one likely friend is
-  on the list. The prompt says never to mark feelings, health, religion, sexuality or politics as lasting
+  `dateWords` into dates with `lineDate` (only words the line says), and stores "Who?" as `unsure` tags only when at
+  least one likely friend is on the list: one a word on a line (two "she"s merged), none beside code's "Sam?" for the
+  same word or when one of its friends is already on the line. Its `person` keys are `r:<call>:<key>`, so lines join
+  only within one call and never look like code's `<line id>:Sam`. The prompt says never to mark feelings, mental
+  health, religion, sexuality or politics as lasting ("allergic to nuts" stays lasting, as in the spec's example)
   (an eval case, not a code check). Contact details masked; log words kept 14 days as for `tell`.
 - The app saves a moment after typing stops and reads the page again a few seconds later for Nudge's tags.
 

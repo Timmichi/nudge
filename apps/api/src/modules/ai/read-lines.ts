@@ -4,6 +4,7 @@
 // removed tag never comes back. Only with Allow given, not paused, the
 // agent on, and under the reading call's 100 a day and the month's cap; lines with crisis words are marked read and
 // never sent. The words go to the AI log (14 days, contact details masked, as for the chat), never to the app's logs.
+import { randomUUID } from "node:crypto";
 import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import type pg from "pg";
 import { z } from "zod";
@@ -20,6 +21,8 @@ export const MOST_LINES = 50;
 // Tagged lines just above a line, sent so "She's been vegetarian" can follow a Priya line.
 const ABOVE = 2;
 const FACT_MAX = 80;
+// note_tags.said holds at most 40 characters.
+const SAID_MAX = 40;
 // A background call, a few seconds after a save: no one is waiting on screen.
 const READ_WAIT: Wait = { within: 60_000, retries: 1 };
 
@@ -171,6 +174,8 @@ async function markRead(db: Pick<pg.PoolClient, "query">, userId: string, line: 
 // Writes each answer under the note lock, on lines whose words haven't changed since they were sent. A line the
 // answer left out is marked read too, so it isn't paid for again.
 async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answer: Answers, friendOf: Map<string, string>, now: Date) {
+  // This call's people: "p1" from another call is another person, and "r:" never starts code's "<line id>:Sam".
+  const call = randomUUID().slice(0, 8);
   await inTransaction(pool, async (db) => {
     await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
     for (const [i, line] of lines.entries()) {
@@ -187,6 +192,7 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
           [line.noteId, userId, line.id, friendId, n],
         );
       }
+      await askWho(db, userId, line, said.unsure, friendOf, call);
       if (said.who.includes("me")) await db.query("update note_lines set about_me = 'auto' where id = $1 and user_id = $2 and about_me is null", [line.id, userId]);
       if (said.lasting) {
         // The AI saw contact details as markers: a fact with one would read "[phone 1]", so the line's own words show.
@@ -196,4 +202,34 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
       }
     }
   });
+}
+
+// The line's "Who?"s: one a word (two "she"s merged), only with a likely friend on the list, and none for words the
+// line already asks about ("Sam?") or for a person one of whose friends is already on the line, tagged or removed.
+async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, unsure: Answers["lines"][number]["unsure"], friendOf: Map<string, string>, call: string) {
+  const groups = new Map<string, { said: string; friendIds: string[]; person: string }>();
+  for (const person of unsure) {
+    const said = Array.from(person.said.trim()).slice(0, SAID_MAX).join("");
+    const friendIds = person.likely.flatMap((label) => friendOf.get(label) ?? []);
+    if (said.length === 0 || friendIds.length === 0) continue;
+    const group = groups.get(said.toLowerCase());
+    if (group === undefined) groups.set(said.toLowerCase(), { said, friendIds, person: `r:${call}:${person.person.slice(0, 20)}` });
+    else group.friendIds.push(...friendIds);
+  }
+  const onLine = await db.query<{ friend_id: string; said: string | null }>(
+    "select friend_id::text, lower(said) as said from note_tags where line_id = $1 and user_id = $2",
+    [line.id, userId],
+  );
+  for (const [word, group] of groups) {
+    const friendIds = [...new Set(group.friendIds)];
+    if (onLine.rows.some((row) => row.said === word || friendIds.includes(row.friend_id))) continue;
+    for (const [n, friendId] of friendIds.entries()) {
+      await db.query(
+        `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
+         values ($1, $2, $3, $4, 'unsure', $5, $6, now() + $7 * interval '1 millisecond')
+         on conflict (line_id, friend_id) do nothing`,
+        [line.noteId, userId, line.id, friendId, group.said, group.person, n],
+      );
+    }
+  }
 }
