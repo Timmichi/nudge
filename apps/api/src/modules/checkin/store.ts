@@ -148,8 +148,8 @@ export async function firstUnsettled(db: Db, person: Person, today: string): Pro
 
 async function unsettled(db: Db, person: Person, today: string, rows: Waiting[]): Promise<{ start: string; days: UnsettledDay[] }> {
   const start = await firstUnsettled(db, person, today);
-  const clocks = await db.query<{ day: string; first_shown_at: Date | null; closes_at: Date | null }>(
-    "select day::text as day, first_shown_at, closes_at from check_in_days where user_id = $1 and day >= $2",
+  const clocks = await db.query<{ day: string; first_shown_at: Date | null; closes_at: Date | null; last_answer_at: Date | null }>(
+    "select day::text as day, first_shown_at, closes_at, last_answer_at from check_in_days where user_id = $1 and day >= $2",
     [person.id, start],
   );
   const days: UnsettledDay[] = [];
@@ -162,6 +162,7 @@ async function unsettled(db: Db, person: Person, today: string, rows: Waiting[])
       optional: on.filter((r) => !r.required).length,
       firstShownAt: clock?.first_shown_at ?? null,
       closesAt: clock?.closes_at ?? null,
+      lastAnswerAt: clock?.last_answer_at ?? null,
     });
   }
   return { start, days };
@@ -199,15 +200,21 @@ async function settlingBetween(
 }
 
 // What's due now, inside the caller's transaction.
-// upTo: settle no day after it (Submit settles each day before answering the next).
-export async function settleDueIn(db: Db, person: Person, now: Date, upTo?: string): Promise<DaySettled[]> {
+// upTo: settle no day after it (Submit settles each day before answering the next). waitFor: how old the last tap on a
+// day all answered must be (rules/checkin.ts stepsAt).
+export async function settleDueIn(
+  db: Db,
+  person: Person,
+  now: Date,
+  { upTo, waitFor }: { upTo?: string; waitFor?: number } = {},
+): Promise<DaySettled[]> {
   const today = todayFor(person, now).date;
   const clock = clockFor(person, now);
   const you = { id: person.id, timeZone: person.timeZone };
   let rows = await waitingRows(db, you, today);
   const settled: DaySettled[] = [];
   const { start, days } = await unsettled(db, person, today, rows);
-  for (const step of stepsAt(person.timeZone, days.filter((d) => upTo === undefined || d.day <= upTo), clock)) {
+  for (const step of stepsAt(person.timeZone, days.filter((d) => upTo === undefined || d.day <= upTo), clock, waitFor)) {
     const on = rows.filter((r) => r.day === step.day);
     if (step.close !== null) {
       await closeRows(db, you, on, today, clock);
@@ -379,9 +386,9 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
             await closeRows(db, you, onDay.filter((r) => answerOf(r) === undefined), today, clock);
             await markSettled(db, person, day, "submit", clock);
           }
-          days.push(...(await settleDueIn(db, person, now, day)));
+          days.push(...(await settleDueIn(db, person, now, { upTo: day, waitFor: 0 })));
         }
-        days.push(...(await settleDueIn(db, person, now)));
+        days.push(...(await settleDueIn(db, person, now, { waitFor: 0 })));
         // A kept promise's reminder is done too once nothing of it is open and nothing is left to ping
         // (specs/012-reminders), after every answer, so a No for someone else on it counts whichever came first.
         for (const id of kept) await doneWithPromise(db, person.id, now, id);

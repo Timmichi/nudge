@@ -1,6 +1,16 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { answersFor, closedBy, closesAt, clockFor, dayEndsAt, needsAnswer, stepsAt, type UnsettledDay } from "./checkin.js";
+import {
+  ANSWERED_WAIT_ON_TODAY_MS,
+  answersFor,
+  closedBy,
+  closesAt,
+  clockFor,
+  dayEndsAt,
+  needsAnswer,
+  stepsAt,
+  type UnsettledDay,
+} from "./checkin.js";
 import { dayAt } from "./day.js";
 import { addDays } from "./today.js";
 import { localThreeAM } from "../../test/support/local-time.js";
@@ -98,6 +108,20 @@ describe("which days settle", () => {
     expect(stepsAt(la, days, now)).toEqual([]);
     expect(stepsAt(la, days, at("2026-12-17T05:00:00Z"))).toEqual([
       { day: "2026-12-14", close: "closed" },
+      { day: "2026-12-15", close: null },
+    ]);
+  });
+
+  // specs/008-stars-streak "Each tap counts": a day all answered by tap settles once its last answer is 10 s old on
+  // Today's read, 15 minutes on any other, so an answer can still change while the sheet is open; a later day waits
+  // behind it. Break: the day settling on the tap itself, or Tuesday settling before Monday.
+  it("holds a day answered by tap until its last answer is old enough, and later days behind it", () => {
+    const days = [day("2026-12-14", { lastAnswerAt: at("2026-12-16T17:59:55Z") }), day("2026-12-15")];
+    expect(stepsAt(la, days, now, ANSWERED_WAIT_ON_TODAY_MS)).toEqual([]);
+    expect(stepsAt(la, days, at("2026-12-16T18:00:05Z"), ANSWERED_WAIT_ON_TODAY_MS)).toHaveLength(2);
+    expect(stepsAt(la, days, at("2026-12-16T18:10:00Z"))).toEqual([]);
+    expect(stepsAt(la, days, at("2026-12-16T18:14:55Z"))).toEqual([
+      { day: "2026-12-14", close: null },
       { day: "2026-12-15", close: null },
     ]);
   });
