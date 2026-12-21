@@ -8,25 +8,28 @@ checked against the real AI (tests paused 2026-12-20)".
 - [x] **0a. F: OK the tables and routes** in `plan.md` (2026-12-21).
 
 Server
-- [ ] **S1. Lines in their own table** (0025). Shows: a page saved before the migration reads back the same lines,
+- [ ] **S1. Lines in their own table** (0025, with `note_line_dates`; waits for Tim's OK on that table). Shows: a page saved before the migration reads back the same lines,
   ids and tags; deleting a line deletes its tags; "Anything to remember" and Save as a note still save, resend and
   fill up as before; the chat still gets a friend's 20 newest lines.
 - [ ] **S2. Read and save a page** (`GET /notes`, `GET` and `PUT /notes/:day`, 0026 `other_names`). Shows: a new
   line gets today as its written day, also on an old page; an edit keeps it; "Priya got the job" comes back tagged
   Priya, "sam" with two Sams as two `unsure` tags; a removed tag stays removed after an edit; a pasted block splits
   at its line breaks and a 2,500-character paragraph at its last sentence end before 2,000; 409 `changed` and
-  `note_full`; `crisis: true`; B gets 404 on A's day.
+  `note_full`; `crisis: true`; B gets 404 on A's day; a 1,500-character typed paragraph stays one line.
 - [ ] **S3. One line, delete and search** (`PATCH /notes/lines/:id`, delete, restore, search, a friend's lines).
   Shows: a hand tag "Pri" saves Pri for Priya and tags the next line; a deleted note's lines leave search and the
   friend's page and come back on restore; B can't patch A's line.
 - [ ] **S4. Dates by code** (`lineDate` beside `dayFor`). Shows the spec's cases: "Jan 3 to 10" a span, "at
   Christmas" Dec 25, "next week" written Tue Dec 1 the week of Dec 7, written Sun Dec 20 the week of Dec 21, "Tuesday"
   written Sun Dec 20 Tue Dec 22, "on the 3rd" written Dec 20 Jan 3, "last Friday" past; a typo fix keeps the date;
-  "next week", "this weekend", "March", "in 3 weeks" come back unsure ("?"), "Jan 3 to 10", "Friday", "on the 7th"
-  sure.
+  "next week", "this weekend", "March", "in 3 weeks", "sometime next month" come back guessed ("?"), "Jan 3 to 10",
+  "Friday", "on the 7th" sure; "this weekend" written Mon Dec 21 is Dec 26 to 27; "Saturday ... sometime next month"
+  gives 2 dates.
 - [ ] **S5. The reading call** (0026 `read_lines`). Shows, with a fake AI: a new line read once, not again until its
   words change; a line about nobody never sent again, not even as context; crisis lines never sent; a label not on
-  the list ignored; nothing sent without Allow, then read once Allow is given; one call a minute, 100 a day. Eval
+  the list ignored; "she" unclear gives "Who?" with the likely friends, and none likely gives no "Who?"; answering
+  "Who?" on one line answers the page's lines with the same person; nothing sent without Allow, then read once Allow
+  is given; one call a minute, 100 a day. Eval
   cases written for "Reading a line" and "Lasting or not".
 - [ ] **S6. What Nudge knows** (`known`, patterns in `rules/patterns.ts`, `hidden_patterns`). Shows: a lasting line
   listed with its source line and day; removed stays removed; "You mostly text Priya" from 90 days of history.
@@ -39,9 +42,15 @@ Server
 iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
 - [ ] **I1. NudgeUI: a note line with its tags** and the empty tag spot (frame `Notes/today · tags appear`).
 - [ ] **I2. NudgeUI: "Sam?"** (frame `which Sam`).
-- [ ] **I3. NudgeUI: the date chip** and its tray: That's right, another day, No date (frame `the date chip`).
+- [ ] **I3. NudgeUI: the date chip** and its tray: That's right, another day, No date (frame `the date chip`); up to
+  2 chips a line, guessed and exact alike apart from the "?".
+- [ ] **I3a. NudgeUI: "Who?"** dotted chip and its menu ('Who is "she"?', likely friends, Someone else…, Not a
+  friend); "Sam?" uses Not a friend too.
+- [ ] **I3b. NudgeUI: Split into lines** button and Undo (after Tim's OK on the frame).
 - [ ] **I4. NudgeUI: What Nudge knows** and removing one (frames `Friend/about · What Nudge knows`, `removed one`).
-- [ ] **I5. The Notes tab**: the list, today's page, saving as you type, Nudge's tags arriving.
+- [ ] **I5. The Notes tab**: the list, today's page, saving as you type, Nudge's tags arriving, "Who?" answered,
+  Split into lines with Undo.
 - [ ] **I6. A friend's page**: What Nudge knows, their lines by day with Open, search.
-- [ ] **I7. Search all notes; Recently deleted notes; the mic and Tidy on Notes.**
+- [ ] **I7. Search all notes; Recently deleted notes; the mic and Tidy on Notes** (Tidy returns one line per
+  thought).
 - [ ] **I8. Why this nudge and Nudge noticed** open the line.
