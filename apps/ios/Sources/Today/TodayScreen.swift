@@ -191,8 +191,8 @@ struct TodayScreen: View {
         }
     }
 
-    /// The pill under the strip: the done pills, a change with Undo, "Reminders are coming soon", or "Couldn't save ·
-    /// Try again", which tries again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
+    /// The pill under the strip: the done pills, a change with Undo, a note, or "Couldn't save · Try again", which tries
+    /// again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
     private var pill: (id: String, view: AnyView)? {
         // A pill raised on another tab stays there. One raised here (an Undo) shows over the chips after the check-in.
         if let pill = store.pill, pill.tab == .today { return (pill.id, AnyView(TodayPill(pill: pill, store: store))) }
@@ -316,8 +316,8 @@ extension TodayView {
     }
 }
 
-/// The pill under the day strip, from Today's store: the done pills, a change with Undo, "Reminders are coming soon",
-/// or "Couldn't save · Try again", which tries again when tapped. Shown on Today, and on Coming up for a card opened
+/// The pill under the day strip, from Today's store: the done pills, a change with Undo, a note, or "Couldn't save ·
+/// Try again", which tries again when tapped. Shown on Today, and on Coming up for a card opened
 /// there.
 struct TodayPill: View {
     let pill: TodayStore.Pill
@@ -334,8 +334,6 @@ struct TodayPill: View {
                 keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)
-        case .soon:
-            Toast("Reminders are coming soon")
         case .renewed(let words):
             Toast(words, systemImage: "arrow.triangle.2.circlepath")
         case .promised(let day, let id, let renewsRhythm):

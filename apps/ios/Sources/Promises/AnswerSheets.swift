@@ -94,11 +94,12 @@ struct CantMakeItSheet: View {
     }
 }
 
-/// "Still want to…?", right after Call it off (the final Sheet/call-off · still want to?): Pick a new day, Remind me
-/// (reminders come with F11, so it says so) or Skip. Swiping it away skips it.
+/// "Still want to…?", right after Call it off (the final Sheet/call-off · still want to?): Pick a new day, Remind me (a
+/// reminder for today, saved at once) or Skip. Swiping it away skips it.
 struct StillWantSheet: View {
     let promise: PromiseItem
     let store: TodayStore
+    @Environment(PushNotifications.self) private var push: PushNotifications?
 
     var body: some View {
         NudgeSheet(
@@ -109,7 +110,13 @@ struct StillWantSheet: View {
             HStack(spacing: NudgeSpace.xl) {
                 NudgeButton("Remind me", kind: .quiet) {
                     store.sheet = nil
-                    store.show(.soon)
+                    // A reminder is for one friend or Just me: with several friends it's Just me, in the promise's words.
+                    let friendId = promise.friends.count == 1 ? promise.friends.first?.id : nil
+                    let push = push
+                    Task {
+                        await store.remindMe(
+                            friendId: friendId, what: promise.text, askPush: { await push?.askAfterSave() })
+                    }
                 }
                 NudgeButton("Skip", kind: .quiet) { store.sheet = nil }
             }
@@ -197,11 +204,12 @@ struct StillWantNudge: Equatable {
 }
 
 /// "Still want to do this?", after another catch-up renewed a rhythm nudge in your own words (the final
-/// Sheet/rhythm-kept · still want to?): Make it a promise (your words, for the same friend), Remind me (reminders come
-/// with F11, so it says so) or Skip. Swiping it away skips it. Nudge's own words just go, so they never ask.
+/// Sheet/rhythm-kept · still want to?): Make it a promise (your words, for the same friend), Remind me (your words, a
+/// reminder for that friend today, saved at once) or Skip. Swiping it away skips it. Nudge's own words just go, so they never ask.
 struct StillWantNudgeSheet: View {
     let asked: StillWantNudge
     let store: TodayStore
+    @Environment(PushNotifications.self) private var push: PushNotifications?
 
     var body: some View {
         NudgeSheet(
@@ -217,7 +225,11 @@ struct StillWantNudgeSheet: View {
             }
             NudgeButton("Remind me", systemImage: "bell", kind: .outlined) {
                 store.sheet = nil
-                store.show(.soon)
+                let push = push
+                Task {
+                    await store.remindMe(
+                        friendId: asked.friend.id, what: asked.text, askPush: { await push?.askAfterSave() })
+                }
             }
             NudgeButton("Skip", kind: .quiet) { store.sheet = nil }
         }

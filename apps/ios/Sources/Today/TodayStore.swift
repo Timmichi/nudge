@@ -17,8 +17,6 @@ import SwiftUI
             case done(CountsAs?, String, stars: Int, keptYourWord: Int, noStars: String? = nil, weekFull: Bool = false)
             /// What you changed: "Called off" over "Basketball with Sam".
             case note(String, detail: String?)
-            /// "Reminders are coming soon", until F11.
-            case soon
             /// A save that didn't get through; tapping it tries again.
             case couldntSave
             /// A change from a sheet that didn't get through after the sheet closed: "Couldn't save your change" over
@@ -48,11 +46,11 @@ import SwiftUI
         let changeId: String
         /// The stars it earned, which Undo takes back (0 for a change that earned none).
         var stars = 0
-        /// A reminder's, and which: its answer (done, New day), or its delete.
+        /// A reminder's, and which: its answer (done, New day), its delete, or its making (Remind me).
         var reminder: ReminderUndo?
     }
 
-    enum ReminderUndo: Equatable { case answer, delete }
+    enum ReminderUndo: Equatable { case answer, delete, made }
 
     /// A moment to play over Today (spec F3 and F7): a bubble just done, with the stars it shows; then, once the keep
     /// is saved, its Kept your word bonus. Each has its own id, so the same one twice plays twice.
@@ -619,6 +617,7 @@ import SwiftUI
                 await ReminderCalls.undo(api, id: change.bubbleId, actionId: change.changeId).map { _ in Saving.Saved()
                 }
             case .delete: await ReminderCalls.restore(api, id: change.bubbleId).map { _ in Saving.Saved() }
+            case .made: await ReminderCalls.forget(api, id: change.bubbleId)
             case nil: await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
             }
         } then: { [weak self] _ in

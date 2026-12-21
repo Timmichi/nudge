@@ -173,6 +173,64 @@ import Testing
         #expect(store.board?.reminders.isEmpty == true)
     }
 
+    // Spec "Smaller rules": Remind me after a call-off or a rhythm renewal saves at once, for today at the server's
+    // default time (no pings sent), and the pill says when it pings, "Reminder at 4:15 PM", with Undo. Undo deletes it
+    // for good, so it isn't left in Recently deleted. Break: the old "Reminders are coming soon" pill and nothing
+    // saved, pings sent from the phone's clock, or Undo leaving the reminder in the tray or in Recently deleted.
+    @Test func remindMeSavesForTodayAndUndoDeletesIt() async throws {
+        let saved = FakeServer.Answer.json(
+            .created,
+            #"{"id":"r1","friendId":"sam","what":"Basketball","details":"","happensOn":null,"day":"2026-12-14","#
+                + #""pings":[{"day":"2026-12-14","time":"16:15","sent":false}],"promiseId":null,"on":true,"#
+                + #""done":false}"#)
+        let shown = reminder(day: "2026-12-14", pings: [("2026-12-14", "16:15")])
+        let (store, server) = await store(
+            with: [],
+            then: [saved, Self.today([shown]), .json(.noContent, ""), .json(.noContent, ""), Self.today([])])
+        await store.remindMe(friendId: "sam", what: "Basketball")
+
+        let made = zip(server.requests, server.bodies).first { $0.0.method == .post && $0.0.path == "/v1/reminders" }
+        let body = try #require(made?.1)
+        let sent = try #require(json(body))
+        #expect(sent["friendId"] as? String == "sam" && sent["what"] as? String == "Basketball")
+        #expect(sent["pings"] == nil && sent["happensOn"] == nil)
+        #expect(store.pill?.kind == .note("Reminder at 4:15 PM", detail: "Basketball"))
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+
+        await store.undo(try #require(store.pill?.undo))
+        let deletes = server.requests.filter { $0.method == .delete }.map { $0.path ?? "" }
+        #expect(deletes == ["/v1/reminders/r1", "/v1/recently-deleted/reminders/r1"])
+        #expect(store.board?.reminders.isEmpty == true)
+    }
+
+    // Remind me is a first reminder like any other: with a ping to send it asks for notifications (else the ping never
+    // arrives), and Today is read again so the tray has the row. Break: Remind me saving without the ask, or without the
+    // tray reading again.
+    @Test func remindMeAsksForNotificationsAndShowsTheRowInTheTray() async {
+        let saved = FakeServer.Answer.json(
+            .created,
+            #"{"id":"r1","friendId":"sam","what":"Basketball","details":"","happensOn":null,"day":"2026-12-14","#
+                + #""pings":[{"day":"2026-12-14","time":"16:15","sent":false}],"promiseId":null,"on":true,"#
+                + #""done":false}"#)
+        let shown = reminder(day: "2026-12-14", pings: [("2026-12-14", "16:15")])
+        let (store, _) = await store(with: [], then: [saved, Self.today([shown])])
+        var asked = 0
+        await store.remindMe(friendId: "sam", what: "Basketball", askPush: { asked += 1 })
+        #expect(asked == 1)
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+    }
+
+    // An Undo tried again after both of its deletes went through (only the answer was lost) finds the reminder gone
+    // twice over: that's what Undo wanted, so it counts as done. Break: "Couldn't save that" for an Undo that worked.
+    @Test func undoingRemindMeAgainAfterItWentThroughCountsAsDone() async {
+        let gone = FakeServer.Answer.json(.notFound, #"{"error":"not_found"}"#)
+        let api = APIClient.make(config: config, transport: FakeServer([gone, gone]), accessToken: { realToken })
+        guard case .saved = await ReminderCalls.forget(api, id: "r1") else {
+            Issue.record("not counted as done")
+            return
+        }
+    }
+
     // MARK: Helpers
 
     private func reminder(day: String?, pings: [(String, String)], daysLate: Int? = nil) -> ReminderItem {

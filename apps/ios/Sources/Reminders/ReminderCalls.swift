@@ -218,6 +218,23 @@ enum ReminderCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// Undo of a reminder just made: DELETE /v1/reminders/:id, then DELETE /v1/recently-deleted/reminders/:id, so it's
+    /// gone as if never made rather than waiting in Recently deleted. Gone already (404, a retry after it went through)
+    /// is what Undo wants, so it counts as done.
+    static func forget(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
+        switch await delete(api, id: id) {
+        case .saved, .refused("not_found"): break
+        case let other: return other
+        }
+        do {
+            switch try await api.deleteReminderNow(path: .init(id: id)) {
+            case .noContent, .notFound: return .saved(.init())
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
     /// POST /v1/reminders/:id/restore: back from Recently deleted.
     static func restore(_ api: Client, id: String) async -> Saving.Answer<ReminderItem> {
         do {
