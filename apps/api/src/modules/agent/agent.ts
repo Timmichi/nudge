@@ -9,7 +9,7 @@ import { mentionedIn } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type Told } from "../ai/tell.js";
+import { tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
@@ -106,12 +106,48 @@ export function jobEnabled(env: Record<string, string | undefined>, job: "tell" 
   return env.AGENT_ENABLED !== "false" && (jobs === undefined || jobs.includes(job));
 }
 
+// Each message's steps (tell.ts, TellTrace) by account and actionId, the latest 50 for an hour, kept in memory for the
+// chat inspector (apps/api/evals/inspector), which reads one right after its message. Never logged or stored, never
+// part of the chat's answer, and gone long before the 14 days ai_calls keeps the words.
+export interface AgentTraces {
+  keep(userId: string, actionId: string, trace: TellTrace): void;
+  find(userId: string, actionId: string): TellTrace | null;
+}
+const TRACES_KEPT = 50;
+const TRACE_KEPT_MS = 60 * 60_000;
+
+// Only the Mac's API (APP_ENV local, as `pnpm dev` and the inspector run it) and staging's keep traces, so Tim can
+// inspect his own staging chats (2026-12-20); production gets null and never collects one.
+export function tracesFor(env: Record<string, string | undefined>, now: () => number = Date.now): AgentTraces | null {
+  if (env.APP_ENV !== "local" && env.APP_ENV !== "staging") return null;
+  // Oldest first, as kept: an hour old or past the latest 50, a trace goes.
+  const kept = new Map<string, { trace: TellTrace; at: number }>();
+  const forgetOld = () => {
+    for (const [key, { at }] of kept) if (kept.size > TRACES_KEPT || now() - at > TRACE_KEPT_MS) kept.delete(key);
+  };
+  return {
+    keep(userId, actionId, trace) {
+      kept.set(`${userId} ${actionId}`, { trace, at: now() });
+      forgetOld();
+    },
+    find(userId, actionId) {
+      forgetOld();
+      return kept.get(`${userId} ${actionId}`)?.trace ?? null;
+    },
+  };
+}
+
 // `on` is jobEnabled's answer for each job; with no Anthropic key (ai null) the agent is off too.
 // Your account comes from `users`, so staging's pretend days move "today" as on every other route.
 export function createAgent(
   pool: pg.Pool,
   ai: Ai | null,
-  { on, friends, users }: { on: { tell: boolean; tidy: boolean }; friends: FriendStore; users: UserStore },
+  {
+    on,
+    friends,
+    users,
+    traces = null,
+  }: { on: { tell: boolean; tidy: boolean }; friends: FriendStore; users: UserStore; traces?: AgentTraces | null },
 ): Agent {
   // Messages being answered now, by account and actionId: a copy sent meanwhile waits for the same answer instead of
   // paying for a second call (one server process).
@@ -162,6 +198,7 @@ export function createAgent(
       cards: message.cards ?? [],
       about: friend === null ? null : await aboutFriend(pool, userId, friend, today),
     };
-    return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now);
+    const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
+    return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
   }
 }

@@ -447,9 +447,34 @@ export function withYourDetails(output: string, yours: string[]): string {
   return text;
 }
 
+// One message's steps, for the chat inspector (apps/api/evals/inspector): the request as sent (masked), each call's
+// raw answer and how long it took, and what the app got. Only the Mac's API and staging's ask for it (agent.ts,
+// tracesFor); production never does.
+export interface TellTrace {
+  sent: MessageCreateParamsNonStreaming;
+  answer: Called & { text: string | null; stopReason: string | null };
+  screen: Called & { result: CallResult };
+  result: CallResult;
+  told: Told;
+}
+interface Called {
+  model: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  ms: number;
+}
+
 // Asks Nudge, with the safety check beside it, and logs both calls by the message's actionId. A crisis keeps no words;
-// a harmful message is one strike (gate.ts, strike).
-export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId: string, now: Date): Promise<Told> {
+// a harmful message is one strike (gate.ts, strike). `trace`, never on production, gets the message's steps.
+export async function tell(
+  ai: Ai,
+  db: Db,
+  user: AiUser,
+  ask: TellAsk,
+  actionId: string,
+  now: Date,
+  trace?: (steps: TellTrace) => void,
+): Promise<Told> {
   // Phone numbers and emails never go (decision 11): yours come back in the answer, the notes' never do.
   // The friend's bubble titles and notes are masked too, never put back.
   const yours = yourWords(ask);
@@ -458,9 +483,16 @@ export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId:
   // The check reads the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   const checkedWords = masked.texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
+  const request = tellRequest(ask, masked.texts);
+  const started = performance.now();
+  const took = { answer: 0, check: 0 };
+  const timed = (call: Promise<Message | null>, which: keyof typeof took) =>
+    call.finally(() => {
+      took[which] = Math.round(performance.now() - started);
+    });
   const [answer, check] = await Promise.all([
-    askOnce(ai, tellRequest(ask, masked.texts), TELL_WAIT),
-    askOnce(ai, screenRequest(checkedWords), TELL_WAIT),
+    timed(askOnce(ai, request, TELL_WAIT), "answer"),
+    timed(askOnce(ai, screenRequest(checkedWords), TELL_WAIT), "check"),
   ]);
   const safety = screened(check);
   const tokens = (m: Message | null) => ({ inputTokens: m?.usage.input_tokens ?? 0, outputTokens: m?.usage.output_tokens ?? 0 });
@@ -476,5 +508,19 @@ export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId:
   for (const [marker, value] of masked.kept) output = output?.replaceAll(JSON.stringify(value).slice(1, -1), marker) ?? null;
   const words = told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, ...tokens(answer) }, now);
+  // A crisis keeps no words (decision 5), so no trace either.
+  if (told.outcome !== "crisis") trace?.({
+    sent: request,
+    answer: {
+      model: answer?.model ?? null,
+      ...tokens(answer),
+      ms: took.answer,
+      text: answer?.content.find((block) => block.type === "text")?.text ?? null,
+      stopReason: answer?.stop_reason ?? null,
+    },
+    screen: { model: check?.model ?? null, ...tokens(check), ms: took.check, result: safety.result },
+    result,
+    told,
+  });
   return told;
 }
