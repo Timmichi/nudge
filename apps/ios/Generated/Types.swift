@@ -232,14 +232,14 @@ internal protocol APIProtocol: Sendable {
     func undoDraftChange(_ input: Operations.undoDraftChange.Input) async throws -> Operations.undoDraftChange.Output
     /// Save as a note: every line on today's note, or none
     ///
-    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 400 when a friend isn't yours.
+    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted (restore it first): nothing is saved. 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines/batch`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)`.
     func addNoteLines(_ input: Operations.addNoteLines.Input) async throws -> Operations.addNoteLines.Output
     /// Add a line to today's note, tagged to friends
     ///
-    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently deleted (restore it first). 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
@@ -358,7 +358,7 @@ internal protocol APIProtocol: Sendable {
     func restorePromise(_ input: Operations.restorePromise.Input) async throws -> Operations.restorePromise.Output
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, friends and reminders, each newest first, with when it was deleted and the day it's wiped.
+    /// Your deleted promises, friends, reminders and notes, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -377,6 +377,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
     func deleteFriendNow(_ input: Operations.deleteFriendNow.Input) async throws -> Operations.deleteFriendNow.Output
+    /// Delete now: a day's page in Recently deleted, gone for good with its lines
+    ///
+    /// 404 when you have no page that day in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/{day}/delete(deleteNoteNow)`.
+    func deleteNoteNow(_ input: Operations.deleteNoteNow.Input) async throws -> Operations.deleteNoteNow.Output
     /// Coming up: your open promises and reminders after today
     ///
     /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list.
@@ -986,7 +993,7 @@ extension APIProtocol {
     }
     /// Save as a note: every line on today's note, or none
     ///
-    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 400 when a friend isn't yours.
+    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted (restore it first): nothing is saved. 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines/batch`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)`.
@@ -1001,7 +1008,7 @@ extension APIProtocol {
     }
     /// Add a line to today's note, tagged to friends
     ///
-    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently deleted (restore it first). 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
@@ -1266,7 +1273,7 @@ extension APIProtocol {
     }
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, friends and reminders, each newest first, with when it was deleted and the day it's wiped.
+    /// Your deleted promises, friends, reminders and notes, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -1299,6 +1306,21 @@ extension APIProtocol {
         headers: Operations.deleteFriendNow.Input.Headers = .init()
     ) async throws -> Operations.deleteFriendNow.Output {
         try await deleteFriendNow(Operations.deleteFriendNow.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Delete now: a day's page in Recently deleted, gone for good with its lines
+    ///
+    /// 404 when you have no page that day in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/{day}/delete(deleteNoteNow)`.
+    internal func deleteNoteNow(
+        path: Operations.deleteNoteNow.Input.Path,
+        headers: Operations.deleteNoteNow.Input.Headers = .init()
+    ) async throws -> Operations.deleteNoteNow.Output {
+        try await deleteNoteNow(Operations.deleteNoteNow.Input(
             path: path,
             headers: headers
         ))

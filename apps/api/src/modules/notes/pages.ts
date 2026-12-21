@@ -40,7 +40,7 @@ export interface PageStore {
 
 export type Db = Pick<pg.PoolClient, "query">;
 
-const FIRST_WORDS = 80;
+export const FIRST_WORDS = 80;
 const PAGES = 30;
 const FACES = 5;
 

@@ -197,7 +197,7 @@ enum ChatCalls {
 
     /// POST /v1/notes/today/lines/batch: lines into today's note, all or none, each with its action id so a resend
     /// saves nothing twice. `crisis` when the words mention suicide or self-harm (nothing saved); `note_full` when
-    /// today's note has no room.
+    /// today's note has no room; `in_recently_deleted` when today's page is in Recently deleted.
     static func addLines(_ api: Client, _ lines: [(actionId: String, text: String, friendIds: [String])]) async
         -> Saving.Answer<Saving.Saved>
     {
@@ -208,7 +208,7 @@ enum ChatCalls {
             ) {
             case .ok, .created: return .saved(.init())
             case .unprocessableContent: return .refused("crisis")
-            case .conflict: return .refused("note_full")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "note_full")
             case .badRequest: return .refused("bad_request")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")

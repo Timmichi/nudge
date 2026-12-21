@@ -62,6 +62,7 @@ enum NoteCalls {
             {
             case .ok, .created: return .saved(Saving.Saved())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict: return .refused("in_recently_deleted")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)

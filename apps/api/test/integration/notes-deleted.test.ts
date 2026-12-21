@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { wipeRecentlyDeleted } from "../../src/modules/promises/wipe.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
@@ -73,6 +74,43 @@ describe("DELETE /v1/notes/:day and POST /v1/notes/:day/restore", () => {
     expect((await call(a, "POST", "/v1/notes/2026-12-20/restore")).statusCode).toBe(200);
     accounts.clock.now = la("2027-01-21T10:00:00");
     expect((await call(a, "POST", "/v1/notes/2026-12-21/restore")).statusCode).toBe(404);
+  });
+
+  // Tim, 2026-12-21: "Anything to remember" and Save as a note into today's deleted page answer 409
+  // in_recently_deleted, and the app asks you to restore it. Break: the line saved into the hidden page and lost.
+  it("refuses a chat save into today's page while it's in Recently deleted", async () => {
+    await save(a, "2026-12-21", null, [{ id: randomUUID(), text: "Noah is moving" }]);
+    await call(a, "DELETE", "/v1/notes/2026-12-21");
+    const one = await call(a, "POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds: [priya], text: "Priya got the job" });
+    expect([one.statusCode, one.json()]).toEqual([409, { error: "in_recently_deleted" }]);
+    const batch = await call(a, "POST", "/v1/notes/today/lines/batch", { lines: [{ actionId: randomUUID(), friendIds: [], text: "Lemon pasta" }] });
+    expect([batch.statusCode, batch.json()]).toEqual([409, { error: "in_recently_deleted" }]);
+    expect((await call(a, "POST", "/v1/notes/2026-12-21/restore")).json<Page>().lines.map((l) => l.text)).toEqual(["Noah is moving"]);
+  });
+
+  // Tim, 2026-12-21: deleted pages are listed in Settings → Recently deleted with Delete now, and wiped 30 days on, as
+  // promises are. Break: a deleted page missing from the list, Delete now or the wipe leaving it (its day then refused
+  // for good), or the wipe taking it a day early.
+  it("lists a deleted page in Recently deleted until Delete now or the wipe takes it", async () => {
+    await save(a, "2026-12-21", null, [{ id: randomUUID(), text: "Priya got the Figma job" }]);
+    await save(a, "2026-12-20", null, [{ id: randomUUID(), text: "Lemon pasta" }]);
+    await call(a, "DELETE", "/v1/notes/2026-12-21");
+    accounts.clock.now = la("2026-12-21T10:01:00");
+    await call(a, "DELETE", "/v1/notes/2026-12-20");
+    const listed = (await call(a, "GET", "/v1/recently-deleted")).json<{ notes: object[] }>().notes;
+    expect(listed).toEqual([
+      { day: "2026-12-20", title: "Sunday, Dec 20", firstWords: "Lemon pasta", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
+      { day: "2026-12-21", title: "Monday, Dec 21", firstWords: "Priya got the Figma job", deletedAt: expect.any(String) as string, wipedOn: "2027-01-21" },
+    ]);
+
+    expect((await call(a, "DELETE", "/v1/recently-deleted/notes/2026-12-21")).statusCode).toBe(204);
+    expect((await call(a, "DELETE", "/v1/recently-deleted/notes/2026-12-21")).statusCode).toBe(404);
+    expect((await save(a, "2026-12-21", null, [{ id: randomUUID(), text: "A fresh page" }])).statusCode).toBe(200);
+
+    await wipeRecentlyDeleted(pool, la("2027-01-20T10:00:00"));
+    expect((await call(a, "GET", "/v1/recently-deleted")).json<{ notes: object[] }>().notes).toHaveLength(1);
+    await wipeRecentlyDeleted(pool, la("2027-01-21T10:00:00"));
+    expect((await save(a, "2026-12-20", null, [{ id: randomUUID(), text: "Back on the 20th" }])).statusCode).toBe(200);
   });
 
   // A page with no note, or one already back, and another account's page. Break: B deleting or restoring A's day, a

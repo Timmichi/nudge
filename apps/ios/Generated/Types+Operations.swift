@@ -14821,7 +14821,7 @@ internal enum Operations {
     }
     /// Save as a note: every line on today's note, or none
     ///
-    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 400 when a friend isn't yours.
+    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted (restore it first): nothing is saved. 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines/batch`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)`.
@@ -15330,6 +15330,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/409/content/json/error`.
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case note_full = "note_full"
+                            case in_recently_deleted = "in_recently_deleted"
                         }
                         /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/409/content/json/error`.
                         internal var error: Operations.addNoteLines.Output.Conflict.Body.jsonPayload.errorPayload
@@ -15495,7 +15496,7 @@ internal enum Operations {
     }
     /// Add a line to today's note, tagged to friends
     ///
-    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently deleted (restore it first). 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
@@ -15940,6 +15941,76 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/POST/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/POST/responses/409/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/POST/responses/409/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case in_recently_deleted = "in_recently_deleted"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/POST/responses/409/content/json/error`.
+                        internal var error: Operations.addNoteLine.Output.Conflict.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addNoteLine.Output.Conflict.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/POST/responses/409/content/application\/json`.
+                    case json(Operations.addNoteLine.Output.Conflict.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLine.Output.Conflict.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLine.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLine.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.addNoteLine.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.addNoteLine.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
                             response: self
                         )
                     }
@@ -22126,7 +22197,7 @@ internal enum Operations {
     }
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, friends and reminders, each newest first, with when it was deleted and the day it's wiped.
+    /// Your deleted promises, friends, reminders and notes, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -22696,25 +22767,74 @@ internal enum Operations {
                         internal typealias remindersPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayloadPayload]
                         /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/reminders`.
                         internal var reminders: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayload
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload`.
+                        internal struct notesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/title`.
+                            internal var title: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/firstWords`.
+                            internal var firstWords: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/deletedAt`.
+                            internal var deletedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/wipedOn`.
+                            internal var wipedOn: Swift.String
+                            /// Creates a new `notesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - day:
+                            ///   - title:
+                            ///   - firstWords:
+                            ///   - deletedAt:
+                            ///   - wipedOn:
+                            internal init(
+                                day: Swift.String,
+                                title: Swift.String,
+                                firstWords: Swift.String,
+                                deletedAt: Foundation.Date,
+                                wipedOn: Swift.String
+                            ) {
+                                self.day = day
+                                self.title = title
+                                self.firstWords = firstWords
+                                self.deletedAt = deletedAt
+                                self.wipedOn = wipedOn
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case day
+                                case title
+                                case firstWords
+                                case deletedAt
+                                case wipedOn
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notes`.
+                        internal typealias notesPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.notesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notes`.
+                        internal var notes: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.notesPayload
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - promises:
                         ///   - friends:
                         ///   - reminders:
+                        ///   - notes:
                         internal init(
                             promises: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload,
                             friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayload,
-                            reminders: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayload
+                            reminders: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayload,
+                            notes: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.notesPayload
                         ) {
                             self.promises = promises
                             self.friends = friends
                             self.reminders = reminders
+                            self.notes = notes
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case promises
                             case friends
                             case reminders
+                            case notes
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/application\/json`.
@@ -23401,6 +23521,260 @@ internal enum Operations {
             /// - Throws: An error if `self` is not `.notFound`.
             /// - SeeAlso: `.notFound`.
             internal var notFound: Operations.deleteFriendNow.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Delete now: a day's page in Recently deleted, gone for good with its lines
+    ///
+    /// 404 when you have no page that day in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/{day}/delete(deleteNoteNow)`.
+    internal enum deleteNoteNow {
+        internal static let id: Swift.String = "deleteNoteNow"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/path/day`.
+                internal var day: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - day:
+                internal init(day: Swift.String) {
+                    self.day = day
+                }
+            }
+            internal var path: Operations.deleteNoteNow.Input.Path
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteNoteNow.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteNoteNow.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.deleteNoteNow.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.deleteNoteNow.Input.Path,
+                headers: Operations.deleteNoteNow.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/{day}/delete(deleteNoteNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.deleteNoteNow.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/{day}/delete(deleteNoteNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.deleteNoteNow.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/401/content/json/error`.
+                        internal var error: Operations.deleteNoteNow.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteNoteNow.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/401/content/application\/json`.
+                    case json(Operations.deleteNoteNow.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteNoteNow.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteNoteNow.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteNoteNow.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/{day}/delete(deleteNoteNow)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.deleteNoteNow.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.deleteNoteNow.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/404/content/json/error`.
+                        internal var error: Operations.deleteNoteNow.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteNoteNow.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/{day}/DELETE/responses/404/content/application\/json`.
+                    case json(Operations.deleteNoteNow.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteNoteNow.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteNoteNow.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteNoteNow.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/{day}/delete(deleteNoteNow)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.deleteNoteNow.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.deleteNoteNow.Output.NotFound {
                 get throws {
                     switch self {
                     case let .notFound(response):

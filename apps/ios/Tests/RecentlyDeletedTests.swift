@@ -30,7 +30,7 @@ import Testing
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
         + #"{"id":"r3","friendId":"f1","what":"Book Sam's train","details":"","happensOn":null,"#
         + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
-        + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}]}"#
+        + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}],"notes":[]}"#
 
     // Break: a list that hides who a deleted promise was with, or the day it goes for good; or a deleted reminder
     // missing, so it can't be brought back (spec 11: "A deleted reminder waits 30 days in Settings › Recently deleted").

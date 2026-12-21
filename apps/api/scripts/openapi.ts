@@ -49,6 +49,8 @@ const noNotes: NoteStore & PageStore & PageSaver & NoteBin = {
   savePage: () => Promise.reject(new Error("not used")),
   deleteNote: () => Promise.reject(new Error("not used")),
   restoreNote: () => Promise.reject(new Error("not used")),
+  deleteNoteNow: () => Promise.reject(new Error("not used")),
+  deletedNotes: () => Promise.reject(new Error("not used")),
 };
 const noReminders = new Proxy({} as ReminderStore & ReminderAnswers & DeviceStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),

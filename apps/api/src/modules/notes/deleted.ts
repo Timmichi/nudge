@@ -2,9 +2,18 @@
 // deleted, hidden from the Notes list, its page, search, a friend's lines and the AI, with its lines and tags kept.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { dayAt } from "../../rules/day.js";
+import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
-import { type Page, readPage } from "./pages.js";
+import { FIRST_WORDS, type Page, readPage } from "./pages.js";
+
+// A page in Recently deleted: its day, title and first words, when it was deleted and that day (your local date).
+export interface DeletedNote {
+  day: string;
+  title: string;
+  firstWords: string;
+  deletedAt: Date;
+  deletedOn: string;
+}
 
 export interface NoteBin {
   // Moves your page for `day` to Recently deleted at `now`; false when you have no note that day.
@@ -12,6 +21,10 @@ export interface NoteBin {
   // Brings it back and answers it, or answers it as it is when it isn't deleted; null when you have no note that
   // day, or its 30 days are up by `realToday` in `timeZone` (whether or not the wipe has run).
   restoreNote(userId: string, timeZone: string, realToday: string, day: string): Promise<Page | null>;
+  // Delete now: your page for `day` in Recently deleted, gone for good with its lines; false when it isn't there.
+  deleteNoteNow(userId: string, day: string): Promise<boolean>;
+  // Your deleted pages, newest deleted first, leaving out any the wipe is due to take by `realToday`.
+  deletedNotes(userId: string, timeZone: string, realToday: string): Promise<DeletedNote[]>;
 }
 
 export function createNoteBin(pool: pg.Pool): NoteBin {
@@ -22,6 +35,20 @@ export function createNoteBin(pool: pg.Pool): NoteBin {
         [userId, day, now],
       );
       return deleted.rowCount !== 0;
+    },
+    async deleteNoteNow(userId, day) {
+      const result = await pool.query("delete from notes where user_id = $1 and day = $2 and deleted_at is not null", [userId, day]);
+      return result.rowCount === 1;
+    },
+    async deletedNotes(userId, timeZone, realToday) {
+      const found = await pool.query<DeletedNote>(
+        `select n.day::text as day, n.title,
+                coalesce((select left(l.text, $3) from note_lines l where l.note_id = n.id order by l.position limit 1), '') as "firstWords",
+                n.deleted_at as "deletedAt", ${daySql("n.deleted_at", "$2")}::text as "deletedOn"
+         from notes n where n.user_id = $1 and n.deleted_at is not null order by n.deleted_at desc, n.day desc`,
+        [userId, timeZone, FIRST_WORDS],
+      );
+      return found.rows.filter(({ deletedOn }) => wipedOn(deletedOn) > realToday);
     },
     restoreNote(userId, timeZone, realToday, day) {
       return inTransaction(pool, async (db) => {
