@@ -48,7 +48,7 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
 
     /// "with Sam", "with Sam & Priya"; nil for a promise to yourself.
     var withNames: String? {
-        let names = openFriends.isEmpty ? friends.map(\.shortName) : openFriends.map(\.shortName)
+        let names = (openFriends.isEmpty ? friends : openFriends).map { plainName($0.shortName) }
         return names.isEmpty ? nil : "with \(Self.joined(names))"
     }
 

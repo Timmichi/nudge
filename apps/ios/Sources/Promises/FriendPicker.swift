@@ -56,7 +56,8 @@ struct FriendPicker: View {
             }
         } footer: {
             NudgeButton(
-                chosen.isEmpty ? "Done · Just you" : "Done · \(PromiseItem.joined(chosen.map(\.shortName)))",
+                chosen.isEmpty
+                    ? "Done · Just you" : "Done · \(PromiseItem.joined(chosen.map { plainName($0.shortName) }))",
                 systemImage: "checkmark"
             ) { done(chosen) }
             NudgeButton("Cancel", kind: .quiet, action: cancel)

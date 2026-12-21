@@ -51,7 +51,7 @@ struct FriendPage: View {
             HStack {
                 Chip(systemImage: "chevron.left", label: "Friends") { dismiss() }
                 Spacer()
-                Chip(systemImage: "ellipsis", label: "Edit \(friend.name)") { sheet = .edit(friend) }
+                Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
             }
             HStack(spacing: NudgeSpace.m) {
                 FriendFace(name: friend.initialsName, photo: photos.photo(for: friend.contactId), size: 64)
@@ -67,7 +67,7 @@ struct FriendPage: View {
     }
 
     private func nudgesAbout(_ friend: FriendItem) -> some View {
-        let name = friend.name
+        let name = plainName(friend.name)
         return VStack(alignment: .leading, spacing: NudgeSpace.s) {
             Text("Nudges about \(name)").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 .accessibilityAddTraits(.isHeader)
@@ -166,7 +166,7 @@ enum NudgesAbout {
     /// "The longest you want to go without catching up with Noah. Noah is due Mon Dec 21." A rhythm waiting for the
     /// next catch-up adds "Monthly after your next catch-up." Never "he" or "she": the app doesn't know.
     static func rhythmLine(_ friend: FriendItem) -> String {
-        let name = friend.name
+        let name = plainName(friend.name)
         guard friend.rhythmDays != nil else { return "No rhythm nudges for \(name)." }
         var line = "The longest you want to go without catching up with \(name)."
         if let due = friend.rhythmDueOn { line += " \(name) is due \(RhythmLine.day(due))." }
@@ -181,7 +181,8 @@ enum NudgesAbout {
         // A leap year, so Feb 29 has a day to name; only the month and day are shown.
         let day = String(format: "2000-%02d-%02d", birthday.month, birthday.day)
         let words = LocalDay.words(day, .dateTime.month(.abbreviated).day())
-        return "\(friend.name)'s birthday is \(words). Nudge suggests planning something a week before, and saying "
+        return
+            "\(plainName(friend.name))'s birthday is \(words). Nudge suggests planning something a week before, and saying "
             + "happy birthday on the day."
     }
 }

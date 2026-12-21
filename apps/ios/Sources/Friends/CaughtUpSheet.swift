@@ -35,7 +35,7 @@ struct CaughtUpSheet: View {
             Text("What did you do?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
             Group {
                 CountsAsChips(selection: $kind)
-                NudgeField("Anything to remember about \(friend.name)?") {
+                NudgeField("Anything to remember about \(plainName(friend.name))?") {
                     TextField("Optional", text: $remember).submitLabel(.done)
                 }
                 when

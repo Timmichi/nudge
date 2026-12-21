@@ -156,7 +156,7 @@ struct PromiseSheet: View {
     private var renewing: [String] {
         let ids = (onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? []
         guard moveWarning(for: draft.day) == nil else { return [] }
-        return friends.filter { ids.contains($0.id) }.map(\.shortName)
+        return friends.filter { ids.contains($0.id) }.map { plainName($0.shortName) }
     }
 
     /// The move warning for `day`, about the friends still on it.
@@ -232,8 +232,9 @@ struct PromiseSheet: View {
             eyebrowTint: promise == nil ? NudgeColor.inkSoft : NudgeColor.maroon,
             editableTitle: promise == nil && whoPick.choosing ? $whoTyped : fields.text,
             titlePrompt: promise == nil
-                ? whoPick.prompt(names: friends.map { Self.firstName($0.shortName) }) : "What will you do?",
-            titleNames: promise == nil && !whoPick.choosing ? friends.map { Self.firstName($0.shortName) } : [],
+                ? whoPick.prompt(names: friends.map { Self.firstName(plainName($0.shortName)) }) : "What will you do?",
+            titleNames: promise == nil && !whoPick.choosing
+                ? friends.map { Self.firstName(plainName($0.shortName)) } : [],
             saveLine: saveLine
         ) {
             if promise == nil {
@@ -346,8 +347,8 @@ struct PromiseSheet: View {
 
     /// "New promise", or "Promise · Sam" before the day ("· Sat 28"), which always shows whole.
     private var eyebrow: String {
-        guard let promise else { return whoPick.eyebrow(names: friends.map(\.shortName)) }
-        return (["Promise"] + promise.friends.map(\.shortName).prefix(1)).joined(separator: " · ")
+        guard let promise else { return whoPick.eyebrow(names: friends.map { plainName($0.shortName) }) }
+        return (["Promise"] + promise.friends.map { plainName($0.shortName) }.prefix(1)).joined(separator: " · ")
     }
 
     /// The person chip: the friends on it, or "Just you" with "Stars for you" under it.
@@ -672,7 +673,7 @@ struct PromiseSheet: View {
         let new = friends.filter { friend in !match.friends.contains { $0.id == friend.id } }
             .prefix(max(0, FriendPicker.most - match.friends.count))
         guard !new.isEmpty, !(match.day == today && match.friends.isEmpty) else { return nil }
-        return "Add \(PromiseItem.joined(new.map(\.shortName))) to it?"
+        return "Add \(PromiseItem.joined(new.map { plainName($0.shortName) })) to it?"
     }
 
     private func people(_ friends: [PromiseItem.Friend]) -> [Bubble.Person] {

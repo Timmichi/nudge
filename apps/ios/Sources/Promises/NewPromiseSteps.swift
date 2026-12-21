@@ -51,7 +51,7 @@ struct NewPromiseWho: View {
         if who.choosing {
             guard canType else { return "Tap a face." }
             guard let ringed else { return "Nobody by that name. Tap a face." }
-            let name = ringed == WhoPick.me ? "Me" : people.first { $0.id == ringed }?.name ?? ""
+            let name = ringed == WhoPick.me ? "Me" : people.first { $0.id == ringed }.map { plainName($0.name) } ?? ""
             return "Tap a face or type a name. Return picks \(name)."
         }
         return who.friendIds.isEmpty
