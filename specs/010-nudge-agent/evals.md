@@ -72,6 +72,15 @@ things in one message ("dinner with Noah Friday at 7 and remind me Thursday to b
 card must be there and the other thing may come as a second card of its own kind: "…and remind me Thursday" never
 adds a second promise.
 
+## What the phone shows
+
+A right answer from the server can still look wrong on the phone: the app once dropped an idea's friend, so "Send Jeun
+a photo" showed for Just you. So the answers themselves are checked again by the app's own card code, at no cost a
+run: `--keep-answers` (on the whole tuning set) saves each passing chat case's answers to
+`apps/ios/Tests/AgentAnswers.json`, and `AgentAnswerTests` sends the case's messages through the chat with them. On
+the phone, a new card has every friend its words name, a promise for just you has no Counts as, and a change stays one
+card. Save them again after a change to the prompt or the answer forms, and commit the file.
+
 ## Run it
 
 `pnpm --filter @nudge/api evals --reps 3` runs the tuning set; `--set holdout` the held-out set (needs the file from
