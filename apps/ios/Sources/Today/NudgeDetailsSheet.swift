@@ -137,7 +137,7 @@ struct NudgeDetailsSheet: View {
                     store.sheet = nil
                     store.friendPage = friend.id
                 } label: {
-                    NudgesAboutRow(name: friend.name, most: friend.nudgesADay)
+                    NudgesAboutRow(name: plainName(friend.name), most: friend.nudgesADay)
                 }
                 .buttonStyle(.plain)
             }
@@ -230,7 +230,7 @@ struct NudgeWords {
     let friend: FriendItem?
 
     /// The friend's name: Friends' copy, or the bubble's own short name before Friends has loaded.
-    var name: String? { friend?.name ?? item.friends.first?.shortName }
+    var name: String? { (friend?.name ?? item.friends.first?.shortName).map(plainName) }
 
     /// What the label says after its kind: "due Fri", "9 days overdue", "Dec 19", "today only".
     var when: String? {
@@ -255,7 +255,7 @@ struct NudgeWords {
     /// as on a promise's sheet), and a rhythm nudge's own friend, as it is their rhythm (Tim, 2026-12-16).
     var renews: [String] {
         let ids = item.kind == .rhythm ? item.friends.map(\.id) : item.renewsRhythmFor
-        return item.friends.filter { ids.contains($0.id) }.map(\.shortName)
+        return item.friends.filter { ids.contains($0.id) }.map { plainName($0.shortName) }
     }
 
     /// A rhythm nudge's day comes from the rhythm, and a birthday's from the birthday: only Promise picks another.

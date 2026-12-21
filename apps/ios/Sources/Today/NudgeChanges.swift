@@ -178,10 +178,10 @@ extension TodayStore {
     nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed]) -> String? {
         guard let first = renewed.first else { return nil }
         if renewed.count > 1 {
-            return "Rhythms with \(PromiseItem.joined(renewed.map(\.name))) renewed"
+            return "Rhythms with \(PromiseItem.joined(renewed.map { plainName($0.name) })) renewed"
         }
-        guard let next = first.nextDueOn else { return "Rhythm with \(first.name) renewed" }
+        guard let next = first.nextDueOn else { return "Rhythm with \(plainName(first.name)) renewed" }
         return
-            "Rhythm with \(first.name) renewed · next due \(LocalDay.words(next, .dateTime.month(.abbreviated).day()))"
+            "Rhythm with \(plainName(first.name)) renewed · next due \(LocalDay.words(next, .dateTime.month(.abbreviated).day()))"
     }
 }

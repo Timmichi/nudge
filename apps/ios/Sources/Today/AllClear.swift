@@ -34,7 +34,7 @@ struct AllClearView: View {
             if let start {
                 TimelineView(.animation) { timeline in
                     Moment(
-                        faces: Array(faces.prefix(6)), heard: Self.heard(faces.map(\.name)),
+                        faces: Array(faces.prefix(6)), heard: Self.heard(faces.map { plainName($0.name) }),
                         t: timeline.date.timeIntervalSince(start))
                 }
                 .overlay {

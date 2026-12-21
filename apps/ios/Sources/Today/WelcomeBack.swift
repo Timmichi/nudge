@@ -54,7 +54,7 @@ struct WelcomeBackWords {
         return showUp.item.friends.filter { friendIds.contains($0.id) }
     }
 
-    private var names: String { PromiseItem.joined(friends.map(\.shortName)) }
+    private var names: String { PromiseItem.joined(friends.map { plainName($0.shortName) }) }
 
     var question: String { "How did it go with \(names)?" }
     var notReached: String { "Didn't reach \(names)" }

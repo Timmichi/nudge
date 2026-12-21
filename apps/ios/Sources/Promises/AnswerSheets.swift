@@ -55,12 +55,12 @@ struct CantMakeItSheet: View {
     var body: some View {
         NudgeSheet(
             eyebrow: promise.text, eyebrowEnd: promise.eyebrowEnd("Today"), title: "Call off this promise?",
-            message: Self.message(friends: promise.openFriends.map(\.shortName))
+            message: Self.message(friends: promise.openFriends.map { plainName($0.shortName) })
         ) {
             NudgeButton("Keep the promise") { store.sheet = nil }
             ForEach(promise.openFriends, id: \.id) { friend in
                 NudgeButton(
-                    "\(friend.shortName) cancelled", detail: "No penalty",
+                    "\(plainName(friend.shortName)) cancelled", detail: "No penalty",
                     person: Bubble.Person(name: friend.shortName, photo: photos.photo(for: friend.contactId)),
                     kind: .setAside
                 ) {
@@ -126,8 +126,8 @@ struct NewDaySheet: View {
     var body: some View {
         NudgeSheet(
             eyebrow: promise.text,
-            eyebrowEnd: promise.eyebrowEnd(cancelled.map { "\($0.shortName) cancelled" } ?? "Called off"),
-            title: cancelled.map { "\($0.shortName) can't make it. Another day?" } ?? "Pick a new day",
+            eyebrowEnd: promise.eyebrowEnd(cancelled.map { "\(plainName($0.shortName)) cancelled" } ?? "Called off"),
+            title: cancelled.map { "\(plainName($0.shortName)) can't make it. Another day?" } ?? "Pick a new day",
             message: cancelled == nil ? nil : "Plans change. Pick one that works for you both."
         ) {
             if calendarShown {
@@ -199,7 +199,7 @@ struct StillWantNudgeSheet: View {
             eyebrow: asked.eyebrow.words, eyebrowEnd: asked.eyebrow.end,
             title: "That counted as your catch-up. Still want to do this?"
         ) {
-            NudgeField("You wrote this on \(asked.friend.shortName)'s rhythm bubble") {
+            NudgeField("You wrote this on \(plainName(asked.friend.shortName))'s rhythm bubble") {
                 Text(asked.text).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
             }
         } footer: {

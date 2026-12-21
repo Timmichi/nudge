@@ -21,7 +21,7 @@ struct RememberAsk {
 
     /// "Noah", "Sam and Priya", "Sam, Priya and Leo", as the spec words it.
     var names: String {
-        let all = friends.map(\.shortName)
+        let all = friends.map { plainName($0.shortName) }
         guard let last = all.last else { return "" }
         return all.count == 1 ? last : all.dropLast().joined(separator: ", ") + " and " + last
     }
@@ -38,7 +38,7 @@ struct RememberAsk {
     var question: String { "Anything to remember about \(names)?" }
 
     /// The frame's example, about the first friend, never "he" or "she".
-    var placeholder: String { "\(friends.first?.shortName ?? "They") has an interview coming up…" }
+    var placeholder: String { "\(friends.first.map { plainName($0.shortName) } ?? "They") has an interview coming up…" }
 
     /// The server keeps a line of at most 500 characters (a JavaScript string's length, UTF-16 units).
     static let limit = 500

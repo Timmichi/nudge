@@ -81,7 +81,7 @@ struct RhythmSheet: View {
 
     var body: some View {
         FriendSheetFrame(
-            eyebrow: "Rhythm · \(friend.name)", title: "How often do you want to catch up?", button: "Save",
+            eyebrow: "Rhythm · \(plainName(friend.name))", title: "How often do you want to catch up?", button: "Save",
             enabled: line?.noChange != true, save: save, close: close
         ) {
             RhythmPicker(days: $days)
@@ -108,7 +108,7 @@ struct RhythmSheet: View {
     private var line: RhythmLine.Words? {
         guard let choice = choices?.first(where: { $0.rhythm == days }) else { return nil }
         return RhythmLine.words(
-            for: choice, rhythm: current.rhythmDays, nextRhythm: current.nextRhythm, name: friend.name)
+            for: choice, rhythm: current.rhythmDays, nextRhythm: current.nextRhythm, name: plainName(friend.name))
     }
 
     private func save() async -> Bool {
@@ -152,7 +152,7 @@ struct EditFriendSheet: View {
 
     var body: some View {
         FriendSheetFrame(
-            eyebrow: "Edit · \(friend.name)", title: friend.fullName, button: "Save",
+            eyebrow: "Edit · \(plainName(friend.name))", title: friend.fullName, button: "Save",
             enabled: !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 }, save: save,
             close: close
         ) {
@@ -238,7 +238,7 @@ struct BreakSheet: View {
 
     var body: some View {
         FriendSheetFrame(
-            eyebrow: "Take a break · \(friend.name)", title: "Take a break from \(friend.name)?",
+            eyebrow: "Take a break · \(plainName(friend.name))", title: "Take a break from \(plainName(friend.name))?",
             button: "Take a break", save: save, close: close
         ) {
             ForEach(Self.lengths, id: \.title) { option in
@@ -276,16 +276,19 @@ struct RemoveFriendSheet: View {
 
     var body: some View {
         FriendSheetFrame(
-            eyebrow: "Remove · \(friend.name)", title: "Remove \(friend.name)?", button: "Remove \(friend.name)",
-            kind: .danger, cancel: "Cancel, keep \(friend.name)", save: remove, close: close
+            eyebrow: "Remove · \(name)", title: "Remove \(name)?", button: "Remove \(name)",
+            kind: .danger, cancel: "Cancel, keep \(name)", save: remove, close: close
         ) {
             Text(
-                "\(friend.name) and your history together (catch-ups, past promises and tagged note lines) go to "
+                "\(name) and your history together (catch-ups, past promises and tagged note lines) go to "
                     + "Settings → Recently deleted for 30 days, and you can bring them back from there. Your stars stay."
             )
             .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
         }
     }
+
+    /// The name in the sheet's sentences: "Remove Rachel?" for a friend saved as "Rachel ❤️".
+    private var name: String { plainName(friend.name) }
 
     private func remove() async -> Bool { await store.delete(friend.id) }
 }

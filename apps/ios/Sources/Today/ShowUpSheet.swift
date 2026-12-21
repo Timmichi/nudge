@@ -103,7 +103,7 @@ struct ShowUpSheet: View {
                 // there are none until the desk is made).
                 let key = "\(id) \(friend.id)"
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    if let draft = store.drafts[key] { TextDraftPart(desk: draft, name: friend.shortName) }
+                    if let draft = store.drafts[key] { TextDraftPart(desk: draft, name: plainName(friend.shortName)) }
                 }
                 .task(id: key) {
                     let desk =
@@ -166,7 +166,7 @@ struct ShowUpSheet: View {
     /// Call's button, by what Contacts has for them: their number (several: pick one), or the way to get one.
     @ViewBuilder private func call(_ showUp: ShowUp) -> some View {
         if let friend = who(showUp) {
-            let name = friend.shortName
+            let name = plainName(friend.shortName)
             let contact = linked?.friend == friend.id ? linked?.contact : friend.contactId
             let found = contact.flatMap { contact in lookup?.contact == contact ? lookup?.found : nil }
             if contact == nil || found == .gone || found == .failed {
@@ -325,7 +325,7 @@ struct ShowUp {
     var kind: CountsAs { answering.countsAs }
     var isPromise: Bool { item.promise != nil }
     /// "Noah", "Sam & Priya".
-    var names: String { PromiseItem.joined(item.friends.map(\.shortName)) }
+    var names: String { PromiseItem.joined(item.friends.map { plainName($0.shortName) }) }
     var details: String { item.promise?.details ?? item.nudge?.details ?? "" }
     /// Where Directions goes: a Help or Meet up promise's place; nil for anything else, or none set.
     var place: String? {

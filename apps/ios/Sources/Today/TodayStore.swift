@@ -311,8 +311,10 @@ import SwiftUI
     /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id.
     func keep(_ promise: PromiseItem, friendIds: [String]? = nil) async {
         let actionId = UUID().uuidString
-        let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map(\.shortName)
-        let names = named.isEmpty ? promise.friends.map(\.shortName) : named
+        let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
+            plainName($0.shortName)
+        }
+        let names = named.isEmpty ? promise.friends.map { plainName($0.shortName) } : named
         // The header's stars move at once by what the bubble shows (when the total is known), on whichever day it's
         // kept from; the answer then says the real total.
         let shown = board?.days.lazy.compactMap { $0.open.first(where: { $0.id == promise.id })?.stars }.first ?? 0

@@ -128,7 +128,7 @@ struct FriendsView: View {
                 friend: friend, photo: photos.photo(for: friend.contactId), store: store,
                 saved: { made in
                     problem = nil
-                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: friend.name) }
+                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: plainName(friend.name)) }
                 }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
@@ -234,11 +234,13 @@ struct FriendsView: View {
                         Task {
                             problem =
                                 await store.endBreak(friend.id)
-                                ? nil : "Couldn't end the break with \(friend.name). Try again."
+                                ? nil : "Couldn't end the break with \(plainName(friend.name)). Try again."
                         }
                     }
                 }
-                Button("Remove \(friend.name)", systemImage: "trash", role: .destructive) { sheet = .remove(friend) }
+                Button("Remove \(plainName(friend.name))", systemImage: "trash", role: .destructive) {
+                    sheet = .remove(friend)
+                }
             }
         }
     }

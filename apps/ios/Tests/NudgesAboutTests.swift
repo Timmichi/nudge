@@ -27,6 +27,19 @@ import Testing
         #expect(NudgesAbout.rhythmTitle(noah(rhythm: nil, dueOn: nil)) == "Rhythm · None")
     }
 
+    // docs/copy.md, "Names in sentences" (Tim, 2026-12-20): a friend saved as "Rachel ❤️" is "Rachel" in the page's
+    // sentences. Break: the heart left in ("Rachel ❤️ is due"), or the possessive written "Rachel ❤️'s".
+    @Test func theSentencesUseThePlainName() {
+        let rachel = FriendItem(
+            id: "f2", name: "Rachel ❤️", firstName: "Rachel ❤️", middleName: nil, lastName: nil, contactId: nil,
+            rhythmDays: 14, rhythmDueOn: "2026-12-22", nextRhythm: nil, birthday: .init(month: 3, day: 4, year: nil),
+            pips: 3, onBreak: nil, status: "Rhythm due Dec 22")
+        #expect(
+            NudgesAbout.rhythmLine(rachel)
+                == "The longest you want to go without catching up with Rachel. Rachel is due Tue Dec 22.")
+        #expect(NudgesAbout.birthdayLine(rachel)?.hasPrefix("Rachel's birthday is Mar 4.") == true)
+    }
+
     // Break: the birthday shown as a number, Feb 29 dropped, or the switch offered for a friend with no birthday.
     @Test func theBirthdayRowNamesTheDay() {
         #expect(

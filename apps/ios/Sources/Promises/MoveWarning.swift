@@ -13,7 +13,7 @@ struct MoveWarning: Equatable {
             let friend = friends.first(where: { $0.state == "open" && $0.rhythmDueOn.map { picked > $0 } == true }),
             let last = friend.rhythmDueOn
         else { return nil }
-        let name = friend.shortName
+        let name = plainName(friend.shortName)
         let pickedDay = weekday(picked)
         if friend.rhythmOverdue {
             // The covering week moves with each day, so the promise hides the nudge from 7 days before its day.

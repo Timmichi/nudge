@@ -25,10 +25,10 @@ struct ComingUpItem: Identifiable, Equatable {
 
     /// "Dinner with Noah", "Basketball with Sam & Priya", "Ski trip with Sam +2"; a promise to yourself is its words.
     var title: String {
-        guard let first = friends.first?.name else { return text }
+        guard let first = friends.first.map({ plainName($0.name) }) else { return text }
         switch friends.count {
         case 1: return "\(text) with \(first)"
-        case 2: return "\(text) with \(first) & \(friends[1].name)"
+        case 2: return "\(text) with \(first) & \(plainName(friends[1].name))"
         default: return "\(text) with \(first) +\(friends.count - 1)"
         }
     }
