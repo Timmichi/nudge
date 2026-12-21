@@ -370,6 +370,13 @@ describe("tell", () => {
     const about = { id: NOAH, shortName: "Noah", rhythm: null, recent: [], notes: [] };
     const forNoah = await tell(fakeAnthropic(message({ line: "", answer: { kind: "ideas", ideas: ideas.map((i) => ({ ...i, friends: [] })) } })).ai, pool, user, ask("ideas for Noah", about), randomUUID(), NOW);
     expect(forNoah).toMatchObject({ line: "3 ideas for Noah", answer: { ideas: [{ friendIds: [NOAH] }, { friendIds: [NOAH] }, { friendIds: [NOAH] }] } });
+    // The chat's own friend stays on the idea beside the ones Nudge picks, once each: "ideas for Noah" with a
+    // "Send Jeun a photo" is for Noah and Jeun. Break: the pick replacing Noah, or Noah listed twice.
+    const JEUN = randomUUID();
+    const pair = { ...ask("ideas for Noah", about), friends: [{ id: NOAH, shortName: "Noah" }, { id: JEUN, shortName: "Jeun" }] };
+    const plus = [{ ...idea, text: "Send Jeun a photo", friends: ["f2"] }, { ...idea, friends: ["f1"] }, { ...idea, text: "Go for a walk", friends: [] }];
+    const both = await tell(fakeAnthropic(message({ line: "", answer: { kind: "ideas", ideas: plus } })).ai, pool, user, pair, randomUUID(), NOW);
+    expect(both).toMatchObject({ answer: { ideas: [{ friendIds: [NOAH, JEUN] }, { friendIds: [NOAH] }, { friendIds: [NOAH] }] } });
   });
 
   // Spec 010, item 7 (Tim, 2026-12-20): ideas for nobody named ask "Who's it for?" first, with your friends in the

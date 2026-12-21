@@ -539,15 +539,15 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
   }
   if ("ideas" in answer) {
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the
-    // friends Nudge picked from the list ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18); with no pick, for the
-    // friend the message is about ("ideas for Noah"), or no one.
+    // friends Nudge picked from the list ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18) plus the friend the message
+    // is about ("ideas for Noah" is for Noah and Jeun), or no one.
     const ideas = answer.ideas.map(({ friends, ...idea }): Idea => {
       // Details are one sentence (the prompt's rule, kept in code): a second one is cut (evals, tone of dad-died).
       // Not after a title or a short form ("Ask Mrs. Patel", "St. Louis"; from /code-review).
       const [sentence = ""] = putBack(idea.details, kept).split(/(?<!\b(?:Dr|Mr|Mrs|Ms|St|Mt|Jr|Sr|vs|No)\.)(?<=[.!?])\s+(?=[A-Z])/);
       const { what, details } = fitted(putBack(idea.text, kept), sentence, fitsTitle, [...kept.values()]);
       const picked = friends.flatMap((ref) => listed.filter((f) => f.ref === ref));
-      const friendIds = picked.length === 0 && ask.about !== null ? [ask.about.id] : [...new Set(picked.map((f) => f.id))];
+      const friendIds = [...new Set([...(ask.about === null ? [] : [ask.about.id]), ...picked.map((f) => f.id)])];
       return { ...idea, text: what, details, friendIds };
     });
     if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;

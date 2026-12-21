@@ -417,8 +417,8 @@ is reported to Sentry by name.
   about Nudge gives the label of the friend they mean, or the 2 or 3 labels it can't choose between, or none. It
   reads slips, nicknames, sound-alikes, case, accents and emoji itself ("June" and "Jeum" are Jeun, "rachel" is
   Rachel ❤️, "Mikey" is Michael), and writes the friend's name in the card's words as listed ("Go to the gym with
-  Jeun"). An idea gives the labels of the friends it's for ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18); one
-  with none is for the friend the message names ("ideas for Sam"). Code checks only what must hold: a label not on
+  Jeun"). An idea is for the friend the message names ("ideas for Noah") plus the labels it gives ("Send Jeun a photo"
+  adds Jeun, so it is for Noah and Jeun; Tim, 2026-12-18), each once; with neither it asks "Who's it for?". Code checks only what must hold: a label not on
   the list sent is no friend. Unsure is "Which Sam do you mean, Sam K. or Sam L.?"; none is "Who is Lily?" with
   Needed; both together, "Who is Lily, and which Sam do you mean?". A question is asked once per card, not on every
   message. The card shows the friend before Promise it, so a wrong pick is seen and fixed by hand. Nobody picked: the
