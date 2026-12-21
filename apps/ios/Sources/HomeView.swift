@@ -36,6 +36,8 @@ struct HomeView: View {
     @State private var sheetHeight = NudgeSheetHeight.fit
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
+    /// Nudge went to the background since it was last at the front; true at launch, so the first time counts.
+    @State private var wentToBackground = true
     /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
     @State private var addFriendName = ""
     /// Time-zone sends, which stop for good once a delete starts.
@@ -47,6 +49,8 @@ struct HomeView: View {
     /// The zone the server last accepted: the one its "today" is in.
     @State private var savedZone: String?
     @Environment(\.scenePhase) private var scenePhase
+    /// Notifications on this phone (specs/012-reminders): whether they're on, and what a tapped one opens.
+    @Environment(PushNotifications.self) private var push
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameter account: who's signed in, so the chat kept on this phone is theirs alone.
@@ -333,9 +337,30 @@ struct HomeView: View {
             if account == .ready && result == .failed { return }
             account = result
         }
+        // Whether notifications are on, read on each open (they can be turned off in iOS Settings meanwhile).
+        .task { await push.refresh() }
+        // This phone's address, sent each time iOS gives it (each open), so pings come to the account signed in here.
+        .task(id: push.registrations) {
+            guard let token = push.token else { return }
+            _ = await Saving.send("Device", pause: .seconds(2), clock: ContinuousClock()) { [api] in
+                await DeviceCalls.save(api, token: token, environment: PushNotifications.environment)
+            }
+        }
+        .onChange(of: push.opened, initial: true) { _, opened in
+            guard let opened else { return }
+            push.opened = nil
+            open(opened)
+        }
         .onChange(of: scenePhase) { old, new in
-            if new == .background { today.wentAway() }
-            guard old != .active && new == .active else { return }
+            if new == .background {
+                today.wentAway()
+                wentToBackground = true
+            }
+            // Only back from the background: iOS's own questions (notifications, say) only make Nudge inactive, and
+            // answering one mustn't pop the check-in open (/code-review).
+            guard old != .active && new == .active && wentToBackground else { return }
+            wentToBackground = false
+            Task { await push.refresh() }
             // Back from a Show up now: how did it go? (asked again once Today has read the board)
             today.cameBack()
             // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when
@@ -392,6 +417,30 @@ struct HomeView: View {
     private var phoneToday: String { NudgeDay.of(.now) }
 
     /// Later: the sheet closes and says until when (main spec F7); the pill under the strip brings it back.
+    /// A tapped notification: a ping opens Today with the tray up; the evening review and "still open" open Today (on
+    /// tomorrow comes with the evening review, S7); the check-in warning, the check-in.
+    private func open(_ opened: PushNotifications.Open) {
+        // Whatever is open closes, so what the notification opens isn't hidden behind it.
+        settingsShown = false
+        chatShown = false
+        addFriendShown = false
+        checkIn.shown = false
+        today.sheet = nil
+        today.friendPage = nil
+        chrome.select(.today)
+        chrome.closeSearch()
+        chrome.boxOpen = false
+        switch opened {
+        case .tray:
+            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayOpen = true }
+        case .tomorrow, .today:
+            break
+        case .checkIn:
+            checkIn.opensOnNextRead = true
+            Task { await checkIn.read() }
+        }
+    }
+
     private func laterCheckIn() {
         checkIn.shown = false
         if let closes = checkIn.closesAt {

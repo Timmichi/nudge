@@ -11,13 +11,15 @@ struct RemindersTray: View {
     /// A friend by id, for the row's face and "For Sam".
     let friend: (String) -> FriendItem?
     @Environment(ChromeState.self) private var chrome
+    /// Notifications off: the tray says so, with Turn on (decision 7).
+    @Environment(PushNotifications.self) private var push: PushNotifications?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let reminders = store.board?.reminders ?? []
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         ReminderTray(
-            count: reminders.count,
+            count: reminders.count, notificationsOff: push?.allowed == false, turnOn: { push?.openSettings() },
             add: {
                 close()
                 store.newReminder(onToday: true)

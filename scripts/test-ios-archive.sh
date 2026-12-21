@@ -111,6 +111,17 @@ codesign -f -s - --entitlements "$work/other.plist" "$work/without-siwa" 2>/dev/
 expect pass "a binary signed with Sign in with Apple passes" require_sign_in_with_apple "$work/with-siwa"
 expect fail "a binary signed without Sign in with Apple is refused" require_sign_in_with_apple "$work/without-siwa"
 expect fail "an unsigned binary is refused" require_sign_in_with_apple "$work/unsigned"
+for env in production development; do
+  cp "$work/tool" "$work/push-$env"
+  printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+    "<plist version=\"1.0\"><dict><key>aps-environment</key><string>$env</string></dict></plist>" >"$work/push-$env.plist"
+  codesign -f -s - --entitlements "$work/push-$env.plist" "$work/push-$env" 2>/dev/null
+done
+expect pass "a binary signed for production push passes" require_push "$work/push-production"
+expect fail "a binary signed for sandbox push is refused" require_push "$work/push-development"
+expect fail "a binary signed without push is refused" require_push "$work/with-siwa"
+expect fail "an unsigned binary is refused for push" require_push "$work/unsigned"
 
 # --- The keychain: a throwaway self-signed certificate, imported and then removed without a trace ---
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/key.pem" -out "$work/cert.pem" -days 1 \

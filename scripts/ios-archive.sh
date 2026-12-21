@@ -102,6 +102,17 @@ require_sign_in_with_apple() {
     || fail "$app is signed without $SIGN_IN_WITH_APPLE, so Sign in with Apple would fail. Not uploading."
 }
 
+# Reminders' pings come by Apple's push service, which needs aps-environment = production in an App Store build. A
+# profile made before Push Notifications was turned on for the app id lacks it.
+require_push() {
+  local app=$1 entitlements value
+  entitlements=$(mktemp)
+  codesign -d --entitlements :- "$app" >"$entitlements" 2>/dev/null || { rm -f "$entitlements"; fail "$app isn't signed."; }
+  value=$(/usr/libexec/PlistBuddy -c "Print :aps-environment" "$entitlements" 2>/dev/null) || value=""
+  rm -f "$entitlements"
+  [ "$value" = production ] || fail "$app is signed with aps-environment '${value:-none}', not production, so reminders' pings would never arrive. Make the App Store profile again with Push Notifications on. Not uploading."
+}
+
 # --- The certificate and profile ---
 
 # Imports the .p12 into a new keychain at $1 (password $2) and puts it first in the search list, so Xcode finds the
@@ -230,6 +241,7 @@ main() {
   require_no_local_network_text "$archived_app"
   require_app_values "$archived_app"
   require_sign_in_with_apple "$archived_app"
+  require_push "$archived_app"
 
   # 3. Export it signed for the App Store and check what comes out. The upload below exports the same archive again
   #    with the same profile and certificate, so it signs identically; the archive itself was checked above too.
@@ -241,7 +253,8 @@ main() {
   require_no_local_network_text "$work/ipa/Payload/Nudge.app"
   require_app_values "$work/ipa/Payload/Nudge.app"
   require_sign_in_with_apple "$work/ipa/Payload/Nudge.app"
-  echo "Checked: no test sign-in, \"Send test error\" button right for $target, no local network text, server addresses set, Sign in with Apple entitlement present, build $BUILD_NUMBER."
+  require_push "$work/ipa/Payload/Nudge.app"
+  echo "Checked: no test sign-in, \"Send test error\" button right for $target, no local network text, server addresses set, Sign in with Apple and push entitlements present, build $BUILD_NUMBER."
 
   if $upload; then
     local key="$work/AuthKey.p8"

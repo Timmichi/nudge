@@ -31,6 +31,8 @@ struct ReminderSheet: View {
     /// The card as it opened: changed, a swipe down asks before losing the words.
     private let opened: ReminderDraft
     @Environment(\.nudgeSheetExpanded) private var expanded
+    /// iOS asks to send notifications right after the first save that will ping (decision 7).
+    @Environment(PushNotifications.self) private var push: PushNotifications?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A picker over the card.
@@ -249,8 +251,11 @@ struct ReminderSheet: View {
         saving = false
         switch made {
         case .saved(let reminder):
+            // Held before the card closes: a closed sheet's environment may read nil.
+            let push = push
             close()
             await store.reminderSaved(reminder)
+            if !reminder.pings.isEmpty { await push?.askAfterSave() }
         case .refused(Saving.unreadable):
             // An answer that couldn't be read may well have saved: Today, read again, shows which.
             close()
@@ -278,8 +283,10 @@ struct ReminderSheet: View {
         saving = false
         switch changed {
         case .saved(let reminder):
+            let push = push
             close()
             await store.reminderSaved(reminder, title: "Reminder changed")
+            if !reminder.pings.isEmpty { await push?.askAfterSave() }
         case .refused(Saving.unreadable):
             close()
             await store.load()

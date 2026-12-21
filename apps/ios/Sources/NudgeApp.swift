@@ -7,6 +7,8 @@ struct NudgeApp: App {
     /// Also nil while unit tests run inside the app, so they never reach staging or the Keychain.
     @State private var session: SessionStore?
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+    /// Notifications: iOS hands this phone's address and tapped notifications to the app's delegate.
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     #if DEBUG
         /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
@@ -87,13 +89,14 @@ struct NudgeApp: App {
     }
 
     private var app: some View {
-        RootView(session: session)
+        RootView(session: session).environment(delegate.push)
     }
 }
 
 /// Signed out: the sign-in screen. Signed in: Today.
 struct RootView: View {
     let session: SessionStore?
+    @Environment(PushNotifications.self) private var push
 
     var body: some View {
         Group {
@@ -117,5 +120,9 @@ struct RootView: View {
         }
         // On the Group, not a single screen, so following the session never stops when the screen changes.
         .task { await session?.watch() }
+        // Signed out (by hand, expired or the account deleted): this phone stops getting that account's pings.
+        .onChange(of: session?.state) { _, state in
+            if state == .signedOut { push.signedOut() }
+        }
     }
 }

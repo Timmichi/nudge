@@ -56,6 +56,38 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "4-done")
     }
 
+    /// Decision 7: iOS asks to send notifications right after the first save that will ping, not at launch; turned
+    /// down, the tray says "Notifications are off · Turn on". Needs a phone that was never asked: uninstall Nudge
+    /// Staging from the simulator first. Break: the question at launch or never, or the tray not saying they're off.
+    @MainActor
+    func testIOSAsksAfterTheFirstReminderThatPingsAndTheTraySaysWhenOff() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let dontAllow = springboard.buttons["Don’t Allow"]
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before a reminder that pings")
+        plus.tap()
+        let what = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "placeholderValue == %@", "What to remember?")).firstMatch
+        XCTAssertTrue(what.waitForExistence(timeout: 5))
+        what.tap()
+        app.typeText("Call the dentist\n")
+        app.buttons["Save reminder"].tap()
+
+        XCTAssertTrue(dontAllow.waitForExistence(timeout: 10), "iOS should ask right after the save (uninstall first)")
+        attachScreenshot(named: "8-ask")
+        dontAllow.tap()
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        XCTAssertTrue(app.buttons["Notifications are off"].waitForExistence(timeout: 5), "The tray should say so")
+        attachScreenshot(named: "9-off")
+    }
+
     /// Spec 6 and "Smaller rules": tapping a row opens its card to change it, and holding one shows its menu.
     /// Break: the tap doing nothing ("tap for details" in the tray's hint), Save making a second reminder rather than
     /// changing this one, or the menu missing Make it a promise.
