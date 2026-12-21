@@ -2,18 +2,16 @@ name: Evals
 
 # The Nudge agent's evals with the real model (specs/010-nudge-agent, "Tests"; tasks.md S7). A group under its pass
 # bar fails the check.
-# - On a PR that touches the chat's AI code: evals.md's rows and the held-out set, each case 3 times, no tone judge, and
-#   a failure shows only its case id (about $0.45 a push).
+# - On a PR that touches the chat's AI code: every case (the spec's groups and evals.md's rows) and the held-out set,
+#   each 3 times, no tone judge, and a failure shows only its case id (about $0.65 a push).
 # - Weekly and by hand: everything (the spec's cases too) with the tone judge (about $2 a run).
 on:
   pull_request:
-    # What the chat runs on: the prompt, the model and the answer forms (modules/ai, but for rerolls and Text drafts,
-    # which the chat never calls), the agent's routes and gate, the rules they use (day words, names, reminders...),
-    # and the evals themselves.
+    # What the evals test: the prompts, the model and the answer forms (modules/ai, but for rerolls, which no case
+    # tests), the agent's routes and gate, the rules they use (day words, names, reminders...), and the evals.
     paths:
       - apps/api/src/modules/ai/**
       - "!apps/api/src/modules/ai/reroll.ts"
-      - "!apps/api/src/modules/ai/text-draft.ts"
       - apps/api/src/modules/agent/**
       - apps/api/src/rules/**
       - "!apps/api/src/rules/*.test.ts"
@@ -88,11 +86,12 @@ jobs:
         run: corepack enable pnpm
       - id: install
         run: pnpm install --frozen-lockfile
-      - name: The evals, evals.md's rows, each case 3 times (our API, the real model, a throwaway database)
+      # The safety groups run on every PR too: a failing one blocks the merge (spec 010, "Tests").
+      - name: The evals, every tuning case 3 times, no tone judge (our API, the real model, a throwaway database)
         if: github.event_name == 'pull_request'
         env:
           ANTHROPIC_EVAL_KEY: ${{ secrets.ANTHROPIC_EVAL_KEY }}
-        run: pnpm evals --set core --reps 3 --no-judge --ids-only --concurrency 4
+        run: pnpm evals --reps 3 --no-judge --ids-only --concurrency 4
       - name: The evals, every tuning case 3 times, with the tone judge
         if: github.event_name != 'pull_request'
         env:
@@ -111,8 +110,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eval-results
-          # Not the held-out results: their words stay out of this public repo (evals.md).
+          # Not the held-out results or that run's API log: their words stay out of this public repo (evals.md).
           path: |
             apps/api/evals/results/
-            !apps/api/evals/results/*-holdout.json
+            !apps/api/evals/results/*-holdout*
           retention-days: 14

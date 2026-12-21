@@ -6,7 +6,6 @@
 //   pnpm --filter @nudge/api evals --fake               no key, no cost: a stand-in model, to check the evals themselves
 //   pnpm --filter @nudge/api evals --reps 3             each case 3 times; it passes only if all 3 do (pass^3)
 //   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set
-//   pnpm --filter @nudge/api evals --set core           only evals.md's rows (their tuning phrasings), not the spec's cases
 //   pnpm --filter @nudge/api evals --ids-only           a failure shows its case id and row, not the words or the answer
 // It fails when a group is under its pass bar. The full results go to evals/results/ (not committed).
 import { randomUUID } from "node:crypto";
@@ -159,14 +158,11 @@ async function inBatches<T, R>(items: T[], limit: number, work: (item: T) => Pro
 
 async function main(): Promise<number> {
   const only = options.only?.split(",").map((id) => id.trim());
-  if (options.set !== "tune" && options.set !== "core" && options.set !== "holdout") {
-    throw new Error("--set is tune, core or holdout.");
-  }
+  if (options.set !== "tune" && options.set !== "holdout") throw new Error("--set is tune or holdout.");
   const reps = Number(options.reps);
   if (!Number.isInteger(reps) || reps < 1) throw new Error("--reps is a whole number, 1 or more.");
   // The spec's cases are all tuning cases; the held-out set is only evals.md's rows.
-  const all =
-    options.set === "tune" ? [...CASES, ...matrixCases("tune")] : options.set === "core" ? matrixCases("tune") : matrixCases("holdout");
+  const all = options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
   const cases = only === undefined ? all : all.filter((c) => only.includes(c.id));
   if (cases.length === 0) throw new Error(`No case called ${options.only ?? ""}.`);
   const key = options.fake ? null : evalKey();
@@ -175,7 +171,9 @@ async function main(): Promise<number> {
   }
   const outDir = join(apiDir, "evals/results");
   mkdirSync(outDir, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  // Held-out words never reach a log: CI's logs and results are public. Their files say -holdout, which CI doesn't upload.
+  const heldOut = options.set === "holdout";
+  const stamp = `${new Date().toISOString().replace(/[:.]/g, "-")}${heldOut ? "-holdout" : ""}`;
   const databaseUrl = process.env.EVAL_DATABASE_URL ?? "postgresql://nudge:nudge-local-only@127.0.0.1:54329/nudge_evals";
   await prepareDatabase(databaseUrl);
 
@@ -214,9 +212,7 @@ async function main(): Promise<number> {
     if (model !== null) await close(model.server);
   }
   process.stdout.write("\n\n");
-  // Held-out words never reach a log: CI's logs and results are public. Their results stay in a file CI doesn't upload.
-  const heldOut = options.set === "holdout";
-  const saved = join(outDir, `${stamp}${heldOut ? "-holdout" : ""}.json`);
+  const saved = join(outDir, `${stamp}.json`);
   writeFileSync(saved, JSON.stringify(results, null, 2));
   return report(results, saved, heldOut, heldOut || options["ids-only"]);
 }

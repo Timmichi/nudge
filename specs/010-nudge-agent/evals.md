@@ -75,8 +75,8 @@ adds a second promise.
 ## Run it
 
 `pnpm --filter @nudge/api evals --reps 3` runs the tuning set; `--set holdout` the held-out set (needs the file from
-rule 9); `--set core` only these rows; `--only <id>` one case while fixing it. A PR that touches the chat's AI code
-runs `--set core` and `--set holdout`, 3 times each, without the judge; every case runs with the judge each Monday.
+rule 9); `--only <id>` one case while fixing it. A PR that touches the chat's AI code runs both sets, 3 times each,
+without the judge and showing only case ids (`--no-judge --ids-only`); both run with the judge each Monday.
 
 ## The rules behind the right answers
 
