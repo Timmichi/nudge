@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Observation
 import os
 
@@ -39,6 +40,15 @@ import os
     /// The title as typed: the day's own ("Monday, Dec 21") until renamed.
     private(set) var title = ""
     private(set) var problem: Problem?
+    /// The last Split into lines, while its Undo shows.
+    private(set) var split: Split?
+
+    /// A line split into lines: the line as it was, and the ids of the lines it became (the first keeps its id).
+    struct Split: Equatable {
+        let id = UUID()
+        let was: Typed
+        let pieces: [String]
+    }
     /// A save answered that a new or changed line has words about suicide or self-harm: the crisis screen shows once
     /// for a line, not again at each pause while it's typed.
     var crisisShown = false
@@ -162,6 +172,50 @@ import os
     func finish() async {
         await changing?.value
         await flush()
+    }
+
+    /// Split into lines (spec 015, item 8): the line cut at its sentence ends by code, the first piece keeping its id,
+    /// saved at once so each piece is read on its own. "Split into 5 lines · Undo" shows for 6 s.
+    func splitLine(_ id: String) async {
+        guard let at = lines.firstIndex(where: { $0.id == id }) else { return }
+        let pieces = Self.sentences(lines[at].text)
+        guard pieces.count > 1 else { return }
+        let typed = [Typed(id: id, text: pieces[0])] + pieces.dropFirst().map { Typed(id: Typed.empty().id, text: $0) }
+        let shown = Split(was: lines[at], pieces: typed.map(\.id))
+        lines.replaceSubrange(at...at, with: typed)
+        split = shown
+        edited = true
+        Task { [clock] in
+            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            if self.split == shown { self.split = nil }
+        }
+        await flush()
+    }
+
+    /// Undo on the split: the line back as it was, the pieces after its first gone.
+    func undoSplit() async {
+        guard let split, let at = lines.firstIndex(where: { $0.id == split.was.id }) else { return }
+        self.split = nil
+        lines.removeAll { split.pieces.dropFirst().contains($0.id) }
+        lines[at] = split.was
+        edited = true
+        await flush()
+    }
+
+    /// A line's sentences: cut after ".", "!" or "?" followed by a space, as the server cuts a long paste.
+    static func sentences(_ text: String) -> [String] {
+        var pieces: [String] = []
+        var current = ""
+        for char in text {
+            if char.isWhitespace, let last = current.last, ".!?".contains(last) {
+                pieces.append(current)
+                current = ""
+            } else if !(char.isWhitespace && current.isEmpty && !pieces.isEmpty) {
+                current.append(char)
+            }
+        }
+        if !current.isEmpty { pieces.append(current) }
+        return pieces
     }
 
     /// Saves now what's waiting for the pause: leaving the page, or before changing a line on the server.
