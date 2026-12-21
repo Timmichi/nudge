@@ -160,6 +160,20 @@ import SwiftUI
         self.clock = clock
         self.retryPause = retryPause
         self.showUps = showUps
+        // A check-in tap that paid or took back stars moves the chip at once (specs/008-stars-streak, "Each tap
+        // counts"). The observer holds this store weakly, so it outlives nothing.
+        NotificationCenter.default.addObserver(forName: CheckInStore.starsMoved, object: nil, queue: .main) {
+            [weak self] note in
+            guard let stars = note.object as? StarsNow else { return }
+            MainActor.assumeIsolated { self?.checkInMoved(stars) }
+        }
+    }
+
+    /// The stars as a check-in tap's answer counted them. A read that began before it doesn't overwrite them.
+    func checkInMoved(_ stars: StarsNow) {
+        starMoves += 1
+        starTotal = stars.total
+        weekStars = stars.week
     }
 
     /// Show up now just sent you to Messages, a call or Directions, from its sheet: welcome back asks how it went when

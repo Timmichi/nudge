@@ -8,10 +8,13 @@ extension CheckInStore {
     /// 12-day streak" when that day would end it. A day whose rows can all be left (a promise to yourself) can't be
     /// missed, so with only those waiting it says "1 to settle · closes at 8:40 PM". A closing time after today says its
     /// day ("tomorrow at 3:05 AM", "Settle by tomorrow 3:05 AM"; further out, the weekday). In the last hour the time
-    /// counts down ("… in 42 min"), and once it's past it says "now". nil with nothing waiting.
+    /// counts down ("… in 42 min"), and once it's past it says "now". It counts only rows still unanswered ("1 to
+    /// settle"): nil once every row is answered, or with nothing waiting.
     func pillWords(now: Date) -> String? {
         let canBeMissed = soonestMissable
-        guard let soonest = canBeMissed ?? days.min(by: { $0.closesAt < $1.closesAt }) else { return nil }
+        let open = days.filter { day in day.rows.contains { unanswered($0) } }
+        guard let soonest = canBeMissed ?? open.min(by: { $0.closesAt < $1.closesAt }) else { return nil }
+        let count = rows.filter(unanswered).count
         let left = soonest.closesAt.timeIntervalSince(now)
         // The pill wraps to two lines; no-break spaces and hyphen keep "at 8:40 PM", "in 42 min" and "12-day" whole.
         let time = Self.time(soonest.closesAt)
@@ -25,16 +28,19 @@ extension CheckInStore {
             return "Settle \(soon ?? by) to keep your \(soonest.streak)\u{2011}day streak"
         }
         let at = [day, "at\u{A0}\(time)"].compactMap { $0 }.joined(separator: " ")
-        guard canBeMissed != nil else { return "\(rows.count) to settle · closes \(soon ?? at)" }
+        guard canBeMissed != nil else { return "\(count) to settle · closes \(soon ?? at)" }
         let weekday = LocalDay.words(soonest.day, .dateTime.weekday(.wide))
-        return "\(rows.count) to settle · \(weekday) counts as missed \(soon ?? at)"
+        return "\(count) to settle · \(weekday) counts as missed \(soon ?? at)"
     }
 
-    /// The soonest-closing day with a row that needs an answer: the one that counts as missed if left. nil when only
-    /// rows you can leave (a promise to yourself) wait.
+    /// The soonest-closing day with a row that still needs an answer: the one that counts as missed if left. nil when
+    /// only rows you can leave (a promise to yourself) wait.
     var soonestMissable: CheckInDay? {
-        days.filter { $0.rows.contains(where: \.needsAnswer) }.min { $0.closesAt < $1.closesAt }
+        days.filter { $0.rows.contains { $0.needsAnswer && unanswered($0) } }.min { $0.closesAt < $1.closesAt }
     }
+
+    /// A row with no saved answer, on a day still open.
+    func unanswered(_ row: CheckInRow) -> Bool { given[row.id] == nil && !closedDays.contains(row.day) }
 
     /// nil when `date` is today, "tomorrow", or its weekday ("Thursday") further out.
     static func dayWord(_ date: Date, now: Date) -> String? {

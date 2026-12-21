@@ -12,31 +12,6 @@ import Testing
                 accessToken: { realToken }))
     }
 
-    // Break: a 409 not_waiting (a resend after a lost answer, or the check-in closed by itself) read as a failed
-    // Submit, so the sheet says it couldn't send and keeps answers that can never go in.
-    @Test func noLongerWaitingMeansReadItAgain() async {
-        let conflict = StubTransport(status: .conflict, json: #"{"error":"not_waiting"}"#)
-        #expect(await calls(conflict).submit(actionId: UUID().uuidString, answers: []) == .reload)
-    }
-
-    // Break: reading a day with no result (it had settled before, and this Submit only gave it stars) as a failed
-    // Submit (a day's result is null then), or Did it another day sent without its day.
-    @Test func aDayWithNoResultStillSettles() async throws {
-        let ok = StubTransport(
-            json: #"""
-                {"days":[{"day":"2026-12-13","result":null,"pips":[],"stars":{"kind":1,"keptYourWord":0}}],
-                 "streak":{"days":4,"best":9,"atRisk":false}}
-                """#)
-        let sent = CheckInStore.Sent(
-            day: "2026-12-13", bubbleId: "b1", friendId: "priya", answer: .no, stillWant: .didItAnotherDay("2026-12-14")
-        )
-        #expect(await calls(ok).submit(actionId: UUID().uuidString, answers: [sent]) == .settled)
-        let body = try #require(ok.bodies.first.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) })
-        let answer = try #require(((body as? [String: Any])?["answers"] as? [[String: Any]])?.first)
-        #expect(answer["after"] as? String == "another_day")
-        #expect(answer["doneOn"] as? String == "2026-12-14")
-    }
-
     private static let callPriya = CheckInRow(
         day: "2026-12-13", bubbleId: "b1", friendId: "priya", title: "Call Priya", kind: .promise,
         answers: [.yes, .no],
@@ -48,6 +23,14 @@ import Testing
         let conflict = StubTransport(status: .conflict, json: #"{"error":"not_waiting"}"#)
         let tap = CheckInTap(actionId: UUID().uuidString, row: Self.callPriya, answer: .yes, then: nil)
         #expect(await calls(conflict).answer(tap) == .notWaiting)
+    }
+
+    // A 400 (a day picked under a No that is out of range by now, after 3 AM): sending it again can't help. Break: the
+    // row offering Try again, which gets the same 400 every time (/code-review).
+    @Test func aRefusedTapMeansReadItAgain() async {
+        let refused = StubTransport(status: .badRequest, json: #"{"error":"bad_request"}"#)
+        let tap = CheckInTap(actionId: UUID().uuidString, row: Self.callPriya, answer: .yes, then: nil)
+        #expect(await calls(refused).answer(tap) == .notWaiting)
     }
 
     // specs/008-stars-streak, "The API": POST /check-in/answers. Break: Did it another day sent without its day, the

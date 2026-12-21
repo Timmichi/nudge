@@ -1,8 +1,7 @@
 import Foundation
 import OpenAPIRuntime
 
-/// The check-in's calls (specs/008-stars-streak, "The API"): GET /v1/check-in, POST /v1/check-in/answers per tap,
-/// and POST /v1/check-in (Submit, until the sheet answers each tap).
+/// The check-in's calls (specs/008-stars-streak, "The API"): GET /v1/check-in, and POST /v1/check-in/answers per tap.
 @MainActor struct CheckInCalls: CheckInSource {
     let api: Client
 
@@ -58,37 +57,10 @@ import OpenAPIRuntime
                 }
                 return .saved(
                     given, stars: StarsNow(total: saved.starsNow.total, week: saved.starsNow.week), closed: closed)
-            case .conflict: return .notWaiting
-            case .badRequest, .notFound, .unauthorized, .undocumented: return .failed
-            }
-        } catch {
-            return .failed
-        }
-    }
-
-    func submit(actionId: String, answers: [CheckInStore.Sent]) async -> CheckInSubmitted {
-        typealias Answer = Operations.submitCheckIn.Input.Body.jsonPayload.answersPayloadPayload
-        let sent = answers.compactMap { sent -> Answer? in
-            guard let answer = Answer.answerPayload(rawValue: sent.answer.rawValue) else { return nil }
-            // After a No: Did it another day (with its day) and "Priya cancelled" are the server's; a new day is the
-            // promise's own call after Submit, and Remind me saves nothing yet (F11).
-            switch sent.stillWant {
-            case .didItAnotherDay(let day?):
-                return Answer(
-                    bubbleId: sent.bubbleId, friendId: sent.friendId, answer: answer, after: .another_day, doneOn: day)
-            case .friendCancelled:
-                return Answer(
-                    bubbleId: sent.bubbleId, friendId: sent.friendId, answer: answer, after: .friend_cancelled)
-            default:
-                return Answer(bubbleId: sent.bubbleId, friendId: sent.friendId, answer: answer)
-            }
-        }
-        do {
-            switch try await api.submitCheckIn(body: .json(.init(actionId: actionId, answers: sent))) {
-            // A day already settled can come back with no result, only stars: still settled.
-            case .ok: return .settled
-            case .conflict: return .reload
-            case .badRequest, .notFound, .unauthorized, .undocumented: return .failed
+            // 400: the pick no longer fits (a day out of range after 3 AM); sending it again can't help, so the
+            // check-in is read again (/code-review).
+            case .conflict, .badRequest: return .notWaiting
+            case .notFound, .unauthorized, .undocumented: return .failed
             }
         } catch {
             return .failed
