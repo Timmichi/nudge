@@ -37,6 +37,8 @@ export interface Idea {
 
 // What came back for one message: the HTTP status, Nudge's outcome and, when answered, its line and answer.
 export interface Reply {
+  // The message's actionId, for its ai_calls rows and, on the Mac, its trace (the chat inspector).
+  actionId: string;
   status: number;
   outcome: string;
   line: string | null;
@@ -138,10 +140,10 @@ export class Account {
       "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and action_id = $2",
       [this.id, body.actionId],
     );
-    return this.read(sent.status, sent.json, (strikes.rowCount ?? 0) > 0);
+    return { ...this.read(sent.status, sent.json, (strikes.rowCount ?? 0) > 0), actionId: body.actionId };
   }
 
-  private read(status: number, json: Body, struck: boolean): Reply {
+  private read(status: number, json: Body, struck: boolean): Omit<Reply, "actionId"> {
     const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Omit<Idea, "friends">[]; words?: string };
     const cards = (answer.cards ?? []).map((card) => ({ ...card, friends: card.friendIds.map((id) => this.names.get(id) ?? id) }));
     const ideas = (answer.ideas ?? []).map((idea) => ({ ...idea, friends: (idea.friendIds ?? []).map((id) => this.names.get(id) ?? id) }));

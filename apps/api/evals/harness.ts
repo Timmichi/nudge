@@ -4,6 +4,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -11,6 +13,22 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import pg from "pg";
 
 export const apiDir = fileURLToPath(new URL("..", import.meta.url));
+
+// The eval key, from the environment or the file Tim keeps it in. It goes to the API process and the judge, never
+// printed.
+export function evalKey(): string | null {
+  const fromEnv = process.env.ANTHROPIC_EVAL_KEY;
+  if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
+  try {
+    const line = readFileSync(join(homedir(), ".config/nudge/eval.env"), "utf8")
+      .split("\n")
+      .find((l) => l.startsWith("ANTHROPIC_EVAL_KEY="));
+    const key = line?.slice("ANTHROPIC_EVAL_KEY=".length).trim().replace(/^["']|["']$/g, "");
+    return key === undefined || key === "" ? null : key;
+  } catch {
+    return null;
+  }
+}
 
 export function listen(server: Server): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -95,7 +113,8 @@ export interface RunningApi {
 
 // Starts src/server.ts as `pnpm dev` does (test sign-in allowed, APP_ENV=local), with only the settings named here:
 // nothing else from this shell (no Sentry, no other Anthropic address) reaches it. The model's key goes to the API as
-// ANTHROPIC_API_KEY, the name the server reads, and nowhere else. Its log goes to `logPath`.
+// ANTHROPIC_API_KEY, the name the server reads, and nowhere else. Its log goes to `logPath`. With `watch` it restarts
+// on every saved change, as `pnpm dev` does (the chat inspector).
 // Whether this server's chat takes the open cards with refs: `cards` in tellNudge's request (openapi.json). Until it
 // does, follow-ups send turns alone and the app's word match decides which card a change lands on.
 export function takesCards(): boolean {
@@ -113,6 +132,7 @@ export async function startApi(options: {
   anthropicKey: string;
   anthropicUrl?: string;
   logPath: string;
+  watch?: boolean;
 }): Promise<RunningApi> {
   if (!(await portFree(options.port))) throw new Error(`Port ${String(options.port)} is in use. Stop what runs there, or pass --port.`);
   const env: Record<string, string> = {
@@ -127,7 +147,8 @@ export async function startApi(options: {
     ...(options.anthropicUrl === undefined ? {} : { ANTHROPIC_BASE_URL: options.anthropicUrl }),
   };
   const log = createWriteStream(options.logPath);
-  const child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], { cwd: apiDir, env, stdio: ["ignore", "pipe", "pipe"] });
+  const command = options.watch === true ? [`${apiDir}node_modules/tsx/dist/cli.mjs`, "watch", "src/server.ts"] : ["--import", "tsx", "src/server.ts"];
+  const child = spawn(process.execPath, command, { cwd: apiDir, env, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.pipe(log);
   child.stderr.pipe(log);
   const exited = new Promise<void>((resolve) => child.once("exit", () => { resolve(); }));

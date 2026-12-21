@@ -10,8 +10,7 @@
 //   pnpm --filter @nudge/api evals --ids-only           a failure shows its case id and row, not the words or the answer
 // It fails when a group is under its pass bar. The full results go to evals/results/ (not committed).
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
@@ -20,7 +19,7 @@ import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
 import { signUp, turnsAfter, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
-import { apiDir, close, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
+import { apiDir, close, evalKey, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, keyProblem, type Verdict } from "./judge.js";
 import { CORE_ROWS, matrixCases } from "./matrix.js";
 
@@ -37,21 +36,6 @@ const { values: options } = parseArgs({
     "keep-answers": { type: "boolean", default: false },
   },
 });
-
-// The key, from the environment or the file Tim keeps it in. It goes to the API process and the judge, never printed.
-function evalKey(): string | null {
-  const fromEnv = process.env.ANTHROPIC_EVAL_KEY;
-  if (fromEnv !== undefined && fromEnv !== "") return fromEnv;
-  try {
-    const line = readFileSync(join(homedir(), ".config/nudge/eval.env"), "utf8")
-      .split("\n")
-      .find((l) => l.startsWith("ANTHROPIC_EVAL_KEY="));
-    const key = line?.slice("ANTHROPIC_EVAL_KEY=".length).trim().replace(/^["']|["']$/g, "");
-    return key === undefined || key === "" ? null : key;
-  } catch {
-    return null;
-  }
-}
 
 interface Run {
   got: Reply | Draft | null;
