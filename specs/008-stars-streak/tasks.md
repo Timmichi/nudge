@@ -65,7 +65,7 @@ Each tap counts (`spec.md` "Each tap counts", OK'd 2026-12-20)
 
 Finishing the check-in (`spec.md` "Finishing the check-in", OK'd 2026-12-20; its own stack, after 15 to 18)
 - [ ] **19. Server: what a settled day did, read on Today** (`GET /today`'s `finished`, `POST /check-in/finished/seen`,
-  migration `0022`; OK'd 2026-12-20). Shows: tests for a cleared day, a missed day, a 3-day return, a friend up one day
+  migration `0023`; OK'd 2026-12-20). Shows: tests for a cleared day, a missed day, a 3-day return, a friend up one day
   and down another, and the moment playing once.
 - [ ] **20. iOS: the sheet's cleared and missed words, and Today's moment** (board rows "Row · finishing the check-in" and "· missed day and milestone").
   Shows: screenshots of a cleared day, a missed day, a pip up and a pip down; Reduce Motion; full screen only at day 7.

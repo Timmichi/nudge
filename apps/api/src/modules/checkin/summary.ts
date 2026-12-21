@@ -97,7 +97,7 @@ export function summaryOf(pool: pg.Pool) {
         },
         stars: await starsOf(db, person.id, today),
         toSettle,
-        finished: await finishedOf(db, person, settled),
+        finished: await finishedOf(db, person, settled, streak.days),
       };
     });
 }
