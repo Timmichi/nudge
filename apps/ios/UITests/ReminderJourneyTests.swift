@@ -32,8 +32,9 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("Call the dentist\n")
         let time = app.buttons["Remind me"]
         XCTAssertTrue(time.waitForExistence(timeout: 5), "The card should have the time chip")
-        XCTAssertTrue(
-            (time.value as? String)?.hasSuffix("M") == true, "The chip should show the server's default time, today")
+        // "Today" until the server's default is read, then its time.
+        let readDefault = expectation(for: NSPredicate(format: "value ENDSWITH 'M'"), evaluatedWith: time)
+        wait(for: [readDefault], timeout: 5)
         XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
         attachScreenshot(named: "1-card")
 
