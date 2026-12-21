@@ -88,14 +88,18 @@ public struct NudgeSaid: View {
     let line: String
     let fromAI: Bool
     let offer: Offer?
+    let notes: [String]
 
     /// - Parameters:
     ///   - fromAI: the model wrote the line: it shows the AI tag.
     ///   - offer: the app's one offer after the line; nil for none.
-    public init(_ line: String, fromAI: Bool = true, offer: Offer? = nil) {
+    ///   - notes: the days of the notes a talk reply used ("Mon, Dec 21"), as chips beside the AI tag under the words
+    ///     (talk first, board `Chat/talk · talking it over`). Not tappable until the Notes tab opens a day's note.
+    public init(_ line: String, fromAI: Bool = true, offer: Offer? = nil, notes: [String] = []) {
         self.line = line
         self.fromAI = fromAI
         self.offer = offer
+        self.notes = notes
     }
 
     public var body: some View {
@@ -119,18 +123,33 @@ public struct NudgeSaid: View {
         .padding(.trailing, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(fromAI ? "Nudge, written by AI: \(line)" : "Nudge: \(line)")
+        .accessibilityLabel(
+            (fromAI ? "Nudge, written by AI: \(line)" : "Nudge: \(line)")
+                + (notes.isEmpty ? "" : ". From your notes of \(notes.joined(separator: ", "))")
+        )
         // The offer is the line's one action: VoiceOver lists it under Actions.
         .accessibilityActions {
             if let offer, !offer.done { Button(offer.words, action: offer.action) }
         }
     }
 
-    private var said: some View {
-        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
-            Text(line).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            if fromAI { AITag() }
+    @ViewBuilder private var said: some View {
+        if notes.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+                Text(line).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if fromAI { AITag() }
+            }
+        } else {
+            // A reply from your notes: the tag and the notes' days in a row under the words.
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                Text(line).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    if fromAI { AITag() }
+                    ForEach(notes, id: \.self) { NoteDayChip(day: $0) }
+                }
+            }
         }
     }
 
