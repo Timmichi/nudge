@@ -163,7 +163,8 @@ describe("a talk answer", () => {
 
   // Spec: Nudge answers from your notes, "each answer naming the note and its day"; the board's day chips under the
   // reply (T6). The model gives the numbers of the notes it used, code answers each one's written day. Break: the
-  // days missing, a day repeated for two lines of the same note, or a number Nudge was never sent shown as a day.
+  // days missing, a day repeated for two lines of the same note, a number Nudge was never sent shown as a day, or
+  // more days than fit beside the AI tag.
   it("answers the days of the notes its words used", async () => {
     const about = {
       id: PRIYA,
@@ -179,6 +180,11 @@ describe("a talk answer", () => {
     const words = "She's vegetarian, and she loved the Thai place on Valencia.";
     const told = await tell(talking(words, [], [2, 3, 1, 9]).ai, pool, await newUser(), { ...ask("anything food-wise for Priya?"), about }, randomUUID(), NOW);
     expect(told).toEqual({ outcome: "answered", line: words, answer: { kind: "talk", cards: [], notes: ["2032-03-09", "2032-03-02"] } });
+    // At most 2 days, as the board shows them: more would squeeze the chips beside the AI tag to "M…" (from
+    // /code-review). The first ones Nudge gave.
+    const more = { ...about, notes: [...about.notes, { written: "2032-03-12", text: "Moved to SF in March" }] };
+    const three = await tell(talking(words, [], [4, 1, 2]).ai, pool, await newUser(), { ...ask("what do I know about Priya?"), about: more }, randomUUID(), NOW);
+    expect(three).toMatchObject({ answer: { kind: "talk", notes: ["2032-03-12", "2032-03-02"] } });
     // With no friend's notes sent, no days, whatever numbers come back.
     const none = await tell(talking(words, [], [1]).ai, pool, await newUser(), ask("anything food-wise?"), randomUUID(), NOW);
     expect(none).toMatchObject({ answer: { kind: "talk", notes: [] } });

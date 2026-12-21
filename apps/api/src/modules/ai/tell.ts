@@ -96,6 +96,8 @@ export const TELL_WAIT: Wait = { within: 10_000, retries: 1 };
 // Nudge's line, as a person counts characters.
 const LINE_MAX = 100;
 const FEEDBACK_MAX = 2000;
+// The most note days under a talk reply: as many as fit beside the AI tag (board, Chat/talk).
+const NOTE_DAYS_MAX = 2;
 const CALL_OFF = "You can call it off from the promise itself.";
 const WHO = "Who's it for?";
 // The most friends "Who's it for?" offers; typing a name works for the rest.
@@ -683,8 +685,9 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     const asked = askFor(cards, ask, torn);
     const fits = (text: string) => (claimsSave(words) || hasOtherMarker(answer.talk, kept) ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
-    // Each note's day once, in the order Nudge gave them; a number it was never sent is no day.
-    const notes = [...new Set(answer.refs.flatMap((ref) => ask.about?.notes[ref - 1]?.written ?? []))];
+    // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
+    // (from /code-review). A number it was never sent is no day.
+    const notes = [...new Set(answer.refs.flatMap((ref) => ask.about?.notes[ref - 1]?.written ?? []))].slice(0, NOTE_DAYS_MAX);
     if (line !== null && (asked === null || line.endsWith(asked))) return { outcome: "answered", line, answer: { kind: "talk", cards, notes } };
     return cards.length === 0 ? null : answered({ kind: "cards", cards, offerNote: false });
   }
