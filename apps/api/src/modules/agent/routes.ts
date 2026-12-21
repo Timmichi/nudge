@@ -63,6 +63,10 @@ const CardShape = z.object({
   unknownNames: z.array(z.string()).describe('Names that aren\'t exactly one of your friends: "Who is Lily?"'),
   pings: z.array(Ping).optional(),
   needed: z.array(z.string()).optional(),
+  guessed: z
+    .object({ day: z.string().optional(), time: z.string().optional() })
+    .optional()
+    .describe('A promise\'s day or time that is Nudge\'s guess, with your words for it ("this weekend", "after 7"): shown with a "?"'),
 });
 const AnswerShape = z
   .object({

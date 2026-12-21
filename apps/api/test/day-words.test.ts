@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreedDay, agreedTime, dayFor, monthFirstIfThisMonth, pingBefore, pingDayFor } from "../src/rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, pingBefore, pingDayFor, timeGuessed } from "../src/rules/day-words.js";
 
 // Wednesday Dec 16 2026, the day Tim's "on Friday" came back as Friday Dec 25.
 const WED = "2026-12-16";
@@ -112,6 +112,24 @@ describe("dayFor", () => {
       WED,
       "2027-01-01",
     ]);
+  });
+});
+
+// Spec 010, "A guessed day or time" (board "Guessed day marker", Tim 2026-12-20): words that cover more than one day
+// ("this weekend", "in March", "in 2 weeks") are Nudge's guess at the day; words that name one ("Saturday", "Dec 26",
+// "tomorrow", "in 3 days") are yours. A time is a guess only when it's the model's reading of words code can't read
+// ("after 7"); "7" is your own words. Break: "Saturday" marked as a guess, or "this weekend" shown as if you'd said it.
+describe("dayGuessed and timeGuessed", () => {
+  it("marks words that cover more than one day, and only those", () => {
+    const guesses = ["this weekend", "the weekend", "this wknd", "next weekend", "in March", "march", "in 2 weeks", "in a month", "in 4 months"];
+    expect(guesses.filter((w) => dayGuessed(w))).toEqual(guesses);
+    const named = ["Saturday", "sat", "next Friday", "Dec 26", "12/26", "the 3rd", "tomorrow", "tonight", "today", "in 3 days"];
+    expect(named.filter((w) => dayGuessed(w))).toEqual([]);
+  });
+
+  it("marks a time read from words code can't read", () => {
+    expect(["after 7", "by 7:30"].filter((w) => timeGuessed(w))).toEqual(["after 7", "by 7:30"]);
+    expect(["7", "at 7", "7pm", "19:00", "noon", "25:00", "evening"].filter((w) => timeGuessed(w))).toEqual([]);
   });
 });
 

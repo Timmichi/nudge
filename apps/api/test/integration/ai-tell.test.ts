@@ -166,6 +166,27 @@ describe("tell", () => {
     });
   });
 
+  // Spec 010, "A guessed day or time" (board "Guessed day marker", Tim 2026-12-20): a day read from words that cover more
+  // than one day, and a time read by the model from words code can't read, come back with the words, so the card shows
+  // them with a "?" and the tray says what Nudge read. Words that name the day and time come back plain. Break: no
+  // mark on "this weekend", or a mark on "Saturday at 7".
+  it("marks a day or time that is Nudge's guess, with your words for it", async () => {
+    const user = await newUser();
+    const guessed = { ...dinner, friends: [who("Noah", "f1")], day: "this weekend", time: "19:30", timeWords: "after 7", pings: [] };
+    const named = { ...guessed, day: "Saturday", time: "19:00", timeWords: "7" };
+    const told = await tell(fakeAnthropic(message(cards(guessed, named))).ai, pool, user, ask("dinner with Noah this weekend after 7"), randomUUID(), NOW);
+    expect(told).toMatchObject({
+      answer: {
+        cards: [
+          { day: "2031-07-19", time: "19:30", guessed: { day: "this weekend", time: "after 7" } },
+          { day: "2031-07-19", time: "19:00" },
+        ],
+      },
+    });
+    const plain = told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards[1] : undefined;
+    expect(plain).not.toHaveProperty("guessed");
+  });
+
   // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,
   // "tonight" has no time, and a reminder with a day and no time pings at 9 AM, as one made by hand, whatever the model
   // would have picked; words code can't read ask which day. Break: the model's date or time used, or the card lost.

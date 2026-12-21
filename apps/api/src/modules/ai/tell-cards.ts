@@ -4,7 +4,7 @@
 // list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
-import { agreedDay, agreedTime, dayFor, monthFirstIfThisMonth, pingBefore, pingDayFor } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, pingBefore, pingDayFor, timeGuessed } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
@@ -59,7 +59,14 @@ export type CardForm =
 
 // A card as the app gets it: friends by id.
 export type Card =
-  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "dayAsDate" | "timeWords" | "dayFromNote"> & { pings: Ping[]; friendIds: string[]; unknownNames: string[] })
+  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "dayAsDate" | "timeWords" | "dayFromNote"> & {
+      pings: Ping[];
+      friendIds: string[];
+      unknownNames: string[];
+      // Your words for a day or time that is Nudge's guess ("this weekend", "after 7"), shown with a "?"; left out when
+      // your words named both (spec 010, "A guessed day or time").
+      guessed?: { day?: string; time?: string };
+    })
   | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend" | "pings" | "happensOnAsDate" | "dayFromNote"> & { pings: Ping[]; friendId: string | null; unknownNames: string[] })
   | { kind: "note"; line: string; friendId: string | null; unknownNames: string[] };
 
@@ -314,8 +321,13 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (card.day !== null && day === null) needed.add("day");
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
+    const guessed = {
+      ...(day !== null && words !== null && dayGuessed(words) ? { day: words } : {}),
+      ...(time !== null && card.timeWords != null && timeGuessed(card.timeWords) ? { time: card.timeWords } : {}),
+    };
+    const marked = Object.keys(guessed).length === 0 ? {} : { guessed };
     // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.
-    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown };
+    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown, ...marked };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
   // Emptied by the cut (fitted): the card asks for the words.
