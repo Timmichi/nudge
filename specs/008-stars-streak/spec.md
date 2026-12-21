@@ -215,12 +215,17 @@ What answering the last row and going back to Today shows. No new notifications,
 - **On Today, about 2 seconds after closing** the sheet on a cleared day: the flame rolls up by one with a short glow and
   a medium haptic, and a dark chip "Monday cleared · 42" drops in. Under it, a small chip for each friend whose pips
   moved on that day: up, the pip fills, "Priya ▲ 4 of 5"; down, the pip empties, calm, "Noah ▼ 2 of 5"; both on one
-  day, two rows, up first. Only the arrow is coloured: ▲ green, ▼ red (Tim, 2026-12-20; the exact colours are the
-  board's). No pip chip on a day no pip moved. The chips fade after 4 seconds. Reduce Motion: the same
+  day, two rows, up first. Each row: face, name, arrow, the five pips (as on Friends) and "4 of 5", in fixed columns so
+  two rows line up. Only the arrow and the count are coloured: up green (`doneInk`), down red (`danger`) (Tim,
+  2026-12-20). A missed day shows the pip a broken promise took ("Priya ▼ 2 of 5"). No pip chip on a day no pip moved. The chips fade after 4 seconds. Reduce Motion: the same
   end state, with no motion.
 - **Full screen** only when the flame changes colour (7, 30, 100, 365 days), as main spec F7 now says.
 - The words for the moment and its chips come from the day's settling, read on Today; the API for it comes with its own
   stack, for Tim to OK.
+- **Drawn** (`nudge-v1-final.pen`, "Group · Up Next"): row "Row · finishing the check-in": `Sheet/check-in · cleared`,
+  `UpNext/check-in cleared · sheet gone`, `· flame`, `· chip drops in`, `· still`, `· Reduce Motion`, `· pip down`,
+  `· pips up and down`; row "Row · finishing the check-in · missed day and milestone": `Sheet/check-in · all
+  answered, not cleared`, `UpNext/missed day`, `Moment/streak milestone · 1 · day 29`, `· 2 · rolls to 30`, `· 3 · gold`.
 
 ## The API (OK'd 2026-12-14)
 

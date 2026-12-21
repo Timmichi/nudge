@@ -66,7 +66,7 @@ Each tap counts (`spec.md` "Each tap counts", OK'd 2026-12-20)
 Finishing the check-in (`spec.md` "Finishing the check-in", OK'd 2026-12-20; its own stack, after 15 to 18)
 - [ ] **19. Server: what a settled day did, read on Today** (the day, its result, the streak before and after, each
   friend's pip change; the API proposed to Tim first).
-- [ ] **20. iOS: the sheet's cleared and missed words, and Today's moment** (board row "Row · finishing the check-in").
+- [ ] **20. iOS: the sheet's cleared and missed words, and Today's moment** (board rows "Row · finishing the check-in" and "· missed day and milestone").
   Shows: screenshots of a cleared day, a missed day, a pip up and a pip down; Reduce Motion; full screen only at day 7.
 
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.
