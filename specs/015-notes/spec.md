@@ -450,8 +450,11 @@ everything".
 
 ## Later
 
-- Until S7, the chat still gets a friend's recent lines as before, private ones included, and a text it drafts there
-  isn't yet filtered by `factsFor`. S7 sends facts and lines for drafts only through it.
+- The chat's drafts are checked by code (`rules/draft-repeats.ts`): an idea, or a promise with friends on it, that
+  repeats a line its share keeps from them (3 words in a row with 2 uncommon ones, a capitalised name like
+  Lexapro, or a sensitive word like chemo; never words you typed) throws the answer away as can't help, logged as a bad answer and sent to
+  Sentry with no words. A reworded leak ("how's the knee?" from a stale line) gets past it; the prompt is the guard
+  there.
 - Facts in What Nudge knows before 0031 stay private until their line is edited (read again, the old rules' facts
   could be dropped).
 - After **Not replaced**, editing the newer line can replace the old fact again.
