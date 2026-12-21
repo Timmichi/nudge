@@ -331,6 +331,15 @@ import SwiftUI
 
     /// The moment after the check-in has shown for `day` (POST /check-in/finished/seen): it and every earlier day's
     /// won't play again, on any phone. False when it didn't get through: then it plays again on a later open.
+    /// The streak's full screen has shown `days` (POST /streak/seen): it ends `wentUp` on Today. False when it didn't
+    /// get through; the screen only plays from the check-in's moment, which has its own seen, so it's left at that.
+    @discardableResult func streakShown(_ days: Int) async -> Bool {
+        guard case .noContent = try? await api.streakSeen(body: .json(.init(days: days, lostOn: nil))) else {
+            return false
+        }
+        return true
+    }
+
     @discardableResult func finishedShown(_ day: String) async -> Bool {
         guard case .noContent = try? await api.checkInFinishedSeen(body: .json(.init(day: day))) else { return false }
         return true

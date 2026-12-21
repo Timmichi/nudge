@@ -12,6 +12,9 @@ import SwiftUI
     private(set) var rolled = false
     private(set) var glow = false
     private(set) var chipsShown = false
+    /// The day on the full screen, when it took the flame to a new colour (7, 30, 100, 365 days): it shows in place of
+    /// the roll, and the chips come after its tap (`carryOn`).
+    private(set) var milestone: FinishedDay?
     /// Days whose chips showed, or that a tap ended, since the app opened: the same one read again doesn't play twice.
     /// One cut short by leaving Today (another tab, a sheet) plays again from the start.
     private var played: Set<String> = []
@@ -47,6 +50,16 @@ import SwiftUI
             if !slept, run == this { stop() }
             return slept && run == this
         }
+        if day.rolls, StreakMilestone.at(day.streak.to) {
+            rolled = true
+            // It opens on its own, dark: no slide up over Today.
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { milestone = day }
+            played.insert(day.day)
+            shown(day.day)
+            return
+        }
         if reduceMotion {
             // The same end state, with no motion.
             rolled = true
@@ -74,6 +87,24 @@ import SwiftUI
         end()
     }
 
+    /// The full screen's tap: it goes at once, and Today shows the new number and the chips, with no second
+    /// animation, for their 4 s.
+    func carryOn() {
+        guard milestone != nil else { return }
+        run += 1
+        let this = run
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            milestone = nil
+            chipsShown = true
+        }
+        Task {
+            guard (try? await clock.sleep(for: Self.stays)) != nil, run == this else { return }
+            end()
+        }
+    }
+
     /// The chips go, and the moment won't play again: after their 4 s, or on a tap or scroll on Today.
     func end() {
         if let playing { played.insert(playing.day) }
@@ -82,6 +113,11 @@ import SwiftUI
 
     private func stop() {
         run += 1
+        if milestone != nil {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { milestone = nil }
+        }
         withAnimation(NudgeMotion.pillOut) {
             chipsShown = false
             glow = false

@@ -146,4 +146,41 @@ import Testing
         #expect(moment.chipsShown)
         #expect(seen.days == ["2026-12-14"])
     }
+
+    // "Back to Today on day 30 opens this in place of the chips", and "tap anywhere: Today shows 30 and the 'Monday
+    // cleared · 30' chip, with no second animation." Break: the roll and chips playing under the full screen, the
+    // chips missing after the tap, or a glow then.
+    @Test func dayThirtyShowsTheFullScreenFirst() async {
+        let thirty = FinishedDay(day: "2026-12-14", cleared: true, streak: (29, 30), pips: [])
+        let (moment, seen) = await playing(thirty)
+        #expect(moment.milestone == thirty)
+        #expect(seen.days == ["2026-12-14"])
+        await toChips()
+        #expect(!moment.chipsShown)
+        #expect(!moment.glow)
+        moment.carryOn()
+        await settle()
+        #expect(moment.milestone == nil)
+        #expect(moment.chipsShown)
+        #expect(!moment.glow)
+        #expect(moment.streak(header: 30, waiting: thirty) == 30)
+        await advance(FinishMoment.stays)
+        #expect(!moment.chipsShown)
+    }
+
+    // Only the flame's colour days take the full screen. Break: day 42 covering Today.
+    @Test func anOrdinaryDayHasNoFullScreen() async {
+        let (moment, _) = await playing(Self.monday)
+        #expect(moment.milestone == nil)
+    }
+
+    // Something else ending the moment (a sheet opening over Today) closes the full screen too, so it can't be left
+    // up with nothing able to close it. Break: `end()` leaving `milestone` set.
+    @Test func endingItClosesTheFullScreen() async {
+        let thirty = FinishedDay(day: "2026-12-14", cleared: true, streak: (29, 30), pips: [])
+        let (moment, _) = await playing(thirty)
+        moment.end()
+        #expect(moment.milestone == nil)
+        #expect(!moment.chipsShown)
+    }
 }

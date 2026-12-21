@@ -97,7 +97,8 @@ struct TodayScreen: View {
         // Back from a pushed page (Settings), or another tab changed to Today or away from it.
         .onAppear { follow(shown: shown) }
         .onChange(of: shown) { _, shown in follow(shown: shown) }
-        .onDisappear { leave() }
+        // Today's own full screen (the milestone) covers it without leaving it.
+        .onDisappear { if finish.milestone == nil { leave() } }
         // The moment after the check-in, about 2 s after its sheet closes (the Today read it brings, then a beat): only
         // on Today, with no sheet over it. A sheet opening stops it; it plays once.
         .task(id: FinishKey(day: store.board?.finished?.day, ready: finishReady)) {
@@ -110,7 +111,18 @@ struct TodayScreen: View {
         // The flame rolling up: one medium haptic. Chips with no roll (a missed day, Reduce Motion): a light one.
         .sensoryFeedback(.impact(weight: .medium), trigger: finish.glow) { was, now in !was && now }
         .sensoryFeedback(.impact(weight: .light), trigger: finish.chipsShown) { was, now in
+            // Not after the full screen, which had its own (none with Reduce Motion, so then the chips have it).
             !was && now && !finish.glow
+                && (reduceMotion || finish.playing.map { $0.rolls && StreakMilestone.at($0.streak.to) } != true)
+        }
+        // The flame's colour days: the full screen, in place of the roll; its tap brings the chips.
+        .fullScreenCover(isPresented: .constant(finish.milestone != nil)) {
+            if let milestone = finish.milestone {
+                StreakMilestone(
+                    days: milestone.streak.to, dayName: LocalDay.words(milestone.day, .dateTime.weekday(.wide))
+                ) { finish.carryOn() }
+                .task { await store.streakShown(milestone.streak.to) }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
