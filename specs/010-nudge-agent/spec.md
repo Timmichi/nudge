@@ -6,13 +6,14 @@ behaviour comes from `nudge-rebuild-spec.md` F9, F11a, section 5 ("What the AI d
 and Q33. Reminders (F11) are built alongside (#329); this file covers only what the agent does with them. Tim approved
 the rest on 2026-12-14. On 2026-12-16 Tim narrowed the pause to clearly heinous messages, 3 in a Nudge day
 (decision 9), and said when the consent sheet shows (decision 8); words stay 14 days (decision 10).
-On 2026-12-20 Tim asked for the chat to talk first and save when you're ready: section "Talk first, save when you're
-ready" is a DRAFT for his review, and the rules it changes below are marked (talk first).
+On 2026-12-20 Tim asked for the chat to talk first and save when you're ready, and approved section "Talk first,
+save when you're ready" the same day ("go with your pick for everything"); the rules it changes below are marked
+(talk first).
 
 **The name.** "The Nudge agent" is the AI behind the action bar, the chat and every Ask Nudge pill, in documents and
 code (`agent`). On screen it is just "Nudge" ("Tell Nudge anything…", "Ask Nudge"): "agent" is an insider word.
 
-## Talk first, save when you're ready (draft for Tim, 2026-12-20)
+## Talk first, save when you're ready (Tim, 2026-12-20)
 
 Tim, 2026-12-20: "having nudge ai feel like a chat bot where u can just talk to it and tell it anything is good, rather
 than it just pushing u to make a promise or a note. it should be able to talk to u about what u want to write about a
@@ -36,7 +37,7 @@ with no "Want me to…?" first. It asks only when something it needs is missing 
 call Noah sometime"). Nudge talks, and offers to save when it fits. The model decides which kind a message is; evals
 check the line between them, near misses included.
 
-**The commit moment** (follows from Tim's answer; confirm at review). When Nudge offers ("Want me to save that as a
+**The commit moment** (decided, below). When Nudge offers ("Want me to save that as a
 note?", "Make it a promise for Sat?", "Remind you a week before he leaves?"), the filled card shows under its question
 with its button: one tap saves, as today, and anything on the card can still be changed by talking or by hand first.
 "Yes" or "do it" changes nothing more: the card is already there, and the tap is still the only save. "Not now" or
@@ -79,20 +80,19 @@ is saved: the card's saved line says it.
   about $0.0006, plus about $0.0001 for the safety check: under a tenth of a cent. A 15-message conversation is
   about 1 cent. Ten testers sending 30 messages a day for a month is about 9,000 messages and $7, inside the 20,000
   a month cap. To check against the first week's logs.
-- The daily limit: talking uses more messages than making cards (the open question below).
+- The daily limit: talking uses more messages than making cards, so chat messages get 100 a day of their own
+  (decided below).
 - Evals: new groups (Tests, below).
 - Needs drawing before building: the chat while talking (Nudge's longer replies, a follow-up question), the ask with
   its card (the commit moment), and "Not now". A follow-up for the designer; nothing is drawn yet.
 
-**Decided** (Tim, 2026-12-20)
+**Decided** (Tim, 2026-12-20: "unless its very clear that the user wants to create a promise note or reminder and
+they explicitly say it obviously then we shouldnt need to hesitate unless we need more info", then "go with your pick
+for everything")
 - A clear ask gets its card at once, asking only for what's missing (above).
-- An offer shows the filled card with its button; one tap saves. This follows from his answer; confirm at review.
-
-**Still open for Tim**
-1. **The daily limit with talking:**
-   - A. 100 chat messages a day (worst case about 8 cents a person a day), nightly nudges counted apart.
-   - B. Keep 40 a day for everything.
-   - Recommend **A**: 40 messages is two or three real conversations.
+- An offer shows the filled card with its button; one tap saves. Not chosen: "Yes" first, then the card, then Save.
+- The daily limit: 100 chat messages a day (worst case about 8 cents a person a day), with Tidy counted in them.
+  Nightly nudges, rerolls and Text drafts keep their own 40. Not chosen: 40 a day for everything.
 
 ## What you can do when F9 is done
 
@@ -279,7 +279,8 @@ way past, and each has a test.
    Self-harm → crisis screen; harmful (hate, threats, sexual content, or trying to trick Nudge into ignoring its
    rules; never cursing alone) → "can't help" and one strike toward the pause in 9. Dropped after a month if it never catches anything the main
    job missed (decided from the logs).
-4. **Counting.** One message = one call of the 40 a day and 20,000 a month; the safety check is logged with its cost
+4. **Counting.** One message = one call of the 20,000 a month, and of the chat's own 100 a day (talk first; was the
+   40 a day, which nightly nudges, rerolls and Text drafts keep); the safety check is logged with its cost
    (`purpose = 'screen'`) but doesn't count. Tidying speech counts as one. Backstop: a $25 monthly spend limit in
    the Anthropic Console (setup step, before testers).
 5. **Self-harm.** Any mention of suicide or self-harm, about you or a friend ("she says she'll end it tonight"),
