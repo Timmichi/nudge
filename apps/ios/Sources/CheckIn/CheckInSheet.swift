@@ -21,7 +21,10 @@ struct CheckInSheet: View {
     private var severalDays: Bool { store.days.count > 1 }
 
     var body: some View {
-        NudgeSheet(eyebrow: eyebrow, title: title) {
+        NudgeSheet(
+            eyebrow: store.eyebrow(today: today), eyebrowTint: store.clears ? NudgeColor.maroon : NudgeColor.inkSoft,
+            title: title
+        ) {
             ForEach(store.rows) { row in
                 CheckInCard(row: row, store: store, today: today, friend: row.friendId.flatMap(friend), photos: photos)
             }
@@ -43,22 +46,13 @@ struct CheckInSheet: View {
                     .frame(maxWidth: .infinity)
             }
         }
+        // The header turning maroon comes with one soft tap (frame `Sheet/check-in · cleared`).
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: store.clears) { was, now in !was && now }
     }
 
     /// "Monday's check-in closed at 8:40 PM."
     static func closedWords(_ day: CheckInDay) -> String {
         "\(LocalDay.words(day.day, .dateTime.weekday(.wide)))'s check-in closed at \(CheckInStore.time(day.closesAt))."
-    }
-
-    /// "MONDAY · 3 LEFT", "MONDAY · ALL ANSWERED"; after days away "MON, NOV 30 · AWAY SINCE WED".
-    private var eyebrow: String {
-        guard severalDays, let first = store.days.first?.day else {
-            let day = store.days.first.map { LocalDay.words($0.day, .dateTime.weekday(.wide)) } ?? ""
-            if store.allAnswered { return "\(day) · all answered" }
-            return store.done ? "\(day) · closed" : "\(day) · \(store.left) left"
-        }
-        let now = LocalDay.words(today, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-        return "\(now) · away since \(LocalDay.words(first, .dateTime.weekday(.abbreviated)))"
     }
 
     private var title: String {
@@ -157,13 +151,51 @@ private struct CheckInCard: View {
 }
 
 extension CheckInStore {
+    /// The one day waiting has every row's answer saved and, as the server says, will clear with something done for a
+    /// friend: the header turns maroon, "MONDAY ✓ CLEARED" (specs/008-stars-streak, "Finishing the check-in"). A change
+    /// still saving keeps it as it was (so its haptic plays once, /code-review); a tap that didn't save takes it back.
+    var clears: Bool {
+        days.count == 1 && days[0].standing == .showedUp && couldntSave.isEmpty
+            && rows.allSatisfy { given[$0.id] != nil }
+    }
+
+    /// The sheet's eyebrow: "MONDAY · 3 LEFT", "MONDAY · ALL ANSWERED", "MONDAY ✓ CLEARED"; after days away "MON, NOV
+    /// 30 · AWAY SINCE WED".
+    func eyebrow(today: String) -> String {
+        guard days.count > 1, let first = days.first?.day else {
+            let day = days.first.map { LocalDay.words($0.day, .dateTime.weekday(.wide)) } ?? ""
+            if clears { return "\(day) ✓ cleared" }
+            if allAnswered { return "\(day) · all answered" }
+            return done ? "\(day) · closed" : "\(day) · \(left) left"
+        }
+        let now = LocalDay.words(today, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        return "\(now) · away since \(LocalDay.words(first, .dateTime.weekday(.abbreviated)))"
+    }
+
+    /// The note once every row is answered: what the day comes to. One day waiting: cleared, missed (with what that
+    /// does to the streak) or quiet; after days away, the quiet words.
+    private var answeredWords: String {
+        let quiet = "All answered and saved. Friends' pips update when you go back to Today."
+        guard days.count == 1, let day = days.first else { return quiet }
+        let name = LocalDay.words(day.day, .dateTime.weekday(.wide))
+        switch day.standing {
+        case .showedUp: return "\(name) is cleared. Your streak goes up when you go back to Today."
+        case .missed:
+            guard day.streak > 0 else { return "\(name) counts as missed." }
+            return day.streakAtRisk
+                ? "\(name) counts as missed, so your \(day.streak)-day streak ends. Clear today to start a new one."
+                : "\(name) counts as missed. Your \(day.streak)-day streak is safe: clear today to keep it."
+        case .quiet, .open: return quiet
+        }
+    }
+
     /// The sheet's note under its title: by when, about the soonest day that can be missed (main spec F7): "Answer by
     /// 8:40 PM, or Monday counts as missed." ("tomorrow 3:05 AM" when it closes after today, as the pill says). With
     /// only rows you can leave (a promise to yourself) nothing can be missed: "It closes at 8:40 PM." One day waiting
     /// starts "Your answers save as you tap."; after days away it's only the deadline (Tim, 2026-12-15: fewer words).
-    /// With every row answered: "All answered and saved. Friends' pips update when you go back to Today."
+    /// With every row answered, what the day comes to (`answeredWords`).
     func noteWords(severalDays: Bool, now: Date) -> String {
-        if allAnswered { return "All answered and saved. Friends' pips update when you go back to Today." }
+        if allAnswered { return answeredWords }
         // Only days that closed meanwhile are left: their own line says so.
         if done { return "" }
         let deadline: String

@@ -10,8 +10,18 @@ struct CheckInDay: Identifiable, Equatable, Sendable {
     /// Whether this day, missed, would end the streak, and how long that streak is.
     var streakAtRisk = false
     var streak = 0
+    /// What it comes to as it stands, the server's word (specs/008-stars-streak, "Finishing the check-in").
+    var standing = CheckInStanding.open
 
     var id: String { day }
+}
+
+/// What a waiting day comes to if nothing more is answered, as the server's settling works it out (GET /check-in's
+/// `standing`): open while a row that needs an answer waits; else showed up (it clears and the streak goes up), quiet
+/// or missed. The server counts what was done or broken on Today that day, which the sheet's rows don't show.
+enum CheckInStanding: String, Sendable {
+    case showedUp = "showed_up"
+    case quiet, missed, open
 }
 
 /// One thing left open on a day, for one friend: a promise, a rhythm nudge, a just-in-time nudge or a birthday, with
@@ -64,9 +74,9 @@ struct CheckInTap: Equatable, Sendable {
 
 /// What a tap came to.
 enum CheckInTapped: Equatable, Sendable {
-    /// Saved: the answer, your stars now (for the stars chip), and the other rows it took away (a kept promise
-    /// floats off that friend's rhythm nudge), by bubble, friend and day.
-    case saved(CheckInGiven, stars: StarsNow, closed: [String])
+    /// Saved: the answer, your stars now (for the stars chip), the other rows it took away (a kept promise floats off
+    /// that friend's rhythm nudge), by bubble, friend and day, and what its day comes to now.
+    case saved(CheckInGiven, stars: StarsNow, closed: [String], standing: CheckInStanding = .open)
     /// The row doesn't wait any more (its day settled or closed, or it was answered elsewhere), or the server refused
     /// the answer: read the check-in again.
     case notWaiting

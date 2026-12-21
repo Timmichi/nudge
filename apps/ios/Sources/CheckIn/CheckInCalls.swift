@@ -27,7 +27,7 @@ import OpenAPIRuntime
             }
             return CheckInDay(
                 day: day.day, closesAt: day.closesAt, rows: answered + waiting, streakAtRisk: day.streakAtRisk,
-                streak: day.streak)
+                streak: day.streak, standing: CheckInStanding(rawValue: day.standing.rawValue) ?? .open)
         }
     }
 
@@ -56,7 +56,8 @@ import OpenAPIRuntime
                     CheckInRow.id(day: $0.day, bubbleId: $0.bubbleId, friendId: $0.friendId)
                 }
                 return .saved(
-                    given, stars: StarsNow(total: saved.starsNow.total, week: saved.starsNow.week), closed: closed)
+                    given, stars: StarsNow(total: saved.starsNow.total, week: saved.starsNow.week), closed: closed,
+                    standing: CheckInStanding(rawValue: saved.standing.rawValue) ?? .open)
             // 400: the pick no longer fits (a day out of range after 3 AM); sending it again can't help, so the
             // check-in is read again (/code-review).
             case .conflict, .badRequest: return .notWaiting
