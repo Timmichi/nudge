@@ -52,6 +52,10 @@ struct TodayView: View {
     var onStars: (() -> Void)?
     /// Tapping the streak chip: the streak sheet. Nil where there's none (the sample).
     var onStreak: (() -> Void)?
+    /// The streak chip glows while the streak goes up after the check-in (`FinishMoment`).
+    var streakGlow = false
+    /// A tap or a scroll on the board: the chips after the check-in go.
+    var onTouch: () -> Void = {}
 
     /// Today's own space: where the done moment's stars burst and fly.
     static let space = "today"
@@ -125,7 +129,7 @@ struct TodayView: View {
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
                 starsLanded: effects.landedAt,
-                onMenu: onMenu, onStreak: onStreak, onStars: onStars
+                onMenu: onMenu, onStreak: onStreak, onStars: onStars, streakGlow: streakGlow
             )
             // The small line rolls when it changes with an animation: a tab change. A day swipe changes it with animation
             // off, so it doesn't. Only the line takes this: the title and the chips' numbers keep their own.
@@ -179,12 +183,17 @@ struct TodayView: View {
                             }
                         }
                     },
-                    hint: hintOn && other == nil ? hintWords : nil, onScroll: { hintOn = false },
+                    hint: hintOn && other == nil ? hintWords : nil,
+                    onScroll: {
+                        hintOn = false
+                        onTouch()
+                    },
                     onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay)
                 floating
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
                     .id([selected, boardCount])
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    .simultaneousGesture(TapGesture().onEnded { onTouch() })
                     .overlay {
                         // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
