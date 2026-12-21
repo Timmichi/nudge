@@ -332,7 +332,9 @@ struct ChatSheet: View {
                     words.button, notNow: card.notNow == true, canSave: card.ready && store.edit == nil,
                     saving: store.saving.contains(id),
                     onSave: { Task { await store.save(id, savedWords: words.saved) } },
-                    onNotNow: { store.leaveOffer(id) })
+                    onNotNow: { store.leaveOffer(id) }
+                )
+                .disabled(store.edit != nil)
             } else {
                 NudgeButton(words.button, systemImage: "checkmark", isLoading: store.saving.contains(id)) {
                     Task { await store.save(id, savedWords: words.saved) }

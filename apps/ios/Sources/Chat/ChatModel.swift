@@ -204,8 +204,6 @@ enum ChatWords {
             words += ", pings " + card.pings.map { "\($0.day) \($0.time)" }.joined(separator: ", ")
         }
         if !card.details.isEmpty { words += ", details \"\(card.details)\"" }
-        // An offer turned down: Nudge doesn't offer it again in this chat (talk first).
-        if card.notNow == true { words += ", not now" }
         return words
     }
 }
