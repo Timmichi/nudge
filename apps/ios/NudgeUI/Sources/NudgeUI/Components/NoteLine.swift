@@ -192,7 +192,8 @@ public struct NoteDate: Sendable {
     /// Over the menu: what was read and against which day ("\"Next week\", written Mon Dec 21, reads as the week of
     /// Mon Dec 28.").
     public let reading: String
-    /// You confirmed it: the chip drops its "?" and the menu its That's right.
+    /// The words named the day ("Jan 3 to 10", "Friday"), or you confirmed it: no "?" on the chip and no That's right
+    /// in the menu. Vague words ("next week", "this weekend", "March") are Nudge's guess and keep the "?" until a tap.
     public let sure: Bool
 
     public init(shown: String, reading: String, sure: Bool = false) {
@@ -239,7 +240,7 @@ public struct NoteLineStates: View {
             if !longestOnly {
                 NoteLine(
                     "Priya got the Figma job, starts Jan 4.", tags: [.init(id: "1", .friend(.priya, pips: 4))],
-                    date: .init(shown: "Mon Jan 4", reading: "\"Jan 4\", written Mon Dec 21."), act: act)
+                    date: .init(shown: "Mon Jan 4", reading: "\"Jan 4\", written Mon Dec 21.", sure: true), act: act)
                 NoteLine(
                     "She's been vegetarian since last year.", tags: [.init(id: "2", .friend(.priya, pips: 4))],
                     act: act)
@@ -256,7 +257,8 @@ public struct NoteLineStates: View {
             if !longestOnly {
                 NoteLine(
                     "I'm away Jan 3 to 10.", tags: [.init(id: "5", .me)],
-                    date: .init(shown: "Jan 3 to 10", reading: "\"Jan 3 to 10\", written Mon Dec 21."), act: act)
+                    date: .init(shown: "Jan 3 to 10", reading: "\"Jan 3 to 10\", written Mon Dec 21.", sure: true),
+                    act: act)
                 NoteLine("Need to try that lemon pasta recipe.", tags: [], act: act)
             }
             NoteLine(
