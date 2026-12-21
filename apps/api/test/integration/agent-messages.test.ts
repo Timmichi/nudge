@@ -151,19 +151,23 @@ describe("POST /v1/agent/messages", () => {
     const a = await consented();
     const ids = new Map<string, string>();
     for (const name of ["Noah", "Leo", "Priya", "Sam", "Ana", "Ana"]) ids.set(name, await friend(a, name));
-    // One note a friend, with this many lines tagged to them, each on its own day.
+    // One note a friend, with this many lines tagged to them (state you), written on the note's day.
     const noted = async (name: string, lines: number, day: string) => {
-      const body = Array.from({ length: lines }, (_, i) => ({ id: randomUUID(), text: `${name} line ${String(i + 1)}` }));
-      const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title, body) values ($1, $2, 'Notes', $3) returning id", [
-        a.id,
-        day,
-        JSON.stringify(body),
-      ]);
-      for (const line of body) {
-        await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'confirmed')", [
+      const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, $2, 'Notes') returning id", [a.id, day]);
+      for (let position = 0; position < lines; position++) {
+        const line = randomUUID();
+        await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, $6)", [
+          line,
           note.rows[0]?.id,
           a.id,
-          line.id,
+          position,
+          `${name} line ${String(position + 1)}`,
+          day,
+        ]);
+        await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [
+          note.rows[0]?.id,
+          a.id,
+          line,
           ids.get(name),
         ]);
       }
