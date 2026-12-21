@@ -286,7 +286,7 @@ describe("tell", () => {
     const user = await newUser();
     const lunch = { ...dinner, what: "Lunch with Lily", friends: [who("Lily"), who("lily"), who("")] };
     const said = async (line: string, answer: object, turns: TellAsk["turns"] = []) =>
-      (await tell(fakeAnthropic(message({ line, answer })).ai, pool, user, { ...ask("Lunch with Lily"), turns }, randomUUID(), NOW)) as { line?: string };
+      (await tell(fakeAnthropic(message({ line, answer })).ai, pool, user, { ...ask("Lunch with Lily, call Noah, dinner with Sam"), turns }, randomUUID(), NOW)) as { line?: string };
     const cardsOf = (...list: object[]) => ({ kind: "cards", cards: list, offerNote: false });
     expect((await said("Here's lunch with Lily.", cardsOf(lunch))).line).toBe("Who is Lily?");
     expect((await said("Dinner with Sam.", cardsOf({ ...dinner, what: "Dinner with Sam", friends: [who("sam", null, ["f2", "f3"])] }))).line).toBe(
@@ -596,6 +596,72 @@ describe("tell", () => {
     expect(JSON.stringify(request?.system)).not.toContain("essay");
     // Decision 11: numbers are stripped from everything sent, the friend's bubbles included.
     expect(JSON.stringify(request)).not.toContain("0123");
+  });
+
+  // The research behind Tim's switch (reports, "Claude picks the friend from a list"): code keeps two checks on a pick.
+  // The name Nudge gives must be in your words, and between friends who share the name your words give, code asks,
+  // as the model can pick a different Sam each time. Break: a pick with no basis kept, "sam" taken as one of two
+  // Sams, or "Sam K" asked about.
+  it("keeps a pick only when your words name the friend, and asks which Sam itself", async () => {
+    const user = await newUser();
+    const said = async (text: string, friends: unknown[]) =>
+      (await tell(fakeAnthropic(message(cards({ ...dinner, what: "Dinner", friends }))).ai, pool, user, ask(text), randomUUID(), NOW)) as {
+        line: string;
+        answer: { cards: { friendIds: string[]; unknownNames: string[] }[] };
+      };
+    const sam = await said("dinner with sam friday", [who("sam", "f2")]);
+    expect([sam.line, sam.answer.cards[0]]).toEqual(["Which Sam do you mean, Sam K. or Sam L.?", expect.objectContaining({ friendIds: [], unknownNames: ["sam"] })]);
+    expect((await said("dinner with Sam K friday", [who("Sam K", "f2")])).answer.cards[0]?.friendIds).toEqual([SAM_K]);
+    expect((await said("dinner with sam lee friday", [who("sam", "f3")])).answer.cards[0]?.friendIds).toEqual([SAM_L]);
+    const noBasis = await said("dinner with Lily friday", [who("Noah", "f1")]);
+    expect([noBasis.line, noBasis.answer.cards[0]?.friendIds]).toEqual(["Who is Noah?", []]);
+    // From the second /code-review: "sam's" names no Sam; Nudge's own "Which Sam" line tells no Sam apart; the dropped
+    // pick's name leaves the card; a name inside a word ("Al" in "call") is no basis; the chat's own friend stays.
+    expect((await said("dinner at sam's place friday", [who("sam", "f2")])).line).toBe("Which Sam do you mean, Sam K. or Sam L.?");
+    const titled = await tell(fakeAnthropic(message(cards({ ...dinner, what: "Dinner with Sam K.", friends: [who("sam", "f2")] }))).ai, pool, user, ask("dinner with sam friday"), randomUUID(), NOW);
+    expect(titled).toMatchObject({ answer: { cards: [{ what: "Dinner with sam", friendIds: [] }] } });
+    const again = { ...ask("also lunch with sam monday"), turns: [{ from: "nudge" as const, text: "Which Sam do you mean, Sam K. or Sam L.?" }] };
+    expect(await tell(fakeAnthropic(message(cards({ ...dinner, friends: [who("sam", "f2")] }))).ai, pool, user, again, randomUUID(), NOW)).toMatchObject({
+      line: "Which Sam do you mean, Sam K. or Sam L.?",
+    });
+    const al = { ...ask("call mom tonight"), friends: [{ id: NOAH, shortName: "Al" }] };
+    expect(await tell(fakeAnthropic(message(cards({ ...dinner, friends: [who("Al", "f1")] }))).ai, pool, user, al, randomUUID(), NOW)).toMatchObject({ answer: { cards: [{ friendIds: [] }] } });
+    const onNoah = ask("dinner friday at 7", { id: NOAH, shortName: "Noah", rhythm: null, recent: [], notes: [] });
+    expect(await tell(fakeAnthropic(message(cards({ ...dinner, friends: [who("Noah", "f1")] }))).ai, pool, user, onNoah, randomUUID(), NOW)).toMatchObject({ answer: { cards: [{ friendIds: [NOAH] }] } });
+    const samuel = { ...ask("dinner with sam kim friday"), friends: [{ id: SAM_K, shortName: "Sam K.", fullName: "Samuel Kim" }, { id: SAM_L, shortName: "Sam L.", fullName: "Samantha Lee" }] };
+    expect(await tell(fakeAnthropic(message(cards({ ...dinner, friends: [who("sam kim", "f1")] }))).ai, pool, user, samuel, randomUUID(), NOW)).toMatchObject({ answer: { cards: [{ friendIds: [SAM_K] }] } });
+    const about = { id: NOAH, shortName: "Noah", rhythm: null, recent: [], notes: [] };
+    const idea = { text: "Cook dinner", details: "", countsAs: "meet_up", friends: [] };
+    const ideas = { line: "", answer: { kind: "ideas", ideas: [idea, { ...idea, friends: ["f3"] }, { ...idea, friends: ["f2"] }] } };
+    const forNoah = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for Noah and sam lee", about), randomUUID(), NOW);
+    expect(forNoah).toMatchObject({ answer: { ideas: [{ friendIds: [NOAH] }, { friendIds: [NOAH, SAM_L] }, { friendIds: [NOAH] }] } });
+  });
+
+  // From /code-review. Break: a bare Sam never picked, "Lee" after "Which Sam?" not taken, "Call Jeum" left, a full
+  // name left beside the question, an open card's Sam taken for a new one, 4 Sams offered as 3, an unnamed idea friend.
+  it("checks picks the way people answer and name friends", async () => {
+    const user = await newUser();
+    const run = async (a: TellAsk, answer: object) => (await tell(fakeAnthropic(message(answer)).ai, pool, user, a, randomUUID(), NOW)) as unknown as {
+      line: string;
+      answer: { cards: { what: string; friendIds: string[] }[]; ideas: { friendIds: string[] }[] };
+    };
+    const SAM = randomUUID();
+    const bare = { ...ask("dinner with Sam friday"), friends: [{ id: SAM_K, shortName: "Sam K.", fullName: "Sam Kim" }, { id: SAM, shortName: "Sam" }] };
+    expect((await run(bare, cards({ ...dinner, friends: [who("Sam", "f2")] }))).answer.cards[0]?.friendIds).toEqual([SAM]);
+    const reply = { ...ask("Lee"), turns: [{ from: "nudge" as const, text: "Which Sam do you mean, Sam K. or Sam L.?" }] };
+    expect((await run(reply, cards({ ...dinner, friends: [who("Lee", "f3")] }))).answer.cards[0]?.friendIds).toEqual([SAM_L]);
+    const jeun = { ...ask("Call Jeum on Sunday"), friends: [{ id: NOAH, shortName: "Jeun" }] };
+    expect((await run(jeun, cards({ ...dinner, what: "Call Jeum", friends: [who("Jeum", "f1")] }))).answer.cards[0]?.what).toBe("Call Jeun");
+    expect((await run(ask("dinner with sam"), cards({ ...dinner, what: "Dinner with Sam Kim", friends: [who("sam", "f2")] }))).answer.cards[0]?.what).toBe("Dinner with sam");
+    const open = { ref: "card-1", kind: "promise" as const, what: "Dinner with Sam K.", day: "2031-07-18", friendIds: [SAM_K], pings: [] };
+    expect((await run({ ...ask("also lunch with sam friday"), cards: [open] }, cards({ ...dinner, what: "Lunch", friends: [who("sam", "f2")] }))).line).toBe(
+      "Which Sam do you mean, Sam K. or Sam L.?",
+    );
+    const four = { ...ask("call sam friday"), friends: ["A", "B", "C", "D"].map((l) => ({ id: randomUUID(), shortName: `Sam ${l}.` })) };
+    expect((await run(four, cards({ ...dinner, what: "Call Sam", friends: [who("sam", "f4")] }))).line).toBe("Which Sam do you mean?");
+    const idea = { text: "Cook dinner", details: "", countsAs: "meet_up", friends: ["f1"] };
+    const unnamed = await run(ask("ideas for this weekend, just me"), { line: "", answer: { kind: "ideas", ideas: [idea, idea, idea] } });
+    expect(unnamed.answer.ideas.map((i) => i.friendIds)).toEqual([[], [], []]);
   });
 
   // Spec 010, "The AI calls": every friend goes with the message, by ref, with the full name when two share a first
