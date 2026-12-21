@@ -60,7 +60,7 @@ function marked(text) {
 function sentStep(trace) {
   if (trace === null) return [];
   const { sent } = trace;
-  const [data, notes] = sent.messages[0].content;
+  const [data, ...notes] = sent.messages[0].content;
   const asked = JSON.parse(data.text);
   return [
     labelled("The message, as sent (phone numbers and emails hidden)", marked(asked.message)),
@@ -70,7 +70,8 @@ function sentStep(trace) {
     labelled("Turns so far", asked.turns.length === 0 ? pre("none") : asked.turns.map((t) => marked(`${t.from}: ${t.text}`))),
     asked.pinned ? labelled("Pinned card", pre(asked.pinned)) : null,
     asked.about ? labelled("About the friend named", json(asked.about)) : null,
-    notes ? labelled("Saved notes", marked(notes.text)) : null,
+    asked.alsoAbout ? labelled("Other friends the chat is about", json(asked.alsoAbout)) : null,
+    ...notes.map((block) => labelled("Saved notes", marked(block.text))),
     labelled(
       `Nudge's instructions (${sent.system.split("\n").length} lines)`,
       el("details", {}, el("summary", {}, "Show"), pre(sent.system)),

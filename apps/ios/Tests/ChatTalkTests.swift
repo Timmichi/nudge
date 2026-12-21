@@ -53,6 +53,21 @@ import Testing
         #expect(cards(store).isEmpty)
     }
 
+    /// The board's "talking it over": the days of the notes Nudge's words used, as chips under its reply (T6), worded as
+    /// the board words them. Break: the days dropped from the answer, or shown as the server's dates.
+    @Test func talkShowsTheDaysOfTheNotesItUsed() async throws {
+        let (store, _) = store([
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"She's vegetarian.","answer":{"kind":"talk","cards":[],"notes":["2026-12-14","2026-12-02"]}}"#
+            )
+        ])
+        await store.send("anything food-wise for Priya?")
+
+        let line = try #require(store.items.first { if case .nudge = $0.body { true } else { false } })
+        #expect(ChatWords.noteDays(line) == ["Mon, Dec 14", "Wed, Dec 2"])
+    }
+
     /// The board's "the offer" and "not now": the offered card shows under Nudge's question; Not now keeps it, marked,
     /// and the next message tells Nudge it was turned down, so Nudge doesn't offer it again. Break: Not now removing the
     /// card (Promise it there can still save it), or Nudge never told.

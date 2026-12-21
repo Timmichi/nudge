@@ -40,14 +40,15 @@ const message = (json: unknown): Message =>
     stop_sequence: null,
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
-// Anthropic, faked: the safety check (the small request) passes, the message answers `talk` with `offer`.
-function talking(talk: string, offer: unknown[] = []) {
+// Anthropic, faked: the safety check (the small request) passes, the message answers `talk` with `offer` and the
+// numbers of the notes it used (`refs`).
+function talking(talk: string, offer: unknown[] = [], refs: number[] = []) {
   const sent: MessageCreateParamsNonStreaming[] = [];
   const ai: Ai = {
     ask: (request) => {
       sent.push(request);
       if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(message({ harmful: false, self_harm: false }));
-      return Promise.resolve(message({ answer: { kind: "talk", talk, offer } }));
+      return Promise.resolve(message({ answer: { kind: "talk", talk, offer, refs } }));
     },
     report: () => undefined,
   };
@@ -69,6 +70,7 @@ const ask = (text: string): TellAsk => ({
   turns: [{ from: "you", text: "Priya got the Figma job!!" }],
   cards: [],
   about: null,
+  alsoAbout: [],
 });
 // The board's offer: "Saturday works, nothing else is on that evening. Make it a promise for Sat?"
 const dinner = {
@@ -98,7 +100,7 @@ describe("a talk answer", () => {
     expect(told).toEqual({
       outcome: "answered",
       line: "That's big news. Are you thinking a night out, or a small gift? Her number's 415 555 0132 if you want to ask.",
-      answer: { kind: "talk", cards: [] },
+      answer: { kind: "talk", cards: [], notes: [] },
     });
     expect(await results(user.id)).toEqual(["ok"]);
   });
@@ -158,5 +160,34 @@ describe("a talk answer", () => {
       answer: { kind: "cards" },
     });
     expect(await tell(talking(unbroken).ai, pool, user, ask("anything food-wise?"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+  });
+
+  // Spec: Nudge answers from your notes, "each answer naming the note and its day"; the board's day chips under the
+  // reply (T6). The model gives the numbers of the notes it used, code answers each one's written day. Break: the
+  // days missing, a day repeated for two lines of the same note, a number Nudge was never sent shown as a day, or
+  // more days than fit beside the AI tag.
+  it("answers the days of the notes its words used", async () => {
+    const about = {
+      id: PRIYA,
+      shortName: "Priya",
+      rhythm: null,
+      recent: [],
+      notes: [
+        { written: "2032-03-02", text: "Priya is vegetarian" },
+        { written: "2032-03-09", text: "She loved the Thai place on Valencia" },
+        { written: "2032-03-09", text: "Wants to try climbing" },
+      ],
+    };
+    const words = "She's vegetarian, and she loved the Thai place on Valencia.";
+    const told = await tell(talking(words, [], [2, 3, 1, 9]).ai, pool, await newUser(), { ...ask("anything food-wise for Priya?"), about }, randomUUID(), NOW);
+    expect(told).toEqual({ outcome: "answered", line: words, answer: { kind: "talk", cards: [], notes: ["2032-03-09", "2032-03-02"] } });
+    // At most 2 days, as the board shows them: more would squeeze the chips beside the AI tag to "M…" (from
+    // /code-review). The first ones Nudge gave.
+    const more = { ...about, notes: [...about.notes, { written: "2032-03-12", text: "Moved to SF in March" }] };
+    const three = await tell(talking(words, [], [4, 1, 2]).ai, pool, await newUser(), { ...ask("what do I know about Priya?"), about: more }, randomUUID(), NOW);
+    expect(three).toMatchObject({ answer: { kind: "talk", notes: ["2032-03-12", "2032-03-02"] } });
+    // With no friend's notes sent, no days, whatever numbers come back.
+    const none = await tell(talking(words, [], [1]).ai, pool, await newUser(), ask("anything food-wise?"), randomUUID(), NOW);
+    expect(none).toMatchObject({ answer: { kind: "talk", notes: [] } });
   });
 });

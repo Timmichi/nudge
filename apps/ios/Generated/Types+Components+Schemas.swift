@@ -832,6 +832,10 @@ extension Components {
                 internal var ideas: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayload?
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/words`.
                 internal var words: Swift.String?
+                /// talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, at most 2, shown under the words
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/notes`.
+                internal var notes: [Swift.String]?
                 /// Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
                 ///
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/whoFor`.
@@ -844,6 +848,7 @@ extension Components {
                 ///   - offerNote:
                 ///   - ideas:
                 ///   - words:
+                ///   - notes: talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, at most 2, shown under the words
                 ///   - whoFor: Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
                 internal init(
                     kind: Components.Schemas.AgentAnswerInput.answerPayload.kindPayload,
@@ -851,6 +856,7 @@ extension Components {
                     offerNote: Swift.Bool? = nil,
                     ideas: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayload? = nil,
                     words: Swift.String? = nil,
+                    notes: [Swift.String]? = nil,
                     whoFor: [Swift.String]? = nil
                 ) {
                     self.kind = kind
@@ -858,6 +864,7 @@ extension Components {
                     self.offerNote = offerNote
                     self.ideas = ideas
                     self.words = words
+                    self.notes = notes
                     self.whoFor = whoFor
                 }
                 internal enum CodingKeys: String, CodingKey {
@@ -866,6 +873,7 @@ extension Components {
                     case offerNote
                     case ideas
                     case words
+                    case notes
                     case whoFor
                 }
             }
@@ -1720,6 +1728,10 @@ extension Components {
                 internal var ideas: Components.Schemas.AgentAnswer.answerPayload.ideasPayload?
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/words`.
                 internal var words: Swift.String?
+                /// talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, at most 2, shown under the words
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/notes`.
+                internal var notes: [Swift.String]?
                 /// Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
                 ///
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/whoFor`.
@@ -1732,6 +1744,7 @@ extension Components {
                 ///   - offerNote:
                 ///   - ideas:
                 ///   - words:
+                ///   - notes: talk: the days the saved notes Nudge's words used were written (YYYY-MM-DD), each once, at most 2, shown under the words
                 ///   - whoFor: Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
                 internal init(
                     kind: Components.Schemas.AgentAnswer.answerPayload.kindPayload,
@@ -1739,6 +1752,7 @@ extension Components {
                     offerNote: Swift.Bool? = nil,
                     ideas: Components.Schemas.AgentAnswer.answerPayload.ideasPayload? = nil,
                     words: Swift.String? = nil,
+                    notes: [Swift.String]? = nil,
                     whoFor: [Swift.String]? = nil
                 ) {
                     self.kind = kind
@@ -1746,6 +1760,7 @@ extension Components {
                     self.offerNote = offerNote
                     self.ideas = ideas
                     self.words = words
+                    self.notes = notes
                     self.whoFor = whoFor
                 }
                 internal enum CodingKeys: String, CodingKey {
@@ -1754,6 +1769,7 @@ extension Components {
                     case offerNote
                     case ideas
                     case words
+                    case notes
                     case whoFor
                 }
             }
