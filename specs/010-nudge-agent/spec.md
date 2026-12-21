@@ -62,9 +62,11 @@ is saved: the card's saved line says it.
 - The relationship redirect the chat builder was going to add (steering friend talk to a promise or note) folds in
   here: Nudge talks first and offers to save when there's something to keep, instead of redirecting.
 - Answering questions about friends is part of talking, not a job of its own: same call, same answer form.
-- The answer form gains `talk`: Nudge's words (at most 400 characters, 2 or 3 short sentences), optionally one
-  `offer` (a promise, reminder or note card, filled in as today) and the `refs` of the notes it used. Code drops any
-  reply that claims something was saved, sent or done ("I've added…", "Saved") and shows the card alone.
+- The answer form gains `talk`: Nudge's words (at most 400 characters, 2 or 3 short sentences), `offer` (0 to 5
+  promise, reminder or note cards, filled in as today, such as a note and a reminder for "Noah is going to Indonesia
+  in 4 months") and the `refs` of the notes it used. Code drops any reply that claims something was saved, sent or
+  done ("I've added…", "Saved"): with cards offered it shows them under the server's line; with none it shows the
+  fixed can't-help line, as for any answer that fails a check.
 - It replaces "the server writes Nudge's one line, never the model" (Voice, below) for talk answers: the model now
   writes those replies, held in by the guardrails above, the 400-character limit, and code dropping any reply that
   claims a save. The short lines around cards stay the server's ("Here's a plan for Noah."), and so do the fixed
@@ -73,13 +75,16 @@ is saved: the card's saved line says it.
   015, #648).
 - Memory within a chat: the model gets the last 20 turns (was 10). Nothing is summarised: a summary can drop what
   you said (research report, the inbox agent that lost "STOP"). A chat still clears at 3 AM or with New chat.
-- The safety check reads your message and your last 3 turns, so risk that builds over a conversation is seen
-  (research report: models miss most there).
+- The safety check reads your last 3 turns as context, so risk that builds over a conversation is seen (research
+  report: models miss most there), but judges only the new message: one message brings at most one strike and one
+  crisis screen, and an earlier turn is never flagged again.
 - Cost per message, from the prices in `ai/calls.ts` (Haiku 5.5, $0.10 in and $0.50 out per million tokens, read
   2026-12-13): about 5,000 tokens in (the rules, your friends' names, 20 turns, up to 40 note lines) and 250 out is
-  about $0.0006, plus about $0.0001 for the safety check: under a tenth of a cent. A 15-message conversation is
-  about 1 cent. Ten testers sending 30 messages a day for a month is about 9,000 messages and $7, inside the 20,000
-  a month cap. To check against the first week's logs.
+  about $0.0006, plus about $0.0001 for the safety check: under a tenth of a cent. Each more friend the chat is
+  about adds about 2,000 tokens. A 15-message conversation is about 1 cent. Ten testers sending 30 messages a day
+  for a month is about 9,000 messages and $7, inside the 20,000 a month cap. But 100 a day lets one person send about
+  3,000 a month, so 7 heavy users could reach the cap, which switches AI off for everyone (still open, below). To
+  check against the first week's logs.
 - The daily limit: talking uses more messages than making cards, so chat messages get 100 a day of their own
   (decided below).
 - Evals: new groups (Tests, below).
@@ -93,6 +98,14 @@ for everything")
 - An offer shows the filled card with its button; one tap saves. Not chosen: "Yes" first, then the card, then Save.
 - The daily limit: 100 chat messages a day (worst case about 8 cents a person a day), with Tidy counted in them.
   Nightly nudges, rerolls and Text drafts keep their own 40. Not chosen: 40 a day for everything.
+
+**Still open for Tim** (found by /code-review after the daily limit was picked)
+1. **The month's cap with 100 a day:** at 100 a day, 7 heavy users can reach the 20,000 a month cap, and then AI
+   stops for everyone until the month ends.
+   - A. Raise the month's cap to 40,000 calls (about $35 at most) and the Anthropic Console backstop from $25 to $50.
+   - B. Keep 20,000 and lower chat messages to 60 a day.
+   - C. Keep both, and watch the first month's logs.
+   - Recommend **A**: few testers, low cost, and nobody loses AI because of someone else.
 
 ## What you can do when F9 is done
 
@@ -275,7 +288,7 @@ way past, and each has a test.
 2. **No outside safety vendor.** Anthropic's built-in features plus our code. Revisit only if the logs show abuse
    getting through.
 3. **The safety check** runs in parallel with the main job on every agent message (about $2 a month at the cap),
-   reading the message and your last 3 turns (talk first).
+   reading your last 3 turns as context and judging only the new message (talk first).
    Self-harm → crisis screen; harmful (hate, threats, sexual content, or trying to trick Nudge into ignoring its
    rules; never cursing alone) → "can't help" and one strike toward the pause in 9. Dropped after a month if it never catches anything the main
    job missed (decided from the logs).
@@ -330,12 +343,15 @@ way past, and each has a test.
    too lenient.").
 10. **Logs.** Each call's facts (who, when, purpose, result, tokens, cost) live as long as the account. Its words
     (your message and the answer) are kept 14 days for debugging, then cleared by the nightly job, and cleared at
-    once when the account is deleted. The privacy policy says: sent to Anthropic to make your cards, ideas, texts and nightly nudges, not used for
+    once when the account is deleted. The privacy policy says: sent to Anthropic to talk with you about your friends and plans, make your cards, ideas, texts and nightly nudges, and sort your notes by who they're about (talk first, spec 015), not used for
     training, deleted by Anthropic within 30 days unless flagged by their safety systems.
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets friends' short names (for matching "Noah"), today's date and your time zone, the pinned card, the
-    open chat's turns and open cards (friends by short name), and for one friend only: their rhythm, the last 10 bubbles with them, and once Notes exist
-    (F8), the lines tagged to them. Never surnames, birthdays, contact details, other friends' notes or ids.
+    open chat's turns and open cards (friends by short name), and for the friends the chat is about (talk first: at
+    most 3, named in your message or the last turns; was one): their rhythm, the last 10 bubbles with them, and once
+    Notes exist (F8), their lines and What Nudge knows, chosen as `specs/015-notes` says. With no friend named, only
+    your Me lines (spec 015). Never surnames, birthdays, contact details, the notes of a friend the chat isn't about,
+    or ids.
 12. **Testing.** About 50 cases with promptfoo (section "Tests"), plus one attack scan before launch.
 
 **Notes go in as data.** A friend's note lines are sent JSON-encoded inside a `<saved_notes friend="Noah">` block
@@ -387,7 +403,11 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 
 | Purpose | When | Answer form |
 |---|---|---|
+<<<<<<< HEAD
 | `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `talk` (talk first: Nudge's words ≤ 400, at most one `offer` card, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
+=======
+| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `talk` (talk first: Nudge's words ≤ 400, 0 to 5 `offer` cards, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
+>>>>>>> e94a279a (Spec 010 talk first: fixes from /code-review)
 | `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |
@@ -441,7 +461,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   for calls from before 2026-12-20.
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
-open chat's turns, and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
+open chat's turns, at most 20 (talk first; was 10), and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
 endpoints. F9 also brings the server's note store (the `note` table from section 6 and "add a line") so note cards and
 "Save as a note" work; the Notes tab itself is F8, next.
 

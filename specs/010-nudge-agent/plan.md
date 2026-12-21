@@ -21,7 +21,7 @@ included, through `POST /v1/bubbles`.
 ## Proposed routes (all under `/v1`, each into `openapi.json`, then the Swift client)
 
 - **`POST /v1/agent/messages`**: `actionId`, `text` (1 to 2,000), `spoken`, `pinned` (a card or nudge id, optional),
-  `turns` (the last 10). Runs the gate, prepare, `screen` beside `tell`, and the answer check; answers
+  `turns` (the last 20; talk first, 2026-12-20). Runs the gate, prepare, `screen` beside `tell`, and the answer check; answers
   `{ outcome: "answered", line, answer }` or one of Nudge's fixed outcomes (`off_topic`, `cannot_help`, `crisis`,
   `paused`, `daily_limit`, and `no_consent` when Allow was never tapped: the app shows the consent sheet; Tim OK'd it
   2026-12-16). The agent switched off and the app's month used up answer `daily_limit` (the same screen). 503
