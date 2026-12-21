@@ -134,6 +134,23 @@ describe("readLines", () => {
     expect((await page(a)).lines.map((l) => l.tags)).toEqual([[], [], []]);
   });
 
+  // Spec: the reading call copies date words and code reads them ("wensday", a typo code skips on save); words not in
+  // the line are no date; a date you removed never comes back from the same words; the same words twice are one chip
+  // (from /code-review). Break: a typo left undated, an invented date saved, No date undone by the reading call, or two
+  // Wednesday chips.
+  it("dates the line from the words it copies, never over a removed date", async () => {
+    const surgery = line("Noah's surgery wensday");
+    const dinner = line("Dinner with Priya on Friday");
+    await save(a, [surgery, dinner]);
+    await call(a, "PATCH", `/v1/notes/lines/${dinner.id}`, { date: { place: 1, to: null } });
+    answerFor = (sent) => [
+      { ref: ref(sent, surgery.text), dateWords: ["wensday", "Wensday"] },
+      { ref: ref(sent, dinner.text), dateWords: ["Friday", "Jan 5"] },
+    ];
+    await read(a);
+    expect((await page(a)).lines.map((l) => l.dates)).toEqual([[{ place: 1, on: "2032-06-16", until: null, span: "day", sure: true }], []]);
+  });
+
   // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.
   it("reads a refused line once", async () => {
     await save(a, [line("Something the model turns down")]);
