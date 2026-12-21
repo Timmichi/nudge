@@ -1,4 +1,4 @@
-import { DEFAULT_NOTIFICATIONS, type Account, type UserStore } from "../../src/modules/me/users.js";
+import { CONSENT_VERSION, DEFAULT_NOTIFICATIONS, type Account, type UserStore } from "../../src/modules/me/users.js";
 
 // An account store in memory, for unit tests that build the app without a database. Integration tests use the
 // real one (createUserStore) against the _test database. A seed without daysAhead has none, as in production.
@@ -24,9 +24,9 @@ export function memoryUsers(seed: { id: string; timeZone: string; daysAhead?: nu
       rows.delete(id);
       return Promise.resolve();
     },
-    saveConsent: (id, allow) => {
+    saveConsent: (id, allowed) => {
       const account = rows.get(id);
-      if (account !== undefined) rows.set(id, { ...account, agentConsent: allow });
+      if (account !== undefined) rows.set(id, { ...account, agentConsent: allowed !== null && allowed >= CONSENT_VERSION });
       return Promise.resolve(account !== undefined);
     },
   };

@@ -265,7 +265,7 @@ describe("POST /v1/agent/messages", () => {
   it("sends nothing to the AI before Allow or after Not now", async () => {
     const c = await signedUp("America/New_York");
     const calls = sent.length;
-    const consent = (allow: boolean) => call(c, "POST", "/v1/agent/consent", { allow });
+    const consent = (allow: boolean) => call(c, "POST", "/v1/agent/consent", { allow, version: 2 });
     const actionId = randomUUID();
     expect((await tell(c, { actionId, text: "Hhjk" })).json()).toEqual({ outcome: "no_consent" });
     expect((await consent(true)).statusCode).toBe(204);
@@ -276,10 +276,11 @@ describe("POST /v1/agent/messages", () => {
   });
 
   // Spec 010, "Fixed words", the consent sheet's version (Tim, 2026-12-21): an Allow on the words before talk first
-  // (version 1) doesn't cover today's words (version 2), so the next message stops and the sheet shows the new words;
-  // a new Allow keeps version 2 and lets it through. Break: the version not checked, so someone who allowed the old
-  // words has their notes sorted by the AI without seeing the new ones; or Allow not keeping the new version.
-  it("asks again after the consent words change, and a new Allow lets the message through", async () => {
+  // (version 1) doesn't cover today's words (version 2), so the next message stops and the sheet shows the new words.
+  // An Allow from a build that sends no version showed version 1 and still doesn't cover them; an Allow on version 2
+  // lets the message through. Break: the version not checked, or the server keeping its own version instead of the
+  // one the app showed, so someone who only saw the old words has their notes sorted by the AI.
+  it("asks again after the consent words change, and only an Allow on the new words lets the message through", async () => {
     const d = await signedUp("America/New_York");
     await pool.query("update users set agent_consent_at = now(), agent_consent_version = 1 where id = $1", [d.id]);
     const calls = sent.length;
@@ -287,6 +288,9 @@ describe("POST /v1/agent/messages", () => {
     expect(sent.length).toBe(calls);
     expect((await call(d, "GET", "/v1/me")).json()).toMatchObject({ agentConsent: false });
     expect((await call(d, "POST", "/v1/agent/consent", { allow: true })).statusCode).toBe(204);
+    expect((await tell(d, {})).json()).toEqual({ outcome: "no_consent" });
+    expect(sent.length).toBe(calls);
+    expect((await call(d, "POST", "/v1/agent/consent", { allow: true, version: 2 })).statusCode).toBe(204);
     const kept = await pool.query("select agent_consent_version from users where id = $1", [d.id]);
     expect(kept.rows).toEqual([{ agent_consent_version: 2 }]);
     expect((await tell(d, {})).json()).toMatchObject({ outcome: "answered" });

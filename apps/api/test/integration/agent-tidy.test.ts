@@ -2,6 +2,7 @@ import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
+import { CONSENT_VERSION } from "../../src/modules/me/users.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
@@ -41,7 +42,8 @@ afterAll(async () => {
 
 const SAID = "um dinner with noah friday at 7 uh email him at noah@example.com";
 const tidy = (who: Signed, text = SAID) => call(who, "POST", "/v1/agent/tidy", { text });
-const allow = (who: Signed, yes: boolean) => call(who, "POST", "/v1/agent/consent", { allow: yes });
+// The app sends the version of the words its sheet showed (spec 010, "Fixed words").
+const allow = (who: Signed, yes: boolean) => call(who, "POST", "/v1/agent/consent", { allow: yes, version: CONSENT_VERSION });
 
 describe("POST /v1/agent/tidy", () => {
   // Decision 11 and the plan: "contact details masked and restored"; the tidy row keeps no words. Break: the email sent

@@ -404,9 +404,10 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Was: "…to turn what you
   say into cards, suggest ideas and texts, and each night to suggest nudges for your friends. For that we send
   Anthropic your words, your friends' first names, what you've noted about them, and your recent plans…". Buttons
-  **Allow** and **Not now**. Settings › Privacy can change it later. The server keeps which words you allowed, as a
-  number: 1 for the words before talk first, 2 for these, one more each time the words change. An Allow on older
-  words counts as none: the chat answers `no_consent`, so the sheet shows the new words (Tim, 2026-12-21).
+  **Allow** and **Not now**. Settings › Privacy can change it later. Allow sends which words the sheet showed, as a
+  number (1 for the words before talk first, 2 for these, one more each time the words change), and the server keeps
+  it. An Allow on older words counts as none: the chat answers `no_consent`, so the sheet shows the new words (Tim,
+  2026-12-21).
 
 **What Allow covers** (Tim, 2026-12-16: "Yeah, this is all fine."; nightly ideas and rerolls added 2026-12-21,
 `docs/decisions/2026-12-21-allow-covers-nightly.md`): the chat, tidying speech, Text drafts, rerolls and the nightly
