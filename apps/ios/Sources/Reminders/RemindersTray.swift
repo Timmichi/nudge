@@ -46,6 +46,10 @@ struct RemindersTray: View {
             }
         }
         .animation(NudgeMotion.Swipe.leave, value: reminders.map(\.id))
+        // Its reminder gone (ticked or deleted elsewhere), or its details emptied: no bubble, and no catcher left.
+        .onChange(of: reminders) { _, now in
+            if let peeking, now.first(where: { $0.id == peeking })?.details.isEmpty != false { self.peeking = nil }
+        }
     }
 
     private func close() {
