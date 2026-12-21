@@ -203,7 +203,12 @@ public struct NoDayYetRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("No day yet")
-        .accessibilityValue("\(whats.count) reminders, \(isOpen ? "expanded" : "collapsed")")
+        .accessibilityValue(Self.spoken(count: whats.count, isOpen: isOpen))
+    }
+
+    /// What VoiceOver reads after the name: "1 reminder, collapsed", "2 reminders, expanded".
+    static func spoken(count: Int, isOpen: Bool) -> String {
+        "\(count) \(count == 1 ? "reminder" : "reminders"), \(isOpen ? "expanded" : "collapsed")"
     }
 }
 
