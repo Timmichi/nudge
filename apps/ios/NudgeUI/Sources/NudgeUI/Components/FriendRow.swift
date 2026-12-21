@@ -40,7 +40,10 @@ public struct Pips: View {
         }
     }
 
-    private var filled: Color {
+    private var filled: Color { Self.color(for: count) }
+
+    /// The colour of a friend at this many pips: also the ring round their face on a note's tag.
+    static func color(for count: Int) -> Color {
         switch count {
         case ...2: NudgeColor.pipLow
         case 3: NudgeColor.gold
