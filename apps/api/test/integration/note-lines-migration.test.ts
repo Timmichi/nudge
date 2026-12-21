@@ -20,6 +20,8 @@ async function beforeTheMove(run: (client: pg.PoolClient) => Promise<void>): Pro
     await client.query("create schema note_move");
     await client.query("set local search_path to note_move, public");
     await client.query("create table note_move.notes (like public.notes including all)");
+    // 0027 dropped notes.body; the copy gets it back as 0015 made it.
+    await client.query(`alter table note_move.notes add column body jsonb not null default '[]'`);
     // note_tags as 0015 made it.
     await client.query(`
       create table note_move.note_tags (
@@ -35,6 +37,7 @@ async function beforeTheMove(run: (client: pg.PoolClient) => Promise<void>): Pro
 }
 
 const migration = () => readFile(new URL("../../prisma/migrations/0025_note_lines/migration.sql", import.meta.url), "utf8");
+const dropBody = () => readFile(new URL("../../prisma/migrations/0027_drop_note_body/migration.sql", import.meta.url), "utf8");
 
 describe("moving note lines into their own table", () => {
   // Break: a line lost, given a new id, put out of order or on the wrong day; a tag left with its old state; or
@@ -111,6 +114,40 @@ describe("moving note lines into their own table", () => {
         noah,
       ]);
       await expect(client.query(await migration())).rejects.toThrow(/1 note tags point at a line that is not in notes.body/);
+    });
+  });
+
+  // Break: 0027 dropping the column without first moving in a line the release before 0025 saved there during the
+  // deploy (that line would be lost), or moving in a line again under a new id.
+  it("0027 moves in a line saved to the old body after 0025, keeps the others, and drops the column", async () => {
+    await beforeTheMove(async (client) => {
+      const you = randomUUID();
+      await client.query("insert into users (id, time_zone) values ($1, 'America/Los_Angeles')", [you]);
+      const [kept, late] = [randomUUID(), randomUUID()];
+      const note = (
+        await client.query<{ id: string }>("insert into notes (user_id, day, title, body) values ($1, '2026-12-14', 'Note', $2::jsonb) returning id", [
+          you,
+          JSON.stringify([{ id: kept, text: "Already moved" }]),
+        ])
+      ).rows[0]?.id;
+      await client.query(await migration());
+      await client.query("update notes set body = $1::jsonb where id = $2", [
+        JSON.stringify([
+          { id: kept, text: "Already moved" },
+          { id: late, text: "Saved by the old release" },
+        ]),
+        note,
+      ]);
+
+      await client.query(await dropBody());
+
+      const lines = await client.query("select id, position, text from note_lines order by position");
+      expect(lines.rows).toEqual([
+        { id: kept, position: 0, text: "Already moved" },
+        { id: late, position: 1, text: "Saved by the old release" },
+      ]);
+      const columns = await client.query("select 1 from information_schema.columns where table_schema = 'note_move' and table_name = 'notes' and column_name = 'body'");
+      expect(columns.rowCount).toBe(0);
     });
   });
 });

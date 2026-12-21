@@ -417,14 +417,13 @@ model SettledDay {
 }
 
 // One note per person per day (nudge-rebuild-spec section 5; built in F6 for "Anything to remember", F8 adds the
-// page). body is its lines in order, each {"id": uuid, "text": the line}; a line keeps its id through edits.
+// page). Its lines are in note_lines.
 model Note {
   id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String     @map("user_id") @db.Uuid
   // Your local date (the Nudge day).
   day       DateTime   @db.Date
   title     String
-  body      Json       @default("[]")
   // In Recently deleted since then (30 days).
   deletedAt DateTime?  @map("deleted_at") @db.Timestamptz(3)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -438,7 +437,7 @@ model Note {
   @@map("notes")
 }
 
-// One line of a day's note (spec 015, "Tables"; migration 0025). `body` above goes in 0027.
+// One line of a day's note (spec 015, "Tables"; migration 0025, which moved them out of notes.body; 0027 dropped that).
 model NoteLine {
   id        String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   noteId    String         @map("note_id") @db.Uuid
