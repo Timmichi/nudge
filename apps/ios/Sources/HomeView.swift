@@ -110,7 +110,9 @@ struct HomeView: View {
                         ZStack {
                             tabPage(.comingUp) {
                                 ComingUpView(
-                                    store: comingUp, photos: photos, onOpen: { today.sheet = .card(.edit($0)) })
+                                    store: comingUp, photos: photos,
+                                    friend: { id in friends.all.first { $0.id == id } },
+                                    onOpen: { today.sheet = .card(.edit($0)) }, onOpenReminder: today.editReminder)
                             }
                             tabPage(.friends) {
                                 FriendsView(

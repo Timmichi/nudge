@@ -65,18 +65,16 @@ import Testing
         #expect(days.first?.items.map(\.text) == ["Dinner"])
     }
 
-    // Until this build shows reminders (spec 012, I5), a day with only reminders isn't listed, and a month counts only
-    // its promises. Break: an empty day heading, or a month line saying 2 over one promise.
-    @Test func leavesOutDaysWithOnlyRemindersAndCountsThePromises() async {
-        let reminder =
-            #"{"type":"reminder","reminder":{"id":"r","friendId":null,"what":"Call Mom","details":"","#
-            + #""happensOn":null,"day":"2027-01-09","pings":[],"promiseId":null,"on":true,"done":false}}"#
+    // Spec 012, I5: a day holding only types this build doesn't know isn't listed, and a month counts what it shows.
+    // Break: an empty day heading, or a month line saying 2 over one promise.
+    @Test func leavesOutDaysWithNothingItKnowsAndCountsWhatItShows() async {
+        let plan = #"{"type":"plan","plan":{"id":"x"}}"#
         let json =
-            #"{"days":[{"date":"2026-12-13","name":"Sun","items":[\#(reminder)]}],"#
+            #"{"days":[{"date":"2026-12-13","name":"Sun","items":[\#(plan)]}],"#
             + #""months":[{"month":"2027-01","name":"January","count":2,"days":[{"date":"2027-01-09","name":"Sat","#
-            + #""items":[\#(Self.promise("b", "Ski trip")),\#(reminder)]}]},"#
+            + #""items":[\#(Self.promise("b", "Ski trip")),\#(plan)]}]},"#
             + #"{"month":"2027-02","name":"February","count":1,"days":[{"date":"2027-02-01","name":"Mon","#
-            + #""items":[\#(reminder)]}]}],"noDayYet":[]}"#
+            + #""items":[\#(plan)]}]}],"noDayYet":[]}"#
         let store = ComingUpStore(
             api: APIClient.make(config: config, transport: StubTransport(json: json), accessToken: { realToken }))
         await store.load()

@@ -110,7 +110,7 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
   it opens in place, like a month (2026-12-21).
 - In Coming up a day lists its promises first, then its reminders by their next ping; a reminder's row is lighter than
   a promise's, with its next ping on the right ("9 AM", or "Fri 9 AM" on another day). The header says "3 promises ·
-  2 reminders ahead", leaving out a part that's 0 (2026-12-21).
+  2 reminders ahead", counting No day yet with the reminders and leaving out a part that's 0 (2026-12-21).
 - A promise more than 7 days ahead pings 7 days before at 9 AM and that morning: 9 AM, or an hour before its time if
   that is earlier (2026-12-16).
 - A promise whose default ping has already passed: with no time, an hour from now (F11's rule); with a time, at the
