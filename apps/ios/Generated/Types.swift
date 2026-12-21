@@ -286,6 +286,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
     func changeNoteLine(_ input: Operations.changeNoteLine.Input) async throws -> Operations.changeNoteLine.Output
+    /// Search all notes: lines with every word typed
+    ///
+    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/search`.
+    /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
+    func searchNotes(_ input: Operations.searchNotes.Input) async throws -> Operations.searchNotes.Output
+    /// A friend's page: every line tagged to them
+    ///
+    /// Lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}/notes`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/notes/get(getFriendNotes)`.
+    func getFriendNotes(_ input: Operations.getFriendNotes.Input) async throws -> Operations.getFriendNotes.Output
     /// The default pings for a promise's Remind me row or a reminder card
     ///
     /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
@@ -1120,6 +1134,38 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Search all notes: lines with every word typed
+    ///
+    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/search`.
+    /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
+    internal func searchNotes(
+        query: Operations.searchNotes.Input.Query,
+        headers: Operations.searchNotes.Input.Headers = .init()
+    ) async throws -> Operations.searchNotes.Output {
+        try await searchNotes(Operations.searchNotes.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A friend's page: every line tagged to them
+    ///
+    /// Lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}/notes`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/notes/get(getFriendNotes)`.
+    internal func getFriendNotes(
+        path: Operations.getFriendNotes.Input.Path,
+        query: Operations.getFriendNotes.Input.Query = .init(),
+        headers: Operations.getFriendNotes.Input.Headers = .init()
+    ) async throws -> Operations.getFriendNotes.Output {
+        try await getFriendNotes(Operations.getFriendNotes.Input(
+            path: path,
+            query: query,
+            headers: headers
         ))
     }
     /// The default pings for a promise's Remind me row or a reminder card

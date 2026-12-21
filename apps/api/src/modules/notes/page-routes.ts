@@ -11,7 +11,7 @@ import type { PageStore } from "./pages.js";
 import type { PageSaver } from "./save-page.js";
 
 export const Day = z.object({ day: z.iso.date() });
-const PageLine = z.object({
+export const PageLine = z.object({
   id: z.string(),
   text: z.string(),
   // The Nudge day it was first written; an edit never moves it.
