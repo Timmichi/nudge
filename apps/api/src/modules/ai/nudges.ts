@@ -31,7 +31,8 @@ export interface Ai {
   ask: AskAnthropic;
   // Sends a problem to Sentry (the server passes reportProblem): a call Anthropic turned away that trying again won't
   // fix, such as a bad key.
-  report: (message: string, reason: string) => void;
+  // `tags` are searchable in Sentry (the server's reportProblem passes them on).
+  report: (message: string, reason: string, tags?: Record<string, string>) => void;
   // After how many ms with no answer the safety check goes out again (screenOnce); absent, it goes out once. Off unless
   // SCREEN_HEDGE=on, until the evals can measure what it saves and costs.
   hedgeAfter?: number;
@@ -217,6 +218,12 @@ const apiMessage = (error: { error: unknown }): string => {
   return typeof body?.error?.message === "string" ? body.error.message : "";
 };
 
+// The type in an error answer's body (such as invalid_request_error), or "unknown" when it has none.
+const errorType = (error: unknown): string => {
+  const body = error instanceof Anthropic.APIError ? (error.error as { error?: { type?: unknown } } | undefined) : undefined;
+  return typeof body?.error?.type === "string" ? body.error.type : "unknown";
+};
+
 // Errors where waiting may help: no connection, a timeout, too many requests, Anthropic down or overloaded.
 const waitMayHelp = (error: unknown): boolean =>
   error instanceof Anthropic.APIConnectionError ||
@@ -227,7 +234,8 @@ const waitMayHelp = (error: unknown): boolean =>
 // One request: its answer, or null when it failed (an outage, a timeout), and how long it took in milliseconds, from
 // sending it to having the whole answer or giving up (the SDK's quick retries included). Anthropic's own errors count
 // as failed; anything else is a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is
-// reported too, by its name and status only, and running out of money with a line of its own.
+// reported too, with Anthropic's own status, error type and message in the title (never the request, so nothing the
+// user wrote and no key), and the SDK's error name in the extra detail.
 export interface Asked {
   message: Message | null;
   durationMs: number;
@@ -241,9 +249,14 @@ export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, 
   } catch (error) {
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
     const durationMs = took();
-    const reason = `${error.name}${error instanceof Anthropic.APIError ? ` ${String(error.status)}` : ""}`;
-    if (outOfMoney(error)) ai.report("Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised", reason);
-    else if (!waitMayHelp(error)) ai.report("A call to Anthropic was turned away", reason);
+    const money = outOfMoney(error);
+    if (money || !waitMayHelp(error)) {
+      const status = error instanceof Anthropic.APIError ? String(error.status) : "none";
+      const type = errorType(error);
+      const message = error instanceof Anthropic.APIError ? apiMessage(error).slice(0, 300) : "";
+      const title = `Anthropic ${status} ${type}${message === "" ? "" : `: ${message}`}`;
+      ai.report(title, `${money ? "out of credit or at a spend limit" : "turned away"} (${error.name} ${status})`, { anthropic_status: status, anthropic_error_type: type });
+    }
     return { message: null, durationMs };
   }
 }

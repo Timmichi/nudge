@@ -95,6 +95,6 @@ export async function flushSentry(): Promise<void> {
 
 // A problem worth an alert that doesn't fail the request (a delete whose Apple revoke failed). Sends nothing when
 // Sentry is off.
-export function reportProblem(message: string, reason: string): void {
-  Sentry.captureMessage(message, { level: "error", extra: { reason } });
+export function reportProblem(message: string, reason: string, tags?: Record<string, string>): void {
+  Sentry.captureMessage(message, { level: "error", extra: { reason }, ...(tags === undefined ? {} : { tags }) });
 }

@@ -220,10 +220,15 @@ describe("writeNudges", () => {
   // Break: a bad key in Railway goes unnoticed, every night using the list for everyone.
   it("fall back to the list on a bad key, and report it", async () => {
     const user = await newUser();
-    const error = new Anthropic.AuthenticationError(401, undefined, "invalid x-api-key", new Headers());
+    const error = new Anthropic.AuthenticationError(
+      401,
+      { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } },
+      "invalid x-api-key",
+      new Headers(),
+    );
     const badKey = fakeAnthropic(error);
     expect(await writeNudges(badKey.ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
-    expect(badKey.reported).toEqual(["A call to Anthropic was turned away: AuthenticationError 401"]);
+    expect(badKey.reported).toEqual(["Anthropic 401 authentication_error: invalid x-api-key: AuthenticationError 401"]);
   });
 
   // Break: each friend picking from the list alone, so everyone on a night without AI gets the same nudge.
@@ -316,10 +321,10 @@ describe("writeNudges", () => {
     expect([sent, reported]).toEqual([
       4,
       [
-        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: EnforcedSpendLimitReachedError 429",
-        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: ContractSpendLimitReachedError 429",
-        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: BadRequestError 400",
-        "Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised: BadRequestError 400",
+        "Anthropic 429 rate_limit_error: You have reached your API usage limits: your organization has crossed its monthly API usage threshold: out of credit or at a spend limit (EnforcedSpendLimitReachedError 429)",
+        "Anthropic 429 rate_limit_error: You have reached your contract's API usage limits: out of credit or at a spend limit (ContractSpendLimitReachedError 429)",
+        "Anthropic 400 invalid_request_error: You have reached your specified API usage limits. You will regain access on 2032-01-01 at 00:00 (UTC).: out of credit or at a spend limit (BadRequestError 400)",
+        "Anthropic 400 invalid_request_error: Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.: out of credit or at a spend limit (BadRequestError 400)",
       ],
     ]);
   });
