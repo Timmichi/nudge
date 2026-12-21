@@ -263,6 +263,47 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(quiet.waitForExistence(timeout: 10), "Switched off and saved, the bell should go")
     }
 
+    /// Spec "Smaller rules": Remind me on "Still want to?", right after calling off today's Basketball with Noah, saves a
+    /// reminder for today at once: the pill says when it pings, and the tray lists it. Break: the old "Reminders are
+    /// coming soon" pill, or a reminder that isn't in the tray.
+    @MainActor
+    func testRemindMeAfterACallOff() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        fillTodayWithSamples(app)
+
+        let basketball = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Basketball")).firstMatch
+        XCTAssertTrue(basketball.waitForExistence(timeout: 10), "Today should show the sample Basketball with Noah")
+        sleep(2)
+        basketball.tap()
+        let cantMakeIt = app.buttons["I can't make it"]
+        XCTAssertTrue(cantMakeIt.waitForExistence(timeout: 5), "Today's promise should offer I can't make it")
+        if !cantMakeIt.isHittable { app.swipeUp() }
+        cantMakeIt.tap()
+        let callOff = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Call it off")).firstMatch
+        XCTAssertTrue(callOff.waitForExistence(timeout: 5))
+        callOff.tap()
+        let remindMe = app.buttons["Remind me"]
+        XCTAssertTrue(remindMe.waitForExistence(timeout: 10), "Still want to? should follow the call-off")
+        attachScreenshot(named: "15-still-want")
+
+        remindMe.tap()
+        let pill = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Reminder at ")).firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "The pill should say when it pings")
+        attachScreenshot(named: "16-reminder-at")
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
+        button.tap()
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label == %@", "Basketball")).firstMatch
+                .waitForExistence(timeout: 5), "The tray should list it")
+        attachScreenshot(named: "17-in-the-tray")
+    }
+
     @MainActor
     private func addFriend(_ name: String, _ app: XCUIApplication) {
         let add = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))

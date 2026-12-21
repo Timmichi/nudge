@@ -17,6 +17,21 @@ extension TodayStore {
         sheet = .reminder(friendId: friendId, day: day, what: what, details: details, fromBubbleId: nudgeId)
     }
 
+    /// Remind me, after a call-off or a rhythm renewal (spec, "Smaller rules"): a reminder for today at the default time
+    /// (9 AM, or an hour from now once that has passed; the server works it out), saved at once. The pill says when it
+    /// pings, "Reminder at 4:15 PM", and its Undo deletes the reminder for good.
+    func remindMe(friendId: String?, what: String) async {
+        let actionId = UUID().uuidString
+        await save("Remind me", hiding: nil) { [api] in
+            await ReminderCalls.make(api, actionId: actionId, ReminderDraft(what: what, friendId: friendId))
+        } then: { [weak self] reminder in
+            let title = reminder.pings.first.map { "Reminder at \(PromiseItem.clock($0.time))" } ?? "Reminder set"
+            self?.show(
+                .note(title, detail: reminder.what),
+                undo: Undo(bubbleId: reminder.id, changeId: actionId, reminder: .made))
+        }
+    }
+
     /// Make it a reminder instead, on a promise before its day (spec 8): it leaves Today at once, called off at no cost,
     /// and its reminder joins the tray on its day. No Undo: the reminder can be made a promise again from its menu.
     func makeReminderInstead(_ promise: PromiseItem) async {

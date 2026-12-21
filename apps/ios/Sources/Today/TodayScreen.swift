@@ -334,8 +334,6 @@ struct TodayPill: View {
                 keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)
-        case .soon:
-            Toast("Reminders are coming soon")
         case .renewed(let words):
             Toast(words, systemImage: "arrow.triangle.2.circlepath")
         case .promised(let day, let id, let renewsRhythm):

@@ -83,11 +83,11 @@ import Testing
     // an older one's time. Break: a pill that stays, leaves early, or takes the next one with it.
     @Test func aPillGoesAfterSixSeconds() async {
         let (store, _) = await store(then: [])
-        store.show(.soon)
+        store.show(.note("Called off", detail: nil))
         await clock.waitForSleepers()
         clock.advance(by: .milliseconds(5900))
         await settle()
-        #expect(store.pill?.kind == .soon)
+        #expect(store.pill?.kind == .note("Called off", detail: nil))
         store.show(.note("Moved to Sat", detail: nil))
         await clock.waitForSleepers(2)
         clock.advance(by: .milliseconds(100))
