@@ -224,15 +224,31 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             // Not while the keyboard is up, which takes its room from the sheet.
             cutShort = !keyboardOverButtons && shownHeight + 2 < askedHeight
         }
+        // Taller at once, so what was added never shows under the buttons.
         .onChange(of: fittedHeight, initial: true) {
             // Read now: the measurements can land after the change that called this.
             let height = fittedHeight
-            guard height != askedHeight, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else { return }
-            // Never shorter while the keyboard is up or once typed in, so it doesn't shrink under what's typed.
-            if height < askedHeight, keyboardTop.isFinite || fit?.wrappedValue.held == true { return }
-            askedHeight = height
-            fit?.wrappedValue.height = height
+            guard height > askedHeight, measured else { return }
+            ask(height)
         }
+        // Shorter once the measurements agree: a closing time wheel leaves the content a moment before its hold on the
+        // words at the top lets go, which alone would drop the sheet too short and bounce it back.
+        .task(id: fittedHeight) {
+            guard fittedHeight < askedHeight - 1, (try? await Task.sleep(for: .milliseconds(100))) != nil else {
+                return
+            }
+            // Never shorter while the keyboard is up or once typed in, so it doesn't shrink under what's typed.
+            guard measured, !keyboardTop.isFinite, fit?.wrappedValue.held != true else { return }
+            ask(fittedHeight)
+        }
+    }
+
+    /// The fields and the buttons have been laid out, so `fittedHeight` is the sheet's real height.
+    private var measured: Bool { footerHeight > 0 && (folds ? contentHeight > 0 : fieldsHeight > 0) }
+
+    private func ask(_ height: CGFloat) {
+        askedHeight = height
+        fit?.wrappedValue.height = height
     }
 
     /// The fields and the buttons; with `more`, the fields only to the end of the content.
