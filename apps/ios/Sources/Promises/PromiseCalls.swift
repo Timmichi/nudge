@@ -151,7 +151,11 @@ enum PromiseCalls {
 
     /// POST /bubbles with the app's id, so a resend answers with the promise already made. Answers whether this call
     /// made it (201), or found it made by an earlier try (200), maybe with that try's fields.
-    static func make(_ api: Client, id: String, _ fields: Fields) async -> Saving.Answer<Bool> {
+    /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (on, at the default
+    ///   pings), `.off` switches it off, `.pings` replaces the default.
+    static func make(_ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil) async
+        -> Saving.Answer<Bool>
+    {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
         guard
@@ -163,7 +167,8 @@ enum PromiseCalls {
                     .init(
                         id: id, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
                         details: details.isEmpty ? nil : details, countsAs: kind,
-                        day: fields.day, time: fields.time, place: fields.sentPlace, friendIds: fields.friendIds)))
+                        day: fields.day, time: fields.time, place: fields.sentPlace, friendIds: fields.friendIds,
+                        reminder: reminder.map(\.sent))))
             {
             case .created: return .saved(true)
             case .ok: return .saved(false)
@@ -269,5 +274,18 @@ extension PromiseCalls.Fields {
         return trim(text) == trim(other.text) && trim(details) == trim(other.details) && countsAs == other.countsAs
             && day == other.day && time == other.time && sentPlace == other.sentPlace
             && Set(friendIds) == Set(other.friendIds)
+    }
+}
+
+/// A new promise's Remind me row, when changed on the card (specs/012-reminders, spec 7).
+enum NewReminder: Equatable, Sendable {
+    case off
+    case pings([ReminderItem.Ping])
+
+    fileprivate var sent: Operations.makePromise.Input.Body.jsonPayload.reminderPayload {
+        switch self {
+        case .off: .init(on: false)
+        case .pings(let pings): .init(pings: pings.map { .init(day: $0.day, time: $0.time) })
+        }
     }
 }

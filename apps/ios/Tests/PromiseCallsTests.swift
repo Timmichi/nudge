@@ -42,6 +42,25 @@ struct PromiseCallsTests {
         #expect(sent["place"] == nil)
     }
 
+    // specs/012-reminders, spec 7 and plan.md "Changed": a new promise's Remind me row left as it is sends no
+    // `reminder` (the server's default, on); switched off sends `on: false`; times picked replace the default. Break:
+    // the row switched off but the promise still pinging, or picked times dropped for the default.
+    @Test func aNewPromiseSendsItsRemindMeRowOnlyWhenChanged() async throws {
+        let id = "11111111-1111-4111-8111-111111111111"
+        let left = StubTransport(status: .created, json: "{}")
+        _ = await PromiseCalls.make(api(left), id: id, Self.basketball)
+        #expect(try body(left)["reminder"] == nil)
+        let off = StubTransport(status: .created, json: "{}")
+        _ = await PromiseCalls.make(api(off), id: id, Self.basketball, reminder: .off)
+        #expect(try body(off)["reminder"] as? [String: Bool] == ["on": false])
+        let picked = StubTransport(status: .created, json: "{}")
+        _ = await PromiseCalls.make(
+            api(picked), id: id, Self.basketball, reminder: .pings([.init(day: "2026-12-12", time: "17:00")]))
+        let reminder = try #require(body(picked)["reminder"] as? [String: Any])
+        #expect(reminder["pings"] as? [[String: String]] == [["day": "2026-12-12", "time": "17:00"]])
+        #expect(reminder["on"] == nil)
+    }
+
     // Spec "Moving": a new day goes with an action id (the server's change, which Undo takes back); a change sends only
     // what changed, and clearing the time is `remove: ["time"]`, never null (#126). Break: resending every field
     // (which on its day would trip `locked_on_its_day` for the unchanged day), or a move without its action id.
