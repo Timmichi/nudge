@@ -133,22 +133,6 @@ describe("readLines", () => {
     expect((await page(a)).lines.map((l) => l.tags)).toEqual([[], [], []]);
   });
 
-  // Spec: the reading call copies date words and code reads them ("wensday", a typo code skips on save); words not in
-  // the line are no date; a date you removed never comes back from the same words. Break: a typo left undated, an
-  // invented date saved, or No date undone by the reading call.
-  it("dates the line from the words it copies, never over a removed date", async () => {
-    const surgery = line("Noah's surgery wensday");
-    const dinner = line("Dinner with Priya on Friday");
-    await save(a, [surgery, dinner]);
-    await call(a, "PATCH", `/v1/notes/lines/${dinner.id}`, { date: { place: 1, to: null } });
-    answerFor = (sent) => [
-      { ref: ref(sent, surgery.text), dateWords: ["wensday", "Jan 5"] },
-      { ref: ref(sent, dinner.text), dateWords: ["Friday"] },
-    ];
-    await read(a);
-    expect((await page(a)).lines.map((l) => l.dates)).toEqual([[{ place: 1, on: "2032-06-16", until: null, span: "day", sure: true }], []]);
-  });
-
   // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.
   it("reads a refused line once", async () => {
     await save(a, [line("Something the model turns down")]);
@@ -159,21 +143,20 @@ describe("readLines", () => {
   });
 
   // From /code-review: a fact holding a contact-detail marker isn't kept as "[phone 1]"; Nudge adds no friend to a line
-  // already tagged (spec: "who it's about, for lines code didn't tag"); the same date words twice give one chip.
-  // Break: "[phone 1]" in What Nudge knows, Noah added to a Priya line, or two Wednesday chips.
-  it("keeps facts, tags and dates clean", async () => {
+  // already tagged (spec: "who it's about, for lines code didn't tag"). Break: "[phone 1]" in What Nudge knows, or Noah
+  // added to a Priya line.
+  it("keeps facts and tags clean", async () => {
     const number = line("Noah's new number is 415 555 0142");
-    const lunch = line("Lunch with Priya wensday");
+    const lunch = line("Lunch with Priya");
     await save(a, [number, lunch]);
     answerFor = (sent) => [
       { ref: ref(sent, "Noah's new number is [phone 1]"), lasting: true, fact: "Noah's number is [phone 1]" },
-      { ref: ref(sent, lunch.text), who: [friendRef(sent, "Priya"), friendRef(sent, "Noah")], dateWords: ["wensday", "Wensday"] },
+      { ref: ref(sent, lunch.text), who: [friendRef(sent, "Priya"), friendRef(sent, "Noah")] },
     ];
     await read(a);
     const known = await pool.query("select known, known_text from note_lines where id = $1", [number.id]);
     expect(known.rows).toEqual([{ known: "nudge", known_text: null }]);
-    const read2 = (await page(a)).lines[1];
-    expect([read2?.tags, read2?.dates.map((d) => d.on)]).toEqual([[{ friendId: priya, state: "auto" }], ["2032-06-16"]]);
+    expect((await page(a)).lines[1]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
   });
 
   // Spec: no reading call before Allow; lines saved before Allow are read once it's given; 100 a day of its own. Phone

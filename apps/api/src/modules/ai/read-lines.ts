@@ -1,7 +1,7 @@
 // Notes' reading call (specs/015-notes, "Reading a line"; plan.md, the reading call): one call reads every line of yours
 // not read yet, up to 50, and answers who each is about (your friends as f1, f2, "me", "none" or "unsure"), its date
-// words as written, and whether it's a lasting fact. Code checks each label is on the list, reads the date words
-// (lineDate) and writes Nudge's tags; a removed tag or date never comes back. Only with Allow given, not paused, the
+// words as written, and whether it's a lasting fact. Code checks each label is on the list and writes Nudge's tags; a
+// removed tag never comes back. Only with Allow given, not paused, the
 // agent on, and under the reading call's 100 a day and the month's cap; lines with crisis words are marked read and
 // never sent. The words go to the AI log (14 days, contact details masked, as for the chat), never to the app's logs.
 import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
@@ -10,8 +10,6 @@ import { z } from "zod";
 import { inTransaction } from "../../db.js";
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import { plainName } from "../../rules/friend-names.js";
-import { lineDate, type FoundDate } from "../../rules/line-dates.js";
-import { addDates, foundAt } from "../notes/dates.js";
 import { yourFriends } from "../notes/save-page.js";
 import { capHit, logCall, MODEL } from "./calls.js";
 import { hasOtherMarker, mask } from "./contact-details.js";
@@ -190,15 +188,6 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
         );
       }
       if (said.who.includes("me")) await db.query("update note_lines set about_me = 'auto' where id = $1 and user_id = $2 and about_me is null", [line.id, userId]);
-      const dates: FoundDate[] = [];
-      for (const words of said.dateWords.slice(0, 2)) {
-        const at = foundAt(line.text, words);
-        const date = at === null ? null : lineDate(words, line.writtenOn);
-        // The same words twice, or words inside the other's ("Jan 3" in "Jan 3 to 10"), are one date.
-        const overlaps = dates.some((d) => at !== null && d.at < at + words.length && at < d.at + d.words.length);
-        if (date !== null && at !== null && !overlaps) dates.push({ ...date, words, at });
-      }
-      if (dates.length > 0) await addDates(db, userId, line.id, line.text, dates);
       if (said.lasting) {
         // The AI saw contact details as markers: a fact with one would read "[phone 1]", so the line's own words show.
         const worded = said.fact === null || hasOtherMarker(said.fact, new Map()) ? null : said.fact;

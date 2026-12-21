@@ -43,19 +43,6 @@ export async function dateByCode(db: Db, userId: string, lineId: string, text: s
   await placeDates(db, userId, lineId, kept, found);
 }
 
-// Adds dates read from words already picked out (the reading call's), keeping every date already on the line.
-export async function addDates(db: Db, userId: string, lineId: string, text: string, found: FoundDate[]): Promise<void> {
-  const rows = await datesOf(db, userId, lineId);
-  const kept = rows.map((row) => ({ ...row, at: Math.max(0, wholeWordsAt(text, row.words)) }));
-  await placeDates(db, userId, lineId, kept, found);
-}
-
-// Where the date words are in the line, as whole words, or null when the line doesn't say them.
-export function foundAt(text: string, words: string): number | null {
-  const at = wholeWordsAt(text, words);
-  return at === -1 ? null : at;
-}
-
 async function datesOf(db: Db, userId: string, lineId: string): Promise<Omit<DateRow, "at">[]> {
   const found = await db.query<Omit<DateRow, "at">>(
     "select starts_on::text, ends_on::text, span, words, state from note_line_dates where line_id = $1 and user_id = $2 order by place",
