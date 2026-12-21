@@ -36,10 +36,35 @@ export function anthropicFrom(
 ): Ai | null {
   const apiKey = env.ANTHROPIC_API_KEY;
   if (apiKey === undefined || apiKey === "") return null;
-  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000, fetch });
+  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000, fetch: spendCapFinal(fetch ?? globalThis.fetch) });
   const ask: AskAnthropic = (request, within = 5 * 60_000) =>
     client.messages.stream(request, { signal: AbortSignal.timeout(within) }).finalMessage();
   return { ask, report };
+}
+
+// The SDK retries every 429, but Anthropic's spend caps (a 429 with one of these codes and no retry-after) keep
+// failing until they're raised, so their retries only make people wait. Marking the answer with the
+// x-should-retry header the SDK obeys stops them.
+const SPEND_CAP_CODES = new Set<unknown>(["enforced_spend_limit_reached", "contract_spend_limit_reached"]);
+function spendCapFinal(fetch: typeof globalThis.fetch): typeof globalThis.fetch {
+  return async (input, init) => {
+    const response = await fetch(input, init);
+    if (response.status !== 429) return response;
+    const body = await response.text();
+    const headers = new Headers(response.headers);
+    if (SPEND_CAP_CODES.has(errorCode(body))) headers.set("x-should-retry", "false");
+    return new Response(body, { status: response.status, statusText: response.statusText, headers });
+  };
+}
+
+// The code in an error answer's error.details, or null when there is none (or the body isn't JSON, as from a proxy).
+function errorCode(body: string): unknown {
+  try {
+    const parsed = JSON.parse(body) as { error?: { details?: { error_code?: unknown } } } | null;
+    return parsed?.error?.details?.error_code ?? null;
+  } catch {
+    return null;
+  }
 }
 
 // One of the last 10 bubbles with a friend: its title, its kind and what happened to it (the bubble's state).
@@ -160,6 +185,19 @@ function withList(friends: FriendToWrite[], written: (Nudge | null)[]): Nudge[] 
   });
 }
 
+// Out of money: one of Anthropic's spend caps, monthly or a contract's (429, each with its own code), a limit we set in
+// the Console, or prepaid credit used up (both 400, known only by their message). Each fails every call until it's
+// raised or topped up.
+const outOfMoney = (error: unknown): boolean =>
+  error instanceof Anthropic.EnforcedSpendLimitReachedError ||
+  error instanceof Anthropic.ContractSpendLimitReachedError ||
+  (error instanceof Anthropic.APIError && /^(You have reached your specified|Your credit balance is too low)/.test(apiMessage(error)));
+// The message in an error answer's body (the SDK keeps the body as `error`), or "" when it has none.
+const apiMessage = (error: { error: unknown }): string => {
+  const body = error.error as { error?: { message?: unknown } } | undefined;
+  return typeof body?.error?.message === "string" ? body.error.message : "";
+};
+
 // Errors where waiting may help: no connection, a timeout, too many requests, Anthropic down or overloaded.
 const waitMayHelp = (error: unknown): boolean =>
   error instanceof Anthropic.APIConnectionError ||
@@ -167,13 +205,10 @@ const waitMayHelp = (error: unknown): boolean =>
   error instanceof Anthropic.RateLimitError ||
   error instanceof Anthropic.InternalServerError;
 
-// One call for a user, within the caps: logged as one row in ai_calls (capped when a cap stopped it, and then not
-// sent), its answer read by `read`. A failed call costs nothing and doesn't count towards a cap. `cap` says which cap
-// stopped it; `value` is null unless the answer was read as ok. `draft` ties a text_draft call to its bubble and actionId.
 // One request: its answer, or null when it failed (an outage, a timeout), and how long it took in milliseconds, from
 // sending it to having the whole answer or giving up (the SDK's quick retries included). Anthropic's own errors count
 // as failed; anything else is a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is
-// reported too, by its name and status only.
+// reported too, by its name and status only, and running out of money with a line of its own.
 export interface Asked {
   message: Message | null;
   durationMs: number;
@@ -187,14 +222,16 @@ export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, 
   } catch (error) {
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
     const durationMs = took();
-    if (!waitMayHelp(error)) {
-      const status = error instanceof Anthropic.APIError ? ` ${String(error.status)}` : "";
-      ai.report("A call to Anthropic was turned away", `${error.name}${status}`);
-    }
+    const reason = `${error.name}${error instanceof Anthropic.APIError ? ` ${String(error.status)}` : ""}`;
+    if (outOfMoney(error)) ai.report("Anthropic is out of credit or at a spend limit, so AI calls fail until it's topped up or raised", reason);
+    else if (!waitMayHelp(error)) ai.report("A call to Anthropic was turned away", reason);
     return { message: null, durationMs };
   }
 }
 
+// One call for a user, within the caps: logged as one row in ai_calls (capped when a cap stopped it, and then not
+// sent), its answer read by `read`. A failed call costs nothing and doesn't count towards a cap. `cap` says which cap
+// stopped it; `value` is null unless the answer was read as ok. `draft` ties a text_draft call to its bubble and actionId.
 export async function askCounted<T>(
   ai: Ai,
   db: Db,
