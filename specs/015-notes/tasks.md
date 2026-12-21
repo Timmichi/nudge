@@ -1,11 +1,11 @@
 # 015 Notes (F8): tasks
 
-Status: draft, 2026-12-20. One visible behaviour per task, one small PR each, stacked with `gh stack`. **F** marks a
+Status: approved by Tim 2026-12-21. One visible behaviour per task, one small PR each, stacked with `gh stack`. **F** marks a
 step only Tim can do. AI tests are paused (2026-12-20): eval cases are written, not run, and each AI PR says "Not
 checked against the real AI (tests paused 2026-12-20)".
 
 - [x] **0. F: the spec** (approved 2026-12-20).
-- [ ] **0a. F: OK the tables and routes** in `plan.md`.
+- [x] **0a. F: OK the tables and routes** in `plan.md` (2026-12-21).
 
 Server
 - [ ] **S1. Lines in their own table** (0025). Shows: a page saved before the migration reads back the same lines,
@@ -13,14 +13,17 @@ Server
   fill up as before; the chat still gets a friend's 20 newest lines.
 - [ ] **S2. Read and save a page** (`GET /notes`, `GET` and `PUT /notes/:day`, 0026 `other_names`). Shows: a new
   line gets today as its written day, also on an old page; an edit keeps it; "Priya got the job" comes back tagged
-  Priya, "sam" with two Sams as two `unsure` tags; a removed tag stays removed after an edit; 409 `changed` and
+  Priya, "sam" with two Sams as two `unsure` tags; a removed tag stays removed after an edit; a pasted block splits
+  at its line breaks and a 2,500-character paragraph at its last sentence end before 2,000; 409 `changed` and
   `note_full`; `crisis: true`; B gets 404 on A's day.
 - [ ] **S3. One line, delete and search** (`PATCH /notes/lines/:id`, delete, restore, search, a friend's lines).
   Shows: a hand tag "Pri" saves Pri for Priya and tags the next line; a deleted note's lines leave search and the
   friend's page and come back on restore; B can't patch A's line.
 - [ ] **S4. Dates by code** (`lineDate` beside `dayFor`). Shows the spec's cases: "Jan 3 to 10" a span, "at
   Christmas" Dec 25, "next week" written Tue Dec 1 the week of Dec 7, written Sun Dec 20 the week of Dec 21, "Tuesday"
-  written Sun Dec 20 Tue Dec 22, "on the 3rd" written Dec 20 Jan 3, "last Friday" past; a typo fix keeps the date.
+  written Sun Dec 20 Tue Dec 22, "on the 3rd" written Dec 20 Jan 3, "last Friday" past; a typo fix keeps the date;
+  "next week", "this weekend", "March", "in 3 weeks" come back unsure ("?"), "Jan 3 to 10", "Friday", "on the 7th"
+  sure.
 - [ ] **S5. The reading call** (0026 `read_lines`). Shows, with a fake AI: a new line read once, not again until its
   words change; a line about nobody never sent again, not even as context; crisis lines never sent; a label not on
   the list ignored; nothing sent without Allow, then read once Allow is given; one call a minute, 100 a day. Eval

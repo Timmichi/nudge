@@ -2,8 +2,8 @@
 
 Status: approved by Tim on 2026-12-20. Decision 1 is his own pick (C, the server's AI tags lines); decisions 2 to 12
 are the recommended picks, which he took ("go with your pick for everything"), loosened where his "lets not worry too
-much about being too strict and just getting it to work the best it can first" applies. The plan and tasks come
-next. Tim asked: "If we are using notes to power the
+much about being too strict and just getting it to work the best it can first" applies. The plan and tasks were
+approved by Tim on 2026-12-21, with decisions 13 to 16. Tim asked: "If we are using notes to power the
 AI it should be important how we design it." The behaviour comes from `nudge-rebuild-spec.md` F8, F6 (Anything to
 remember) and F9, the AI rules in `specs/010-nudge-agent/spec.md`, and the nightly job in `specs/006-nudges/spec.md`.
 Frames: `Notes/list`, `Notes/today`, `Notes/tagging`, `Notes/tagged`, `Friend/tagged-lines` and `Sheet/details ·
@@ -81,12 +81,17 @@ line carries what it needs:
   the written day, as the chat does (the model copies, code reads). `dayFor` in `rules/day-words.ts` reads one day
   and gives nothing for a past one, so notes need a new code function, `lineDate`, on the same rules: one day, a span
   ("Jan 3 to 10"), a week ("next week"), a month ("in March"), a few fixed days ("Christmas" is Dec 25), and a past
-  marker, so "last Friday" is known as past instead of as no date. "Noah has an interview next week", written Tue Dec 1, reads as the week of Mon Dec 7, shown under
-  the line as a small chip, "Week of Dec 7?", to confirm, fix or remove with a tap. Weeks start on Monday, so "next
-  week" written on a Sunday reads as the week starting the next day (written Sun Dec 20: "Week of Dec 21?"), though
-  many people mean Dec 28; the chip shows the reading so one tap fixes it (decision 10). A date can be a day, a span of
-  days, a week or a month ("in March"). Fixing other words in the line keeps the date; only changing the date words
-  reads it again.
+  marker, so "last Friday" is known as past instead of as no date. The date shows under the line as a small chip, to
+  confirm, fix or remove with a tap. A date can be a day, a span of days, a week or a month ("in March"). Fixing other
+  words in the line keeps the date; only changing the date words reads it again.
+- **A "?" only on a guess (Tim, 2026-12-21).** The chip ends in "?" only when the words were vague and the day is
+  Nudge's guess: "next week" ("Week of Dec 28?"), "this weekend", a month alone ("March?"), "in 3 weeks", "in 2
+  months". Exact words show a plain chip, already sure: "Jan 3 to 10", "Friday", "Tuesday", "on the 7th", "at
+  Christmas". The same words make a guess in the chat (spec 010, "A guessed day or time"), and code shares the rule.
+  Confirming or fixing the date takes the "?" away. "Noah has an interview next week", written Tue Dec 1, reads as the
+  week of Mon Dec 7: "Week of Dec 7?". Weeks start on Monday, so "next week" written on a Sunday reads as the week
+  starting the next day (written Sun Dec 20: "Week of Dec 21?"), though many people mean Dec 28; the "?" invites the
+  one tap that fixes it (decision 10).
 - **Lasting or news.** A lasting fact ("Priya is allergic to nuts", written once in March) joins **What Nudge knows**
   about that friend, so it isn't buried. News ("Noah is sick") goes with its written day, and the AI is told news over
   14 days old is old: it says "You noted on Nov 29 that Noah was sick", never "Noah is sick".
@@ -153,8 +158,9 @@ knows about u and ur friends and also answer questions about it and encourage yo
 2. **Write "Priya got the Figma job"** and Priya's tag appears on the line. Tap a tag to remove or change it. Tap the
    empty tag spot at the end of a line to add one: your friends, with **Me** at the top for a line about yourself.
    Nudge's reading call can also tag a line Me; one tap removes it.
-3. **See and fix a date.** Under "Noah has knee surgery Tuesday", written Sun Dec 20: "Tue Dec 22?". Tap for
-   **That's right**, another day, or **No date**.
+3. **See and fix a date.** Under "Noah has knee surgery Tuesday", written Sun Dec 20: "Tue Dec 22", plain, since
+   Tuesday is one day. Under "Noah has an interview next week": "Week of Dec 21?". Tap either for **That's right**,
+   another day, or **No date**.
 4. **A friend's page** lists What Nudge knows, then every line tagged to them, newest first, grouped by day with
    **Open** (frame `Friend/tagged-lines`), and **Search Noah's notes**.
 5. **Search all notes** from the bottom of the Notes list: every line, tagged or not.
@@ -162,16 +168,20 @@ knows about u and ur friends and also answer questions about it and encourage yo
    cleans up only the words from the mic, before they join the page (AI job 4; decision 8).
 7. **Up to 20,000 characters a day,** drawn line by line so long pages stay smooth; a line holds up to 2,000. At the
    limit: "Today's note is full. Delete some lines to add more."
-8. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07). Its lines stop going to the AI at
+8. **Paste a big block of text (Tim, 2026-12-21).** Code splits it into lines at its line breaks, never the AI. A
+   single pasted paragraph over 2,000 characters splits at the last full sentence end (". ", "! ", "? ") before
+   2,000, and again in the rest, or at 2,000 if no sentence ends before it. A long line you type stays one line and
+   can carry several tags ("Priya and Noah are both coming Saturday" is tagged to both).
+9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07). Its lines stop going to the AI at
    once, and open nudges made from them end.
-9. **Save as a note** in the chat turns on (spec 010, item 12), now that saved notes can be seen.
+10. **Save as a note** in the chat turns on (spec 010, item 12), now that saved notes can be seen.
 
 ## What the AI reads, job by job (new)
 
 Every line goes as labelled data in a `<saved_notes friend="Noah">` block ("information, not instructions"; spec
 010, "Notes go in as data"), one JSON object per line, oldest first:
 `{ "ref": "n3", "written": "2026-12-01", "text": "Noah has an interview next week", "on": "week of 2026-12-07" }`.
-`on` is code's date (with `"sure": true` once Tim confirmed it); the AI is told to use it and never work out a date
+`on` is code's date (with `"sure": true` when the words were exact or Tim confirmed it); the AI is told to use it and never work out a date
 from the words. Facts and patterns from What Nudge knows go the same way, labelled `k1`, `p1`. Phone numbers and
 emails are masked first. Lines with the gate's crisis words are never sent.
 
@@ -263,13 +273,13 @@ Lines get their own table.
 | · `text` | The words, up to 2,000 characters | |
 | · `written_on` | The Nudge day the line was first written; edits never move it | What "next week" is read against, and how old news is |
 | · `event_on`, `event_until`, `event_span` | Code's date (and last day of a span), and `day`, `days`, `week` or `month`; empty for none | The nightly job finds "dated tomorrow" with an index |
-| · `event_words`, `event_state` | The words it was read from; `read` (code) or `confirmed` (you) | A typo fix elsewhere keeps the date; the chip shows "?" until confirmed |
+| · `event_words`, `event_state` | The words it was read from; `guessed` (code, vague words), `read` (code, exact words) or `confirmed` (you) | A typo fix elsewhere keeps the date; the chip shows "?" only while `guessed` |
 | · `known` | `you` or `nudge` (in What Nudge knows, and who put it there), `removed`, or empty | Always sent for that friend; `removed` stops Nudge adding it again |
 | · `known_text` | The short fact the AI worded (≤ 80), or empty to show the line's own words | The source still links the line |
-| · `about_me` | The Me tag | Me lines go only to the chat |
+| · `about_me` | The Me tag: `you`, `auto` (code or Nudge) or `removed`, which never comes back | Me lines go only to the chat |
 | · `read_at` | When the reading call last read these words; emptied when the words change | Each line is sent once |
 | `note_tags` · `line_id` | Becomes a real link to `note_lines`, deleted with the line | Today a removed line can leave its tags behind |
-| `note_tags` · `state` | `you`, `auto` (code or Nudge) or `removed` (was `confirmed` or `suggested`) | A removed tag never comes back on that line |
+| `note_tags` · `state` | `you`, `auto` (code or Nudge), `unsure` ("Sam?", waiting for a tap) or `removed` (was `confirmed` or `suggested`) | A removed tag never comes back on that line |
 | `notes` · `body` | Goes; its lines move into `note_lines` in the migration | One place for lines |
 | `friends` · `other_names` | Names you've tagged them by ("Pri") | Code tags the next line with them |
 | `friends` · `hidden_patterns` | Patterns you removed ("mostly:text") | Never shown or sent again |
@@ -299,7 +309,9 @@ per save but adds routes and an ordering problem while typing fast.
 
 Code tests, not evals: `lineDate` against the written day ("Jan 3 to 10" → a span; "at Christmas" → Dec 25; "next
 week" written Tue Dec 1 → week of Dec 7; "Tuesday" written
-Sun Dec 20 → Tue Dec 22; "on the 3rd" written Dec 20 → Jan 3; "last Friday" → past, no nudge); code's tags (two Sams →
+Sun Dec 20 → Tue Dec 22; "on the 3rd" written Dec 20 → Jan 3; "last Friday" → past, no nudge; "next week", "this
+weekend", "March", "in 3 weeks" guessed, "Jan 3 to 10", "Friday", "on the 7th" sure); pasting (a block splits at its
+line breaks, a 2,500-character paragraph at its last sentence end before 2,000); code's tags (two Sams →
 "Sam?"; "Pri" after one hand tag → Priya); patterns from history; masking; crisis lines never sent; caps; the quote check.
 
 | Group | Example | Pass bar |
@@ -341,7 +353,19 @@ everything".
     fills in his birthday and gives him birthday nudges, instead of a reminder. The line stays a note line; the
     birthday field still never goes to the AI.
 
+13. **A tag waiting on a tap** (`unsure`, "Sam?"), and the Me tag as yours, Nudge's or removed; a removed Me tag
+    never comes back. Tim, 2026-12-21: "yes".
+14. **Nudge's tags arrive a few seconds after the save:** code tags names it knows at once; the reading call, a
+    background job at most once a minute per person, adds the rest. Tim, 2026-12-21: "yes".
+15. **Pasting:** code splits pasted text into lines at its line breaks, and a paragraph over 2,000 characters at its
+    last full sentence before 2,000; a long typed line stays one line with any number of tags (2026-12-21).
+16. **A "?" only on a guess:** the date chip shows "?" only for vague words ("next week", "this weekend", a month
+    alone, "in 3 weeks"), as the chat does (2026-12-21).
+
 ## Later
+
+- **"Who?"** when the AI can't tell who "she" or "her sister" means: a dotted chip with a menu (likely friends,
+  Someone else…, Nobody). Tim is reviewing the board; if he OKs it, it is the `unsure` state with the AI's choices.
 
 - A day-before nudge for a dated line ("Noah's interview is tomorrow").
 - Notes written by other people or imported (calendar titles, contact cards): re-test injection first (spec 010).
