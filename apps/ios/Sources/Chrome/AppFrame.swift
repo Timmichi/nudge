@@ -11,13 +11,13 @@ extension View {
     ///   - reopenChat: tapping the action bar opens today's chat instead of the box when it answers true.
     func appFrame(
         chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, onPromise: @escaping () -> Void,
-        onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void,
+        onReminder: @escaping () -> Void = {}, onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void,
         reopenChat: @escaping () -> Bool = { false }, @ViewBuilder drawer: () -> Drawer
     ) -> some View {
         modifier(
             AppFrame(
-                chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise, onSend: onSend,
-                onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
+                chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise,
+                onReminder: onReminder, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
     }
 }
 
@@ -26,6 +26,7 @@ private struct AppFrame: ViewModifier {
     let speaking: Speaking?
     let remindersLeft: Int?
     let onPromise: () -> Void
+    let onReminder: () -> Void
     let onSend: (String) -> Void
     let onSoon: (String) -> Void
     let reopenChat: () -> Bool
@@ -46,7 +47,7 @@ private struct AppFrame: ViewModifier {
             .overlay(alignment: .bottom) {
                 BottomChrome(
                     chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise,
-                    onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
+                    onReminder: onReminder, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
             }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)

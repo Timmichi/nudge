@@ -38,6 +38,10 @@ struct TodaySheetView: View {
             StarsSheet(api: store.api)
         case .streak:
             StreakSheet(api: store.api, today: store.board?.days.first?.date ?? "")
+        case .reminder(let friendId, let day):
+            ReminderSheet(friendId: friendId, day: day, store: store, photos: photos, friends: friends) {
+                store.sheet = nil
+            }
         }
     }
 }
