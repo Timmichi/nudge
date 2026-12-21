@@ -73,8 +73,9 @@ struct HomeView: View {
                     .nudgeSky()
             case .ready:
                 NavigationStack {
-                    // Every tab's page stays mounted and fades on the frame's spring (spec 009, the motion prototype's
-                    // RootView), so the frame over them never restarts and each page keeps its scroll and state.
+                    // Every tab's page stays mounted (spec 009, the motion prototype's RootView), so the frame over them
+                    // never restarts and each page keeps its scroll and state. A tab change fades the old page out
+                    // before the new one fades in (`NudgeMotion.tabPage`).
                     ZStack {
                         tabPage(.today) {
                             TodayScreen(
@@ -115,6 +116,15 @@ struct HomeView: View {
                             ListTabsHeader(chrome: chrome, line: listLine, onMenu: openDrawer) { addFriend("") }
                         }
                     }
+                    // One backdrop behind every tab's page (spec: one layer behind the whole screen): Today's sky or
+                    // the soft page, changing with the page coming in. Between the old page fading out and the new one
+                    // fading in, this shows, never a bare screen.
+                    .background {
+                        NudgeSoftPage().overlay {
+                            let onToday = chrome.tab == .today
+                            NudgeSky().animation(NudgeMotion.tabPage(shown: onToday)) { $0.opacity(onToday ? 1 : 0) }
+                        }
+                    }
                     // A pill shows only on the tab it was raised on (Tim, 2026-12-16). Today's board draws Today's
                     // under its own strip. This draws the rest: what a card opened on Coming up or Friends did
                     // (Deleted, Moved to Sat · Undo, Couldn't save · Try again), and the bottom's "coming soon" over an
@@ -124,7 +134,8 @@ struct HomeView: View {
                             let here = pill.tab == chrome.tab
                             TodayPill(pill: pill, store: today).id(pill.id)
                                 .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
-                                .opacity(here ? 1 : 0).allowsHitTesting(here).accessibilityHidden(!here)
+                                .animation(NudgeMotion.tabPage(shown: here)) { $0.opacity(here ? 1 : 0) }
+                                .allowsHitTesting(here).accessibilityHidden(!here)
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
@@ -416,13 +427,13 @@ struct HomeView: View {
     }
 
     /// One tab's page, mounted whether it shows or not. A hidden one is see-through, takes no taps, is hidden from
-    /// VoiceOver, and pauses its own work (`tabShown`). The tab bar changes tabs inside the frame's spring, so the pages
-    /// crossfade on it.
+    /// VoiceOver, and pauses its own work (`tabShown`). Its fade has its own timing, apart from the frame's spring the tab
+    /// bar changes tabs in.
     private func tabPage(_ tab: TabBar.Tab, @ViewBuilder _ page: () -> some View) -> some View {
         let shown = chrome.tab == tab
         return page()
             .environment(\.tabShown, shown)
-            .opacity(shown ? 1 : 0)
+            .animation(NudgeMotion.tabPage(shown: shown)) { $0.opacity(shown ? 1 : 0) }
             .allowsHitTesting(shown)
             .accessibilityHidden(!shown)
     }

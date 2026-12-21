@@ -95,7 +95,7 @@ struct ListTabsHeader: View {
             }
         }
         .contentTransition(reduceMotion ? .opacity : .numericText())
-        .opacity(shown ? 1 : 0)
+        .animation(NudgeMotion.tabHeader(shown: shown)) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
     }
