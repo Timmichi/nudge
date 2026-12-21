@@ -45,8 +45,8 @@ included, through `POST /v1/bubbles`.
   message = one of the 40), and the new results `off_topic`, `cannot_help` and `crisis` count like `ok` (Anthropic
   charged for them); tests for both.
 - **`src/modules/agent/`**: the routes above. Reminders' module and the ping job: `specs/012-reminders/plan.md`.
-- **`apps/api/evals/`**: promptfoo config and the 51 cases; a CI job on changes to `modules/ai/**` or `evals/**` and
-  nightly, with `ANTHROPIC_EVAL_KEY`; Node pinned to 22.22.2 or later there (promptfoo needs it).
+- **`apps/api/evals/`**: promptfoo config and the 51 cases; a CI job on changes to the chat's AI code (`.github/workflows/evals.yml` lists it) and
+  weekly, with `ANTHROPIC_EVAL_KEY`; Node pinned to 22.22.2 or later there (promptfoo needs it).
 
 ## iOS (`apps/ios`), a second track
 
