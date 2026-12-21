@@ -176,7 +176,8 @@ public struct SettingsSwitchRow: View {
 }
 
 /// iOS's compact time picker, which SwiftUI's `DatePicker` can't set to 5-minute steps. It saves as soon as the wheel
-/// stops.
+/// stops. The time given must be on a 5-minute mark (the server's defaults are; this picker only makes such times),
+/// or the wheel would show a time other than the one kept.
 private struct TimeChip: UIViewRepresentable {
     @Binding var time: Date
     @Environment(\.isEnabled) private var isEnabled
@@ -198,7 +199,7 @@ private struct TimeChip: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(time: $time) }
 
-    final class Coordinator: NSObject {
+    @MainActor final class Coordinator: NSObject {
         var time: Binding<Date>
         init(time: Binding<Date>) { self.time = time }
         @objc func changed(_ picker: UIDatePicker) { time.wrappedValue = picker.date }
@@ -337,7 +338,7 @@ private enum Appearance: Hashable { case system, light, dark }
 
 #Preview("Switch row, try it") {
     @Previewable @State var isOn = true
-    @Previewable @State var time = Date.now
+    @Previewable @State var time = Calendar.current.date(bySettingHour: 21, minute: 0, second: 0, of: .now) ?? .now
     SettingsGroup {
         SettingsSwitchRow(
             "Evening review", subtitle: "Tomorrow's promises, while you can still move them", isOn: $isOn, time: $time)
