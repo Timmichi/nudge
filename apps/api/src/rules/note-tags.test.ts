@@ -36,4 +36,14 @@ describe("code's tags on a note line", () => {
     expect(codeTags("Sam said he'd bring the tent", friends)).toEqual({ friendIds: [], unsure: [{ said: "Sam", friendIds: ["sam-kim", "sam-ortiz"] }] });
     expect(codeTags("Sam K. said he'd bring the tent", friends)).toEqual({ friendIds: ["sam-kim"], unsure: [] });
   });
+
+  // From /code-review: a Sam with no last name keeps the short name "Sam". Break: "Sam" tagged to that one for sure;
+  // or a 45-letter shared first name too long for the menu's title.
+  it("asks which Sam when one of them has no last name, with the name cut to 40 characters", () => {
+    const sam = friend("sam", "Sam", "Sam");
+    expect(codeTags("Sam is moving", [sam, samKim])).toEqual({ friendIds: [], unsure: [{ said: "Sam", friendIds: ["sam", "sam-kim"] }] });
+    const long = "A".repeat(45);
+    const [one, two] = [friend("one", long), friend("two", `${long} B.`, long)];
+    expect(codeTags(`${long} called`, [one, two]).unsure[0]?.said).toBe("A".repeat(40));
+  });
 });

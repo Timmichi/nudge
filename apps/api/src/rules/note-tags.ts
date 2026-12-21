@@ -29,7 +29,14 @@ function says(text: string, name: string): boolean {
 }
 
 export function codeTags(text: string, friends: TaggableFriend[]): CodeTags {
-  const named = new Set(friends.filter((f) => says(text, f.shortName) || f.otherNames.some((n) => says(text, n))).map((f) => f.id));
+  const firstOf = (f: TaggableFriend) => (plainName(f.firstName).split(" ")[0] ?? "").toLowerCase();
+  // A short name that is only a first name two friends share ("Sam", when the other Sam is "Sam K.") names neither:
+  // it's a "Sam?" (from /code-review).
+  const shared = (f: TaggableFriend) =>
+    plainName(f.shortName).toLowerCase() === firstOf(f) && friends.filter((other) => firstOf(other) === firstOf(f)).length > 1;
+  const named = new Set(
+    friends.filter((f) => (!shared(f) && says(text, f.shortName)) || f.otherNames.some((n) => says(text, n))).map((f) => f.id),
+  );
   // First names said in the line, with the friends who have each.
   const byFirst = new Map<string, TaggableFriend[]>();
   for (const friend of friends) {
@@ -43,7 +50,8 @@ export function codeTags(text: string, friends: TaggableFriend[]): CodeTags {
     if (sharing.some((f) => named.has(f.id))) continue;
     const [only] = sharing;
     if (sharing.length === 1 && only !== undefined) named.add(only.id);
-    else unsure.push({ said: plainName(only?.firstName ?? "").split(" ")[0] ?? "", friendIds: sharing.map((f) => f.id) });
+    // At most 40 characters, as note_tags.said holds.
+    else unsure.push({ said: Array.from(plainName(only?.firstName ?? "").split(" ")[0] ?? "").slice(0, 40).join(""), friendIds: sharing.map((f) => f.id) });
   }
   return { friendIds: friends.filter((f) => named.has(f.id)).map((f) => f.id), unsure };
 }
