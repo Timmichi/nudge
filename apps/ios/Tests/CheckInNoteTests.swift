@@ -73,5 +73,9 @@ import Testing
         #expect(line(.no, .didItAnotherDay("2026-12-13"), 40) == "Kept on Sunday · ★ +40")
         #expect(line(.no, .didItAnotherDay("2026-12-15"), 40) == "Made up on Tuesday · ★ +40")
         #expect(line(.no, .friendCancelled) == "Priya cancelled · No penalty")
+        // A sentence uses the plain name (docs/copy.md, "Names in sentences"). Break: "Rachel ❤️ cancelled".
+        #expect(
+            CheckInGiven(answer: .no, then: .friendCancelled, stars: 0).words(row: monday, friendName: "Rachel ❤️")
+                == "Rachel cancelled · No penalty")
     }
 }
