@@ -412,36 +412,32 @@ is reported to Sentry by name.
 
 - A promise card's fields are the hand-made card's (F4): what, details, day, time, friends, counts as, reminder.
   A reminder card's are F11a's. A note card is one line and its friend.
-- Who an idea or a new promise card is for, in code (Tim, 2026-12-18: "Send Jeun a photo" came for "Just you"): an
-  idea is for the friend the message names ("ideas for Sam") and any friend whose saved name its words write as a
-  name ("Send Jeun a photo", "Call Mom", never "Priya's mom"); a new promise card Nudge put nobody on, the same from
-  its words. A change keeps the friends Nudge gave ("Sam can't come" never puts Sam back from the title "Dinner with
-  Noah and Sam"), as does a ref to an open promise; a reminder made a promise is new. A reminder or note keeps its
-  own. Nobody named, nobody picked: the promise is for just you, and the app shows no Counts as (the kind Nudge chose
-  stays on the card for a friend added later). A name two friends share puts neither on it; a name inside a longer
-  one is the longer one's ("Sam K." isn't Sam).
-- "Who's it for?", in code: an ideas answer for no friend (none named in the message, and none from the ideas just
-  before it: "Only texts" after "3 ideas for Noah" is still for Noah, also after one of them was tapped, but "ideas for
-  myself" or "Priya and Sam" isn't) is asked about instead, unless the message says it's for you ("just me", "for
-  myself"), comes from a pinned bubble (it says who), answers the question already asked, or asks for words to send
-  ("my friend's dad died, help me text her": those come straight away, headed "3 texts" or "3 ideas", with no "for
-  you"). The answer then has no ideas, and `whoFor`: up to 5 friends, the one whose rhythm is due soonest first,
-  friends with no rhythm or on a break last. The reply to the question is taken as said: a friend's name gives ideas
-  for them, a first name two friends share asks again with just them, "Just me" or "me" ideas for you ("3 ideas for
-  you", never "3 texts for you": the app shows no Counts as for them), and anyone else ("someone from work") ideas
-  for them, headed "3 ideas". A tapped idea goes back as 'picked: "Get tacos"', which no line
-  of Nudge's starts with, so the server tells it from its own "Here's a plan.".
+- Who a card or an idea is for (Tim, 2026-12-20: "yes switch to the ai picking the friend"): Nudge picks it. Your
+  friends go with the message, each under a label (above, decision 11), and for each person a card is with, for or
+  about Nudge gives the label of the friend they mean, or the 2 or 3 labels it can't choose between, or none. It
+  reads slips, nicknames, sound-alikes, case, accents and emoji itself ("June" and "Jeum" are Jeun, "rachel" is
+  Rachel ❤️, "Mikey" is Michael), and writes the friend's name in the card's words as listed ("Go to the gym with
+  Jeun"). An idea gives the labels of the friends it's for ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18); one
+  with none is for the friend the message names ("ideas for Sam"). Code checks only what must hold: a label not on
+  the list sent is no friend. Unsure is "Which Sam do you mean, Sam K. or Sam L.?"; none is "Who is Lily?" with
+  Needed; both together, "Who is Lily, and which Sam do you mean?". A question is asked once per card, not on every
+  message. The card shows the friend before Promise it, so a wrong pick is seen and fixed by hand. Nobody picked: the
+  promise is for just you, and the app shows no Counts as (the kind Nudge chose stays on the card for a friend added
+  later).
+- "Who's it for?", in code: ideas with no friend (none named in the message, none picked by Nudge for any idea, and
+  none from the ideas just before it: "Only texts" after "3 ideas for Noah" is still for Noah, also after one of them
+  was tapped, but "ideas for myself" or "Priya and Sam" isn't) are asked about instead, unless the message says it's
+  for you ("just me", "for myself"), comes from a pinned bubble (it says who), answers the question already asked, or
+  asks for words to send ("my friend's dad died, help me text her": those come straight away, headed "3 texts" or
+  "3 ideas", with no "for you"). The answer then has no ideas, and `whoFor`: up to 5 friends, the one whose rhythm is
+  due soonest first, friends with no rhythm or on a break last. The reply to the question is taken as said: a
+  friend's name gives ideas for them, a first name two friends share asks again with just them, "Just me" or "me"
+  ideas for you ("3 ideas for you", never "3 texts for you": the app shows no Counts as for them), and anyone else
+  ("someone from work") ideas for them, headed "3 ideas". A tapped idea goes back as 'picked: "Get tacos"', which no
+  line of Nudge's starts with, so the server tells it from its own "Here's a plan.".
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future). A
   ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
   reminder?", so one past ping never costs the whole answer.
-  The model copies names as you wrote them, and the server matches them to your friends: any case, a first name, a
-  start of 3 letters or more ("Pri"), or a small slip. A slip is one letter off ("Priyah" for Priya), the same letters
-  in another order starting the same ("June" for Jeun), two letters off in names of 6 letters or more, and in a
-  3-letter name only a letter left out ("Jon" for John). So Ben is never Ken, Kevin never Ken, Lily never Lisa.
-  Exactly one closest friend takes the card, spelled as you saved them ("Go to the gym with Jeun"; Tim, 2026-12-16).
-  Otherwise the name becomes "Who is Lily?" with Needed, or "Which Sam do you mean, Sam K. or Sam L.?" when it's the
-  first name of two friends, or both ("Who is Lily, and which Sam do you mean?"). A question is asked once per card, not on every
-  message.
 - Days come from the user's own words, read by the server (`rules/day-words.ts`), never worked out by the model (Tim's
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are

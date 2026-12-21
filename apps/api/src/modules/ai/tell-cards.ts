@@ -1,13 +1,12 @@
 // The cards in Nudge's answer (specs/010-nudge-agent, "The AI calls"), checked before the app sees them: every length
 // limit, days from the user's own words (rules/day-words.ts; a promise's day is today or later, a reminder pings in
-// the future, a ping with no time gets the hand-made card's default), and names
-// matched to your friends (rules/friend-names.ts). A name that isn't one of yours, or could be two of them, comes back
-// in unknownNames, so the card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
+// the future, a ping with no time gets the hand-made card's default), and each person the friend Nudge picked from the
+// list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
+// card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
 import { dayFor, pingBefore, pingDayFor } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
-import { friendFor, namedIn, spelledAs } from "../../rules/friend-names.js";
 import { titleFits } from "../../rules/title.js";
 
 // A day is the user's words for it ("next Friday", "the day before") or a date; a ping's time may be left out.
@@ -15,6 +14,14 @@ interface PingForm {
   day: string;
   time: string | null;
 }
+// A person on a card as Nudge wrote them: the name as the user wrote it, and the friend it means by their ref on the
+// list it was sent ("f2"); or null, with the refs of the 2 or 3 friends it can't choose between, or none.
+export interface PersonForm {
+  name: string;
+  friend: string | null;
+  between: string[];
+}
+
 // A card as Nudge wrote it, names and all.
 export type CardForm =
   | {
@@ -23,7 +30,7 @@ export type CardForm =
       details: string;
       day: string | null;
       time: string | null;
-      friends: string[];
+      friends: PersonForm[];
       countsAs: CountsAs;
       pings: PingForm[];
       needed: ("what" | "day" | "friends")[];
@@ -32,12 +39,12 @@ export type CardForm =
       kind: "reminder";
       what: string;
       details: string;
-      friend: string | null;
+      friend: PersonForm | null;
       happensOn: string | null;
       pings: PingForm[];
       needed: ("what" | "pings")[];
     }
-  | { kind: "note"; line: string; friend: string | null };
+  | { kind: "note"; line: string; friend: PersonForm | null };
 
 // A card as the app gets it: friends by id.
 export type Card =
@@ -49,14 +56,9 @@ export interface Idea {
   text: string;
   details: string;
   countsAs: CountsAs;
-  // The friends it's for: named in its words, or the friend the message names (tell.ts).
+  // The friends it's for, as Nudge picked them (tell.ts).
   friendIds: string[];
 }
-
-// Your friends named in a card's words ("Send Jeun a photo") that aren't on it yet (namedIn: saved names, whole words),
-// so the card is for the friend its words say (Tim, 2026-12-18: it said "Just you").
-export const friendsInWords = (words: string, friends: Context["friends"], on: string[]): string[] =>
-  namedIn(words, friends, true).map((f) => f.id).filter((id) => !on.includes(id));
 
 const CARDS_MAX = 5;
 const REMINDER_WHAT_MAX = 140;
@@ -149,36 +151,29 @@ export function timeOf(said: string | null): string | null {
 }
 
 interface Context {
-  friends: { id: string; shortName: string }[];
+  // The friends sent with the message, each with the ref Nudge picks them by.
+  friends: { id: string; ref: string }[];
   today: string;
   timeZone: string;
-  // The chat's open cards; a card's ref "1" is the first (tell.ts, checked).
-  cards: { kind: string }[];
 }
 
-// Your friends' ids for these names (friendFor: the same name, or one small slip from it), the names that are none
-// of your friends or could be two, and the card's words with each slip spelled as your friend's name. A blank name
-// is no one.
-function matched(names: string[], friends: Context["friends"]) {
+// The friends Nudge picked, by id, and the names of people it picked no friend on the list for. A blank name with no
+// friend is no one.
+export function matched(people: PersonForm[], friends: Context["friends"]) {
   const ids: string[] = [];
   const unknown: string[] = [];
-  const spell: ((text: string) => string)[] = [];
-  for (const name of names.map((n) => n.trim()).filter((n) => n !== "")) {
-    const friend = friendFor(name, friends);
-    if (friend === null) unknown.push(name);
-    else {
+  for (const person of people) {
+    const friend = friends.find((f) => f.ref === person.friend);
+    const name = person.name.trim();
+    if (friend !== undefined) {
       if (!ids.includes(friend.id)) ids.push(friend.id);
-      spell.push((text) => spelledAs(text, name, friend));
-    }
+    } else if (name !== "" && !unknown.includes(name)) unknown.push(name);
   }
-  // A longer saved name ("Pri" to "Priya") can take a card over its limit; fitted cuts it after (from /code-review
-  // of #563: before, the model's misspelling stayed).
-  const spelled = (text: string): string => spell.reduce((words, swap) => swap(words), text);
-  return { ids, unknown, spelled };
+  return { ids, unknown };
 }
 
 // The card as Nudge wrote it, without the names it was given: the app gets friends by id.
-function withoutNames<T extends { friends?: string[]; friend?: string | null }>(card: T): Omit<T, "friends" | "friend"> {
+function withoutNames<T extends { friends?: PersonForm[]; friend?: PersonForm | null }>(card: T): Omit<T, "friends" | "friend"> {
   const rest: Partial<T> = { ...card };
   delete rest.friends;
   delete rest.friend;
@@ -218,16 +213,14 @@ function pingsFrom(pings: PingForm[], card: { day: string | null; time: string |
 
 function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
   if (card.kind === "note") {
-    const { ids, unknown, spelled } = matched(card.friend === null ? [] : [card.friend], context.friends);
-    // Spelled before put: a name in an email address you wrote ("june@x.com") stays as you wrote it, and the log's
-    // masking still finds it (from /code-review).
-    const line = shortened(put(spelled(card.line)), fitsNote, whole);
+    const { ids, unknown } = matched(card.friend === null ? [] : [card.friend], context.friends);
+    const line = shortened(put(card.line), fitsNote, whole);
     if (length(line) < 1) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
-  const { ids, unknown, spelled } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
+  const { ids, unknown } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const fits = card.kind === "promise" ? fitsTitle : fitsReminder;
-  const { what, details } = fitted(put(spelled(card.what)), put(spelled(card.details)), fits, whole);
+  const { what, details } = fitted(put(card.what), put(card.details), fits, whole);
   if (card.pings.length > PINGS_MAX) return null;
   // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
   // Words it can't read leave the day empty, so the card asks which day.
@@ -249,13 +242,8 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (card.day !== null && day === null) needed.add("day");
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
-    // A new card Nudge put nobody on is for the friends its words name ("Send Jeun a photo"); a change keeps the
-    // friends Nudge gave, so "Sam can't come" never puts Sam back from the title "Dinner with Noah and Sam". A change
-    // is a ref to an open promise, as tell.ts keeps it: a reminder made a promise is a new card.
-    const change = "ref" in card && card.ref != null && context.cards[Number(card.ref) - 1]?.kind === "promise";
-    const friendIds = ids.length === 0 && unknown.length === 0 && !change ? friendsInWords(what, context.friends, []).slice(0, FRIENDS_MAX) : ids;
     // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.
-    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds, unknownNames: unknown };
+    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
   // Emptied by the cut (fitted): the card asks for the words.

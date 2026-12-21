@@ -11,7 +11,7 @@ function answerFor(request: { max_tokens: number; system: string | { text: strin
   const content = request.messages[0]?.content;
   const sent = JSON.stringify(content);
   const today = /\\"today\\":\\"(\d{4}-\d{2}-\d{2})\\"/.exec(sent)?.[1] ?? "2099-01-01";
-  const gym = { kind: "promise", what: "Go to the gym", details: "", day: today, time: null, friends: ["June"] };
+  const gym = { kind: "promise", what: "Go to the gym", details: "", day: today, time: null, friends: [{ name: "June", friend: null, between: [] }] };
   const card = { ...gym, countsAs: "meet_up", pings: [], needed: [] };
   return { line: "Added a promise to go to the gym with June on Friday.", answer: { kind: "cards", cards: [card], offerNote: false } };
 }

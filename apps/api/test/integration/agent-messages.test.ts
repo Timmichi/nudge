@@ -35,7 +35,8 @@ const ai: Ai = {
     const read = JSON.parse((request.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: { ref: string }[] };
     const ref = read.cards?.[0]?.ref ?? null; // "1", the first card's place
     const dinner = { kind: "promise", ref, what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", time: "19:00" };
-    const card = { ...dinner, friends: ["Noah"], countsAs: "meet_up", pings: [], needed: [] };
+    // Noah is the user's first friend, f1.
+    const card = { ...dinner, friends: [{ name: "Noah", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
     return reply({ line: "Dinner with Noah tonight at 7 PM.", answer: { kind: "cards", cards: [card], offerNote: false } });
   },
   report: () => undefined,

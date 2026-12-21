@@ -1,22 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { putBack } from "../src/modules/ai/contact-details.js";
-import { checkedCards, fitsTitle, fitted, type CardForm } from "../src/modules/ai/tell-cards.js";
+import { checkedCards, fitsTitle, fitted, type CardForm, type PersonForm } from "../src/modules/ai/tell-cards.js";
 
 // Nudge's cards, checked before the app sees them (specs/010-nudge-agent, "The AI calls" and decision 9's limits).
 // Wed Jul 16 2031, 3 PM in New York.
 const NOW = new Date("2031-07-16T19:00:00Z");
 const NOAH = "6f1c1b7e-0000-4000-8000-000000000001";
+// The friends sent with the message, by the ref Nudge picks them by: Noah, and two Sams.
 const context = {
   friends: [
-    { id: NOAH, shortName: "Noah" },
-    { id: "6f1c1b7e-0000-4000-8000-000000000002", shortName: "Sam" },
-    { id: "6f1c1b7e-0000-4000-8000-000000000003", shortName: "Sam" },
+    { id: NOAH, ref: "f1" },
+    { id: "6f1c1b7e-0000-4000-8000-000000000002", ref: "f2" },
+    { id: "6f1c1b7e-0000-4000-8000-000000000003", ref: "f3" },
   ],
   today: "2031-07-16",
   timeZone: "America/New_York",
-  // The chat's open cards: "1" is a promise.
-  cards: [{ kind: "promise" as const }],
 };
+// A person as Nudge gives them: the name as written, the friend's ref, or the refs it's between.
+const who = (name: string, friend: string | null = null, between: string[] = []): PersonForm => ({ name, friend, between });
 const same = (text: string) => text;
 const check = (...cards: CardForm[]) => checkedCards(cards, context, same, NOW, []);
 
@@ -26,7 +27,7 @@ const promise: CardForm = {
   details: "",
   day: "2031-07-18",
   time: "19:00",
-  friends: ["Noah"],
+  friends: [who("Noah", "f1")],
   countsAs: "meet_up",
   pings: [{ day: "2031-07-18", time: "18:00" }],
   needed: [],
@@ -40,62 +41,27 @@ const reminder: CardForm = {
   pings: [{ day: "2031-07-18", time: "09:00" }],
   needed: [],
 };
-const note: CardForm = { kind: "note", line: "Noah starts at Acme Mon", friend: "Noah" };
+const note: CardForm = { kind: "note", line: "Noah starts at Acme Mon", friend: who("Noah", "f1") };
 
 describe("checkedCards", () => {
-  // Spec: "A name the agent returns that isn't one of your friends becomes 'Who is Lily?'"; two Sams can't be told
-  // apart either. Break: an unknown name dropped (the card silently for nobody), or the first Sam picked.
-  it("matches names to your friends, any case, and lists the rest", () => {
-    const [card] = check({ ...promise, friends: ["noah", "Noah", "Lily", "Sam"] }) ?? [];
-    expect(card).toMatchObject({ friendIds: [NOAH], unknownNames: ["Lily", "Sam"] });
-    expect(check({ ...note, friend: "Lily" })).toEqual([{ kind: "note", line: note.line, friendId: null, unknownNames: ["Lily"] }]);
+  // Spec 010, "The AI calls" (Tim, 2026-12-20: "yes switch to the ai picking the friend"): a friend only from the list
+  // sent, by ref; a person Nudge picked no friend for, or a ref not on the list, is a name to ask about. Break: an
+  // unknown name dropped (the card silently for nobody), a made-up ref taken as a friend, or one of two Sams picked.
+  it("takes the friend Nudge picked from the list, and lists the rest", () => {
+    const people = [who("noah", "f1"), who("Lily"), who("Sam", null, ["f2", "f3"]), who("Max", "f9"), who(" ")];
+    const [card] = check({ ...promise, friends: people }) ?? [];
+    expect(card).toMatchObject({ friendIds: [NOAH], unknownNames: ["Lily", "Sam", "Max"] });
+    expect(check({ ...note, friend: who("Lily") })).toEqual([{ kind: "note", line: note.line, friendId: null, unknownNames: ["Lily"] }]);
+    expect(check({ ...reminder, friend: who("June", "f1") })?.[0]).toMatchObject({ friendId: NOAH, unknownNames: [] });
   });
 
-  // Tim, 2026-12-16: "Can you make a promise to go to the gym with June on Friday?" with one friend, Jeun, gave a card
-  // for a stranger called June. A small slip in a name is that friend (rules/friend-names.ts), and the card's words
-  // spell the name as saved; a blank name is no one. Break: "June" left unmatched, or left in the title.
-  it("takes a slip in a name as that friend, spelled as saved", () => {
-    const JEUN = "6f1c1b7e-0000-4000-8000-000000000004";
-    const friends = [{ id: JEUN, shortName: "Jeun" }, { id: NOAH, shortName: "Noah" }];
-    const gym = { ...promise, what: "Go to the gym with June", details: "June's gym", friends: ["June", " "] };
-    const [card] = checkedCards([gym], { ...context, friends }, same, NOW, []) ?? [];
-    expect(card).toMatchObject({ what: "Go to the gym with Jeun", details: "Jeun's gym", friendIds: [JEUN], unknownNames: [] });
-    // An email address you wrote keeps its spelling: the name is swapped before the address is put back, so the log's
-    // masking still finds it. A longer saved name that goes over 40 is spelled as saved and then cut, its full words in
-    // details (from /code-review of #563; it kept the model's misspelling).
-    const email = { ...gym, what: "Email Jeun", details: "Write to [email 1]" };
-    const putBack = (text: string) => text.replace("[email 1]", "june@x.com");
-    const [mailed] = checkedCards([email], { ...context, friends }, putBack, NOW, ["june@x.com"]) ?? [];
-    expect(mailed).toMatchObject({ details: "Write to june@x.com" });
-    const priya = [{ id: JEUN, shortName: "Priya" }];
-    const full = { ...promise, what: `Call Pri ${"x".repeat(31)}`, friends: ["Pri"] };
-    const [long] = checkedCards([full], { ...context, friends: priya }, same, NOW, []) ?? [];
-    expect(long).toMatchObject({ what: "Call Priya", details: `Call Priya ${"x".repeat(31)}`, friendIds: [JEUN] });
-  });
-
-  // Tim, 2026-12-18: an idea "Send Jeun a photo" showed "Just you" and "Counts as Text"; a walk alone counted as a meet
-  // up. A new promise Nudge put nobody on is for the friend its words name, and a promise with nobody on it has no
-  // Counts as, as on the New promise sheet ("Me"). A name Nudge asks about keeps it: it's for that friend. Break: Jeun
-  // left off, a Just you promise with a kind, or the kind lost while Nudge asks "Who is Lily?".
-  // The kind Nudge chose stays on a card for just you, so a friend added later gets it; the app hides it (shownCountsAs),
-  // from /code-review of #590.
-  it("puts a friend named in the words on the card, and keeps the kind for a friend added later", () => {
-    expect(check({ ...promise, what: "Send Noah a photo", friends: [] })?.[0]).toMatchObject({ friendIds: [NOAH], countsAs: "meet_up" });
+  // Tim, 2026-12-18: a walk alone counted as a meet up. A promise with nobody on it keeps the kind Nudge chose, for a
+  // friend added later (the app hides it; from /code-review of #590), as does one Nudge asks about. Break: the kind
+  // lost, or a friend put on that Nudge didn't pick.
+  it("keeps the kind on a card for just you, for a friend added later", () => {
     expect(check({ ...promise, what: "Write a thank-you card", countsAs: "give", friends: [] })?.[0]).toMatchObject({ friendIds: [], countsAs: "give" });
-    expect(check({ ...promise, what: "Dinner with Lily", friends: ["Lily"] })?.[0]).toMatchObject({ unknownNames: ["Lily"], countsAs: "meet_up" });
-    // Only where nobody else says who: a change keeps the friends the model gave ("Sam can't come" keeps the title
-    // "Dinner with Noah and Sam"; evals edit-removefriend), and a reminder or note keeps its one friend or none ("send
-    // Noah the plan" is your own errand; evals long-reminder).
-    const changed = { ...promise, what: "Dinner with Noah and Sam", friends: ["Noah"], ref: "1" } as CardForm;
-    expect(check(changed)?.[0]).toMatchObject({ friendIds: [NOAH] });
-    expect(check({ ...promise, what: "Dinner with Noah", friends: [], ref: "1" } as CardForm)?.[0]).toMatchObject({ friendIds: [] });
-    // A ref that names no open promise (none sent, or a reminder made a promise) makes a new card, so its words count.
-    expect(check({ ...promise, what: "Send Noah the photos", friends: [], ref: "2" } as CardForm)?.[0]).toMatchObject({ friendIds: [NOAH] });
-    const fromReminder = checkedCards([{ ...promise, what: "Send Noah the photos", friends: [], ref: "1" } as CardForm], { ...context, cards: [{ kind: "reminder" }] }, same, NOW, []);
-    expect(fromReminder?.[0]).toMatchObject({ friendIds: [NOAH] });
-    expect(check({ ...reminder, what: "Book the hotel and send Noah the plan" })?.[0]).toMatchObject({ friendId: null });
-    // Two friends called Sam: the words don't say which, so neither is picked.
-    expect(check({ ...promise, what: "Call Sam", friends: [] })?.[0]).toMatchObject({ friendIds: [] });
+    expect(check({ ...promise, what: "Send Noah a photo", friends: [] })?.[0]).toMatchObject({ friendIds: [] });
+    expect(check({ ...promise, what: "Dinner with Lily", friends: [who("Lily")] })?.[0]).toMatchObject({ unknownNames: ["Lily"], countsAs: "meet_up" });
   });
 
   // Decision 9: 1 to 5 cards, and what the save routes refuse, so a card shown can always be saved. Over → the whole
@@ -106,7 +72,7 @@ describe("checkedCards", () => {
       [promise, promise, promise, promise, promise, promise],
       [],
       // What the save routes refuse: 6 friends on a promise, 21 pings.
-      [{ ...promise, friends: ["Noah", "Ana", "Ben", "Cal", "Dee", "Eve"] }],
+      [{ ...promise, friends: ["Noah", "Ana", "Ben", "Cal", "Dee", "Eve"].map((name) => who(name)) }],
       [{ ...reminder, pings: Array.from({ length: 21 }, (_, i) => ({ day: "2031-07-18", time: `0${String(i % 10)}:${String(10 + i)}` })) }],
     ]) {
       expect(check(...over)).toBeNull();
@@ -142,11 +108,9 @@ describe("checkedCards", () => {
     expect(detailed).toMatchObject({ details: `${"word ".repeat(100).trim()}…` });
   });
 
-  // From /code-review of #563. Break: a misspelled friend kept, an emoji title cut that fits, half an emoji, a note's
-  // cut words gone with no sign, or a reminder the save refuses (POST /v1/reminders counts UTF-16 units).
-  it("fits by what each limit counts, and spells friends first", () => {
-    const misspelled = "Send flowers to Noa's mom and her sister";
-    expect(check({ ...promise, what: misspelled, friends: ["Noa"] })?.[0]).toMatchObject({ what: "Send flowers to Noah's mom", details: "Send flowers to Noah's mom and her sister" });
+  // From /code-review of #563. Break: an emoji title cut that fits, half an emoji, a note's cut words gone with no
+  // sign, or a reminder the save refuses (POST /v1/reminders counts UTF-16 units).
+  it("fits by what each limit counts", () => {
     const game = "Watch the game with Noah 🇵🇹🇵🇹 and Sam 👍🏽";
     expect(check({ ...promise, what: game })?.[0]).toMatchObject({ what: game, details: "" });
     const [flags] = check({ ...promise, what: "🇵🇹".repeat(41) }) ?? [];
