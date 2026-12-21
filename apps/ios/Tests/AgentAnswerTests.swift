@@ -110,16 +110,17 @@ import Testing
             server.then(.json(.ok, answer))
             before = cards(store).count
             await store.send(message.text)
-            // The chat read the answer: Nudge's line is there, with its cards (not "Couldn't reach Nudge").
+            // The chat read the answer: Nudge's line is there with its cards, or ideas under their heading (not
+            // "Couldn't reach Nudge").
             if let line = message.line {
-                #expect(answered(store, line) && !cards(store).isEmpty, "\(saved.id): the chat didn't show the answer")
+                #expect(answered(store, line) && !shown(store).isEmpty, "\(saved.id): the chat didn't show the answer")
             }
-            // A new card is for the friends its words name; a change keeps Nudge's friends ("Sam can't come").
-            if index == 0 || !saved.change { forWhoItSays(cards(store), saved) }
+            // A new card or idea is for the friends its words name; a change keeps Nudge's friends ("Sam can't come").
+            if index == 0 || !saved.change { forWhoItSays(shown(store), saved) }
         }
         // What the server sent for nobody shows as a promise for just you: no Counts as.
         let forNobody = Set(saved.messages.last?.forNobody ?? [])
-        for card in cards(store) where card.kind == .promise && forNobody.contains(card.what) {
+        for card in shown(store) where card.kind == .promise && forNobody.contains(card.what) {
             #expect(card.shownCountsAs == nil, "\(saved.id): \"\(card.what)\" is for just you but shows a Counts as")
         }
         if saved.change {
@@ -128,11 +129,26 @@ import Testing
     }
 
     private func answered(_ store: ChatStore, _ line: String) -> Bool {
-        store.items.contains { if case .nudge(let shown, true, _) = $0.body { shown == line } else { false } }
+        store.items.contains {
+            switch $0.body {
+            case .nudge(let shown, true, _): shown == line
+            case .ideas(let heading, _, _, _): heading == line
+            default: false
+            }
+        }
     }
 
     private func cards(_ store: ChatStore) -> [ProposedCard] {
         store.items.compactMap { if case .card(let card, _) = $0.body { card } else { nil } }
+    }
+
+    /// The cards, and the ideas as the cards they make once tapped (spec 010, item 7): an idea's line shows its Counts
+    /// as too.
+    private func shown(_ store: ChatStore) -> [ProposedCard] {
+        cards(store)
+            + store.items.flatMap { item -> [ProposedCard] in
+                if case .ideas(_, let ideas, _, _) = item.body { ideas } else { [] }
+            }
     }
 
     /// Every friend whose saved name a promise's words write as a word is on it.
