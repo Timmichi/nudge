@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { allowAi } from "../support/consent.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 import { formAnswer } from "../support/tell-form.js";
 
@@ -58,7 +59,7 @@ afterAll(async () => {
 // Consent comes with its route (S4); set here.
 const consented = async (): Promise<Signed> => {
   const who = await signedUp("America/New_York");
-  await pool.query("update users set agent_consent_at = now() where id = $1", [who.id]);
+  await allowAi(pool, who.id);
   return who;
 };
 const tell = (who: Signed, body: Record<string, unknown>) =>
@@ -274,6 +275,23 @@ describe("POST /v1/agent/messages", () => {
     expect(sent.length).toBe(calls);
   });
 
+  // Spec 010, "Fixed words", the consent sheet's version (Tim, 2026-12-21): an Allow on the words before talk first
+  // (version 1) doesn't cover today's words (version 2), so the next message stops and the sheet shows the new words;
+  // a new Allow keeps version 2 and lets it through. Break: the version not checked, so someone who allowed the old
+  // words has their notes sorted by the AI without seeing the new ones; or Allow not keeping the new version.
+  it("asks again after the consent words change, and a new Allow lets the message through", async () => {
+    const d = await signedUp("America/New_York");
+    await pool.query("update users set agent_consent_at = now(), agent_consent_version = 1 where id = $1", [d.id]);
+    const calls = sent.length;
+    expect((await tell(d, {})).json()).toEqual({ outcome: "no_consent" });
+    expect(sent.length).toBe(calls);
+    expect((await call(d, "GET", "/v1/me")).json()).toMatchObject({ agentConsent: false });
+    expect((await call(d, "POST", "/v1/agent/consent", { allow: true })).statusCode).toBe(204);
+    const kept = await pool.query("select agent_consent_version from users where id = $1", [d.id]);
+    expect(kept.rows).toEqual([{ agent_consent_version: 2 }]);
+    expect((await tell(d, {})).json()).toMatchObject({ outcome: "answered" });
+  });
+
   // Decision 9: a message is at most 2,000 characters, and 5 a minute. Break: a longer message sent to the AI, or no
   // rate limit (the 6th answered).
   // Card refs (Tim, 2026-12-17): the app sends its open cards, and a change comes back with the ref of the card it
@@ -361,7 +379,8 @@ describe("POST /v1/agent/messages, with pretend days", () => {
     const helpers = promiseHelpers(() => staged);
     try {
       const who = await helpers.signedUp("America/New_York");
-      await pool.query("update users set agent_consent_at = now(), days_ahead = 2 where id = $1", [who.id]);
+      await allowAi(pool, who.id);
+      await pool.query("update users set days_ahead = 2 where id = $1", [who.id]);
       const told = await helpers.call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "remind me to buy soup", spoken: false, turns: [] });
       expect(told.json()).toMatchObject({ outcome: "answered", answer: { cards: [{ kind: "reminder", pings: [{ day: "2031-08-17", time: "16:00" }] }] } });
       const request = asked.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS);

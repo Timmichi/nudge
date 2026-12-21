@@ -4,6 +4,7 @@
 import { capHit, type AiUser, type Db } from "../ai/calls.js";
 import { daySql, dayAt, DAY_ENDS_AT } from "../../rules/day.js";
 import { soundsLikeCrisis } from "../../rules/crisis.js";
+import { CONSENTED_SQL } from "../me/users.js";
 
 // Why a message is stopped. The app shows the consent sheet for no_consent, "Nudge is taking a break until 3 AM" for
 // paused, and saves the words as a note ("Saved as a note for now") for daily_limit, which also covers the agent
@@ -20,7 +21,7 @@ export const STRIKES = 3;
 // null when the message may go to the AI; otherwise what the app shows. `enabled` is the AGENT_ENABLED switch.
 export async function gate(db: Db, userId: string, now: Date, text: string, enabled: boolean): Promise<GateAnswer | null> {
   const found = await db.query<{ timeZone: string; consent: boolean; paused: boolean }>(
-    `select time_zone as "timeZone", agent_consent_at is not null as consent,
+    `select time_zone as "timeZone", ${CONSENTED_SQL} as consent,
             coalesce(agent_paused_until > $2, false) as paused
      from users where id = $1`,
     [userId, now],

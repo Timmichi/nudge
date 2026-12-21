@@ -6,6 +6,7 @@ import { tracesFor } from "../../src/modules/agent/agent.js";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { allowAi } from "../support/consent.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 import { formAnswer } from "../support/tell-form.js";
 
@@ -54,7 +55,7 @@ async function told(env: string, text = "Dinner with Noa friday at 7"): Promise<
   const { call, signedUp, friend } = promiseHelpers(() => accounts);
   const who = await signedUp("America/New_York");
   await friend(who, "Noah");
-  await pool.query("update users set agent_consent_at = now() where id = $1", [who.id]);
+  await allowAi(pool, who.id);
   const actionId = randomUUID();
   const sent = await call(who, "POST", "/v1/agent/messages", { actionId, text, spoken: false, turns: [] });
   expect(sent.statusCode).toBe(200);

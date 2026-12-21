@@ -21,7 +21,7 @@ const Notifications = z.object({
 export const Me = z.object({
   id: z.string(),
   timeZone: z.string(),
-  // Allow tapped on the consent sheet: Nudge's AI may be used (specs/010-nudge-agent, decision 8).
+  // Allow tapped on the consent sheet's current words: Nudge's AI may be used (specs/010-nudge-agent, decision 8).
   agentConsent: z.boolean(),
   // Nudge paused for you until then (decision 9); left out when it never was.
   agentPausedUntil: z.iso.datetime().optional(),

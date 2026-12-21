@@ -235,7 +235,8 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date, r
             "Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; " +
             "until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and " +
             "rhythm nudges come from the hand-written list. " +
-            "GET /v1/me shows it.",
+            "Allow covers the sheet's current words: when they change, the chat answers no_consent again until a new " +
+            "Allow. GET /v1/me shows it.",
           security: [{ bearerAuth: [] }],
           body: Consent,
           response: { 204: z.null(), 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized, 404: NotFound },

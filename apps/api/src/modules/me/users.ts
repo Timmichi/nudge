@@ -19,13 +19,22 @@ export const DEFAULT_NOTIFICATIONS: Notifications = {
   checkInWarningOn: true,
 };
 
+// Which consent sheet words an Allow covers today (specs/010-nudge-agent, "Fixed words"; in the app,
+// AgentConsentSheet.message): 1 before talk first, 2 since. Raise it by one whenever those words change, and everyone
+// is asked again.
+export const CONSENT_VERSION = 2;
+
+// Whether a users row allowed today's words: an Allow on older words counts as no Allow, so the chat answers
+// no_consent and the app shows the sheet with the new words.
+export const CONSENTED_SQL = `coalesce(agent_consent_version >= ${String(CONSENT_VERSION)}, false)`;
+
 export interface Account {
   id: string;
   timeZone: string;
   // Next day's pretend days (specs/006-nudges "The rules"); todayFor adds them. Always 0 in production.
   daysAhead: number;
-  // Allow on the consent sheet (specs/010-nudge-agent, decision 8): checked by the chat, tidying, Text drafts, rerolls
-  // and the nightly nudge ideas ("What Allow covers").
+  // Allow on the consent sheet's current words (specs/010-nudge-agent, decision 8): checked by the chat, tidying, Text
+  // drafts, rerolls and the nightly nudge ideas ("What Allow covers").
   agentConsent: boolean;
   // Nudge paused for you until then (3 harmful messages in a Nudge day, decision 9); null when it never was.
   agentPausedUntil: Date | null;
@@ -44,14 +53,14 @@ export interface UserStore {
   // Deletes your account row and, through ON DELETE CASCADE, every row of yours. Deleting an account that's
   // already gone is fine.
   remove(id: string): Promise<void>;
-  // Allow (true) or Not now (false) on the consent sheet; false when you have no account yet.
+  // Allow (true, on today's words) or Not now (false) on the consent sheet; false when you have no account yet.
   saveConsent(id: string, allow: boolean, now: Date): Promise<boolean>;
 }
 
 // pretendDays: staging and the Mac read days_ahead; production never does, so a value there could never move its days.
 export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): UserStore {
   const columns = `id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead",
-    agent_consent_at is not null as "agentConsent", agent_paused_until as "agentPausedUntil",
+    ${CONSENTED_SQL} as "agentConsent", agent_paused_until as "agentPausedUntil",
     json_build_object('reviewOn', review_on, 'reviewAt', to_char(review_at, 'HH24:MI'), 'stillOpenOn', still_open_on,
       'stillOpenAt', to_char(still_open_at, 'HH24:MI'), 'checkInWarningOn', check_in_warning_on) as notifications`;
   return {
@@ -84,7 +93,12 @@ export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): Us
       await pool.query("delete from users where id = $1", [id]);
     },
     async saveConsent(id, allow, now) {
-      const result = await pool.query("update users set agent_consent_at = $2 where id = $1", [id, allow ? now : null]);
+      // Allow keeps today's words' version; Not now clears both.
+      const result = await pool.query("update users set agent_consent_at = $2, agent_consent_version = $3 where id = $1", [
+        id,
+        allow ? now : null,
+        allow ? CONSENT_VERSION : null,
+      ]);
       return result.rowCount === 1;
     },
   };

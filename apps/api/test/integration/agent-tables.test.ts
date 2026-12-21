@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { forgetOldWords } from "../../src/modules/ai/calls.js";
@@ -132,5 +133,35 @@ describe("users", () => {
     const row = await pool.query("select agent_consent_at, agent_paused_until from users where id = $1", [userId]);
     expect(row.rows).toEqual([{ agent_consent_at: null, agent_paused_until: null }]);
     await pool.query("update users set agent_consent_at = $2, agent_paused_until = $2 where id = $1", [userId, NOW]);
+  });
+
+  // Migration 0028 (spec 010, "Fixed words", the consent sheet's version): everyone who tapped Allow before it saw the
+  // words before talk first, version 1, so they're asked again; no Allow stays empty. Run on a copy of users without
+  // the column, in a schema of its own, undone by the rollback. Break: the old Allows filled in as today's version (2),
+  // or Not now given a version.
+  it("give an Allow from before the version the words before talk first (1)", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("create schema consent_version");
+      await client.query("set local search_path to consent_version, public");
+      await client.query("create table consent_version.users (like public.users including all)");
+      await client.query("alter table consent_version.users drop column agent_consent_version");
+      const [allowed, notNow] = [randomUUID(), randomUUID()];
+      await client.query(
+        `insert into users (id, time_zone, agent_consent_at) values ($1, 'America/New_York', $3), ($2, 'America/New_York', null)`,
+        [allowed, notNow, NOW],
+      );
+      const migration = new URL("../../prisma/migrations/0028_consent_version/migration.sql", import.meta.url);
+      await client.query(await readFile(migration, "utf8"));
+      const rows = await client.query("select id, agent_consent_version from users order by agent_consent_version");
+      expect(rows.rows).toEqual([
+        { id: allowed, agent_consent_version: 1 },
+        { id: notNow, agent_consent_version: null },
+      ]);
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
   });
 });
