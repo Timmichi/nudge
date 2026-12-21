@@ -77,6 +77,15 @@ describe("finishing the check-in", () => {
     expect([today.finished, today.streak.days]).toEqual([null, 1]);
   });
 
+  // A day nobody came back for closes by itself after 7 days, never shown: nothing to finish (Claude's review on
+  // #653; such a day gets no settled_days row, so it already can't). Break: "Sunday missed" playing for a check-in you
+  // never saw.
+  it("has no moment for a day that closed without being shown", async () => {
+    await promise(SUN, [sam]);
+    accounts.clock.now = at("2026-12-22T09:00:00Z");
+    expect(await finished(a)).toBeNull();
+  });
+
   // The chip's number is the header's: today already counting adds to both (/code-review). Break: "Saturday cleared
   // · 1" under a flame reading 2.
   it("gives the streak as the header shows it", async () => {
