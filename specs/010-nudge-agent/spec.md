@@ -401,7 +401,7 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 `docs/decisions/2026-12-21-allow-covers-nightly.md`): the chat, tidying speech, Text drafts, rerolls and the nightly
 nudge ideas, since each sends your friends' names and plans to Anthropic. Before Allow (never asked, or Not now), the
 chat, the draft call and a reroll answer `no_consent` with no AI call, so the app shows the consent sheet the first
-time (a reroll says "Nudge needs your OK first. Send Nudge a message, then tap Allow."); tidying gives your words back
+time (a reroll opens the same sheet over the nudge: Allow rolls again, Not now leaves the nudge as it was); tidying gives your words back
 as they were, with no "not tidied" mark; the nightly job sends nothing and takes a rhythm nudge's words from the
 hand-written list. Was: "The nightly nudge ideas don't check it."
 

@@ -20,7 +20,14 @@ struct NudgeDetailsSheet: View {
     @State private var problem: String?
 
     var body: some View {
-        if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }),
+        if store.rollWaitingOnConsent?.id == id {
+            // Before Allow, a reroll asks first with the chat's consent sheet (spec 010, decision 8), in this sheet's
+            // place: a sheet over this one would open tall and hide it. The nudge comes back after.
+            AgentConsentSheet(
+                allowing: store.allowingRoll, allow: { Task { problem = await store.allowRoll() } },
+                notNow: { Task { await store.notNowRoll() } }
+            )
+        } else if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }),
             let nudge = item.nudge
         {
             sheet(item, nudge: nudge, today: today.date)

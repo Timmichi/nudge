@@ -96,15 +96,39 @@ extension TodayStore {
             rolled()
         case .failed, .refused(Saving.unreadable):
             pendingRoll = PendingRoll(id: id, how: how, actionId: actionId)
+        case .refused("no_consent"): rollWaitingOnConsent = (id, how)
         case .refused: break
         }
         // Read again either way: the rolls left and "More rerolls at 3 AM" may have changed.
         await load()
         switch answer {
         case .saved: return nil
+        // No words for no_consent: the sheet shows the consent sheet instead.
+        case .refused("no_consent"): return nil
         case .refused(let reason): return Self.rerollWhy(reason)
         case .failed: return Self.rerollWhy("failed")
         }
+    }
+
+    /// Allow on the consent sheet: saved, then the roll it stopped goes again. Answers nil once it went through, else
+    /// the words the sheet shows.
+    func allowRoll() async -> String? {
+        guard let waiting = rollWaitingOnConsent, !allowingRoll else { return nil }
+        allowingRoll = true
+        let answer = await Saving.send("Consent", pause: retryPause, clock: clock) { [api] in
+            await ChatCalls.consent(api, allow: true)
+        }
+        allowingRoll = false
+        rollWaitingOnConsent = nil
+        guard case .saved = answer else { return Self.rerollWhy("failed") }
+        return await reroll(waiting.id, waiting.how)
+    }
+
+    /// Not now: Nudge's AI stays off, and the nudge stays as it was, with no error.
+    func notNowRoll() async {
+        guard rollWaitingOnConsent != nil else { return }
+        rollWaitingOnConsent = nil
+        _ = await ChatCalls.consent(api, allow: false)
     }
 
     /// At the day's limit: reads Today again (the limit lifts at 3 AM, maybe while the sheet was open) and answers
@@ -129,8 +153,6 @@ extension TodayStore {
         case "not_open": "It was already answered."
         case "not_rhythm": "Only a rhythm nudge can be rerolled."
         case "rolling": "Still rolling…"
-        // Before Allow on the consent sheet, which shows the first time you send Nudge a message (spec 010, decision 8).
-        case "no_consent": "Nudge needs your OK first. Send Nudge a message, then tap Allow."
         // nudge_unavailable (Nudge's AI down or capped), no answer at all, or anything else.
         default: "Couldn't reroll · Try again"
         }
