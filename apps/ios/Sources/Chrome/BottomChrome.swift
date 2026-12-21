@@ -133,8 +133,9 @@ struct BottomChrome: View {
             if onToday && chrome.trayOpen {
                 tray
                     .glassEffectID("reminders", in: glass)
-                    // Rises out of the button, bottom right, and folds back into it.
-                    .transition(.scale(scale: 0.2, anchor: .bottomTrailing).combined(with: .opacity))
+                    // Rises from above the button and sinks back down as it fades, as in the motion prototype. Scaled
+                    // into the button's corner, the glass slid sideways off the screen as it closed (Tim, 2026-12-21).
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
             VStack(spacing: NudgeChrome.gap) {
                 if onToday {
