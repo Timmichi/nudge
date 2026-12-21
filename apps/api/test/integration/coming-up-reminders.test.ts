@@ -70,8 +70,23 @@ describe("reminders in Coming up", () => {
       "2026-12-13: reminder Send Sam the photos",
     ]);
     expect(days[1]?.items[0]?.reminder).toMatchObject({ friendId: sam });
-    expect(months.map((m) => [m.month, m.count])).toEqual([["2027-03", 1]]);
     expect(listed(months[0]?.days ?? [])).toEqual(["2027-03-01: reminder Book flights"]);
+  });
+
+  // /code-review: a month's count is its promises ("March · 2" opens to promises, and the header says "2 promises
+  // ahead"), so reminders don't add to it. Break: the count adds a month's reminders, so "March · 2" opens to one.
+  it("counts only promises in a later month", async () => {
+    const a = await signedUp("America/Los_Angeles");
+    const sam = await friend(a, "Sam");
+    expect((await make(a, { text: "Trip", day: "2027-01-12", friendIds: [sam] })).statusCode).toBe(201);
+    await remind(a, { what: "Book flights", pings: [{ day: "2027-01-10", time: "09:00" }] });
+    await remind(a, { what: "Renew passport", pings: [{ day: "2027-02-05", time: "09:00" }] });
+
+    const { months } = await comingUp(a);
+    expect(months.map((m) => [m.month, m.count])).toEqual([
+      ["2027-01", 1],
+      ["2027-02", 0],
+    ]);
   });
 
   // Spec 6 and "Smaller rules": a reminder with No day yet is in its own list, newest first, never on a day. Break:

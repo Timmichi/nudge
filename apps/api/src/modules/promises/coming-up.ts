@@ -96,7 +96,9 @@ export function comingUpRoutes(
         const later = dates.filter((date) => date > last);
         const months = [...new Set(later.map((date) => date.slice(0, 7)))].map((month) => {
           const days = later.filter((date) => date.startsWith(month)).map(dayOf);
-          return { month, name: monthName(month, now.date), count: days.reduce((n, d) => n + d.items.length, 0), days };
+          // The count is promises only: the row says "January · 2" and the header says "2 promises ahead".
+          const count = days.reduce((n, d) => n + d.items.filter((item) => item.type === "promise").length, 0);
+          return { month, name: monthName(month, now.date), count, days };
         });
         return { days: dates.filter((date) => date <= last).map(dayOf), months, noDayYet };
       },
