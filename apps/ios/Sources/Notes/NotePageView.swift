@@ -1,45 +1,16 @@
 import NudgeUI
-import Observation
 import SwiftUI
-import os
-
-/// One day's page, read from GET /v1/notes/:day. A day with no note reads as an empty page; it's made on the first save.
-@MainActor @Observable final class NotePageStore {
-    enum State: Equatable {
-        case loading
-        case loaded(NotePage)
-        case failed
-    }
-
-    let day: String
-    private(set) var state = State.loading
-    private let api: Client
-    private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
-
-    init(api: Client, day: String) {
-        self.api = api
-        self.day = day
-    }
-
-    func load() async {
-        do {
-            let page = try NotePage(await api.getNote(path: .init(day: day)).ok.body.json)
-            state = .loaded(page)
-        } catch {
-            guard !Task.isCancelled else { return }
-            Self.log.error("GET /v1/notes/:day failed: \(String(describing: type(of: error)), privacy: .public)")
-            if case .loaded = state { return }
-            state = .failed
-        }
-    }
-}
 
 /// A day's page (frame `Notes/today`): back, the day, its title, then its lines, each with what Nudge read from it.
+/// Every line is typed in place; Return starts a new line, and the page saves a moment after typing stops.
 struct NotePageView: View {
     @State var store: NotePageStore
     let friends: FriendsStore
     let photos: ContactPhotos
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    /// The line with the keyboard, by id.
+    @FocusState private var typing: String?
 
     var body: some View {
         ScrollView {
@@ -53,9 +24,16 @@ struct NotePageView: View {
             }
             .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
         }
+        .scrollDismissesKeyboard(.interactively)
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .bottom) { problem.padding(.bottom, NudgeSpace.l).padding(.horizontal, NudgeSpace.l) }
+        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .task { await store.load() }
+        .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
+        // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
+        .onDisappear { Task { await store.flush() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { Task { await store.flush() } } }
     }
 
     @ViewBuilder private var content: some View {
@@ -68,19 +46,69 @@ struct NotePageView: View {
                 NudgeButton("Try again", kind: .outlined) { Task { await store.load() } }.fixedSize()
             }
             .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
-        case .loaded(let page):
+        case .loaded:
             VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-                Text(TodayView.headerDate(page.day)).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-                Text(page.title).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                    .accessibilityAddTraits(.isHeader)
+                Text(TodayView.headerDate(store.day)).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+                TextField(
+                    "Title",
+                    text: Binding {
+                        store.title
+                    } set: {
+                        store.rename($0)
+                    }
+                )
+                .font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                .submitLabel(.next).onSubmit { typing = store.lines.first?.id }
+                .accessibilityAddTraits(.isHeader)
             }
-            if page.lines.isEmpty {
-                Text("Write anything. Type a friend's name to tag that line to them.")
-                    .font(NoteLineFont.words).foregroundStyle(NudgeColor.quiet)
+            VStack(alignment: .leading, spacing: NudgeSpace.m) {
+                ForEach(store.lines) { line in self.line(line) }
             }
-            ForEach(page.lines) { line in
-                NoteLine(line.text, tags: tags(line), dates: dates(line), act: nil)
+        }
+    }
+
+    /// A line being typed: its words in a field, and under them the tags and dates the server last sent for it. An
+    /// empty line is only the field.
+    @ViewBuilder private func line(_ typed: NotePageStore.Typed) -> some View {
+        let field = TextField(placeholder(typed), text: words(typed.id), axis: .vertical)
+            .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
+            .focused($typing, equals: typed.id)
+        if typed.isBlank {
+            field
+        } else {
+            let saved = store.page?.lines.first { $0.id == typed.id }
+            NoteLine(tags: saved.map(tags) ?? [], dates: saved.map(dates) ?? [], act: nil) { field }
+        }
+    }
+
+    private func words(_ id: String) -> Binding<String> {
+        Binding {
+            store.lines.first { $0.id == id }?.text ?? ""
+        } set: { typed in
+            if let next = store.type(typed, into: id) { typing = next }
+        }
+    }
+
+    private func placeholder(_ typed: NotePageStore.Typed) -> String {
+        guard store.lines.count == 1 else { return typed.id == store.lines.last?.id ? "Add a line" : "" }
+        return "Write anything. Type a friend's name to tag that line to them."
+    }
+
+    /// Why the page isn't saved, over the bottom of the page.
+    @ViewBuilder private var problem: some View {
+        let note = store.isToday ? "Today's note" : "This note"
+        switch store.problem {
+        case .couldntSave:
+            Button {
+                Task { await store.save() }
+            } label: {
+                Toast("Couldn't save · Try again", systemImage: "arrow.clockwise")
             }
+            .buttonStyle(.plain)
+        case .full:
+            Toast("\(note) is full", detail: "Delete some lines to add more.")
+        case nil:
+            EmptyView()
         }
     }
 
