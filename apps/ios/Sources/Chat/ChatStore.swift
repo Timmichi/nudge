@@ -301,8 +301,14 @@ import Observation
             let changed = parts(changedFrom: before, to: card)
             guard !changed.isEmpty else {
                 // Nothing to change: the card comes down to sit under the new line, as a new one would, so the line is
-                // never left alone with its card out of sight (Tim on staging, 2026-12-16).
-                items.append(items.remove(at: open))
+                // never left alone with its card out of sight (Tim on staging, 2026-12-16). It takes the answer's guess:
+                // "sometime this weekend" for the same Sat shows the "?" (from /code-review).
+                var kept = items.remove(at: open)
+                if case .card(var shown, let saved) = kept.body, shown.guessed != card.guessed {
+                    shown.guessed = card.guessed
+                    kept.body = .card(shown, saved: saved)
+                }
+                items.append(kept)
                 earlier -= 1
                 // Its earlier line, left with no card under it, goes too: the new line says it again (from
                 // /code-review).

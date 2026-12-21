@@ -36,8 +36,9 @@ struct ChatCardTray: View {
         }
     }
 
-    /// "Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM", "Was Noah".
+    /// "Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM", "Was Noah", or what Nudge read for its guess.
     private var detail: String {
+        if let guess = Self.guessLine(edit, now: card) { return guess }
         switch edit.part {
         case .day:
             guard let before = edit.before.day else { return card.day.map(Self.dayWords) ?? "Pick a day" }
@@ -49,6 +50,22 @@ struct ChatCardTray: View {
         default:
             let words = ChatCardWords(edit.before, name: store.name, today: store.today())
             return "Was \(words.who)"
+        }
+    }
+
+    /// 'Nudge read “this weekend” as Sat, Dec 26' (spec 010, "A guessed day or time"), while the tray still shows
+    /// the day or time Nudge guessed; nil once you've picked another, or when it wasn't a guess.
+    static func guessLine(_ edit: ChatStore.Edit, now card: ProposedCard) -> String? {
+        switch edit.part {
+        case .day:
+            guard let words = edit.before.guessed?.day, let day = edit.before.day, card.day == day else { return nil }
+            return "Nudge read “\(words)” as \(dayWords(day))"
+        case .time:
+            guard let words = edit.before.guessed?.time, let time = edit.before.time, card.time == time else {
+                return nil
+            }
+            return "Nudge read “\(words)” as \(PromiseItem.clock(time))"
+        default: return nil
         }
     }
 

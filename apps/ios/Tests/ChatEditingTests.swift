@@ -10,9 +10,11 @@ import Testing
     private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let defaults = UserDefaults(suiteName: "chat-edit-\(UUID().uuidString)")!
 
-    /// The chat with Nudge's "Dinner with Noah" card: Fri, Dec 18, no time unless given, nothing needed unless given.
+    /// The chat with Nudge's "Dinner with Noah" card: Fri, Dec 18 unless given, no time unless given, nothing needed
+    /// unless given; `guessed` is the card's guess as the server sends it (`{"day":"this weekend"}`).
     private func chat(
-        time: String? = nil, needed: [String] = [], unknown: [String] = [], replies: [FakeServer.Answer] = []
+        day: String = "2026-12-18", time: String? = nil, needed: [String] = [], unknown: [String] = [],
+        guessed: String? = nil, replies: [FakeServer.Answer] = []
     ) async
         -> (ChatStore, FakeServer)
     {
@@ -23,8 +25,8 @@ import Testing
             .ok,
             """
             {"outcome":"answered","line":"Here's a plan for Noah.","answer":{"kind":"cards","cards":[{"kind":"promise",
-            "what":"Dinner with Noah","day":"2026-12-18","time":\(time),"countsAs":"meet_up","friendIds":["n1"],
-            "unknownNames":[\(unknown)],"pings":[],"needed":[\(needed)]}]}}
+            "what":"Dinner with Noah","day":"\(day)","time":\(time),"countsAs":"meet_up","friendIds":["n1"],
+            "unknownNames":[\(unknown)],"pings":[],"needed":[\(needed)]\(guessed.map { ",\"guessed\":\($0)" } ?? "")}]}}
             """)
         let server = FakeServer([card] + replies)
         let store = ChatStore(
@@ -286,5 +288,46 @@ import Testing
         store.startEditing(id, .friends)
         store.tapFace(WhoPick.me)
         #expect(try card(store).card == before)
+    }
+
+    /// A guessed day (spec 010, "A guessed day or time"): the card shows it with a "?", the tray says what Nudge read, ×
+    /// keeps the guess, and ✓ on the same day makes it yours. Break: the "?" staying after ✓, the tray not saying what
+    /// Nudge read, or × losing the "?".
+    @Test func keepingTheGuessedDayMakesItYours() async throws {
+        let (store, _) = await chat(day: "2026-12-19", guessed: #"{"day":"this weekend"}"#)
+        let id = try card(store).id
+        #expect(try card(store).card.guessedParts == [.day])
+
+        store.startEditing(id, .day)
+        let edit = try #require(store.edit)
+        #expect(ChatCardTray.guessLine(edit, now: try card(store).card) == "Nudge read “this weekend” as Sat, Dec 19")
+        store.putBack()
+        #expect(try card(store).card.guessedParts == [.day])
+
+        store.startEditing(id, .day)
+        store.keepEdit()
+        #expect(try card(store).card.guessedParts.isEmpty)
+        #expect(try card(store).card.day == "2026-12-19")
+    }
+
+    /// A guessed time gets the same "?" (Tim, 2026-12-21). Picking another day drops only the day's "?", at once; the
+    /// time's goes once you pick a time. Break: the "?" staying on a day you picked, or the time's going with the day's.
+    @Test func pickingADayOrTimeDropsOnlyItsGuess() async throws {
+        let (store, _) = await chat(
+            day: "2026-12-19", time: "19:30", guessed: #"{"day":"this weekend","time":"after 7"}"#)
+        let id = try card(store).id
+        store.startEditing(id, .day)
+        store.pick(day: "2026-12-20")
+        #expect(try card(store).card.guessedParts == [.time])
+        let picked = try #require(store.edit)
+        #expect(ChatCardTray.guessLine(picked, now: try card(store).card) == nil)
+        store.keepEdit()
+
+        store.startEditing(id, .time)
+        let edit = try #require(store.edit)
+        #expect(ChatCardTray.guessLine(edit, now: try card(store).card) == "Nudge read “after 7” as 7:30 PM")
+        store.pick(time: "19:00")
+        store.keepEdit()
+        #expect(try card(store).card.guessedParts.isEmpty)
     }
 }

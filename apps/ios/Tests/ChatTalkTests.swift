@@ -33,10 +33,17 @@ import Testing
         store.items.compactMap { if case .card(let card, nil) = $0.body { ($0.id, card) } else { nil } }
     }
 
-    private func sentTurns(_ server: FakeServer, _ index: Int) throws -> [[String: String]] {
+    private func sent(_ server: FakeServer, _ index: Int) throws -> [String: Any] {
         let data = try #require(server.bodies[index].data(using: .utf8))
-        let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        return try #require(body["turns"] as? [[String: String]])
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func sentTurns(_ server: FakeServer, _ index: Int) throws -> [[String: String]] {
+        try #require(try sent(server, index)["turns"] as? [[String: String]])
+    }
+
+    private func sentCards(_ server: FakeServer, _ index: Int) throws -> [[String: Any]] {
+        try #require(try sent(server, index)["cards"] as? [[String: Any]])
     }
 
     /// The board's "talking it over": Nudge's own words with the AI tag, and no card. Break: the reply dropped as an
@@ -119,6 +126,45 @@ import Testing
         store.undo(change.id)
         #expect(cards(store).first?.card.day == "2026-12-26")
         #expect(cards(store).first?.card.notNow == true)
+    }
+
+    /// A guess goes back with the open card, so a change by talking that leaves the day keeps its "?" (the server keeps
+    /// it); once you pick the day it goes back plain. Break: the guess left off the card sent, or still sent after you
+    /// picked the day.
+    @Test func theGuessGoesBackWithTheOpenCard() async throws {
+        let guessed = Self.dinner.replacingOccurrences(
+            of: #""pings":[]"#, with: #""pings":[],"guessed":{"day":"this weekend"}"#)
+        let (store, server) = store([
+            Self.talk("Make it a promise for Sat?", offer: guessed), Self.talk("The Thai place is good."),
+            Self.talk("Sunday it is."),
+        ])
+        await store.send("dinner with priya this weekend")
+        await store.send("where should we go?")
+        #expect(try sentCards(server, 1).first?["guessed"] as? [String: String] == ["day": "this weekend"])
+
+        let id = try #require(cards(store).first?.id)
+        store.startEditing(id, .day)
+        store.pick(day: "2026-12-27")
+        store.keepEdit()
+        await store.send("sunday then")
+        let sent = try #require(try sentCards(server, 2).first)
+        #expect(sent["day"] as? String == "2026-12-27")
+        #expect(sent["guessed"] == nil)
+    }
+
+    /// From /code-review: an answer that changes only the guess ("actually sometime this weekend" for the same Sat)
+    /// shows the "?" on the card already there. Break: the same card kept as it was, without the "?".
+    @Test func anAnswerThatOnlyGuessesShowsTheGuess() async throws {
+        let guessed = Self.dinner.replacingOccurrences(
+            of: #""pings":[]"#, with: #""pings":[],"guessed":{"day":"this weekend"}"#)
+        let (store, _) = store([
+            Self.talk("Saturday works. Make it a promise for Sat?", offer: Self.dinner),
+            Self.talk("Sat still looks free. Make it a promise?", offer: guessed),
+        ])
+        await store.send("dinner with priya saturday")
+        await store.send("actually sometime this weekend")
+        #expect(cards(store).count == 1)
+        #expect(cards(store).first?.card.guessedParts == [.day])
     }
 
     /// Fixed words, talk first: "I can only talk about your friends and plans." Break: the old line that lists jobs.
