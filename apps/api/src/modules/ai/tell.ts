@@ -575,7 +575,10 @@ export interface TellTrace {
 }
 interface Called {
   model: string | null;
+  // As ai_calls logs them (calls.ts): read fresh, written to the cache and read from it.
   inputTokens: number;
+  cacheWriteTokens: number;
+  cacheReadTokens: number;
   outputTokens: number;
   ms: number;
 }
@@ -606,7 +609,12 @@ export async function tell(
   ]);
   const [answer, check] = [asked.message, screenAsked.message];
   const safety = screened(check);
-  const tokens = (m: Message | null) => ({ inputTokens: m?.usage.input_tokens ?? 0, outputTokens: m?.usage.output_tokens ?? 0 });
+  const tokens = (m: Message | null) => ({
+    inputTokens: m?.usage.input_tokens ?? 0,
+    outputTokens: m?.usage.output_tokens ?? 0,
+    cacheWriteTokens: m?.usage.cache_creation_input_tokens ?? 0,
+    cacheReadTokens: m?.usage.cache_read_input_tokens ?? 0,
+  });
   const { durationMs } = screenAsked;
   await logCall(db, { userId: user.id, purpose: "screen", result: safety.result, actionId, durationMs, ...tokens(check) }, now);
   if (safety.result === "blocked") await strike(db, user, now);

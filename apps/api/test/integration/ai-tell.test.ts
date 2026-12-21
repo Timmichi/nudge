@@ -585,4 +585,19 @@ describe("tell", () => {
     // Decision 11: numbers are stripped from everything sent, the friend's bubbles included.
     expect(JSON.stringify(request)).not.toContain("0123");
   });
+
+  // With prompt caching (tell's rules and friends list, next in this stack), most of the prompt is billed as cache
+  // reads and writes, each at its own price (calls.ts). Break: ai_calls keeping only the fresh tokens, so the month's
+  // cost reads too low.
+  it("logs the cached part of the prompt at its own price", async () => {
+    const user = await newUser();
+    const usage = { input_tokens: 300, cache_creation_input_tokens: 1000, cache_read_input_tokens: 3000, output_tokens: 200 };
+    await tell(fakeAnthropic({ ...message(cards(dinner)), usage } as Message).ai, pool, user, ask("dinner with noah"), randomUUID(), NOW);
+    const row = await pool.query<{ input_tokens: number; cost: string }>(
+      "select input_tokens, cost_usd::text as cost from ai_calls where user_id = $1 and purpose = 'tell'",
+      [user.id],
+    );
+    // 300 × $0.10 + 1,000 × $0.125 + 3,000 × $0.01 + 200 × $0.50, per million.
+    expect(row.rows).toEqual([{ input_tokens: 4300, cost: "0.000285" }]);
+  });
 });
