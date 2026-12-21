@@ -36,10 +36,15 @@ const AnsweredRow = Row.extend({
   changeId: z.string(),
   stars: PaidStars,
 });
+// What a day comes to as it stands, if nothing more is answered (specs/008-stars-streak "Finishing the check-in"): open
+// while a row that needs an answer waits, else the result settling it would write (showed_up, quiet or missed), worked
+// out by the settling code, so it counts what happened on Today that day too.
+const Standing = z.enum(["showed_up", "quiet", "missed", "open"]);
 const Day = z.object({
   day: z.string(),
   closesAt: z.iso.datetime(),
   streakAtRisk: z.boolean(),
+  standing: Standing,
   streak: z.int(),
   rows: z.array(Row),
   // Its rows answered by tap; a day all answered has rows empty until it settles.
@@ -112,6 +117,8 @@ const Tapped = z.object({
   closed: z.array(RowKey),
   // Every row on its day that needs an answer has one.
   dayAnswered: z.boolean(),
+  // What its day comes to as it stands now (as on GET /v1/check-in).
+  standing: Standing,
 });
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const NotWaiting = z.object({ error: z.literal("not_waiting") });
@@ -156,6 +163,7 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           days: days.map((d) => ({
             day: d.day,
             streakAtRisk: d.streakAtRisk,
+            standing: d.standing,
             streak,
             // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
             closesAt: new Date(d.closesAt.getTime() - account.daysAhead * DAY_MS).toISOString(),
@@ -206,6 +214,7 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           starsNow: result.starsNow,
           closed: result.closed,
           dayAnswered: result.dayAnswered,
+          standing: result.standing,
         };
       },
     );

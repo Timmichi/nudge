@@ -118,6 +118,26 @@ export async function settleDay(db: Db, you: You, day: string, today: string, un
   return { day, result, pips };
 }
 
+// What `day` comes to as it stands, if nothing more is answered (GET /check-in's standing; specs/008-stars-streak
+// "Finishing the check-in"): once settled, the result it settled with; open while a row on it that needs an answer
+// waits (`waiting`); else the result settling it would write now, by the same rule, so the sheet never says cleared for
+// a day that settles missed.
+export async function standingOf(db: Db, you: You, day: string, waiting: Waiting[]): Promise<DayResult | "open"> {
+  const settled = await db.query<{ result: DayResult }>("select result from settled_days where user_id = $1 and day = $2", [you.id, day]);
+  const result = settled.rows[0]?.result;
+  if (result !== undefined) return result;
+  if (waiting.some((r) => r.day === day && r.required)) return "open";
+  return resultAsItStands(db, you, day);
+}
+
+// The result of `day` with nothing on it left unanswered: missed if a promise with a friend broke on it, else showed up
+// if something was done for someone, else quiet.
+export async function resultAsItStands(db: Db, you: You, day: string): Promise<DayResult> {
+  const broken = (await brokenOn(db, you, day)).rowCount ?? 0;
+  const did = (await doneFor(db, you, day, day)).size > 0;
+  return dayResult({ unanswered: 0, broken, didSomething: did });
+}
+
 // Promises with a friend that broke on `day`. made_up: a make-up with them already kept ("Did it another day" for a
 // later day, or Pick a new day kept first) on a day picked within 7 days of being made (main spec F4 "Making it up": a
 // day from Another date… beyond them is a new promise with no pip back).
