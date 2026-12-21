@@ -203,6 +203,17 @@ import Testing
         #expect(store.board?.reminders.isEmpty == true)
     }
 
+    // An Undo tried again after both of its deletes went through (only the answer was lost) finds the reminder gone
+    // twice over: that's what Undo wanted, so it counts as done. Break: "Couldn't save that" for an Undo that worked.
+    @Test func undoingRemindMeAgainAfterItWentThroughCountsAsDone() async {
+        let gone = FakeServer.Answer.json(.notFound, #"{"error":"not_found"}"#)
+        let api = APIClient.make(config: config, transport: FakeServer([gone, gone]), accessToken: { realToken })
+        guard case .saved = await ReminderCalls.forget(api, id: "r1") else {
+            Issue.record("not counted as done")
+            return
+        }
+    }
+
     // MARK: Helpers
 
     private func reminder(day: String?, pings: [(String, String)], daysLate: Int? = nil) -> ReminderItem {
