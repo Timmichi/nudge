@@ -192,6 +192,26 @@ import Testing
         #expect(try sentLines(server.bodies[4]) == ["Noah is sick", "Coffee Friday"])
     }
 
+    // Break: Restore bringing back a line deleted here before the save found the page in Recently deleted.
+    @Test func restoringKeepsALineDeletedHere() async throws {
+        let server = FakeServer([
+            .json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil), ("b", "Coffee Friday", nil)]))
+        ])
+        let notes = store(server)
+        await notes.load()
+        notes.type("", into: "b")
+        notes.leave("b")
+        notes.type("Noah is sick, flu", into: "a")
+        server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
+        await notes.flush()
+        server.answers += [
+            .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil), ("b", "Coffee Friday", nil)])),
+            .json(.ok, Self.page(version: "v3", [("a", "Noah is sick, flu", nil)])),
+        ]
+        await notes.restore()
+        #expect(try sentLines(server.bodies[3]) == ["Noah is sick, flu"])
+    }
+
     // Break: a second tap on Restore while the first is out sending it twice, so what was typed is merged and saved
     // twice.
     @Test func restoreTappedTwiceSendsOnce() async throws {

@@ -158,8 +158,9 @@ import os
         do {
             let restored = try NotePage(await api.restoreNote(path: .init(day: day)).ok.body.json)
             problem = nil
-            // Lines shown here before the page was deleted elsewhere come back, rather than read as deleted here.
-            seen.subtract(restored.lines.map(\.id))
+            // Lines shown here before the page was deleted elsewhere come back, rather than read as deleted here. A
+            // line in the last page read here and gone from this one was deleted here, and stays gone.
+            seen.subtract(Set(restored.lines.map(\.id)).subtracting(page?.lines.map(\.id) ?? []))
             catchUp(restored)
             await save()
         } catch {
