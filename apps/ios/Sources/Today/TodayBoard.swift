@@ -99,6 +99,9 @@ struct TodayBoard: Equatable, Sendable {
     /// Today's reminders tray, soonest first (specs/012-reminders): never on the board or in its counts. Empty from a
     /// server that doesn't send it yet.
     var reminders: [ReminderItem] = []
+    /// What the newest day settled through the check-in did, until the app has shown it (GET /today's `finished`); nil
+    /// for none, and from a server that doesn't send it.
+    var finished: FinishedDay? = nil
 
     struct Stars: Equatable, Sendable {
         let total: Int
@@ -168,6 +171,11 @@ struct TodayBoard: Equatable, Sendable {
                         id: $0.id, friendId: $0.friendId, what: $0.what, details: $0.details, happensOn: $0.happensOn,
                         day: $0.day, pings: $0.pings.map { .init(day: $0.day, time: $0.time, sent: $0.sent) },
                         daysLate: $0.daysLate)
+                },
+                finished: body.finished.map { done in
+                    FinishedDay(
+                        day: done.day, cleared: done.cleared, streak: (done.streak.from, done.streak.to),
+                        pips: done.pips.map { .init(friendId: $0.friendId, from: $0.from, to: $0.to) })
                 }))
     }
 
