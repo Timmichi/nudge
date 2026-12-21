@@ -24,8 +24,8 @@ import os
     /// Why what's typed isn't saved.
     enum Problem: Equatable {
         case couldntSave
-        /// A change from a line's menu didn't get through.
-        case couldntChange
+        /// A change from a line's menu didn't get through: Try again sends it again.
+        case couldntChange(line: String, NoteLineChange)
         case full
         case inRecentlyDeleted
     }
@@ -71,8 +71,8 @@ import os
     private var restoring = false
     /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
     private var seen: Set<String> = []
-    /// The menu change that didn't get through, for Try again.
-    private var unsent: (line: String, change: NoteLineChange)?
+    /// The menu change out, so the next one waits for its answer and the page never shows older tags over newer.
+    private var changing: Task<Void, Never>?
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client, day: String, clock: any Clock<Duration> = ContinuousClock()) {
@@ -137,24 +137,19 @@ import os
     /// A change from a line's menu (PATCH /v1/notes/lines/:id), once what's typed is saved, so a new line is on the
     /// server first. The answer is the page with the line's tags and dates as they are now; its version doesn't move.
     func change(_ line: String, _ change: NoteLineChange) async {
-        await flush()
-        do {
-            let answer = try await api.changeNoteLine(path: .init(id: line), body: .json(change.body)).ok.body.json
-            adopt(try NotePage(answer), words: !edited && saving == nil)
-            unsent = nil
-            problem = nil
-        } catch {
-            Self.log.error(
-                "PATCH /v1/notes/lines/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
-            unsent = (line, change)
-            problem = .couldntChange
+        let before = changing
+        let task = Task {
+            await before?.value
+            await send(line, change)
         }
+        changing = task
+        await task.value
     }
 
     /// Try again on "Couldn't save": the menu change that didn't get through, or the page.
     func tryAgain() async {
-        if let unsent {
-            await change(unsent.line, unsent.change)
+        if case .couldntChange(let line, let change) = problem {
+            await self.change(line, change)
         } else {
             await save()
         }
@@ -201,6 +196,21 @@ import os
     }
 
     // MARK: Saving
+
+    private func send(_ line: String, _ change: NoteLineChange) async {
+        await flush()
+        do {
+            let answer = try await api.changeNoteLine(path: .init(id: line), body: .json(change.body)).ok.body.json
+            adopt(try NotePage(answer), words: !edited && saving == nil)
+            // Only this change's own toast goes: a typing save that failed still says so.
+            if case .couldntChange = problem { problem = nil }
+        } catch {
+            Self.log.error(
+                "PATCH /v1/notes/lines/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            // A full page or one in Recently deleted keeps its own toast, with Restore.
+            if problem != .full, problem != .inRecentlyDeleted { problem = .couldntChange(line: line, change) }
+        }
+    }
 
     private func changed() {
         edited = true

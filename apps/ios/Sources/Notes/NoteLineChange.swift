@@ -63,15 +63,15 @@ extension NotePage.Line {
     /// Tag ids as `NotePageView` gives them to `NoteLine`: a friend's id, "me", or "unsure:" and the words.
     static func unsureTag(_ said: String) -> String { "unsure:\(said)" }
 
-    func ask(_ action: NoteLineAction) -> Ask? {
+    /// - Parameter offered: each "Sam?"'s friends by its words, as its menu shows them. A friend the phone's friends
+    ///   list doesn't have yet isn't shown, so a pick's place counts only these.
+    func ask(_ action: NoteLineAction, offered: [String: [String]] = [:]) -> Ask? {
         switch action {
         case .remove(let tag): return .send(removing(tag))
         case .change(let tag): return .pickWho(replacing: tag)
         case .add: return .pickWho(replacing: nil)
         case .pick(let tag, let index):
-            guard let said = said(tag), let choices = unsure.first(where: { $0.said == said })?.friendIds,
-                choices.indices.contains(index)
-            else { return nil }
+            guard let said = said(tag), let choices = offered[said], choices.indices.contains(index) else { return nil }
             return .send(NoteLineChange(who: .init(said: said, answer: choices[index])))
         case .confirmDate(let shown):
             return place(shown).map { .send(NoteLineChange(date: .init(place: $0, to: .confirm))) }

@@ -30,7 +30,13 @@ import Testing
         #expect(line.ask(.remove("noah")) == .send(.init(tags: .init(remove: ["noah"]))))
         #expect(line.ask(.remove("me")) == .send(.init(me: "removed")))
         #expect(line.ask(.remove("unsure:Sam")) == .send(.init(who: .init(said: "Sam", answer: "not_a_friend"))))
-        #expect(line.ask(.pick("unsure:Sam", 1)) == .send(.init(who: .init(said: "Sam", answer: "samKim"))))
+        #expect(
+            line.ask(.pick("unsure:Sam", 1), offered: ["Sam": ["samOrtiz", "samKim"]])
+                == .send(.init(who: .init(said: "Sam", answer: "samKim"))))
+        // While the friends list loads, the menu shows only the friends it has: its first choice is Sam Kim.
+        #expect(
+            line.ask(.pick("unsure:Sam", 0), offered: ["Sam": ["samKim"]])
+                == .send(.init(who: .init(said: "Sam", answer: "samKim"))))
         #expect(line.ask(.change("noah")) == .pickWho(replacing: "noah"))
         #expect(line.ask(.add) == .pickWho(replacing: nil))
     }
@@ -72,5 +78,74 @@ import Testing
         let sent =
             try JSONSerialization.jsonObject(with: JSONEncoder().encode(moved)) as? [String: [String: AnyHashable]]
         #expect(sent?["date"]?["to"] == AnyHashable(["on": "2027-01-09"]))
+    }
+
+    private static func page(tags: String = "[]") -> String {
+        #"{"day":"2026-12-21","title":"Monday, Dec 21","version":"v1","lines":[{"id":"a","text":"Noah"#
+            + #" moves on the 9th","writtenOn":"2026-12-21","tags":\#(tags),"unsure":[],"me":null,"dates":[],"#
+            + #""known":null}]}"#
+    }
+
+    private static func store(_ server: FakeServer) -> NotePageStore {
+        NotePageStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
+                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+    }
+
+    private static let noah = NoteLineChange(tags: .init(add: ["noah"]))
+
+    // Break: a change from a menu clearing the toast of a typing save that failed (the words would look saved), or a
+    // failed change hiding "Today's note is in Recently deleted" and its Restore. Spec item 9.
+    @Test func aChangeLeavesOtherProblemsShowing() async throws {
+        let server = FakeServer([.json(.ok, Self.page())])
+        let notes = Self.store(server)
+        await notes.load()
+        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        await notes.flush()
+        server.answers += [.offline, .json(.ok, Self.page())]
+        await notes.change("a", Self.noah)
+        #expect(notes.problem == .couldntSave)
+
+        server.answers += [.json(.conflict, #"{"error":"in_recently_deleted"}"#)]
+        await notes.flush()
+        server.answers += [.json(.conflict, #"{"error":"in_recently_deleted"}"#), .offline]
+        await notes.change("a", Self.noah)
+        #expect(notes.problem == .inRecentlyDeleted)
+    }
+
+    // Break: Try again sending a change that failed before a later typing save failed, instead of the page.
+    @Test func tryAgainSendsWhatFailedLast() async throws {
+        let server = FakeServer([.json(.ok, Self.page()), .offline])
+        let notes = Self.store(server)
+        await notes.load()
+        await notes.change("a", Self.noah)
+        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        await notes.flush()
+        #expect(notes.problem == .couldntSave)
+        server.then(.json(.ok, Self.page()))
+        await notes.tryAgain()
+        #expect(server.requests.last?.method == .put)
+        #expect(server.requests.filter { $0.method == .patch }.count == 1)
+    }
+
+    // Break: two quick taps sent at once, so the first answer, landing last, shows the tags from before the second.
+    @Test func quickChangesShowTheLastAnswer() async throws {
+        let first = FakeServer.Held(.json(.ok, Self.page(tags: #"[{"friendId":"noah","state":"you"}]"#)))
+        let server = FakeServer([
+            .json(.ok, Self.page()), .held(first),
+            .json(.ok, Self.page(tags: #"[{"friendId":"noah","state":"you"},{"friendId":"sam","state":"you"}]"#)),
+        ])
+        let notes = Self.store(server)
+        await notes.load()
+        let one = Task { await notes.change("a", Self.noah) }
+        await first.sent()
+        let two = Task { await notes.change("a", .init(tags: .init(add: ["sam"]))) }
+        // Long enough for the second tap to be sent, if it doesn't wait.
+        for _ in 0..<100 where server.requests.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
+        first.release()
+        await one.value
+        await two.value
+        #expect(notes.page?.lines.first?.tags.map(\.friendId) == ["noah", "sam"])
     }
 }

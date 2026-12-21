@@ -51,10 +51,10 @@ struct NoteLineTray: View {
                 }, today: today, plans: [:],
                 startsOnWeek: true
             )
-            .onAppear { picked = max(from, today) }
         }
     }
 
+    /// ✓ with nothing picked changes nothing: a date before today stays where it is.
     private func keepPick() {
         if let picked { keep(picked) } else { cancel() }
     }

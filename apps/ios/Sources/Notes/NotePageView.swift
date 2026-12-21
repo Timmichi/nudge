@@ -84,7 +84,13 @@ struct NotePageView: View {
                 .focused($typing, equals: typed.id)
             if !typed.isBlank {
                 let saved = savedLine(typed.id)
-                NoteLine(tags: tags(saved), dates: dates(saved), act: acting(on: saved)) { EmptyView() }
+                let offered = offered(saved)
+                // A line the server doesn't have yet has no menus: a change to it would find no line.
+                let known = store.page?.lines.contains { $0.id == typed.id } == true
+                NoteLine(
+                    tags: tags(saved, offered: offered), dates: dates(saved),
+                    act: known ? acting(on: saved, offered: offered.mapValues { $0.map(\.id) }) : nil
+                ) { EmptyView() }
             }
         }
     }
@@ -95,11 +101,13 @@ struct NotePageView: View {
             ?? NotePage.Line(id: id, text: "", writtenOn: store.day, tags: [], unsure: [], me: nil, dates: [])
     }
 
-    private func acting(on line: NotePage.Line) -> (NoteLineAction) -> Void { { act($0, on: line) } }
+    private func acting(on line: NotePage.Line, offered: [String: [String]]) -> (NoteLineAction) -> Void {
+        { act($0, on: line, offered: offered) }
+    }
 
     /// A tap in a line's menu: sent at once, or a tray to pick from first.
-    private func act(_ action: NoteLineAction, on line: NotePage.Line) {
-        switch line.ask(action) {
+    private func act(_ action: NoteLineAction, on line: NotePage.Line, offered: [String: [String]]) {
+        switch line.ask(action, offered: offered) {
         case .send(let change): Task { await store.change(line.id, change) }
         case .pickWho(let replacing):
             typing = nil
@@ -153,8 +161,8 @@ struct NotePageView: View {
                 Task { await store.tryAgain() }
             } label: {
                 Toast(
-                    store.problem == .couldntChange
-                        ? "Couldn't save your change · Try again" : "Couldn't save · Try again",
+                    store.problem == .couldntSave
+                        ? "Couldn't save · Try again" : "Couldn't save your change · Try again",
                     systemImage: "arrow.clockwise")
             }
             .buttonStyle(.plain)
@@ -169,15 +177,24 @@ struct NotePageView: View {
         }
     }
 
+    /// Each "Sam?" or "Who?"'s friends, by its words: the ones in the friends list, in the server's order.
+    private func offered(_ line: NotePage.Line) -> [String: [FriendItem]] {
+        Dictionary(
+            line.unsure.map { unsure in
+                (unsure.said, unsure.friendIds.compactMap { id in friends.all.first { $0.id == id } })
+            },
+            uniquingKeysWith: { first, _ in first })
+    }
+
     /// The line's tags in NudgeUI's words: its friends, Me, then each "Sam?" or "Who?".
-    private func tags(_ line: NotePage.Line) -> [NoteTag] {
+    private func tags(_ line: NotePage.Line, offered: [String: [FriendItem]]) -> [NoteTag] {
         var tags: [NoteTag] = line.tags.compactMap { tag in
             guard let friend = friends.all.first(where: { $0.id == tag.friendId }) else { return nil }
             return NoteTag(id: tag.friendId, .friend(person(friend), pips: friend.pips))
         }
         if line.me != nil { tags.append(NoteTag(id: "me", .me)) }
         for unsure in line.unsure {
-            let choices = unsure.friendIds.compactMap { id in friends.all.first { $0.id == id }.map(person) }
+            let choices = (offered[unsure.said] ?? []).map(person)
             let named = Self.isName(unsure.said, of: choices.map(\.name))
             tags.append(
                 NoteTag(
