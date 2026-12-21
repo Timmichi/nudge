@@ -142,7 +142,7 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
       });
     },
     async rerollsPaused(user, now) {
-      return (await capHit(pool, user, now)) === "day";
+      return (await capHit(pool, user, now, "reroll")) === "day";
     },
   };
 }

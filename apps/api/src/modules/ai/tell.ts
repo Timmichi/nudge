@@ -13,7 +13,7 @@ import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { hasOtherMarker, mask, putBack } from "./contact-details.js";
-import { screened, screenOnce } from "./screen.js";
+import { SCREEN_TURNS, screened, screenOnce } from "./screen.js";
 import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble, type Wait } from "./nudges.js";
 import { mentionedIn } from "../../rules/friend-names.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
@@ -852,11 +852,13 @@ export async function tell(
   // The friends' names too: a number or email saved in one never goes (tellRequest reads them back from the tail).
   const listed = listFor(ask);
   const masked = mask([...yours, ...theirs, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length);
-  // The check reads the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
+  // The check judges the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
+  // Your last 3 turns go beside it as context only, so risk that builds over a chat is seen (talk first).
   const checkedWords = masked.texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
+  const yourLastTurns = ask.turns.flatMap((turn, i) => (turn.from === "you" ? [masked.texts[2 + i] ?? ""] : [])).slice(-SCREEN_TURNS);
   const request = tellRequest(ask, masked.texts, listed);
-  const [asked, screening] = await Promise.all([askOnce(ai, request, TELL_WAIT), screenOnce(ai, checkedWords, TELL_WAIT)]);
+  const [asked, screening] = await Promise.all([askOnce(ai, request, TELL_WAIT), screenOnce(ai, checkedWords, TELL_WAIT, yourLastTurns)]);
   const screenAsked = screening.answer;
   const [answer, check] = [asked.message, screenAsked.message];
   const safety = screened(check);
