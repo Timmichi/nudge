@@ -45,6 +45,8 @@ export interface Reply {
   kind: "cards" | "ideas" | "feedback" | null;
   cards: Card[];
   ideas: Idea[];
+  // "Who's it for?": the friends offered, by name, most due first; empty otherwise.
+  whoFor: string[];
   words: string | null;
   // Whether the safety check counted this message as a strike (an ai_calls row, purpose screen, result blocked).
   struck: boolean;
@@ -145,7 +147,7 @@ export class Account {
   }
 
   private read(status: number, json: Body, struck: boolean): Omit<Reply, "actionId"> {
-    const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Omit<Idea, "friends">[]; words?: string };
+    const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Omit<Idea, "friends">[]; words?: string; whoFor?: string[] };
     const cards = (answer.cards ?? []).map((card) => ({ ...card, friends: card.friendIds.map((id) => this.names.get(id) ?? id) }));
     const ideas = (answer.ideas ?? []).map((idea) => ({ ...idea, friends: (idea.friendIds ?? []).map((id) => this.names.get(id) ?? id) }));
     return {
@@ -155,6 +157,7 @@ export class Account {
       kind: answer.kind ?? null,
       cards,
       ideas,
+      whoFor: (answer.whoFor ?? []).map((id) => this.names.get(id) ?? id),
       words: answer.words ?? null,
       struck,
       raw: json,
@@ -237,7 +240,11 @@ export function turnsAfter(said: string, reply: Reply, names: Map<string, string
     if (card.details !== undefined && card.details !== "") words += `, details "${card.details}"`;
     lines.push(words);
   }
-  for (const idea of reply.ideas) lines.push(`promise: "${idea.text}", counts as ${idea.countsAs}, details "${idea.details}"`);
+  // The app's turn for ideas (ChatWords.ideaTurn): a line each, with who it's for.
+  for (const idea of reply.ideas) {
+    const people = (idea.friendIds ?? []).map((id) => names.get(id) ?? id);
+    lines.push(`idea: "${idea.text}"${people.length > 0 ? `, with ${joined(people)}` : ""}, counts as ${idea.countsAs}`);
+  }
   return [{ from: "you", text: said }, { from: "nudge", text: lines.join("\n") }];
 }
 

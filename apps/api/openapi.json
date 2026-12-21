@@ -614,6 +614,13 @@
               },
               "words": {
                 "type": "string"
+              },
+              "whoFor": {
+                "description": "Ideas with no friend named: Nudge asks \"Who's it for?\" with these friends, most due first (and Just me), and no ideas yet",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -1226,6 +1233,13 @@
               },
               "words": {
                 "type": "string"
+              },
+              "whoFor": {
+                "description": "Ideas with no friend named: Nudge asks \"Who's it for?\" with these friends, most due first (and Just me), and no ideas yet",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [

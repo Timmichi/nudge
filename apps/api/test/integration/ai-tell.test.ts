@@ -330,7 +330,7 @@ describe("tell", () => {
     expect(got).toMatchObject({ outcome: "answered", answer: { cards: [{ what: "Send flowers to Priya's mom", details: expect.stringMatching(/^Send flowers to Priya's mom and her sister\. Call /) as unknown }] } });
     const idea = { text: flowers, details: "", countsAs: "give" };
     const ideas = { line: "Three ideas.", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Bake her a cake" }, { ...idea, text: "Write her a card" }] } };
-    const thought = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for Priya"), randomUUID(), NOW);
+    const thought = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for me"), randomUUID(), NOW);
     expect(thought).toMatchObject({ outcome: "answered", answer: { kind: "ideas", ideas: [{ text: "Send flowers to Priya's mom", details: flowers }, {}, {}] } });
     // An idea's details are one sentence (evals, tone of "my friend's dad died"): a second is cut. Break: the advice
     // after the first sentence shown.
@@ -360,11 +360,35 @@ describe("tell", () => {
     const user = await newUser();
     const idea = { text: "Send Noah a photo", details: "", countsAs: "text" };
     const three = { line: "", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Cook dinner", countsAs: "meet_up" }, { ...idea, text: "Go for a walk" }] } };
-    const none = await tell(fakeAnthropic(message(three)).ai, pool, user, ask("What can I do"), randomUUID(), NOW);
-    expect(none).toMatchObject({ answer: { kind: "ideas", ideas: [{ friendIds: [NOAH] }, { friendIds: [] }, { friendIds: [] }] } });
+    const none = await tell(fakeAnthropic(message(three)).ai, pool, user, ask("Just me"), randomUUID(), NOW);
+    expect(none).toMatchObject({ line: "3 ideas for you", answer: { kind: "ideas", ideas: [{ friendIds: [NOAH] }, { friendIds: [] }, { friendIds: [] }] } });
     const about = { id: NOAH, shortName: "Noah", rhythm: null, recent: [], notes: [] };
     const forNoah = await tell(fakeAnthropic(message(three)).ai, pool, user, ask("ideas for Noah", about), randomUUID(), NOW);
-    expect(forNoah).toMatchObject({ answer: { ideas: [{ friendIds: [NOAH] }, { friendIds: [NOAH] }, { friendIds: [NOAH] }] } });
+    expect(forNoah).toMatchObject({ line: "3 ideas for Noah", answer: { ideas: [{ friendIds: [NOAH] }, { friendIds: [NOAH] }, { friendIds: [NOAH] }] } });
+  });
+
+  // Spec 010, item 7 (Tim, 2026-12-20): ideas for nobody named ask "Who's it for?" first, with your friends in the
+  // order sent (most due first, agent.ts), and no ideas. Not when the message is for you, when it answers the question,
+  // or after ideas already shown ("Only texts" keeps their friend, or you). Break: Nudge guessing who again, asking
+  // twice, or asking about "Only texts".
+  it("asks who ideas are for when nobody is named", async () => {
+    const user = await newUser();
+    const idea = { text: "Send a photo", details: "", countsAs: "text" };
+    const three = { line: "", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Write a card" }, { ...idea, text: "Send a song" }] } };
+    const asked = ask("What can I do");
+    const who = await tell(fakeAnthropic(message(three)).ai, pool, user, asked, randomUUID(), NOW);
+    expect(who).toEqual({ outcome: "answered", line: "Who's it for?", answer: { kind: "ideas", ideas: [], whoFor: asked.friends.map((f) => f.id) } });
+    const after = (line: string, text: string) => ({ ...ask(text), turns: [{ from: "you" as const, text: "What can I do" }, { from: "nudge" as const, text: line }] });
+    for (const [said, line] of [
+      [ask("ideas for myself"), "3 texts for you"],
+      [after("Who's it for?", "someone from work"), "3 texts for you"],
+      [after("3 ideas for you\nidea: \"Go for a walk\"", "Only texts"), "3 texts for you"],
+    ] as const) {
+      expect(await tell(fakeAnthropic(message(three)).ai, pool, user, said, randomUUID(), NOW)).toMatchObject({ line, answer: { ideas: [{}, {}, {}] } });
+    }
+    // Nobody to ask about: ideas for you.
+    const alone = { ...ask("What can I do"), friends: [] };
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, alone, randomUUID(), NOW)).toMatchObject({ line: "3 texts for you" });
   });
 
   // Spec, "When Anthropic says no": a refusal or a wrong form is never shown; you see "can't help". Break: either passed

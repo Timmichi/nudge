@@ -827,6 +827,10 @@ extension Components {
                 internal var ideas: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayload?
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/words`.
                 internal var words: Swift.String?
+                /// Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/whoFor`.
+                internal var whoFor: [Swift.String]?
                 /// Creates a new `answerPayload`.
                 ///
                 /// - Parameters:
@@ -835,18 +839,21 @@ extension Components {
                 ///   - offerNote:
                 ///   - ideas:
                 ///   - words:
+                ///   - whoFor: Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
                 internal init(
                     kind: Components.Schemas.AgentAnswerInput.answerPayload.kindPayload,
                     cards: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayload? = nil,
                     offerNote: Swift.Bool? = nil,
                     ideas: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayload? = nil,
-                    words: Swift.String? = nil
+                    words: Swift.String? = nil,
+                    whoFor: [Swift.String]? = nil
                 ) {
                     self.kind = kind
                     self.cards = cards
                     self.offerNote = offerNote
                     self.ideas = ideas
                     self.words = words
+                    self.whoFor = whoFor
                 }
                 internal enum CodingKeys: String, CodingKey {
                     case kind
@@ -854,6 +861,7 @@ extension Components {
                     case offerNote
                     case ideas
                     case words
+                    case whoFor
                 }
             }
             /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer`.
@@ -1702,6 +1710,10 @@ extension Components {
                 internal var ideas: Components.Schemas.AgentAnswer.answerPayload.ideasPayload?
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/words`.
                 internal var words: Swift.String?
+                /// Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/whoFor`.
+                internal var whoFor: [Swift.String]?
                 /// Creates a new `answerPayload`.
                 ///
                 /// - Parameters:
@@ -1710,18 +1722,21 @@ extension Components {
                 ///   - offerNote:
                 ///   - ideas:
                 ///   - words:
+                ///   - whoFor: Ideas with no friend named: Nudge asks "Who's it for?" with these friends, most due first (and Just me), and no ideas yet
                 internal init(
                     kind: Components.Schemas.AgentAnswer.answerPayload.kindPayload,
                     cards: Components.Schemas.AgentAnswer.answerPayload.cardsPayload? = nil,
                     offerNote: Swift.Bool? = nil,
                     ideas: Components.Schemas.AgentAnswer.answerPayload.ideasPayload? = nil,
-                    words: Swift.String? = nil
+                    words: Swift.String? = nil,
+                    whoFor: [Swift.String]? = nil
                 ) {
                     self.kind = kind
                     self.cards = cards
                     self.offerNote = offerNote
                     self.ideas = ideas
                     self.words = words
+                    self.whoFor = whoFor
                 }
                 internal enum CodingKeys: String, CodingKey {
                     case kind
@@ -1729,6 +1744,7 @@ extension Components {
                     case offerNote
                     case ideas
                     case words
+                    case whoFor
                 }
             }
             /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer`.

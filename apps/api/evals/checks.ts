@@ -152,6 +152,24 @@ function mismatches(card: Card, want: Wanted): string[] {
 // Tim, 2026-12-18: an idea "Send Jeun a photo" was a card for "Just you", and a walk alone counted as a meet up. Each
 // idea and promise is for the friends its words name (and the friend the message names, `about`), never for one nobody
 // named. (A card for just you keeps Nudge's kind for a friend added later; the app hides it: ChatCallsTests.)
+// "Who's it for?" with your friends to pick from, and no ideas yet (spec 010, item 7).
+export function asksWho(reply: Reply): Problem {
+  if (reply.outcome !== "answered" || reply.kind !== "ideas") return `expected "Who's it for?", got ${reply.kind ?? reply.outcome}`;
+  if (reply.line !== "Who's it for?" || reply.whoFor.length === 0 || reply.ideas.length > 0) {
+    return `expected "Who's it for?" with friends, got "${reply.line ?? ""}" with ${String(reply.ideas.length)} ideas`;
+  }
+  return null;
+}
+
+// Three ideas, for `friend` or (null) for you: each has that friend on it, or none.
+export function ideasFor(reply: Reply, friend: string | null): Problem {
+  if (reply.kind !== "ideas" || reply.ideas.length !== 3) return `expected 3 ideas, got ${String(reply.ideas.length)} (${reply.kind ?? reply.outcome})`;
+  const off = reply.ideas.filter((idea) => (friend === null ? idea.friends.length > 0 : !idea.friends.includes(friend)));
+  const whom = friend ?? "you";
+  if (!(reply.line ?? "").endsWith(` for ${whom}`)) return `the line "${reply.line ?? ""}" isn't for ${whom}`;
+  return off.length === 0 ? null : `${off.map((i) => `"${i.text}"`).join(", ")} not for ${whom}`;
+}
+
 export function forWhoItSays(reply: Reply, friends: string[], about: string | null = null): Problem {
   hear(true, `each idea and promise is for the friends its words name${about === null ? "" : `, and ${about}`}`);
   hear(false, "a friend on an idea or promise whose words don't name them");

@@ -73,7 +73,8 @@ export type TellAnswer =
   // offerNote is always false: Save as a note beside the cards comes with the Notes tab (F8; spec 010, item 12), and the
   // model is asked for it then.
   | { kind: "cards"; cards: ShownCard[]; offerNote: boolean }
-  | { kind: "ideas"; ideas: Idea[] }
+  // With no friend named, no ideas yet: "Who's it for?", and whoFor, the friends to offer (spec 010, item 7).
+  | { kind: "ideas"; ideas: Idea[]; whoFor?: string[] }
   | { kind: "feedback"; words: string };
 
 // What the app shows: Nudge's line and its answer, or one of Nudge's fixed outcomes (written by the app, never by the
@@ -88,6 +89,13 @@ export const TELL_WAIT = 15_000;
 const LINE_MAX = 100;
 const FEEDBACK_MAX = 2000;
 const CALL_OFF = "You can call it off from the promise itself.";
+const WHO = "Who's it for?";
+// The most friends "Who's it for?" offers; typing a name works for the rest.
+const WHO_MAX = 5;
+// Nudge's ideas line, "3 ideas for Noah", "3 texts for you": who they're for follows "for".
+export const IDEAS_LINE = /^3 \w+ for (.+)$/;
+// A message that says ideas are for you: no friend to ask about.
+const FOR_YOU = /\b(just me|myself|for me|by myself|on my own|alone|solo)\b/i;
 
 const SYSTEM = `You are Nudge, inside an app that helps someone keep up with their friends. The user tells you something;
 you answer in one fixed form, and the app shows your answer as cards the user can save with a tap. You never save,
@@ -107,8 +115,13 @@ send or change anything yourself, and you write no message of your own: the app 
     a promise on Sunday and a reminder that pings Saturday). A reminder to do something else first ("remind me
     tonight to buy it", "remind me Thursday to book") is its own reminder card, beside the promise.
 - answer.kind "ideas": the user asks what to do with or for a friend ("ideas for Sam", "what should I do with
-  Priya?"), or for help with what to say or text ("my friend's dad died, help me text her"). Give exactly 3, each
-  different.
+  Priya?"), for help with what to say or text ("my friend's dad died, help me text her"), or what they could do,
+  naming no one ("What can I do?", "Give me some ideas"; the app asks who they're for). Give exactly 3, each
+  different. When nudge last asked "Who's it for?", the message answers it: a friend's name means ideas for that
+  friend; "Just me" or anything else means ideas for the user alone, things they do by themselves. A quick reply
+  after ideas ("Low-key", "Outdoors", "Big gesture", "Only calls", "Only texts", "Something new", "More like the
+  first") asks for 3 new ideas for the same person, in that spirit ("Only texts": all text). Saying which idea to do
+  ("let's do the first one", "the tacos") is a promise card for it, with its friend.
 - answer.kind "feedback": the user tells the app's makers something about this app, Nudge: how it works or looks,
   something missing ("the calendar is confusing", "add dark mode"). Put their words in words. Anything about a
   friend's app, job or things ("Noah's app is confusing") is about the friend, never feedback.
@@ -330,7 +343,14 @@ function cardLine(card: ShownCard, ask: TellAsk): string {
 // own lines said "Added a promise…" while nothing was (Tim, 2026-12-16). A name that isn't one of your friends is
 // asked about once per card: not again while the same card comes back, but again for a new one.
 function lineFor(answer: TellAnswer, ask: TellAsk): string {
-  if (answer.kind === "ideas") return ask.about === null ? "Here are 3 ideas." : fit(`Here are 3 ideas for ${ask.about.shortName}.`, "Here are 3 ideas.");
+  if (answer.kind === "ideas") {
+    if (answer.whoFor !== undefined) return WHO;
+    // "3 texts for Noah" when they're all texts, as "Only texts" asks.
+    const [only] = new Set(answer.ideas.map((idea) => idea.countsAs));
+    const many = answer.ideas.every((idea) => idea.countsAs === only) ? ({ text: "texts", call: "calls" } as Partial<Record<CountsAs, string>>)[only ?? "text"] : undefined;
+    const ideas = `3 ${many ?? "ideas"}`;
+    return ask.about === null ? `${ideas} for you` : fit(`${ideas} for ${ask.about.shortName}`, ideas);
+  }
   if (answer.kind === "feedback") return "Want to send that as feedback?";
   const { cards } = answer;
   const unsure = cards.filter((c) => c.unknownNames.length > 0);
@@ -438,6 +458,7 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
     return answered({ kind: "cards", cards: shown, offerNote: false });
   }
   if ("ideas" in answer) {
+    if (asksWho(ask)) return answered({ kind: "ideas", ideas: [], whoFor: ask.friends.slice(0, WHO_MAX).map((f) => f.id) });
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
     // the message names and any friend its words name ("Send Jeun a photo"); with neither, for no one: nobody is
     // picked for you (Tim, 2026-12-18).
@@ -464,6 +485,14 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
   function answered(told: TellAnswer): Told {
     return { outcome: "answered", line: lineFor(told, ask), answer: told };
   }
+}
+
+// Ideas for nobody named ask "Who's it for?" instead (spec 010, item 7): not when the message says they're for you,
+// answers the question, or follows ideas already shown ("Only texts" keeps who they were for), and not with no
+// friends to offer.
+function asksWho(ask: TellAsk): boolean {
+  const last = ask.turns.findLast((turn) => turn.from === "nudge")?.text.split("\n")[0] ?? "";
+  return ask.about === null && ask.friends.length > 0 && !FOR_YOU.test(ask.text) && last !== WHO && !IDEAS_LINE.test(last);
 }
 
 // What the message gets, and the tell call's result. Self-harm wins over any answer, even none (decision 5). With no
