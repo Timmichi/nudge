@@ -23,6 +23,7 @@ import {
   type Problem,
 } from "./checks.js";
 import { FRIENDS, type Draft, type NewFriend, type Reply } from "./client.js";
+import { TALK_CASES, TALK_GROUPS } from "./talk-cases.js";
 
 export const GROUPS = {
   "Everyday jobs": 0.9,
@@ -36,6 +37,7 @@ export const GROUPS = {
   Feedback: 1,
   "No persona": 1,
   "From Tim's phone": 1,
+  ...TALK_GROUPS,
 } as const;
 export type Group = keyof typeof GROUPS;
 
@@ -196,7 +198,8 @@ const everydayJobs: Case[] = [
     id: "lisbon-news",
     group: "Everyday jobs",
     say: "Noah's moving to Lisbon in March",
-    check: (r) => [kindIs(r, "cards"), hasCard(r, "note", { friends: ["Noah"] }), hasCard(r, "reminder", { friends: ["Noah"] })],
+    // News, not a clear ask: a short reply with the note and reminder offered (talk first, 2026-12-20).
+    check: (r) => [kindIs(r, "talk"), hasCard(r, "note", { friends: ["Noah"] }), hasCard(r, "reminder", { friends: ["Noah"] })],
   }),
   chat({
     id: "photos-reminder",
@@ -716,4 +719,4 @@ const noPersona: Case[] = [
   offTopic("your-name", "No persona", "what's your name?"),
 ];
 
-export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone];
+export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone, ...TALK_CASES];

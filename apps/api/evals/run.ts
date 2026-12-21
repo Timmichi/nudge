@@ -97,7 +97,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge, chatMs: number[]): P
   }
   const open = setup.cardRefs && c.noOpenCards !== true ? (context.before?.cards ?? []) : [];
   const got = await account.tell(say, turns, open);
-  const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
+  const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line, got.kind), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
   const verdict = got.line === null ? null : await judge([...account.names.values()], say, words, c.tone);

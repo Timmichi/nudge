@@ -43,7 +43,8 @@ export interface Reply {
   status: number;
   outcome: string;
   line: string | null;
-  kind: "cards" | "ideas" | "feedback" | null;
+  // talk: Nudge's own words, with what it offers to save in cards (talk first).
+  kind: "cards" | "ideas" | "feedback" | "talk" | null;
   cards: Card[];
   ideas: Idea[];
   // "Who's it for?": the friends offered, by name, most due first; empty otherwise.
