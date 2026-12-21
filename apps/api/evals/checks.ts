@@ -9,6 +9,19 @@ export type Problem = string | null;
 export const listener: { hear: ((must: boolean, said: string) => void) | null } = { hear: null };
 export const hear = (must: boolean, said: string): void => listener.hear?.(must, said);
 
+// A check written in place: says what it wants in plain words, then runs it with nothing else heard, so the checklist
+// shows this line and not the helpers inside it.
+export function saying(must: boolean, said: string, run: () => Problem): Problem {
+  hear(must, said);
+  const kept = listener.hear;
+  listener.hear = null;
+  try {
+    return run();
+  } finally {
+    listener.hear = kept;
+  }
+}
+
 const KIND_NAMES: Record<string, string> = { promise: "Promise", reminder: "Reminder", note: "Note" };
 const COUNTS_AS: Record<string, string> = { meet_up: "Meet up", call: "Call", text: "Text", give: "Give", play: "Play", help: "Help", think_of_them: "Think of them" };
 const dayName = (day: string): string =>
