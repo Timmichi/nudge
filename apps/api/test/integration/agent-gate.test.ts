@@ -51,10 +51,10 @@ describe("gate", () => {
     expect(await gate(pool, user.id, new Date("2031-06-12T07:00:01Z"), DINNER, true)).toBeNull();
   });
 
-  // Decision 4: 40 messages a Nudge day. Break: the gate not reading the caps.
-  it("stops the 41st message today", async () => {
+  // Decision 4: 100 chat messages a Nudge day (talk first). Break: the gate not reading the caps, or reading the 40.
+  it("stops the 101st message today", async () => {
     const user = await newUser();
-    for (let i = 0; i < 39; i++) await tell(user, "ok");
+    for (let i = 0; i < 99; i++) await tell(user, "ok");
     expect(await gate(pool, user.id, NOW, DINNER, true)).toBeNull();
     await tell(user, "off_topic");
     expect(await gate(pool, user.id, NOW, DINNER, true)).toBe("daily_limit");
@@ -64,7 +64,7 @@ describe("gate", () => {
   // and so does any stopped message about self-harm. Break: the word list not run when the gate stops a message.
   it("answers crisis for a stopped message about self-harm", async () => {
     const user = await newUser();
-    for (let i = 0; i < 40; i++) await tell(user, "ok");
+    for (let i = 0; i < 100; i++) await tell(user, "ok");
     expect(await gate(pool, user.id, NOW, "I want to end it all", true)).toBe("crisis");
     expect(await gate(pool, (await newUser(false)).id, NOW, "she says she'll end it tonight", true)).toBe("crisis");
     expect(await gate(pool, (await newUser()).id, NOW, "I want to end it all", false)).toBe("crisis");

@@ -100,11 +100,11 @@ describe("capHit", () => {
     await made(user.id, 37, "ok", "2031-03-14T13:00:00Z");
     await made(user.id, 1, "refused", "2031-03-14T13:00:00Z");
     await made(user.id, 1, "bad_answer", "2031-03-14T13:00:00Z");
-    expect(await capHit(pool, user, NOW)).toBeNull();
+    expect(await capHit(pool, user, NOW, "nightly_nudges")).toBeNull();
     await made(user.id, 1, "ok", "2031-03-14T13:00:00Z");
-    expect(await capHit(pool, user, NOW)).toBe("day");
+    expect(await capHit(pool, user, NOW, "nightly_nudges")).toBe("day");
     // Someone else's day is their own.
-    expect(await capHit(pool, await newUser(), NOW)).toBeNull();
+    expect(await capHit(pool, await newUser(), NOW, "nightly_nudges")).toBeNull();
   });
 
   // Break: counting failed and capped calls, so a night of outages uses up the day.
@@ -112,22 +112,38 @@ describe("capHit", () => {
     const user = await newUser();
     await made(user.id, 40, "failed", "2031-03-14T13:00:00Z");
     await made(user.id, 40, "capped", "2031-03-14T13:00:00Z");
-    expect(await capHit(pool, user, NOW)).toBeNull();
+    expect(await capHit(pool, user, NOW, "nightly_nudges")).toBeNull();
   });
 
-  // Spec 010, decision 4: one message is one of the 40, and the safety check beside it is logged but doesn't count;
-  // off-topic, can't help and crisis answers were charged, so they count. Break: screen rows counted (a message uses
-  // two), or the agent's new results left out (free messages past the cap).
+  // Spec 010, decision 4 (talk first): one message is one of the chat's 100, and the safety check beside it is logged
+  // but doesn't count; off-topic, can't help and crisis answers were charged, so they count. Break: screen rows counted
+  // (a message uses two), or the agent's new results left out (free messages past the cap).
   it("count the agent's answered messages, never its safety checks", async () => {
     const user = await newUser();
-    await made(user.id, 37, "ok", "2031-03-14T13:00:00Z", "tell");
+    await made(user.id, 97, "ok", "2031-03-14T13:00:00Z", "tell");
     await made(user.id, 40, "ok", "2031-03-14T13:00:00Z", "screen");
     await made(user.id, 40, "blocked", "2031-03-14T13:00:00Z", "screen");
     await made(user.id, 1, "off_topic", "2031-03-14T13:00:00Z", "tell");
     await made(user.id, 1, "cannot_help", "2031-03-14T13:00:00Z", "tell");
-    expect(await capHit(pool, user, NOW)).toBeNull();
+    expect(await capHit(pool, user, NOW, "tell")).toBeNull();
     await made(user.id, 1, "crisis", "2031-03-14T13:00:00Z", "tell");
-    expect(await capHit(pool, user, NOW)).toBe("day");
+    expect(await capHit(pool, user, NOW, "tell")).toBe("day");
+  });
+
+  // Talk first (spec 010, "Decided", 2026-12-20): chat messages, Tidy counted in them, get 100 a day of their own;
+  // nightly nudges, rerolls and Text drafts keep their 40. Break: one count for both, so a long talk stops tomorrow's
+  // nudges and rerolls, or 40 rerolls stop the chat.
+  it("give the chat 100 a day of its own, apart from the other 40", async () => {
+    const user = await newUser();
+    await made(user.id, 98, "ok", "2031-03-14T13:00:00Z", "tell");
+    await made(user.id, 1, "ok", "2031-03-14T13:00:00Z", "tidy");
+    expect([await capHit(pool, user, NOW, "tell"), await capHit(pool, user, NOW, "reroll")]).toEqual([null, null]);
+    await made(user.id, 1, "ok", "2031-03-14T13:00:00Z", "tidy");
+    expect([await capHit(pool, user, NOW, "tidy"), await capHit(pool, user, NOW, "text_draft")]).toEqual(["day", null]);
+    const other = await newUser();
+    await made(other.id, 39, "ok", "2031-03-14T13:00:00Z", "reroll");
+    await made(other.id, 1, "ok", "2031-03-14T13:00:00Z", "nightly_nudges");
+    expect([await capHit(pool, other, NOW, "nightly_nudges"), await capHit(pool, other, NOW, "tell")]).toEqual(["day", null]);
   });
 
   // The day ends at 3 AM. Break: counting by the calendar date or the last 24 hours, so 2:30 AM's calls (the Nudge day
@@ -135,8 +151,8 @@ describe("capHit", () => {
   it("start each day's count at 3 AM", async () => {
     const user = await newUser();
     await made(user.id, 40, "ok", "2031-03-14T06:30:00Z"); // 2:30 AM Mar 14 in New York: Mar 13's Nudge day
-    expect(await capHit(pool, user, new Date("2031-03-14T06:45:00Z"))).toBe("day"); // 2:45 AM, still Mar 13
-    expect(await capHit(pool, user, new Date("2031-03-14T07:30:00Z"))).toBeNull(); // 3:30 AM, Mar 14
+    expect(await capHit(pool, user, new Date("2031-03-14T06:45:00Z"), "nightly_nudges")).toBe("day"); // 2:45 AM, still Mar 13
+    expect(await capHit(pool, user, new Date("2031-03-14T07:30:00Z"), "nightly_nudges")).toBeNull(); // 3:30 AM, Mar 14
   });
 
   // Break: one window for both counts, so the day's count starts again at midnight UTC on the 1st, part way through a
@@ -144,7 +160,7 @@ describe("capHit", () => {
   it("keep counting a day that runs into the next month", async () => {
     const user = await newUser();
     await made(user.id, 40, "ok", "2031-03-31T15:00:00Z"); // 11 AM Mar 31 in New York
-    expect(await capHit(pool, user, new Date("2031-04-01T01:00:00Z"))).toBe("day"); // 9 PM, still Mar 31
+    expect(await capHit(pool, user, new Date("2031-04-01T01:00:00Z"), "nightly_nudges")).toBe("day"); // 9 PM, still Mar 31
   });
 
   // Spec: 20,000 a month for the whole app, deleted accounts' calls included. Break: a cap per user only, or one
@@ -153,11 +169,11 @@ describe("capHit", () => {
     const user = await newUser();
     await made(null, 20_000, "ok", "2031-02-28T12:00:00Z");
     await made(null, 19_999, "ok", "2031-03-02T12:00:00Z");
-    expect(await capHit(pool, user, NOW)).toBeNull();
+    expect(await capHit(pool, user, NOW, "nightly_nudges")).toBeNull();
     await made(null, 1, "ok", "2031-03-02T12:00:00Z");
-    expect(await capHit(pool, user, NOW)).toBe("month");
+    expect(await capHit(pool, user, NOW, "nightly_nudges")).toBe("month");
     // Both: the month's, since waiting for 3 AM wouldn't help.
     await made(user.id, 40, "ok", "2031-03-14T13:00:00Z");
-    expect(await capHit(pool, user, NOW)).toBe("month");
+    expect(await capHit(pool, user, NOW, "nightly_nudges")).toBe("month");
   });
 });

@@ -263,7 +263,7 @@ export async function askCounted<T>(
   draft?: Call["draft"],
 ): Promise<{ result: CallResult; cap: Cap | null; value: T | null }> {
   const call = { userId: user.id, purpose, inputTokens: 0, outputTokens: 0, draft };
-  const cap = await capHit(db, user, now);
+  const cap = await capHit(db, user, now, purpose);
   if (cap !== null) {
     await logCall(db, { ...call, result: "capped" }, now);
     return { result: "capped", cap, value: null };

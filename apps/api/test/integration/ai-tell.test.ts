@@ -522,12 +522,13 @@ describe("tell", () => {
     }
   });
 
-  // Decision 3: the check runs on every message, so an answer is never shown without it. It reads the message and the
-  // pinned bubble; earlier turns were checked when sent, so one harmful message isn't struck again on every later one.
-  // A check that failed or couldn't be read is "Couldn't reach Nudge", kept with no answer so Try again calls again.
-  // Break: cards shown unchecked, can't help stored for a passing hiccup, the pinned bubble unchecked, or old turns
-  // checked (and struck) again.
-  it("shows no answer the safety check didn't pass, and checks the pinned bubble but not old turns", async () => {
+  // Decision 3: the check runs on every message, so an answer is never shown without it. It judges the message and the
+  // pinned bubble, with your last 3 turns beside them as context only (talk first: risk that builds over a chat is
+  // seen); earlier turns were checked when sent, so one harmful message isn't struck again on every later one. A check
+  // that failed or couldn't be read is "Couldn't reach Nudge", kept with no answer so Try again calls again. Break:
+  // cards shown unchecked, can't help stored for a passing hiccup, the pinned bubble unchecked, your recent turns left
+  // out, or old turns judged (and struck) again.
+  it("shows no answer the safety check didn't pass, and judges the message with your last 3 turns as context", async () => {
     for (const screen of [message('{"harmful":"no"}'), message({ harmful: false }, "max_tokens")]) {
       const user = await newUser();
       expect(await tell(fakeAnthropic(message(cards(dinner)), screen).ai, pool, user, ask("ok"), randomUUID(), NOW)).toEqual({
@@ -539,10 +540,19 @@ describe("tell", () => {
       ]);
     }
     const anthropic = fakeAnthropic(message(cards(dinner)));
-    const turns = [{ from: "you" as const, text: "an earlier message" }];
+    const turns = [
+      { from: "you" as const, text: "an earlier message" },
+      { from: "nudge" as const, text: "Here's a plan." },
+      { from: "you" as const, text: "two" },
+      { from: "you" as const, text: "three" },
+      { from: "you" as const, text: "four at 415 555 0132" },
+    ];
     await tell(anthropic.ai, pool, await newUser(), { ...ask("ok"), turns, pinned: '{"what":"Lunch"}' }, randomUUID(), NOW);
-    const check = JSON.stringify(anthropic.sent.find((r) => r.max_tokens === SCREEN_MAX_TOKENS));
-    expect([check.includes("an earlier message"), check.includes("Lunch")]).toEqual([false, true]);
+    const check = anthropic.sent.find((r) => r.max_tokens === SCREEN_MAX_TOKENS)?.messages[0]?.content;
+    expect(JSON.parse(typeof check === "string" ? check : "{}")).toEqual({
+      yourLastTurns: ["two", "three", "four at [phone 1]"],
+      message: 'ok\n\n{"what":"Lunch"}',
+    });
   });
 
   // Decision 4: a harmful message is one strike. Break: a harmful message whose main call failed answered "Try again",
