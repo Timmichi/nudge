@@ -2,20 +2,42 @@ import SwiftUI
 
 /// A friend's five pips: how keeping up is going (spec F7). Filled pips are coral at 1 or 2, gold at 3 and sage at 4 or
 /// 5, as on the Friends frames (berry instead of coral in dark).
+///
+/// After a change (the pip chip, frames `UpNext/check-in cleared · pip down` and `· chip drops in`): a pip lost since
+/// `was` is an outline, and a pip gained since it can glow for a moment.
 public struct Pips: View {
     let count: Int
+    let was: Int
+    let glow: Bool
 
-    public init(_ count: Int) { self.count = min(max(count, 0), 5) }
+    /// - Parameters:
+    ///   - was: the pips before a change; pips lost since then are drawn as outlines. Left out, no change.
+    ///   - glow: the pips gained since `was` glow in their colour.
+    public init(_ count: Int, was: Int? = nil, glow: Bool = false) {
+        self.count = min(max(count, 0), 5)
+        self.was = min(max(was ?? count, 0), 5)
+        self.glow = glow
+    }
 
     public var body: some View {
         HStack(spacing: 3) {
             ForEach(0..<5, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 3).fill(index < count ? filled : NudgeColor.pipEmpty)
-                    .frame(width: 12, height: 5)
+                pip(index).frame(width: 12, height: 5)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(count) of 5 pips")
+    }
+
+    @ViewBuilder private func pip(_ index: Int) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 3)
+        if index >= count && index < was {
+            shape.strokeBorder(NudgeColor.quiet, lineWidth: 1)
+        } else if index < count {
+            shape.fill(filled).shadow(color: filled.opacity(glow && index >= was ? 0.9 : 0), radius: 4)
+        } else {
+            shape.fill(NudgeColor.pipEmpty)
+        }
     }
 
     private var filled: Color {
