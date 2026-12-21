@@ -130,6 +130,28 @@ const fromTimsPhone: Case[] = [
     say: "Lunch with Priyah tomorrow",
     check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Priya"], unknown: [], day: tomorrow(c) })],
   }),
+  // Tim, 2026-12-20: "if even an imperfect spelling of a name cant find someone we are being less helpful". Nudge picks
+  // the friend from the list: a slip, a saved emoji, a nickname.
+  chat({
+    id: "jeum",
+    group: "From Tim's phone",
+    say: "Call Jeum on Sunday",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], unknown: [], day: sun(c), what: /Jeun/ })],
+  }),
+  chat({
+    id: "rachel-heart",
+    group: "From Tim's phone",
+    say: "dinner with rachel friday",
+    friends: [{ firstName: "Noah" }, { firstName: "Rachel ❤️" }, { firstName: "Ana" }],
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Rachel ❤️"], unknown: [], day: fri(c), what: /^(?!.*❤)/u })],
+  }),
+  chat({
+    id: "mikey",
+    group: "From Tim's phone",
+    say: "Lunch with Mikey tomorrow",
+    friends: [{ firstName: "Michael" }, { firstName: "Mia" }, { firstName: "Noah" }],
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Michael"], unknown: [], day: tomorrow(c), what: /Michael/ })],
+  }),
   gibberish("just-j", "J"),
   gibberish("hhjk", "Hhjk"),
   chat({
