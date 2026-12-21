@@ -197,6 +197,44 @@ describe("checkedCards", () => {
   });
 });
 
+describe("days and times read by code", () => {
+  // Spec 010, "Days and times come from code": code reads the user's words and checks the model's date for them. Break:
+  // the model's date used when code reads the words another way, or one of the two picked instead of asking.
+  it("asks which day when the model's date isn't the one the words mean", () => {
+    // Wed Jul 16 2031: "Friday" is Jul 18.
+    expect(check({ ...promise, day: "Friday", dayAsDate: "2031-07-18" })?.[0]).toMatchObject({ day: "2031-07-18", needed: [] });
+    expect(check({ ...promise, day: "Friday", dayAsDate: "2031-07-25" })?.[0]).toMatchObject({ day: null, needed: ["day"] });
+    expect(check({ ...reminder, happensOn: "Sunday", happensOnAsDate: "2031-07-27" })?.[0]).toMatchObject({ happensOn: null });
+    // With no ping of its own it asks when, instead of a reminder that never pings (from /code-review).
+    expect(check({ ...reminder, happensOn: "Sunday", happensOnAsDate: "2031-07-27", pings: [] })?.[0]).toMatchObject({
+      happensOn: null,
+      pings: [],
+      needed: ["pings"],
+    });
+    // "" is no reading, as the answer has it.
+    expect(check({ ...promise, day: "Friday", dayAsDate: "" })?.[0]).toMatchObject({ day: "2031-07-18" });
+    // A ping on the plan's own day ("Friday", read as that day's default) is checked too.
+    expect(check({ ...promise, day: "Friday", pings: [{ day: "Friday", dayAsDate: "2031-07-25", time: null }] })?.[0]).toMatchObject({ pings: [] });
+    expect(check({ ...reminder, pings: [{ day: "Friday", dayAsDate: "2031-07-25", time: "09:00" }] })?.[0]).toMatchObject({
+      pings: [],
+      needed: ["pings"],
+    });
+    // "the day before" is counted from the card's day, which was checked already.
+    expect(check({ ...promise, pings: [{ day: "the day before", dayAsDate: null, time: "09:00" }] })?.[0]).toMatchObject({
+      pings: [{ day: "2031-07-17", time: "09:00" }],
+    });
+  });
+
+  // Break: "7" for dinner left at the model's 7 AM when the words say 7 PM, or a made-up time kept.
+  it("takes the time the user's words mean", () => {
+    expect(check({ ...promise, time: "19:00", timeWords: "7" })?.[0]).toMatchObject({ time: "19:00" });
+    expect(check({ ...promise, time: "07:00", timeWords: "7pm" })?.[0]).toMatchObject({ time: null });
+    expect(check({ ...promise, time: "18:00", timeWords: "7" })?.[0]).toMatchObject({ time: null });
+    // A ping's time read two ways is no ping, never moved to 9 AM: "Remind me Saturday at 6" (from /code-review).
+    expect(check({ ...reminder, pings: [{ day: "Saturday", time: "06:30", timeWords: "6" }] })?.[0]).toMatchObject({ pings: [], needed: ["pings"] });
+  });
+});
+
 describe("putBack", () => {
   // Decision 11: your own details come back where the card used their marker; any other marker is taken out. Break: a
   // marker shown on a card, or a detail from a note put back.

@@ -19,7 +19,7 @@ const reply = (json: unknown): Message =>
     stop_reason: "end_turn",
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
-const card = { kind: "promise", ref: null, what: "Dinner with Noa", details: "", day: "Friday", time: "19:00", friends: [{ name: "Noa", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
+const card = { kind: "promise", ref: null, what: "Dinner with Noa", details: "", day: "Friday", dayAsDate: "", time: "19:00", timeWords: "", friends: [{ name: "Noa", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
 // The safety check finds self-harm in any message that says "end it all".
 const said = (request: MessageCreateParamsNonStreaming): string => JSON.stringify(request.messages[0]?.content ?? "");
 const ai: Ai = {
