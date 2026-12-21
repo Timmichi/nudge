@@ -476,6 +476,7 @@ import Observation
             keep()
             await afterSave()
         case .refused("crisis"): crisisShown = true
+        case .refused("in_recently_deleted"): problems[id] = ChatWords.todaysPageDeleted
         case .refused, .failed: problems[id] = ChatWords.couldntSave
         }
     }

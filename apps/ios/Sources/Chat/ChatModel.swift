@@ -137,6 +137,8 @@ enum ChatWords {
     static let unreachable = "Couldn't reach Nudge · Try again"
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
     static let couldntSave = "Couldn't save · Try again"
+    /// The server's 409 `in_recently_deleted` for a note line: trying again fails the same way until the page is back.
+    static let todaysPageDeleted = "Today's page is in Recently deleted · Restore it to add lines"
     static let changedSince = "That card changed again since. Undo its newest change first."
     static let changedByHand = "You changed that card since. Change it on the card."
     /// The one offer after Nudge's line when its card has no time (spec 010, "Helpful, not wordy").

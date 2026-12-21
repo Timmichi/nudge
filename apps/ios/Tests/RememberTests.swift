@@ -54,15 +54,28 @@ import Testing
             clock: ManualClock(), retryPause: .zero)
         let ask = try #require(RememberAsk.after(Self.showUp(.meetUp), friendIds: nil))
         let id = UUID()
-        #expect(await store.remember(ask, line: "  ", actionId: id))
+        #expect(await store.remember(ask, line: "  ", actionId: id) == .done)
         #expect(server.requests.isEmpty)
-        #expect(await store.remember(ask, line: " Sam's moving to Denver\n", actionId: id))
+        #expect(await store.remember(ask, line: " Sam's moving to Denver\n", actionId: id) == .done)
         let sent = try #require(server.bodies.last.flatMap { $0.data(using: .utf8) })
         let body = try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
         #expect(body["text"] as? String == "Sam's moving to Denver")
         #expect(body["friendIds"] as? [String] == ["sam", "priya"])
         #expect(Set(server.bodies).count == 1)
         #expect(server.requests.allSatisfy { $0.path == "/v1/notes/today/lines" })
+    }
+
+    /// Today's page in Recently deleted: the server answers 409 `in_recently_deleted` and a retry fails the same way, so
+    /// the sheet says what happened and what to do. Break: the plain "Couldn't save that. Try again." for it.
+    @Test func aDeletedPageSaysSoAndSendsOnce() async throws {
+        let server = FakeServer([.json(.conflict, #"{"error":"in_recently_deleted"}"#)])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }),
+            clock: ManualClock(), retryPause: .zero)
+        let ask = try #require(RememberAsk.after(Self.showUp(.call), friendIds: ["priya"]))
+        let result = await store.remember(ask, line: "Priya got the job", actionId: UUID())
+        #expect(result == .problem("Today's page is in Recently deleted · Restore it to add lines"))
+        #expect(server.requests.count == 1)
     }
 
     /// Break: a line longer than the server's 500 characters being sent whole (refused, so never saved).
