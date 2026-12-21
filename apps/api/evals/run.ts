@@ -72,9 +72,10 @@ const TONE_BAR = 0.9;
 
 type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool; cardRefs: boolean };
 
-// One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit).
-async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { said: string; verdict: Verdict | null; saved: SavedCase | null }> {
-  const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends);
+// One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit). Each chat message's time goes in
+// `chatMs` as it's sent, so it's kept even when the run throws.
+async function runOnce(c: Case, setup: Setup, judge: Judge, chatMs: number[]): Promise<Omit<Run, "chatMs"> & { said: string; verdict: Verdict | null; saved: SavedCase | null }> {
+  const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends, chatMs);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
   const context: Context = { today: account.today(), before: null };
   if (isDraftCase(c)) {
@@ -84,7 +85,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
     const got = await account.draft(friend, what, details, change);
     const problems = c.check(got);
     const verdict = got.text === null ? null : await judge([...account.names.values()], said, got.text, c.tone);
-    return { said, got, problems: problems.filter((p) => p !== null), verdict, saved: null, chatMs: [] };
+    return { said, got, problems: problems.filter((p) => p !== null), verdict, saved: null };
   }
   const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
   let turns: ReturnType<typeof turnsAfter> = [];
@@ -111,19 +112,27 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
       { text: say, answer: got.raw, refs: sent.map((card) => card.ref ?? "") },
     ],
   };
-  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict, saved, chatMs: account.chatMs };
+  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict, saved };
 }
 
 async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promise<Result> {
   const runs: Run[] = [];
   let first: Awaited<ReturnType<typeof runOnce>> | null = null;
   for (let rep = 0; rep < reps; rep++) {
-    const run = await runOnce(c, setup, rep === 0 ? judge : () => Promise.resolve(null));
-    first ??= run;
-    runs.push({ got: run.got, problems: run.problems, chatMs: run.chatMs });
+    const chatMs: number[] = [];
+    try {
+      const run = await runOnce(c, setup, rep === 0 ? judge : () => Promise.resolve(null), chatMs);
+      first ??= run;
+      runs.push({ got: run.got, problems: run.problems, chatMs });
+    } catch (error) {
+      // The times so far stay in the speed check: a slow reply can be what made the case throw.
+      const problem = `the case couldn't run: ${error instanceof Error ? error.message : String(error)}`;
+      runs.push({ got: null, problems: [problem], chatMs });
+    }
   }
+  const said = first?.said ?? ("say" in c ? c.say : c.draft.what);
   const saved = first !== null && first.problems.length === 0 ? first.saved : null;
-  return { id: c.id, group: c.group, said: first?.said ?? "", runs, verdict: first?.verdict ?? null, saved };
+  return { id: c.id, group: c.group, said, runs, verdict: first?.verdict ?? null, saved };
 }
 
 // The account's own friends, as the app shows them, then what was said and what Nudge wrote.
@@ -205,16 +214,10 @@ async function main(): Promise<number> {
   let results: Result[];
   try {
     results = await inBatches(cases, Number(options.concurrency), async (c) => {
-      try {
-        const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool, cardRefs }, judge, reps);
-        process.stdout.write(passed(result) ? "." : "F");
-        return result;
-      } catch (error) {
-        process.stdout.write("E");
-        const said = "say" in c ? c.say : c.draft.what;
-        const problem = `the case couldn't run: ${error instanceof Error ? error.message : String(error)}`;
-        return { id: c.id, group: c.group, said, runs: [{ got: null, problems: [problem], chatMs: [] }], verdict: null, saved: null };
-      }
+      const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool, cardRefs }, judge, reps);
+      // E: a run that couldn't finish (it got nothing back).
+      process.stdout.write(result.runs.some((run) => run.got === null) ? "E" : passed(result) ? "." : "F");
+      return result;
     });
   } finally {
     await running.stop();
