@@ -7,18 +7,19 @@ export type Db = Pick<pg.Pool, "query">; // a pool, or a client inside a transac
 
 export const MODEL = "claude-haiku-5-5";
 
-// Dollars per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing (read 2026-12-13): Claude
+// Dollars per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing (read 2026-12-20): Claude
 // Haiku 5.5 is $0.10 in and $0.50 out for a prompt of up to 100,000 tokens, $0.50 and $2.50 for a longer one (the
-// whole request at the higher prices). Strings, so the cost is worked out exactly in Postgres, never as a float.
+// whole request at the higher prices); a prompt cache write (5 minutes) is $0.125 or $0.625, a cache read $0.01 or
+// $0.05. Strings, so the cost is worked out exactly in Postgres, never as a float.
 const PRICES = {
-  upTo100k: { input: "0.10", output: "0.50" },
-  over100k: { input: "0.50", output: "2.50" },
+  upTo100k: { input: "0.10", output: "0.50", cacheWrite: "0.125", cacheRead: "0.01" },
+  over100k: { input: "0.50", output: "2.50", cacheWrite: "0.625", cacheRead: "0.05" },
 };
 const LONG_PROMPT = 100_000;
 
 // The prices for a call with this many tokens in: the whole request at the higher prices past 100,000. Also the chat
 // inspector's, for a staging message, whose ai_calls row it can't read.
-export const pricesFor = (inputTokens: number): { input: string; output: string } =>
+export const pricesFor = (inputTokens: number): { input: string; output: string; cacheWrite: string; cacheRead: string } =>
   inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
 
 // 40 calls per account a Nudge day (nightly and rerolls together, back at 3 AM) and 20,000 a month for the whole app
@@ -78,9 +79,11 @@ export async function capHit(db: Db, user: AiUser, now: Date): Promise<Cap | nul
 export interface Call {
   userId: string;
   purpose: Purpose;
-  // The whole prompt's tokens. Nudge uses no prompt caching, so this is the SDK's usage.input_tokens; with caching it
-  // would have to add the cache reads and writes, which have prices of their own.
+  // The prompt's tokens as the SDK counts them (usage): read fresh, and for a call with prompt caching (tell), written
+  // to and read from the cache, each at its own price. ai_calls keeps the whole prompt's tokens.
   inputTokens: number;
+  cacheWriteTokens?: number | undefined;
+  cacheReadTokens?: number | undefined;
   outputTokens: number;
   result: CallResult;
   // A text_draft call's bubble and the app's actionId (specs/007-hold-drop), so drafts count per bubble and a resend is
@@ -99,12 +102,14 @@ export interface Call {
 // Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
 // An account deleted while its call was out still has the call logged, with no owner, so it counts towards the month.
 export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
-  const price = pricesFor(call.inputTokens);
+  const [written, read] = [call.cacheWriteTokens ?? 0, call.cacheReadTokens ?? 0];
+  const price = pricesFor(call.inputTokens + written + read);
   await db.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id,
                            action_id, input_text, output_text, duration_ms)
-     values ((select id from users where id = $1), $2, $3, $4::int, $5::int,
-             trim_scale(($4::int * $6::numeric + $5::int * $7::numeric) / 1000000), $8, $9,
+     values ((select id from users where id = $1), $2, $3, $4::int + $15::int + $17::int, $5::int,
+             trim_scale(($4::int * $6::numeric + $5::int * $7::numeric + $15::int * $16::numeric + $17::int * $18::numeric)
+                        / 1000000), $8, $9,
              (select id from bubbles where id = $10::uuid), $11::uuid,
              -- An account deleted while its call was out keeps no words (ai_calls_words).
              (select $12::text from users where id = $1), (select $13::text from users where id = $1), $14::int)`,
@@ -123,6 +128,10 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
       call.words?.input ?? null,
       call.words?.output ?? null,
       call.durationMs ?? null,
+      written,
+      price.cacheWrite,
+      read,
+      price.cacheRead,
     ],
   );
 }
