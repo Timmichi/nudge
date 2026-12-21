@@ -480,7 +480,7 @@ model NoteLineDate {
   span      String
   // The words it was read from.
   words     String
-  // guessed (vague words: the chip shows "?"), read (exact words) or confirmed (you).
+  // guessed (vague words: the chip shows "?"), read (exact words), confirmed (you) or removed (No date: never shown).
   state     String
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)

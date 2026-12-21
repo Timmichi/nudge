@@ -61,7 +61,8 @@ CREATE TABLE "note_line_dates" (
     "span" TEXT NOT NULL,
     -- The words it was read from: a typo fixed elsewhere in the line keeps the date.
     "words" TEXT NOT NULL,
-    -- guessed (code read vague words: the chip shows "?"), read (code read exact words) or confirmed (you).
+    -- guessed (code read vague words: the chip shows "?"), read (code read exact words), confirmed (you), or removed
+    -- (you tapped No date: never shown or sent, and kept so the same words don't bring it back).
     "state" TEXT NOT NULL,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -73,7 +74,7 @@ CREATE TABLE "note_line_dates" (
     CONSTRAINT "note_line_dates_span" CHECK ("span" IN ('day', 'days', 'week', 'month')),
     CONSTRAINT "note_line_dates_ends_on" CHECK (("ends_on" IS NULL) = ("span" = 'day') AND ("ends_on" IS NULL OR "ends_on" > "starts_on")),
     CONSTRAINT "note_line_dates_words" CHECK (char_length("words") BETWEEN 1 AND 200),
-    CONSTRAINT "note_line_dates_state" CHECK ("state" IN ('guessed', 'read', 'confirmed'))
+    CONSTRAINT "note_line_dates_state" CHECK ("state" IN ('guessed', 'read', 'confirmed', 'removed'))
 );
 -- One date at each place on your line (another account's line may carry the same id); it leads with line_id, so it's
 -- also the index for that foreign key.
