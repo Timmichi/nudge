@@ -218,8 +218,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         } action: {
             shownHeight = $0
         }
-        // Once the sheet has settled: while it rises it's shorter than it will be.
-        .task(id: shownHeight) {
+        // Once the sheet has settled: while it rises it's shorter than it will be. Again when it asks for less, which can
+        // leave its height on screen as it was.
+        .task(id: [shownHeight, askedHeight]) {
             guard folds, askedHeight > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
             // Not while the keyboard is up, which takes its room from the sheet.
             cutShort = !keyboardOverButtons && shownHeight + 2 < askedHeight
@@ -227,7 +228,10 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         .onChange(of: fittedHeight, initial: true) {
             // Read now: the measurements can land after the change that called this.
             let height = fittedHeight
-            guard height != askedHeight, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else { return }
+            // Not for less than a point, which only measuring moves.
+            guard abs(height - askedHeight) >= 1, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else {
+                return
+            }
             // Never shorter while the keyboard is up or once typed in, so it doesn't shrink under what's typed.
             if height < askedHeight, keyboardTop.isFinite || fit?.wrappedValue.held == true { return }
             askedHeight = height
