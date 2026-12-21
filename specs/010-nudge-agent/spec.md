@@ -36,6 +36,7 @@ with no "Want me to…?" first. It asks only when something it needs is missing 
 **Talk first when it isn't a clear ask:** news, thinking out loud, brainstorming, a wish with no plan in it ("I should
 call Noah sometime"). Nudge talks, and offers to save when it fits. The model decides which kind a message is; evals
 check the line between them, near misses included.
+Asking for ideas for a friend ("ideas for Sam", item 7) still gets the three-ideas answer, not a talk reply.
 
 **The commit moment** (decided, below). When Nudge offers ("Want me to save that as a
 note?", "Make it a promise for Sat?", "Remind you a week before he leaves?"), the filled card shows under its question
@@ -399,11 +400,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 
 | Purpose | When | Answer form |
 |---|---|---|
-<<<<<<< HEAD
-| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `talk` (talk first: Nudge's words ≤ 400, at most one `offer` card, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
-=======
-| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `talk` (talk first: Nudge's words ≤ 400, 0 to 5 `offer` cards, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
->>>>>>> e94a279a (Spec 010 talk first: fixes from /code-review)
+| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `talk` (talk first: Nudge's words ≤ 400, 0 to 5 `offer` cards, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
 | `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |

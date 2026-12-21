@@ -1,0 +1,5 @@
+# 2026-12-20: The chat talks first
+
+Date: 2026-12-20
+Decision: The chat talks first (`specs/010-nudge-agent`, "Talk first, save when you're ready"): you can talk with Nudge about your friends and plans, brainstorm and ask questions, and it shows a card only when you're ready; a clear ask ("call Noah Sunday") still gets its card at once, asking only for what's missing. An offer shows the filled card with its button, and one tap saves. Two guardrails stay: off topic (New York's exemption), and never a companion or therapist. The model writes talk replies; code drops any that claim a save. 20 turns, no summary; the safety check reads your last 3 turns. Chat messages get 100 a day of their own; the month's cap stays 20,000, raised when a month passes 10,000 calls or before more testers join.
+Founder's words: "having nudge ai feel like a chat bot where u can just talk to it and tell it anything is good", "unless its very clear that the user wants to create a promise note or reminder and they explicitly say it obviously then we shouldnt need to hesitate unless we need more info", then "go with your pick for everything", and on the month's cap "Go with C."
