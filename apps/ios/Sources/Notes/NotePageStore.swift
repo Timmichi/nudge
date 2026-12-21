@@ -114,6 +114,8 @@ import os
     /// the line that should take the keyboard, or nil when it stays.
     @discardableResult func type(_ text: String, into id: String) -> String? {
         guard let at = lines.firstIndex(where: { $0.id == id }), lines[at].text != text else { return nil }
+        // Typing into a piece ends the split's Undo, which would throw the new words away.
+        if split?.pieces.contains(id) == true { split = nil }
         let pieces = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         lines[at].text = pieces[0]
         var added = pieces.dropFirst().map { Typed(id: UUID().uuidString.lowercased(), text: $0) }
@@ -182,6 +184,8 @@ import os
         guard pieces.count > 1 else { return }
         let typed = [Typed(id: id, text: pieces[0])] + pieces.dropFirst().map { Typed(id: Typed.empty().id, text: $0) }
         let shown = Split(was: lines[at], pieces: typed.map(\.id))
+        // Crisis words in the line showed the crisis screen once already: its pieces don't show it again.
+        if crisisLines.contains(id) { crisisLines.formUnion(typed.map(\.id)) }
         lines.replaceSubrange(at...at, with: typed)
         split = shown
         edited = true
@@ -190,12 +194,15 @@ import os
             if self.split == shown { self.split = nil }
         }
         await flush()
+        // Not saved: the toast says so in place of Undo.
+        if problem != nil, split == shown { split = nil }
     }
 
     /// Undo on the split: the line back as it was, the pieces after its first gone.
     func undoSplit() async {
-        guard let split, let at = lines.firstIndex(where: { $0.id == split.was.id }) else { return }
+        guard let split else { return }
         self.split = nil
+        guard let at = lines.firstIndex(where: { $0.id == split.was.id }) else { return }
         lines.removeAll { split.pieces.dropFirst().contains($0.id) }
         lines[at] = split.was
         edited = true

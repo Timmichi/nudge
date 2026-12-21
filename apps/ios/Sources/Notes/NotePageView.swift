@@ -169,7 +169,8 @@ struct NotePageView: View {
     /// The split's Undo, or why the page isn't saved, over the bottom of the page.
     @ViewBuilder private var problem: some View {
         let note = store.isToday ? "Today's note" : "This note"
-        if let split = store.split {
+        // A save that failed says so over Undo.
+        if let split = store.split, store.problem == nil {
             Toast("Split into \(split.pieces.count) lines", undo: { Task { await store.undoSplit() } }).id(split.id)
         } else {
             switch store.problem {

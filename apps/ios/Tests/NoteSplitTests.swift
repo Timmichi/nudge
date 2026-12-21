@@ -25,18 +25,9 @@ import Testing
     // Break: the pieces not saved (Nudge would read the paragraph as one line), the first piece losing the line's id
     // (its tags and dates would go), or Undo leaving the pieces behind.
     @Test func splitSavesAtOnceAndUndoPutsItBack() async throws {
-        let page =
-            #"{"day":"2026-12-21","title":"Monday, Dec 21","version":"v1","lines":[{"id":"a","text":"P","#
-            + #""writtenOn":"2026-12-21","tags":[],"unsure":[],"me":null,"dates":[],"known":null}]}"#
-        let clock = ManualClock()
-        let server = FakeServer([.json(.ok, page.replacingOccurrences(of: #""P""#, with: "\"\(Self.paragraph)\""))])
-        let store = NotePageStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), day: "2026-12-21", clock: clock)
-        await store.load()
-        server.answers += [.json(.ok, page), .json(.ok, page)]
-        await store.splitLine("a")
+        // The app makes the pieces' ids, so the split's answer here has only the first piece.
+        let server = FakeServer([Self.answer(), Self.answer("Had coffee with Noah today."), Self.answer()])
+        let store = await Self.split(server)
         let split = try #require(try lines(server.bodies[1]))
         #expect(split.map { $0["text"] } == NotePageStore.sentences(Self.paragraph))
         #expect(split.first?["id"] == "a")
@@ -44,6 +35,65 @@ import Testing
         await store.undoSplit()
         #expect(try lines(server.bodies[2]) == [["id": "a", "text": Self.paragraph]])
         #expect(store.split == nil)
+    }
+
+    private static let page =
+        #"{"day":"2026-12-21","title":"Monday, Dec 21","version":"v1","lines":[{"id":"a","text":"P","#
+        + #""writtenOn":"2026-12-21","tags":[],"unsure":[],"me":null,"dates":[],"known":null}],"crisis":CRISIS}"#
+
+    /// A page with the paragraph on line "a", loaded, then split.
+    private static func split(_ server: FakeServer) async -> NotePageStore {
+        let store = NotePageStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
+                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+        await store.load()
+        await store.splitLine("a")
+        return store
+    }
+
+    private static func answer(_ text: String = paragraph, crisis: Bool = false) -> FakeServer.Answer {
+        .json(
+            .ok,
+            page.replacingOccurrences(of: #""P""#, with: "\"\(text)\"").replacingOccurrences(
+                of: "CRISIS", with: "\(crisis)"))
+    }
+
+    // Break: a split whose save failed showing "Split into 4 lines · Undo" over "Couldn't save · Try again", so the
+    // pieces look saved.
+    @Test func aFailedSplitSaysSo() async {
+        let store = await Self.split(FakeServer([Self.answer(), .offline]))
+        #expect(store.problem == .couldntSave)
+        #expect(store.split == nil)
+    }
+
+    // Break: Undo after typing into a piece putting the line back as it was, so the new words are gone.
+    @Test func typingIntoAPieceEndsUndo() async {
+        let saving = FakeServer.Held(Self.answer())
+        let server = FakeServer([Self.answer(), .held(saving)])
+        let store = NotePageStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
+                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+        await store.load()
+        let splitting = Task { await store.splitLine("a") }
+        await saving.sent()
+        let piece = store.lines[1].id
+        store.type(store.lines[1].text + " Saturday at 10.", into: piece)
+        #expect(store.split == nil)
+        saving.release()
+        await splitting.value
+        await store.undoSplit()
+        #expect(store.lines.contains { $0.id == piece })
+    }
+
+    // Break: splitting a line with words about self-harm, saved and answered with the crisis screen already, showing
+    // the crisis screen again because the server reads the pieces as new lines.
+    @Test func splittingDoesntShowTheCrisisScreenAgain() async {
+        let store = await Self.split(
+            FakeServer([Self.answer(), Self.answer("Had coffee with Noah today.", crisis: true)]))
+        #expect(store.split != nil)
+        #expect(!store.crisisShown)
     }
 
     private func lines(_ body: String) throws -> [[String: String]]? {
