@@ -145,6 +145,8 @@ export async function startApi(options: {
     SUPABASE_URL: options.supabaseUrl,
     ANTHROPIC_API_KEY: options.anthropicKey,
     ...(options.anthropicUrl === undefined ? {} : { ANTHROPIC_BASE_URL: options.anthropicUrl }),
+    // The safety check's second copy, to measure it (SCREEN_HEDGE=on pnpm evals).
+    ...(process.env.SCREEN_HEDGE === undefined ? {} : { SCREEN_HEDGE: process.env.SCREEN_HEDGE }),
   };
   const log = createWriteStream(options.logPath);
   const command = options.watch === true ? [`${apiDir}node_modules/tsx/dist/cli.mjs`, "watch", "src/server.ts"] : ["--import", "tsx", "src/server.ts"];

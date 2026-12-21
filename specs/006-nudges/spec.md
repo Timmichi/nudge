@@ -86,6 +86,7 @@ and the bill need.
 | `cost_usd` | `numeric` (exact decimal, no fixed number of places): what the call cost in dollars, worked out in SQL from the tokens and the price list in code; rounded only for display |
 | `result` | `ok`, `failed`, `refused`, `bad_answer`, `capped` |
 | `duration_ms` | integer, or empty: how long the call took (added by F9, `specs/010-nudge-agent`, "The AI calls") |
+| `hedge` | won, lost, or empty: a safety check sent twice, which copy was used (F9, `specs/010-nudge-agent`, "The AI calls") |
 | `created_at`, `updated_at` | timestamps |
 
 Indexes: `(user_id, created_at)` (the daily cap), `(created_at)` (the monthly cap); on `bubble_members`,

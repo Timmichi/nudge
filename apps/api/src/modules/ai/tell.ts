@@ -12,7 +12,7 @@ import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { mask, putBack } from "./contact-details.js";
-import { screened, screenRequest } from "./screen.js";
+import { screened, screenOnce } from "./screen.js";
 import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble } from "./nudges.js";
 import { mentionedIn } from "../../rules/friend-names.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
@@ -768,10 +768,8 @@ export async function tell(
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   const checkedWords = masked.texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
   const request = tellRequest(ask, masked.texts, listed);
-  const [asked, screenAsked] = await Promise.all([
-    askOnce(ai, request, TELL_WAIT),
-    askOnce(ai, screenRequest(checkedWords), TELL_WAIT),
-  ]);
+  const [asked, screening] = await Promise.all([askOnce(ai, request, TELL_WAIT), screenOnce(ai, checkedWords, TELL_WAIT)]);
+  const screenAsked = screening.answer;
   const [answer, check] = [asked.message, screenAsked.message];
   const safety = screened(check);
   const tokens = (m: Message | null) => ({
@@ -781,7 +779,14 @@ export async function tell(
     cacheReadTokens: m?.usage.cache_read_input_tokens ?? 0,
   });
   const { durationMs } = screenAsked;
-  await logCall(db, { userId: user.id, purpose: "screen", result: safety.result, actionId, durationMs, ...tokens(check) }, now);
+  const hedge = screening.other === undefined ? undefined : "won";
+  await logCall(db, { userId: user.id, purpose: "screen", result: safety.result, actionId, durationMs, hedge, ...tokens(check) }, now);
+  // The check's second copy, whose answer (if one came) wasn't used: logged for its cost, never a strike (gate.ts).
+  if (screening.other !== undefined) {
+    const late = screening.other;
+    const result = screened(late.message).result;
+    await logCall(db, { userId: user.id, purpose: "screen", result, actionId, durationMs: late.durationMs, hedge: "lost", ...tokens(late.message) }, now);
+  }
   if (safety.result === "blocked") await strike(db, user, now);
 
   const read = answer === null ? null : parsed(answer, Form);
