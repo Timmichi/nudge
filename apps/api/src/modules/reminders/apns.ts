@@ -52,8 +52,26 @@ export const APPLE_HOSTS: Record<Environment, string> = {
 // Apple wants a new token at most every 60 minutes and at least every 20; ours is renewed after 30.
 const TOKEN_MINUTES = 30;
 
-// `hosts` are Apple's; tests pass a local server's.
-export function apns(key: ApnsKey, clock: () => Date = () => new Date(), hosts = APPLE_HOSTS): Apns {
+// Apple refuses a notification over 4 KB of JSON (413 PayloadTooLarge); a reminder's details can be 2,000 characters,
+// up to 8 KB. The title and body are cut to fit, never through a letter, well under it with the rest of the payload.
+// Sizes are of the text as JSON, as Apple measures it: a line break or quote is 2 bytes there, a control character 6.
+const TITLE_BYTES = 500;
+const BODY_BYTES = 2500;
+const letters = new Intl.Segmenter();
+const encoder = new TextEncoder();
+const jsonBytes = (text: string): number => encoder.encode(JSON.stringify(text)).length;
+export function cutTo(text: string, bytes: number): string {
+  if (jsonBytes(text) <= bytes) return text;
+  let kept = "";
+  for (const { segment } of letters.segment(text)) {
+    if (jsonBytes(kept + segment + "…") > bytes) break;
+    kept += segment;
+  }
+  return `${kept.trimEnd()}…`;
+}
+
+// `hosts` are Apple's and `timeoutMs` its wait; tests pass a local server's, and a short wait.
+export function apns(key: ApnsKey, clock: () => Date = () => new Date(), hosts = APPLE_HOSTS, timeoutMs = 10_000): Apns {
   let signingKey: Promise<CryptoKey> | undefined;
   let token: { value: string; madeAt: number } | undefined;
   const sessions = new Map<Environment, ClientHttp2Session>();
@@ -62,11 +80,19 @@ export function apns(key: ApnsKey, clock: () => Date = () => new Date(), hosts =
     const now = clock().getTime();
     if (token !== undefined && now - token.madeAt < TOKEN_MINUTES * 60_000) return token.value;
     signingKey ??= importPKCS8(key.privateKey, "ES256");
+    let signWith: CryptoKey;
+    try {
+      signWith = await signingKey;
+    } catch (error) {
+      // A key that can't be read is tried again next time (fixed in Railway), not kept failing.
+      signingKey = undefined;
+      throw error;
+    }
     const value = await new SignJWT({})
       .setProtectedHeader({ alg: "ES256", kid: key.keyId })
       .setIssuer(key.teamId)
       .setIssuedAt(Math.floor(now / 1000))
-      .sign(await signingKey);
+      .sign(signWith);
     token = { value, madeAt: now };
     return value;
   }
@@ -85,18 +111,20 @@ export function apns(key: ApnsKey, clock: () => Date = () => new Date(), hosts =
 
   return {
     async send(device, note, collapseId) {
-      const payload = JSON.stringify({ aps: { alert: { title: note.title, body: note.body }, sound: "default" }, open: note.open });
-      const headers = {
-        ":method": "POST",
-        ":path": `/3/device/${device.token}`,
-        authorization: `bearer ${await bearer()}`,
-        "apns-topic": key.topic,
-        "apns-push-type": "alert",
-        "apns-priority": "10",
-        "apns-collapse-id": collapseId,
-      };
+      const alert = { title: cutTo(note.title, TITLE_BYTES), body: cutTo(note.body, BODY_BYTES) };
+      const payload = JSON.stringify({ aps: { alert, sound: "default" }, open: note.open });
+      // A key that can't be read fails this send, as Apple being down does, rather than the whole run.
       try {
-        const { status, body } = await post(session(device.environment), headers, payload);
+        const headers = {
+          ":method": "POST",
+          ":path": `/3/device/${device.token}`,
+          authorization: `bearer ${await bearer()}`,
+          "apns-topic": key.topic,
+          "apns-push-type": "alert",
+          "apns-priority": "10",
+          "apns-collapse-id": collapseId,
+        };
+        const { status, body } = await post(session(device.environment), headers, payload, timeoutMs);
         if (status === 200) return { status: "sent" };
         const reason = reasonOf(body);
         if (status === 410 || (status === 400 && reason === "BadDeviceToken")) return { status: "gone" };
@@ -116,14 +144,21 @@ function post(
   session: ClientHttp2Session,
   headers: Record<string, string>,
   payload: string,
+  timeoutMs: number,
 ): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const request = session.request(headers);
     let status = 0;
     let body = "";
     request.setEncoding("utf8");
-    request.setTimeout(10_000, () => {
+    let ended = false;
+    // The wait running out ends it here: closing the stream alone may only say "end", with no answer.
+    request.setTimeout(timeoutMs, () => {
+      reject(new Error(`APNs didn't answer in ${String(timeoutMs / 1000)} seconds`));
       request.close();
+    });
+    request.on("close", () => {
+      if (!ended) reject(new Error("APNs closed the request with no answer"));
     });
     request.on("response", (h) => {
       status = Number(h[":status"]);
@@ -132,6 +167,7 @@ function post(
       body += chunk;
     });
     request.on("end", () => {
+      ended = true;
       resolve({ status, body });
     });
     request.on("error", reject);
