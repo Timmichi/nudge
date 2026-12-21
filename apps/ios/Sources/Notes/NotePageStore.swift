@@ -194,8 +194,8 @@ import os
             if self.split == shown { self.split = nil }
         }
         await flush()
-        // Not saved: the toast says so in place of Undo.
-        if problem != nil, split == shown { split = nil }
+        // Not saved: the toast says so in place of Undo. A menu change that failed earlier isn't this save's.
+        if problem != nil, !changeFailed, split == shown { split = nil }
     }
 
     /// Undo on the split: the line back as it was, the pieces after its first gone.

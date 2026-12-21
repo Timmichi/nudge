@@ -76,6 +76,17 @@ import Testing
         #expect(store.split == nil)
     }
 
+    // Break: a menu change that didn't get through earlier making a split that saved look failed, so its Undo goes.
+    @Test func aFailedChangeLeavesTheSplitsUndo() async {
+        let server = FakeServer([Self.answer(), .offline, Self.answer("Had coffee with Noah today.")])
+        let store = Self.store(server)
+        await store.load()
+        await store.change("a", .init(tags: .init(add: ["noah"])))
+        await store.splitLine("a")
+        #expect(server.requests.last?.method == .put)
+        #expect(store.split?.pieces.count == 4)
+    }
+
     // Break: Undo after typing into a piece putting the line back as it was, so the new words are gone.
     @Test func typingIntoAPieceEndsUndo() async {
         let saving = FakeServer.Held(Self.answer())
