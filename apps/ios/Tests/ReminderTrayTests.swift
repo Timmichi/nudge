@@ -43,6 +43,8 @@ import Testing
     @Test func theQuestionNamesAPingAfterMidnightAsTheRowDoes() {
         let late = ReminderItem.Ping(day: "2026-12-15", time: "01:00")
         #expect(KeepReminderSheet.words(late, today: "2026-12-14") == "1 AM")
+        // Saturday 1 AM is still Friday's day, as the row would say.
+        #expect(KeepReminderSheet.words(.init(day: "2026-12-19", time: "01:00"), today: "2026-12-14") == "Fri 1 AM")
         #expect(
             KeepReminderSheet.words(.init(day: "2026-12-15", time: "09:00"), today: "2026-12-14") == "tomorrow at 9 AM")
     }
