@@ -15,7 +15,7 @@ out=${GITHUB_OUTPUT:-/dev/null}
 
 # Files that never change what the iOS job builds or checks. Anything else, including a new kind of file, runs it.
 # apps/api/openapi.json is not on this list: the Swift client is generated from it.
-SKIPPABLE='^(docs/|specs/|ops/|apps/api/(prisma|src|test)/|[^/]+\.md$|\.github/(pull_request_template\.md|workflows/(size|claude-code-review|secrets|deploy-staging|promote)\.yml)$)'
+SKIPPABLE='^(docs/|specs/|ops/|apps/api/(prisma|src|test)/|[^/]+\.md$|\.github/(pull_request_template\.md|workflows/(size|claude-code-review|secrets|deploy-staging|testflight-staging|promote)\.yml)$)'
 
 answer() { # answer <true|false> <the line on the check>
   echo "run=$1" >>"$out"

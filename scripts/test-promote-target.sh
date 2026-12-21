@@ -10,7 +10,8 @@ mkdir "$work/bin"
 a=$(printf 'a%.0s' {1..40}) b=$(printf 'b%.0s' {1..40}) c=$(printf 'c%.0s' {1..40})
 da="sha256:$(printf '1%.0s' {1..64})" db="sha256:$(printf '2%.0s' {1..64})"
 
-# The stand-in answers from files: deployments.json, statuses-<id>.json, and "attest" (ok or bad). A file named
+# The stand-in answers from files: deployments.json, statuses-<id>.json, "attest" (ok or bad) and checks.json (the
+# commit's ios check runs). A file named
 # "down" makes every API call fail, and "statuses-down" only the statuses lookups. Every call is logged.
 cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -19,6 +20,7 @@ echo "$*" >>"$WORK/calls.log"
 case "$1 $*" in
   attestation*) [ "$(cat "$WORK/attest")" = ok ] ;;
   *deployments\?environment=staging*) cat "$WORK/deployments.json" ;;
+  *commits/*/check-runs\?check_name=ios\&*) cat "$WORK/checks.json" ;;
   *deployments\?environment=production*) cat "$WORK/production.json" 2>/dev/null || echo '[]' ;; # none by default
   *statuses*)
     [ -e "$WORK/statuses-down" ] && { echo "HTTP 503" >&2; exit 1; }
@@ -71,6 +73,13 @@ run() {
 }
 
 echo ok >"$work/attest"
+# ios <conclusion or status>...: the commit's ios check runs, oldest first, from GitHub Actions (passed by default).
+ios() {
+  jq -n '{check_runs: [$ARGS.positional | to_entries[] | {id: (.key + 1), app: {slug: "github-actions"}}
+    + (if .value | test("^(queued|in_progress)$") then {status: .value, conclusion: null}
+       else {status: "completed", conclusion: .value} end)]}' --args "$@" >"$work/checks.json"
+}
+ios success
 # a ran, then b ran (so a reads inactive now), then c failed.
 records "1|$a|$da|2026-12-01T00:00:00Z" "2|$b|$db|2026-12-02T00:00:00Z" "3|$c|-|2026-12-03T00:00:00Z"
 states 1 in_progress success inactive
@@ -82,6 +91,26 @@ grep -qx "digest=$db" "$work/out" && echo "ok:   ...with the digest staging ran 
 grep -qF -- "attestation verify oci://ghcr.io/timmichi/nudge-api@$db --repo Timmichi/nudge --signer-workflow Timmichi/nudge/.github/workflows/deploy-staging.yml --source-ref refs/heads/main --source-digest $b" "$work/calls.log" &&
   echo "ok:   ...after checking its attestation: this workflow, on main, from that commit" ||
   { echo "FAIL: the attestation check isn't the expected one"; failures=$((failures + 1)); }
+
+grep -qF "commits/$b/check-runs?check_name=ios" "$work/calls.log" &&
+  echo "ok:   ...after checking that commit's ios job passed" ||
+  { echo "FAIL: it didn't look up that commit's ios job"; failures=$((failures + 1)); }
+
+# Staging deploys before CI's ios job finishes (decided 2026-12-20): Promote waits for it to pass.
+ios in_progress
+run fail "haven't finished (in_progress)" "stops while the commit's ios job is still running"
+ios failure
+run fail "didn't pass CI's iOS checks (the ios job: failure)" "refuses a commit whose ios job failed"
+ios failure success
+run ok "sha=$b" "goes ahead when a re-run of a failed ios job passed (the newest run counts)"
+ios success failure
+run fail "didn't pass CI's iOS checks" "refuses when the newest ios run failed, though an older one passed"
+ios
+run fail "never ran" "refuses a commit with no ios check run"
+echo '{"check_runs": [{"id": 1, "app": {"slug": "someone-else"}, "status": "completed", "conclusion": "success"}]}' \
+  >"$work/checks.json"
+run fail "never ran" "ignores an ios check run from another app"
+ios success
 
 run ok "sha=$a" "a commit staging ran before (a rollback) is accepted, with its own digest" "$a"
 grep -qx "digest=$da" "$work/out" || { echo "FAIL: the rollback's digest isn't a's"; failures=$((failures + 1)); }
