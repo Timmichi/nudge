@@ -3,8 +3,8 @@
 // ("Did it another day") is kept the moment it's made, so it has nothing to remind; a regular promise's comes with F12
 // (spec, "Not in this spec"). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
 // own: the promise names who it's with.
-import { allToCome, defaultPromisePings, reminderDay, type Ping } from "../../rules/reminders.js";
-import { addPings, unique, type Db } from "./store.js";
+import { allToCome, defaultPromisePings, reminderDay, shiftPings, type Ping } from "../../rules/reminders.js";
+import { addPings, unique, type Db, type SavedPing } from "./store.js";
 
 // What the Remind me row says when the promise is made: left out, the default; `on: false`, switched off; or pings.
 export interface ReminderChoice {
@@ -68,6 +68,71 @@ export async function savePromiseReminder(
   );
   const id = inserted.rows[0]?.id;
   if (id !== undefined) await addPings(db, id, reminder.pings);
+}
+
+// A promise's reminder still to ping (not done, not deleted): whether it's on, and its pings, sent or not.
+async function toPing(db: Db, userId: string, promiseId: string): Promise<{ id: string; on: boolean; pings: SavedPing[] } | null> {
+  const found = await db.query<{ id: string; on: boolean; pings: SavedPing[] }>(
+    `select r.id, r.switched_off_at is null as on,
+            coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI'),
+                                                        'sent', p.sent_at is not null) order by p.day, p.time)
+                      from reminder_pings p where p.reminder_id = r.id), '[]') as pings
+     from reminders r where r.promise_id = $1 and r.user_id = $2 and r.deleted_at is null and r.done_at is null`,
+    [promiseId, userId],
+  );
+  return found.rows[0] ?? null;
+}
+
+const notSent = (pings: SavedPing[]): Ping[] => pings.filter((p) => !p.sent).map(({ day, time }) => ({ day, time }));
+
+// What a move replaced: the pings not sent yet, and whether the row was on.
+export interface PingsBefore {
+  pings: Ping[];
+  on: boolean;
+}
+
+// Replaces a reminder's pings not sent yet with those still to come, works its day out again from all its pings, and
+// switches the row on as `on` says, or off with no ping still to come (as a new promise's row starts, spec "Smaller
+// rules").
+async function replacePings(db: Db, userId: string, now: Date, reminder: { id: string; pings: SavedPing[] }, pings: Ping[], on: boolean) {
+  const timeZone = await timeZoneOf(db, userId);
+  const toCome = unique(pings).filter((ping) => allToCome(timeZone, [ping], now));
+  const sent = reminder.pings.filter((p) => p.sent).map(({ day, time }) => ({ day, time }));
+  await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [reminder.id]);
+  await addPings(db, reminder.id, toCome);
+  await db.query(
+    `update reminders set day = $2, switched_off_at = case when $3 then null else coalesce(switched_off_at, $4) end
+     where id = $1`,
+    [reminder.id, reminderDay(null, [...sent, ...toCome]), on && toCome.length > 0, now],
+  );
+}
+
+// "Move your reminder too?" Move it too (spec acceptance): every ping not sent yet shifted by as much as the promise
+// moved (rules/reminders.ts shiftPings). A promise that gains or loses its time gets the default pings for its new
+// moment instead: there's no "as much" between a day and a time. A ping then in the past is dropped. Answers what it
+// replaced, for Undo; null when there was nothing to move.
+export async function movePromiseReminder(
+  db: Db,
+  userId: string,
+  now: Date,
+  promiseId: string,
+  from: { day: string; time: string | null },
+  to: { day: string; time: string | null },
+): Promise<PingsBefore | null> {
+  const reminder = await toPing(db, userId, promiseId);
+  const before = reminder === null ? [] : notSent(reminder.pings);
+  if (reminder === null || before.length === 0) return null;
+  const gainsOrLosesTime = (from.time === null) !== (to.time === null);
+  const moved = gainsOrLosesTime ? defaultPromisePings(await timeZoneOf(db, userId), now, to) : shiftPings(before, from, to);
+  await replacePings(db, userId, now, reminder, moved, reminder.on);
+  return { pings: before, on: reminder.on };
+}
+
+// Undo of a move: the pings it replaced, back, those still to come; and the row on or off as it was. A reminder done or
+// deleted since is left as it is.
+export async function putPingsBack(db: Db, userId: string, now: Date, promiseId: string, before: PingsBefore): Promise<void> {
+  const reminder = await toPing(db, userId, promiseId);
+  if (reminder !== null) await replacePings(db, userId, now, reminder, before.pings, before.on);
 }
 
 async function timeZoneOf(db: Db, userId: string): Promise<string> {
