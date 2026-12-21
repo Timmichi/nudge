@@ -279,6 +279,18 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ReminderTrayStates(.lateRow), named: "reminder-row-still-need-it", .light)
     }
 
+    /// Reminders in Coming up (spec 012, point 6 and decision 5; frame `ComingUp/reminders · month open`, redrawn):
+    /// No day yet shut and open, rows with a face or Just me's bell, the next ping or none, beside a promise. Break: a
+    /// reminder row drawn as heavy as a promise's white card, the next ping or its bell lost, Just me getting a face,
+    /// or No day yet losing its count or its titles.
+    /// In parts, so each picture stays under the 200 KB image limit.
+    @Test(arguments: [ColorScheme.light, .dark], [ComingUpRemindersStates.Part.noDayYet, .days])
+    func comingUpReminders(_ scheme: ColorScheme, _ part: ComingUpRemindersStates.Part) async throws {
+        try await assertSnapshot(
+            ComingUpRemindersStates(part),
+            named: "coming-up-reminders-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A promise's bell (spec F11, Q33; no frame): the bubble's small line with it and without. Break: the bell
     /// going from a promise with Remind me on, showing with it off, or taking the line's place.
     @Test func promiseBell() async throws {

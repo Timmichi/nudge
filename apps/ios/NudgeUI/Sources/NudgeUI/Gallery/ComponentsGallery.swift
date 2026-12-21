@@ -81,6 +81,7 @@ public struct ComponentsGallery: View {
                 CountsAsChipsStates()
                 Text("Coming up").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ComingUpRowsStates()
+                ComingUpRemindersStates()
                 Text("Chat lines").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatLinesStates()
                 Text("Chat ideas").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
