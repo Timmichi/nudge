@@ -53,6 +53,12 @@ const plain = (name: string): string => plainName(name).toLowerCase();
 // with no capitals ("李明") is found inside other letters too, as Chinese, Japanese and Thai have no spaces between
 // words ("给李明打电话").
 export function mentionedIn<T extends NamedFriend>(text: string, friends: T[]): T[] {
+  return mentionedAt(text, friends).map((found) => found.friend);
+}
+
+// The same friends, each with where its name first stands as a whole name in the words, so they can be put in the
+// order they were written.
+export function mentionedAt<T extends NamedFriend>(text: string, friends: T[]): { friend: T; at: number }[] {
   const spans = friends.map((friend) => {
     const name = plainName(friend.shortName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (name === "") return [];
@@ -62,7 +68,10 @@ export function mentionedIn<T extends NamedFriend>(text: string, friends: T[]): 
   });
   const inside = (span: { from: number; to: number }) =>
     spans.flat().some((other) => other.from <= span.from && other.to >= span.to && other.to - other.from > span.to - span.from);
-  return friends.filter((_, i) => (spans[i] ?? []).some((span) => !inside(span)));
+  return friends.flatMap((friend, i) => {
+    const whole = (spans[i] ?? []).filter((span) => !inside(span));
+    return whole.length === 0 ? [] : [{ friend, at: Math.min(...whole.map((span) => span.from)) }];
+  });
 }
 
 // The most friends sent with a chat message, and how many go when there are more (spec 010, "The AI calls").

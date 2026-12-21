@@ -5,7 +5,7 @@ import type pg from "pg";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
-import { mentionedIn, plainName } from "../../rules/friend-names.js";
+import { mentionedAt, mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
@@ -72,12 +72,11 @@ function named(friends: StoredFriend[], text: string): StoredFriend | null {
 // for), then the friends your message names in the order you wrote them, then those named in the turns, newest turn
 // first. Two friends saved under the same name are neither: there's no telling which one a turn means.
 export function chatFriends(friends: StoredFriend[], text: string, turns: { text: string }[], first: StoredFriend | null): StoredFriend[] {
-  const key = (f: StoredFriend) => plainName(f.shortName).toLowerCase();
-  const unique = friends.filter((f) => friends.filter((other) => key(other) === key(f)).length === 1);
-  const inOrder = (words: string) => {
-    const lower = words.toLowerCase();
-    return mentionedIn(words, unique).sort((a, b) => lower.indexOf(key(a)) - lower.indexOf(key(b)));
-  };
+  const keys = friends.map((f) => plainName(f.shortName).toLowerCase());
+  const count = new Map<string, number>();
+  for (const key of keys) count.set(key, (count.get(key) ?? 0) + 1);
+  const unique = friends.filter((_, i) => count.get(keys[i] ?? "") === 1);
+  const inOrder = (words: string) => mentionedAt(words, unique).sort((a, b) => a.at - b.at).map((found) => found.friend);
   const named = [...(first === null ? [] : [first]), inOrder(text), ...turns.toReversed().map((turn) => inOrder(turn.text))].flat();
   return [...new Map(named.map((f) => [f.id, f])).values()].slice(0, ABOUT_MOST);
 }

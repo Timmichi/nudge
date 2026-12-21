@@ -117,7 +117,7 @@ describe("POST /v1/agent/messages", () => {
     const first = Array.isArray(content) && content[0]?.type === "text" ? content[0].text : "";
     // Due 14 days after he was added.
     const about = { name: "Noah", rhythm: "every 14 days", due: "Fri Aug 29" };
-    expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about: [about] });
+    expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about });
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order
@@ -149,20 +149,24 @@ describe("POST /v1/agent/messages", () => {
     await noted("Sam", 22, "2031-08-01");
     await noted("Priya", 8, "2031-08-02");
     await noted("Leo", 8, "2031-08-03");
+    // "Samantha" holds "Sam" but isn't him: the order is where each whole name stands (from /code-review).
     const turns = [
       { from: "you", text: "Noah's moving to Lisbon" },
       { from: "nudge", text: "That's big news." },
       { from: "you", text: "Leo and Ana might come too" },
     ];
-    await tell(a, { text: "dinner with Sam and Priya?", turns });
+    await tell(a, { text: "Samantha asked: dinner with Priya and Sam?", turns });
     const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
     const content = request?.messages[0]?.content;
     const texts = Array.isArray(content) ? content.map((block) => (block.type === "text" ? block.text : "")) : [];
-    const about = (JSON.parse(texts[0] ?? "{}") as { about?: { name: string }[] }).about;
-    expect(about?.map((f) => f.name)).toEqual(["Sam", "Priya", "Leo"]);
+    // The message names two, so none of them is the one ideas are for: all three go as background.
+    const sentAbout = JSON.parse(texts[0] ?? "{}") as { about?: unknown; alsoAbout?: { name: string }[] };
+    expect(sentAbout.about).toBeUndefined();
+    expect(sentAbout.alsoAbout?.map((f) => f.name)).toEqual(["Priya", "Sam", "Leo"]);
     const notes = texts.slice(1).map((block) => [...block.matchAll(/"note":(\d+)/g)].map((m) => Number(m[1])));
     const from = (first: number, count: number) => Array.from({ length: count }, (_, i) => first + i);
-    expect(notes).toEqual([from(1, 20), from(21, 5), from(26, 5)]);
+    // Priya has 8 lines, all sent; Sam 22, his newest 5; Leo 8, his newest 5.
+    expect(notes).toEqual([from(1, 8), from(9, 5), from(14, 5)]);
   });
 
   // Spec 010, "The AI calls": your friends go with the message for Nudge to pick from, as plain names, with the full
