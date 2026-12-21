@@ -70,6 +70,8 @@ enum ReminderCalls {
             case .ok(let resent): return .saved(item(try resent.body.json))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .notFound: return .refused("not_found")
+            // Only with fromBubbleId (Remind me instead), which this card doesn't send: the nudge couldn't be Skipped.
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "not_open")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
