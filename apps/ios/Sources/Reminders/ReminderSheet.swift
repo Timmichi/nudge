@@ -149,7 +149,7 @@ struct ReminderSheet: View {
     /// A reminder already made: "Reminder · Sam", or "Reminder · Just me".
     private var eyebrow: String {
         let friend = friends.all.first { $0.id == draft.friendId }
-        return "Reminder · \(draft.friendId == nil ? "Just me" : friend?.name ?? "")"
+        return "Reminder · \(draft.friendId == nil ? "Just me" : friend.map { plainName($0.name) } ?? "")"
     }
 
     private var back: String {
