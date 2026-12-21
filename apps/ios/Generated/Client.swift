@@ -5322,6 +5322,202 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Move a day's page to Recently deleted
+    ///
+    /// It waits there 30 days with its lines and tags, hidden from the Notes list, search, your friends' pages and Nudge's AI, until restored. 404 when you have no note that day.
+    ///
+    /// - Remark: HTTP `DELETE /v1/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/delete(deleteNote)`.
+    internal func deleteNote(_ input: Operations.deleteNote.Input) async throws -> Operations.deleteNote.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.deleteNote.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/notes/{}",
+                    parameters: [
+                        input.path.day
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.deleteNote.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.deleteNote.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.deleteNote.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.deleteNote.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Bring a day's page back from Recently deleted
+    ///
+    /// Answers the page as GET does, with its lines and tags as they were. Not deleted: answered as it is. 404 when you have no note that day, or its 30 days are up.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/{day}/restore`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/restore/post(restoreNote)`.
+    internal func restoreNote(_ input: Operations.restoreNote.Input) async throws -> Operations.restoreNote.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.restoreNote.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/notes/{}/restore",
+                    parameters: [
+                        input.path.day
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.restoreNote.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.restoreNote.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.restoreNote.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.restoreNote.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.restoreNote.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.restoreNote.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// The default pings for a promise's Remind me row or a reminder card
     ///
     /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.

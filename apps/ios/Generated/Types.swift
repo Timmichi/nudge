@@ -265,6 +265,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /v1/notes/{day}`.
     /// - Remark: Generated from `#/paths//v1/notes/{day}/put(saveNote)`.
     func saveNote(_ input: Operations.saveNote.Input) async throws -> Operations.saveNote.Output
+    /// Move a day's page to Recently deleted
+    ///
+    /// It waits there 30 days with its lines and tags, hidden from the Notes list, search, your friends' pages and Nudge's AI, until restored. 404 when you have no note that day.
+    ///
+    /// - Remark: HTTP `DELETE /v1/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/delete(deleteNote)`.
+    func deleteNote(_ input: Operations.deleteNote.Input) async throws -> Operations.deleteNote.Output
+    /// Bring a day's page back from Recently deleted
+    ///
+    /// Answers the page as GET does, with its lines and tags as they were. Not deleted: answered as it is. 404 when you have no note that day, or its 30 days are up.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/{day}/restore`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/restore/post(restoreNote)`.
+    func restoreNote(_ input: Operations.restoreNote.Input) async throws -> Operations.restoreNote.Output
     /// The default pings for a promise's Remind me row or a reminder card
     ///
     /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
@@ -1045,6 +1059,36 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Move a day's page to Recently deleted
+    ///
+    /// It waits there 30 days with its lines and tags, hidden from the Notes list, search, your friends' pages and Nudge's AI, until restored. 404 when you have no note that day.
+    ///
+    /// - Remark: HTTP `DELETE /v1/notes/{day}`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/delete(deleteNote)`.
+    internal func deleteNote(
+        path: Operations.deleteNote.Input.Path,
+        headers: Operations.deleteNote.Input.Headers = .init()
+    ) async throws -> Operations.deleteNote.Output {
+        try await deleteNote(Operations.deleteNote.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Bring a day's page back from Recently deleted
+    ///
+    /// Answers the page as GET does, with its lines and tags as they were. Not deleted: answered as it is. 404 when you have no note that day, or its 30 days are up.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/{day}/restore`.
+    /// - Remark: Generated from `#/paths//v1/notes/{day}/restore/post(restoreNote)`.
+    internal func restoreNote(
+        path: Operations.restoreNote.Input.Path,
+        headers: Operations.restoreNote.Input.Headers = .init()
+    ) async throws -> Operations.restoreNote.Output {
+        try await restoreNote(Operations.restoreNote.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// The default pings for a promise's Remind me row or a reminder card

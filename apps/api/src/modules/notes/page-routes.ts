@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { todayFor } from "../../rules/day.js";
+import { dayAt, todayFor } from "../../rules/day.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
+import type { NoteBin } from "./deleted.js";
 import { NOTE_MAX } from "./lines.js";
 import type { PageStore } from "./pages.js";
 import type { PageSaver } from "./save-page.js";
@@ -53,7 +54,7 @@ const NotSaved = z.object({ error: z.enum(["changed", "note_full", "in_recently_
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 // The Notes tab's pages (specs/015-notes, plan.md "Routes"). Needs your account.
-export function pageRoutes(notes: PageStore & PageSaver, users: UserStore, clock: () => Date) {
+export function pageRoutes(notes: PageStore & PageSaver & NoteBin, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/notes",
@@ -123,6 +124,52 @@ export function pageRoutes(notes: PageStore & PageSaver, users: UserStore, clock
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "saved") return reply.code(409).send({ error: result.status });
         return reply.send({ ...result.page, crisis: result.crisis });
+      },
+    );
+    app.withTypeProvider<ZodTypeProvider>().delete(
+      "/v1/notes/:day",
+      {
+        schema: {
+          operationId: "deleteNote",
+          summary: "Move a day's page to Recently deleted",
+          description:
+            "It waits there 30 days with its lines and tags, hidden from the Notes list, search, your friends' pages " +
+            "and Nudge's AI, until restored. 404 when you have no note that day.",
+          security: [{ bearerAuth: [] }],
+          params: Day,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        if (!(await notes.deleteNote(account.id, request.params.day, clock()))) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
+
+    app.withTypeProvider<ZodTypeProvider>().post(
+      "/v1/notes/:day/restore",
+      {
+        schema: {
+          operationId: "restoreNote",
+          summary: "Bring a day's page back from Recently deleted",
+          description:
+            "Answers the page as GET does, with its lines and tags as they were. Not deleted: answered as it is. " +
+            "404 when you have no note that day, or its 30 days are up.",
+          security: [{ bearerAuth: [] }],
+          params: Day,
+          response: { 200: Page, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        // Real days, as the wipe counts them.
+        const real = dayAt(account.timeZone, clock()).date;
+        const page = await notes.restoreNote(account.id, account.timeZone, real, request.params.day);
+        if (page === null) return reply.code(404).send({ error: "not_found" });
+        return reply.send(page);
       },
     );
   };

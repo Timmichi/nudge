@@ -8,6 +8,7 @@ import type { AppleIdOf, DeleteSignIn } from "../../src/modules/me/supabase-admi
 import { createUserStore } from "../../src/modules/me/users.js";
 import { createFriendStore } from "../../src/modules/friends/friends.js";
 import { createBubbleStore } from "../../src/modules/today/bubbles.js";
+import { createNoteBin } from "../../src/modules/notes/deleted.js";
 import { createNoteStore } from "../../src/modules/notes/lines.js";
 import { createPageStore } from "../../src/modules/notes/pages.js";
 import { createPageSaver } from "../../src/modules/notes/save-page.js";
@@ -129,7 +130,7 @@ export async function testAccounts(
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool, ai),
-    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool) },
+    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
     // On, with Anthropic faked by `ai` (or none: the agent is off).
     agent: createAgent(pool, ai, {

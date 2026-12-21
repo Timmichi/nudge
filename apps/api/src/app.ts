@@ -20,6 +20,7 @@ import { answerRoutes } from "./modules/promises/answer-routes.js";
 import { nudgeAnswerRoutes } from "./modules/nudges/answer-routes.js";
 import { rerollRoutes } from "./modules/nudges/reroll-routes.js";
 import { draftRoutes } from "./modules/show-up/draft-routes.js";
+import type { NoteBin } from "./modules/notes/deleted.js";
 import type { NoteStore } from "./modules/notes/lines.js";
 import { pageRoutes } from "./modules/notes/page-routes.js";
 import type { PageStore } from "./modules/notes/pages.js";
@@ -66,7 +67,7 @@ export interface AppConfig {
   bubbles: BubbleStore;
   // Your notes (notes, note_lines, note_tags). The server passes the real store; tests that don't use notes pass one
   // that's never called.
-  notes: NoteStore & PageStore & PageSaver;
+  notes: NoteStore & PageStore & PageSaver & NoteBin;
   // Your reminders and their pings (reminders, reminder_pings), and the phones that get them (devices). The server
   // passes the real store; tests that don't use reminders pass one that's never called.
   reminders: ReminderStore & ReminderAnswers & DeviceStore;
