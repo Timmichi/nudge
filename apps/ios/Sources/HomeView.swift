@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var comingUp: ComingUpStore
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
+    @State private var aiConsent: AIConsentStore
     /// Settings › Notifications, over Settings: from its row, or from the link in iOS Settings.
     @State private var notificationsShown = false
     /// The link in iOS Settings was tapped while Settings wasn't open: Notifications opens once Settings has appeared,
@@ -72,6 +73,7 @@ struct HomeView: View {
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
+        _aiConsent = State(initialValue: AIConsentStore(api: api))
         _chat = State(initialValue: ChatStore(api: api, account: account))
         _speaking = State(initialValue: Speaking(api: api, listener: SpeechListener()))
     }
@@ -212,7 +214,7 @@ struct HomeView: View {
                         SettingsView(
                             signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted, notifications: notificationSettings,
-                            notificationsShown: $notificationsShown
+                            notificationsShown: $notificationsShown, aiConsent: aiConsent
                         )
                         .onAppear {
                             guard notificationsWaitForSettings else { return }

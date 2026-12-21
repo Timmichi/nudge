@@ -1,8 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, Notifications, Recently
-/// deleted, then Sign out and Delete account, and the app version. The other rows in the frame come with their features (spec F1).
+/// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, Notifications, Privacy,
+/// Recently deleted, then Sign out and Delete account, and the app version. The other rows in the frame come with their features (spec F1).
 struct SettingsView: View {
     let signOut: () async -> Void
     /// Confirms with Apple, then deletes the account; `nil` when you closed Apple's sheet, so nothing happened.
@@ -16,6 +16,8 @@ struct SettingsView: View {
     var notifications: NotificationSettingsStore?
     /// Settings › Notifications is open; HomeView opens it from the link in iOS Settings.
     var notificationsShown: Binding<Bool> = .constant(false)
+    /// Settings › Privacy's "Let Nudge use AI" switch; nil in the -settings preview, which has no server.
+    var aiConsent: AIConsentStore?
     @State private var recentlyDeletedShown = false
     @State private var deleteSheetShown = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
@@ -45,6 +47,7 @@ struct SettingsView: View {
                         SettingsRow("Notifications") { notificationsShown.wrappedValue = true }
                     }
                 }
+                if let aiConsent, aiConsent.allowed != nil || aiConsent.loadFailed { privacy(aiConsent) }
                 if recentlyDeleted != nil {
                     SettingsGroup {
                         SettingsRow("Recently deleted", subtitle: "Friends and promises, for 30 days") {
@@ -73,6 +76,19 @@ struct SettingsView: View {
         .settingsBackground()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { deleteSheetShown = showDeleteSheet }
+        .task { await aiConsent?.load() }
+        .nudgeSheet(
+            isPresented: Binding {
+                aiConsent?.sheetShown ?? false
+            } set: {
+                aiConsent?.sheetShown = $0
+            }
+        ) {
+            if let aiConsent {
+                AgentConsentSheet(
+                    allowing: aiConsent.allowing, allow: { Task { await aiConsent.allow() } }, notNow: aiConsent.notNow)
+            }
+        }
         .navigationDestination(isPresented: notificationsShown) {
             if let notifications { NotificationsView(store: notifications) }
         }
@@ -81,6 +97,40 @@ struct SettingsView: View {
         }
         .nudgeSheet(isPresented: $deleteSheetShown) {
             DeleteAccountSheet(delete: deleteAccount, signOut: signOut) { deleteSheetShown = false }
+        }
+    }
+
+    /// Privacy (board "Exploring · Settings › Privacy · take back AI consent", Tim's OK 2026-12-21): off happens at once;
+    /// on asks with the consent sheet first.
+    private func privacy(_ aiConsent: AIConsentStore) -> some View {
+        let allowed = aiConsent.allowed ?? false
+        return VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            SettingsGroup("Privacy") {
+                SettingsSwitchRow(
+                    "Let Nudge use AI", subtitle: "Your words, notes and plans go to Anthropic (Claude)",
+                    isOn: Binding {
+                        allowed
+                    } set: { on in
+                        Task { await aiConsent.turn(on: on) }
+                    }
+                )
+                .disabled(aiConsent.saving || aiConsent.allowed == nil)
+            }
+            Group {
+                if aiConsent.loadFailed {
+                    Button("Couldn't check this. Try again") { Task { await aiConsent.load() } }
+                        .foregroundStyle(NudgeColor.danger)
+                } else if aiConsent.saveFailed {
+                    Text("Couldn't save that change. Try again.").foregroundStyle(NudgeColor.danger)
+                }
+                Text(
+                    allowed
+                        ? "You can turn it off at any time and still make everything by hand."
+                        : "Nothing goes to Anthropic. Nudge asks again the next time you send it a message."
+                )
+                .foregroundStyle(NudgeColor.quiet)
+            }
+            .font(NudgeFont.settingsSubtitle).padding(.horizontal, NudgeSpace.l)
         }
     }
 
