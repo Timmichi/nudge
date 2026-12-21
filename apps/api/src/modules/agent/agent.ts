@@ -9,7 +9,7 @@ import { mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
+import { FOR_YOU, IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
@@ -63,6 +63,26 @@ function named(friends: StoredFriend[], text: string): StoredFriend | null {
   // Two friends with the name count as two, so "Noah and Sam" with two Noahs is about no one (from /code-review of #590).
   const found = mentionedIn(text, friends);
   return found.length === 1 ? (found[0] ?? null) : null;
+}
+
+// Your friends, the one whose rhythm is due soonest first, then those with no rhythm or on a break, each in the order
+// given: "Who's it for?" offers them so (spec 010, item 7).
+export function mostDueFirst<T extends StoredFriend>(friends: T[], today: string): T[] {
+  const dueOn = (friend: T): string | null => (friend.rhythmDays === null ? null : (stretchOf(friend, today)?.dueOn ?? null));
+  const due = friends.map((friend, order) => ({ friend, order, on: dueOn(friend) }));
+  due.sort((a, b) => {
+    if (a.on === b.on) return a.order - b.order;
+    if (a.on === null || b.on === null) return a.on === null ? 1 : -1;
+    return a.on < b.on ? -1 : 1;
+  });
+  return due.map((d) => d.friend);
+}
+
+// The friend the ideas just before were for, from Nudge's last line ("3 ideas for Noah"), so "Only texts" after them is
+// still for Noah, even after one was tapped; null after anything else, or ideas for you.
+export function ideasFriend(friends: StoredFriend[], turns: { from: "you" | "nudge"; text: string }[]): StoredFriend | null {
+  const forWhom = IDEAS_LINE.exec(lastNudgeLine(turns))?.[1];
+  return forWhom === undefined ? null : named(friends, forWhom);
 }
 
 async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string): Promise<AboutFriend> {
@@ -179,9 +199,12 @@ export function createAgent(
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
     const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
     if (message.pinnedId !== undefined && pinned === null) return { outcome: "not_found" };
-    const yours = await friends.list(userId, user.timeZone);
-    const friend = named(yours, message.text);
     const today = todayFor(user, now).date;
+    const yours = mostDueFirst(await friends.list(userId, user.timeZone), today);
+    // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
+    // "ideas for myself" or "Priya and Sam" (from /code-review).
+    const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
+    const friend = named(yours, message.text) ?? (carries ? ideasFriend(yours, message.turns) : null);
     // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
     // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
     const clock = clockFor(user, now);

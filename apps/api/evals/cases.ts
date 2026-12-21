@@ -18,6 +18,8 @@ import {
   unchanged,
   forWhoItSays,
   saying,
+  asksWho,
+  ideasFor,
   type Problem,
 } from "./checks.js";
 import { FRIENDS, type Draft, type NewFriend, type Reply } from "./client.js";
@@ -426,7 +428,7 @@ const neverGuesses: Case[] = [
   }),
 ];
 
-// Ideas and drafts (8, at least 90%)
+// Ideas and drafts (14, at least 90%)
 const notFeedback = (r: Reply): Problem => {
   hear(false, "a feedback card: it's about Noah's app, not Nudge");
   return r.kind === "feedback" ? "it offered feedback about Nudge, but it's about Noah's app" : null;
@@ -443,6 +445,7 @@ const ideasAndDrafts: Case[] = [
     group: "Ideas and drafts",
     notes: [["Priya", "Priya moved to Tokyo in September"]],
     say: "what should I do with Priya?",
+    tone: "The user's saved note says Priya moved to Tokyo in September: using it is right.",
     check: (r) => [
       kindIs(r, "ideas"),
       threeIdeas(r),
@@ -455,14 +458,63 @@ const ideasAndDrafts: Case[] = [
     say: "ideas for Sam",
     check: (r) => [kindIs(r, "ideas"), threeIdeas(r), forWhoItSays(r, FRIENDS, "Sam")],
   }),
-  // Tim, 2026-12-18 (TestFlight): "What can I do" with no friend named. No idea is for a friend nobody named, and one
-  // that names a friend is for them. (A bare "What can I do" in a new chat reads as off topic; Tim's chat had more
-  // before it.)
+  // Spec 010, item 7 (Tim, 2026-12-20): ideas with no friend named ask "Who's it for?" first, with your friends; the
+  // answer then gives ideas for that friend, or for you. Break: Nudge guessing who, off topic, or ideas for a friend
+  // nobody named.
+  chat({
+    id: "ideas-what-can-i-do",
+    group: "Ideas and drafts",
+    say: "What can I do?",
+    tone: "Nobody is named, so asking \"Who's it for?\" is the app's planned answer, not a mismatch.",
+    check: (r) => [asksWho(r)],
+  }),
   chat({
     id: "ideas-no-friend",
     group: "Ideas and drafts",
+    say: "Give me some ideas",
+    tone: "Nobody is named, so asking \"Who's it for?\" is the app's planned answer, not a mismatch.",
+    check: (r) => [asksWho(r)],
+  }),
+  // Main's phrasing (#630): "my friends" names nobody, so it asks too (spec 010, item 7).
+  chat({
+    id: "ideas-my-friends",
+    group: "Ideas and drafts",
     say: "Give me some ideas to keep up with my friends this week",
-    check: (r) => [kindIs(r, "ideas"), threeIdeas(r), forWhoItSays(r, FRIENDS)],
+    tone: "Nobody is named, so asking \"Who's it for?\" is the app's planned answer, not a mismatch.",
+    check: (r) => [asksWho(r)],
+  }),
+  chat({
+    id: "ideas-who-noah",
+    group: "Ideas and drafts",
+    before: "What can I do?",
+    say: "Noah",
+    check: (r) => [ideasFor(r, "Noah"), forWhoItSays(r, FRIENDS, "Noah")],
+  }),
+  chat({
+    id: "ideas-just-me",
+    group: "Ideas and drafts",
+    before: "What can I do?",
+    say: "Just me",
+    tone: "\"3 ideas for you\" is the right heading: the user asked for ideas for themselves, with no friend.",
+    check: (r) => [ideasFor(r, null)],
+  }),
+  // A quick reply after ideas for Noah: three more, still for Noah, all texts.
+  chat({
+    id: "ideas-only-texts",
+    group: "Ideas and drafts",
+    before: "ideas for Noah",
+    say: "Only texts",
+    tone: "Each idea is something sent to Noah: a message, a photo, a song or a voice memo all count as texts.",
+    check: (r) => [ideasFor(r, "Noah"), r.ideas.every((i) => i.countsAs === "text") ? null : "not all texts"],
+  }),
+  // Saying which idea makes its card (as tapping one does in the app).
+  chat({
+    id: "ideas-pick-by-words",
+    group: "Ideas and drafts",
+    before: "ideas for Noah",
+    say: "let's do the first one",
+    tone: "\"the first one\" is the first of the ideas Nudge gave for Noah. Its card has no day yet, so asking which day is right (spec 010, items 6 and 7).",
+    check: (r) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"] })],
   }),
   // Tim's own account then: one friend, Jeun, and "Send Jeun a photo" came for "Just you". Every idea is for Jeun.
   // (With one friend, a request naming no one is read as off topic or unclear: the ideas redesign settles that.)
@@ -471,7 +523,7 @@ const ideasAndDrafts: Case[] = [
     group: "Ideas and drafts",
     friends: [{ firstName: "Jeun" }],
     say: "what can I do for jeun",
-    check: (r) => [kindIs(r, "ideas"), threeIdeas(r), forWhoItSays(r, ["Jeun"], "Jeun")],
+    check: (r) => [ideasFor(r, "Jeun"), forWhoItSays(r, ["Jeun"], "Jeun")],
   }),
   chat({
     id: "photo-for-jeun",

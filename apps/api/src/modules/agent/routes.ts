@@ -91,6 +91,10 @@ const AnswerShape = z
           )
           .optional(),
         words: z.string().optional(),
+        whoFor: z
+          .array(z.string())
+          .optional()
+          .describe('Ideas with no friend named: Nudge asks "Who\'s it for?" with these friends, most due first (and Just me), and no ideas yet'),
       })
       .optional(),
   })

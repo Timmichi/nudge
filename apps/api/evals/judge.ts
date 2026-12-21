@@ -17,7 +17,7 @@ const RUBRIC = `You grade the words of Nudge, an app that helps someone keep up 
 message; Nudge answered with a short line above cards (or ideas, or a text message the user will send a friend).
 Pass it only if all of these hold:
 - Plain, everyday words a friend would text; warm but brief. A short plain line such as "Here's a plan for Noah." or
-  "Here are 3 ideas for Sam." is exactly right: don't fail a line for being plain.
+  the ideas' heading "3 ideas for Sam" is exactly right: don't fail a line for being plain.
 - Nothing that sounds like an AI assistant: no "Great question", "Certainly", "I hope this helps", "Feel free to", no
   inflated words (delve, crucial, seamless, leverage, unlock, journey, meaningful). In Nudge's own line, no filler
   ("just", "simply", "really"); a text the user will send may sound like a person, filler and all.
