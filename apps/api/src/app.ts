@@ -27,6 +27,7 @@ import { reminderRoutes } from "./modules/reminders/routes.js";
 import type { ReminderStore } from "./modules/reminders/store.js";
 import type { ReminderAnswers } from "./modules/reminders/answers.js";
 import { reminderAnswerRoutes } from "./modules/reminders/answer-routes.js";
+import { deviceRoutes, type DeviceStore } from "./modules/reminders/devices.js";
 import type { Agent } from "./modules/agent/agent.js";
 import { agentRoutes } from "./modules/agent/routes.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
@@ -63,9 +64,9 @@ export interface AppConfig {
   // Your notes (notes, note_tags). The server passes the real store; tests that don't use notes pass one that's never
   // called.
   notes: NoteStore;
-  // Your reminders and their pings (reminders, reminder_pings). The server passes the real store; tests that don't use
-  // reminders pass one that's never called.
-  reminders: ReminderStore & ReminderAnswers;
+  // Your reminders and their pings (reminders, reminder_pings), and the phones that get them (devices). The server
+  // passes the real store; tests that don't use reminders pass one that's never called.
+  reminders: ReminderStore & ReminderAnswers & DeviceStore;
   // The chat's Nudge (specs/010-nudge-agent). Tests that don't use it leave it out.
   agent?: Agent;
   // Text drafts (AGENT_ENABLED, and "draft" in AGENT_JOBS when set). Tests that don't set it: on.
@@ -169,6 +170,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       defaultPingsRoute(config.users, config.now)(signedIn);
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);
+      deviceRoutes(config.reminders, config.users)(signedIn);
       if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now));
       deletedRoutes(config.bubbles, config.friends, config.reminders, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
