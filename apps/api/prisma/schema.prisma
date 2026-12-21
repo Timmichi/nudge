@@ -81,6 +81,8 @@ model Friend {
   lastName       String?        @map("last_name")
   // Names you've tagged them by by hand ("Pri"), so code tags the next line that says them (spec 015).
   otherNames     String[]       @default([]) @map("other_names")
+  // Patterns you removed from What Nudge knows ("mostly:text"), never shown or sent again (spec 015).
+  hiddenPatterns String[]       @default([]) @map("hidden_patterns")
   // The phone's Contacts identifier, so the app reads the photo on the phone. No photo is ever uploaded.
   contactId      String?        @map("contact_id")
   // Empty means rhythm None: never overdue.

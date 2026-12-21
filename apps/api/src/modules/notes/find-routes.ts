@@ -2,12 +2,13 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayFor } from "../../rules/day.js";
+import { isPatternKey } from "../../rules/patterns.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import type { LineFinder } from "./find.js";
 import type { KnowsStore } from "./knows.js";
-import { PageLine } from "./page-routes.js";
+import { BadRequest, PageLine } from "./page-routes.js";
 
 const Found = z.object({
   // Newest day first, each day's lines in page order; `day` is the page the line is on, for Open.
@@ -81,5 +82,28 @@ export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clo
       },
     );
 
+    app.withTypeProvider<ZodTypeProvider>().delete(
+      "/v1/friends/:id/patterns/:key",
+      {
+        schema: {
+          operationId: "hideFriendPattern",
+          summary: "Remove a pattern from What Nudge knows",
+          description:
+            "The pattern (its `key`, as GET /v1/friends/:id/notes sends it) is never shown or sent to Nudge's AI " +
+            "again for this friend. The same key again changes nothing (204). 400 for a key that isn't a pattern; " +
+            "404 when they aren't your friend or are in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          params: z.object({ id: z.uuid(), key: z.string().max(40) }),
+          response: { 204: z.null(), 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        if (!isPatternKey(request.params.key)) return reply.code(400).send({ error: "bad_request" });
+        if (!(await notes.hidePattern(account.id, request.params.id.toLowerCase(), request.params.key))) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
   };
 }

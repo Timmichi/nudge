@@ -58,6 +58,7 @@ const noNotes: NoteStore & PageStore & PageSaver & NoteBin & LineChanger & LineF
   search: () => Promise.reject(new Error("not used")),
   friendLines: () => Promise.reject(new Error("not used")),
   knows: () => Promise.reject(new Error("not used")),
+  hidePattern: () => Promise.reject(new Error("not used")),
 };
 const noReminders = new Proxy({} as ReminderStore & ReminderAnswers & DeviceStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
