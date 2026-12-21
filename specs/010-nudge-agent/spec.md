@@ -83,8 +83,8 @@ is saved: the card's saved line says it.
   about $0.0006, plus about $0.0001 for the safety check: under a tenth of a cent. Each more friend the chat is
   about adds about 2,000 tokens. A 15-message conversation is about 1 cent. Ten testers sending 30 messages a day
   for a month is about 9,000 messages and $7, inside the 20,000 a month cap. But 100 a day lets one person send about
-  3,000 a month, so 7 heavy users could reach the cap, which switches AI off for everyone (still open, below). To
-  check against the first week's logs.
+  3,000 a month, so 7 heavy users could reach the cap, which switches AI off for everyone (decided below: watch the
+  logs, raise it at half). To check against the first week's logs.
 - The daily limit: talking uses more messages than making cards, so chat messages get 100 a day of their own
   (decided below).
 - Evals: new groups (Tests, below).
@@ -98,14 +98,10 @@ for everything")
 - An offer shows the filled card with its button; one tap saves. Not chosen: "Yes" first, then the card, then Save.
 - The daily limit: 100 chat messages a day (worst case about 8 cents a person a day), with Tidy counted in them.
   Nightly nudges, rerolls and Text drafts keep their own 40. Not chosen: 40 a day for everything.
-
-**Still open for Tim** (found by /code-review after the daily limit was picked)
-1. **The month's cap with 100 a day:** at 100 a day, 7 heavy users can reach the 20,000 a month cap, and then AI
-   stops for everyone until the month ends.
-   - A. Raise the month's cap to 40,000 calls (about $35 at most) and the Anthropic Console backstop from $25 to $50.
-   - B. Keep 20,000 and lower chat messages to 60 a day.
-   - C. Keep both, and watch the first month's logs.
-   - Recommend **A**: few testers, low cost, and nobody loses AI because of someone else.
+- The month's cap stays 20,000 calls, with 100 chat messages a day (Tim, 2026-12-20: "Go with C."). At 100 a day, 7
+  heavy users could reach it and switch AI off for everyone, so the first month's logs are watched. Raise the cap
+  when a month passes 10,000 calls (half of it), and before more testers join. Not chosen: raising it now to 40,000
+  with a $50 Console backstop, or lowering chat messages to 60 a day.
 
 ## What you can do when F9 is done
 
