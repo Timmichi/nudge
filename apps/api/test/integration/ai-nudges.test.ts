@@ -228,7 +228,7 @@ describe("writeNudges", () => {
     );
     const badKey = fakeAnthropic(error);
     expect(await writeNudges(badKey.ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
-    expect(badKey.reported).toEqual(["Anthropic 401 authentication_error: invalid x-api-key: AuthenticationError 401"]);
+    expect(badKey.reported).toEqual(["Anthropic 401 authentication_error: invalid x-api-key: turned away (AuthenticationError 401)"]);
   });
 
   // Break: each friend picking from the list alone, so everyone on a night without AI gets the same nudge.
