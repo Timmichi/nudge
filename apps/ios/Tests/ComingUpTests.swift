@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Nudge
+@testable import NudgeUI
 
 /// Coming up (specs/005-promises, "Coming up": `{ days: [{ date, name, items }], months: [{ month, name, count, days }]
 /// }`; the app filters and searches friends' names, what and details).
@@ -119,5 +120,11 @@ import Testing
         #expect(dinner.matches("dinn"))
         #expect(dinner.matches("boxes"))
         #expect(!dinner.matches("Priya"))
+    }
+
+    // Break: VoiceOver reads "1 reminders, collapsed" (docs/copy.md: digits, and the right singular).
+    @Test(arguments: [(1, false, "1 reminder, collapsed"), (2, true, "2 reminders, expanded")])
+    func noDayYetIsReadAloudInTheRightNumber(_ count: Int, _ open: Bool, _ words: String) {
+        #expect(NoDayYetRow.spoken(count: count, isOpen: open) == words)
     }
 }
