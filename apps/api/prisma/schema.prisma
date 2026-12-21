@@ -313,6 +313,9 @@ model AiCall {
   // Your message and the answer (F9): emptied 14 days on, and when the account is deleted; never for tidy or a crisis.
   inputText    String?  @map("input_text")
   outputText   String?  @map("output_text")
+  // Milliseconds from sending the request to having the whole answer (or giving up on a failed one), timed on the
+  // server. Empty for a capped call, never sent, and for calls from before 2026-12-20.
+  durationMs   Int?     @map("duration_ms")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)

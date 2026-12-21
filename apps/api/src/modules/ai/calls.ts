@@ -91,6 +91,9 @@ export interface Call {
   // What was sent and answered, kept 14 days for debugging (specs/010-nudge-agent, decision 10); never for tidy or
   // crisis.
   words?: { input: string; output: string | null } | undefined;
+  // Milliseconds from sending the request to having the whole answer, or to giving up on a failed one (askOnce).
+  // Left out for a capped call, which is never sent.
+  durationMs?: number | undefined;
 }
 
 // Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
@@ -99,12 +102,12 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
   const price = pricesFor(call.inputTokens);
   await db.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id,
-                           action_id, input_text, output_text)
+                           action_id, input_text, output_text, duration_ms)
      values ((select id from users where id = $1), $2, $3, $4::int, $5::int,
              trim_scale(($4::int * $6::numeric + $5::int * $7::numeric) / 1000000), $8, $9,
              (select id from bubbles where id = $10::uuid), $11::uuid,
              -- An account deleted while its call was out keeps no words (ai_calls_words).
-             (select $12::text from users where id = $1), (select $13::text from users where id = $1))`,
+             (select $12::text from users where id = $1), (select $13::text from users where id = $1), $14::int)`,
     [
       call.userId,
       call.purpose,
@@ -119,6 +122,7 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
       call.draft?.actionId ?? call.actionId ?? null,
       call.words?.input ?? null,
       call.words?.output ?? null,
+      call.durationMs ?? null,
     ],
   );
 }

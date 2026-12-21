@@ -170,19 +170,28 @@ const waitMayHelp = (error: unknown): boolean =>
 // One call for a user, within the caps: logged as one row in ai_calls (capped when a cap stopped it, and then not
 // sent), its answer read by `read`. A failed call costs nothing and doesn't count towards a cap. `cap` says which cap
 // stopped it; `value` is null unless the answer was read as ok. `draft` ties a text_draft call to its bubble and actionId.
-// One request, or null when it failed (an outage, a timeout). Anthropic's own errors count as failed; anything else is
-// a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is reported too, by its name and
-// status only.
-export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, within?: number): Promise<Message | null> {
+// One request: its answer, or null when it failed (an outage, a timeout), and how long it took in milliseconds, from
+// sending it to having the whole answer or giving up (the SDK's quick retries included). Anthropic's own errors count
+// as failed; anything else is a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is
+// reported too, by its name and status only.
+export interface Asked {
+  message: Message | null;
+  durationMs: number;
+}
+export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, within?: number): Promise<Asked> {
+  const sent = performance.now();
+  const took = () => Math.round(performance.now() - sent);
   try {
-    return await ai.ask(request, within);
+    const message = await ai.ask(request, within);
+    return { message, durationMs: took() };
   } catch (error) {
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
+    const durationMs = took();
     if (!waitMayHelp(error)) {
       const status = error instanceof Anthropic.APIError ? ` ${String(error.status)}` : "";
       ai.report("A call to Anthropic was turned away", `${error.name}${status}`);
     }
-    return null;
+    return { message: null, durationMs };
   }
 }
 
@@ -203,14 +212,14 @@ export async function askCounted<T>(
     await logCall(db, { ...call, result: "capped" }, now);
     return { result: "capped", cap, value: null };
   }
-  const message = await askOnce(ai, request, within);
+  const { message, durationMs } = await askOnce(ai, request, within);
   if (message === null) {
-    await logCall(db, { ...call, result: "failed" }, now);
+    await logCall(db, { ...call, result: "failed", durationMs }, now);
     return { result: "failed", cap: null, value: null };
   }
   const { result, value } = read(message);
   const { input_tokens: inputTokens, output_tokens: outputTokens } = message.usage;
-  await logCall(db, { ...call, inputTokens, outputTokens, result }, now);
+  await logCall(db, { ...call, inputTokens, outputTokens, result, durationMs }, now);
   return { result, cap: null, value };
 }
 
