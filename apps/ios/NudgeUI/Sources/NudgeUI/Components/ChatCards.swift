@@ -80,6 +80,7 @@ public struct ChatPromiseFields: View {
     let countsAs: CountsAs?
     let reminder: String?
     let changed: Set<ChatPromisePart>
+    let guessed: Set<ChatPromisePart>
     let editing: ChatPromisePart?
     let pickCountsAs: ((CountsAs) -> Void)?
     let saved: Bool
@@ -99,6 +100,7 @@ public struct ChatPromiseFields: View {
     ///     the row isn't drawn on any card, so no card changes size.
     ///   - changed: the parts the last change touched, lit for a moment.
     ///   - editing: the part being changed at the bottom of the chat, pink until kept or put back.
+    ///   - guessed: the day or time that is Nudge's guess ("this weekend"), in its chip with a "?" until you pick it.
     ///   - pickCountsAs: Counts as opens iOS's menu, as on the New promise sheet; picking is the change. Nil: its row
     ///     is tapped like the others.
     ///   - saved: the card is saved: the Change links fade, empty parts say "No time" and "No details", and nothing
@@ -107,7 +109,8 @@ public struct ChatPromiseFields: View {
     public init(
         what: String?, details: String, who: String, whoNeeded: Bool = false, day: String?, time: String?,
         countsAs: CountsAs?, reminder: String?, changed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil,
-        pickCountsAs: ((CountsAs) -> Void)? = nil, saved: Bool = false, tap: @escaping (ChatPromisePart) -> Void
+        guessed: Set<ChatPromisePart> = [], pickCountsAs: ((CountsAs) -> Void)? = nil, saved: Bool = false,
+        tap: @escaping (ChatPromisePart) -> Void
     ) {
         self.what = what
         self.details = details
@@ -119,6 +122,7 @@ public struct ChatPromiseFields: View {
         self.reminder = reminder
         self.changed = changed
         self.editing = editing
+        self.guessed = guessed
         self.pickCountsAs = pickCountsAs
         self.saved = saved
         self.tap = tap
@@ -144,13 +148,14 @@ public struct ChatPromiseFields: View {
                 row(.day) {
                     FieldRow(
                         systemImage: "calendar", value: day ?? "Which day?",
-                        trailing: link(day == nil ? "Needed" : "Change"), oneLine: true)
+                        trailing: link(day == nil ? "Needed" : "Change"), oneLine: true,
+                        guess: guess(.day, set: day != nil))
                 }
                 row(.time) {
                     FieldRow(
                         systemImage: "clock", value: time ?? (saved ? "No time" : "Add a time"),
                         trailing: link(time == nil ? "Optional" : "Change"),
-                        oneLine: true, empty: time == nil)
+                        oneLine: true, empty: time == nil, guess: guess(.time, set: time != nil))
                 }
                 countsAsRow
                 if let reminder {
@@ -216,6 +221,12 @@ public struct ChatPromiseFields: View {
 
     private var neededWord: some View {
         Text("Needed").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+    }
+
+    /// The day or time in its guess chip while it's Nudge's guess; never on a saved card (Tim, 2026-12-20).
+    private func guess(_ part: ChatPromisePart, set: Bool) -> FieldRow.Guess {
+        guard guessed.contains(part), set, !saved else { return .none }
+        return editing == part ? .checking : .guessed
     }
 
     /// What a row says on its right: nothing once the card is saved.

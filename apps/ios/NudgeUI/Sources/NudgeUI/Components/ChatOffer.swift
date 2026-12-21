@@ -68,20 +68,24 @@ struct NoteDayChip: View {
 }
 
 /// Every state of talking with Nudge, for previews, the gallery and the snapshot tests (board row "talk first, save when
-/// you're ready"): a reply from two notes, the offer, promised, and Not now.
+/// you're ready"): a reply from two notes, the offer, promised, and Not now; and a guessed day and time (board
+/// "Guessed day marker"), as offered and while its tray is open.
 public struct ChatTalkStates: View {
     /// The replies and the offer; or the card promised and after Not now: the snapshot takes them apart to keep each
     /// picture under the repo's 200 KB.
-    public enum Part: Sendable { case offer, after }
+    public enum Part: Sendable { case offer, after, guess }
     let parts: Set<Part>
 
-    public init(_ parts: Set<Part> = [.offer, .after]) { self.parts = parts }
+    public init(_ parts: Set<Part> = [.offer, .after, .guess]) { self.parts = parts }
 
-    private func card(saved: String? = nil, notNow: Bool = false) -> some View {
+    private func card(
+        saved: String? = nil, notNow: Bool = false, guessed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil
+    ) -> some View {
         ChatCard(eyebrow: "New promise · Priya", saved: saved) {
             ChatPromiseFields(
                 what: "Dinner to celebrate the new job", details: "The Thai place on Valencia", who: "Priya",
-                day: "Sat, Dec 26", time: "7:00 PM", countsAs: .meetUp, reminder: nil, saved: saved != nil
+                day: "Sat, Dec 26", time: "7:00 PM", countsAs: .meetUp, reminder: nil, editing: editing,
+                guessed: guessed, saved: saved != nil
             ) { _ in }
         } footer: {
             ChatOfferButtons("Promise it", notNow: notNow, onSave: {}, onNotNow: {})
@@ -100,6 +104,10 @@ public struct ChatTalkStates: View {
             if parts.contains(.after) {
                 card(saved: "Promised · Dinner with Priya · Sat 7:00 PM")
                 card(notNow: true)
+            }
+            if parts.contains(.guess) {
+                card(guessed: [.day, .time])
+                card(guessed: [.day], editing: .day)
             }
         }
     }

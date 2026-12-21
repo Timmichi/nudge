@@ -16,21 +16,28 @@ public struct FieldRow: View {
         case none
     }
 
+    /// The value is Nudge's guess ("this weekend" read as Sat, Dec 26; spec 010, "A guessed day or time", board "Guessed
+    /// day marker"): it sits in a white chip with a hairline and a "?", as the Notes date chip. `checking` while its tray
+    /// is open: the chip turns maroon with the row.
+    public enum Guess: Sendable { case none, guessed, checking }
+
     let systemImage: String
     let label: String?
     let value: String
     let trailing: Trailing
     let oneLine: Bool
     let empty: Bool
+    let guess: Guess
 
     /// - Parameters:
     ///   - label: a quiet word before the value ("Counts as"); nil for none.
     ///   - value: what's set, in strong ink ("Tue, Dec 8", "Meet up").
     ///   - oneLine: a long value ends in "…" instead of wrapping, so the row keeps one height (a chat card's rows).
     ///   - empty: nothing is set and `value` says what to add ("Add a time"): quiet ink, not strong.
+    ///   - guess: the value is Nudge's guess, shown in its chip with a "?".
     public init(
         systemImage: String, label: String? = nil, value: String, trailing: Trailing = .link("Change"),
-        oneLine: Bool = false, empty: Bool = false
+        oneLine: Bool = false, empty: Bool = false, guess: Guess = .none
     ) {
         self.systemImage = systemImage
         self.label = label
@@ -38,6 +45,7 @@ public struct FieldRow: View {
         self.trailing = trailing
         self.oneLine = oneLine
         self.empty = empty
+        self.guess = guess
     }
 
     /// What the right side says, for VoiceOver too.
@@ -65,9 +73,13 @@ public struct FieldRow: View {
             if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).lineLimit(1) }
             // The link on the right is never cut short ("Fixe…", Tim 2026-12-14): it keeps its own width, and a long
             // value wraps onto a second line instead. The quiet label before the value gives way first.
-            Text(value).font(empty ? NudgeFont.text : NudgeFont.textStrong).foregroundStyle(valueInk)
-                .lineLimit(oneLine ? 1 : nil)
-                .fixedSize(horizontal: false, vertical: !oneLine).layoutPriority(1)
+            if guess == .none {
+                Text(value).font(empty ? NudgeFont.text : NudgeFont.textStrong).foregroundStyle(valueInk)
+                    .lineLimit(oneLine ? 1 : nil)
+                    .fixedSize(horizontal: false, vertical: !oneLine).layoutPriority(1)
+            } else {
+                guessChip.layoutPriority(1)
+            }
             Spacer(minLength: 0)
             if let trailingWords {
                 Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).fixedSize()
@@ -86,12 +98,25 @@ public struct FieldRow: View {
         .contentShape(Rectangle())
         // VoiceOver: "Counts as Meet up", then what tapping does ("Change"), or that it's locked.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([label, value].compactMap(\.self).joined(separator: " "))
+        .accessibilityLabel(
+            [label, value, guess == .none ? nil : "Nudge's guess"].compactMap(\.self).joined(separator: ", ")
+        )
         .accessibilityValue(trailing == .locked ? "Locked on its day" : "")
         .accessibilityHint(trailing == .locked ? "" : trailingWords ?? "")
     }
 
     private var valueInk: Color { trailing == .locked || empty ? NudgeColor.inkSoft : NudgeColor.ink }
+
+    /// The guess in its chip, "Sat, Dec 26?": on one line, as a chat card's rows are.
+    private var guessChip: some View {
+        let checking = guess == .checking
+        return Text("\(value)?").font(NudgeFont.textStrong).lineLimit(1)
+            .foregroundStyle(checking ? NudgeColor.maroon : NudgeColor.ink)
+            .padding(.horizontal, NudgeSpace.s).frame(minHeight: 30)
+            // While its tray is open the row's pink shows through, as on the board.
+            .background(Capsule().fill(checking ? Color.clear : NudgeColor.paper))
+            .overlay(Capsule().strokeBorder(checking ? NudgeColor.maroon : NudgeColor.chipEdge, lineWidth: 1))
+    }
 }
 
 extension View {
