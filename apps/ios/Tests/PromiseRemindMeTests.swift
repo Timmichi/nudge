@@ -70,6 +70,145 @@ import Testing
         #expect(patches.dropFirst().first?["pings"] as? [[String: String]] == [["day": "2027-12-18", "time": "17:30"]])
     }
 
+    // Spec 7: done early with a ping still to come asks "Keep your reminder for 6 PM?" (Keep it, Mark it done too);
+    // done after its last ping, or with Remind me off, asks nothing. Break: the question never asked, so the 6 PM ping
+    // comes about a dinner already had, or asked when no ping is left.
+    @Test func doneEarlyAsksAboutTheReminder() async throws {
+        let kept = Self.kept
+        let fivePM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "17:00")))
+        let sevenPM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "19:00")))
+
+        let (early, _) = await store([Self.today(on: true), kept, Self.today(on: true)])
+        await early.keep(try #require(early.board?.days.first?.open.first?.promise), now: fivePM)
+        guard case .keepReminder(let reminder, let ping, promiseId: "p1") = early.sheet else {
+            Issue.record("no question")
+            return
+        }
+        #expect(reminder.id == "r1")
+        #expect(KeepReminderSheet.words(ping, today: "2027-12-18") == "6 PM")
+
+        let (late, _) = await store([Self.today(on: true), kept, Self.today(on: true)])
+        await late.keep(try #require(late.board?.days.first?.open.first?.promise), now: sevenPM)
+        #expect(late.sheet?.id == nil)
+        let (off, _) = await store([Self.today(on: false), kept, Self.today(on: false)])
+        await off.keep(try #require(off.board?.days.first?.open.first?.promise), now: fivePM)
+        #expect(off.sheet?.id == nil)
+    }
+
+    // Review: with a sheet already up (We met up's "Anything to remember?") the question waits for it to
+    // close; "Mark it done too" leaves the promise's Done pill and its Undo, and that Undo brings the reminder back
+    // too. Break: the question dropped when a sheet is up, the promise's Undo replaced, or Undo leaving the 6 PM ping
+    // off for a promise that's open again.
+    @Test func theQuestionWaitsAndUndoBringsTheReminderBack() async throws {
+        let reminderJSON =
+            #"{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","day":"2027-12-18","#
+            + #""pings":[],"promiseId":"p1","on":true,"done":true}"#
+        let (store, transport) = await store([
+            Self.today(on: true), Self.kept, Self.today(on: true), .json(.ok, reminderJSON), Self.today(on: true),
+            .json(.ok, Self.undone), Self.today(on: true), .json(.ok, reminderJSON), Self.today(on: true),
+        ])
+        let fivePM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "17:00")))
+        store.sheet = .streak
+        await store.keep(try #require(store.board?.days.first?.open.first?.promise), now: fivePM)
+        #expect(store.sheet?.id == "streak")
+        store.sheet = nil
+        guard case .keepReminder(let reminder, _, promiseId: "p1") = store.sheet else {
+            Issue.record("no question after the sheet closed")
+            return
+        }
+        store.sheet = nil
+        await store.markDone(reminder, of: "p1")
+        let undo = try #require(store.pill?.undo)
+        #expect(undo.bubbleId == "p1")
+        await store.undo(undo)
+        let done = zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/reminders/r1/done" }?.1
+        #expect(await eventually { transport.requests.contains { $0.path == "/v1/reminders/r1/undo" } })
+        let undone = zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/reminders/r1/undo" }?.1
+        #expect(done != nil && done == undone)
+    }
+
+    // Review: Undo on the promise tapped before "Mark it done too" is saved (a slow network, or a Try again later)
+    // still brings the reminder back, once its done lands. Break: the reminder left done, with its 6 PM ping off, for
+    // a promise that's open again.
+    @Test func undoBeforeTheReminderIsSavedStillBringsItBack() async throws {
+        let reminderJSON =
+            #"{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","day":"2027-12-18","#
+            + #""pings":[],"promiseId":"p1","on":true,"done":true}"#
+        let held = FakeServer.Held(.json(.ok, reminderJSON))
+        let (store, transport) = await store([
+            Self.today(on: true), Self.kept, Self.today(on: true), .held(held), .json(.ok, Self.undone),
+            Self.today(on: true), Self.today(on: true), .json(.ok, reminderJSON), Self.today(on: true),
+        ])
+        let fivePM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "17:00")))
+        await store.keep(try #require(store.board?.days.first?.open.first?.promise), now: fivePM)
+        guard case .keepReminder(let reminder, _, promiseId: "p1") = store.sheet else {
+            Issue.record("no question after keeping it")
+            return
+        }
+        store.sheet = nil
+        let undo = try #require(store.pill?.undo)
+        let marking = Task { await store.markDone(reminder, of: "p1") }
+        await held.sent()
+        await store.undo(undo)
+        held.release()
+        await marking.value
+        #expect(await eventually { transport.requests.contains { $0.path == "/v1/reminders/r1/undo" } })
+    }
+
+    // Review: "Mark it done too" that couldn't get through, then Undo on the promise: Try again never sends the done,
+    // since by then the reminder's own undo (10 seconds) would be too late. Break: Try again marking the reminder
+    // done, its 6 PM ping off, for a promise that's open again.
+    @Test func undoBeforeTryAgainNeverMarksTheReminderDone() async throws {
+        let clock = ManualClock()
+        let transport = FakeServer([
+            Self.today(on: true), Self.kept, Self.today(on: true), .offline, .offline, .offline,
+            .json(.ok, Self.undone), Self.today(on: true),
+        ])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock,
+            retryPause: .seconds(1))
+        await store.load()
+        let fivePM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "17:00")))
+        await store.keep(try #require(store.board?.days.first?.open.first?.promise), now: fivePM)
+        guard case .keepReminder(let reminder, _, promiseId: "p1") = store.sheet else {
+            Issue.record("no question after keeping it")
+            return
+        }
+        store.sheet = nil
+        let undo = try #require(store.pill?.undo)
+        let marking = Task { await store.markDone(reminder, of: "p1") }
+        // The quiet retries wait a second each; the promise's "Done · Undo" pill waits longer.
+        for _ in 0..<2 {
+            await clock.waitForSleepers(dueWithin: .seconds(1))
+            clock.advance(by: .seconds(1))
+        }
+        await marking.value
+        await store.undo(undo)
+        transport.answers = [
+            .json(
+                .ok,
+                #"{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","#
+                    + #""day":"2027-12-18","pings":[],"promiseId":"p1","on":true,"done":true}"#),
+            Self.today(on: true),
+        ]
+        await store.tryAgain()
+        #expect(transport.requests.filter { $0.path == "/v1/reminders/r1/done" }.count == 3)
+    }
+
+    /// The promise as Undo answers it: open again.
+    private static let undone =
+        #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","countsAs":"meet_up","stars":80,"#
+        + #""day":"2027-12-18","time":"19:00","state":"open","label":"Promise · 7 PM","line":null,"place":null,"#
+        + #""firstDay":"2027-12-18","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friends":[]}"#
+
+    private static let kept = FakeServer.Answer.json(
+        .ok,
+        #"{"bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
+            + #""countsAs":"meet_up","stars":80,"day":"2027-12-18","time":"19:00","state":"done","label":"Promise","#
+            + #""line":null,"place":null,"firstDay":"2027-12-18","keptYourWord":false,"bonusStars":0,"#
+            + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":80,"keptYourWord":0},"starTotal":80,"#
+            + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
+
     // The ping page changes the ping that was tapped, by value: the list can change while the page is open (a ping
     // sent meanwhile). Break: taking off whichever ping is now at the tapped place, or keeping a time twice.
     @Test func thePingPageChangesThePingTapped() {

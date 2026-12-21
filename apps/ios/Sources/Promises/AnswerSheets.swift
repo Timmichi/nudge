@@ -43,8 +43,8 @@ struct TodaySheetView: View {
                 friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,
                 photos: photos, friends: friends
             ) { store.sheet = nil }
-        case .keepReminder(let reminder, let ping):
-            KeepReminderSheet(reminder: reminder, ping: ping, store: store)
+        case .keepReminder(let reminder, let ping, let promiseId):
+            KeepReminderSheet(reminder: reminder, ping: ping, promiseId: promiseId, store: store)
         case .editReminder(let reminder):
             ReminderSheet(editing: reminder, store: store, photos: photos, friends: friends) { store.sheet = nil }
         }

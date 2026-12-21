@@ -2,10 +2,13 @@ import NudgeUI
 import SwiftUI
 
 /// Ticking a reminder with a ping still to come (spec 4, Tim 2026-12-16): Mark it done leaves the tray and no more
-/// pings come; Keep it changes nothing, so it stays in the tray and that ping still comes.
+/// pings come; Keep it changes nothing, so it stays in the tray and that ping still comes. After a promise is done
+/// early, the same question about its reminder (spec 7), with "Mark it done too".
 struct KeepReminderSheet: View {
     let reminder: ReminderItem
     let ping: ReminderItem.Ping
+    /// Its promise, just done: the question is about the promise's reminder.
+    var promiseId: String?
     let store: TodayStore
 
     var body: some View {
@@ -14,9 +17,15 @@ struct KeepReminderSheet: View {
             eyebrow: reminder.what, title: "Keep your reminder for \(Self.words(ping, today: today))?",
             message: "Mark it done and no more pings come."
         ) {
-            NudgeButton("Mark it done", systemImage: "checkmark") {
+            NudgeButton(promiseId == nil ? "Mark it done" : "Mark it done too", systemImage: "checkmark") {
                 store.sheet = nil
-                Task { await store.markDone(reminder) }
+                Task {
+                    if let promiseId {
+                        await store.markDone(reminder, of: promiseId)
+                    } else {
+                        await store.markDone(reminder)
+                    }
+                }
             }
             NudgeButton("Keep it", kind: .soft) { store.sheet = nil }
         }
