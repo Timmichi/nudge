@@ -91,7 +91,9 @@ struct HomeView: View {
                                     addFriend("")
                                 },
                                 pips: friends.pips(of:),
-                                settle: (words: checkIn.pillWords(now:), open: { checkIn.shown = true })
+                                settle: (words: checkIn.pillWords(now:), open: { checkIn.shown = true }),
+                                friend: friends.state == .loading ? nil : { id in friends.all.first { $0.id == id } },
+                                checkInOpen: checkIn.shown
                             )
                             // The list's small line, for Today's to roll to as it fades out (spec 009).
                             .environment(\.listLine, listLine(chrome.listTab))

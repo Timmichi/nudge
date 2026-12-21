@@ -22,6 +22,14 @@ struct TodayScreen: View {
     /// While days wait in the check-in: the pill's words at a moment, and what Settle does (F7). Any other pill
     /// (a done, an Undo) shows first.
     var settle: (words: (Date) -> String?, open: () -> Void)? = nil
+    /// A friend by id, from Friends: the pip chip's names and faces after the check-in. Nil until the friends list has
+    /// been read (or failed), so the chip doesn't show without them.
+    var friend: ((String) -> FriendItem?)? = nil
+    /// The check-in sheet is up: the moment after it waits until it's gone.
+    var checkInOpen = false
+    /// The moment after the check-in: the flame rolling up, then the chips (specs/008-stars-streak).
+    @State private var finish = FinishMoment()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
     /// A drop on Promise, Show up now or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
@@ -56,7 +64,9 @@ struct TodayScreen: View {
                     onLift: { afterDrop?.cancel() },
                     onDayShown: { store.shownDay = $0 }, goToDay: store.goToDay, onWentToDay: { store.goToDay = nil },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    clearing: store.clearing, undos: store.undos, pips: pips)
+                    clearing: store.clearing, undos: store.undos, pips: pips,
+                    streak: finish.streak(header: board.streak, waiting: board.finished), streakGlow: finish.glow,
+                    onTouch: { finish.end() })
             case .failed:
                 // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
                 // signing out, deleting or Friends.
@@ -88,6 +98,20 @@ struct TodayScreen: View {
         .onAppear { follow(shown: shown) }
         .onChange(of: shown) { _, shown in follow(shown: shown) }
         .onDisappear { leave() }
+        // The moment after the check-in, about 2 s after its sheet closes (the Today read it brings, then a beat): only
+        // on Today, with no sheet over it. A sheet opening stops it; it plays once.
+        .task(id: FinishKey(day: store.board?.finished?.day, ready: finishReady)) {
+            guard finishReady, let finished = store.board?.finished else { return }
+            await finish.play(finished, reduceMotion: reduceMotion) { day in
+                // Its own task: tapping the chip opens a sheet, which ends this one, and the server still hears.
+                Task { await store.finishedShown(day) }
+            }
+        }
+        // The flame rolling up: one medium haptic. Chips with no roll (a missed day, Reduce Motion): a light one.
+        .sensoryFeedback(.impact(weight: .medium), trigger: finish.glow) { was, now in !was && now }
+        .sensoryFeedback(.impact(weight: .light), trigger: finish.chipsShown) { was, now in
+            !was && now && !finish.glow
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
@@ -158,8 +182,11 @@ struct TodayScreen: View {
     /// The pill under the strip: the done pills, a change with Undo, "Reminders are coming soon", or "Couldn't save ·
     /// Try again", which tries again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
     private var pill: (id: String, view: AnyView)? {
-        // A pill raised on another tab stays there.
+        // A pill raised on another tab stays there. One raised here (an Undo) shows over the chips after the check-in.
         if let pill = store.pill, pill.tab == .today { return (pill.id, AnyView(TodayPill(pill: pill, store: store))) }
+        if finish.chipsShown, let finished = finish.playing {
+            return ("finish \(finished.day)", AnyView(chips(finished)))
+        }
         guard let settle, settle.words(.now) != nil else { return nil }
         // In the last hour it counts down, so it reads again each minute.
         return (
@@ -169,6 +196,31 @@ struct TodayScreen: View {
                     if let words = settle.words(context.date) { SettlePill(words, settle: settle.open) }
                 })
         )
+    }
+
+    /// The chips after the check-in (frames `UpNext/check-in cleared · still`, `UpNext/missed day`): the dark one with
+    /// what the day came to, which opens the streak sheet, and under it whose pips moved.
+    private func chips(_ finished: FinishedDay) -> some View {
+        let rows = finished.pipRows { id in friend?(id).map { ($0.name, photos.photo(for: $0.contactId)) } }
+        return VStack(spacing: NudgeSpace.s) {
+            Button {
+                finish.end()
+                store.sheet = .streak
+            } label: {
+                Toast(finished.chipTitle, streak: finished.cleared ? finished.streak.to : nil)
+            }
+            .buttonStyle(.plain)
+            if !rows.isEmpty { PipChanges(rows, plays: true) }
+        }
+    }
+
+    /// Today shows with nothing over it, and the friends list is in for the pip chip.
+    private var finishReady: Bool { shown && store.sheet == nil && !checkInOpen && friend != nil }
+
+    /// When the moment after the check-in can play: its day, once Today shows with nothing over it.
+    private struct FinishKey: Equatable {
+        let day: String?
+        let ready: Bool
     }
 
     /// The next 6 pm on this phone's clock, today's if it's still ahead.
@@ -190,7 +242,8 @@ extension TodayView {
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
         pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false,
-        undos: Int = 0, pips: (String) -> Int?
+        undos: Int = 0, pips: (String) -> Int?, streak: Int? = nil, streakGlow: Bool = false,
+        onTouch: @escaping () -> Void = {}
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -215,7 +268,7 @@ extension TodayView {
             date: Self.headerDate(today?.date ?? ""),
             bubbles: (today?.open ?? []).map(bubble),
             todayFaces: (today?.faces ?? []).map(todayFace),
-            streak: board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
+            streak: streak ?? board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
@@ -234,6 +287,8 @@ extension TodayView {
         self.week = week
         self.onStars = onStars
         self.onStreak = onStreak
+        self.streakGlow = streakGlow
+        self.onTouch = onTouch
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title; `short`, "Tue 8".

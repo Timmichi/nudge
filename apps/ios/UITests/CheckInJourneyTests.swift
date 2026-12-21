@@ -68,6 +68,13 @@ final class CheckInJourneyTests: XCTestCase {
             app.buttons.matching(NSPredicate(format: "label == '1 day streak'")).firstMatch
                 .waitForExistence(timeout: 25),
             "Yesterday cleared with a Yes for a friend: the streak should go up once the day settles")
+        // Then the dark chip says so, under the header (specs/008-stars-streak, "Finishing the check-in"). Break: Today
+        // not reading `finished`, or the moment waiting on something that never comes.
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ' cleared, 1 day streak'"))
+                .firstMatch.waitForExistence(timeout: 5),
+            "Back on Today after the check-in, the chip should say the day cleared")
+        attachScreenshot(named: "6-finished")
 
         // Two days away: the check-in asks about both.
         staging(app, "Fill Today with samples", until: "Go back to Today")
