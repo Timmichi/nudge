@@ -35,7 +35,7 @@ struct CheckInSheet: View {
             Text(rule).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
         } footer: {
-            if store.allAnswered {
+            if store.done {
                 NudgeButton("Back to Today", action: onSubmit)
             } else {
                 NudgeButton(store.anySaved ? "Saved · Finish later" : "Finish later", kind: .quiet, action: onLater)
@@ -52,7 +52,8 @@ struct CheckInSheet: View {
     private var eyebrow: String {
         guard severalDays, let first = store.days.first?.day else {
             let day = store.days.first.map { LocalDay.words($0.day, .dateTime.weekday(.wide)) } ?? ""
-            return store.left == 0 ? "\(day) · all answered" : "\(day) · \(store.left) left"
+            if store.allAnswered { return "\(day) · all answered" }
+            return store.done ? "\(day) · closed" : "\(day) · \(store.left) left"
         }
         let now = LocalDay.words(today, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
         return "\(now) · away since \(LocalDay.words(first, .dateTime.weekday(.abbreviated)))"
@@ -160,6 +161,8 @@ extension CheckInStore {
     /// With every row answered: "All answered and saved. Friends' pips update when you go back to Today."
     func noteWords(severalDays: Bool, now: Date) -> String {
         if allAnswered { return "All answered and saved. Friends' pips update when you go back to Today." }
+        // Only days that closed meanwhile are left: their own line says so.
+        if done { return "" }
         let deadline: String
         if let missable = soonestMissable {
             let by = [Self.dayWord(missable.closesAt, now: now), Self.time(missable.closesAt)].compactMap { $0 }

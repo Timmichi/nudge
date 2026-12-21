@@ -25,6 +25,14 @@ import Testing
         #expect(await calls(conflict).answer(tap) == .notWaiting)
     }
 
+    // A 400 (a day picked under a No that is out of range by now, after 3 AM): sending it again can't help. Break: the
+    // row offering Try again, which gets the same 400 every time (/code-review).
+    @Test func aRefusedTapMeansReadItAgain() async {
+        let refused = StubTransport(status: .badRequest, json: #"{"error":"bad_request"}"#)
+        let tap = CheckInTap(actionId: UUID().uuidString, row: Self.callPriya, answer: .yes, then: nil)
+        #expect(await calls(refused).answer(tap) == .notWaiting)
+    }
+
     // specs/008-stars-streak, "The API": POST /check-in/answers. Break: Did it another day sent without its day, the
     // stars line missing Kept your word, or the stars chip given the wrong total.
     @Test func aPickUnderANoGoesWithItsDayAndComesBackSaved() async throws {

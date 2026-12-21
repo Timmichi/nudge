@@ -39,6 +39,9 @@ import Observation
     /// comes back to the front.
     var opensOnNextRead = true
     private let source: any CheckInSource
+    /// When the last tap saved. A day all answered settles on a read of Today at least 10 seconds after it
+    /// (specs/008-stars-streak, "When a day settles"), so leaving the sheet sooner reads Today again then.
+    private(set) var lastSaved: Date?
     /// Goes up as each read starts and as each tap's answer comes back. Only the newest read's answer is kept: an
     /// older one may not have a tap that has saved since (from CodeRabbit).
     private var generation = 0
@@ -65,8 +68,11 @@ import Observation
     /// footer is Back to Today only once every row is answered (specs/008-stars-streak, "Each tap counts").
     var left: Int { rows.filter { given[$0.id] == nil && !closedDays.contains($0.day) }.count }
 
-    /// Every row has an answer, or its day closed: the footer is Back to Today.
-    var allAnswered: Bool { !days.isEmpty && left == 0 && saving.isEmpty }
+    /// Nothing left to answer: every row has an answer, or its day closed. The footer is Back to Today.
+    var done: Bool { !days.isEmpty && left == 0 && saving.isEmpty }
+
+    /// Every row has an answer ("All answered and saved"); a day that closed with rows unanswered isn't.
+    var allAnswered: Bool { done && rows.allSatisfy { given[$0.id] != nil } }
 
     /// Something was answered: the footer says Saved · Finish later.
     var anySaved: Bool { !given.isEmpty }
@@ -77,6 +83,18 @@ import Observation
         generation += 1
         let mine = generation
         guard let waiting = await source.waiting(), mine == generation else { return }
+        take(waiting)
+        // The read after opening the app decides, even when nothing waits, so a later one never pops the sheet open.
+        // A day all answered stays listed until it settles; it doesn't open the sheet (/code-review).
+        if opensOnNextRead {
+            opensOnNextRead = false
+            if left > 0 { shown = true }
+        }
+        // Nothing waits any more (closed by itself, or settled elsewhere): an open sheet would be empty.
+        if days.isEmpty { shown = false }
+    }
+
+    private func take(_ waiting: [CheckInDay]) {
         let order = rows.map(\.id)
         days = waiting.map { day in
             var day = day
@@ -88,13 +106,6 @@ import Observation
         couldntSave = couldntSave.filter { ids.contains($0.key) }
         waitingForDay = waitingForDay.filter { ids.contains($0.key) }
         closedDays = closedDays.filter { day in days.contains { $0.day == day } }
-        // The read after opening the app decides, even when nothing waits, so a later one never pops the sheet open.
-        if opensOnNextRead {
-            opensOnNextRead = false
-            if !days.isEmpty { shown = true }
-        }
-        // Nothing waits any more (closed by itself, or settled elsewhere): an open sheet would be empty.
-        if days.isEmpty { shown = false }
     }
 
     /// Rows already shown keep their place; new ones go after them, in the server's order.
@@ -109,8 +120,9 @@ import Observation
     /// Yes, No, Move to today or Skip on a row: saved at once. A No on a promise is the plain No; what's under it is
     /// `pick(then:for:)`.
     func pick(_ answer: CheckInAnswer, for row: CheckInRow) {
+        // The answer it has already: nothing changes, so a No keeps what's picked under it (/code-review).
+        if shownAnswer(row) == answer { return }
         waitingForDay[row.id] = nil
-        if saving[row.id] == nil, let now = given[row.id], now.answer == answer, now.then == nil { return }
         send(CheckInTap(actionId: UUID().uuidString, row: row, answer: answer, then: nil))
     }
 
@@ -147,25 +159,35 @@ import Observation
             if newest { saving[id] = nil }
             switch result {
             case .saved(let answer, let stars, let closed):
+                let before = given[id]
                 given[id] = answer
+                lastSaved = .now
                 NotificationCenter.default.post(name: Self.starsMoved, object: stars)
                 // A row this answer took away doesn't wait any more.
                 for i in days.indices { days[i].rows.removeAll { closed.contains($0.id) && given[$0.id] == nil } }
+                // A changed answer can bring back a row the earlier one took away (/code-review).
+                if before != nil { await readAgain(tap.row.day) }
             case .failed:
                 // A newer tap on the row is on its way; its answer stands.
                 if newest { couldntSave[id] = tap }
             case .notWaiting:
-                await closeIfGone(tap.row.day)
+                await readAgain(tap.row.day)
             }
         }
     }
 
-    /// Its day settled or closed meanwhile: the day stays on the sheet, quiet ("Monday's check-in closed at 8:40
-    /// PM."), until the sheet closes. A read that fails changes nothing.
-    private func closeIfGone(_ day: String) async {
+    /// Reads again after a tap. If `day` no longer waits (settled or closed meanwhile), it stays on the sheet, quiet
+    /// ("Monday's check-in closed at 8:40 PM."), until the sheet closes; otherwise the sheet shows what the read says
+    /// (a row taken away elsewhere, one brought back). A read that fails or is overtaken changes nothing.
+    private func readAgain(_ day: String) async {
         generation += 1
-        guard let waiting = await source.waiting() else { return }
-        if !waiting.contains(where: { $0.day == day }) { closedDays.insert(day) }
+        let mine = generation
+        guard let waiting = await source.waiting(), mine == generation else { return }
+        if waiting.contains(where: { $0.day == day }) {
+            take(waiting)
+        } else {
+            closedDays.insert(day)
+        }
     }
 
     /// Back to Today: closes the sheet. Today reads again when this returns nil, which settles the days all answered.
