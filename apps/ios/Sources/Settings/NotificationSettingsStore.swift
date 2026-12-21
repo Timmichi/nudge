@@ -25,51 +25,81 @@ typealias NotificationSettings = Operations.getMe.Output.Ok.Body.jsonPayload.not
     }
 
     private(set) var state = State.loading
-    /// The last change didn't save; the page then shows what is saved, read again.
+    /// The last change didn't save; it went back to what is saved.
     private(set) var saveFailed = false
+    /// What the server has, as far as this phone knows: a change that doesn't save goes back to it.
+    private var saved: NotificationSettings?
+    /// The latest save. Each waits for the one before, so the server gets your changes in the order you made them.
+    private var lastSave: Task<Void, Never>?
     private let api: Client
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
+
+    private typealias Sent = Operations.patchMe.Input.Body.jsonPayload.notificationsPayload
 
     init(api: Client) { self.api = api }
 
     func load() async {
+        // A save still on its way would make the read show what was there before it.
+        await lastSave?.value
         do {
-            state = .loaded(try await api.getMe().ok.body.json.notifications)
+            let read = try await api.getMe().ok.body.json.notifications
+            saved = read
+            state = .loaded(read)
         } catch {
             guard !Task.isCancelled else { return }
             Self.log.error("GET /v1/me failed: \(String(describing: type(of: error)), privacy: .public)")
-            // A failed read again after a refused save keeps what's shown, rather than hiding the whole page.
             if case .loaded = state { return }
             state = .failed
         }
     }
 
-    /// Shows the change at once, so the switch or time doesn't wait on the network, then saves it. The answer isn't
-    /// shown: two quick changes could come back in the other order and undo the newer one on screen.
+    /// Shows the change at once, so the switch or time doesn't wait on the network, then saves it after any save
+    /// still on its way. Answers the save, for tests.
     @discardableResult func change(_ change: Change) -> Task<Void, Never> {
-        guard case .loaded(var chosen) = state else { return Task {} }
-        var sent = Operations.patchMe.Input.Body.jsonPayload.notificationsPayload()
         switch change {
-        case .reviewOn(let on): (chosen.reviewOn, sent.reviewOn) = (on, on)
-        case .reviewAt(let at): (chosen.reviewAt, sent.reviewAt) = (at, at)
-        case .stillOpenOn(let on): (chosen.stillOpenOn, sent.stillOpenOn) = (on, on)
-        case .stillOpenAt(let at): (chosen.stillOpenAt, sent.stillOpenAt) = (at, at)
-        case .checkInWarningOn(let on): (chosen.checkInWarningOn, sent.checkInWarningOn) = (on, on)
+        case .reviewOn(let on): set(\.reviewOn, on) { $0.reviewOn = on }
+        case .reviewAt(let at): set(\.reviewAt, at) { $0.reviewAt = at }
+        case .stillOpenOn(let on): set(\.stillOpenOn, on) { $0.stillOpenOn = on }
+        case .stillOpenAt(let at): set(\.stillOpenAt, at) { $0.stillOpenAt = at }
+        case .checkInWarningOn(let on): set(\.checkInWarningOn, on) { $0.checkInWarningOn = on }
         }
-        state = .loaded(chosen)
-        saveFailed = false
-        return Task { await save(sent) }
     }
 
-    private func save(_ sent: Operations.patchMe.Input.Body.jsonPayload.notificationsPayload) async {
+    private func set<Value: Equatable & Sendable>(
+        _ field: WritableKeyPath<NotificationSettings, Value>, _ value: Value, _ fill: (inout Sent) -> Void
+    ) -> Task<Void, Never> {
+        guard case .loaded(var chosen) = state else { return Task {} }
+        chosen[keyPath: field] = value
+        state = .loaded(chosen)
+        saveFailed = false
+        var sent = Sent()
+        fill(&sent)
+        let before = lastSave
+        let save = Task {
+            await before?.value
+            if await send(sent) {
+                saved?[keyPath: field] = value
+                return
+            }
+            saveFailed = true
+            // Back to what's saved, unless a newer change to the same setting is on screen (it saves next).
+            guard case .loaded(var shown) = state, shown[keyPath: field] == value, let saved else { return }
+            shown[keyPath: field] = saved[keyPath: field]
+            state = .loaded(shown)
+        }
+        lastSave = save
+        return save
+    }
+
+    /// Sends one change; answers whether the server saved it.
+    private func send(_ sent: Sent) async -> Bool {
         do {
-            if case .ok = try await api.patchMe(body: .json(.init(notifications: sent))) { return }
+            if case .ok = try await api.patchMe(body: .json(.init(notifications: sent))) { return true }
             Self.log.error("PATCH /v1/me was refused")
         } catch {
             Self.log.error("PATCH /v1/me failed: \(String(describing: type(of: error)), privacy: .public)")
         }
-        saveFailed = true
-        await load()
+        return false
     }
 
     /// "18:05" → 6:05 PM on `day`, for the time picker; nil for anything that isn't HH:MM.

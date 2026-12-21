@@ -1,5 +1,6 @@
 import Foundation
 import HTTPTypes
+import OpenAPIRuntime
 import Testing
 
 @testable import Nudge
@@ -73,9 +74,11 @@ import Testing
         #expect(NotificationSettingsStore.date("8 PM", on: day) == nil)
     }
 
-    // Break: a change the server refused stays on screen as if saved, so you think the 8 PM one is off when it isn't.
-    @Test func aRefusedChangeSaysSoAndShowsWhatIsSaved() async {
-        let server = ScriptedTransport([(.ok, Self.me), (.badRequest, #"{"error":"bad_request"}"#), (.ok, Self.me)])
+    // Break: a change the server refused, or that never reached it (offline), stays on screen as if saved, so you think
+    // the 8 PM one is off when it isn't (/code-review: the read after a failed save can fail too).
+    @Test(arguments: [(HTTPResponse.Status.badRequest, #"{"error":"bad_request"}"#), (.internalServerError, "")])
+    func aChangeThatDidntSaveGoesBack(_ answer: (HTTPResponse.Status, String)) async {
+        let server = ScriptedTransport([(.ok, Self.me), answer])
         let settings = NotificationSettingsStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }))
         await settings.load()
@@ -88,10 +91,59 @@ import Testing
         #expect(chosen.reviewOn)
     }
 
+    // Break: two quick turns of the wheel (8:05 PM, then 8:10 PM) sent at once, so the server can save them in the
+    // other order and send the review at 8:05 while the page shows 8:10 (/code-review).
+    @Test func changesSaveOneAfterAnother() async throws {
+        let server = HeldFirstPatch(me: Self.me)
+        let settings = NotificationSettingsStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }))
+        await settings.load()
+        settings.change(.reviewAt("20:05"))
+        let second = settings.change(.reviewAt("20:10"))
+        while await server.patches.isEmpty { await Task.yield() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await server.patches == ["20:05"])
+        await server.releaseFirst()
+        await second.value
+        #expect(await server.patches == ["20:05", "20:10"])
+    }
+
     // Break: a page that couldn't load shows the defaults, which look like your choices.
     @Test func aFailedReadSaysSo() async {
         let settings = store(StubTransport(status: .internalServerError, json: "{}"))
         await settings.load()
         #expect(settings.state == .failed)
+    }
+}
+
+/// Answers GET /v1/me with `me`, and holds the first PATCH until released; records each PATCH's `reviewAt` as it
+/// arrives. No network.
+private actor HeldFirstPatch: ClientTransport {
+    private let me: String
+    private(set) var patches: [String] = []
+    private var release: CheckedContinuation<Void, Never>?
+    private var released = false
+
+    init(me: String) { self.me = me }
+
+    func releaseFirst() {
+        released = true
+        release?.resume()
+        release = nil
+    }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        if request.method == .patch, let body {
+            let json = try JSONSerialization.jsonObject(
+                with: Data(try await String(collecting: body, upTo: 10_000).utf8))
+            let sent = (json as? [String: [String: Any]])?["notifications"]?["reviewAt"] as? String
+            patches.append(sent ?? "?")
+            if patches.count == 1 && !released { await withCheckedContinuation { release = $0 } }
+        }
+        var response = HTTPResponse(status: .ok)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(me))
     }
 }
