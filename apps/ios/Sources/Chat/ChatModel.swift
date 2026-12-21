@@ -96,11 +96,22 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
         case who(friendIds: [String])
     }
 
+    /// A card as Nudge filled it in: the message's id and the card's place in that answer, so a save can say which
+    /// fields you changed first (POST /v1/agent/saved; spec 010, `ai_calls.saved_cards`).
+    struct Proposed: Codable, Equatable, Sendable {
+        let actionId: String
+        let place: Int
+        let card: ProposedCard
+    }
+
     var id = UUID()
     /// For Nudge's own lines and cards, the message they answered (or last changed them): the id the server logged the
     /// AI call by, so a Report can be found. Nil for your words and the app's fixed lines.
     var actionId: String?
     var body: Body
+    /// A card from Nudge's answer, as it came; nil for a card from a tapped idea, one put back by Undo, and chats kept
+    /// before it.
+    var proposed: Proposed? = nil
 }
 
 /// The chat's words that aren't the model's (spec 010, "Fixed words"), and how the app words a change.

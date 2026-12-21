@@ -443,7 +443,31 @@ import Testing
         #expect(promise["friendIds"] as? [String] == ["n1"])
         #expect(cards(store).first?.1 == "Promised · Dinner with Noah · Fri 18, 7 PM")
         await store.save(card.id, savedWords: "Promised")
-        #expect(server.requests.count == 2)
+        #expect(server.requests.filter { $0.path == "/v1/bubbles" }.count == 1)
+    }
+
+    /// After a save, which fields of Nudge's card you changed by hand go to the server, with the message's id and the
+    /// card's place in its answer (spec 010, `ai_calls.saved_cards`; Tim, 2026-12-20). Break: nothing sent, the
+    /// fields Nudge itself changed counted as yours, or the wrong message named.
+    @Test func aSaveSaysWhichFieldsYouChanged() async throws {
+        let (store, server) = store([
+            Self.dinner(on: "2026-12-18"), .json(.created, Self.bubble), .json(.noContent, "{}"),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        let item = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        guard case .card(let before, _) = item.body else { return }
+        var after = before
+        after.time = "20:00"
+        store.handChanged(item.id, from: before, to: after)
+        await store.save(item.id, savedWords: "Promised")
+        for _ in 0..<2000 where server.requests.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
+
+        #expect(server.requests.last?.path == "/v1/agent/saved")
+        let saved = try sent(server, 2)
+        #expect(saved["actionId"] as? String == item.actionId)
+        #expect(saved["card"] as? Int == 0)
+        #expect(saved["kind"] as? String == "promise")
+        #expect(saved["edited"] as? [String] == ["time"])
     }
 
     private static let bubble =

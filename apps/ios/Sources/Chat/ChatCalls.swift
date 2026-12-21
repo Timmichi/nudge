@@ -137,6 +137,27 @@ enum ChatCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// POST /v1/agent/saved after a card from Nudge's answer is saved: which fields you changed first, so a field changed
+    /// often shows where Nudge should ask instead (spec 010, `ai_calls.saved_cards`). Field names only.
+    static func cardSaved(_ api: Client, _ proposed: ChatItem.Proposed, kind: ProposedCard.Kind, edited: [String]) async
+        -> Saving.Answer<Saving.Saved>
+    {
+        typealias Body = Operations.chatCardSaved.Input.Body.jsonPayload
+        guard let kind = Body.kindPayload(rawValue: kind.rawValue) else { return .refused("bad_request") }
+        let body = Body(
+            actionId: proposed.actionId, card: proposed.place, kind: kind,
+            edited: edited.compactMap(Body.editedPayloadPayload.init(rawValue:)))
+        do {
+            switch try await api.chatCardSaved(body: .json(body)) {
+            case .noContent: return .saved(.init())
+            case .badRequest: return .refused("bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
     /// POST /v1/reminders with the app's action id, so a resend makes no second reminder. A promise's "remind me at
     /// 6" is saved this way too, beside the promise.
     static func makeReminder(_ api: Client, actionId: String, _ card: ProposedCard) async -> Saving.Answer<Saving.Saved>
