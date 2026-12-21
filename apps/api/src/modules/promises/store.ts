@@ -3,6 +3,7 @@ import { inTransaction } from "../../db.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { isFriendId } from "../friends/friends.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
+import { promiseReminderOf, savePromiseReminder, type ReminderChoice } from "../reminders/promise-reminder.js";
 
 // A new promise (POST /v1/bubbles). Dates are your local dates; time is clock time (HH:MM).
 export interface NewPromise {
@@ -16,18 +17,21 @@ export interface NewPromise {
   place: string | null;
   // [] is a promise to yourself.
   friendIds: string[];
+  // Its Remind me row (specs/012-reminders).
+  reminder: ReminderChoice;
 }
 
 export type Made =
   | { made: "new" | "again"; bubble: YourBubble }
-  | { made: "past_day" | "not_your_friend" | "id_taken" | "deleted" };
+  // past_ping: a reminder ping sent that isn't still to come.
+  | { made: "past_day" | "not_your_friend" | "id_taken" | "deleted" | "past_ping" };
 
 // Your promises (specs/005-promises, "The API"). Every write starts from your own rows or your own friends, so one
 // account can never reach another's.
 export interface PromiseStore {
-  // Makes a promise, promised `today` for every friend on it. Again with the same id: the promise already made, even
-  // after its day has passed.
-  make(userId: string, today: string, promise: NewPromise): Promise<Made>;
+  // Makes a promise, promised `today` for every friend on it, with its reminder. Again with the same id: the promise
+  // already made, even after its day has passed. `now` is the moment, for the reminder's pings.
+  make(userId: string, today: string, now: Date, promise: NewPromise): Promise<Made>;
 }
 
 // Whether every id is one of your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks
@@ -64,7 +68,7 @@ export async function reread(db: Db, userId: string, id: string): Promise<YourBu
 
 export function createPromiseStore(pool: pg.Pool): PromiseStore {
   return {
-    make(userId, today, p) {
+    make(userId, today, now, p) {
       return inTransaction(pool, async (db) => {
         // A resend of this promise; any other bubble of yours with that id (a nudge) isn't one.
         const already = await readBubble(db, userId, p.id);
@@ -72,6 +76,8 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
         if (already !== null) return already.kind === "promise" ? { made: "again", bubble: already } : { made: "id_taken" };
         if (p.day < today) return { made: "past_day" };
         if (!(await allYourFriends(db, userId, p.friendIds))) return { made: "not_your_friend" };
+        const reminder = await promiseReminderOf(db, userId, now, p, p.reminder);
+        if (reminder === null) return { made: "past_ping" };
         // A promise's day as first set and what it was promised as start as its day and kind.
         const inserted = await db.query(
           `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as)
@@ -85,6 +91,7 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
           return raced?.kind === "promise" ? { made: "again", bubble: raced } : { made: "id_taken" };
         }
         await addRows(db, userId, p.id, p.friendIds, today);
+        await savePromiseReminder(db, userId, now, p, reminder);
         return { made: "new", bubble: await reread(db, userId, p.id) };
       });
     },

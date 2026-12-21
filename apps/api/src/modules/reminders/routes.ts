@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { Details, NotFound } from "../promises/routes.js";
-import { Ping } from "./default-pings.js";
+import { Ping, ReminderShape } from "./shape.js";
 import type { Reminder, ReminderStore } from "./store.js";
 
 const ReminderId = z.object({ id: z.string() });
@@ -37,20 +37,6 @@ const ChangeReminder = z.object({
   // Fields to empty: friend (Just me), happensOn (no WHEN IT HAPPENS).
   remove: z.array(z.enum(["friend", "happensOn"])).max(2).optional(),
 });
-export const ReminderShape = z
-  .object({
-    id: z.string(),
-    friendId: z.string().nullable(),
-    what: z.string(),
-    details: z.string(),
-    happensOn: z.string().nullable(),
-    day: z.string().nullable(),
-    pings: z.array(z.object({ day: z.string(), time: z.string(), sent: z.boolean() })),
-    promiseId: z.string().nullable(),
-    on: z.boolean(),
-    done: z.boolean(),
-  })
-  .meta({ id: "Reminder" });
 // past_ping: a ping not in the future; no_ping: WHEN IT HAPPENS with no ping.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_ping", "no_ping"]) });
 

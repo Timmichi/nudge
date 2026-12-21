@@ -7,6 +7,9 @@ import { Unauthorized } from "../auth/plugin.js";
 import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import { BubbleShape, present } from "./shape.js";
+import { Clock, Ping } from "../reminders/shape.js";
+
+export { Clock };
 import type { PromiseStore } from "./store.js";
 
 // What a request may say about a promise. Fields left out are left out, never null (the generated Swift client can't
@@ -15,7 +18,6 @@ import type { PromiseStore } from "./store.js";
 const Text = z.string().refine((s) => !s.includes("\u0000"));
 export const Title = Text.trim().normalize("NFC").refine(titleFits);
 export const Details = Text.max(2000);
-export const Clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const Place = Text.trim().min(1).max(200);
 // At most 5 friends on a promise (decision 17). Lowercase, so the same id twice is seen as twice.
 export const FriendIds = z.array(z.string().toLowerCase()).max(5);
@@ -28,6 +30,9 @@ const MakePromise = z.object({
   time: Clock.optional(),
   place: Place.optional(),
   friendIds: FriendIds,
+  // The Remind me row (specs/012-reminders). Left out: on, at the default pings (GET /v1/reminders/default-pings
+  // for=promise). on false: switched off. pings: those, in place of the default.
+  reminder: z.object({ on: z.boolean().optional(), pings: z.array(Ping).max(20).optional() }).optional(),
 });
 export const NotFound = z.object({ error: z.literal("not_found") });
 // past_day: a day before today in your time zone.
@@ -56,7 +61,9 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
           description:
             "friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend " +
             "is promised today. Sending the same id again answers the promise already made (200), so a resend after " +
-            "a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours, or for " +
+            "a dropped connection makes one. Its reminder is made with it: reminder left out is on at the default pings, " +
+            "on false switches it off, pings replaces the default; with no ping still to come it starts off. 400 " +
+            "past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or for " +
             "a resend of a promise since deleted; 409 " +
             "id_taken when the id is someone else's.",
           security: [{ bearerAuth: [] }],
@@ -72,14 +79,19 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
         }
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayFor(account, clock());
+        const moment = clock();
+        const now = todayFor(account, moment);
         const details = request.body.details ?? "";
         const time = request.body.time ?? null;
-        const result = await promises.make(request.userId, now.date, { id, text, details, countsAs, day, time, place, friendIds });
+        const sent = request.body.reminder;
+        const reminder = { on: sent?.on ?? true, pings: sent?.pings ?? null };
+        const made = { id, text, details, countsAs, day, time, place, friendIds, reminder };
+        const result = await promises.make(request.userId, now.date, moment, made);
         if (result.made === "new" || result.made === "again") {
           return reply.code(result.made === "new" ? 201 : 200).send(present(result.bubble, now));
         }
         if (result.made === "past_day") return reply.code(400).send({ error: "past_day" });
+        if (result.made === "past_ping") return reply.code(400).send({ error: "bad_request" });
         if (result.made === "id_taken") return reply.code(409).send({ error: "id_taken" });
         // A friend who isn't yours, or a resend of a promise since deleted (in Recently deleted, hidden everywhere).
         return reply.code(404).send({ error: "not_found" });
