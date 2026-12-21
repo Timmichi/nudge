@@ -78,7 +78,9 @@ export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clo
         const found = await notes.friendLines(account.id, friendId, before);
         if (found === null) return reply.code(404).send({ error: "not_found" });
         const knows = before === null ? await notes.knows(account.id, friendId, todayFor(account, clock()).date) : null;
-        return reply.send({ ...found, knows: knows ?? { facts: [], patterns: [] } });
+        // Each fact without its private flag, which is for Nudge's own use.
+        const facts = (knows?.facts ?? []).map(({ lineId, day, text }) => ({ lineId, day, text }));
+        return reply.send({ ...found, knows: { facts, patterns: knows?.patterns ?? [] } });
       },
     );
 

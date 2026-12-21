@@ -443,27 +443,32 @@ model Note {
 
 // One line of a day's note (spec 015, "Tables"; migration 0025, which moved them out of notes.body; 0027 dropped that).
 model NoteLine {
-  id        String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  noteId    String         @map("note_id") @db.Uuid
-  userId    String         @map("user_id") @db.Uuid
+  id         String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  noteId     String         @map("note_id") @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
   // Its place on the page, from 0.
-  position  Int
-  text      String
+  position   Int
+  text       String
   // The Nudge day the line was first written; an edit never moves it.
-  writtenOn DateTime       @map("written_on") @db.Date
+  writtenOn  DateTime       @map("written_on") @db.Date
   // In What Nudge knows: you, nudge, or removed (never added again). Empty = not in it.
-  known     String?
-  knownText String?        @map("known_text")
+  known      String?
+  knownText  String?        @map("known_text")
+  // Who its fact may reach: open, them (only to that friend, for 6 weeks) or private. Empty = not read yet, private.
+  share      String?
+  // The newer line whose fact replaced this one. Its foreign key (emptied, not cascaded, when that line goes) is in
+  // migration 0031 only: Prisma can't empty one column of a two-column key.
+  replacedBy String?        @map("replaced_by") @db.Uuid
   // The Me tag: you, auto or removed (never comes back).
-  aboutMe   String?        @map("about_me")
+  aboutMe    String?        @map("about_me")
   // When the reading call last read these words; emptied when they change.
-  readAt    DateTime?      @map("read_at") @db.Timestamptz(3)
-  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
-  note      Note           @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tags      NoteTag[]
-  dates     NoteLineDate[]
+  readAt     DateTime?      @map("read_at") @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  note       Note           @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags       NoteTag[]
+  dates      NoteLineDate[]
 
   // Yours by id: another account's line may carry the same one.
   @@id([id, userId])

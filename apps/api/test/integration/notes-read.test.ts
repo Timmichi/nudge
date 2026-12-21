@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { readLines } from "../../src/modules/ai/read-lines.js";
+import { type Audience, createKnowsStore, factsFor } from "../../src/modules/notes/knows.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
@@ -26,6 +27,7 @@ interface Answer {
   dateWords: string[];
   lasting: boolean;
   fact: string | null;
+  share: "open" | "them" | "private";
 }
 const requests: Sent[] = [];
 // What the fake Anthropic answers for what it was sent.
@@ -35,7 +37,7 @@ const ai: Ai = {
   ask: (request: MessageCreateParamsNonStreaming) => {
     const sent = JSON.parse(request.messages[0]?.content as string) as Sent;
     requests.push(sent);
-    const lines = answerFor(sent).map((l) => ({ who: [], unsure: [], dateWords: [], lasting: false, fact: null, ...l }));
+    const lines = answerFor(sent).map((l) => ({ who: [], unsure: [], dateWords: [], lasting: false, fact: null, share: "open", ...l }));
     return Promise.resolve({
       content: [{ type: "text", text: JSON.stringify({ lines }), citations: null }],
       stop_reason: stopReason,
@@ -52,6 +54,7 @@ interface Line {
   text: string;
   tags: { friendId: string; state: string }[];
   me: string | null;
+  known: string | null;
   unsure: { said: string; friendIds: string[] }[];
   dates: { place: number; on: string; until: string | null; span: string; sure: boolean }[];
 }
@@ -61,6 +64,9 @@ const save = async (who: Signed, lines: { id: string; text: string }[]) =>
   call(who, "PUT", `/v1/notes/${DAY}`, { title: null, version: (await page(who)).version, lines });
 const read = (who: Signed) => readLines(ai, pool, who.id, NOW, true);
 const allow = (who: Signed) => call(who, "POST", "/v1/agent/consent", { allow: true });
+// What the AI may get about a friend for that audience: each fact's source line and words.
+const factsAbout = async (who: Signed, friendId: string, audience: Audience = { to: "group" }) =>
+  factsFor(audience, (await createKnowsStore(pool).knows(who.id, friendId, DAY))?.facts ?? [], DAY).map((f) => [f.lineId, f.text]);
 
 const clearMonth = () => pool.query("delete from ai_calls where created_at >= '2032-06-01' and created_at < '2032-07-01'");
 let a: Signed;
@@ -157,6 +163,75 @@ describe("readLines", () => {
     answerFor = (sent) => [{ ref: ref(sent, "Priya's trip Jan 3 - 10"), dateWords: ["Jan 3"] }];
     await read(a);
     expect((await page(a)).lines[2]?.dates).toEqual([]);
+  });
+
+  // Spec decision 22: plain statements are kept, sensitive ones too; a private one (a diagnosis) never reaches a
+  // friend or a group, an open one (a food need) does, and changed words count as private until read again. Break: the
+  // AI's share answer not stored, a private fact passed on, or an edited line keeping its old answer.
+  it("keeps private facts from friends, and an edited line until it's read again", async () => {
+    const diagnosis = line("Priya was diagnosed with depression");
+    const pork = line("Priya doesn't eat pork");
+    await save(a, [diagnosis, pork]);
+    answerFor = (sent) => [
+      { ref: ref(sent, diagnosis.text), lasting: true, fact: "Priya has depression", share: "private" },
+      { ref: ref(sent, pork.text), lasting: true, fact: "Priya doesn't eat pork" },
+    ];
+    await read(a);
+    expect(await factsAbout(a, priya)).toEqual([[pork.id, "Priya doesn't eat pork"]]);
+    expect(await factsAbout(a, priya, { to: "friend", friendId: priya })).toEqual([[pork.id, "Priya doesn't eat pork"]]);
+    await save(a, [diagnosis, { id: pork.id, text: "Priya doesn't eat pork or beef" }]);
+    expect(await factsAbout(a, priya)).toEqual([]);
+    answerFor = (sent) => [{ ref: ref(sent, "Priya doesn't eat pork or beef"), lasting: true, fact: "Priya eats no pork or beef" }];
+    await read(a);
+    expect(await factsAbout(a, priya)).toEqual([[pork.id, "Priya eats no pork or beef"]]);
+  });
+
+  // From /code-review: Nudge's wording of the old words never outlives them. Break: "Priya has depression" sent as an
+  // open fact after the line became "Priya likes cake", or a line that's no longer lasting kept as Nudge's fact.
+  it("rewords Nudge's fact when its line changes, and drops it when the new words aren't lasting", async () => {
+    const diagnosis = line("Priya was diagnosed with depression");
+    await save(a, [diagnosis]);
+    answerFor = (sent) => [{ ref: ref(sent, diagnosis.text), lasting: true, fact: "Priya has depression", share: "private" }];
+    await read(a);
+    await save(a, [{ id: diagnosis.id, text: "Priya likes lemon cake" }]);
+    answerFor = (sent) => [{ ref: ref(sent, "Priya likes lemon cake"), lasting: true, fact: "Priya likes lemon cake" }];
+    await read(a);
+    expect(await factsAbout(a, priya)).toEqual([[diagnosis.id, "Priya likes lemon cake"]]);
+    await save(a, [{ id: diagnosis.id, text: "Priya had cake with me today" }]);
+    answerFor = (sent) => [{ ref: ref(sent, "Priya had cake with me today") }];
+    await read(a);
+    expect((await page(a)).lines.map((l) => l.known)).toEqual([null]);
+  });
+
+  // Spec: a them fact (a recoverable physical thing) reaches only that friend. Break: "How's the knee?" drafted to
+  // Noah, or Priya's knee in a group plan.
+  it("gives a them fact only to its friend", async () => {
+    const knee = line("Priya tore her ACL, surgery Friday");
+    await save(a, [knee]);
+    answerFor = (sent) => [{ ref: ref(sent, knee.text), lasting: true, fact: "Priya tore her ACL", share: "them" }];
+    await read(a);
+    expect(await factsAbout(a, priya, { to: "friend", friendId: priya })).toEqual([[knee.id, "Priya tore her ACL"]]);
+    expect(await factsAbout(a, priya, { to: "friend", friendId: randomUUID() })).toEqual([]);
+    expect(await factsAbout(a, priya)).toEqual([]);
+  });
+
+  // Brief (Tim, 2026-12-21): a fact you add by hand is private until the reading call says its line isn't. Break: a
+  // hand-added fact on an unread line passed on, or a hint you added (read as private) passed on.
+  it("keeps a fact you add by hand private until a read says it isn't", async () => {
+    const cello = line("Priya plays the cello");
+    await save(a, [cello]);
+    await call(a, "PATCH", `/v1/notes/lines/${cello.id}`, { known: "you" });
+    expect(await factsAbout(a, priya)).toEqual([]);
+    const church = line("Priya was at church Sunday");
+    await save(a, [cello, church]);
+    answerFor = (sent) => [
+      { ref: ref(sent, cello.text), lasting: true },
+      { ref: ref(sent, church.text), share: "private" },
+    ];
+    await read(a);
+    await call(a, "PATCH", `/v1/notes/lines/${church.id}`, { known: "you" });
+    expect(await factsAbout(a, priya)).toEqual([[cello.id, cello.text]]);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([cello.id, church.id]);
   });
 
   // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.
