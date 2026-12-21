@@ -70,6 +70,37 @@ import Testing
         #expect(patches.dropFirst().first?["pings"] as? [[String: String]] == [["day": "2027-12-18", "time": "17:30"]])
     }
 
+    // Spec 7: done early with a ping still to come asks "Keep your reminder for 6 PM?" (Keep it, Mark it done too);
+    // done after its last ping, or with Remind me off, asks nothing. Break: the question never asked, so the 6 PM ping
+    // comes about a dinner already had, or asked when no ping is left.
+    @Test func doneEarlyAsksAboutTheReminder() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
+                + #""countsAs":"meet_up","stars":80,"day":"2027-12-18","time":"19:00","state":"done","label":"Promise","#
+                + #""line":null,"place":null,"firstDay":"2027-12-18","keptYourWord":false,"bonusStars":0,"#
+                + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":80,"keptYourWord":0},"starTotal":80,"#
+                + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
+        let fivePM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "17:00")))
+        let sevenPM = try #require(ReminderWords.moment(.init(day: "2027-12-18", time: "19:00")))
+
+        let (early, _) = await store([Self.today(on: true), kept, Self.today(on: true)])
+        await early.keep(try #require(early.board?.days.first?.open.first?.promise), now: fivePM)
+        guard case .keepReminder(let reminder, let ping, ofPromise: true) = early.sheet else {
+            Issue.record("no question")
+            return
+        }
+        #expect(reminder.id == "r1")
+        #expect(KeepReminderSheet.words(ping, today: "2027-12-18") == "6 PM")
+
+        let (late, _) = await store([Self.today(on: true), kept, Self.today(on: true)])
+        await late.keep(try #require(late.board?.days.first?.open.first?.promise), now: sevenPM)
+        #expect(late.sheet?.id == nil)
+        let (off, _) = await store([Self.today(on: false), kept, Self.today(on: false)])
+        await off.keep(try #require(off.board?.days.first?.open.first?.promise), now: fivePM)
+        #expect(off.sheet?.id == nil)
+    }
+
     // The ping page changes the ping that was tapped, by value: the list can change while the page is open (a ping
     // sent meanwhile). Break: taking off whichever ping is now at the tapped place, or keeping a time twice.
     @Test func thePingPageChangesThePingTapped() {

@@ -335,7 +335,7 @@ import SwiftUI
     }
 
     /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id.
-    func keep(_ promise: PromiseItem, friendIds: [String]? = nil) async {
+    func keep(_ promise: PromiseItem, friendIds: [String]? = nil, now: Date = .now) async {
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map {
             plainName($0.shortName)
@@ -380,6 +380,13 @@ import SwiftUI
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
             self.showRenewed(kept.renewed, stillWant: kept.stillWant)
+            // Done early with a ping still to come (spec 7): "Keep your reminder for 6 PM?". Not when "Still want…?"
+            // is coming, which asks first.
+            if leaves, kept.stillWant == nil, self.sheet == nil, let reminder = promise.reminder, reminder.on,
+                let ping = reminder.pingToCome(now: now)
+            {
+                self.sheet = .keepReminder(reminder, ping, ofPromise: true)
+            }
         }
     }
 
@@ -751,8 +758,9 @@ enum TodaySheet {
     /// The reminder card, new: for a friend or Just me (nil), starting on `day` (nil for today). From Remind me instead,
     /// with the nudge's words and the nudge it answers.
     case reminder(friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil)
-    /// A reminder ticked with a ping still to come: "Keep your reminder for Fri 9 AM?".
-    case keepReminder(ReminderItem, ReminderItem.Ping)
+    /// A reminder ticked with a ping still to come: "Keep your reminder for Fri 9 AM?". `ofPromise`: its promise was
+    /// just done, so the reminder is the promise's (spec 7).
+    case keepReminder(ReminderItem, ReminderItem.Ping, ofPromise: Bool = false)
     /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu.
     case editReminder(ReminderItem)
 
@@ -797,7 +805,7 @@ enum TodaySheet {
         case .remember(let ask): "remember-\(ask.bubbleId)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         case .reminder: "reminder-new"
-        case .keepReminder(let reminder, _): "keep-reminder-\(reminder.id)"
+        case .keepReminder(let reminder, _, _): "keep-reminder-\(reminder.id)"
         case .editReminder(let reminder): "reminder-\(reminder.id)"
         }
     }
