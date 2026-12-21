@@ -218,6 +218,17 @@ const apiMessage = (error: { error: unknown }): string => {
   return typeof body?.error?.message === "string" ? body.error.message : "";
 };
 
+// A fixed word for why Anthropic refused, picked from the start of its message. The message itself can quote the
+// request (the user's words), so it never goes into a report.
+const reasonWord = (error: Anthropic.AnthropicError): string => {
+  if (!(error instanceof Anthropic.APIError)) return "other";
+  if (error.status === 401 || error.status === 403) return "auth";
+  const message = apiMessage(error);
+  if (message.startsWith("Your credit balance is too low")) return "credit_low";
+  if (message.startsWith("You have reached your specified")) return "spend_limit";
+  return "other";
+};
+
 // The type in an error answer's body (such as invalid_request_error), or "unknown" when it has none.
 const errorType = (error: unknown): string => {
   const body = error instanceof Anthropic.APIError ? (error.error as { error?: { type?: unknown } } | undefined) : undefined;
@@ -234,8 +245,8 @@ const waitMayHelp = (error: unknown): boolean =>
 // One request: its answer, or null when it failed (an outage, a timeout), and how long it took in milliseconds, from
 // sending it to having the whole answer or giving up (the SDK's quick retries included). Anthropic's own errors count
 // as failed; anything else is a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is
-// reported too, with Anthropic's own status, error type and message in the title (never the request, so nothing the
-// user wrote and no key), and the SDK's error name in the extra detail.
+// reported too, with Anthropic's status and error type in the title, a fixed word for the reason as a tag (reasonWord), and
+// the SDK's error name in the extra detail. Never Anthropic's message or the request: either can quote the user's words.
 export interface Asked {
   message: Message | null;
   durationMs: number;
@@ -253,9 +264,11 @@ export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, 
     if (money || !waitMayHelp(error)) {
       const status = error instanceof Anthropic.APIError ? String(error.status) : "none";
       const type = errorType(error);
-      const message = error instanceof Anthropic.APIError ? apiMessage(error).slice(0, 300) : "";
-      const title = `Anthropic ${status} ${type}${message === "" ? "" : `: ${message}`}`;
-      ai.report(title, `${money ? "out of credit or at a spend limit" : "turned away"} (${error.name} ${status})`, { anthropic_status: status, anthropic_error_type: type });
+      ai.report(`Anthropic ${status} ${type}`, `${money ? "out of credit or at a spend limit" : "turned away"} (${error.name} ${status})`, {
+        anthropic_status: status,
+        anthropic_error_type: type,
+        anthropic_reason: reasonWord(error),
+      });
     }
     return { message: null, durationMs };
   }

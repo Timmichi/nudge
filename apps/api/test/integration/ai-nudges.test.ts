@@ -70,7 +70,7 @@ function fakeAnthropic(reply: Message | Error): { ai: Ai; sent: MessageCreatePar
       sent.push(request);
       return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
     },
-    report: (problem, reason) => reported.push(`${problem}: ${reason}`),
+    report: (problem, reason, tags) => reported.push(`${problem}: ${reason} [${tags?.anthropic_reason ?? ""}]`),
   };
   return { ai, sent, reported };
 }
@@ -228,7 +228,7 @@ describe("writeNudges", () => {
     );
     const badKey = fakeAnthropic(error);
     expect(await writeNudges(badKey.ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
-    expect(badKey.reported).toEqual(["Anthropic 401 authentication_error: invalid x-api-key: turned away (AuthenticationError 401)"]);
+    expect(badKey.reported).toEqual(["Anthropic 401 authentication_error: turned away (AuthenticationError 401) [auth]"]);
   });
 
   // Break: each friend picking from the list alone, so everyone on a night without AI gets the same nudge.
@@ -264,7 +264,8 @@ describe("writeNudges", () => {
   it("read the answer itself through the real SDK, a refusal included", async () => {
     const user = await newUser();
     const reported: string[] = [];
-    const report = (problem: string, reason: string) => reported.push(`${problem}: ${reason}`);
+    const report = (problem: string, reason: string, tags?: Record<string, string>) =>
+      reported.push(`${problem}: ${reason} [${tags?.anthropic_reason ?? ""}]`);
     const sdk = (fetch: typeof globalThis.fetch) => anthropicFrom({ ANTHROPIC_API_KEY: "test" }, report, fetch);
     const answer = JSON.stringify({ friends: [{ friend: 1, nudges: [coffee] }] });
     expect(await writeNudges(sdk(streamed(answer, "end_turn")), pool, user, [sam], NOW)).toEqual({
@@ -289,7 +290,8 @@ describe("writeNudges", () => {
   it("give up at once when out of credit or at a spend limit, and report it", async () => {
     const user = await newUser();
     const reported: string[] = [];
-    const report = (problem: string, reason: string) => reported.push(`${problem}: ${reason}`);
+    const report = (problem: string, reason: string, tags?: Record<string, string>) =>
+      reported.push(`${problem}: ${reason} [${tags?.anthropic_reason ?? ""}]`);
     let sent = 0;
     const refusing = (status: number, error: object): typeof globalThis.fetch => () => {
       sent += 1;
@@ -321,10 +323,10 @@ describe("writeNudges", () => {
     expect([sent, reported]).toEqual([
       4,
       [
-        "Anthropic 429 rate_limit_error: You have reached your API usage limits: your organization has crossed its monthly API usage threshold: out of credit or at a spend limit (EnforcedSpendLimitReachedError 429)",
-        "Anthropic 429 rate_limit_error: You have reached your contract's API usage limits: out of credit or at a spend limit (ContractSpendLimitReachedError 429)",
-        "Anthropic 400 invalid_request_error: You have reached your specified API usage limits. You will regain access on 2032-01-01 at 00:00 (UTC).: out of credit or at a spend limit (BadRequestError 400)",
-        "Anthropic 400 invalid_request_error: Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.: out of credit or at a spend limit (BadRequestError 400)",
+        "Anthropic 429 rate_limit_error: out of credit or at a spend limit (EnforcedSpendLimitReachedError 429) [other]",
+        "Anthropic 429 rate_limit_error: out of credit or at a spend limit (ContractSpendLimitReachedError 429) [other]",
+        "Anthropic 400 invalid_request_error: out of credit or at a spend limit (BadRequestError 400) [spend_limit]",
+        "Anthropic 400 invalid_request_error: out of credit or at a spend limit (BadRequestError 400) [credit_low]",
       ],
     ]);
   });
