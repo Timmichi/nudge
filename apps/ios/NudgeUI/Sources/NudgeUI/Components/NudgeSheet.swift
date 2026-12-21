@@ -15,7 +15,7 @@ import SwiftUI
 /// A sheet with `more` (a promise's sheet, Tim 2026-12-15) opens as tall as its content alone; `more` shows below it
 /// once the sheet is swiped up (or straight away when the content already fills the screen). What opens in the content
 /// with `shownWholeInSheet()` (the time wheel) scrolls the words at the top away, so the content shows from its top,
-/// and grows the sheet only by what still doesn't fit (frame "G · Change the time").
+/// and grows the sheet only by what still doesn't fit (frame "G · Change the time"); closed, the sheet shrinks back.
 public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let eyebrow: String?
     let eyebrowEnd: String?
@@ -49,9 +49,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// How tall the sheet is on screen, and whether it's shorter than its content asked for (the screen's too short).
     @State private var shownHeight: CGFloat = 0
     @State private var cutShort = false
-    /// The tallest this sheet has been. A fitted sheet grows when something is added (an error line, "Earlier?"'s
-    /// days) but never shrinks while it's open. It grows upward from its bottom edge, so its buttons stay put.
-    @State private var tallest: CGFloat = 0
+    /// How tall this sheet last asked to be. A fitted sheet follows what's on it: it grows when something is added (an
+    /// error line, the time wheel) and shrinks back when it goes, from its bottom edge, so its buttons stay put.
+    @State private var askedHeight: CGFloat = 0
     /// Where the keyboard's top edge is on screen; at the screen's bottom or below while it's away. A sheet never opens
     /// with the keyboard already up (presenting it puts the keyboard away), so its frame-change notifications are
     /// enough.
@@ -220,15 +220,17 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         }
         // Once the sheet has settled: while it rises it's shorter than it will be.
         .task(id: shownHeight) {
-            guard folds, tallest > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            guard folds, askedHeight > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
             // Not while the keyboard is up, which takes its room from the sheet.
-            cutShort = !keyboardOverButtons && shownHeight + 2 < tallest
+            cutShort = !keyboardOverButtons && shownHeight + 2 < askedHeight
         }
         .onChange(of: fittedHeight, initial: true) {
             // Read now: the measurements can land after the change that called this.
             let height = fittedHeight
-            guard height > tallest, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else { return }
-            tallest = height
+            guard height != askedHeight, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else { return }
+            // Never shorter while the keyboard is up or once typed in, so it doesn't shrink under what's typed.
+            if height < askedHeight, keyboardTop.isFinite || fit?.wrappedValue.held == true { return }
+            askedHeight = height
             fit?.wrappedValue.height = height
         }
     }
