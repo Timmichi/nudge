@@ -265,8 +265,12 @@ export function timesIn(said: string): string[] {
 export function agreedTime(said: string | null, modelRead: string | null): string | null {
   if (said === null) return null;
   const times = timesIn(said);
-  // Words with a number code can't read as a time ("after 7", "by 7"): the model's reading, as with no words.
-  if (times.length === 0) return /\d/.test(said) ? modelRead : null;
+  // A bare clock time that can't exist ("25:00", "13pm", "0 pm") is no time, whatever the model read. Other words with a
+  // number code can't read ("after 7", "by 7"): the model's reading, as with no words.
+  if (times.length === 0) {
+    if (/^(?:(?:at|around|about) )?\d{1,2}(?:[:.]\d{1,2})? ?(?:[ap]\.?m?\.?|in the (?:morning|evening)|at night|tonight)?(?: ?(?:ish|o'clock))?$/i.test(said.trim())) return null;
+    return /\d/.test(said) ? modelRead : null;
+  }
   if (modelRead === null) return times.at(-1) ?? null;
   return times.includes(modelRead) ? modelRead : null;
 }

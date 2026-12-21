@@ -241,6 +241,15 @@ describe("days on the edges", () => {
     expect(agreedTime("after 7", "19:00")).toBe("19:00");
   });
 
+  // From /code-review: words that are a time but an impossible one never take the model's guess. Break: an empty
+  // timesIn treated as "not a time" for any text with a digit.
+  it("gives no time for a clock time that can't exist", () => {
+    expect(agreedTime("25:00", "01:00")).toBeNull();
+    expect(agreedTime("13pm", "13:00")).toBeNull();
+    expect(agreedTime("0 pm", "12:00")).toBeNull();
+    expect(agreedTime("7pm", "19:00")).toBe("19:00");
+  });
+
   // "tuesdays" is every Tuesday, a regular promise, so never the nearest one (from /code-review). Break: the plural
   // read as a slip of the weekday.
   it("reads a plural day word as no one day", () => {
