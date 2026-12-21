@@ -22,7 +22,8 @@
     "db:down": "docker compose -f ../../docker-compose.yml down",
     "db:migrate": "prisma migrate deploy",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "evals": "tsx evals/run.ts"
+    "evals": "tsx evals/run.ts",
+    "inspect": "tsx evals/inspector/inspect.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

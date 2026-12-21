@@ -1,0 +1,195 @@
+// The chat inspector: try Nudge's chat on this Mac without the phone, and see each step of a message. Usage, from the
+// repo root, with Docker Desktop running:
+//   pnpm --filter @nudge/api inspect
+// It starts the local Postgres, our real API with the real model (the eval key, as the evals use it) and a page on
+// http://127.0.0.1:3150. The API restarts on every saved change, so a change to a rule or to Nudge's instructions shows
+// on the next message. The page listens on this Mac only; the API listens as `pnpm dev`'s does, on this Mac's network
+// too, with sign-ins only this process can make. What you type goes to the local API and from there to Anthropic, as
+// on the phone, and is kept nowhere else. Ctrl-C stops it all.
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import pg from "pg";
+import { signUp, turnsAfter, type Account, type Card, type Reply, type Turn } from "../client.js";
+import type { TellTrace } from "../../src/modules/ai/tell.js";
+import { apiDir, evalKey, fakeSupabase, prepareDatabase, startApi } from "../harness.js";
+
+const PAGE_PORT = 3150;
+const API_PORT = 3151;
+const PAGE = `http://127.0.0.1:${String(PAGE_PORT)}`;
+// The most turns the chat sends (POST /v1/agent/messages takes 10).
+const TURNS_MAX = 10;
+
+// One message and what came of it: the trace is null when the AI wasn't called (stopped by the gate first).
+interface Entry {
+  said: string;
+  reply: Reply;
+  trace: TellTrace | null;
+  // What our code did with the AI's form, one line a step (steps.ts); null with no trace.
+  steps: string[] | null;
+  // Each call's tokens and exact cost, as ai_calls logged them.
+  calls: { purpose: string; result: string; inputTokens: number; outputTokens: number; costUsd: string }[];
+}
+
+// The open conversation: its account (a fresh one per conversation), the turns and open cards the next message sends.
+interface Chat {
+  account: Account;
+  turns: Turn[];
+  open: Card[];
+  entries: Entry[];
+  // The account's Nudge day, as the API last said it: Next day moves it.
+  today: string;
+}
+
+// What was started, to stop on every way out: Ctrl-C, or a failure after the API is up (it holds the eval key).
+const started: (() => Promise<unknown>)[] = [];
+const stopAll = () => Promise.all(started.map((stop) => stop()));
+
+async function main(): Promise<void> {
+  const key = evalKey();
+  if (key === null) throw new Error("No eval key: put the line ANTHROPIC_EVAL_KEY=... in ~/.config/nudge/eval.env.");
+  const up = spawnSync("pnpm", ["db:up"], { cwd: apiDir, encoding: "utf8" });
+  if (up.status !== 0) throw new Error(`Couldn't start the local Postgres. Is Docker Desktop running?\n${up.stderr}`);
+  const databaseUrl = "postgresql://nudge:nudge-local-only@127.0.0.1:54329/nudge_inspector";
+  await prepareDatabase(databaseUrl);
+  const outDir = join(apiDir, "evals/results");
+  mkdirSync(outDir, { recursive: true });
+  const supabase = await fakeSupabase();
+  started.push(() => new Promise((resolve) => supabase.server.close(resolve)));
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+  started.push(() => pool.end());
+  const api = await startApi({
+    port: API_PORT,
+    databaseUrl,
+    supabaseUrl: supabase.url,
+    anthropicKey: key,
+    logPath: join(outDir, "inspect-api.log"),
+    watch: true,
+  });
+  started.push(api.stop);
+  const newChat = async (): Promise<Chat> => {
+    const account = await signUp(api.url, supabase.signIn, pool);
+    return { account, turns: [], open: [], entries: [], today: account.today() };
+  };
+  let chat = await newChat();
+
+  // What the page shows besides the steps: the friends, today, and the open cards with their refs.
+  const state = () => ({
+    today: chat.today,
+    friends: [...chat.account.names].map(([id, name]) => ({ id, name })),
+    open: chat.open,
+    entries: chat.entries,
+  });
+
+  async function say(text: string): Promise<Entry> {
+    await apiReady(api.url);
+    const reply = await chat.account.tell(text, chat.turns, chat.open);
+    const traced = await chat.account.call("GET", `/v1/debug/agent-trace/${reply.actionId}`);
+    const calls = await pool.query<Entry["calls"][number]>(
+      `select purpose, result, input_tokens as "inputTokens", output_tokens as "outputTokens", cost_usd::text as "costUsd"
+       from ai_calls where action_id = $1 order by purpose`,
+      [reply.actionId],
+    );
+    const trace = traced.status === 200 ? (traced.json as unknown as TellTrace) : null;
+    const entry = { said: text, reply, trace, steps: null, calls: calls.rows };
+    chat.turns = [...chat.turns, ...turnsAfter(text, reply, chat.account.names)].slice(-TURNS_MAX);
+    chat.open = placed(chat.open, reply.cards);
+    chat.entries.push(entry);
+    return entry;
+  }
+
+  const server = createServer((request, response) => {
+    answer(request, response).then(
+      (sent) => {
+        if (sent !== null) send(response, sent[0], sent[1]);
+      },
+      (error: unknown) => {
+        send(response, 500, { error: error instanceof Error ? error.message : String(error) });
+      },
+    );
+  });
+  // The page's files (answered here, null) or a JSON answer: [status, body].
+  async function answer(request: IncomingMessage, response: ServerResponse): Promise<[number, unknown] | null> {
+    // Only this page, from this Mac: another site open in the browser can't send messages and spend on the key.
+    if (request.headers.host !== `127.0.0.1:${String(PAGE_PORT)}`) return [403, { error: `Open it at ${PAGE}.` }];
+    if (request.method === "GET" && (request.url === "/" || request.url === "/page.js")) {
+      page(response, request.url === "/" ? "index.html" : "page.js");
+      return null;
+    }
+    if (request.method === "GET" && request.url === "/state") return [200, state()];
+    if (request.method !== "POST" || request.headers["content-type"] !== "application/json") return [404, { error: "not_found" }];
+    const body = JSON.parse(await read(request)) as { text?: unknown };
+    if (request.url === "/say" && typeof body.text === "string" && body.text.trim() !== "") return [200, await say(body.text.trim())];
+    if (request.url === "/new") chat = await newChat();
+    else if (request.url === "/next-day") chat.today = (await chat.account.must("POST", "/v1/debug/next-day")).today as string;
+    else return [404, { error: "not_found" }];
+    return [200, state()];
+  }
+
+  server.once("error", (error) => {
+    console.error(`The page couldn't start on port ${String(PAGE_PORT)}: ${error.message}. Is the inspector already running?`);
+    void stopAll().then(() => process.exit(1));
+  });
+  server.listen(PAGE_PORT, "127.0.0.1", () => {
+    console.log(`The chat inspector is on ${PAGE}. The API restarts when you save a change. Ctrl-C stops it.`);
+    spawnSync("open", [PAGE]);
+  });
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      server.close();
+      void stopAll().then(() => process.exit(0));
+    });
+  }
+}
+
+// The open cards after an answer, as the app places them (ChatStore.place): a card naming an open card's ref takes
+// its place; any other is new and gets a ref of its own. Ideas aren't open cards.
+function placed(open: Card[], answered: Card[]): Card[] {
+  const next = [...open];
+  for (const card of answered) {
+    const at = card.ref === undefined ? -1 : next.findIndex((o) => o.ref === card.ref && o.kind === card.kind);
+    if (at === -1) next.push({ ...card, ref: randomUUID() });
+    else next[at] = card;
+  }
+  return next;
+}
+
+// After a saved change the API restarts: wait for it, up to 20 seconds, before sending.
+async function apiReady(url: string): Promise<void> {
+  for (let waited = 0; waited < 20_000; waited += 250) {
+    try {
+      if ((await fetch(`${url}/health`)).ok) return;
+    } catch {
+      // Restarting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("The API didn't come back within 20 seconds after a change. Its log: apps/api/evals/results/inspect-api.log");
+}
+
+function page(response: ServerResponse, file: "index.html" | "page.js"): void {
+  const type = file === "page.js" ? "text/javascript" : "text/html";
+  response.writeHead(200, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store" });
+  response.end(readFileSync(new URL(file, import.meta.url)));
+}
+
+function send(response: ServerResponse, status: number, json: unknown): void {
+  response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(json));
+}
+
+function read(request: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let text = "";
+    request.on("data", (chunk: Buffer) => (text += chunk.toString("utf8")));
+    request.on("end", () => { resolve(text); });
+    request.on("error", reject);
+  });
+}
+
+main().catch(async (error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  await stopAll();
+  process.exit(1);
+});
