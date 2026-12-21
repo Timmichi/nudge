@@ -22,12 +22,16 @@ const LONG_PROMPT = 100_000;
 export const pricesFor = (inputTokens: number): { input: string; output: string; cacheWrite: string; cacheRead: string } =>
   inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
 
-// 40 calls per account a Nudge day (nightly and rerolls together, back at 3 AM) and 20,000 a month for the whole app
+// 40 calls per account a Nudge day (nightly nudges, rerolls and Text drafts together, back at 3 AM), 100 chat messages
+// of its own (Tidy counted in them; talk first, spec 010 "Decided", 2026-12-20), and 20,000 a month for the whole app
 // (a calendar month in UTC, as Anthropic's own spend limit counts it).
 export const DAILY_CAP = 40;
+export const CHAT_DAILY_CAP = 100;
 export const MONTHLY_CAP = 20_000;
 
 export type Purpose = "nightly_nudges" | "reroll" | "text_draft" | "tell" | "tidy" | "screen";
+// The chat's own calls, with their own day's count.
+const CHAT: Purpose[] = ["tell", "tidy"];
 // off_topic, cannot_help and crisis are the agent's answers (specs/010-nudge-agent); blocked is a safety check that
 // found the message harmful, one strike toward the pause.
 export type CallResult =
@@ -51,11 +55,12 @@ export interface AiUser {
   timeZone: string;
 }
 
-// The cap a call for this user now would go over: the user's day (back at 3 AM) or the app's month; null for none.
-// Two calls at once can both pass at 39; at most a call or two over is fine for a cost guard, and the Anthropic
+// The cap a call of this purpose for this user now would go over: the user's day for its kind (the chat's 100 or the
+// other 40, back at 3 AM) or the app's month; null for none. Two calls at once can both pass at 39; at most a call or two over is fine for a cost guard, and the Anthropic
 // Console's monthly spend limit is the hard stop behind it.
 export type Cap = "day" | "month";
-export async function capHit(db: Db, user: AiUser, now: Date): Promise<Cap | null> {
+export async function capHit(db: Db, user: AiUser, now: Date, purpose: Purpose): Promise<Cap | null> {
+  const chat = CHAT.includes(purpose);
   const counts = await db.query<{ today: number; month: number }>(
     // Each count has its own window, since a Nudge day can start in the month before. The day's looks back two days at
     // most (a Nudge day is never longer), so it reads one user's recent rows.
@@ -65,15 +70,16 @@ export async function capHit(db: Db, user: AiUser, now: Date): Promise<Cap | nul
      )
      select
        count(*) filter (where user_id = $1 and created_at > since.day
-                        and ${daySql("created_at", "$2")} = $4::date)::int as today,
+                        and ${daySql("created_at", "$2")} = $4::date
+                        and (purpose = any($5)) = $6)::int as today,
        count(*) filter (where created_at >= since.month)::int as month
      from ai_calls, since
      where ${COUNTED} and created_at >= least(since.day, since.month)`,
-    [user.id, user.timeZone, now, todayFor(user, now).date],
+    [user.id, user.timeZone, now, todayFor(user, now).date, CHAT, chat],
   );
   const row = counts.rows[0];
   if (row === undefined) throw new Error("A count always returns one row.");
-  return row.month >= MONTHLY_CAP ? "month" : row.today >= DAILY_CAP ? "day" : null;
+  return row.month >= MONTHLY_CAP ? "month" : row.today >= (chat ? CHAT_DAILY_CAP : DAILY_CAP) ? "day" : null;
 }
 
 export interface Call {

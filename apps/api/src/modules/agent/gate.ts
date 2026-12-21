@@ -42,7 +42,8 @@ async function stoppedBy(
   if (!state.consent) return "no_consent";
   if (state.paused) return "paused";
   if (!enabled) return "daily_limit";
-  return (await capHit(db, user, now)) === null ? null : "daily_limit";
+  // The chat's messages and Tidy share the chat's 100 a day.
+  return (await capHit(db, user, now, "tell")) === null ? null : "daily_limit";
 }
 
 // After a safety check logged as blocked (one strike): with 3 in this Nudge day, pauses the agent until the day ends at
