@@ -165,7 +165,9 @@ public struct SettingsSwitchRow: View {
         HStack(spacing: NudgeSpace.m) {
             SettingsRowTitle(title, subtitle: subtitle, tint: NudgeColor.ink)
             if let time {
-                TimeChip(time: time).fixedSize().disabled(!isOn).accessibilityLabel("\(title) time")
+                // Off, VoiceOver skips the greyed time, which can't be changed; the switch says it's off.
+                TimeChip(time: time, isOn: isOn).fixedSize().accessibilityLabel("\(title) time")
+                    .accessibilityHidden(!isOn)
             }
             Toggle(isOn: $isOn) { EmptyView() }.labelsHidden().tint(NudgeColor.maroonFill).accessibilityLabel(title)
                 .accessibilityHint(subtitle)
@@ -180,13 +182,16 @@ public struct SettingsSwitchRow: View {
 /// or the wheel would show a time other than the one kept.
 private struct TimeChip: UIViewRepresentable {
     @Binding var time: Date
-    @Environment(\.isEnabled) private var isEnabled
+    /// The row's switch. Not SwiftUI's `disabled`, which gives the picker iOS's own disabled look.
+    let isOn: Bool
 
     func makeUIView(context: Context) -> UIDatePicker {
         let picker = UIDatePicker()
         picker.datePickerMode = .time
         picker.preferredDatePickerStyle = .compact
         picker.minuteInterval = 5
+        // While the wheel is open the time shows in ink, not iOS's blue (blue is only for nudges).
+        picker.tintColor = UIColor(NudgeColor.ink)
         picker.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
         return picker
     }
@@ -194,7 +199,14 @@ private struct TimeChip: UIViewRepresentable {
     func updateUIView(_ picker: UIDatePicker, context: Context) {
         context.coordinator.time = $time
         if picker.date != time { picker.date = time }
-        picker.isEnabled = isEnabled
+        // Off: greyed and still, its grey box kept. iOS's own disabled look drops the box and keeps the time black.
+        picker.isUserInteractionEnabled = isOn
+        picker.alpha = isOn ? 1 : 0.4
+    }
+
+    /// The compact picker's own size: SwiftUI otherwise gives it none, and the time doesn't show.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView picker: UIDatePicker, context: Context) -> CGSize? {
+        picker.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(time: $time) }
