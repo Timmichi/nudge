@@ -7,7 +7,7 @@ import { z } from "zod";
 import { plainName } from "../../rules/friend-names.js";
 import { MODEL, type AiUser, type Db } from "./calls.js";
 import { mask, unmask } from "./contact-details.js";
-import { askCounted, formatOf, parsed, type Ai, type Read } from "./nudges.js";
+import { askCounted, formatOf, parsed, type Ai, type Read, type Wait } from "./nudges.js";
 
 // All that is sent (spec section 5, "What it is sent"): the picked friend's short name, the bubble's what, details and
 // kind, and for a change the words in the bubble now (`current`) and what to change (`asked`: a chip, or your words).
@@ -30,7 +30,7 @@ const CHIPS = new Map([
 export type Drafted = { status: "drafted"; text: string } | { status: "daily_limit" | "nudge_unavailable" };
 
 // The most a draft waits, retries included, as a reroll does.
-export const DRAFT_WAIT = 15_000;
+export const DRAFT_WAIT: Wait = { within: 15_000, retries: 2 };
 // The longest draft kept (bubbles.draft_text).
 export const DRAFT_MAX = 500;
 

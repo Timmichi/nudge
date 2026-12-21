@@ -13,7 +13,7 @@ import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { mask, putBack } from "./contact-details.js";
 import { screened, screenOnce } from "./screen.js";
-import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble } from "./nudges.js";
+import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble, type Wait } from "./nudges.js";
 import { mentionedIn } from "../../rules/friend-names.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
 
@@ -85,8 +85,9 @@ export type Told =
   | { outcome: "answered"; line: string; answer: TellAnswer }
   | { outcome: "off_topic" | "cannot_help" | "unclear" | "crisis" | "nudge_unavailable" };
 
-// The most a message waits for its answer, the SDK's 2 quick retries included ("The AI calls").
-export const TELL_WAIT = 15_000;
+// The most a message waits for its answer, and its safety check beside it, a retry included ("The AI calls"; Tim
+// 2026-12-20: about 10 seconds is how long a wait holds someone's attention).
+export const TELL_WAIT: Wait = { within: 10_000, retries: 1 };
 // Nudge's line, as a person counts characters.
 const LINE_MAX = 100;
 const FEEDBACK_MAX = 2000;

@@ -6,7 +6,7 @@ import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resource
 import { z } from "zod";
 import { MODEL, type AiUser, type Db } from "./calls.js";
 import { mask, unmask } from "./contact-details.js";
-import { askCounted, formatOf, parsed, type Ai, type Read } from "./nudges.js";
+import { askCounted, formatOf, parsed, type Ai, type Read, type Wait } from "./nudges.js";
 
 export interface Tidied {
   text: string;
@@ -14,7 +14,8 @@ export interface Tidied {
   tidied: boolean;
 }
 
-const TIDY_WAIT = 15_000;
+// The box waits on it as the chat does ("The AI calls").
+const TIDY_WAIT: Wait = { within: 10_000, retries: 1 };
 
 const SYSTEM = `You tidy words someone said out loud to an app about their friends and plans, before they read them over
 and send them. Put in punctuation and capitals, take out filler (um, uh, like, you know) and false starts, and fix

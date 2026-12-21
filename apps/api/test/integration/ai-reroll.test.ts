@@ -39,8 +39,8 @@ const logged = async (userId: string) =>
 function fakeAnthropic(reply: Message | Error) {
   const sent: { request: MessageCreateParamsNonStreaming; within: number | undefined }[] = [];
   const ai: Ai = {
-    ask: (request, within) => {
-      sent.push({ request, within });
+    ask: (request, wait) => {
+      sent.push({ request, within: wait?.within });
       return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
     },
     report: () => undefined,

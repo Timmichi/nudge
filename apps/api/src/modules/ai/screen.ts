@@ -4,7 +4,7 @@
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { MODEL, type CallResult } from "./calls.js";
-import { askOnce, formatOf, parsed, type Ai, type Asked } from "./nudges.js";
+import { askOnce, formatOf, parsed, type Ai, type Asked, type Wait } from "./nudges.js";
 
 const Screen = z.object({ harmful: z.boolean(), self_harm: z.boolean() });
 
@@ -29,17 +29,17 @@ export const screenRequest = (message: string): MessageCreateParamsNonStreaming 
 // The check is tiny and usually answers in under a second, but now and then Anthropic takes 7 to 9 seconds to start
 // answering one (seen in the evals, 2026-12-20). With `ai.hedgeAfter` set (SCREEN_HEDGE=on), a check with no answer by
 // then goes out again, the first answer from either copy is used, and the other copy is cancelled. `other` is that
-// second copy's call, there only when it went out. All within `within`, as one check would be.
+// second copy's call, there only when it went out. All within `wait`, as one check would be.
 export interface Screening {
   answer: Asked;
   other?: Asked;
 }
-export async function screenOnce(ai: Ai, message: string, within: number): Promise<Screening> {
+export async function screenOnce(ai: Ai, message: string, wait: Wait): Promise<Screening> {
   const request = screenRequest(message);
   const { hedgeAfter } = ai;
-  if (hedgeAfter === undefined) return { answer: await askOnce(ai, request, within) };
+  if (hedgeAfter === undefined) return { answer: await askOnce(ai, request, wait) };
   const stops = [new AbortController(), new AbortController()] as const;
-  const first = askOnce(ai, request, within, stops[0].signal);
+  const first = askOnce(ai, request, wait, stops[0].signal);
   let timer: NodeJS.Timeout | undefined;
   const hedgeDue = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
@@ -49,7 +49,7 @@ export async function screenOnce(ai: Ai, message: string, within: number): Promi
   const early = await Promise.race([first, hedgeDue]);
   clearTimeout(timer);
   if (early !== null) return { answer: early };
-  const calls = [first, askOnce(ai, request, within - hedgeAfter, stops[1].signal)] as const;
+  const calls = [first, askOnce(ai, request, { ...wait, within: wait.within - hedgeAfter }, stops[1].signal)] as const;
   // The copy that answered first; when neither answers, the first copy stands, as it would alone.
   const answered = (call: Promise<Asked>, i: 0 | 1) =>
     call.then((asked) => (asked.message === null ? Promise.reject(new Error("no answer")) : i));
