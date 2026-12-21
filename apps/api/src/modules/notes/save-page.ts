@@ -125,10 +125,16 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
               [line.id, noteId, userId, position, line.text, today],
             );
           } else {
-            // New words are read again (a date whose words are gone goes with them, in dateByCode).
-            await db.query("update note_lines set position = $2, text = $3, read_at = null where id = $1 and user_id = $4", [line.id, position, line.text, userId]);
-            // New words are asked about afresh: an old "Sam?" goes, and code (here) and the reading call ask again.
-            await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = 'unsure'", [line.id, userId]);
+            // New words are read again (a date whose words are gone goes with them, in dateByCode). Nudge's own Me goes
+            // with the old words; yours, or one you removed, stays.
+            await db.query(
+              "update note_lines set position = $2, text = $3, read_at = null, about_me = nullif(about_me, 'auto') where id = $1 and user_id = $4",
+              [line.id, position, line.text, userId],
+            );
+            // New words are asked about afresh: an old "Sam?" and Nudge's own tags go, and code (here) and the reading
+            // call tag them again, so a split's first piece doesn't keep the whole paragraph's people. Tags you set or
+            // removed stay.
+            await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state in ('unsure', 'auto')", [line.id, userId]);
           }
           crisis ||= soundsLikeCrisis(line.text);
           await tagByCode(db, userId, noteId, line.id, line.text, friends);
