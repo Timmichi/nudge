@@ -1,9 +1,9 @@
 # 015 Notes (F8), and how Nudge's AI reads them: spec
 
-Status: DRAFT, answered by Tim on 2026-12-20. Decision 1 is his own pick (C, the server's AI tags lines); decisions
-2 to 9 are the recommended picks, taken on his go-ahead to not be too strict ("lets not worry too much about being
-too strict and just getting it to work the best it can first") and loosened where that applies. The plan and tasks
-come next; nothing is built from this draft until he approves the PR. Tim asked: "If we are using notes to power the
+Status: approved by Tim on 2026-12-20. Decision 1 is his own pick (C, the server's AI tags lines); decisions 2 to 12
+are the recommended picks, which he took ("go with your pick for everything"), loosened where his "lets not worry too
+much about being too strict and just getting it to work the best it can first" applies. The plan and tasks come
+next. Tim asked: "If we are using notes to power the
 AI it should be important how we design it." The behaviour comes from `nudge-rebuild-spec.md` F8, F6 (Anything to
 remember) and F9, the AI rules in `specs/010-nudge-agent/spec.md`, and the nightly job in `specs/006-nudges/spec.md`.
 Frames: `Notes/list`, `Notes/today`, `Notes/tagging`, `Notes/tagged`, `Friend/tagged-lines` and `Sheet/details ·
@@ -178,7 +178,7 @@ emails are masked first. Lines with the gate's crisis words are never sent.
 Only these jobs read notes: the check-in, reminders' pings and Nudge's notifications read none.
 
 A line that states a birthday ("Noah's birthday is March 3") goes like any line, in your words; the friend's birthday
-field itself never goes to the AI (spec 010, decision 11). What Nudge offers for it: "Still open" below.
+field itself never goes to the AI (spec 010, decision 11). Nudge offers "Set Noah's birthday?" for it (decision 12).
 
 Me lines go to the chat (cards, ideas and questions about yourself), at most 10: What Nudge knows about you, dated ones
 ahead, then the last 14 days. Code also checks a card's day against Me dates: a promise on Jan 5 shows "You noted
@@ -309,7 +309,8 @@ Each case runs 3 times and passes only if every run passes (research report: pas
 
 ## Decided (Tim, 2026-12-20)
 
-Decision 1 is Tim's own pick. Decisions 2 to 11 are my picks, taken on Tim's go-ahead to not be too strict.
+Decision 1 is Tim's own pick. Decisions 2 to 12 are the recommended picks: Tim, 2026-12-20, "go with your pick for
+everything".
 
 1. **Lines code can't place:** C, the server's AI tags them (above). Not chosen: code only, and Apple's on-device model.
 2. **Notes about yourself:** a Me tag for practical facts, also answering questions about yourself; never comments on
@@ -325,14 +326,9 @@ Decision 1 is Tim's own pick. Decisions 2 to 11 are my picks, taken on Tim's go-
     fixes it.
 11. **A nudge from a week-only date** ("interview next week") says "this week" and shows on the week's first day; it
     never claims a day ("Wish Noah luck this week", never "today").
-
-## Still open for Tim
-
-1. **A birthday in a note or message** ("Noah's birthday is March 3"):
-   - A. Nudge offers "Set Noah's birthday?", which fills in his birthday and gives him birthday nudges, instead of a
-     reminder. The line stays a note line; the birthday field still never goes to the AI.
-   - B. Nothing special: it's a dated note line, and may make a nudge on the day.
-   - Recommend **A**: the birthday nudges already do this well, a week before and on the day.
+12. **A birthday in a note or message** ("Noah's birthday is March 3"): Nudge offers "Set Noah's birthday?", which
+    fills in his birthday and gives him birthday nudges, instead of a reminder. The line stays a note line; the
+    birthday field still never goes to the AI.
 
 ## Later
 
