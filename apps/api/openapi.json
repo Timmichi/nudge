@@ -11467,6 +11467,143 @@
         }
       }
     },
+    "/v1/agent/saved": {
+      "post": {
+        "operationId": "chatCardSaved",
+        "summary": "A chat card was saved",
+        "description": "After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId. The app never waits for it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The message whose answer had the card"
+                  },
+                  "card": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9,
+                    "description": "The card's place in that answer's cards, from 0"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "promise",
+                      "reminder",
+                      "note"
+                    ]
+                  },
+                  "edited": {
+                    "maxItems": 9,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "what",
+                        "details",
+                        "line",
+                        "day",
+                        "time",
+                        "happensOn",
+                        "friends",
+                        "countsAs",
+                        "pings"
+                      ]
+                    },
+                    "description": "The fields changed by hand since Nudge filled them; empty for none"
+                  }
+                },
+                "required": [
+                  "actionId",
+                  "card",
+                  "kind",
+                  "edited"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agent/consent": {
       "post": {
         "operationId": "agentConsent",

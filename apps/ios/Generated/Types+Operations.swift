@@ -27328,6 +27328,386 @@ internal enum Operations {
             }
         }
     }
+    /// A chat card was saved
+    ///
+    /// After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId. The app never waits for it.
+    ///
+    /// - Remark: HTTP `POST /v1/agent/saved`.
+    /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)`.
+    internal enum chatCardSaved {
+        internal static let id: Swift.String = "chatCardSaved"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/agent/saved/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.chatCardSaved.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.chatCardSaved.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.chatCardSaved.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// The message whose answer had the card
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json/actionId`.
+                    internal var actionId: Swift.String
+                    /// The card's place in that answer's cards, from 0
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json/card`.
+                    internal var card: Swift.Int
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json/kind`.
+                    internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case promise = "promise"
+                        case reminder = "reminder"
+                        case note = "note"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json/kind`.
+                    internal var kind: Operations.chatCardSaved.Input.Body.jsonPayload.kindPayload
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json/editedPayload`.
+                    internal enum editedPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case what = "what"
+                        case details = "details"
+                        case line = "line"
+                        case day = "day"
+                        case time = "time"
+                        case happensOn = "happensOn"
+                        case friends = "friends"
+                        case countsAs = "countsAs"
+                        case pings = "pings"
+                    }
+                    /// The fields changed by hand since Nudge filled them; empty for none
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json/edited`.
+                    internal typealias editedPayload = [Operations.chatCardSaved.Input.Body.jsonPayload.editedPayloadPayload]
+                    /// The fields changed by hand since Nudge filled them; empty for none
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/json/edited`.
+                    internal var edited: Operations.chatCardSaved.Input.Body.jsonPayload.editedPayload
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - actionId: The message whose answer had the card
+                    ///   - card: The card's place in that answer's cards, from 0
+                    ///   - kind:
+                    ///   - edited: The fields changed by hand since Nudge filled them; empty for none
+                    internal init(
+                        actionId: Swift.String,
+                        card: Swift.Int,
+                        kind: Operations.chatCardSaved.Input.Body.jsonPayload.kindPayload,
+                        edited: Operations.chatCardSaved.Input.Body.jsonPayload.editedPayload
+                    ) {
+                        self.actionId = actionId
+                        self.card = card
+                        self.kind = kind
+                        self.edited = edited
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case actionId
+                        case card
+                        case kind
+                        case edited
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/agent/saved/POST/requestBody/content/application\/json`.
+                case json(Operations.chatCardSaved.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.chatCardSaved.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                headers: Operations.chatCardSaved.Input.Headers = .init(),
+                body: Operations.chatCardSaved.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.chatCardSaved.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.chatCardSaved.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/400/content/json/error`.
+                        internal var error: Operations.chatCardSaved.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.chatCardSaved.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/400/content/application\/json`.
+                    case json(Operations.chatCardSaved.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.chatCardSaved.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.chatCardSaved.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.chatCardSaved.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.chatCardSaved.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.chatCardSaved.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/401/content/json/error`.
+                        internal var error: Operations.chatCardSaved.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.chatCardSaved.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/401/content/application\/json`.
+                    case json(Operations.chatCardSaved.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.chatCardSaved.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.chatCardSaved.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.chatCardSaved.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.chatCardSaved.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.chatCardSaved.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/404/content/json/error`.
+                        internal var error: Operations.chatCardSaved.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.chatCardSaved.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/agent/saved/POST/responses/404/content/application\/json`.
+                    case json(Operations.chatCardSaved.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.chatCardSaved.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.chatCardSaved.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.chatCardSaved.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.chatCardSaved.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.chatCardSaved.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Allow or Not now on the consent sheet
     ///
     /// Allow lets the chat, tidying of speech and Text drafts call Nudge's AI; until then the chat and drafts answer no_consent and tidying gives your words as they were. The nightly nudge ideas don't wait for it. GET /v1/me shows it.

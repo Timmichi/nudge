@@ -7,7 +7,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import { NotFound } from "../promises/routes.js";
 import type { Card } from "../ai/tell-cards.js";
 import type { UserStore } from "../me/users.js";
-import type { Agent, AgentAnswer, AgentTraces } from "./agent.js";
+import { EDITABLE, type Agent, type AgentAnswer, type AgentTraces } from "./agent.js";
 
 // The most characters in a message (decision 9), as a person counts them: about 2 minutes of talking.
 export const MESSAGE_MAX = 2000;
@@ -108,6 +108,14 @@ const TidyShape = z.object({
   tidied: z.boolean().describe('false: your words as they were, marked "not tidied"'),
 });
 const Consent = z.object({ allow: z.boolean().describe("Allow (true) or Not now (false)") });
+const Saved = z.object({
+  actionId: z.uuid().describe("The message whose answer had the card"),
+  card: z.number().int().min(0).max(9).describe("The card's place in that answer's cards, from 0"),
+  kind: z.enum(["promise", "reminder", "note"]),
+  edited: z.array(z.enum(EDITABLE)).max(EDITABLE.length).describe("The fields changed by hand since Nudge filled them; empty for none"),
+});
+// Saving every card of an answer, retries too, never meets the messages' limit.
+const SAVES_A_MINUTE = 60;
 
 // A card for the app: nulls left out (the Swift client reads a missing field as nil).
 function cardShape(card: Card): z.infer<typeof CardShape> {
@@ -175,6 +183,26 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
         },
       },
       async (request) => agent.tidy(request.userId, clock(), request.body.text),
+    );
+
+    routes.post(
+      "/v1/agent/saved",
+      {
+        config: { rateLimit: { max: SAVES_A_MINUTE, timeWindow: "1 minute" } },
+        schema: {
+          operationId: "chatCardSaved",
+          summary: "A chat card was saved",
+          description:
+            "After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field " +
+            "changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message " +
+            "of yours has that actionId. The app never waits for it.",
+          security: [{ bearerAuth: [] }],
+          body: Saved,
+          response: { 204: z.null(), 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) =>
+        (await agent.saved(request.userId, request.body)) ? reply.code(204).send(null) : reply.code(404).send({ error: "not_found" }),
     );
 
     routes.post(

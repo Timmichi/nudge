@@ -54,7 +54,11 @@ const noNudges = new Proxy({} as NudgeMaker & PretendDays, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 
-const noAgent: Agent = { message: () => Promise.reject(new Error("not used")), tidy: () => Promise.reject(new Error("not used")) };
+const noAgent: Agent = {
+  message: () => Promise.reject(new Error("not used")),
+  tidy: () => Promise.reject(new Error("not used")),
+  saved: () => Promise.reject(new Error("not used")),
+};
 
 const file = new URL("../openapi.json", import.meta.url);
 // No network is used: building the document never fetches the signing keys.

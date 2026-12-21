@@ -29,6 +29,9 @@ included, through `POST /v1/bubbles`.
   `actionId` answers the same thing with no second call.
 - **`POST /v1/agent/tidy`**: `text` → `{ text, tidied }`, contact details masked and restored; falls back to the raw
   words with `tidied: false` (Tim OK'd the flag 2026-12-16).
+- **`POST /v1/agent/saved`**: `actionId`, `card` (its place in the answer, from 0), `kind`, `edited` (field names:
+  what, details, line, day, time, happensOn, friends, countsAs, pings) → 204, once per card (a retry changes nothing);
+  404 when no answered message of yours has that actionId. 60 a minute, apart from the messages' 5.
 - **`POST /v1/agent/consent`**: `allow` (true / false) → 204; Allow covers the chat, tidying and Text drafts; the
   nightly nudge ideas don't check it (Tim 2026-12-16); `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
 - **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside every change (the bubble's words are always yours), and the crisis outcome. Before Allow it answers 409 `no_consent` with no call (Tim 2026-12-16).

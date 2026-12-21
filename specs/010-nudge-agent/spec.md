@@ -483,9 +483,13 @@ is reported to Sentry by name.
   check usually answers in under a second, but now and then Anthropic takes 7 to 9 seconds to start answering one,
   which is what put the chat's 95th percentile over its target. It's turned on once the evals can measure what it
   saves and what the extra calls cost.
+- `ai_calls.saved_cards` (migration 0024, Tim 2026-12-20: "yes record the edits"): for each card of a message's
+  answer you saved, which fields you changed by hand first (`{ "card": 0, "kind": "promise", "edited": ["day"] }`),
+  sent by the app after the save (`POST /agent/saved`, never waited on). Field names only, so the 14-day wipe leaves
+  it. A field changed on more than 1 saved card in 5 over 30 days is where Nudge should ask instead of guess.
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
-open chat's turns, at most 20 (talk first; was 10), and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
+open chat's turns, at most 20 (talk first; was 10), and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`; `POST /agent/saved`. Saving uses the existing
 endpoints. F9 also brings the server's note store (the `note` table from section 6 and "add a line") so note cards and
 "Save as a note" work; the Notes tab itself is F8, next.
 

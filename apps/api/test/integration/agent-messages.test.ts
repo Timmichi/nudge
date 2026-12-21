@@ -85,6 +85,25 @@ describe("POST /v1/agent/messages", () => {
     expect(sent.length).toBe(calls);
   });
 
+  // Spec 010, "What's logged" (Tim, 2026-12-20: "yes record the edits"): which fields of a card you changed before
+  // saving it, once per card, on your own message only. Break: a retry counted twice, another account's message
+  // logged, or the words of a field kept instead of its name.
+  it("logs the fields you changed on a saved card, once per card", async () => {
+    const a = await consented();
+    await friend(a, "Noah");
+    const actionId = randomUUID();
+    await tell(a, { actionId });
+    const saved = (who: Signed, body: Record<string, unknown>) =>
+      call(who, "POST", "/v1/agent/saved", { actionId, card: 0, kind: "promise", edited: ["day", "time"], ...body });
+    expect((await saved(a, {})).statusCode).toBe(204);
+    expect((await saved(a, { edited: ["what"] })).statusCode).toBe(204);
+    expect((await saved(a, { edited: ["Dinner with Sam"] })).statusCode).toBe(400);
+    expect((await saved(await consented(), {})).statusCode).toBe(404);
+    expect((await saved(a, { actionId: randomUUID() })).statusCode).toBe(404);
+    const row = await pool.query<{ saved_cards: unknown }>("select saved_cards from ai_calls where action_id = $1 and purpose = 'tell'", [actionId]);
+    expect(row.rows).toEqual([{ saved_cards: [{ card: 0, kind: "promise", edited: ["day", "time"] }] }]);
+  });
+
   // Try again after "Couldn't reach Nudge" resends the same actionId, and two copies at once make one call. Break: the
   // failure answered to every retry, or a slow first call paid for twice.
   it("calls again after a failure, and once for two copies at the same moment", async () => {
