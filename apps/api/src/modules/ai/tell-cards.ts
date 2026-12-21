@@ -35,6 +35,8 @@ export type CardForm =
       details: string;
       day: string | null;
       dayAsDate?: string | null;
+      // The saved note the day's words came from, counted from 1 as sent (tell.ts); 0 or left out for none.
+      dayFromNote?: number | null;
       time: string | null;
       timeWords?: string | null;
       friends: PersonForm[];
@@ -49,6 +51,7 @@ export type CardForm =
       friend: PersonForm | null;
       happensOn: string | null;
       happensOnAsDate?: string | null;
+      dayFromNote?: number | null;
       pings: PingForm[];
       needed: ("what" | "pings")[];
     }
@@ -56,8 +59,8 @@ export type CardForm =
 
 // A card as the app gets it: friends by id.
 export type Card =
-  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "dayAsDate" | "timeWords"> & { pings: Ping[]; friendIds: string[]; unknownNames: string[] })
-  | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend" | "pings" | "happensOnAsDate"> & { pings: Ping[]; friendId: string | null; unknownNames: string[] })
+  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "dayAsDate" | "timeWords" | "dayFromNote"> & { pings: Ping[]; friendIds: string[]; unknownNames: string[] })
+  | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend" | "pings" | "happensOnAsDate" | "dayFromNote"> & { pings: Ping[]; friendId: string | null; unknownNames: string[] })
   | { kind: "note"; line: string; friendId: string | null; unknownNames: string[] };
 
 export interface Idea {
@@ -163,6 +166,8 @@ interface Context {
   friends: { id: string; ref: string }[];
   today: string;
   timeZone: string;
+  // The day each saved note sent was written, in the order sent; a card's dayFromNote 1 is the first.
+  noteDays: string[];
 }
 
 // The friends Nudge picked, by id, and the names of people it picked no friend on the list for. A blank name with no
@@ -182,7 +187,7 @@ export function matched(people: PersonForm[], friends: Context["friends"]) {
 
 // The card as Nudge wrote it, without the names it was given (the app gets friends by id) or its readings of days and
 // times (code's go out instead).
-type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "happensOnAsDate";
+type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "happensOnAsDate" | "dayFromNote";
 function withoutNames<
   T extends {
     friends?: PersonForm[];
@@ -190,6 +195,7 @@ function withoutNames<
     dayAsDate?: string | null;
     timeWords?: string | null;
     happensOnAsDate?: string | null;
+    dayFromNote?: number | null;
   },
 >(card: T): Omit<T, Readings> {
   const rest: Partial<T> = { ...card };
@@ -198,6 +204,7 @@ function withoutNames<
   delete rest.dayAsDate;
   delete rest.timeWords;
   delete rest.happensOnAsDate;
+  delete rest.dayFromNote;
   return rest as Omit<T, Readings>;
 }
 
@@ -211,9 +218,14 @@ const timeRead = (form: { time: string | null; timeWords?: string | null }): str
   return words === null ? timeOf(form.time) : agreedTime(words, timeOf(form.time));
 };
 
-// A day from its words (dayFor), checked against the date the model read them as when it gave one.
-const dayRead = (words: string | null, asDate: string | null | undefined, today: string): string | null =>
-  words === null ? null : agreedDay(dayFor(words, today), given(asDate), monthFirstIfThisMonth(words, today));
+// A day from its words (dayFor), counted from `from` (today, or the day a note was written), checked against the date
+// the model read them as when it gave one. A day before today is none: a note's "next week" from a month ago has
+// passed, and Nudge makes nothing for a day gone by.
+function dayRead(words: string | null, asDate: string | null | undefined, from: string, today: string): string | null {
+  if (words === null) return null;
+  const day = agreedDay(dayFor(words, from), given(asDate), monthFirstIfThisMonth(words, from));
+  return day === null || day < today ? null : day;
+}
 
 // The pings from the model's words: each day read (pingDayFor, counted from the card's day when it says "the day
 // before"), and a ping with no time set as a hand-made reminder's is (9 AM that day, or an hour from now once that has
@@ -268,7 +280,11 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
   // Words it can't read leave the day empty, so the card asks which day.
   // Checked against the date the model read the words as: when they disagree, no day, and the card asks.
-  const day = card.kind === "promise" ? dayRead(card.day, card.dayAsDate, context.today) : dayRead(card.happensOn, card.happensOnAsDate, context.today);
+  // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
+  const from = card.dayFromNote == null || card.dayFromNote === 0 ? context.today : (context.noteDays[card.dayFromNote - 1] ?? null);
+  const words = from === null ? null : card.kind === "promise" ? card.day : card.happensOn;
+  const asDate = card.kind === "promise" ? card.dayAsDate : card.happensOnAsDate;
+  const day = from === null ? null : dayRead(words, asDate, from, context.today);
   // Pings counted from the card's day only when that day is still to come.
   const time = card.kind === "promise" ? timeRead(card) : null;
   const read = pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time }, context, now);

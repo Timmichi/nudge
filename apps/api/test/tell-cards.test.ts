@@ -15,6 +15,8 @@ const context = {
   ],
   today: "2031-07-16",
   timeZone: "America/New_York",
+  // Two saved notes were sent: one written Mon Jul 14, one Mon Jun 2.
+  noteDays: ["2031-07-14", "2031-06-02"],
 };
 // A person as Nudge gives them: the name as written, the friend's ref, or the refs it's between.
 const who = (name: string, friend: string | null = null, between: string[] = []): PersonForm => ({ name, friend, between });
@@ -232,6 +234,19 @@ describe("days and times read by code", () => {
     expect(check({ ...promise, time: "18:00", timeWords: "7" })?.[0]).toMatchObject({ time: null });
     // A ping's time read two ways is no ping, never moved to 9 AM: "Remind me Saturday at 6" (from /code-review).
     expect(check({ ...reminder, pings: [{ day: "Saturday", time: "06:30", timeWords: "6" }] })?.[0]).toMatchObject({ pings: [], needed: ["pings"] });
+  });
+});
+
+describe("days from a saved note", () => {
+  // Coordinator, 2026-12-20 (Tim worried Nudge misreads "going to X on X date" in a note): day words in a note count
+  // from the day it was written, and a day gone by is none. Break: a note's "in 2 weeks" counted from today, a passed
+  // day kept on the card, or a note number that wasn't sent read as today.
+  it("counts a note's day words from the day it was written", () => {
+    expect(check({ ...promise, day: "in 2 weeks", dayFromNote: 1 })?.[0]).toMatchObject({ day: "2031-07-28" });
+    expect(check({ ...promise, day: "in 2 weeks", dayFromNote: 0 })?.[0]).toMatchObject({ day: "2031-07-30" });
+    expect(check({ ...promise, day: "in a week", dayFromNote: 2 })?.[0]).toMatchObject({ day: null, needed: ["day"] });
+    expect(check({ ...promise, day: "in 2 weeks", dayFromNote: 3 })?.[0]).toMatchObject({ day: null, needed: ["day"] });
+    expect(check({ ...reminder, happensOn: "in a week", dayFromNote: 2 })?.[0]).toMatchObject({ happensOn: null });
   });
 });
 

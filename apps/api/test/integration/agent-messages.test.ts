@@ -34,7 +34,7 @@ const ai: Ai = {
     // A change to the first open card the app sent, by its ref (none sent: a new card).
     const read = JSON.parse((request.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: { ref: string }[] };
     const ref = read.cards?.[0]?.ref ?? null; // "1", the first card's place
-    const dinner = { kind: "promise", ref, what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", dayAsDate: "", time: "19:00", timeWords: "" };
+    const dinner = { kind: "promise", ref, what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "" };
     // Noah is the user's first friend, f1.
     const card = { ...dinner, friends: [{ name: "Noah", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
     return reply({ line: "Dinner with Noah tonight at 7 PM.", answer: { kind: "cards", cards: [card], offerNote: false } });
@@ -229,7 +229,7 @@ describe("POST /v1/agent/messages, with pretend days", () => {
     const asked: MessageCreateParamsNonStreaming[] = [];
     // Two pings on the pretend Sun 17, at 3 PM there: 10 AM, already past (still to come by the real clock), and 4 PM.
     const pings = [{ day: "2031-08-17", time: "10:00", dayAsDate: "", timeWords: "" }, { day: "2031-08-17", time: "16:00", dayAsDate: "", timeWords: "" }];
-    const reminder = { kind: "reminder", ref: null, what: "Buy soup", details: "", friend: null, happensOn: null, happensOnAsDate: "", pings, needed: [] };
+    const reminder = { kind: "reminder", ref: null, what: "Buy soup", details: "", friend: null, happensOn: null, happensOnAsDate: "", dayFromNote: 0, pings, needed: [] };
     const ahead: Ai = {
       ask: (request) => {
         asked.push(request);

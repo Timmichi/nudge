@@ -99,8 +99,8 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
 
 async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string): Promise<AboutFriend> {
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
-  const notes = await pool.query<{ text: string }>(
-    `select line->>'text' as text
+  const notes = await pool.query<{ written: string; text: string }>(
+    `select n.day::text as written, line->>'text' as text
      from notes n cross join jsonb_array_elements(n.body) line
      join note_tags t on t.note_id = n.id and t.line_id = (line->>'id')::uuid
      where n.user_id = $1 and n.deleted_at is null and t.friend_id = $2
@@ -115,7 +115,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
     shortName: plainName(friend.shortName),
     rhythm: friend.rhythmDays === null || stretch === null ? null : { days: friend.rhythmDays, dueOn: stretch.dueOn },
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
-    notes: notes.rows.map((n) => n.text),
+    notes: notes.rows.map((n) => ({ written: n.written, text: n.text })),
   };
 }
 
