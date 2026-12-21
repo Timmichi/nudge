@@ -73,6 +73,8 @@ public struct ComponentsGallery: View {
                 ComingUpRowsStates()
                 Text("Chat lines").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatLinesStates()
+                Text("Chat ideas").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                ChatIdeasStates()
                 Text("Chat cards").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatCardsStates()
                 Text("Listening bar").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

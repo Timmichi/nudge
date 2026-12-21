@@ -144,9 +144,21 @@ struct NudgeUISnapshotTests {
             DayPickerStates(onlyWeeks: true), named: "day-picker-week-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// Back to the newest in the chat (spec 010, "Back to the newest"; Tim, 2026-12-17): hidden, "Latest ⌄" and "2 new
-    /// ⌄". Break: the hidden pill still drawing, the count leaving "2 new", the chevron going, or the words turning
-    /// maroon or blue (it's a control: ink). The glass isn't drawn off screen.
+    /// Ideas in the chat as a conversation (spec 010, item 7; board "Exploring · asking Nudge for ideas, as a
+    /// conversation", approved by Tim 2026-12-20): "Who's it for?" with the friends' chips and Just me, three ideas as
+    /// lines with their kinds' icons and the quick replies, and ideas for you with one ticked. Break: an idea drawn as a
+    /// card, the icons or the tick turning blue, the tick going, the AI tag leaving the heading, or the quick replies
+    /// wrapping (every set must end the same height).
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatIdeas(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatIdeasStates(scrolls: false), named: "chat-ideas-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Back to the newest in the chat (spec 010, "Back to the newest"; moved into the ＋ chips row 2026-12-20): hidden,
+    /// shown, and with a count of 2, at the row's right end. Break: the hidden button still drawing or giving up its
+    /// place (the chips would shift as it shows), the count going, the button leaving the row's end, or the chevron
+    /// turning maroon or blue (it's a control: ink). The glass isn't drawn off screen.
     @Test(arguments: [ColorScheme.light, .dark])
     func latestPill(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
