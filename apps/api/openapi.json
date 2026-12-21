@@ -11471,7 +11471,7 @@
       "post": {
         "operationId": "chatCardSaved",
         "summary": "A chat card was saved",
-        "description": "After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId. The app never waits for it.",
+        "description": "After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId, 400 when its answer had no such card. The app never waits for it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11488,7 +11488,7 @@
                   "card": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9,
+                    "maximum": 4,
                     "description": "The card's place in that answer's cards, from 0"
                   },
                   "kind": {

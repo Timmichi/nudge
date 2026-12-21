@@ -110,7 +110,8 @@ const TidyShape = z.object({
 const Consent = z.object({ allow: z.boolean().describe("Allow (true) or Not now (false)") });
 const Saved = z.object({
   actionId: z.uuid().describe("The message whose answer had the card"),
-  card: z.number().int().min(0).max(9).describe("The card's place in that answer's cards, from 0"),
+  // An answer has at most 5 cards (tell-cards.ts).
+  card: z.number().int().min(0).max(4).describe("The card's place in that answer's cards, from 0"),
   kind: z.enum(["promise", "reminder", "note"]),
   edited: z.array(z.enum(EDITABLE)).max(EDITABLE.length).describe("The fields changed by hand since Nudge filled them; empty for none"),
 });
@@ -195,14 +196,18 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
           description:
             "After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field " +
             "changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message " +
-            "of yours has that actionId. The app never waits for it.",
+            "of yours has that actionId, 400 when its answer had no such card. The app never waits for it.",
           security: [{ bearerAuth: [] }],
           body: Saved,
           response: { 204: z.null(), 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized, 404: NotFound },
         },
       },
-      async (request, reply) =>
-        (await agent.saved(request.userId, request.body)) ? reply.code(204).send(null) : reply.code(404).send({ error: "not_found" }),
+      async (request, reply) => {
+        const saved = await agent.saved(request.userId, request.body);
+        if (saved === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (saved === "no_card") return reply.code(400).send({ error: "bad_request" });
+        return reply.code(204).send(null);
+      },
     );
 
     routes.post(

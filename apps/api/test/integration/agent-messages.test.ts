@@ -98,6 +98,9 @@ describe("POST /v1/agent/messages", () => {
     expect((await saved(a, {})).statusCode).toBe(204);
     expect((await saved(a, { edited: ["what"] })).statusCode).toBe(204);
     expect((await saved(a, { edited: ["Dinner with Sam"] })).statusCode).toBe(400);
+    // The answer had one promise card: no second card, and no note in its place.
+    expect((await saved(a, { card: 1 })).statusCode).toBe(400);
+    expect((await saved(a, { kind: "note" })).statusCode).toBe(400);
     expect((await saved(await consented(), {})).statusCode).toBe(404);
     expect((await saved(a, { actionId: randomUUID() })).statusCode).toBe(404);
     const row = await pool.query<{ saved_cards: unknown }>("select saved_cards from ai_calls where action_id = $1 and purpose = 'tell'", [actionId]);

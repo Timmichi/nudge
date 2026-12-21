@@ -440,7 +440,7 @@ internal protocol APIProtocol: Sendable {
     func tidyWords(_ input: Operations.tidyWords.Input) async throws -> Operations.tidyWords.Output
     /// A chat card was saved
     ///
-    /// After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId. The app never waits for it.
+    /// After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId, 400 when its answer had no such card. The app never waits for it.
     ///
     /// - Remark: HTTP `POST /v1/agent/saved`.
     /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)`.
@@ -1365,7 +1365,7 @@ extension APIProtocol {
     }
     /// A chat card was saved
     ///
-    /// After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId. The app never waits for it.
+    /// After a card from Nudge's answer is saved, which of its fields you changed by hand first, so a field changed often is where Nudge should ask. Field names only. Once per card; 404 when no answered message of yours has that actionId, 400 when its answer had no such card. The app never waits for it.
     ///
     /// - Remark: HTTP `POST /v1/agent/saved`.
     /// - Remark: Generated from `#/paths//v1/agent/saved/post(chatCardSaved)`.
