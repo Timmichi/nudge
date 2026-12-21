@@ -374,21 +374,33 @@ describe("tell", () => {
   it("asks who ideas are for when nobody is named", async () => {
     const user = await newUser();
     const idea = { text: "Send a photo", details: "", countsAs: "text" };
-    const three = { line: "", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Write a card" }, { ...idea, text: "Send a song" }] } };
+    const three = { line: "", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Call", countsAs: "call" }, { ...idea, text: "Get tacos", countsAs: "meet_up" }] } };
+    const texts = { line: "", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Write a card" }, { ...idea, text: "Send a song" }] } };
     const asked = ask("What can I do");
     const who = await tell(fakeAnthropic(message(three)).ai, pool, user, asked, randomUUID(), NOW);
     expect(who).toEqual({ outcome: "answered", line: "Who's it for?", answer: { kind: "ideas", ideas: [], whoFor: asked.friends.map((f) => f.id) } });
-    const after = (line: string, text: string) => ({ ...ask(text), turns: [{ from: "you" as const, text: "What can I do" }, { from: "nudge" as const, text: line }] });
+    const after = (text: string, ...lines: string[]) => ({
+      ...ask(text),
+      turns: lines.flatMap((line, i) => [{ from: "you" as const, text: i === 0 ? "What can I do" : "Go for a walk" }, { from: "nudge" as const, text: line }]),
+    });
     for (const [said, line] of [
-      [ask("ideas for myself"), "3 texts for you"],
-      [after("Who's it for?", "someone from work"), "3 texts for you"],
-      [after("3 ideas for you\nidea: \"Go for a walk\"", "Only texts"), "3 texts for you"],
+      [ask("ideas for myself"), "3 ideas for you"],
+      [after("someone from work", "Who's it for?"), "3 ideas for you"],
+      [after("Only texts", "3 ideas for you\nidea: \"Go for a walk\""), "3 ideas for you"],
+      // A quick reply after an idea was tapped: the app's "Here's a plan." came after the ideas.
+      [after("Only texts", "3 ideas for you\nidea: \"Go for a walk\"", "Here's a plan for you.\npromise: \"Go for a walk\""), "3 ideas for you"],
     ] as const) {
       expect(await tell(fakeAnthropic(message(three)).ai, pool, user, said, randomUUID(), NOW)).toMatchObject({ line, answer: { ideas: [{}, {}, {}] } });
     }
     // Nobody to ask about: ideas for you.
     const alone = { ...ask("What can I do"), friends: [] };
-    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, alone, randomUUID(), NOW)).toMatchObject({ line: "3 texts for you" });
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, alone, randomUUID(), NOW)).toMatchObject({ line: "3 ideas for you" });
+    expect(await tell(fakeAnthropic(message(texts)).ai, pool, user, alone, randomUUID(), NOW)).toMatchObject({ line: "3 ideas for you" });
+    // Help with what to text ("my friend's dad died, help me text her"): the words, not a question first.
+    const help = ask("my friend's dad died, help me text her");
+    // They're for her, not for you: no "for you".
+    expect(await tell(fakeAnthropic(message(texts)).ai, pool, user, help, randomUUID(), NOW)).toMatchObject({ line: "3 texts" });
+    expect(await tell(fakeAnthropic(message(three)).ai, pool, user, help, randomUUID(), NOW)).toMatchObject({ line: "3 ideas" });
   });
 
   // Spec, "When Anthropic says no": a refusal or a wrong form is never shown; you see "can't help". Break: either passed

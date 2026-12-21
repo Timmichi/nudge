@@ -9,7 +9,7 @@ import { mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { IDEAS_LINE, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
+import { IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellTrace, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
@@ -79,10 +79,9 @@ export function mostDueFirst<T extends StoredFriend>(friends: T[], today: string
 }
 
 // The friend the ideas just before were for, from Nudge's last line ("3 ideas for Noah"), so "Only texts" after them is
-// still for Noah; null after anything else, or ideas for you.
+// still for Noah, even after one was tapped; null after anything else, or ideas for you.
 export function ideasFriend(friends: StoredFriend[], turns: { from: "you" | "nudge"; text: string }[]): StoredFriend | null {
-  const line = turns.findLast((turn) => turn.from === "nudge")?.text.split("\n")[0] ?? "";
-  const forWhom = IDEAS_LINE.exec(line)?.[1];
+  const forWhom = IDEAS_LINE.exec(lastNudgeLine(turns))?.[1];
   return forWhom === undefined ? null : named(friends, forWhom);
 }
 

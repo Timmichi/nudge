@@ -43,6 +43,9 @@ describe("ideasFriend", () => {
     expect(ideasFriend(friends, turns("3 texts for Sam K."))?.id).toBe("k");
     expect(ideasFriend(friends, turns("3 ideas for you"))).toBeNull();
     expect(ideasFriend(friends, turns("Here's a plan for Noah."))).toBeNull();
+    // Past the app's line after an idea was tapped: the quick replies under those ideas are still for Noah.
+    const tapped = [...turns("3 ideas for Noah"), { from: "you" as const, text: "Get tacos" }, { from: "nudge" as const, text: "Here's a plan.\npromise: \"Get tacos\"" }];
+    expect(ideasFriend(friends, tapped)?.id).toBe("n");
     expect(ideasFriend(friends, [])).toBeNull();
   });
 });

@@ -495,6 +495,7 @@ const ideasAndDrafts: Case[] = [
     group: "Ideas and drafts",
     before: "What can I do?",
     say: "Just me",
+    tone: "\"3 ideas for you\" is the right heading: the user asked for ideas for themselves, with no friend.",
     check: (r) => [ideasFor(r, null)],
   }),
   // A quick reply after ideas for Noah: three more, still for Noah, all texts.
