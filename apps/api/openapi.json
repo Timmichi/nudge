@@ -564,6 +564,18 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "guessed": {
+                      "description": "A promise's day or time that is Nudge's guess, with your words for it (\"this weekend\", \"after 7\"): shown with a \"?\"",
+                      "type": "object",
+                      "properties": {
+                        "day": {
+                          "type": "string"
+                        },
+                        "time": {
+                          "type": "string"
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -1191,6 +1203,18 @@
                       "type": "array",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "guessed": {
+                      "description": "A promise's day or time that is Nudge's guess, with your words for it (\"this weekend\", \"after 7\"): shown with a \"?\"",
+                      "type": "object",
+                      "properties": {
+                        "day": {
+                          "type": "string"
+                        },
+                        "time": {
+                          "type": "string"
+                        }
                       }
                     }
                   },
@@ -11942,6 +11966,19 @@
                               "day",
                               "time"
                             ]
+                          }
+                        },
+                        "guessed": {
+                          "type": "object",
+                          "properties": {
+                            "day": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "time": {
+                              "type": "string",
+                              "maxLength": 40
+                            }
                           }
                         }
                       },

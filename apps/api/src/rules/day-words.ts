@@ -144,19 +144,7 @@ function addMonths(day: string, months: number): string {
 // week's Saturday. "in 2 weeks" counts from today. A date is taken as written, if it's today or later and within ten
 // years (a wrong year copied is no day). Anything else is null: the card then asks which day.
 export function dayFor(said: string, today: string): string | null {
-  // As people type them: "on Friday", "nxt fri", "this wknd", "Friday next week".
-  const words = said
-    .trim()
-    .toLowerCase()
-    .replace(/[.,]/g, " ")
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/\b(wknd|wkend|week-end)\b/, "weekend")
-    .split(" ")
-    .map(typoFixed)
-    .join(" ")
-    .replace(/^on /, "")
-    .replace(/^([a-z]+) (?:of )?next week$/, "next $1");
+  const words = spoken(said);
   if (isDay(words)) return dayNumber(words) >= dayNumber(today) && dayNumber(words) - dayNumber(today) <= MOST_DAYS ? words : null;
   // A date as written, maybe after its weekday ("Friday Dec 18"): a weekday that isn't the date's is no day.
   const withWeekday = /^([a-z]+) (.+)$/.exec(words);
@@ -187,6 +175,32 @@ export function dayFor(said: string, today: string): string | null {
   const days = count * (later[2] === "month" ? 31 : later[2] === "week" ? 7 : 1);
   if (days > MOST_DAYS) return null;
   return later[2] === "month" ? addMonths(today, count) : addDays(today, count * (later[2] === "week" ? 7 : 1));
+}
+
+// Day words as people type them, made plain: "on Friday", "nxt fri", "this wknd", "Friday next week".
+function spoken(said: string): string {
+  return said
+    .trim()
+    .toLowerCase()
+    .replace(/[.,]/g, " ")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\b(wknd|wkend|week-end)\b/, "weekend")
+    .split(" ")
+    .map(typoFixed)
+    .join(" ")
+    .replace(/^on /, "")
+    .replace(/^([a-z]+) (?:of )?next week$/, "next $1");
+}
+
+// Words that cover more than one day, which dayFor reads as one: a weekend, a month alone, or weeks or months from now
+// ("this weekend" is Saturday, "in March" its 1st, "December 2027" too). The day is Nudge's guess, and the card shows it with a "?" (spec
+// 010, "A guessed day or time"). Words that name one day ("Saturday", "Dec 26", "in 3 days") aren't.
+export function dayGuessed(said: string): boolean {
+  const words = spoken(said);
+  // A month alone or with its year ("in March", "December 2027").
+  const month = MONTHS.has(words.replace(/^in /, "").replace(/ \d{4}$/, ""));
+  return /^((this |the )?weekend|next weekend)$/.test(words) || month || /^in (\d+|[a-z]+) (week|month)s?$/.test(words);
 }
 
 // A ping counted back from the plan's own time ("an hour before", "30 minutes before"), as a calendar ping in real
@@ -265,20 +279,26 @@ export function timesIn(said: string): string[] {
   return [at(hours), at(hours + 12)];
 }
 
+// Words with a number that code can't read as a time ("after 7", "by 7"): the time is the model's reading, Nudge's guess,
+// and the card shows it with a "?" (spec 010, "A guessed day or time"). Not a bare clock time that can't exist ("25:00",
+// "13pm", "0 pm"), which is no time at all.
+export function timeGuessed(said: string): boolean {
+  if (timesIn(said).length > 0) return false;
+  const bare = /^(?:(?:at|around|about) )?\d{1,2}(?:[:.]\d{1,2})? ?(?:[ap]\.?m?\.?|in the (?:morning|evening)|at night|tonight)?(?: ?(?:ish|o'clock))?$/i;
+  return !bare.test(said.trim()) && /\d/.test(said);
+}
+
 // A card's time from the user's words for it and the model's reading (HH:MM): the one time the words mean, if the
 // model's agrees or it gave none; for "7" with no am or pm, the model's pick of the two, or the evening one when it
 // gave none (spec 010, "Days and times come from code"). Words with a number that code can't read ("after 7", "by
-// 7") take the model's reading. Null when the words aren't a time or the model read a time the words can't mean: the
-// card then has no time, never a guessed one.
+// 7") take the model's reading (timeGuessed). Null when the words aren't a time or the model read a time the words can't
+// mean: the card then has no time.
 export function agreedTime(said: string | null, modelRead: string | null): string | null {
   if (said === null) return null;
   const times = timesIn(said);
   // A bare clock time that can't exist ("25:00", "13pm", "0 pm") is no time, whatever the model read. Other words with a
   // number code can't read ("after 7", "by 7"): the model's reading, as with no words.
-  if (times.length === 0) {
-    if (/^(?:(?:at|around|about) )?\d{1,2}(?:[:.]\d{1,2})? ?(?:[ap]\.?m?\.?|in the (?:morning|evening)|at night|tonight)?(?: ?(?:ish|o'clock))?$/i.test(said.trim())) return null;
-    return /\d/.test(said) ? modelRead : null;
-  }
+  if (times.length === 0) return timeGuessed(said) ? modelRead : null;
   if (modelRead === null) return times.at(-1) ?? null;
   return times.includes(modelRead) ? modelRead : null;
 }

@@ -28145,6 +28145,31 @@ internal enum Operations {
                         internal typealias pingsPayload = [Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayloadPayload]
                         /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pings`.
                         internal var pings: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayload
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/guessed`.
+                        internal struct guessedPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/guessed/day`.
+                            internal var day: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/guessed/time`.
+                            internal var time: Swift.String?
+                            /// Creates a new `guessedPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - day:
+                            ///   - time:
+                            internal init(
+                                day: Swift.String? = nil,
+                                time: Swift.String? = nil
+                            ) {
+                                self.day = day
+                                self.time = time
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case day
+                                case time
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/guessed`.
+                        internal var guessed: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.guessedPayload?
                         /// Creates a new `cardsPayloadPayload`.
                         ///
                         /// - Parameters:
@@ -28159,6 +28184,7 @@ internal enum Operations {
                         ///   - friendIds:
                         ///   - unknownNames:
                         ///   - pings:
+                        ///   - guessed:
                         internal init(
                             ref: Swift.String,
                             kind: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.kindPayload,
@@ -28170,7 +28196,8 @@ internal enum Operations {
                             countsAs: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.countsAsPayload? = nil,
                             friendIds: [Swift.String],
                             unknownNames: [Swift.String]? = nil,
-                            pings: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayload
+                            pings: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayload,
+                            guessed: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.guessedPayload? = nil
                         ) {
                             self.ref = ref
                             self.kind = kind
@@ -28183,6 +28210,7 @@ internal enum Operations {
                             self.friendIds = friendIds
                             self.unknownNames = unknownNames
                             self.pings = pings
+                            self.guessed = guessed
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case ref
@@ -28196,6 +28224,7 @@ internal enum Operations {
                             case friendIds
                             case unknownNames
                             case pings
+                            case guessed
                         }
                     }
                     /// The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces

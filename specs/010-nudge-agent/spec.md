@@ -468,6 +468,13 @@ is reported to Sentry by name.
   ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
   reminder?", so one past ping never costs the whole answer. The card shows the day it chose ("Today", "Sun 27",
   "Sat, Jan 3").
+- A guessed day or time (Tim, 2026-12-20, board "Guessed day marker"). When the words cover more than one day ("this
+  weekend", "next weekend", "in March", "in 2 weeks", "in 4 months"), the day on a promise card is Nudge's guess: it
+  shows in a chip with a "?" ("Sat, Dec 26?"), as the Notes date chip does. Words that name one day ("Saturday", "Dec
+  26", "tomorrow", "in 3 days") show it plain. A time is a guess only when it's the model's reading of words code can't
+  read ("after 7"); it gets the same chip ("7:30 PM?"). Tapping the row opens the day or time tray as for any change,
+  with 'Nudge read "this weekend" as Sat, Dec 26' under its title; picking a day, ✓ on the same one, or naming it in
+  a message ("make it Saturday") makes it yours and the "?" goes. A saved card never shows the chip. Reminders' days show plain for now (Later).
 - Days come from the user's own words, read by the server (`rules/day-words.ts`), never worked out by the model (Tim's
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are

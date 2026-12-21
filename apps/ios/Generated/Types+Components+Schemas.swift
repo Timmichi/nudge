@@ -708,6 +708,35 @@ extension Components {
                     internal var pings: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.pingsPayload?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/needed`.
                     internal var needed: [Swift.String]?
+                    /// A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/guessed`.
+                    internal struct guessedPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/guessed/day`.
+                        internal var day: Swift.String?
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/guessed/time`.
+                        internal var time: Swift.String?
+                        /// Creates a new `guessedPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - day:
+                        ///   - time:
+                        internal init(
+                            day: Swift.String? = nil,
+                            time: Swift.String? = nil
+                        ) {
+                            self.day = day
+                            self.time = time
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case day
+                            case time
+                        }
+                    }
+                    /// A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/guessed`.
+                    internal var guessed: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.guessedPayload?
                     /// Creates a new `cardsPayloadPayload`.
                     ///
                     /// - Parameters:
@@ -724,6 +753,7 @@ extension Components {
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:
                     ///   - needed:
+                    ///   - guessed: A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
                     internal init(
                         kind: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.kindPayload,
                         ref: Swift.String? = nil,
@@ -737,7 +767,8 @@ extension Components {
                         friendIds: [Swift.String],
                         unknownNames: [Swift.String],
                         pings: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.pingsPayload? = nil,
-                        needed: [Swift.String]? = nil
+                        needed: [Swift.String]? = nil,
+                        guessed: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.guessedPayload? = nil
                     ) {
                         self.kind = kind
                         self.ref = ref
@@ -752,6 +783,7 @@ extension Components {
                         self.unknownNames = unknownNames
                         self.pings = pings
                         self.needed = needed
+                        self.guessed = guessed
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case kind
@@ -767,6 +799,7 @@ extension Components {
                         case unknownNames
                         case pings
                         case needed
+                        case guessed
                     }
                 }
                 /// cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now
@@ -1604,6 +1637,35 @@ extension Components {
                     internal var pings: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.pingsPayload?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/needed`.
                     internal var needed: [Swift.String]?
+                    /// A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/guessed`.
+                    internal struct guessedPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/guessed/day`.
+                        internal var day: Swift.String?
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/guessed/time`.
+                        internal var time: Swift.String?
+                        /// Creates a new `guessedPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - day:
+                        ///   - time:
+                        internal init(
+                            day: Swift.String? = nil,
+                            time: Swift.String? = nil
+                        ) {
+                            self.day = day
+                            self.time = time
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case day
+                            case time
+                        }
+                    }
+                    /// A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/guessed`.
+                    internal var guessed: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.guessedPayload?
                     /// Creates a new `cardsPayloadPayload`.
                     ///
                     /// - Parameters:
@@ -1620,6 +1682,7 @@ extension Components {
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:
                     ///   - needed:
+                    ///   - guessed: A promise's day or time that is Nudge's guess, with your words for it ("this weekend", "after 7"): shown with a "?"
                     internal init(
                         kind: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.kindPayload,
                         ref: Swift.String? = nil,
@@ -1633,7 +1696,8 @@ extension Components {
                         friendIds: [Swift.String],
                         unknownNames: [Swift.String],
                         pings: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.pingsPayload? = nil,
-                        needed: [Swift.String]? = nil
+                        needed: [Swift.String]? = nil,
+                        guessed: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.guessedPayload? = nil
                     ) {
                         self.kind = kind
                         self.ref = ref
@@ -1648,6 +1712,7 @@ extension Components {
                         self.unknownNames = unknownNames
                         self.pings = pings
                         self.needed = needed
+                        self.guessed = guessed
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case kind
@@ -1663,6 +1728,7 @@ extension Components {
                         case unknownNames
                         case pings
                         case needed
+                        case guessed
                     }
                 }
                 /// cards: the cards asked for. talk: what Nudge offers to save under its words (0 to 5), each with Not now

@@ -166,6 +166,66 @@ describe("tell", () => {
     });
   });
 
+  // Spec 010, "A guessed day or time" (board "Guessed day marker", Tim 2026-12-20): a day read from words that cover more
+  // than one day, and a time read by the model from words code can't read, come back with the words, so the card shows
+  // them with a "?" and the tray says what Nudge read. Words that name the day and time come back plain. Break: no
+  // mark on "this weekend", or a mark on "Saturday at 7".
+  it("marks a day or time that is Nudge's guess, with your words for it", async () => {
+    const user = await newUser();
+    const guessed = { ...dinner, friends: [who("Noah", "f1")], day: "this weekend", time: "19:30", timeWords: "after 7", pings: [] };
+    const named = { ...guessed, day: "Saturday", time: "19:00", timeWords: "7" };
+    const told = await tell(fakeAnthropic(message(cards(guessed, named))).ai, pool, user, ask("dinner with Noah this weekend after 7"), randomUUID(), NOW);
+    expect(told).toMatchObject({
+      answer: {
+        cards: [
+          { day: "2031-07-19", time: "19:30", guessed: { day: "this weekend", time: "after 7" } },
+          { day: "2031-07-19", time: "19:00" },
+        ],
+      },
+    });
+    const plain = told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards[1] : undefined;
+    expect(plain).not.toHaveProperty("guessed");
+    // Long words for a guessed time are cut for the tray's line (from /code-review).
+    const rambling = { ...guessed, timeWords: "after work around 7 or so if the train isn't late" };
+    const cut = await tell(fakeAnthropic(message(cards(rambling))).ai, pool, user, ask("dinner with Noah this weekend after work"), randomUUID(), NOW);
+    expect(cut).toMatchObject({ answer: { cards: [{ guessed: { time: "after work around 7 or so if…" } }] } });
+  });
+
+  // From /code-review: a change by talking ("add Leo") keeps the "?" on a day or time it didn't change, since only a pick
+  // or ✓ makes the guess yours. Break: the open card's date, copied back by the model, read as your own words.
+  it("keeps the guess on a day or time a change left as it was", async () => {
+    const user = await newUser();
+    const open = { ref: "card-1", kind: "promise" as const, what: "Dinner with Noah", day: "2031-07-19", time: "19:30", friendIds: [NOAH], pings: [], guessed: { day: "this weekend", time: "after 7" } };
+    const changed = { ...dinner, ref: "1", friends: [who("Noah", "f1")], details: "Bring wine", day: "2031-07-19", time: "19:30", timeWords: "", pings: [] };
+    const told = await tell(fakeAnthropic(message(cards(changed))).ai, pool, user, { ...ask("bring wine"), cards: [open] }, randomUUID(), NOW);
+    expect(told).toMatchObject({ answer: { cards: [{ ref: "card-1", guessed: { day: "this weekend", time: "after 7" } }] } });
+    const moved = { ...changed, day: "Sunday", time: "20:00", timeWords: "8pm" };
+    const after = await tell(fakeAnthropic(message(cards(moved))).ai, pool, user, { ...ask("make it Sunday at 8pm"), cards: [open] }, randomUUID(), NOW);
+    const card = after.outcome === "answered" && after.answer.kind === "cards" ? after.answer.cards[0] : undefined;
+    expect(card).toMatchObject({ ref: "card-1", day: "2031-07-20", time: "20:00" });
+    expect(card).not.toHaveProperty("guessed");
+  });
+
+  // From /code-review on #709: naming the day or time in the change makes it yours, even when it's the date Nudge
+  // guessed ("make it Saturday" on a "this weekend" card for Sat). The model copying the old day back without you naming
+  // it keeps the "?". Break: the "?" decided by comparing the new date with the old one, or by the model's words alone.
+  it("drops the guess on a day or time you name in the change, even the same one", async () => {
+    const user = await newUser();
+    const open = { ref: "card-1", kind: "promise" as const, what: "Dinner with Noah", day: "2031-07-19", time: "19:30", friendIds: [NOAH], pings: [], guessed: { day: "this weekend", time: "after 7" } };
+    const change = async (text: string, form: Record<string, unknown>) => {
+      const changed = { ...dinner, ref: "1", friends: [who("Noah", "f1")], pings: [], ...form };
+      const told = await tell(fakeAnthropic(message(cards(changed))).ai, pool, user, { ...ask(text), cards: [open] }, randomUUID(), NOW);
+      return told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards[0] : undefined;
+    };
+    const saturday = await change("make it Saturday", { day: "Saturday", time: "19:30", timeWords: "" });
+    expect(saturday).toMatchObject({ ref: "card-1", day: "2031-07-19", time: "19:30", guessed: { time: "after 7" } });
+    expect(saturday).not.toHaveProperty("guessed.day");
+    // "Saturday" is the model's, copied from the card: you only named the time.
+    const half = await change("make it 7:30", { day: "Saturday", time: "19:30", timeWords: "7:30" });
+    expect(half).toMatchObject({ ref: "card-1", day: "2031-07-19", time: "19:30", guessed: { day: "this weekend" } });
+    expect(half).not.toHaveProperty("guessed.time");
+  });
+
   // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,
   // "tonight" has no time, and a reminder with a day and no time pings at 9 AM, as one made by hand, whatever the model
   // would have picked; words code can't read ask which day. Break: the model's date or time used, or the card lost.
