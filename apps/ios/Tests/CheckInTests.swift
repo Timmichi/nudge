@@ -24,8 +24,19 @@ import Testing
 
         init(_ days: [CheckInDay]) { self.days = days }
 
+        /// The answers saved so far, by row: a read lists them, as the server's does.
+        private(set) var answered: [String: CheckInGiven] = [:]
+
         func waiting() async -> [CheckInDay]? {
-            let answer = days
+            let answer = days?.map { day in
+                var day = day
+                day.rows = day.rows.map { row in
+                    var row = row
+                    row.given = answered[row.id] ?? row.given
+                    return row
+                }
+                return day
+            }
             if holdReads > 0 {
                 holdReads -= 1
                 await withCheckedContinuation { held.append($0) }
@@ -41,10 +52,10 @@ import Testing
             }
             if let tapsCome { return tapsCome }
             let paid = tap.answer == .yes ? 80 : 0
-            stars += paid
-            return .saved(
-                CheckInGiven(answer: tap.answer, then: tap.then, stars: paid),
-                stars: StarsNow(total: stars, week: stars), closed: closes)
+            stars += paid - (answered[tap.row.id]?.stars ?? 0)
+            let given = CheckInGiven(answer: tap.answer, then: tap.then, stars: paid)
+            answered[tap.row.id] = given
+            return .saved(given, stars: StarsNow(total: stars, week: stars), closed: closes)
         }
     }
 
@@ -194,11 +205,70 @@ import Testing
         await store.finishTaps()
         #expect(store.closedDays == ["2026-12-14"])
         #expect(store.rows.count == 3)
-        #expect(store.allAnswered)
+        // Back to Today, but not "All answered": its rows settled unanswered (/code-review).
+        #expect(store.done && !store.allAnswered)
         #expect(store.pillWords(now: Self.closes.addingTimeInterval(-7200)) == nil)
         store.pick(.yes, for: Self.textNoah)
         await store.finishTaps()
         #expect(server.taps.count == 1)
+    }
+
+    // Main spec F4: tapping the lit No again changes nothing. Break: it going back to the plain No, which deletes the
+    // make-up promise picked under it (/code-review).
+    @Test func tappingTheLitNoAgainKeepsWhatsPickedUnderIt() async {
+        let server = Server([Self.monday])
+        let store = await store(server)
+        store.pick(.no, for: Self.callPriya)
+        store.pick(then: .pickNewDay("2026-12-17"), for: Self.callPriya)
+        store.pick(.no, for: Self.callPriya)
+        await store.finishTaps()
+        #expect(server.taps.count == 2)
+        #expect(store.shownThen(Self.callPriya) == .pickNewDay("2026-12-17"))
+    }
+
+    // A row answered elsewhere (another phone) stops waiting; a tap on it here gets "not waiting". Break: the sheet
+    // keeping the row, so every tap on it fails without a word (/code-review).
+    @Test func aRowAnsweredElsewhereLeavesOnTheNextTap() async {
+        let server = Server([Self.monday])
+        let store = await store(server)
+        server.days = [CheckInDay(day: "2026-12-14", closesAt: Self.closes, rows: [Self.callPriya, Self.run])]
+        server.tapsCome = .notWaiting
+        store.pick(.yes, for: Self.textNoah)
+        await store.finishTaps()
+        #expect(store.rows.map(\.id) == [Self.callPriya.id, Self.run.id])
+        #expect(store.closedDays.isEmpty)
+    }
+
+    // A Yes on Basketball with Sam takes his rhythm nudge away; changing it to No brings it back. Break: the nudge
+    // staying gone, so the sheet says all answered while it waits (/code-review).
+    @Test func changingAnAnswerBringsBackARowItTookAway() async {
+        let server = Server([Self.monday])
+        server.closes = [Self.textNoah.id]
+        let store = await store(server)
+        server.days = [CheckInDay(day: "2026-12-14", closesAt: Self.closes, rows: [Self.callPriya, Self.run])]
+        store.pick(.yes, for: Self.callPriya)
+        await store.finishTaps()
+        #expect(store.rows.count == 2)
+        server.closes = []
+        server.days = [Self.monday]
+        store.pick(.no, for: Self.callPriya)
+        await store.finishTaps()
+        #expect(store.rows.map(\.id) == [Self.callPriya.id, Self.run.id, Self.textNoah.id])
+        #expect(store.given[Self.callPriya.id]?.answer == .no)
+        #expect(!store.done)
+    }
+
+    // A day all answered stays listed until it settles. Break: coming back to the app popping open a check-in with
+    // nothing left to answer (/code-review).
+    @Test func aDayAllAnsweredDoesntOpenTheSheetByItself() async {
+        let server = Server([Self.monday])
+        let store = await store(server)
+        for row in Self.monday.rows { store.pick(.yes, for: row) }
+        await store.finishTaps()
+        store.shown = false
+        store.opensOnNextRead = true
+        await store.read()
+        #expect(!store.shown)
     }
 
     // Board `Sheet/check-in · reopened`: Settle opens the sheet with the answers given. Break: an answered row shown

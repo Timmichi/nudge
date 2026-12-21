@@ -67,7 +67,8 @@ enum CheckInTapped: Equatable, Sendable {
     /// Saved: the answer, your stars now (for the stars chip), and the other rows it took away (a kept promise
     /// floats off that friend's rhythm nudge), by bubble, friend and day.
     case saved(CheckInGiven, stars: StarsNow, closed: [String])
-    /// The row doesn't wait any more: its day settled or closed. Read the check-in again.
+    /// The row doesn't wait any more (its day settled or closed, or it was answered elsewhere), or the server refused
+    /// the answer: read the check-in again.
     case notWaiting
     /// It didn't go through: the row says "Couldn't save · Try again".
     case failed

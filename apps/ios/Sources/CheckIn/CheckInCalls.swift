@@ -57,8 +57,10 @@ import OpenAPIRuntime
                 }
                 return .saved(
                     given, stars: StarsNow(total: saved.starsNow.total, week: saved.starsNow.week), closed: closed)
-            case .conflict: return .notWaiting
-            case .badRequest, .notFound, .unauthorized, .undocumented: return .failed
+            // 400: the pick no longer fits (a day out of range after 3 AM); sending it again can't help, so the
+            // check-in is read again (/code-review).
+            case .conflict, .badRequest: return .notWaiting
+            case .notFound, .unauthorized, .undocumented: return .failed
             }
         } catch {
             return .failed
