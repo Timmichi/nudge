@@ -17,6 +17,7 @@ import {
   type FriendToWrite,
   type Nudge,
   type Read,
+  type Wait,
 } from "./nudges.js";
 
 export const rerollHows = ["like_this", "what_nudge_knows", "surprise", "challenge", "make_it", "tell"] as const;
@@ -35,7 +36,7 @@ export interface RerollAsk {
 export type Rerolled = { status: "rerolled"; nudge: Nudge } | { status: "daily_limit" | "nudge_unavailable" };
 
 // The most a reroll waits, retries included (6c).
-export const REROLL_WAIT = 15_000;
+export const REROLL_WAIT: Wait = { within: 15_000, retries: 2 };
 
 const SYSTEM = `You write nudges for Nudge, an app that helps someone keep up with their friends. A nudge is one small,
 concrete thing to do for a friend before their due day. The user wants a different nudge for one friend, in place of

@@ -13,9 +13,19 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
 import { capHit, logCall, MODEL, type AiUser, type Call, type CallResult, type Cap, type Db, type Purpose } from "./calls.js";
 
-// Sends one request to Anthropic, giving up after `within` ms (5 minutes unless given), or when `cancel` fires. The
-// server passes the SDK's (anthropicFrom); tests pass a fake.
-export type AskAnthropic = (request: MessageCreateParamsNonStreaming, within?: number, cancel?: AbortSignal) => Promise<Message>;
+// How long a call may take in all, retries included, and how many times the SDK may try it again when Anthropic
+// couldn't answer (overloaded, down, a dropped connection, too many requests; never a spend cap, spendCapFinal). A retry
+// starts only while time is left; whatever is still running at `within` is cancelled. Each purpose has its own
+// (specs/010-nudge-agent, "The AI calls"); the overnight jobs take NIGHT_WAIT.
+export interface Wait {
+  within: number;
+  retries: number;
+}
+export const NIGHT_WAIT: Wait = { within: 5 * 60_000, retries: 2 };
+
+// Sends one request to Anthropic within `wait` (NIGHT_WAIT unless given), or until `cancel` fires. The server passes
+// the SDK's (anthropicFrom); tests pass a fake.
+export type AskAnthropic = (request: MessageCreateParamsNonStreaming, wait?: Wait, cancel?: AbortSignal) => Promise<Message>;
 
 export interface Ai {
   ask: AskAnthropic;
@@ -31,9 +41,10 @@ export interface Ai {
 export const SCREEN_HEDGE_AFTER = 2_000;
 
 // Null without a key (on the Mac, in tests): every friend then gets a hand-written nudge. The key goes to the SDK and
-// nowhere else. The SDK makes its own quick retries (2, within seconds) for an outage, overload or timeout (6b). The
-// answer is streamed, so a long one (many friends) isn't cut off by the 60-second timeout, which covers only the wait
-// for it to start; 5 minutes in all is the most a person's night waits, and a reroll gives up sooner (`within`).
+// nowhere else. The SDK makes its own quick retries for an outage, overload or timeout (6b), as many as the call's
+// Wait allows. The answer is streamed, so a long one (many friends) isn't cut off by the 60-second timeout, which
+// covers only the wait for it to start; 5 minutes in all is the most a person's night waits (NIGHT_WAIT), and calls a
+// person waits on give up sooner.
 // Tests pass `fetch` to stand in for the network.
 export function anthropicFrom(
   env: Record<string, string | undefined>,
@@ -43,9 +54,9 @@ export function anthropicFrom(
   const apiKey = env.ANTHROPIC_API_KEY;
   if (apiKey === undefined || apiKey === "") return null;
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000, fetch: spendCapFinal(fetch ?? globalThis.fetch) });
-  const ask: AskAnthropic = (request, within = 5 * 60_000, cancel) => {
-    const signal = AbortSignal.any([AbortSignal.timeout(within), ...(cancel === undefined ? [] : [cancel])]);
-    return client.messages.stream(request, { signal }).finalMessage();
+  const ask: AskAnthropic = (request, wait = NIGHT_WAIT, cancel) => {
+    const signal = AbortSignal.any([AbortSignal.timeout(wait.within), ...(cancel === undefined ? [] : [cancel])]);
+    return client.messages.stream(request, { signal, maxRetries: wait.retries }).finalMessage();
   };
   return { ask, report, ...(env.SCREEN_HEDGE === "on" ? { hedgeAfter: SCREEN_HEDGE_AFTER } : {}) };
 }
@@ -221,11 +232,11 @@ export interface Asked {
   message: Message | null;
   durationMs: number;
 }
-export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, within?: number, cancel?: AbortSignal): Promise<Asked> {
+export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, wait?: Wait, cancel?: AbortSignal): Promise<Asked> {
   const sent = performance.now();
   const took = () => Math.round(performance.now() - sent);
   try {
-    const message = await ai.ask(request, within, cancel);
+    const message = await ai.ask(request, wait, cancel);
     return { message, durationMs: took() };
   } catch (error) {
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
@@ -248,7 +259,7 @@ export async function askCounted<T>(
   request: MessageCreateParamsNonStreaming,
   read: (message: Message) => Read<T>,
   now: Date,
-  within?: number,
+  wait?: Wait,
   draft?: Call["draft"],
 ): Promise<{ result: CallResult; cap: Cap | null; value: T | null }> {
   const call = { userId: user.id, purpose, inputTokens: 0, outputTokens: 0, draft };
@@ -257,7 +268,7 @@ export async function askCounted<T>(
     await logCall(db, { ...call, result: "capped" }, now);
     return { result: "capped", cap, value: null };
   }
-  const { message, durationMs } = await askOnce(ai, request, within);
+  const { message, durationMs } = await askOnce(ai, request, wait);
   if (message === null) {
     await logCall(db, { ...call, result: "failed", durationMs }, now);
     return { result: "failed", cap: null, value: null };

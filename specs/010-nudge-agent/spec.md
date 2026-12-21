@@ -398,8 +398,11 @@ time; tidying gives your words back as they were, with no "not tidied" mark. The
 
 ## The AI calls
 
-All server-side, `claude-haiku-5-5`, structured output checked again with Zod, the SDK's 2 quick retries, at most
-15 seconds before "Couldn't reach Nudge · Try again". Running out of money (one of Anthropic's spend caps, a limit set in the
+All server-side, `claude-haiku-5-5`, structured output checked again with Zod. Each purpose waits its own time in
+all, retries included (Tim, 2026-12-20): a message and its safety check, and a tidy, at most 10 seconds with one quick
+retry, then "Couldn't reach Nudge · Try again"; a reroll and a Text draft 15 seconds with two; the nightly nudges 5
+minutes with two. A retry is only for an answer Anthropic couldn't give (overloaded, down, a dropped connection, too
+many requests), and only starts while time is left. Running out of money (one of Anthropic's spend caps, a limit set in the
 Console, or used-up credit) fails every call until it's raised or topped up, so it isn't retried, and each call it stops
 is reported to Sentry by name.
 

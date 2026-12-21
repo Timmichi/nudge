@@ -324,6 +324,35 @@ describe("writeNudges", () => {
     ]);
   });
 
+  // Spec 010, "The AI calls" (Tim 2026-12-20): a call Anthropic couldn't answer (overloaded) is tried again as often as
+  // its wait allows, and only while its time lasts. Break: the client's 2 retries used where the chat allows 1, or a
+  // retry left running past the wait.
+  it("try a call again only as often as its wait allows, and only within its time", async () => {
+    const overloadedFirst = (times: number, retryAfterMs: number) => {
+      let sent = 0;
+      const answer = streamed("{}", "end_turn");
+      const fetch: typeof globalThis.fetch = (input, init) => {
+        sent += 1;
+        if (sent > times) return answer(input, init);
+        const body = JSON.stringify({ type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
+        const headers = { "content-type": "application/json", "retry-after-ms": String(retryAfterMs) };
+        return Promise.resolve(new Response(body, { status: 529, headers }));
+      };
+      return { ai: anthropicFrom({ ANTHROPIC_API_KEY: "test" }, () => undefined, fetch), sent: () => sent };
+    };
+    const request: MessageCreateParamsNonStreaming = { model: "claude-haiku-5-5", max_tokens: 10, messages: [{ role: "user", content: "hi" }] };
+    const outcome = async (times: number, retryAfterMs: number, within: number) => {
+      const { ai, sent } = overloadedFirst(times, retryAfterMs);
+      const started = performance.now();
+      const answered = await ai?.ask(request, { within, retries: 1 }).then(() => "answered", () => "failed");
+      return [answered, sent(), performance.now() - started < within + 150];
+    };
+    expect(await outcome(1, 10, 5_000)).toEqual(["answered", 2, true]);
+    expect(await outcome(2, 10, 5_000)).toEqual(["failed", 2, true]);
+    // The retry would start after 500 ms, past the 200 ms the call has.
+    expect(await outcome(1, 500, 200)).toEqual(["failed", 1, true]);
+  });
+
   // Break: requiring the key (the server or a test crashes on the Mac), or logging a call that was never made.
   it("use the list without a key, logging nothing", async () => {
     const user = await newUser();

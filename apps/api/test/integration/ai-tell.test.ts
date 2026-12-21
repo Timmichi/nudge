@@ -607,7 +607,7 @@ describe("tell", () => {
     let cancelled = 0;
     let checks = 0;
     const ai: Ai = {
-      ask: (request, _within, signal) => {
+      ask: (request, _wait, signal) => {
         if (request.max_tokens !== SCREEN_MAX_TOKENS) return Promise.resolve(message({ line: "", answer: { kind: "off_topic" } }));
         checks += 1;
         if (checks > 1) return Promise.resolve(message({ harmful: false, self_harm: false }));
@@ -655,6 +655,25 @@ describe("tell", () => {
     }
     const paused = await pool.query<{ until: Date | null }>("select agent_paused_until as until from users where id = $1", [user.id]);
     expect(paused.rows[0]?.until).toBeNull();
+  });
+
+  // Spec 010, "The AI calls" (Tim 2026-12-20): the chat's message and its safety check each wait at most 10 seconds,
+  // with one retry, so "Couldn't reach Nudge" comes by then. Break: the old 15 seconds with two retries.
+  it("waits at most 10 seconds for the message and its safety check, with one retry", async () => {
+    const user = await newUser();
+    const waits: unknown[] = [];
+    const ai: Ai = {
+      ask: (request, wait) => {
+        waits.push(wait);
+        return Promise.reject(new Anthropic.APIUserAbortError());
+      },
+      report: () => undefined,
+    };
+    expect(await tell(ai, pool, user, ask("Dinner with Noah"), randomUUID(), NOW)).toEqual({ outcome: "nudge_unavailable" });
+    expect(waits).toEqual([
+      { within: 10_000, retries: 1 },
+      { within: 10_000, retries: 1 },
+    ]);
   });
 
   // Spec, "Notes go in as data": a friend's notes go JSON-encoded in a labelled <saved_notes> block in the user turn,

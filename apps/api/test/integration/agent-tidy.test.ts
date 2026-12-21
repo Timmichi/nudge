@@ -11,11 +11,13 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 })
 let accounts: TestAccounts;
 const { call, signedUp } = promiseHelpers(() => accounts);
 const sent: MessageCreateParamsNonStreaming[] = [];
+const waits: unknown[] = [];
 // What the fake Anthropic tidies the words into.
 let tidiedInto = "";
 const ai: Ai = {
-  ask: (request) => {
+  ask: (request, wait) => {
     sent.push(request);
+    waits.push(wait);
     return Promise.resolve({
       content: [{ type: "text", text: JSON.stringify({ text: tidiedInto }), citations: null }],
       stop_reason: "end_turn",
@@ -52,6 +54,16 @@ describe("POST /v1/agent/tidy", () => {
     expect(JSON.stringify(sent.at(-1))).not.toContain("noah@example.com");
     const rows = await pool.query("select purpose, result, input_text, output_text from ai_calls where user_id = $1", [a.id]);
     expect(rows.rows).toEqual([{ purpose: "tidy", result: "ok", input_text: null, output_text: null }]);
+  });
+
+  // Spec 010, "The AI calls" (Tim 2026-12-20): the box waits on a tidy as the chat does, at most 10 seconds with one
+  // retry. Break: the old 15 seconds with two, or the nightly job's 5 minutes.
+  it("waits at most 10 seconds for a tidy, with one retry", async () => {
+    const a = await signedUp("America/New_York");
+    await allow(a, true);
+    tidiedInto = "Dinner with Noah Friday at 7.";
+    await tidy(a);
+    expect(waits.at(-1)).toEqual({ within: 10_000, retries: 1 });
   });
 
   // Plan: "falls back to the raw words"; a tidy that lost your email would drop it. Without Allow, no call at all.
