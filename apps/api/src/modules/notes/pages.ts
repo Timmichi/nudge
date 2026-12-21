@@ -1,5 +1,5 @@
 // A day's note as a page (specs/015-notes, plan.md "Routes"): the Notes list and one page with its lines, tags and
-// dates. Saving a page is save-page.ts.
+// dates. A friend in Recently deleted isn't shown. Saving a page is save-page.ts.
 import type pg from "pg";
 import { onDay } from "../../rules/words.js";
 
@@ -57,10 +57,12 @@ export async function readPage(db: Db, userId: string, day: string): Promise<Pag
   const lines = await db.query<PageLine>(
     `select l.id::text as id, l.text, l.written_on::text as "writtenOn",
             coalesce((select json_agg(json_build_object('friendId', t.friend_id, 'state', t.state) order by t.created_at, t.friend_id)
-                      from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')), '[]') as tags,
+                      from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
+                      where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')), '[]') as tags,
             coalesce((select json_agg(json_build_object('said', u.said, 'friendIds', u.ids) order by u.said)
                       from (select t.said, json_agg(t.friend_id order by t.created_at, t.friend_id) as ids
-                            from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure'
+                            from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
+                            where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure'
                             group by t.said, t.person) u), '[]') as unsure,
             case when l.about_me in ('you', 'auto') then l.about_me end as me,
             coalesce((select json_agg(json_build_object('place', d.place, 'on', d.starts_on, 'until', d.ends_on, 'span', d.span,
@@ -78,7 +80,8 @@ export function createPageStore(pool: pg.Pool): PageStore {
       const found = await pool.query<PageSummary>(
         `select n.day::text as day, n.title,
                 coalesce((select left(l.text, $3) from note_lines l where l.note_id = n.id order by l.position limit 1), '') as "firstWords",
-                array(select t.friend_id::text from note_tags t where t.note_id = n.id and t.state in ('you', 'auto')
+                array(select t.friend_id::text from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
+                      where t.note_id = n.id and t.state in ('you', 'auto')
                       group by t.friend_id order by min(t.created_at) limit $4) as faces
          from notes n where n.user_id = $1 and n.day < $2 and n.deleted_at is null
          order by n.day desc limit $5`,

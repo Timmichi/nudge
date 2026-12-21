@@ -54,10 +54,12 @@ describe("GET /v1/notes/:day", () => {
     const tent = await remember(a, [noah], "Sam said he'd bring the tent next week");
     const [samKim, samOrtiz] = [await friend(a, "Sam"), await friend(a, "Sam")];
     await pool.query("update note_tags set state = 'removed' where line_id = $1", [tent]);
-    for (const sam of [samKim, samOrtiz]) {
+    // A millisecond apart, as the save path puts them, so they read back in this order.
+    for (const [i, sam] of [samKim, samOrtiz].entries()) {
       await pool.query(
-        "insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person) select note_id, user_id, id, $2, 'unsure', 'Sam', 'Sam' from note_lines where id = $1",
-        [tent, sam],
+        `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
+         select note_id, user_id, id, $2, 'unsure', 'Sam', 'Sam', now() + $3 * interval '1 millisecond' from note_lines where id = $1`,
+        [tent, sam, i],
       );
     }
     await pool.query("update note_lines set about_me = 'auto' where id = $1", [tent]);
@@ -90,6 +92,15 @@ describe("GET /v1/notes/:day", () => {
       ],
     });
     expect(typeof read.version).toBe("string");
+  });
+
+  // From /code-review: a friend in Recently deleted isn't shown, on the page or in the list. Break: their tag or face
+  // still sent.
+  it("leaves out a friend in Recently deleted", async () => {
+    await remember(a, [priya, noah], "Dinner with Priya and Noah");
+    await pool.query("update friends set deleted_at = now() where id = $1", [noah]);
+    expect((await page(a, "2026-12-21")).lines).toMatchObject([{ tags: [{ friendId: priya, state: "you" }] }]);
+    expect((await call(a, "GET", "/v1/notes?before=2026-12-22")).json()).toMatchObject({ days: [{ faces: [priya] }] });
   });
 
   // Two accounts never see each other's notes. Break: B reading A's lines for the same day.
