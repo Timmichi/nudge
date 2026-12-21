@@ -36,7 +36,7 @@ async function findLines(pool: pg.Pool, userId: string, before: string | null, w
      order by h.day desc, h.position`,
     [userId, before, LINES, ...params],
   );
-  const lines = found.rows.map((r): FoundLine => ({ id: r.id, text: r.text, writtenOn: r.writtenOn, tags: r.tags, unsure: r.unsure, me: r.me, dates: r.dates, day: r.day }));
+  const lines = found.rows.map((r): FoundLine => ({ id: r.id, text: r.text, writtenOn: r.writtenOn, tags: r.tags, unsure: r.unsure, me: r.me, known: r.known, dates: r.dates, day: r.day }));
   return { lines, more: found.rows[0]?.older ?? false };
 }
 

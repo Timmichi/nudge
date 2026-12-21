@@ -12,6 +12,8 @@ export interface PageLine {
   // "Sam?" or "Who?": the words and the friends it could be.
   unsure: { said: string; friendIds: string[] }[];
   me: "you" | "auto" | null;
+  // In What Nudge knows: you or Nudge put it there; removed ones aren't sent.
+  known: "you" | "nudge" | null;
   dates: { place: number; on: string; until: string | null; span: "day" | "days" | "week" | "month"; sure: boolean }[];
 }
 
@@ -57,6 +59,7 @@ export const LINE_COLUMNS = `l.id::text as id, l.text, l.written_on::text as "wr
                             where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure'
                             group by t.said, t.person) u), '[]') as unsure,
             case when l.about_me in ('you', 'auto') then l.about_me end as me,
+            case when l.known in ('you', 'nudge') then l.known end as known,
             coalesce((select json_agg(json_build_object('place', d.place, 'on', d.starts_on, 'until', d.ends_on, 'span', d.span,
                                                         'sure', d.state <> 'guessed') order by d.place)
                       from note_line_dates d where d.line_id = l.id and d.user_id = l.user_id and d.state <> 'removed'), '[]') as dates`;

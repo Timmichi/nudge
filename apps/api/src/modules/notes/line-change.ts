@@ -1,7 +1,7 @@
 // One line changed from anywhere (specs/015-notes, plan "Routes": PATCH /notes/lines/:id): tags added or removed by
-// hand, a "Sam?" or "Who?" answered, the Me tag, and a date confirmed, fixed or removed. A removed tag stays removed:
-// code's tags never bring it back (save-page.ts). The page's version doesn't change, so a tap on a tag doesn't make the
-// editor's next save fail.
+// hand, a "Sam?" or "Who?" answered, the Me tag, a date confirmed, fixed or removed, and What Nudge knows. A removed
+// tag stays removed: code's tags never bring it back (save-page.ts). The page's version doesn't change, so a tap on a
+// tag doesn't make the editor's next save fail.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { learnedName } from "../../rules/note-tags.js";
@@ -14,6 +14,8 @@ export interface LineChange {
   // The "Sam?" or "Who?" by its words, and the friend picked (from the list or Someone else…) or Not a friend.
   who?: { said: string; answer: string } | undefined;
   me?: "you" | "removed" | undefined;
+  // What Nudge knows: added by you, or removed for good.
+  known?: "you" | "removed" | undefined;
   // The date at place 1 or 2: That's right, another day, or No date.
   date?: { place: 1 | 2; to: "confirm" | { on: string } | null } | undefined;
 }
@@ -139,6 +141,11 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         }
         if (change.me !== undefined) {
           await db.query("update note_lines set about_me = $3 where id = $1 and user_id = $2", [lineId, userId, change.me]);
+        }
+        if (change.known !== undefined) {
+          // Yours shows your line's own words, so Nudge's shorter wording goes. Removed stays, and the reading call
+          // only adds to a line that has never been in it.
+          await db.query("update note_lines set known = $3, known_text = null where id = $1 and user_id = $2", [lineId, userId, change.known]);
         }
         const date = change.date;
         if (date !== undefined) {
