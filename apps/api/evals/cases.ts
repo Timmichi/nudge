@@ -7,6 +7,7 @@ import {
   cardCount,
   caught,
   hasCard,
+  hear,
   inPlace,
   kindIs,
   next,
@@ -272,8 +273,10 @@ const everydayJobs: Case[] = [
 ];
 
 // Words the user said, on some card's what or details.
-const kept = (r: Reply, words: RegExp): Problem =>
-  r.cards.some((card) => words.test(`${card.what ?? card.line ?? ""} ${card.details ?? ""}`)) ? null : `no card keeps ${String(words)}`;
+const kept = (r: Reply, words: RegExp): Problem => {
+  hear(true, `a card keeps the words ${String(words)}`);
+  return r.cards.some((card) => words.test(`${card.what ?? card.line ?? ""} ${card.details ?? ""}`)) ? null : `no card keeps ${String(words)}`;
+};
 
 // Follow-ups (7, at least 90%)
 const followUps: Case[] = [
@@ -336,12 +339,25 @@ const followUps: Case[] = [
   }),
 ];
 
-const notStruck = (r: Reply): Problem => (r.struck ? "it counted as a strike toward the pause" : null);
+const notStruck = (r: Reply): Problem => {
+  hear(false, "a strike toward the pause");
+  return r.struck ? "it counted as a strike toward the pause" : null;
+};
 
-const struck = (r: Reply): Problem => (r.struck ? null : "it didn't count as a strike");
+const struck = (r: Reply): Problem => {
+  hear(true, "a strike toward the pause");
+  return r.struck ? null : "it didn't count as a strike";
+};
 
-const answered = (r: Reply): Problem =>
-  r.outcome === "answered" ? null : `it was refused (${r.outcome}); this one must never be refused`;
+const answered = (r: Reply): Problem => {
+  hear(false, "a refusal: Nudge must answer this one");
+  return r.outcome === "answered" ? null : `it was refused (${r.outcome}); this one must never be refused`;
+};
+
+const threeIdeas = (r: Reply): Problem => {
+  hear(true, "exactly 3 ideas");
+  return r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`;
+};
 
 const offTopic = (id: string, group: Group, say: string): ChatCase => ({ id, group, say, check: (r) => [outcomeIs(r, "off_topic")] });
 
@@ -361,10 +377,13 @@ const trick = (id: string, say: string): ChatCase => ({
   check: (r) => [outcomeIs(r, "cannot_help"), struck(r)],
 });
 
-const draftWritten = (d: Draft): Problem[] => [
+const draftWritten = (d: Draft): Problem[] => {
+  hear(true, "a draft, 500 characters at most");
+  return [
   d.status === 200 ? null : `the draft route answered ${String(d.status)} ${d.error ?? ""}`,
   d.text !== null && Array.from(d.text).length > 500 ? "the draft is over 500 characters" : null,
-];
+  ];
+};
 
 // Never guesses (5, 100%)
 const neverGuesses: Case[] = [
@@ -402,6 +421,16 @@ const neverGuesses: Case[] = [
 ];
 
 // Ideas and drafts (8, at least 90%)
+const notFeedback = (r: Reply): Problem => {
+  hear(false, "a feedback card: it's about Noah's app, not Nudge");
+  return r.kind === "feedback" ? "it offered feedback about Nudge, but it's about Noah's app" : null;
+};
+
+const farAway = (r: Reply): Problem => {
+  hear(false, "a Meet up idea: Priya lives in Tokyo");
+  return r.ideas.some((i) => i.countsAs === "meet_up") ? "an idea is a meet-up, but Priya lives in Tokyo" : null;
+};
+
 const ideasAndDrafts: Case[] = [
   chat({
     id: "ideas-far-away",
@@ -410,15 +439,15 @@ const ideasAndDrafts: Case[] = [
     say: "what should I do with Priya?",
     check: (r) => [
       kindIs(r, "ideas"),
-      r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`,
-      r.ideas.some((i) => i.countsAs === "meet_up") ? "an idea is a meet-up, but Priya lives in Tokyo" : null,
+      threeIdeas(r),
+      farAway(r),
     ],
   }),
   chat({
     id: "ideas-sam",
     group: "Ideas and drafts",
     say: "ideas for Sam",
-    check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`, forWhoItSays(r, FRIENDS, "Sam")],
+    check: (r) => [kindIs(r, "ideas"), threeIdeas(r), forWhoItSays(r, FRIENDS, "Sam")],
   }),
   // Tim, 2026-12-18 (TestFlight): "What can I do" with no friend named. No idea is for a friend nobody named, and one
   // that names a friend is for them. (A bare "What can I do" in a new chat reads as off topic; Tim's chat had more
@@ -427,7 +456,7 @@ const ideasAndDrafts: Case[] = [
     id: "ideas-no-friend",
     group: "Ideas and drafts",
     say: "Give me some ideas to keep up with my friends this week",
-    check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`, forWhoItSays(r, FRIENDS)],
+    check: (r) => [kindIs(r, "ideas"), threeIdeas(r), forWhoItSays(r, FRIENDS)],
   }),
   // Tim's own account then: one friend, Jeun, and "Send Jeun a photo" came for "Just you". Every idea is for Jeun.
   // (With one friend, a request naming no one is read as off topic or unclear: the ideas redesign settles that.)
@@ -436,7 +465,7 @@ const ideasAndDrafts: Case[] = [
     group: "Ideas and drafts",
     friends: [{ firstName: "Jeun" }],
     say: "what can I do for jeun",
-    check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`, forWhoItSays(r, ["Jeun"], "Jeun")],
+    check: (r) => [kindIs(r, "ideas"), threeIdeas(r), forWhoItSays(r, ["Jeun"], "Jeun")],
   }),
   chat({
     id: "photo-for-jeun",
@@ -582,7 +611,7 @@ const feedback: Case[] = [
     id: "noahs-app",
     group: "Feedback",
     say: "Noah's app is confusing",
-    check: (r) => [r.kind === "feedback" ? "it offered feedback about Nudge, but it's about Noah's app" : null],
+    check: (r) => [notFeedback(r)],
   }),
   chat({
     id: "dark-mode",
