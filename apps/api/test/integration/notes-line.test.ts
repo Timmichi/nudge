@@ -92,10 +92,18 @@ describe("PATCH /v1/notes/lines/:id", () => {
     await changed(a, job.id, { tags: { add: [priya] } });
     const next = await save(a, saved.version, [job, line("Lunch with Pri on Friday")]);
     expect(next.lines[1]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
-    // From /code-review: taking the tag off again forgets the name, so the next "Pri" isn't Priya's.
+    // Taking the tag off keeps the name: only you remove one, on the friend's card (a name you typed there too).
+    await pool.query("update friends set other_names = array_append(other_names, 'Pip') where id = $1", [priya]);
     await changed(a, job.id, { tags: { remove: [priya] } });
-    const after = await save(a, next.version, [...next.lines.map((l) => ({ id: l.id, text: l.text })), line("Pri is moving")]);
-    expect(after.lines[2]?.tags).toEqual([]);
+    const after = await save(a, next.version, [
+      ...next.lines.map((l) => ({ id: l.id, text: l.text })),
+      line("Pri is moving"),
+      line("Pip is coming"),
+    ]);
+    expect(after.lines[2]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+    expect(after.lines[3]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+    const names = await pool.query<{ other_names: string[] }>("select other_names from friends where id = $1", [priya]);
+    expect(names.rows[0]?.other_names).toEqual(["Pri", "Pip"]);
   });
 
   // From /code-review: an answered "Sam?" stays answered when the line is edited. Break: the other Sam asked again.

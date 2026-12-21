@@ -4,7 +4,7 @@
 // editor's next save fail.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { learnedName, says } from "../../rules/note-tags.js";
+import { learnedName } from "../../rules/note-tags.js";
 import { allYourFriends } from "../promises/store.js";
 import { type Db, type Page, readPage } from "./pages.js";
 import { yourFriends } from "./save-page.js";
@@ -62,7 +62,8 @@ async function answerWho(db: Db, userId: string, noteId: string, lineId: string,
 }
 
 // A hand tag teaches the name the line calls the friend by, when there's one (learnedName), so code tags the next
-// line that says it. At most 20 a friend; a name already kept isn't added twice.
+// line that says it. At most 20 a friend; a name already kept isn't added twice. Taking the tag off never removes a
+// name: only you remove one, on the friend's card.
 async function learnName(db: Db, userId: string, text: string, friendId: string): Promise<void> {
   const friend = await db.query<{ first_name: string; last_name: string | null }>(
     "select coalesce(first_name, name) as first_name, last_name from friends where user_id = $1 and id = $2",
@@ -76,17 +77,6 @@ async function learnName(db: Db, userId: string, text: string, friendId: string)
     `update friends set other_names = array_append(other_names, $3)
      where user_id = $1 and id = $2 and cardinality(other_names) < 20 and not ($3 = any(other_names))`,
     [userId, friendId, name],
-  );
-}
-
-// Taking a hand tag off forgets the names of theirs the line says, so code stops tagging them by it (from /code-review).
-async function forgetNames(db: Db, userId: string, text: string, friendId: string): Promise<void> {
-  const friend = await db.query<{ other_names: string[] }>("select other_names from friends where user_id = $1 and id = $2", [userId, friendId]);
-  const forgotten = (friend.rows[0]?.other_names ?? []).filter((name) => says(text, name));
-  if (forgotten.length === 0) return;
-  await db.query(
-    "update friends set other_names = array(select n from unnest(other_names) n where not (n = any($3::text[]))) where user_id = $1 and id = $2",
-    [userId, friendId, forgotten],
   );
 }
 
@@ -140,7 +130,6 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         }
         await tagAsYours(db, userId, noteId, lineId, [...new Set(change.tags?.add ?? [])]);
         for (const friendId of new Set(change.tags?.add ?? [])) await learnName(db, userId, text, friendId);
-        for (const friendId of new Set(change.tags?.remove ?? [])) await forgetNames(db, userId, text, friendId);
         if ((change.tags?.remove ?? []).length > 0) {
           await db.query("update note_tags set state = 'removed' where line_id = $1 and user_id = $2 and friend_id = any($3::uuid[])", [
             lineId,
