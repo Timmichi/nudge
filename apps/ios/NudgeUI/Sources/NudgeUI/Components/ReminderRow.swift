@@ -176,19 +176,27 @@ public struct ReminderRow: View {
     }
 
     /// The words in a field at the title's size, with the cursor in it.
-    /// The card's own WHAT field (from /code-review): it wraps as the title does, so the row keeps its height, stops at
-    /// the server's 140, and Return saves. The keyboard going saves too.
+    /// The words in a field that wraps as the title does, so the row keeps its height (from /code-review). Each change
+    /// is fitted in the binding itself: one line, at most the server's 140, and Return saves, as on the card. The
+    /// keyboard going saves too.
     private func field(_ changing: Changing) -> some View {
-        ReminderTextField(
-            text: changing.words, prompt: "What do you want to remember?", limit: reminderWhatLimit, typing: $typing,
-            onReturn: changing.done
-        )
-        .font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
-        .tint(NudgeColor.maroon)
-        .onAppear { typing = true }
-        .onChange(of: typing) { _, now in
-            if !now { changing.done() }
+        let words = Binding<String> {
+            changing.words.wrappedValue
+        } set: { typed in
+            let returned = ReminderTextField.returned(old: changing.words.wrappedValue, typed: typed)
+            changing.words.wrappedValue = ReminderTextField.fitted(
+                returned ? typed.filter { !$0.isNewline } : typed, limit: reminderWhatLimit)
+            if returned { changing.done() }
         }
+        return TextField("What", text: words, axis: .vertical)
+            .submitLabel(.done)
+            .font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
+            .tint(NudgeColor.maroon)
+            .focused($typing)
+            .onAppear { typing = true }
+            .onChange(of: typing) { _, now in
+                if !now { changing.done() }
+            }
     }
 
     /// Tappable when the screen takes taps: drawn as it is, the tap area a little taller than the small words.

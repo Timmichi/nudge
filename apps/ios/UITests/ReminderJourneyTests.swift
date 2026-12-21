@@ -175,12 +175,19 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText(" and the fern")
         XCTAssertTrue(app.buttons["More"].exists, "More should be over the keyboard, beside Done")
         attachScreenshot(named: "8-change-in-tray")
-        // The keyboard's own key says Done too; either saves.
-        app.buttons["Done"].firstMatch.tap()
+        // The bar's Done over the keyboard (the keyboard's own key is "done" too, and Return saves as well).
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
         let changed = app.buttons["Water the plants and the fern"]
         XCTAssertTrue(changed.waitForExistence(timeout: 10), "Done should keep the new words")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should put the keyboard away")
         XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Still one reminder, changed")
+
+        // Return saves too, as on the card.
+        changed.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The words should take the keyboard again")
+        app.typeText(" today\n")
+        XCTAssertTrue(
+            app.buttons["Water the plants and the fern today"].waitForExistence(timeout: 10), "Return should save")
 
         app.buttons["Just me"].tap()
         XCTAssertTrue(
