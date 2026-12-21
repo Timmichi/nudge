@@ -65,6 +65,8 @@ import os
     /// Saves sent, so a read that started before one never lands over its answer.
     private var sends = 0
     private var rereading: Task<Void, Never>?
+    /// Restore is out.
+    private var restoring = false
     /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
     private var seen: Set<String> = []
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
@@ -149,9 +151,15 @@ import os
 
     /// Restore on "Today's note is in Recently deleted": its lines come back, with what was typed since.
     func restore() async {
+        // A second tap while the first is out would merge and save what was typed twice.
+        guard problem == .inRecentlyDeleted, !restoring else { return }
+        restoring = true
+        defer { restoring = false }
         do {
             let restored = try NotePage(await api.restoreNote(path: .init(day: day)).ok.body.json)
             problem = nil
+            // Lines shown here before the page was deleted elsewhere come back, rather than read as deleted here.
+            seen.subtract(restored.lines.map(\.id))
             catchUp(restored)
             await save()
         } catch {
@@ -246,7 +254,7 @@ import os
 
     /// Another phone, or the chat, saved this page since it was read here. A line typed into here keeps its words;
     /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
-    /// never had join after the line they follow there, so the next save keeps both.
+    /// never had join after the line they follow there, so the next save keeps both. The title goes the same way.
     private func catchUp(_ read: NotePage) {
         let before = Dictionary(uniqueKeysWithValues: (page?.lines ?? []).map { ($0.id, $0.text) })
         let theirs = Dictionary(uniqueKeysWithValues: read.lines.map { ($0.id, $0.text) })
@@ -262,6 +270,8 @@ import os
         }
         if merged.last?.text.isEmpty != true { merged.append(.empty()) }
         lines = merged
+        // A title not renamed here takes the one saved there.
+        if title == page?.title { title = read.title }
         page = read
         seen.formUnion(read.lines.map(\.id))
         edited = true
