@@ -10,12 +10,19 @@ import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { NotFound } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
+import { ReminderShape } from "../reminders/shape.js";
+import type { Reminder, ReminderStore } from "../reminders/store.js";
 
 // Coming up lists the next 14 days, starting tomorrow (Today has today), then one line per later month.
 const DAYS = 14;
 
-// One thing on a day; reminders join as another type in F11.
-const Item = z.object({ type: z.literal("promise"), promise: BubbleShape });
+// One thing on a day: a promise or a reminder (specs/012-reminders, spec 6). `type` is a plain string, not a fixed
+// list, so an app that doesn't know a later type skips that item instead of failing the whole read.
+const Item = z.object({
+  type: z.string().meta({ description: '"promise" or "reminder", with the field of that name; skip any other' }),
+  promise: BubbleShape.optional(),
+  reminder: ReminderShape.optional(),
+});
 const Day = z.object({ date: z.string(), name: z.string(), items: z.array(Item) });
 const Month = z.object({
   // YYYY-MM; name is "January", with the year only when it's 12 months or more away.
@@ -24,7 +31,12 @@ const Month = z.object({
   count: z.int(),
   days: z.array(Day),
 });
-const ComingUp = z.object({ days: z.array(Day), months: z.array(Month) });
+const ComingUp = z.object({
+  days: z.array(Day),
+  months: z.array(Month),
+  // Reminders with No day yet, newest first (specs/012-reminders, spec 6).
+  noDayYet: z.array(ReminderShape),
+});
 
 // A month's name: "January", or "January 2028" when it's 12 months or more after today's month.
 function monthName(month: string, today: string): string {
@@ -36,18 +48,24 @@ function monthName(month: string, today: string): string {
 
 // Coming up (specs/005-promises, "Coming up"; decision 5): everything ahead in one answer, so the app filters,
 // searches and opens a month with no wait. Needs your account.
-export function comingUpRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
+export function comingUpRoutes(
+  bubbles: BubbleStore,
+  users: UserStore,
+  clock: () => Date,
+  reminders: Pick<ReminderStore, "comingUp">,
+) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/coming-up",
       {
         schema: {
           operationId: "getComingUp",
-          summary: "Coming up: your open promises after today",
+          summary: "Coming up: your open promises and reminders after today",
           description:
             "The next 14 days from tomorrow, only days with something on them, then one line per later month with " +
-            "something in it, holding its days. Within a day: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made " +
-            "first. Never nudges, never anything deleted, kept or called off.",
+            "something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made " +
+            "first; then the reminders, by next ping. Never nudges, never anything deleted, kept, done or called off. " +
+            "Reminders with No day yet come in their own list.",
           security: [{ bearerAuth: [] }],
           response: { 200: ComingUp, 401: Unauthorized, 404: NotFound },
         },
@@ -61,11 +79,18 @@ export function comingUpRoutes(bubbles: BubbleStore, users: UserStore, clock: ()
         for (const b of await bubbles.ahead(request.userId, now.date)) {
           if (b.state === "open" && b.day !== null) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
         }
-        const dates = [...byDay.keys()].sort();
+        // Each day's reminders, in the order they come (by next ping).
+        const { ahead, noDayYet } = await reminders.comingUp(request.userId, now.date);
+        const remindersOn = new Map<string, Reminder[]>();
+        for (const r of ahead) if (r.day !== null) remindersOn.set(r.day, [...(remindersOn.get(r.day) ?? []), r]);
+        const dates = [...new Set([...byDay.keys(), ...remindersOn.keys()])].sort();
         const dayOf = (date: string) => ({
           date,
           name: onDay(date, { weekday: "short" }),
-          items: boardOrder(byDay.get(date) ?? [], date).map((b) => ({ type: "promise" as const, promise: present(b, now) })),
+          items: [
+            ...boardOrder(byDay.get(date) ?? [], date).map((b) => ({ type: "promise", promise: present(b, now) })),
+            ...(remindersOn.get(date) ?? []).map((reminder) => ({ type: "reminder", reminder })),
+          ],
         });
         const last = addDays(now.date, DAYS);
         const later = dates.filter((date) => date > last);
@@ -73,7 +98,7 @@ export function comingUpRoutes(bubbles: BubbleStore, users: UserStore, clock: ()
           const days = later.filter((date) => date.startsWith(month)).map(dayOf);
           return { month, name: monthName(month, now.date), count: days.reduce((n, d) => n + d.items.length, 0), days };
         });
-        return { days: dates.filter((date) => date <= last).map(dayOf), months };
+        return { days: dates.filter((date) => date <= last).map(dayOf), months, noDayYet };
       },
     );
   };

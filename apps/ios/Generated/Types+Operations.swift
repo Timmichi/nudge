@@ -21239,9 +21239,9 @@ internal enum Operations {
             }
         }
     }
-    /// Coming up: your open promises after today
+    /// Coming up: your open promises and reminders after today
     ///
-    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first. Never nudges, never anything deleted, kept or called off.
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list.
     ///
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
@@ -21282,29 +21282,69 @@ internal enum Operations {
                             internal var name: Swift.String
                             /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload`.
                             internal struct itemsPayloadPayload: Codable, Hashable, Sendable {
+                                /// "promise" or "reminder", with the field of that name; skip any other
+                                ///
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/type`.
-                                internal enum _typePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case promise = "promise"
-                                }
-                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/type`.
-                                internal var _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._typePayload
+                                internal var _type: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/promise`.
-                                internal var promise: Components.Schemas.Bubble
+                                internal struct promisePayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/promise/value1`.
+                                    internal var value1: Components.Schemas.Bubble
+                                    /// Creates a new `promisePayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - value1:
+                                    internal init(value1: Components.Schemas.Bubble) {
+                                        self.value1 = value1
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        self.value1 = try .init(from: decoder)
+                                    }
+                                    internal func encode(to encoder: any Swift.Encoder) throws {
+                                        try self.value1.encode(to: encoder)
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/promise`.
+                                internal var promise: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.promisePayload?
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/reminder`.
+                                internal struct reminderPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/reminder/value1`.
+                                    internal var value1: Components.Schemas.Reminder
+                                    /// Creates a new `reminderPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - value1:
+                                    internal init(value1: Components.Schemas.Reminder) {
+                                        self.value1 = value1
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        self.value1 = try .init(from: decoder)
+                                    }
+                                    internal func encode(to encoder: any Swift.Encoder) throws {
+                                        try self.value1.encode(to: encoder)
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/reminder`.
+                                internal var reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload?
                                 /// Creates a new `itemsPayloadPayload`.
                                 ///
                                 /// - Parameters:
-                                ///   - _type:
+                                ///   - _type: "promise" or "reminder", with the field of that name; skip any other
                                 ///   - promise:
+                                ///   - reminder:
                                 internal init(
-                                    _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._typePayload,
-                                    promise: Components.Schemas.Bubble
+                                    _type: Swift.String,
+                                    promise: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.promisePayload? = nil,
+                                    reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload? = nil
                                 ) {
                                     self._type = _type
                                     self.promise = promise
+                                    self.reminder = reminder
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case _type = "type"
                                     case promise
+                                    case reminder
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/items`.
@@ -21352,29 +21392,69 @@ internal enum Operations {
                                 internal var name: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload`.
                                 internal struct itemsPayloadPayload: Codable, Hashable, Sendable {
+                                    /// "promise" or "reminder", with the field of that name; skip any other
+                                    ///
                                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/type`.
-                                    internal enum _typePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                        case promise = "promise"
-                                    }
-                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/type`.
-                                    internal var _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._typePayload
+                                    internal var _type: Swift.String
                                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/promise`.
-                                    internal var promise: Components.Schemas.Bubble
+                                    internal struct promisePayload: Codable, Hashable, Sendable {
+                                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/promise/value1`.
+                                        internal var value1: Components.Schemas.Bubble
+                                        /// Creates a new `promisePayload`.
+                                        ///
+                                        /// - Parameters:
+                                        ///   - value1:
+                                        internal init(value1: Components.Schemas.Bubble) {
+                                            self.value1 = value1
+                                        }
+                                        internal init(from decoder: any Swift.Decoder) throws {
+                                            self.value1 = try .init(from: decoder)
+                                        }
+                                        internal func encode(to encoder: any Swift.Encoder) throws {
+                                            try self.value1.encode(to: encoder)
+                                        }
+                                    }
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/promise`.
+                                    internal var promise: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.promisePayload?
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/reminder`.
+                                    internal struct reminderPayload: Codable, Hashable, Sendable {
+                                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/reminder/value1`.
+                                        internal var value1: Components.Schemas.Reminder
+                                        /// Creates a new `reminderPayload`.
+                                        ///
+                                        /// - Parameters:
+                                        ///   - value1:
+                                        internal init(value1: Components.Schemas.Reminder) {
+                                            self.value1 = value1
+                                        }
+                                        internal init(from decoder: any Swift.Decoder) throws {
+                                            self.value1 = try .init(from: decoder)
+                                        }
+                                        internal func encode(to encoder: any Swift.Encoder) throws {
+                                            try self.value1.encode(to: encoder)
+                                        }
+                                    }
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/reminder`.
+                                    internal var reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload?
                                     /// Creates a new `itemsPayloadPayload`.
                                     ///
                                     /// - Parameters:
-                                    ///   - _type:
+                                    ///   - _type: "promise" or "reminder", with the field of that name; skip any other
                                     ///   - promise:
+                                    ///   - reminder:
                                     internal init(
-                                        _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._typePayload,
-                                        promise: Components.Schemas.Bubble
+                                        _type: Swift.String,
+                                        promise: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.promisePayload? = nil,
+                                        reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload? = nil
                                     ) {
                                         self._type = _type
                                         self.promise = promise
+                                        self.reminder = reminder
                                     }
                                     internal enum CodingKeys: String, CodingKey {
                                         case _type = "type"
                                         case promise
+                                        case reminder
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/items`.
@@ -21435,21 +21515,27 @@ internal enum Operations {
                         internal typealias monthsPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload]
                         /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/months`.
                         internal var months: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/noDayYet`.
+                        internal var noDayYet: [Components.Schemas.Reminder]
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - days:
                         ///   - months:
+                        ///   - noDayYet:
                         internal init(
                             days: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayload,
-                            months: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload
+                            months: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload,
+                            noDayYet: [Components.Schemas.Reminder]
                         ) {
                             self.days = days
                             self.months = months
+                            self.noDayYet = noDayYet
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case days
                             case months
+                            case noDayYet
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/application\/json`.

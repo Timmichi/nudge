@@ -127,12 +127,13 @@ struct ComingUpMonth: Identifiable, Equatable {
     private typealias MonthDay = Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload
         .daysPayloadPayload
 
+    // The promises; a type this build doesn't know is skipped (spec 012, I5), so a later server can't empty the list.
     private static func day(_ day: Day) -> ComingUpDay {
-        ComingUpDay(date: day.date, items: day.items.map { item($0.promise) })
+        ComingUpDay(date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } })
     }
 
     private static func day(_ day: MonthDay) -> ComingUpDay {
-        ComingUpDay(date: day.date, items: day.items.map { item($0.promise) })
+        ComingUpDay(date: day.date, items: day.items.compactMap { $0.promise.map { item($0.value1) } })
     }
 
     private static func item(_ promise: Components.Schemas.Bubble) -> ComingUpItem {

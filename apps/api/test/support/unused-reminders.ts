@@ -6,6 +6,7 @@ import type { ReminderStore } from "../../src/modules/reminders/store.js";
 const unused = () => Promise.reject(new Error("reminders are not used here"));
 export const unusedReminders: ReminderStore & ReminderAnswers & DeviceStore = {
   tray: unused,
+  comingUp: unused,
   make: unused,
   change: unused,
   remove: unused,

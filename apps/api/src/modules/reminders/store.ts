@@ -88,6 +88,9 @@ export interface ReminderStore {
   // deleted, never with No day yet. A promise's own reminder shows only as the promise's bell until the promise is kept
   // and you chose Keep it (spec, decision 2).
   tray(userId: string, today: string): Promise<TrayReminder[]>;
+  // Coming up's reminders (spec 6): those after `today` (a Nudge day) by their next ping still to come, and those with
+  // No day yet, newest first. Never done or deleted; a promise's own reminder as in the tray.
+  comingUp(userId: string, today: string): Promise<{ ahead: Reminder[]; noDayYet: Reminder[] }>;
   make(userId: string, timeZone: string, now: Date, reminder: NewReminder): Promise<Made>;
   change(userId: string, timeZone: string, now: Date, id: string, change: ReminderChange): Promise<Changed>;
   // Into Recently deleted; false when it isn't yours. Already deleted: true.
@@ -138,27 +141,53 @@ const soonest = (a: Reminder, b: Reminder): number => {
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 
+// The reminders a list shows (the tray, Coming up), from `reminders r` with your id as $1: not done or deleted, its
+// friend not deleted, and a promise's own reminder only once the promise is kept and you chose Keep it (spec, decision
+// 2): nothing of it open, some of it done, and the reminder not ticked.
+const listedReminders = `reminders r left join friends f on f.id = r.friend_id
+  where r.user_id = $1 and r.done_at is null and r.deleted_at is null
+    and (r.friend_id is null or f.deleted_at is null)
+    and (r.promise_id is null or (
+      r.switched_off_at is null
+      and exists (select 1 from bubbles b where b.id = r.promise_id and b.deleted_at is null)
+      and exists (select 1 from bubble_members m where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'done')
+      and not exists (select 1 from bubble_members m
+                      where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'open')))`;
+
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
     async tray(userId, today) {
       const found = await pool.query<Reminder>(
         // A promise's reminder joins the tray only once the promise is kept and you chose Keep it (spec, decision 2):
         // nothing of it open, some of it done, and the reminder not ticked.
-        `select ${reminderColumns} from reminders r left join friends f on f.id = r.friend_id
-         where r.user_id = $1 and r.done_at is null and r.deleted_at is null and r.day is not null
-           and (r.friend_id is null or f.deleted_at is null)
-           and (r.promise_id is null or (
-             r.switched_off_at is null
-             and exists (select 1 from bubbles b where b.id = r.promise_id and b.deleted_at is null)
-             and exists (select 1 from bubble_members m where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'done')
-             and not exists (select 1 from bubble_members m
-                             where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'open')))`,
+        `select ${reminderColumns} from ${listedReminders} and r.day is not null`,
         [userId],
       );
       return found.rows
         .filter((r) => inTray(r, today))
         .sort(soonest)
         .map((r) => ({ ...r, daysLate: daysLate(r.day, today) }));
+    },
+
+    async comingUp(userId, today) {
+      const found = await pool.query<Reminder>(
+        `select ${reminderColumns} from ${listedReminders} and (r.day is null or r.day > $2::date)
+         order by r.created_at desc, r.id`,
+        [userId, today],
+      );
+      const nextPing = (r: Reminder) => {
+        const next = r.pings.find((p) => !p.sent);
+        // None left to come: after those with one.
+        return next === undefined ? "~" : `${next.day} ${next.time}`;
+      };
+      const byNextPing = (a: Reminder, b: Reminder) => {
+        const key = (r: Reminder) => `${r.day ?? ""} ${nextPing(r)} ${r.what} ${r.id}`;
+        return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+      };
+      return {
+        ahead: found.rows.filter((r) => r.day !== null).sort(byNextPing),
+        noDayYet: found.rows.filter((r) => r.day === null),
+      };
     },
 
     make(userId, timeZone, now, made) {

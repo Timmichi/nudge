@@ -12,11 +12,13 @@ let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 
 interface Answer {
-  days: { date: string; name: string; items: { type: string; promise: { text: string } }[] }[];
-  months: { month: string; name: string; count: number; days: { date: string; items: { promise: { text: string } }[] }[] }[];
+  days: { date: string; name: string; items: { type: string; promise?: { text: string } }[] }[];
+  months: { month: string; name: string; count: number; days: { date: string; items: { promise?: { text: string } }[] }[] }[];
 }
 const comingUp = async (who: Signed) => (await call(who, "GET", "/v1/coming-up")).json<Answer>();
-const texts = (day: { items: { promise: { text: string } }[] } | undefined) => day?.items.map((i) => i.promise.text);
+// The promises' words; reminders have their own tests (coming-up-reminders.test.ts).
+const texts = (day: { items: { promise?: { text: string } }[] } | undefined) =>
+  day?.items.flatMap((i) => (i.promise ? [i.promise.text] : []));
 
 beforeAll(async () => {
   accounts = await testAccounts(pool);
@@ -79,6 +81,6 @@ describe("GET /v1/coming-up", () => {
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [nudge.rows[0]?.id, a.id, sam]);
     const { days } = await comingUp(a);
     expect(days.map(texts)).toEqual([["Stays"]]);
-    expect(await comingUp(b)).toEqual({ days: [], months: [] });
+    expect(await comingUp(b)).toEqual({ days: [], months: [], noDayYet: [] });
   });
 });
