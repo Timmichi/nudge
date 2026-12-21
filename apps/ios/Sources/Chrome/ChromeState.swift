@@ -16,6 +16,10 @@ import SwiftUI
     var drawerOpen = false
     /// The box docked on the keyboard (typing to Nudge) is open.
     var boxOpen = false
+    /// Where the chat grows from and shrinks back into (spec 010, "Opening and closing"), in global coordinates: the
+    /// action bar's pill or orb, and the open box with its chips.
+    var barFrame = CGRect.zero
+    var boxFrame = CGRect.zero
     /// What's typed in the box; kept while it's closed.
     var draft = ""
     var searchOpen = false

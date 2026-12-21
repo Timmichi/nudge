@@ -13,7 +13,7 @@ struct ChatSheet: View {
     let photos: ContactPhotos
     /// What's already on each day (Coming up and Today), for the day tray.
     let loadPlans: () async -> [String: [PromiseItem]]
-    /// Opened from the action bar: the box gets the keyboard, as the bare box would.
+    /// Opened from the action bar, or sent from the box on the keyboard: the box gets the keyboard, as the bare box would.
     var startTyping = false
     /// The keyboard is given once per opening: onAppear runs again when the crisis screen over the chat closes.
     @State private var gaveKeyboard = false
@@ -42,6 +42,7 @@ struct ChatSheet: View {
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
+    @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
         VStack(spacing: 0) {
@@ -72,11 +73,21 @@ struct ChatSheet: View {
                 }
                 // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
                 .onChange(of: store.cooking) { if store.cooking || !latest.shown { scrollToEnd(scroll) } }
-                .onChange(of: store.waitingOnConsent == nil) { scrollToEnd(scroll) }
-                .onChange(of: bottomInset) {
-                    guard let card = revealCard, bottomInset > Self.keyboardFloor else { return }
-                    revealCard = nil
-                    withAnimation(NudgeMotion.settle) { scroll.scrollTo(card, anchor: .top) }
+                // The one-time OK needs a tap, not typing: the keyboard goes, so your words and the card both show
+                // (from /code-review: it rose over the consent card).
+                .onChange(of: store.waitingOnConsent == nil) { _, answered in
+                    if !answered { typing = false }
+                    scrollToEnd(scroll)
+                }
+                .onChange(of: bottomInset) { before, now in
+                    if let card = revealCard, now > Self.keyboardFloor {
+                        revealCard = nil
+                        withAnimation(NudgeMotion.settle) { scroll.scrollTo(card, anchor: .top) }
+                    } else if now < before, !latest.shown, store.edit == nil {
+                        // The keyboard went down at the newest (the consent card's OK): the chat stays at the newest
+                        // rather than leaving a gap under it.
+                        scrollToEnd(scroll)
+                    }
                 }
                 // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as
                 // the card needs to stay in sight (spec 010, "No jumping").
@@ -132,6 +143,16 @@ struct ChatSheet: View {
             }
         }
         .task { plans = await loadPlans() }
+        // Closing, the keyboard goes down as the chat shrinks into the action bar, so the box rides down with it.
+        // Opened again while it shrank, it gets the keyboard back as an opening would.
+        .onChange(of: closing) { _, closing in
+            if closing {
+                typing = false
+                editing = false
+            } else if startTyping {
+                typing = true
+            }
+        }
         .onChange(of: store.edit == nil) { _, closed in
             guard closed else { return }
             heldKeyboard = nil
