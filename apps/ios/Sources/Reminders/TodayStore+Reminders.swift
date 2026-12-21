@@ -124,8 +124,10 @@ extension TodayStore {
         }
     }
 
-    /// Delete, from a swipe or "Still need it?": 30 days in Recently deleted; Undo brings it back.
-    func delete(_ reminder: ReminderItem) async {
+    /// Delete, from a swipe or "Still need it?": 30 days in Recently deleted; Undo brings it back. Answers whether it
+    /// was deleted.
+    @discardableResult
+    func delete(_ reminder: ReminderItem) async -> Bool {
         await save("Delete reminder", hiding: reminder.id) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)
         } then: { [weak self] _ in
