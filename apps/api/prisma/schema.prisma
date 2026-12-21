@@ -377,8 +377,6 @@ model CheckInDay {
   lastAnswerAt DateTime? @map("last_answer_at") @db.Timestamptz(3)
   // When the "Check-in closes at 8:40 PM" warning went, so it goes once (F11).
   warnedAt     DateTime? @map("warned_at") @db.Timestamptz(3)
-  // When the app showed the moment for this day once it settled ("Monday cleared · 42"), so it plays once.
-  finishSeenAt DateTime? @map("finish_seen_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -396,6 +394,9 @@ model SettledDay {
   result    String
   // For a missed day: [{"title", "how": "unanswered" | "broken"}], copied. Empty on every other day.
   leftOpen  Json     @default("[]") @map("left_open")
+  // When the app showed the finishing moment ("Monday cleared · 42"), so it plays once. Set when it settles on a day
+  // that never went through the check-in: there is nothing to finish.
+  finishSeenAt DateTime? @map("finish_seen_at") @db.Timestamptz(3)
   settledAt DateTime @default(now()) @map("settled_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
