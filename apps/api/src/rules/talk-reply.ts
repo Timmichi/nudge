@@ -27,21 +27,44 @@ export function fittedTalk(reply: string): string | null {
 }
 
 // Whether the reply says something was saved, added, sent or set ("I've added…", "Saved.", "It's on your calendar"),
-// or will be ("I'll remind you"). A question offering to ("Want me to save that?") and news about a friend ("Noah
-// saved up for the trip") are fine.
+// or will be ("I'll remind you"). A dropped reply shows the can't-help line, so when a line could go either way it is
+// let through (Tim, 2026-12-20: working well over strict rules). Fine: a question offering to ("Want me to save
+// that?"), and news about a friend ("Noah saved up for the trip", "Priya said it's all set for the wedding").
+
+// Where a sentence starts, with up to two short words in front ("Okay,", "Got it, so").
+const START = String.raw`(?:^|[.!?]\s+)(?:(?:ok|okay|so|sure|great|perfect|done|got it|no problem|all right|alright)[,!:]?\s+){0,2}`;
+// A day as people write it: "Saturday", "Sat", "Dec", "7"; whole words, so "for Maya's wedding" isn't one.
+const DAY = String.raw`(?:(?:today|tomorrow|tonight|this|next|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu|thurs?|fri|sat|sun|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b|\d)`;
+// What may follow the claim: "for Saturday", "for Mon, Dec 28", "for 7:30", "as a note", "now"; never "for the
+// wedding".
+const TAIL = String.raw`(?:\s+(?:for\s+${DAY}|as an? (?:note|promise|reminder|plan)\b)[^.!?,]*(?:,\s+${DAY}[^.!?,]*)?)?(?:\s+now)?`;
+// The sentence stops there (a "?" asks, and is fine).
+const END = String.raw`(?:[.!]|$)`;
+const SAVED = "(?:saved|added|sent|scheduled|booked|noted|set|created|made)";
+const IS = String.raw`(?:'s| is| are| has been| have been| was| were)\s+(?:now\s+|all\s+|been\s+)?`;
+
 const CLAIMS = [
   // I've added…, I saved…, I went ahead and made…
   /(?<!\b(?:should|shall|can|could|may|would|do)\s+)\bI(?:'ve| have)?\s+(?:just\s+|now\s+|already\s+|also\s+|went ahead and\s+|gone ahead and\s+)?(?:added|saved|sent|made|created|set|scheduled|booked|noted|put|written|logged|texted|messaged)\b/i,
   // I'll remind you…, I will add… ("Should I save that?" asks, and is fine)
   /\bI(?:'ll| will)\s+(?:add|save|send|make|create|set|schedule|book|note|put|remind|text|message)\b/i,
-  // Saved. / Done! / All set. (a whole sentence; "Done anything with Noah lately?" asks)
-  /(?:^|[.!?]\s+)(?:saved|added|done|sent|noted|all set|scheduled|booked)(?:\s+(?:it|that))?[.!]/i,
-  // Added to your notes. / Saved it to your reminders.
-  /\b(?:added|saved|sent|put)\s+(?:it\s+|that\s+)?(?:to|in|on) your\b/i,
-  // That's saved. / Your promise is all set. / It's been added. ("They're all set to move" is news)
-  /\b(?:it|that|this|your (?:promise|reminder|note|plan)s?)(?:'s| is| are| has been| have been| was| were)\s+(?:now\s+|all\s+|been\s+)?(?:saved|added|sent|scheduled|booked|noted|set|created|done)\b/i,
-  // It's on your calendar.
-  /\b(?:it|that|this)(?:'s| is)\s+(?:now\s+)?(?:on|in) your (?:calendar|list|notes|reminders|today|coming up)\b/i,
+  // Saved. / Done! / All set. / Got it, saved! (the whole sentence; "Done anything with Noah lately?" asks, and "Her
+  // visa's through, all set." is news)
+  new RegExp(`${START}(?:saved|added|done|sent|noted|all set|scheduled|booked)(?:\\s+(?:it|that))?[.!]`, "i"),
+  // Reminder set for Friday. / Promise created for Sat. ("A reminder set for the day before could help" offers, and
+  // "Note made yesterday says…" is talk)
+  new RegExp(`${START}(?:reminder|promise|note|plan)s?\\s+${SAVED}${TAIL}${END}`, "i"),
+  // Added to your notes. / Saved it to your reminders. ("Noah sent it to your old address" is news)
+  /\b(?:added|saved|sent|put)\s+(?:it\s+|that\s+)?(?:to|in|on) your (?:notes|reminders|promises|plans|list|calendar|today|coming up)\b/i,
+  // Your promise is all set. / Your reminder's been added for Friday.
+  new RegExp(`\\byour (?:promise|reminder|note|plan)s?${IS}(?:${SAVED}|done)\\b`, "i"),
+  // That's saved. / It's all set for Saturday. / It's in your reminders. Only "it" or "that" as the whole sentence's
+  // subject, so "Once that's done, call him", "It's all set for the wedding" and "It's in your notes from Dec 12" are
+  // talk.
+  new RegExp(`${START}(?:it|that|this)${IS}${SAVED}${TAIL}${END}`, "i"),
+  new RegExp(`${START}(?:it|that|this)(?:'s| is)\\s+(?:now\\s+)?(?:on|in) your (?:list|notes|reminders|today|coming up)${TAIL}${END}`, "i"),
+  // It's on your calendar. (Nudge has no calendar, so this is never news.)
+  /\b(?:it|that|this)(?:'s| is)\s+(?:now\s+)?on your calendar\b/i,
 ];
 
 export function claimsSave(reply: string): boolean {

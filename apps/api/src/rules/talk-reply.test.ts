@@ -2,44 +2,86 @@ import { describe, expect, it } from "vitest";
 import { claimsSave, fittedTalk, TALK_MAX } from "./talk-reply.js";
 
 // Spec 010, "Talk first": Nudge's own words are at most 400 characters, and code drops any that claim something was
-// saved, sent or done ("I've added…", "Saved"). Nothing is saved until the user taps the card's button.
+// saved, sent or done ("I've added…", "Saved"). Nothing is saved until the user taps the card's button. A dropped reply
+// shows the can't-help line, so a normal answer caught by mistake is worse than a claim let through (Tim, 2026-12-20:
+// working well over strict rules); when a line could go either way, it is left alone.
 describe("a talk reply that claims a save", () => {
-  // Break: a pattern that misses a first-person "I've added" or a bare "Saved." (the spec's own two examples).
-  it("is caught when Nudge says it saved, added, sent or set something", () => {
-    for (const reply of [
-      "I've added a note about Priya.",
-      "Saved.",
-      "Done! It's on your calendar for Saturday.",
-      "I saved that as a note.",
-      "I’ve set a reminder for Friday.",
-      "Added to your notes. Anything else?",
-      "That's saved for Saturday.",
-      "I sent Noah the text.",
-      "Your promise is all set.",
-      "I'll remind you a week before he leaves.",
-      "Okay, I went ahead and made a promise for Sat.",
-    ]) expect(claimsSave(reply), reply).toBe(true);
+  // Break: a pattern that misses a claim the user would read as "it's saved" when nothing was.
+  const claims = [
+    // Nudge says it did it
+    "I've added a note about Priya.",
+    "I saved that as a note.",
+    "I’ve set a reminder for Friday.",
+    "I sent Noah the text.",
+    "I'll remind you a week before he leaves.",
+    "Okay, I went ahead and made a promise for Sat.",
+    // a bare word
+    "Saved.",
+    "Done! It's on your calendar for Saturday.",
+    "Added to your notes. Anything else?",
+    // the user's own thing is saved
+    "That's saved for Saturday.",
+    "Your promise is all set.",
+    "Your reminder's been added for Fri Dec 25.",
+    "Okay, it's all set for Saturday at 7:30.",
+    "That's saved as a note for Priya.",
+    "It's on your calendar.",
+    // without "I" (from /code-review on #687)
+    "Reminder set for Friday.",
+    "Promise created for Sat.",
+    "Note saved. Anything else about Priya?",
+    "Got it, saved!",
+    "Sure, added.",
+    // from /code-review of this fix
+    "It's set for Mon, Dec 28.",
+    "Reminder set for Fri, Dec 25 at 9 AM.",
+    "Great, that's saved now.",
+    "Okay, so that's saved.",
+    "No problem, it's on your calendar.",
+    "Okay. It's on your calendar.",
+  ];
+
+  // Break: a pattern so wide it drops ordinary talk, which then shows the can't-help line instead.
+  const talk = [
+    "That's big news. She starts Mon Jan 4, so there's a week or so before then. Are you thinking a night out, or a small gift?",
+    "She's vegetarian. You also wrote that she loved the Thai place on Valencia.",
+    "Saturday works, nothing else is on that evening. Make it a promise for Sat?",
+    "A sketchbook, since you wrote she draws on weekends. Or a plant for the new place in SF.",
+    "It's in March, so a reminder a week before would be Mar 24. Remind you then?",
+    // offers and questions
+    "Want me to save that as a note?",
+    "Should I save that as a note?",
+    "Shall I make it a promise for Sat?",
+    "Should I set a reminder for the day before?",
+    "Reminder set for Friday?",
+    "A reminder set for the day before could help. Want one?",
+    "Did Priya like the flowers you sent?",
+    "Done anything with Noah lately?",
+    // news about friends (from /code-review on #687)
+    "Noah saved up for the trip for a year, so it's a big one for him.",
+    "They're all set to move in March, so a visit before then could be nice. Want a reminder?",
+    "They're done with exams now, so the weekend is free.",
+    "Priya said it's all set for the wedding, so maybe ask how she's feeling.",
+    "Once that's done, you could call him.",
+    "It's all set for the wedding in June, from what you wrote.",
+    "Noah sent it to your old address, so check with him.",
+    "Nice, that's done then. How did it go?",
+    "It's in your notes from Dec 12: she loves Thai food.",
+    // from /code-review of this fix
+    "It's all set for Maya's wedding.",
+    "That's set for Satish's birthday, so a card could be nice.",
+    "Note made yesterday says she loves Thai food.",
+    "Plan made with Noah back in June went well, so maybe another?",
+    "Her visa's through, all set.",
+    "The lease is signed, done!",
+  ];
+
+  it.each(claims)("catches %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
   });
 
-  // Break: a pattern so wide it drops ordinary talk, which then shows the can't-help line instead (the board's lines).
-  it("lets ordinary talk and offers through", () => {
-    for (const reply of [
-      "That's big news. She starts Mon Jan 4, so there's a week or so before then. Are you thinking a night out, or a small gift?",
-      "She's vegetarian. You also wrote that she loved the Thai place on Valencia.",
-      "Saturday works, nothing else is on that evening. Make it a promise for Sat?",
-      "Want me to save that as a note?",
-      "Should I save that as a note?",
-      "Shall I make it a promise for Sat?",
-      "Should I set a reminder for the day before?",
-      "Did Priya like the flowers you sent?",
-      "Noah saved up for the trip for a year, so it's a big one for him.",
-      "It's in March, so a reminder a week before would be Mar 24. Remind you then?",
-      "A sketchbook, since you wrote she draws on weekends. Or a plant for the new place in SF.",
-      // From /code-review: news about friends that reads like "all set" or "done".
-      "They're all set to move in March, so a visit before then could be nice. Want a reminder?",
-      "They're done with exams now, so the weekend is free.",
-      "Done anything with Noah lately?",
-    ]) expect(claimsSave(reply), reply).toBe(false);
+  it.each(talk)("lets through %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
   });
 });
 
