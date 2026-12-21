@@ -27,11 +27,15 @@ import Testing
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
         + #"{"id":"r2","friendId":"f1","what":"Ask Sam about the trip","details":"","happensOn":null,"#
         + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
-        + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
+        + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
+        + #"{"id":"r3","friendId":"f1","what":"Book Sam's train","details":"","happensOn":null,"#
+        + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
+        + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}]}"#
 
     // Break: a list that hides who a deleted promise was with, or the day it goes for good; or a deleted reminder
     // missing, so it can't be brought back (spec 11: "A deleted reminder waits 30 days in Settings › Recently deleted").
-    // A deleted friend's reminder comes back with them, so it isn't listed alone: restored alone it would show nowhere.
+    // A reminder deleted with its friend comes back with them, so it isn't listed alone (restored alone it would show
+    // nowhere); one deleted on its own the day before stays listed, as restoring the friend wouldn't bring it back.
     @Test func listsFriendsPromisesAndRemindersWithTheirWipeDay() async {
         let deleted = store(StubTransport(json: Self.list))
         await deleted.load()
@@ -42,7 +46,7 @@ import Testing
         #expect(promises.map(\.title) == ["Dinner with Noah"])
         #expect(friends.map(\.title) == ["Sam Lee"])
         #expect(friends.first?.line.hasSuffix("gone for good Jan 7") == true)
-        #expect(reminders.map(\.title) == ["Call the dentist"])
+        #expect(reminders.map(\.title) == ["Call the dentist", "Book Sam's train"])
     }
 
     // Break: a friend's Restore or Delete now sent to the promise routes (404, so it looks like nothing happened), or

@@ -85,10 +85,11 @@ struct DeletedThing: Identifiable, Equatable {
                         kind: .friend, thingId: friend.id, title: name, deletedAt: friend.deletedAt,
                         wipedOn: friend.wipedOn)
                 },
-                // A deleted friend's reminders come back with them, so they aren't listed apart: restored alone, one
-                // would show nowhere while its friend is deleted.
+                // A reminder deleted with its friend (at the same moment) comes back with them, so it isn't listed
+                // apart: restored alone, it would show nowhere while its friend is deleted. One deleted on its own
+                // before stays listed, since restoring the friend leaves it deleted.
                 reminders: body.reminders.filter { reminder in
-                    !body.friends.contains { $0.id == reminder.friendId }
+                    !body.friends.contains { $0.id == reminder.friendId && $0.deletedAt == reminder.deletedAt }
                 }.map { reminder in
                     DeletedThing(
                         kind: .reminder, thingId: reminder.id, title: reminder.what, deletedAt: reminder.deletedAt,
