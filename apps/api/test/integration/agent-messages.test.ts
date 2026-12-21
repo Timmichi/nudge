@@ -222,6 +222,15 @@ describe("POST /v1/agent/messages", () => {
     expect((await tell(a, { text: "make it 8", cards: [busy] })).statusCode).toBe(200);
   });
 
+  // Talk first: the model reads the chat's last 20 turns (was 10), so the app sends 20. Break: the old limit of 10
+  // refusing a long conversation's next message.
+  it("takes the chat's last 20 turns, and refuses 21", async () => {
+    const a = await consented();
+    const turns = (n: number) => Array.from({ length: n }, (_, i) => ({ from: i % 2 === 0 ? "you" : "nudge", text: `turn ${String(i)}` }));
+    expect((await tell(a, { turns: turns(20) })).statusCode).toBe(200);
+    expect((await tell(a, { turns: turns(21) })).statusCode).toBe(400);
+  });
+
   it("refuses over 2,000 characters and a 6th message in a minute", async () => {
     const c = await signedUp("America/New_York");
     expect((await tell(c, { text: "é".repeat(2001) })).statusCode).toBe(400);
