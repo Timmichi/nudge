@@ -1,12 +1,13 @@
 import type { NoteBin } from "../../src/modules/notes/deleted.js";
 import type { LineChanger } from "../../src/modules/notes/line-change.js";
 import type { LineFinder } from "../../src/modules/notes/find.js";
+import type { KnowsStore } from "../../src/modules/notes/knows.js";
 import type { NoteStore } from "../../src/modules/notes/lines.js";
 import type { PageStore } from "../../src/modules/notes/pages.js";
 import type { PageSaver } from "../../src/modules/notes/save-page.js";
 
 // For tests and scripts that build the app without using notes: any call is a mistake in the test.
-export const unusedNotes: NoteStore & PageStore & PageSaver & NoteBin & LineChanger & LineFinder = {
+export const unusedNotes: NoteStore & PageStore & PageSaver & NoteBin & LineChanger & LineFinder & KnowsStore = {
   remember: () => Promise.reject(new Error("notes are not used here")),
   rememberAll: () => Promise.reject(new Error("notes are not used here")),
   pages: () => Promise.reject(new Error("notes are not used here")),
@@ -19,4 +20,5 @@ export const unusedNotes: NoteStore & PageStore & PageSaver & NoteBin & LineChan
   changeLine: () => Promise.reject(new Error("notes are not used here")),
   search: () => Promise.reject(new Error("notes are not used here")),
   friendLines: () => Promise.reject(new Error("notes are not used here")),
+  knows: () => Promise.reject(new Error("notes are not used here")),
 };

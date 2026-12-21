@@ -293,9 +293,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/notes/search`.
     /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
     func searchNotes(_ input: Operations.searchNotes.Input) async throws -> Operations.searchNotes.Output
-    /// A friend's page: every line tagged to them
+    /// A friend's page: What Nudge knows, then every line tagged to them
     ///
-    /// Lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
+    /// What Nudge knows about them (their lasting facts with each source line, and patterns from the last 90 days), then lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
     ///
     /// - Remark: HTTP `GET /v1/friends/{id}/notes`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/notes/get(getFriendNotes)`.
@@ -1151,9 +1151,9 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// A friend's page: every line tagged to them
+    /// A friend's page: What Nudge knows, then every line tagged to them
     ///
-    /// Lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
+    /// What Nudge knows about them (their lasting facts with each source line, and patterns from the last 90 days), then lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
     ///
     /// - Remark: HTTP `GET /v1/friends/{id}/notes`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/notes/get(getFriendNotes)`.

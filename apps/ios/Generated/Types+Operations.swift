@@ -19617,9 +19617,9 @@ internal enum Operations {
             }
         }
     }
-    /// A friend's page: every line tagged to them
+    /// A friend's page: What Nudge knows, then every line tagged to them
     ///
-    /// Lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
+    /// What Nudge knows about them (their lasting facts with each source line, and patterns from the last 90 days), then lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
     ///
     /// - Remark: HTTP `GET /v1/friends/{id}/notes`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/notes/get(getFriendNotes)`.
@@ -19872,21 +19872,106 @@ internal enum Operations {
                         internal var lines: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayload
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/more`.
                         internal var more: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows`.
+                        internal struct knowsPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/factsPayload`.
+                            internal struct factsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/factsPayload/lineId`.
+                                internal var lineId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/factsPayload/day`.
+                                internal var day: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/factsPayload/text`.
+                                internal var text: Swift.String
+                                /// Creates a new `factsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - lineId:
+                                ///   - day:
+                                ///   - text:
+                                internal init(
+                                    lineId: Swift.String,
+                                    day: Swift.String,
+                                    text: Swift.String
+                                ) {
+                                    self.lineId = lineId
+                                    self.day = day
+                                    self.text = text
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case lineId
+                                    case day
+                                    case text
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/facts`.
+                            internal typealias factsPayload = [Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.factsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/facts`.
+                            internal var facts: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.factsPayload
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/patternsPayload`.
+                            internal struct patternsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/patternsPayload/key`.
+                                internal var key: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/patternsPayload/text`.
+                                internal var text: Swift.String
+                                /// Creates a new `patternsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - key:
+                                ///   - text:
+                                internal init(
+                                    key: Swift.String,
+                                    text: Swift.String
+                                ) {
+                                    self.key = key
+                                    self.text = text
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case key
+                                    case text
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/patterns`.
+                            internal typealias patternsPayload = [Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.patternsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/patterns`.
+                            internal var patterns: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.patternsPayload
+                            /// Creates a new `knowsPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - facts:
+                            ///   - patterns:
+                            internal init(
+                                facts: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.factsPayload,
+                                patterns: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.patternsPayload
+                            ) {
+                                self.facts = facts
+                                self.patterns = patterns
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case facts
+                                case patterns
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows`.
+                        internal var knows: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - lines:
                         ///   - more:
+                        ///   - knows:
                         internal init(
                             lines: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayload,
-                            more: Swift.Bool
+                            more: Swift.Bool,
+                            knows: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload
                         ) {
                             self.lines = lines
                             self.more = more
+                            self.knows = knows
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case lines
                             case more
+                            case knows
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/application\/json`.
