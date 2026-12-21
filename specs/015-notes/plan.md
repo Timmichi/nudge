@@ -1,0 +1,88 @@
+# 015 Notes (F8): plan
+
+Status: approved by Tim 2026-12-21 ("yes start building notes with that"), with yes to (a) and (b) and two
+additions: pasting, and a "?" only on a guessed date (spec decisions 13 to 16); then, on the board, "Who?", 2 date
+chips a line and Split into lines (decisions 17 to 19). Tim OK'd the `note_line_dates` table in 0025 and the Split into
+lines frames the same day ("looks good"). Builds on the note store from F6
+(`modules/notes/lines.ts`), the chat's notes in `modules/agent/agent.ts`, the AI log and caps in
+`modules/ai/calls.ts`, the jobs in `modules/jobs/boss.ts`, and the day words in `rules/day-words.ts`.
+
+## Tables (spec, "Tables"; migrations 0025 on, each its own PR; limits as CHECKs added NOT VALID then validated)
+
+- **0025 `note_lines`**: `id`, `note_id` (deleted with the note), `user_id`, `position`, `text` (1 to 2,000),
+  `written_on` (date), `known` (`you`, `nudge`, `removed`), `known_text` (up to 80), `about_me`
+  (`you`, `auto`, `removed`: a removed Me tag never comes back, like a friend's), `read_at`. Index (`note_id`,
+  `position`). **`note_line_dates`**: `line_id` (deleted with the line), `place` (1 or 2), `starts_on`, `ends_on` (empty for one day), `span`
+  (`day`, `days`, `week`, `month`), `words`, `state` (`guessed` for vague words, `read` for exact words, `confirmed`
+  by you); index (`user_id`, `starts_on`) for the nightly job. Each line in `notes.body` moves in with its id; its
+  `written_on` is its note's day.
+  `note_tags.line_id` becomes a real link (deleted with the line); `state` becomes `you` (was `confirmed`), `auto`
+  (was `suggested`), `unsure` ("Who?" or "Sam?": one row per likely friend, waiting for a tap) or `removed`; new
+  `said` ("she", "Sam") and `person` (the reading call's key for one unclear person across the page) on `unsure`
+  rows.
+- **0026** `friends.other_names` (text[], empty); `ai_calls.purpose` gains `read_lines`. (0028 is the consent
+  version's; re-check main's migrations before each push.)
+- **0027** `notes.body` goes, once no code reads it (a later PR than 0025, so the API running during a deploy still
+  works).
+- **Later PRs**: `friends.hidden_patterns` (with What Nudge knows), `bubbles.from_line` and the
+  `note:<friend>:<line>:<date>` key (with nudges from notes).
+
+## Routes (spec, "Routes"; all under `/v1`, Zod into `openapi.json`, then the Swift client)
+
+- `GET /notes?before=2026-12-20` → `{ days: [{ day, title, firstWords, faces: [friendId] }], more }`, 30 days a page.
+- `GET /notes/:day` → `{ day, title, version, lines: [{ id, text, writtenOn, tags: [{ friendId, state }], me,
+  dates: [{ place, on, until, span, sure }] (0 to 2), who: { said, choices: [friendId] } | null, known }] }`;
+  `sure` is false only while the date's `state` is `guessed`. A day with no note answers an empty page (it's made on the
+  first save).
+- `PUT /notes/:day` with `{ title, version, lines: [{ id, text }] }`: the app makes a new line's id (a UUID). Answers
+  the page as `GET` does, with code's tags already on it, and `crisis: true` when a new or changed line has the crisis
+  words. 409 `note_full` (over 20,000), 409 `changed` (another phone saved since `version`, which is the note's
+  `updated_at`), 400 for an id on another page.
+- `PATCH /notes/lines/:id` with any of `{ tags: { add, remove }, who: friendId | "not_a_friend", me, date: { place,
+  to: "confirm" | { on } | null }, known }`. Answering `who` answers every `unsure` row on the page with the same
+  `person`: the friend picked becomes `you`, the other choices `removed`.
+- `DELETE /notes/:day`, `POST /notes/:day/restore`; `GET /notes/search?q=&friendId=`.
+- `GET /friends/:id/notes?before=` → `{ knows: [{ key, text, lineId?, writtenOn? }], lines, more }`, 50 a page;
+  `DELETE /friends/:id/patterns/:key`.
+- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`.
+
+## Saving and tagging
+
+- **Pasting** (Tim, 2026-12-21): the save path splits any line with line breaks into lines there, and a line over
+  2,000 characters at its last sentence end (". ", "! ", "? ") before 2,000, or at 2,000 with none; the first piece
+  keeps the id, the rest get new ones. Code only, never the AI. A line under 2,000 is never split by the server; Split
+  into lines is the app's (code splits at sentence ends, Undo restores), offered only on a line with a "Who?" or more
+  than 2 people.
+- **Dates** (`lineDate` in `rules/day-words.ts`, beside `dayFor`): `guessed` for "next week", "this weekend", a month
+  alone, "in N weeks/months", "sometime next month" (the chat's `dayGuessed` words, #709, plus "next week");
+  `read` for exact words ("Jan 3 to 10", "Friday", "on the 7th", "at Christmas"). "This weekend" is a 2-day span
+  in notes (`dayFor` keeps one day for chat cards). Up to 2 dates a line, in the order the words come.
+- `PUT` runs in one transaction under the note lock (as `remember` does): keeps ids, sets `written_on` to today on new
+  lines, empties `read_at` on changed words, drops a date only when its `words` are no longer in the line,
+  and tags by code (`mentionedIn` plus `other_names`; two Sams give one `unsure` tag each). Never logs the words.
+- **The reading call** (`modules/ai/read-lines.ts`): a pg-boss job per person, at most once a minute, reads every line
+  of theirs not yet read, in one call, and only with Allow given, the agent on, and under 100 `read_lines` calls that
+  day and the month's cap. Lines with crisis words are marked read without being sent. Sent per line: `{ ref, text }`
+  plus up to 2 tagged lines above it as context; friends as `f1`, `f2` labels, `me`, `none`, `unsure`. Back per line:
+  `who`, `dateWords` (up to 2), `lasting`, `fact` (up to 80), and for `unsure`: `said`, `likely` (labels) and
+  `person` (the same key on lines about the same unclear person). Code checks each label is on the list, turns
+  `dateWords` into dates with `lineDate`, and stores "Who?" as `unsure` tags only when at least one likely friend is
+  on the list. The prompt says never to mark feelings, health, religion, sexuality or politics as lasting
+  (an eval case, not a code check). Contact details masked; log words kept 14 days as for `tell`.
+- The app saves a moment after typing stops and reads the page again a few seconds later for Nudge's tags.
+
+## The app (frames in the board's "Notes" group)
+
+- NudgeUI first, each its own PR with previews and snapshots, for Tim's OK: the note line with its tags and the
+  empty tag spot (`tags appear`), "Sam?" (`which Sam`), the date chip (`the date chip`), up to 2 date chips, "Who?"
+  and its menu (board "note dates without a ?, and one long block"), Split into lines with Undo (after Tim's OK on
+  its frame, OK'd 2026-12-21), What Nudge knows with removing one (`Friend/about`).
+- Then the screens: Notes list, today's page (the editor, line by line), a friend's page section, search, the mic
+  (Tidy returns one line per thought).
+
+## PR order
+
+Server: S1 tables → S2 page routes → S3 line, delete and search routes → S4 `lineDate` and dates on save → S5 the
+reading call → S6 What Nudge knows and patterns → S7 the AI jobs read lines per the spec's table → S8 nudges from
+notes → S9 consent words, asking for more, "Set Noah's birthday?". App: I1–I4 NudgeUI (start now, no server needed),
+then I5 onward on the generated client.
