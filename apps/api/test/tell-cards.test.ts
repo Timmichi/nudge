@@ -153,6 +153,20 @@ describe("checkedCards", () => {
     expect(asks).toMatchObject({ what: "", details: longEmail, needed: ["what"] });
   });
 
+  // Spec 010, "A clear ask gets its card at once ... It asks only when something it needs is missing". Tim's 4 cards on
+  // staging (2026-12-22) came with "needed" on fields the model had filled (a promise's title, a reminder's ping), so
+  // their buttons stayed grey and none could be saved. Break: the model's needed passed through as it wrote it.
+  it("asks only for what a card is really missing", () => {
+    expect(check({ ...promise, needed: ["what"] })?.[0]).toMatchObject({ what: "Dinner with Noah", needed: [] });
+    expect(check({ ...promise, needed: ["what", "day"] })?.[0]).toMatchObject({ needed: [] });
+    expect(check({ ...reminder, needed: ["what", "pings"] })?.[0]).toMatchObject({ pings: [{ day: "2031-07-18", time: "09:00" }], needed: [] });
+    // A ping the app fills in (9 AM on the day it happens) is a ping, too.
+    expect(check({ ...reminder, pings: [], needed: ["pings"] })?.[0]).toMatchObject({ pings: [{ day: "2031-07-20", time: "09:00" }], needed: [] });
+    // Still asked: a reminder with no ping and no day, and a promise with no day.
+    expect(check({ ...reminder, happensOn: null, pings: [], needed: ["pings"] })?.[0]).toMatchObject({ needed: ["pings"] });
+    expect(check({ ...promise, day: null, needed: ["day"] })?.[0]).toMatchObject({ needed: ["day"] });
+  });
+
   // Spec: "a promise's day is today or later; a reminder pings in the future", and a field the message didn't give is
   // left empty and listed as needed. A ping or a reminder's day already past, or one no one can read, is left off, and a reminder left with no
   // ping asks when ("Remind me Friday" on Friday afternoon; from /code-review), so one past ping never throws the whole

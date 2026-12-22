@@ -314,7 +314,9 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   // /code-review). Only pings to come reach the app, so the save never refuses one.
   const pings = read.filter((p) => allToCome(context.timeZone, [p], now));
   if (card.kind === "promise") {
-    const needed = new Set(card.needed);
+    // Only what the card is really missing: the model sometimes lists a field it filled in (Tim's 4 cards on staging,
+    // 2026-12-22: "needed: what" on a promise with its title), and a card that needs something can't be saved.
+    const needed = new Set(card.needed.filter((field) => !(field === "what" && what !== "") && !(field === "day" && day !== null)));
     // A promise's What is a bubble's title, 40 at most, as when you type a promise (Tim, 2026-12-16).
     if (what === "" && card.what !== "") needed.add("what");
     if (!needed.has("what") && !titleFits(what)) return null;
@@ -330,8 +332,10 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown, ...marked };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
-  // Emptied by the cut (fitted): the card asks for the words.
-  const asked = what === "" && card.what !== "" && !card.needed.includes("what") ? [...card.needed, "what" as const] : card.needed;
+  // Only what the card is really missing (as for a promise, above): its words, or (below) a ping it has, aren't needed.
+  // Emptied by the cut (fitted), the card asks for the words.
+  const missing = card.needed.filter((field) => !(field === "what" && what !== ""));
+  const asked = what === "" && card.what !== "" && !missing.includes("what") ? [...missing, "what" as const] : missing;
   // A day already past ("in December" read as Dec 1 on Dec 17), or words it can't read, is dropped: the reminder keeps
   // its pings to come.
   const happensOn = day !== null && day >= context.today ? day : null;
@@ -340,7 +344,7 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   if (card.pings.length === 0 && happensOn !== null) pings.push(...defaultReminderPings(context.timeZone, now, { day: happensOn }));
   // No ping left, when it had one or a day ("Remind me Sunday" read two ways): the card asks when (from /code-review).
   const lost = card.pings.length > 0 || (given(card.happensOn) !== null && happensOn === null);
-  const needed = pings.length === 0 && lost && !asked.includes("pings") ? [...asked, "pings" as const] : asked;
+  const needed = pings.length === 0 && lost && !asked.includes("pings") ? [...asked, "pings" as const] : asked.filter((field) => field !== "pings" || pings.length === 0);
   // A reminder with WHEN IT HAPPENS pings at least once (POST /v1/reminders, no_ping), unless the card asks for one.
   if (happensOn !== null && pings.length === 0 && !needed.includes("pings")) return null;
   return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };
