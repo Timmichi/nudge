@@ -174,7 +174,7 @@ struct RemindersTray: View {
         guard let picking else { return }
         switch picking.part {
         case .time(let ping):
-            guard let shown = TrayPickerView.shownPing(picking.reminder) else { return endPicking() }
+            guard let shown = picking.was else { return endPicking() }
             if ping != shown, ReminderWords.moment(ping).map({ $0 <= .now }) ?? false {
                 store.show(.note("That time has passed", detail: "Pick a later one"))
                 return
@@ -183,7 +183,7 @@ struct RemindersTray: View {
             let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
             Task {
                 await store.changeInRow(picking.reminder) { fields in
-                    fields.pings = picking.reminder.pings.map { $0 == shown ? ping : $0 }
+                    fields.pings = picking.pings(with: ping)
                 }
                 // Moved to another day, it leaves today's tray: the pill says where it went.
                 if ping.day != shown.day, ping.day != today {
@@ -210,12 +210,10 @@ struct RemindersTray: View {
             endPicking()
             changing = (reminder, sent[reminder.id] ?? reminder.what)
         case .time:
-            guard let ping = TrayPickerView.shownPing(reminder) else { return }
-            withAnimation(NudgeMotion.keyboard()) { picking = TrayPicking(reminder: reminder, part: .time(ping)) }
+            guard let opened = TrayPicking(opening: reminder, part: .time) else { return }
+            withAnimation(NudgeMotion.keyboard()) { picking = opened }
         case .who:
-            withAnimation(NudgeMotion.keyboard()) {
-                picking = TrayPicking(reminder: reminder, part: .who(reminder.friendId))
-            }
+            withAnimation(NudgeMotion.keyboard()) { picking = TrayPicking(opening: reminder, part: .who) }
         }
     }
 
