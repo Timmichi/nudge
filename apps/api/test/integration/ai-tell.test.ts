@@ -82,6 +82,7 @@ const ask = (text: string, about: TellAsk["about"] = null): TellAsk => ({
   about,
   alsoAbout: [],
   me: [],
+  saved: [],
 });
 // A person as Nudge gives them: the name as written, and the friend's ref or the refs it's between.
 const who = (name: string, friend: string | null = null, between: string[] = []) => ({ name, friend, between });

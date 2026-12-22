@@ -598,6 +598,16 @@ is reported to Sentry by name.
 - The chat can change a card's day, time, friends, title, details, counts as and reminder; the place stays by hand for
   now. It never calls off or deletes: asked to, it answers "You can call it off from the promise itself.", with no
   card.
+- **No second copy of a saved promise** (Tim, staging 2026-12-22: he promised "Call Rachel about Bible reading" from
+  the chat, asked for a reminder on it, got a new promise card with the same words and tapped it, so he had two promises
+  he could break). The chat changes only cards it still shows unsaved; it can't change a saved promise yet (that's
+  `propose_change`, `tools.md`). So code, not the prompt, checks every promise card against your open promises from
+  today on: the same day, a friend in common (or nobody on either), and the same plan, meaning the same words in any
+  case, or at least 2 in 3 of the shorter title's words in the other ("Call Rachel" and "Call Rachel about Bible
+  reading" are one plan; "Call Rachel" and "Text Rachel" are two). A promise called off, kept or in Recently deleted
+  doesn't count. Such a card is taken out, and the answer talks in the server's words: "You already have "Call Rachel
+  about Bible reading" today. You can change its time or reminder from the promise itself.", with any other cards of
+  the answer offered under it ("… Here's a reminder."). The rule is in `rules/same-promise.ts`.
 - `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 - `ai_calls.duration_ms` (migration 0021, Tim 2026-12-20): how long each call took, for every purpose, timed on the
