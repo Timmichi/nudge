@@ -10,7 +10,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
 - **`reminders`**: `id`, `user_id`, `friend_id` (null = Just me; wiped with the friend), `what` (1 to 140),
   `details` (default ''), `happens_on` (date, null), `promise_id` (null, unique: at most one per promise, set when
   made and never changed, Q33; wiped with the promise), `switched_off_at` (null = on; the promise card's Remind me
-  row switched off keeps the reminder and its pings), `day` (date, null = No day yet: WHEN IT HAPPENS, or with none
+  row switched off keeps the reminder and its pings), `switched_by_hand` (default false; true once the user switches
+  Remind me, so a change of the promise's time leaves the switch as it is; migration 0032), `day` (date, null = No day yet: WHEN IT HAPPENS, or with none
   the last ping's day, worked out on each save; set directly by New day), `undo` (jsonb, null: what the last done
   or New day replaced, for Undo within 10 s), `action_id` (unique per user: a resend makes nothing twice), `done_at`, `deleted_at`. No
   `repeats` until F12 (spec, decision 6).

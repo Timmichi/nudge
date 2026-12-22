@@ -7,6 +7,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import { BubbleShape, present } from "./shape.js";
+import { defaultChoice } from "../reminders/promise-reminder.js";
 import { Clock, Ping } from "../reminders/shape.js";
 
 export { Clock };
@@ -30,8 +31,9 @@ const MakePromise = z.object({
   time: Clock.optional(),
   place: Place.optional(),
   friendIds: FriendIds,
-  // The Remind me row (specs/012-reminders). Left out: on, at the default pings (GET /v1/reminders/default-pings
-  // for=promise). on false: switched off. pings: those, in place of the default.
+  // The Remind me row (specs/012-reminders). Left out: the default pings (GET /v1/reminders/default-pings
+  // for=promise), on with a time and off without. on true: on at the default pings; on false: switched off. pings:
+  // those, in place of the default, on unless on false.
   reminder: z.object({ on: z.boolean().optional(), pings: z.array(Ping).max(20).optional() }).optional(),
 });
 export const NotFound = z.object({ error: z.literal("not_found") });
@@ -61,8 +63,9 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
           description:
             "friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend " +
             "is promised today. Sending the same id again answers the promise already made (200), so a resend after " +
-            "a dropped connection makes one. Its reminder is made with it: reminder left out is on at the default pings, " +
-            "on false switches it off, pings replaces the default; with no ping still to come it starts off. 400 " +
+            "a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, " +
+            "on with a time and off without; on true is on at the default pings, on false switches it off, pings " +
+            "replaces the default; with no ping still to come it starts off. 400 " +
             "past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or for " +
             "a resend of a promise since deleted; 409 " +
             "id_taken when the id is someone else's.",
@@ -83,8 +86,11 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
         const now = todayFor(account, moment);
         const details = request.body.details ?? "";
         const time = request.body.time ?? null;
-        const sent = request.body.reminder;
-        const reminder = { on: sent?.on ?? true, pings: sent?.pings ?? null };
+        const sent = request.body.reminder ?? {};
+        const reminder =
+          sent.on === undefined && sent.pings === undefined
+            ? defaultChoice({ time })
+            : { on: sent.on ?? true, pings: sent.pings ?? null };
         const made = { id, text, details, countsAs, day, time, place, friendIds, reminder };
         const result = await promises.make(request.userId, now.date, moment, made);
         if (result.made === "new" || result.made === "again") {

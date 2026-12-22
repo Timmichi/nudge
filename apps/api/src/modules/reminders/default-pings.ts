@@ -33,7 +33,8 @@ export function defaultPingsRoute(users: UserStore, clock: () => Date) {
           operationId: "defaultPings",
           summary: "The default pings for a promise's Remind me row or a reminder card",
           description:
-            "for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; " +
+            "for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time " +
+            "(the row starts off then, and these are its pings once switched on); " +
             "more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if " +
             "earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row " +
             "starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when " +

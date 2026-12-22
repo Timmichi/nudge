@@ -3,7 +3,7 @@ import { lockYours } from "./change.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { addRows, reread } from "./store.js";
-import { DEFAULT_CHOICE, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
+import { defaultChoice, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
 
 export type MadeUp =
   | { status: "new" | "again"; bubble: YourBubble }
@@ -63,8 +63,8 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
         );
         if (inserted.rowCount === 0) return { status: "id_taken" };
         await addRows(db, userId, made.id, friendIds === null ? missedFriends : [...new Set(friendIds)], today);
-        // Its reminder, on at the default, as for every promise (specs/012-reminders, spec 7).
-        const reminder = await promiseReminderOf(db, userId, realNow, made, DEFAULT_CHOICE);
+        // Its reminder at the default, as for every promise: on with a time, off without (specs/012-reminders, spec 7).
+        const reminder = await promiseReminderOf(db, userId, realNow, made, defaultChoice(made));
         if (reminder !== null) await savePromiseReminder(db, userId, realNow, { id: made.id, text: broken.text }, reminder);
         return { status: "new", bubble: await reread(db, userId, made.id) };
       });

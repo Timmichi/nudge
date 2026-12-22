@@ -50,6 +50,19 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
     expect((await readBack(a, dinner.json<Bubble>().id))?.reminder).toMatchObject({ on: true, pings });
   });
 
+  // Tim, 2026-12-21: a promise with no time starts with Remind me off, keeping 9 AM on its day for when it's switched
+  // on; sent on with no pings, it's on at that 9 AM, or an hour from now once 9 AM has passed (10 AM today: 11 AM).
+  // Break: a promise with no time pinging at 9 AM unasked, or on true ignored for one.
+  it("starts off with no time, and on true turns it on at 9 AM or an hour from now", async () => {
+    const a = await signedUp("America/New_York");
+    const gym = await make(a, { text: "Gym", friendIds: [], day: "2026-12-18" });
+    expect(gym.json<Bubble>().reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-18", time: "09:00" }] });
+    const on = await make(a, { text: "Gym", friendIds: [], day: "2026-12-18", reminder: { on: true } });
+    expect(on.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-18", time: "09:00" }] });
+    const today = await make(a, { text: "Gym", friendIds: [], day: "2026-12-14", reminder: { on: true } });
+    expect(today.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-14", time: "11:00" }] });
+  });
+
   // Plan: "POST /bubbles takes reminder (left out = the default, { on: false }, or pings)". The Remind me row switched
   // off keeps its pings (plan.md "Tables"). Break: on false ignored (it pings), or sent pings replaced by the default.
   it("takes the row switched off, or the pings picked", async () => {
@@ -89,7 +102,7 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
   it("saves a promise whose title is longer than a reminder's", async () => {
     const a = await signedUp("America/New_York");
     const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
-    const made = await make(a, { text: family.repeat(30), friendIds: [], day: "2026-12-18" });
+    const made = await make(a, { text: family.repeat(30), friendIds: [], day: "2026-12-18", time: "19:00" });
     expect(made.statusCode).toBe(201);
     expect(made.json<Bubble>().reminder).toMatchObject({ on: true });
   });
@@ -128,7 +141,8 @@ describe("every other way a promise is made gets its reminder", () => {
     expect(undone.json<Bubble>().reminder).toBeNull();
   });
 
-  // Spec 7, for Pick a new day's promise: with no time, 9 AM on its day. Break: the make-up made with no reminder.
+  // Spec 7, for Pick a new day's promise: with no time, off, keeping 9 AM on its day for when it's switched on (Tim,
+  // 2026-12-21). Break: the make-up made with no reminder, or pinging unasked.
   it("Pick a new day", async () => {
     const a = await signedUp("America/New_York");
     const sam = await friend(a, "Sam");
@@ -136,7 +150,7 @@ describe("every other way a promise is made gets its reminder", () => {
     await call(a, "POST", `/v1/bubbles/${tomorrow.id}/call-off`, { actionId: randomUUID() });
     const madeUp = await call(a, "POST", `/v1/bubbles/${tomorrow.id}/new-day`, { id: randomUUID(), day: "2026-12-18" });
     expect(madeUp.statusCode).toBe(201);
-    expect(madeUp.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-18", time: "09:00" }] });
+    expect(madeUp.json<Bubble>().reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-18", time: "09:00" }] });
   });
 
   // Pings ring at real moments, so they read the real clock, never staging's Next day (rules/reminders.ts). Moved 2
@@ -153,7 +167,7 @@ describe("every other way a promise is made gets its reminder", () => {
       const thursday = (await own.make(a, { friendIds: [sam], day: "2026-12-17" })).json<Bubble>();
       await own.call(a, "POST", `/v1/bubbles/${thursday.id}/call-off`, { actionId: randomUUID() });
       const madeUp = await own.call(a, "POST", `/v1/bubbles/${thursday.id}/new-day`, { id: randomUUID(), day: "2026-12-16" });
-      expect(madeUp.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-16", time: "09:00" }] });
+      expect(madeUp.json<Bubble>().reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-16", time: "09:00" }] });
     } finally {
       await staging.app.close();
     }
@@ -182,6 +196,19 @@ describe("PATCH /v1/reminders/:id switches a promise's Remind me row", () => {
     await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [sent.reminder.id]);
     await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: false });
     expect((await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: true })).json()).toEqual({ error: "no_ping" });
+    // Tim, 2026-12-21: turning on a promise with no time suggests 9 AM, or an hour from now once that has passed. "Gym"
+    // for today kept 11 AM when made at 10 AM; switched on at 2 PM it pings at 3 PM (from /code-review). Break: no_ping
+    // for a row the user never touched, as its kept default has passed.
+    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-14" })).json<Bubble & { reminder: { id: string } }>();
+    accounts.clock.now = new Date("2026-12-14T19:00:00Z");
+    try {
+      expect((await call(a, "PATCH", `/v1/reminders/${gym.reminder.id}`, { on: true })).json()).toMatchObject({
+        on: true,
+        pings: [{ day: "2026-12-14", time: "15:00", sent: false }],
+      });
+    } finally {
+      accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    }
     const byHand = (await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Pick up Sam's jersey" })).json<{ id: string }>();
     const refused = await call(a, "PATCH", `/v1/reminders/${byHand.id}`, { on: false });
     expect(refused.statusCode).toBe(400);

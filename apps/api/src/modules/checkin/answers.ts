@@ -16,7 +16,7 @@ import { paidInAll, type Paid } from "../promises/star-events.js";
 import { putBack, type After, type Before } from "../promises/undo.js";
 import { renewRhythms } from "../nudges/renew.js";
 import { addPings } from "../reminders/store.js";
-import { DEFAULT_CHOICE, doneWithPromise, promiseReminderOf, savePromiseReminder, whatOf } from "../reminders/promise-reminder.js";
+import { defaultChoice, doneWithPromise, promiseReminderOf, savePromiseReminder, whatOf } from "../reminders/promise-reminder.js";
 import { standingOf, toToday, waitingRows, type Waiting, type You } from "./settle.js";
 import type { DayResult } from "../../rules/streak.js";
 import { lock, settleDueIn, type Person } from "./store.js";
@@ -142,8 +142,8 @@ export async function makeUp(
   const bubble = await readBubble(db, userId, id);
   if (bubble === null) throw new Error("the make-up just made can't be read");
   if (!kept) {
-    // Its reminder, on at the default, as for every promise (specs/012-reminders, spec 7); pings ring at real moments.
-    const reminder = await promiseReminderOf(db, userId, now, { day: on, time: null }, DEFAULT_CHOICE);
+    // Its reminder at the default, as for every promise: on with a time, off without (specs/012-reminders, spec 7); pings ring at real moments.
+    const reminder = await promiseReminderOf(db, userId, now, { day: on, time: null }, defaultChoice({ time: null }));
     if (reminder !== null) await savePromiseReminder(db, userId, now, { id, text: broken.text }, reminder);
     return { id, awards: [], changeId: undefined };
   }

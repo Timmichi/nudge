@@ -8,6 +8,7 @@ import { wipedOn } from "../../rules/recently-deleted.js";
 import { allToCome, daysLate, defaultReminderPings, inTray, reminderDay, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
+import { defaultsToSwitchOn } from "./promise-reminder.js";
 import { reminderColumns, shown, type StoredName } from "./shape.js";
 import type { CountsAs } from "../../rules/stars.js";
 
@@ -239,12 +240,18 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       });
     },
 
-    change(userId, timeZone, now, id, change) {
+    change(userId, timeZone, now, id, sent) {
       return inTransaction(pool, async (db) => {
         const before = await read(db, userId, id, true);
         if (before === null || before.deleted) return { status: "not_found" };
-        if (change.friendId != null && !(await allYourFriends(db, userId, [change.friendId]))) return { status: "not_found" };
-        if (change.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
+        if (sent.friendId != null && !(await allYourFriends(db, userId, [sent.friendId]))) return { status: "not_found" };
+        if (sent.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
+        // A promise's row switched on with its default passed gets the default for now, as new pings.
+        const fresh =
+          sent.on === true && sent.pings === undefined && before.promiseId !== null
+            ? await defaultsToSwitchOn(db, userId, timeZone, now, before.promiseId)
+            : null;
+        const change = fresh === null ? sent : { ...sent, pings: fresh };
         const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
         const toCome = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
         // A change ends the last answer's Undo (reminders/answers.ts), so Undo never puts back what it replaced; its
@@ -264,7 +271,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           `update reminders set what = coalesce($3, what), details = coalesce($4, details), undo = undo || '{"ended": true}',
              friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8,
              switched_off_at = case when $9::boolean is null then switched_off_at when $9 then null
-                                    else coalesce(switched_off_at, $10) end
+                                    else coalesce(switched_off_at, $10) end,
+             -- Remind me switched by the user: a promise's change of time leaves it as it is from then on.
+             switched_by_hand = switched_by_hand or $9::boolean is not null
            where user_id = $1 and id = $2`,
           [
             userId,

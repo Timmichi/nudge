@@ -524,34 +524,36 @@ model NoteTag {
 // Something to remember, for a friend or Just me (F11, specs/012-reminders): one title, any number of pings. Never a
 // bubble: no stars, no streak. Checks in migration 0019 hold the limits.
 model Reminder {
-  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String         @map("user_id") @db.Uuid
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
   // Empty = Just me; (friend, you) must be one of your own friends.
-  friendId      String?        @map("friend_id") @db.Uuid
+  friendId       String?        @map("friend_id") @db.Uuid
   // 1 to 140 characters.
-  what          String
-  details       String         @default("")
+  what           String
+  details        String         @default("")
   // WHEN IT HAPPENS: the day of the thing itself, for reference.
-  happensOn     DateTime?      @map("happens_on") @db.Date
+  happensOn      DateTime?      @map("happens_on") @db.Date
   // The promise this is the reminder of: at most one per promise, set when made and never changed (Q33).
-  promiseId     String?        @unique @map("promise_id") @db.Uuid
+  promiseId      String?        @unique @map("promise_id") @db.Uuid
   // The promise card's Remind me row switched off: kept, and nothing pings. Only on a promise's reminder.
-  switchedOffAt DateTime?      @map("switched_off_at") @db.Timestamptz(3)
+  switchedOffAt  DateTime?      @map("switched_off_at") @db.Timestamptz(3)
+  // The promise card's Remind me switched by the user: a change of the promise's time no longer switches it.
+  switchedByHand Boolean        @default(false) @map("switched_by_hand")
   // WHEN IT HAPPENS, or with none the last ping's day; set directly by New day. Empty = No day yet.
-  day           DateTime?      @db.Date
+  day            DateTime?      @db.Date
   // What the last done or New day replaced, for Undo within 10 seconds (Keep it is done's Undo).
-  undo          Json?
+  undo           Json?
   // The app's id for the request that made it: a resend makes nothing twice.
-  actionId      String         @map("action_id") @db.Uuid
-  doneAt        DateTime?      @map("done_at") @db.Timestamptz(3)
+  actionId       String         @map("action_id") @db.Uuid
+  doneAt         DateTime?      @map("done_at") @db.Timestamptz(3)
   // In Recently deleted since then (30 days).
-  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(3)
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  friend        Friend?        @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
-  promise       Bubble?        @relation(fields: [promiseId], references: [id], onDelete: Cascade)
-  pings         ReminderPing[]
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friend         Friend?        @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  promise        Bubble?        @relation(fields: [promiseId], references: [id], onDelete: Cascade)
+  pings          ReminderPing[]
 
   @@unique([userId, actionId])
   @@index([friendId])
