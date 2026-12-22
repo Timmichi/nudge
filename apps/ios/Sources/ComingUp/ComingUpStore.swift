@@ -35,9 +35,9 @@ struct ComingUpItem: Identifiable, Equatable {
         return ([countsAs?.title ?? "Promise"] + time).joined(separator: " · ")
     }
 
-    /// Search: friends' names, what and details (spec F4, "Coming up").
+    /// Search: friends' names, what and details (spec F4, "Coming up"), and the words the row shows.
     func matches(_ typed: String) -> Bool {
-        ([text, details] + friends.map(\.name)).contains { $0.localizedStandardContains(typed) }
+        ([text, title, details] + friends.map(\.name)).contains { $0.localizedStandardContains(typed) }
     }
 }
 

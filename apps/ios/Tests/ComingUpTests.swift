@@ -114,6 +114,10 @@ import Testing
         #expect(dinner.matches("dinn"))
         #expect(dinner.matches("boxes"))
         #expect(!dinner.matches("Priya"))
+        // The words the row shows (from /code-review). Break: "text j" hiding the row that reads "Text Jeun".
+        var textJeun = Self.item(text: "Text them", friends: ["Jeun"])
+        textJeun.shortSentence = "Text Jeun"
+        #expect(textJeun.matches("text j"))
     }
 
     // Break: VoiceOver reads "1 reminders, collapsed" (docs/copy.md: digits, and the right singular).
