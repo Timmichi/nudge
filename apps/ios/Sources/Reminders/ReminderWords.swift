@@ -9,6 +9,15 @@ enum ReminderWords {
         "\(day(ping.day, today: today)) · \(PromiseItem.clock(ping.time))"
     }
 
+    /// The card's time chip (Tim, 2026-12-21): its first ping still to come, "10:41 AM" today or "Fri · 9 AM" another
+    /// day, then "+1" for each other ping; "No day yet" with none.
+    static func chip(_ pings: [ReminderItem.Ping], today: String, now: Date = .now) -> String {
+        let next = pings.first { !$0.sent && (moment($0).map { $0 > now } ?? false) } ?? pings.first
+        guard let next else { return "No day yet" }
+        let words = next.day == today ? PromiseItem.clock(next.time) : ping(next, today: today)
+        return pings.count > 1 ? "\(words) +\(pings.count - 1)" : words
+    }
+
     /// WHEN IT HAPPENS on the card: "Sat, Mar 28".
     static func happens(_ day: String) -> String {
         LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())

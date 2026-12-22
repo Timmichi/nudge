@@ -6,18 +6,18 @@ public let reminderWhatLimit = 140
 
 extension ReminderFields where What == ReminderTextField, Details == ReminderTextField {
     /// - Parameters:
-    ///   - pings: each ping as the screen words it ("Sat, Mar 21 · 9 AM"), soonest first. Empty is No day yet.
-    ///   - happens: WHEN IT HAPPENS ("Sat, Mar 28"), or nil when it isn't set.
-    ///   - changePing: a ping's line or its "Change" was tapped, with its place in `pings`; nil for No day yet.
+    ///   - time: the time chip's words ("10:41 AM", "Fri · 9 AM +1", "No day yet").
+    ///   - happens: WHEN IT HAPPENS ("Sat, Mar 28"), or nil when it isn't set: "+ When it happens" shows.
+    ///   - showsDetails: Details is open; otherwise "+ Details" shows, and `addDetails` opens it.
     public init(
-        what: Binding<String>, details: Binding<String>, pings: [String], happens: String?, who: ReminderFor,
-        changePing: @escaping (Int?) -> Void, addPing: @escaping () -> Void, changeHappens: @escaping () -> Void,
-        changeWho: @escaping () -> Void
+        what: Binding<String>, details: Binding<String>, time: String, happens: String?, who: ReminderFor,
+        showsDetails: Bool, changeTime: @escaping () -> Void, changeHappens: @escaping () -> Void,
+        changeWho: @escaping () -> Void, addDetails: @escaping () -> Void
     ) {
         self.init(
-            pings: pings, happens: happens, who: who, changePing: changePing, addPing: addPing,
-            changeHappens: changeHappens, changeWho: changeWho,
-            what: ReminderTextField(text: what, prompt: "What to remember?", limit: reminderWhatLimit),
+            time: time, happens: happens, who: who, showsDetails: showsDetails, changeTime: changeTime,
+            changeHappens: changeHappens, changeWho: changeWho, addDetails: addDetails,
+            what: ReminderTextField(text: what, prompt: "What do you want to remember?", limit: reminderWhatLimit),
             details: ReminderTextField(text: details, prompt: "Optional", limit: nil))
     }
 }
