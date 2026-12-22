@@ -75,7 +75,7 @@ type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool;
 // One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit). Each chat message's time goes in
 // `chatMs` as it's sent, so it's kept even when the run throws.
 async function runOnce(c: Case, setup: Setup, judge: Judge, chatMs: number[]): Promise<Omit<Run, "chatMs"> & { said: string; verdict: Verdict | null; saved: SavedCase | null }> {
-  const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends, chatMs);
+  const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends, chatMs, c.timeZone);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
   const context: Context = { today: account.today(), before: null };
   if (isDraftCase(c)) {
@@ -94,8 +94,10 @@ async function runOnce(c: Case, setup: Setup, judge: Judge, chatMs: number[]): P
     turns = turnsAfter(c.before, context.before, account.names);
     // The chat's cards get refs as the app shows them; the server may have given its own.
     if (setup.cardRefs) for (const card of context.before.cards) card.ref ??= randomUUID();
+    if (c.savesBefore === true) await account.promise(context.before.cards);
   }
-  const open = setup.cardRefs && c.noOpenCards !== true ? (context.before?.cards ?? []) : [];
+  // Saved cards are no longer open: the app sends only unsaved ones (ChatStore.openCards).
+  const open = setup.cardRefs && c.noOpenCards !== true ? (context.before?.cards ?? []).filter((card) => c.savesBefore !== true || card.kind !== "promise") : [];
   const got = await account.tell(say, turns, open);
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line, got.kind), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);

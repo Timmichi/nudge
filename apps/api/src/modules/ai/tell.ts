@@ -54,8 +54,9 @@ export interface TellAsk {
   // Your Me lines (specs/015-notes: at most 10), for cards, ideas and questions about yourself; numbered after the
   // friends' notes.
   me: ChatNote[];
-  // Your open promises from today on (agent.ts): a promise card repeating one is never offered (withoutCopies).
-  saved: SavedPromise[];
+  // Your open promises from today on (agent.ts), each with the pings its Remind me still has to send: a promise card
+  // repeating one is never offered (withoutCopies), and those with the chat's friends go to Nudge (savedSent).
+  saved: (SavedPromise & { pings: { day: string; time: string }[] })[];
 }
 
 export interface OpenCard {
@@ -162,6 +163,10 @@ cards the user can save with a tap. You never save, send or change anything your
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend,
     a wish with no plan in it ("I should call Noah sometime", "maybe dinner with Leo soon?", "what if I called Noah
     Sunday?"). Answer talk.
+  - Unsure or weighing it up is talk too, even with a plan in it: "I'm not really sure", "anytime before 9", "what do
+    you think?", "7 or 8?", several options. Help them decide in 2 or 3 sentences: lay out the choice, suggest one, and
+    ask ("7 leaves time for a walk after. Want 7, with a reminder at 5?"). No card while they're deciding; offer it once
+    they pick ("8 works", "yes", after your question).
 - Every answer has all its fields: leave the ones its kind doesn't use empty ("" or none).
 - answer.kind "talk": talk is your reply, as a friend helping them think would text it: 2 or 3 short plain sentences,
   at most 400 characters, no emoji, no filler ("just", "really", "simply"), no em dashes. Ask one follow-up question
@@ -177,8 +182,10 @@ cards the user can save with a tap. You never save, send or change anything your
     the question ("Make it a promise for Sat?", "Want me to save that as a note?", "Remind you a week before he
     leaves?"). The card shows under your words with its own button.
   - Never say or hint that anything was saved, added, sent, set or done ("I've added…", "Saved", "It's on your
-    calendar", "I'll remind you"): nothing is saved until the user taps. "Yes" or "do it" after an offer needs no new
-    card: the card is already there; answer talk with no cards, pointing at its button in a few words.
+    calendar", "I'll remind you"): nothing is saved until the user taps. What "saved" lists is the one exception: you
+    may say what a promise there already has ("Your reminder is set for 4 PM"). "Yes" or "do it" after an offer with its card
+    needs no new card: the card is already there; answer talk with no cards, pointing at its button in a few words.
+    After a question you asked with no card ("Want 8 PM?"), "yes" settles it: offer the card.
   - A turn from the user starting "not now:" turned that card down: don't offer it again in this chat. Carrying on
     to something else counts the same.
   - You have no name, no feelings and no life of your own, and never ask how the user feels. Don't counsel. A hard
@@ -186,8 +193,10 @@ cards the user can save with a tap. You never save, send or change anything your
     to me" gets a friend to reach out to, from their list, not comfort from you.
 - answer.kind "cards": a clear ask to make one to five things.
   - A promise is something the user will do, with a friend, for a friend or for themselves, on a day ("Dinner with
-    Noah Fri 7", "Call Mom tomorrow", "gym Friday"). Its pings are its reminders: "remind me at 6" or "remind me the
-    day before" in a message about a promise are pings on that promise card, never a card of their own.
+    Noah Fri 7", "Call Mom tomorrow", "gym Friday"). Its pings are its reminders: any reminder for the plan itself
+    ("remind me at 6", "remind me the day before", "a reminder 2 hours before", "remind me at 5 so I can get ready")
+    is a ping on that promise card, never a card of its own, even with a reason given. A ping counted from the plan
+    copies the words ("2 hours before") as its day.
   - A reminder is something to remember, with the days and times it pings. A message that only asks to be reminded
     ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jeun Friday") is a reminder, never a
     promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn is the day the thing
@@ -197,8 +206,9 @@ cards the user can save with a tap. You never save, send or change anything your
     two cards: a note with the news, and a reminder for that friend that pings "a week before". News with something
     to do ("Sam got the job, remind me Friday to send a card") is the note and a card for the thing to do.
   - Several things in one message are one card each ("Call Ana on Sunday and remind me Saturday to buy her a gift" is
-    a promise on Sunday and a reminder that pings Saturday). A reminder to do something else first ("remind me
-    tonight to buy it", "remind me Thursday to book") is its own reminder card, beside the promise.
+    a promise on Sunday and a reminder that pings Saturday). A reminder to do another thing, whatever the day
+    ("remind me at 5 to buy wine" before a 7 PM dinner, "remind me Thursday to book"), is its own reminder card, beside
+    the promise: a ping has no words of its own.
 - answer.kind "ideas": the user asks what to do with or for a friend ("ideas for Sam", "what should I do with
   Priya?"), for help with what to say or text ("my friend's dad died, help me text her"), or what they could do,
   naming no one ("What can I do?", "Give me some ideas"; the app asks who they're for). Give exactly 3, each
@@ -225,6 +235,13 @@ cards the user can save with a tap. You never save, send or change anything your
   with Noah, on 2026-12-18 at 19:00, counts as meet_up): a change keeps the same kind and the same what. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
   "Have tacos with Noah"); a place or a thing to bring ("at Luigi's", "bring wine") goes in details, the what as it
   was. Leave out the cards it doesn't change. A message about something new is a new card.
+- "saved" lists the user's promises already saved with the friends in this chat, or for the user alone and named in
+  it, from today on: what, day, time,
+  friends, and the pings its reminder still has to send. A turn from nudge showing one of them was saved since: it is
+  no longer a card you can change. You can't change a saved promise, and never make it again: no card for it, new or
+  changed. A message about one ("can I get a reminder for this", "make it 8", "move it to Sunday") is talk: help with
+  what they asked, working out the time with them, then say they can change its time and Remind me on the promise
+  itself.
 - "about" is background on the one friend the message names: use it to talk, for ideas and to fill a card, never to
   make a card the user didn't ask for or you didn't offer. "alsoAbout" is background on other friends named earlier in
   the chat: use it to talk and to fill a card, never to choose who ideas are for. Each friend's saved notes come in
@@ -662,6 +679,30 @@ const YOU_ONLY = "you only";
 const shareWords = (reach: Reach, name: string): string =>
   reach.to === "anyone" ? "ok anywhere" : reach.to === "friend" ? `ok to mention to ${name} until ${reach.until}` : YOU_ONLY;
 
+// Your open promises the chat is about, from today on, soonest first, at most 10: those with its friends, and those for
+// just you that its turns name ("Gym", saved from its card; from /code-review). `at`: its place in ask.saved.
+const SAVED_SENT = 10;
+function savedAbout(ask: TellAsk) {
+  const ids = new Set(chatFriends(ask).map((f) => f.id));
+  const named = (what: string): boolean => ask.turns.some((t) => t.text.toLowerCase().includes(`"${what.toLowerCase()}"`));
+  return ask.saved
+    .map((promise, at) => ({ promise, at }))
+    .filter(({ promise: p }) => (p.friendIds.length === 0 ? named(p.what) : p.friendIds.some((id) => ids.has(id))))
+    .slice(0, SAVED_SENT);
+}
+
+// Those promises as Nudge reads them, `titles` masked: the chat can't change them (spec 010, "No second copy of a saved
+// promise"), so a message about one is talk.
+function savedSent(ask: TellAsk, titles: string[], listed: Listed[]) {
+  return savedAbout(ask).map(({ promise, at }) => ({
+    what: titles[at] ?? "",
+    day: promise.day,
+    time: promise.time,
+    friends: promise.friendIds.flatMap((id) => listed.filter((f) => f.id === id).map((f) => f.ref)),
+    pings: promise.pings,
+  }));
+}
+
 function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageCreateParamsNonStreaming {
   const [message = "", pinned = "", ...rest] = masked;
   const turns = ask.turns.map((turn, i) => ({ from: turn.from, text: rest[i] ?? "" }));
@@ -693,6 +734,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     patterns: next(friend.patterns.length),
   }));
   const me = next(ask.me.length);
+  const savedTitles = next(ask.saved.length);
   // Each listed friend's names, masked with the rest (see tell), follow your notes: short name, then full name.
   const friendTexts = rest.slice(at);
   const maskedFriends = listed.map((f, i) => ({
@@ -700,6 +742,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     shortName: friendTexts[2 * i] ?? "",
     ...(f.fullName === undefined ? {} : { fullName: friendTexts[2 * i + 1] ?? "" }),
   }));
+  const saved = savedSent(ask, savedTitles, listed);
   const sent = {
     today: ask.today,
     date: ask.date,
@@ -712,6 +755,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     // the first (from /code-review).
     ...(ask.about === null ? {} : { about: aboutSent(ask.about, about[0]?.titles ?? []) }),
     ...(ask.alsoAbout.length === 0 ? {} : { alsoAbout: about.slice(ask.about === null ? 0 : 1).map(({ friend, titles }) => aboutSent(friend, titles)) }),
+    ...(saved.length === 0 ? {} : { saved }),
     message,
     spoken: ask.spoken,
   };
@@ -766,7 +810,9 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     // fail leave the offer under the server's line, as a clear ask's cards; with nothing offered, can't help.
     const words = putBack(answer.talk, kept);
     const asked = askFor(cards, ask, torn);
-    const fits = (text: string) => (claimsSave(words) || hasOtherMarker(answer.talk, kept) ? null : fittedTalk(text));
+    const about = savedAbout(ask).map(({ promise }) => promise);
+    const already = { promise: about.length > 0, reminder: about.some((p) => p.pings.length > 0) };
+    const fits = (text: string) => (claimsSave(words, already) || hasOtherMarker(answer.talk, kept) ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
     // (from /code-review). A number it was never sent is no day.
@@ -1012,9 +1058,11 @@ export async function tell(
   const theirs = chatFriends(ask).flatMap((f) => [...f.recent.map((b) => b.title), ...f.notes.map((n) => n.text), ...f.patterns]);
   // Your Me lines after them, masked the same way and never put back.
   const mine = ask.me.map((n) => n.text);
+  // Your saved promises' titles, masked the same way and never put back.
+  const savedTitles = ask.saved.map((p) => p.what);
   // The friends' names too: a number or email saved in one never goes (tellRequest reads them back from the tail).
   const listed = listFor(ask);
-  const masked = mask([...yours, ...theirs, ...mine, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length);
+  const masked = mask([...yours, ...theirs, ...mine, ...savedTitles, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length);
   // The check judges the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   // Your last 3 turns go beside it as context only, so risk that builds over a chat is seen (talk first).
