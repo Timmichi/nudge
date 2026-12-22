@@ -32287,7 +32287,7 @@ internal enum Operations {
     }
     /// Allow or Not now on the consent sheet
     ///
-    /// Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. GET /v1/me shows it.
+    /// Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and rhythm nudges come from the hand-written list. Allow covers the version of the words the app showed; while that's older than the current words, the chat answers no_consent, so the app asks again. GET /v1/me shows it.
     ///
     /// - Remark: HTTP `POST /v1/agent/consent`.
     /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.
@@ -32314,15 +32314,25 @@ internal enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/v1/agent/consent/POST/requestBody/json/allow`.
                     internal var allow: Swift.Bool
+                    /// Which consent sheet words the app showed; left out means 1
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/consent/POST/requestBody/json/version`.
+                    internal var version: Swift.Int?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - allow: Allow (true) or Not now (false)
-                    internal init(allow: Swift.Bool) {
+                    ///   - version: Which consent sheet words the app showed; left out means 1
+                    internal init(
+                        allow: Swift.Bool,
+                        version: Swift.Int? = nil
+                    ) {
                         self.allow = allow
+                        self.version = version
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case allow
+                        case version
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/agent/consent/POST/requestBody/content/application\/json`.

@@ -5,6 +5,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { allowAi } from "../support/consent.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/bubbles/:id/draft (specs/007-hold-drop, "Show up now", "The API", decision B). Anthropic and the clock are
@@ -62,7 +63,7 @@ const textPromise = async (friendIds = [sam], day = "2026-12-10", countsAs = "te
     .id;
 
 // Allow on the consent sheet (specs/010-nudge-agent, decision 8): drafts need it.
-const allow = (who: Signed) => pool.query("update users set agent_consent_at = now() where id = $1", [who.id]);
+const allow = (who: Signed) => allowAi(pool, who.id);
 
 // 40 AI calls today already (F5's cap).
 const atDailyLimit = () =>
@@ -97,7 +98,7 @@ describe("POST /v1/bubbles/:id/draft", () => {
   // the call.
   it("answers no_consent before Allow, with no AI call", async () => {
     const id = await textPromise();
-    await pool.query("update users set agent_consent_at = null where id = $1", [a.id]);
+    await pool.query("update users set agent_consent_at = null, agent_consent_version = null where id = $1", [a.id]);
     replies.push(answer("Hey Sam!"));
     expect(await result(draft(a, id, sam))).toEqual([409, { error: "no_consent" }]);
     expect(sent).toHaveLength(0);

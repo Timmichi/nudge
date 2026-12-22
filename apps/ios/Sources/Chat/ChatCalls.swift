@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import OSLog
 import OpenAPIRuntime
 
@@ -139,10 +140,10 @@ enum ChatCalls {
             guessed: kind == .promise ? card.guessed.map { .init(day: $0.day, time: $0.time) } : nil, ref: card.ref)
     }
 
-    /// POST /v1/agent/consent: Allow (true) or Not now (false).
+    /// POST /v1/agent/consent: Allow (true) or Not now (false), with the version of the words the sheet showed.
     static func consent(_ api: Client, allow: Bool) async -> Saving.Answer<Saving.Saved> {
         do {
-            switch try await api.agentConsent(body: .json(.init(allow: allow))) {
+            switch try await api.agentConsent(body: .json(.init(allow: allow, version: AgentConsentSheet.version))) {
             case .noContent: return .saved(.init())
             case .badRequest: return .refused("bad_request")
             case .notFound: return .refused("not_found")

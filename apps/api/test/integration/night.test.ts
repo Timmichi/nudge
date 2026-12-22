@@ -5,6 +5,7 @@ import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { createNudgeMaker, type Person } from "../../src/modules/nudges/night.js";
+import { allowAi } from "../support/consent.js";
 
 // The nightly job's work (specs/006-nudges "The nightly job and the AI") against the real database; Anthropic and the
 // clock are faked. Noah is weekly and added on Tue Dec 8 2026 in New York: due Tue Dec 15, so his rhythm nudge shows
@@ -32,7 +33,7 @@ async function weeklyFriend(userId: string, name = "Noah"): Promise<string> {
 }
 
 // Allow on the consent sheet (specs/010-nudge-agent, decision 8): Claude writes a rhythm nudge's words only with it.
-const allow = (userId: string) => pool.query("update users set agent_consent_at = now() where id = $1", [userId]);
+const allow = (userId: string) => allowAi(pool, userId);
 
 interface Row {
   friend_id: string;

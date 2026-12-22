@@ -24,6 +24,10 @@ public struct AgentConsentSheet: View {
         self.notNow = notNow
     }
 
+    /// Which words `message` is (spec 010, "Fixed words"): 1 before talk first, 2 since. Raise it by one with any change
+    /// to `message`. Allow sends it, so the server knows which words you agreed to and asks again when they change.
+    public static let version = 2
+
     public var body: some View {
         NudgeSheet(title: "Let Nudge use AI?", message: Self.message) {
             NudgeButton("Allow", systemImage: "checkmark", isLoading: allowing, action: allow)

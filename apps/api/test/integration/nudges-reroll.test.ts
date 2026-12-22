@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
+import { allowAi } from "../support/consent.js";
 
 // POST /v1/bubbles/:id/reroll and Today's rerollsPaused (specs/006-nudges, "The rules", "The API", 6c, 7a, 7b).
 // Anthropic and the clock are faked; the database and the rest are real. What is sent to Anthropic and how its answer
@@ -77,7 +78,7 @@ const saved = async (id: string) =>
   ).rows[0];
 
 // Allow on the consent sheet (specs/010-nudge-agent, decision 8): a reroll needs it.
-const allow = (who: Signed) => pool.query("update users set agent_consent_at = now() where id = $1", [who.id]);
+const allow = (who: Signed) => allowAi(pool, who.id);
 
 beforeAll(async () => {
   accounts = await testAccounts(pool, { ai });
@@ -121,7 +122,7 @@ describe("POST /v1/bubbles/:id/reroll", () => {
   // Text draft does, and the roll isn't used. Break: the check left out, so Sam's name, recent plans and your typed
   // words go to Anthropic without your OK.
   it("answers no_consent before Allow, with no AI call, the roll kept", async () => {
-    await pool.query("update users set agent_consent_at = null where id = $1", [a.id]);
+    await pool.query("update users set agent_consent_at = null, agent_consent_version = null where id = $1", [a.id]);
     const rhythm = await nudge("rhythm");
     replies.push(answer([coffee]));
     const refused = await reroll(a, rhythm, { how: "tell", words: "something outside" });

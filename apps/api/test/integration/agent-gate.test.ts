@@ -3,6 +3,7 @@ import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { logCall, type AiUser, type CallResult, type Purpose } from "../../src/modules/ai/calls.js";
 import { gate, strike } from "../../src/modules/agent/gate.js";
+import { allowAi } from "../support/consent.js";
 
 // The agent's gate and its three-strike pause (specs/010-nudge-agent, layer 1, decisions 4, 5 and 9; tasks S2), on the
 // real database. The calls happen in June 2031, which only these tests use and each clears first, so the app-wide
@@ -21,10 +22,8 @@ afterAll(async () => {
 
 async function newUser(consent = true): Promise<AiUser> {
   const id = randomUUID();
-  await pool.query("insert into users (id, time_zone, agent_consent_at) values ($1, 'America/New_York', $2)", [
-    id,
-    consent ? NOW : null,
-  ]);
+  await pool.query("insert into users (id, time_zone) values ($1, 'America/New_York')", [id]);
+  if (consent) await allowAi(pool, id);
   return { id, timeZone: "America/New_York" };
 }
 const call = (user: AiUser, purpose: Purpose, result: CallResult, at = NOW) =>

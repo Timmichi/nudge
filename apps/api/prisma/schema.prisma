@@ -36,6 +36,8 @@ model User {
   fullWeekShownOn  DateTime?      @map("full_week_shown_on") @db.Date
   // When you tapped Allow on the Nudge agent's consent sheet; empty until then (F9).
   agentConsentAt   DateTime?      @map("agent_consent_at") @db.Timestamptz(3)
+  // Which consent sheet words you allowed (specs/010-nudge-agent, "Fixed words"); empty until then.
+  agentConsentVersion Int?        @map("agent_consent_version")
   // The agent is paused for you until then: after 3 harmful messages in a Nudge day, or set by hand (F9).
   agentPausedUntil DateTime?      @map("agent_paused_until") @db.Timestamptz(3)
   // The last time the app opened (PUT /v1/me): Nudge's own notifications go quiet after 72 hours without one (F11).

@@ -121,7 +121,11 @@ const TidyShape = z.object({
   text: z.string(),
   tidied: z.boolean().describe('false: your words as they were, marked "not tidied"'),
 });
-const Consent = z.object({ allow: z.boolean().describe("Allow (true) or Not now (false)") });
+const Consent = z.object({
+  allow: z.boolean().describe("Allow (true) or Not now (false)"),
+  // Spec 010, "Fixed words": builds from before the version was sent showed the words before talk first.
+  version: z.int().min(1).optional().describe("Which consent sheet words the app showed; left out means 1"),
+});
 const Saved = z.object({
   actionId: z.uuid().describe("The message whose answer had the card"),
   // An answer has at most 5 cards (tell-cards.ts).
@@ -235,16 +239,18 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date, r
             "Allow lets the chat, tidying of speech, Text drafts, rerolls and the nightly nudge ideas call Nudge's AI; " +
             "until then the chat, drafts and rerolls answer no_consent, tidying gives your words as they were, and " +
             "rhythm nudges come from the hand-written list. " +
-            "GET /v1/me shows it.",
+            "Allow covers the version of the words the app showed; while that's older than the current words, the " +
+            "chat answers no_consent, so the app asks again. GET /v1/me shows it.",
           security: [{ bearerAuth: [] }],
           body: Consent,
           response: { 204: z.null(), 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized, 404: NotFound },
         },
       },
       async (request, reply) => {
-        const saved = await users.saveConsent(request.userId, request.body.allow, clock());
+        const { allow, version = 1 } = request.body;
+        const saved = await users.saveConsent(request.userId, allow ? version : null, clock());
         if (!saved) return reply.code(404).send({ error: "not_found" });
-        if (request.body.allow) readSoon(request.userId);
+        if (allow) readSoon(request.userId);
         return reply.code(204).send(null);
       },
     );
