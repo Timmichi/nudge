@@ -5,8 +5,8 @@ import type { Birthday } from "../../rules/nudges.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { BoardBubble } from "../../rules/today.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
-import { reminderColumns } from "../reminders/shape.js";
-import type { Reminder } from "../reminders/store.js";
+import { reminderColumns, shown } from "../reminders/shape.js";
+import type { Reminder, StoredReminder } from "../reminders/store.js";
 
 export type Db = Pick<pg.Pool, "query">; // a pool, or a client inside a transaction
 
@@ -56,7 +56,8 @@ export interface YourBubble extends BoardBubble {
 }
 
 // One of your rows with its bubble and friend, named as YourBubble names them.
-type Row = Omit<YourBubble, "rows" | "state" | "doneOn"> & {
+type Row = Omit<YourBubble, "rows" | "state" | "doneOn" | "reminder"> & {
+  reminder: StoredReminder | null;
   rowState: MemberState;
   rowDoneOn: string | null;
   promisedOn: string | null;
@@ -116,7 +117,8 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
     const { rowState, rowDoneOn, promisedOn, friendId, firstName, lastName, firstNameShared: shared, ...rest } = row;
     const { contactId, breakStartedOn, breakUntil, birthdayMonth, birthdayDay, birthdayYear, birthdayNudges, ...bubbleColumns } =
       rest;
-    const bubble = byId.get(row.id) ?? { ...bubbleColumns, rows: [], state: "open", doneOn: null };
+    const { reminder, ...columns } = bubbleColumns;
+    const bubble = byId.get(row.id) ?? { ...columns, reminder: reminder === null ? null : shown(reminder), rows: [], state: "open", doneOn: null };
     byId.set(row.id, bubble);
     const shortName = firstName === null ? null : shortNameOf({ firstName, lastName }, shared === true);
     const birthday =

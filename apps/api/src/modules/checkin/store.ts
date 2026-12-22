@@ -5,6 +5,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { daySql, todayFor } from "../../rules/day.js";
 import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
+import { sentenceOf, stillWantOf } from "../../rules/sentences.js";
 import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
 import { readBubble } from "../promises/read.js";
@@ -40,6 +41,11 @@ export interface CheckInRow {
   bubbleId: string;
   friend: FriendOn | null;
   title: string;
+  // The row's line, with its one friend ("Hotpot with Rachel"), and the question under a No ("Still want hotpot with
+  // Rachel?"; docs/copy.md, "Names in sentences").
+  sentence: string;
+  shortSentence: string;
+  stillWant: string;
   kind: "promise" | "rhythm" | "just_in_time" | "birthday";
   // A promise to yourself, or a nudge Nudge made after the day started: may be left blank.
   required: boolean;
@@ -125,10 +131,15 @@ const kindOf = (row: Pick<Waiting, "kind" | "nudgeType">): CheckInRow["kind"] =>
 // A waiting row, or one answered by tap, as the check-in shows it.
 export function checkInRowOf(r: Pick<Waiting, "bubble" | "friendId" | "required">): CheckInRow {
   const kind = r.bubble.kind === "promise" ? "promise" : "nudge";
+  const friend = r.bubble.rows.find((x) => x.friend?.id === r.friendId)?.friend ?? null;
+  const names = friend === null ? [] : [friend.shortName];
+  const line = sentenceOf(r.bubble.text, names, r.bubble.countsAs);
   return {
     bubbleId: r.bubble.id,
-    friend: r.bubble.rows.find((x) => x.friend?.id === r.friendId)?.friend ?? null,
+    friend,
     title: r.bubble.text,
+    ...line,
+    stillWant: stillWantOf(line.sentence, names),
     kind: kindOf({ kind, nudgeType: r.bubble.nudgeType }),
     required: r.required,
     answers: answersFor({ kind, nudgeType: r.bubble.nudgeType }),

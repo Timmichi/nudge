@@ -15,6 +15,12 @@ const Row = z.object({
   shortName: z.string().nullable(),
   contactId: z.string().optional(),
   title: z.string(),
+  // The row's line with its friend ("Hotpot with Rachel"; docs/copy.md, "Names in sentences"), and the question under a
+  // No on a promise ("Still want to text Jeun?", "Still want hotpot with Rachel?"). Always sent, but optional here so
+  // the app's existing fixtures keep decoding.
+  sentence: z.string().optional(),
+  shortSentence: z.string().optional(),
+  stillWant: z.string().optional(),
   kind: z.enum(["promise", "rhythm", "just_in_time", "birthday"]),
   // The day it was left open on (the day it's grouped under).
   day: z.string(),
@@ -154,6 +160,9 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           shortName: r.friend?.shortName ?? null,
           ...(r.friend?.contactId == null ? {} : { contactId: r.friend.contactId }),
           title: r.title,
+          sentence: r.sentence,
+          shortSentence: r.shortSentence,
+          stillWant: r.stillWant,
           kind: r.kind,
           day,
           required: r.required,

@@ -85,7 +85,8 @@ const basketballToday = async (friendIds: string[] = [sam]) =>
   (await make(a, { day: "2026-12-12", friendIds })).json<{ id: string }>().id;
 
 describe("GET /v1/check-in", () => {
-  // Break: yesterday's promise not waiting, its two answers wrong, or a day shown with no clock.
+  // Break: yesterday's promise not waiting, its two answers wrong, a day shown with no clock, or a row's line naming
+  // the other friend (docs/copy.md, "Names in sentences").
   it("shows yesterday's open promise, one row per friend, with Yes and No and 12 hours to answer", async () => {
     const basketball = await basketballToday([sam, priya]);
     accounts.clock.now = SUN_10AM;
@@ -94,8 +95,12 @@ describe("GET /v1/check-in", () => {
     expect(waiting.days[0]).toMatchObject({ day: "2026-12-12", closesAt: "2026-12-13T21:00:00.000Z", streakAtRisk: false, streak: 0 });
     expect(waiting.days[0]?.rows).toEqual(
       expect.arrayContaining([
-        { bubbleId: basketball, friendId: sam, shortName: "Sam", title: "Basketball", kind: "promise", day: "2026-12-12", required: true, answers: ["yes", "no"] },
-        { bubbleId: basketball, friendId: priya, shortName: "Priya", title: "Basketball", kind: "promise", day: "2026-12-12", required: true, answers: ["yes", "no"] },
+        { bubbleId: basketball, friendId: sam, shortName: "Sam", title: "Basketball",
+          sentence: "Basketball with Sam", shortSentence: "Basketball with Sam", stillWant: "Still want basketball with Sam?",
+          kind: "promise", day: "2026-12-12", required: true, answers: ["yes", "no"] },
+        { bubbleId: basketball, friendId: priya, shortName: "Priya", title: "Basketball",
+          sentence: "Basketball with Priya", shortSentence: "Basketball with Priya", stillWant: "Still want basketball with Priya?",
+          kind: "promise", day: "2026-12-12", required: true, answers: ["yes", "no"] },
       ]),
     );
     // The clock started at the first read; a later read keeps it.
