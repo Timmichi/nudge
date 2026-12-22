@@ -88,14 +88,18 @@ struct NoteDay: Identifiable, Equatable {
         } catch {
             Self.log.error(
                 "POST /v1/notes/:day/restore failed: \(String(describing: type(of: error)), privacy: .public)")
-            guard deleted?.id == shown.id else { return }
-            deleted?.undoFailed = true
+            guard deleted?.id == shown.id, var failed = deleted else { return }
+            failed.undoFailed = true
+            show(failed)
         }
     }
 
-    /// "Deleted" with Undo, for as long as other Undos show; one that failed stays until Try again or the next delete.
-    private func showDeleted(_ day: String) {
-        let shown = Deleted(day: day)
+    /// "Deleted" with Undo, for as long as other Undos show.
+    private func showDeleted(_ day: String) { show(Deleted(day: day)) }
+
+    /// Shows the toast for the undo window. "Couldn't restore your note" gets a window of its own and then goes too:
+    /// the note still waits in Settings → Recently deleted, and the toast shouldn't hide "Couldn't save" for good.
+    private func show(_ shown: Deleted) {
         deleted = shown
         Task { [clock] in
             try? await clock.sleep(for: NudgeMotion.undoWindow)

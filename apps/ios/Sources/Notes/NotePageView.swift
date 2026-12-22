@@ -39,6 +39,8 @@ struct NotePageView: View {
                             Chip(systemImage: "ellipsis", label: "More")
                         }
                         .buttonStyle(.plain)
+                        // A second Delete note while the first is out would send it twice.
+                        .disabled(store.deleting)
                     }
                 }
                 .padding(.top, NudgeSpace.s)

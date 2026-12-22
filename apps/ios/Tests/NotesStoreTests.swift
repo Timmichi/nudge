@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Testing
 
 @testable import Nudge
@@ -122,6 +123,19 @@ import Testing
         #expect(notes.unsaved.isEmpty)
     }
 
+    // Break: Delete note sent while the typed words couldn't be saved, so the note goes to Recently deleted without
+    // them and Restore can't bring them back (spec 015, item 9: what's typed is saved first).
+    @Test func wordsThatCouldntSaveStopTheDelete() async throws {
+        let server = FakeServer([page("v1", "Priya got"), .offline, .offline])
+        let opened = NotesStore(api: api(server)).page(day)
+        await opened.load()
+        opened.type("Priya got the job", into: "l1")
+        #expect(await opened.delete() == false)
+        #expect(!sent(server).contains("DELETE /v1/notes/\(day)"))
+        #expect(opened.problem == .couldntSave)
+        #expect(opened.lines.first?.text == "Priya got the job")
+    }
+
     // Break: Undo on "Deleted" going nowhere, or the list not showing the note again after it comes back.
     @Test func undoBringsTheNoteBack() async throws {
         let server = FakeServer([page("v1", "Priya got the job"), .json(.noContent, ""), list, page("v1", "x"), list])
@@ -146,6 +160,25 @@ import Testing
         #expect(opened.problem == .couldntDelete)
         await notes.left(opened)
         #expect(notes.unsaved.isEmpty)
+        #expect(notes.deleted == nil)
+    }
+
+    // Break: "Couldn't restore your note" staying on Notes for good, over the "Couldn't save" a page left with unsaved
+    // words would show. The note still waits in Settings → Recently deleted, so the toast goes like any other.
+    @Test func aFailedUndoGoesAwayLikeAnyToast() async throws {
+        let clock = ManualClock()
+        let server = FakeServer([page("v1", "Priya got the job"), .json(.noContent, ""), list, .offline])
+        let notes = NotesStore(api: api(server), clock: clock)
+        let opened = notes.page(day)
+        await opened.load()
+        #expect(await opened.delete())
+        await notes.left(opened)
+        await notes.undoDelete()
+        #expect(notes.deleted?.undoFailed == true)
+        // Deleted's own window, and the failed Undo's.
+        await clock.waitForSleepers(2)
+        clock.advance(by: NudgeMotion.undoWindow)
+        for _ in 0..<20 { await Task.yield() }
         #expect(notes.deleted == nil)
     }
 }

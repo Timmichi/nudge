@@ -83,6 +83,8 @@ import os
     private var restoring = false
     /// Delete note went through: the page is in Recently deleted, and leaving it saves nothing.
     private(set) var deleted = false
+    /// Delete note is out.
+    private(set) var deleting = false
     /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
     private var seen: Set<String> = []
     /// The menu change out, so the next one waits for its answer and the page never shows older tags over newer.
@@ -251,9 +253,13 @@ import os
     }
 
     /// Delete note (spec 015, item 9): what's typed is saved first, so it waits in Recently deleted with the rest, then
-    /// the page goes there for 30 days. Answers whether it did.
+    /// the page goes there for 30 days. Answers whether it did; words that couldn't be saved stop it.
     func delete() async -> Bool {
+        deleting = true
+        defer { deleting = false }
         await finish()
+        // Words that couldn't be saved would be lost for good: the page keeps them, with its Try again.
+        guard !edited else { return false }
         rereading?.cancel()
         do {
             guard case .noContent = try await api.deleteNote(path: .init(day: day)) else { throw Refused() }
