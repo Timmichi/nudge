@@ -663,6 +663,7 @@ import Observation
             // Sent just now, so the bar opens the whole chat.
             lastSent = now()
             if CommandLine.arguments.contains("-sample-ideas") { return showSampleIdeas() }
+            if CommandLine.arguments.contains("-sample-history") { return showSampleHistory() }
             let card = ProposedCard(
                 kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
                 countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
@@ -679,6 +680,29 @@ import Observation
                     ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
                     ChatItem(body: .card(card, saved: nil)),
                 ]
+        }
+
+        /// `-sample-history` too: yesterday's chat, with a saved promise and a reminder not saved, so the journey test
+        /// sees the days without waiting for 3 AM.
+        private func showSampleHistory() {
+            let yesterday = ChatDay.of(now().addingTimeInterval(-24 * 3600))
+            let card = { (kind: ProposedCard.Kind, what: String) in
+                ProposedCard(
+                    kind: kind, what: what, details: "", day: yesterday, time: "19:00", countsAs: "meet_up",
+                    friendIds: [], unknownNames: [], pings: [], needed: [])
+            }
+            items = [
+                ChatItem(body: .day(yesterday)),
+                ChatItem(body: .you(text: "Dinner with Priya Saturday at 7", answered: true, change: nil)),
+                ChatItem(body: .nudge(line: "Here's the plan.", fromAI: true, turn: "Here's the plan.")),
+                ChatItem(
+                    body: .card(
+                        card(.promise, "Dinner with Priya"), saved: "Promised · Dinner with Priya · Sat 7:00 PM")),
+                ChatItem(body: .you(text: "Remind me to get Priya a card", answered: true, change: nil)),
+                ChatItem(body: .nudge(line: "Here's a reminder.", fromAI: true, turn: "Here's a reminder.")),
+                ChatItem(body: .card(card(.reminder, "Get Priya a card"), saved: nil)),
+            ]
+            keep()
         }
 
         /// `-sample-ideas` too: "3 ideas for Noah" under a message, so the journey test can pick one without the AI. Noah
