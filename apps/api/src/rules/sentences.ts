@@ -133,9 +133,17 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
   const ending = title.match(ENDING)?.[0] ?? "";
   const body = ending.length === title.length ? title : title.slice(0, title.length - ending.length);
   const tail = ending.length === title.length ? "" : ending.trimStart();
-  // A title with "with" already ("Lunch with Sam") adds them to it: "Lunch with Sam & Noah", never "with … with".
-  const joiner = /\bwith\b/iu.test(body) ? "&" : countsAs === "give" || countsAs === "help" ? "for" : "with";
-  return `${body} ${joiner} ${who}${tail === "" ? "" : tail.match(/^[.!?…]/u) ? tail : ` ${tail}`}`;
+  // A title whose last "with" is followed by a name ("Coffee with Sam") adds them to it: "Coffee with Sam & Priya".
+  // After a thing or a lower-case person ("Play with the dog", "Dinner with my mom"), "&" would join them to it ("the
+  // dog & Sam"), so a comma starts their own "with": "Play with the dog, with Sam". Without the comma, "the dog with
+  // Sam" reads as Sam's dog. A title in Title Case says nothing about names, so it gets the comma too.
+  const lastWith = words.findLastIndex((w) => w.text.toLowerCase() === "with");
+  const afterWith = lastWith === -1 ? undefined : words[lastWith + 1];
+  const withAName = !titleCase && afterWith !== undefined && afterWith.text.charAt(0) !== afterWith.text.charAt(0).toLowerCase();
+  const forThem = countsAs === "give" || countsAs === "help";
+  // Give and Help say "for" even after a name: "Lunch with Sam" given to Priya is for Priya, not with Priya.
+  const joiner = forThem ? " for" : withAName ? " &" : lastWith === -1 ? " with" : ", with";
+  return `${body}${joiner} ${who}${tail === "" ? "" : tail.match(/^[.!?…]/u) ? tail : ` ${tail}`}`;
 }
 
 // The line for a title and the friends on it (saved names, in order; [] for a promise to yourself or Just me).

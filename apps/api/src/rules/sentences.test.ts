@@ -125,6 +125,27 @@ describe("a promise or reminder's line", () => {
     ]);
   });
 
+  // From the Claude review on #774: "&" joins only names, never a thing. Break: "Play with the dog & Sam" or "Dinner
+  // with my mom & Noah" (any "with" switching to "&"), "Coffee with Sam with Priya", or "Lunch with Sam & Priya" when
+  // it's for Priya.
+  it("joins with & only after a name", () => {
+    expect([
+      line("Play with the dog", ["Sam"]),
+      line("Dinner with my mom", ["Noah"]),
+      line("Lunch with Sam", ["Sam", "Priya"]),
+      line("Coffee with Sam", ["Priya"]),
+      line("Bake with the kids", ["Rachel"], "give"),
+      line("Lunch with Sam", ["Priya"], "give"),
+    ]).toEqual([
+      "Play with the dog, with Sam",
+      "Dinner with my mom, with Noah",
+      "Lunch with Sam & Priya",
+      "Coffee with Sam & Priya",
+      "Bake with the kids for Rachel",
+      "Lunch with Sam for Priya",
+    ]);
+  });
+
   // Spec F4's Counts as: Give and Help are for someone. Break: "Flowers with Rachel".
   it("says for when it counts as Give or Help", () => {
     expect([line("Flowers", ["Rachel"], "give"), line("Move boxes", ["Noah"], "help"), line("Lunch", ["Noah"], "meet_up")]).toEqual([
