@@ -23,6 +23,7 @@ import { draftRoutes } from "./modules/show-up/draft-routes.js";
 import type { NoteBin } from "./modules/notes/deleted.js";
 import type { LineFinder } from "./modules/notes/find.js";
 import { findRoutes } from "./modules/notes/find-routes.js";
+import type { KnowsStore } from "./modules/notes/knows.js";
 import type { LineChanger } from "./modules/notes/line-change.js";
 import { lineRoutes } from "./modules/notes/line-routes.js";
 import type { NoteStore } from "./modules/notes/lines.js";
@@ -71,7 +72,7 @@ export interface AppConfig {
   bubbles: BubbleStore;
   // Your notes (notes, note_lines, note_tags). The server passes the real store; tests that don't use notes pass one
   // that's never called.
-  notes: NoteStore & PageStore & PageSaver & NoteBin & LineChanger & LineFinder;
+  notes: NoteStore & PageStore & PageSaver & NoteBin & LineChanger & LineFinder & KnowsStore;
   // Your reminders and their pings (reminders, reminder_pings), and the phones that get them (devices). The server
   // passes the real store; tests that don't use reminders pass one that's never called.
   reminders: ReminderStore & ReminderAnswers & DeviceStore;
@@ -184,7 +185,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       noteRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       pageRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       lineRoutes(config.notes, config.users)(signedIn);
-      findRoutes(config.notes, config.users)(signedIn);
+      findRoutes(config.notes, config.users, config.now)(signedIn);
       defaultPingsRoute(config.users, config.now)(signedIn);
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);

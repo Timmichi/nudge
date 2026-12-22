@@ -1,10 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { todayFor } from "../../rules/day.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import type { LineFinder } from "./find.js";
+import type { KnowsStore } from "./knows.js";
 import { PageLine } from "./page-routes.js";
 
 const Found = z.object({
@@ -14,9 +16,18 @@ const Found = z.object({
   more: z.boolean(),
 });
 const Before = z.iso.date().optional();
+const FriendPage = Found.extend({
+  // What Nudge knows about them, on the first page only (empty when `before` is sent).
+  knows: z.object({
+    // Every one, newest first. `text` is Nudge's short wording or your line's own words; `day` is the line's page.
+    facts: z.array(z.object({ lineId: z.string(), day: z.string(), text: z.string() })),
+    // Counted by code from the last 90 days: "You mostly text Priya", "Usually Saturdays".
+    patterns: z.array(z.object({ key: z.string(), text: z.string() })),
+  }),
+});
 
 // Finding lines across your pages (specs/015-notes, spec items 4 and 5). Needs your account.
-export function findRoutes(notes: LineFinder, users: UserStore) {
+export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/notes/search",
@@ -46,24 +57,29 @@ export function findRoutes(notes: LineFinder, users: UserStore) {
       {
         schema: {
           operationId: "getFriendNotes",
-          summary: "A friend's page: every line tagged to them",
+          summary: "A friend's page: What Nudge knows, then every line tagged to them",
           description:
-            "Lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before " +
-            "`before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are " +
-            "in Recently deleted.",
+            "What Nudge knows about them (their lasting facts with each source line, and patterns from the last 90 " +
+            "days), then lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, " +
+            "before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend " +
+            "or are in Recently deleted.",
           security: [{ bearerAuth: [] }],
           params: z.object({ id: z.uuid() }),
           querystring: z.object({ before: Before }),
-          response: { 200: Found, 401: Unauthorized, 404: NotFound },
+          response: { 200: FriendPage, 401: Unauthorized, 404: NotFound },
         },
       },
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const found = await notes.friendLines(account.id, request.params.id.toLowerCase(), request.query.before ?? null);
+        const friendId = request.params.id.toLowerCase();
+        const before = request.query.before ?? null;
+        const found = await notes.friendLines(account.id, friendId, before);
         if (found === null) return reply.code(404).send({ error: "not_found" });
-        return reply.send(found);
+        const knows = before === null ? await notes.knows(account.id, friendId, todayFor(account, clock()).date) : null;
+        return reply.send({ ...found, knows: knows ?? { facts: [], patterns: [] } });
       },
     );
+
   };
 }
