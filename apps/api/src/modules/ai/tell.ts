@@ -10,6 +10,7 @@ import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
 import { dayFor, timesIn } from "../../rules/day-words.js";
 import { claimsSave, fittedTalk } from "../../rules/talk-reply.js";
+import { repeatsLine } from "../../rules/draft-repeats.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
@@ -783,6 +784,30 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
   }
 }
 
+// Whether an idea, or a promise with friends on it, repeats a note line those friends may not get (S7; spec 015
+// decision 22, "In the chat"; rules/draft-repeats.ts). Nudge drafts texts to them from those words: one friend on it
+// is a text to them, two or more a group. Reminders and notes are yours alone, and so are Nudge's own words.
+function draftRepeatsHidden(told: Told, ask: TellAsk): boolean {
+  if (told.outcome !== "answered") return false;
+  const { answer } = told;
+  const promises = (cards: ShownCard[]) => cards.flatMap((c) => (c.kind === "promise" ? [{ words: [c.what, c.details], friendIds: c.friendIds }] : []));
+  const drafts =
+    answer.kind === "ideas"
+      ? answer.ideas.map((i) => ({ words: [i.text, i.details], friendIds: i.friendIds }))
+      : answer.kind === "feedback" ? [] : promises(answer.cards);
+  const lines = chatFriends(ask).flatMap((f) => f.notes.map((n) => ({ text: n.text, reach: n.reach, friendId: f.id })));
+  // Your own words only: the open cards are Nudge's earlier drafts, and a reminder may use any line (from /code-review).
+  const yours = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)];
+  const names = ask.friends.flatMap((f) => [f.shortName, f.fullName ?? ""]);
+  return drafts.some(({ words, friendIds }) => {
+    if (friendIds.length === 0) return false;
+    const mayUse = (line: (typeof lines)[number]) =>
+      line.reach.to === "anyone" || (line.reach.to === "friend" && friendIds.length === 1 && friendIds[0] === line.friendId);
+    const free = [...yours, ...lines.filter(mayUse).map((l) => l.text)].join("\n");
+    return lines.some((line) => !mayUse(line) && words.some((w) => repeatsLine(w, line.text, { free, names })));
+  });
+}
+
 // Ideas for nobody named are for you when you said so (also "me" to "Who's it for?"), asked again after ideas for
 // you, or have no friends; otherwise (words for a friend not named: "help me text her", "someone from work") for no
 // one said.
@@ -965,7 +990,12 @@ export async function tell(
   if (safety.result === "blocked") await strike(db, user, now);
 
   const read = answer === null ? null : parsed(answer, Form);
-  const form = read?.value == null ? null : checked(read.value, ask, listed, masked.kept, ask.clock);
+  const fine = read?.value == null ? null : checked(read.value, ask, listed, masked.kept, ask.clock);
+  // A draft that repeats a line it may not use throws the answer away, as a card that fails does (can't help, logged
+  // bad_answer), and tells Tim in Sentry, with no words: the prompt didn't hold.
+  const repeated = fine !== null && draftRepeatsHidden(fine, ask);
+  if (repeated) ai.report("A chat draft repeated a note line it may not use", "draft_repeats_note");
+  const form = repeated ? null : fine;
   const [result, told] = outcome(answer, read?.result ?? null, form, safety);
 
   // A crisis keeps no words; a failed call keeps no answer, so a retry calls again. Your details are kept masked, as sent.
