@@ -274,15 +274,18 @@ describe("sending pings", () => {
     ]);
   });
 
-  // Spec "Wording" and decision 8: the friend's name leads the title, then the thing; the details are the body. A
-  // promise's ping says when it is: Dinner with Noah and Mia today at 7 PM, pinged at 11 AM. Break: the name left out,
-  // or the promise's day said from the UTC date.
+  // Spec "Wording" and decision 8: the title is the line, the thing and then the friend ("Read bible with Rachel",
+  // Tim 2026-12-21); the details are the body. A promise's ping says when it is: Dinner with Noah and Mia today at 7
+  // PM, pinged at 11 AM. Break: the old "Rachel · Read bible", a name left out, or the promise's day said from the UTC
+  // date.
   it("names the friend and the thing", async () => {
     const a = await signedUp("America/New_York");
     await phone(a);
     const sam = await friend(a, "Sam");
     const noah = await friend(a, "Noah");
     const mia = await friend(a, "Mia");
+    const rachel = await friend(a, "Rachel ❤️");
+    await remind(a, { friendId: rachel, what: "Read bible", pings: [{ day: "2026-12-14", time: "11:00" }] });
     await remind(a, {
       friendId: sam,
       what: "Bring the book",
@@ -300,18 +303,15 @@ describe("sending pings", () => {
     expect(
       pushed.map((p) => p.note).sort((x, y) => x.title.localeCompare(y.title)),
     ).toEqual([
-      {
-        title: "Noah and 1 more · Dinner",
-        body: "Today at 7 PM",
-        open: "tray",
-      },
-      { title: "Sam · Bring the book", body: "The blue one", open: "tray" },
+      { title: "Bring Sam the book", body: "The blue one", open: "tray" },
+      { title: "Dinner with Noah & Mia", body: "Today at 7 PM", open: "tray" },
+      { title: "Read bible with Rachel", body: "", open: "tray" },
     ]);
   });
 
   // A friend in Recently deleted is hidden everywhere: not counted, never the one named, and their own reminders go to
-  // Recently deleted with them, so send nothing. Break: "Noah and 1 more" with Mia deleted, "Ava and 1 more" leading
-  // with the deleted one, or a ping for Zoe's reminder.
+  // Recently deleted with them, so send nothing. Break: "Dinner with Noah & Mia" with Mia deleted, Ava named, or a
+  // ping for Zoe's reminder.
   it("leaves out friends in Recently deleted", async () => {
     const a = await signedUp("America/New_York");
     await phone(a);
@@ -322,6 +322,6 @@ describe("sending pings", () => {
     await remind(a, { friendId: zoe, what: "Call Zoe", pings });
     for (const gone of [mia, ava, zoe]) expect((await call(a, "DELETE", `/v1/friends/${gone}`)).statusCode).toBe(204);
     await run(at("2026-12-14T16:00:20Z"));
-    expect(pushed.map((p) => p.note.title).sort()).toEqual(["Ben · Lunch", "Noah · Dinner"]);
+    expect(pushed.map((p) => p.note.title).sort()).toEqual(["Dinner with Noah", "Lunch with Ben"]);
   });
 });

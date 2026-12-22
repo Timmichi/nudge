@@ -12,7 +12,6 @@ import {
   QUIET_AFTER_HOURS,
   reviewNote,
   stillOpenNote,
-  type Named,
   type OwnNote,
 } from "../../rules/notifications.js";
 import { localAt } from "../../rules/reminders.js";
@@ -20,6 +19,7 @@ import { addDays } from "../../rules/today.js";
 import { todayRows, waitingRows } from "../checkin/settle.js";
 import { inTransaction } from "../../db.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
+import { bubbleSentences } from "../promises/shape.js";
 import type { Apns } from "./apns.js";
 import { toPhones } from "./pings.js";
 
@@ -32,14 +32,11 @@ interface Person {
   stillOpenAt: string;
 }
 
-// A bubble as a notification names it: its title and the first friend still open on it.
-const namedOf = (bubble: YourBubble): Named => ({
-  text: bubble.text,
-  friend: bubble.rows.find((r) => r.state === "open" && r.friend !== null)?.friend?.shortName ?? null,
-});
+// A bubble as a notification names it: its one-line line ("Hotpot with Rachel +2").
+const namedOf = (bubble: YourBubble): string => bubbleSentences(bubble).shortSentence;
 
 // Rows of the same bubble (one per friend) named once.
-const perBubble = (rows: { bubble: YourBubble }[]): Named[] =>
+const perBubble = (rows: { bubble: YourBubble }[]): string[] =>
   [...new Map(rows.map((r) => [r.bubble.id, r.bubble])).values()].map(namedOf);
 
 const nonEmpty = <T>(list: T[]): [T, ...T[]] | null => {
@@ -58,7 +55,7 @@ async function mark(db: Db, person: Person, column: "review_sent_for" | "still_o
 }
 
 // Tomorrow's open promises, soonest first (those with no time last).
-async function tomorrowOf(db: Db, person: Person, today: string): Promise<Named[]> {
+async function tomorrowOf(db: Db, person: Person, today: string): Promise<string[]> {
   const found = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind = 'promise' and b.day = $2", [
     addDays(today, 1),
   ]);
@@ -66,7 +63,7 @@ async function tomorrowOf(db: Db, person: Person, today: string): Promise<Named[
 }
 
 // What on Today still needs an answer today, one per bubble, in Today's order of days.
-async function openTodayOf(db: Db, person: Person, today: string): Promise<Named[]> {
+async function openTodayOf(db: Db, person: Person, today: string): Promise<string[]> {
   return perBubble((await todayRows(db, person, today)).filter((r) => r.required));
 }
 

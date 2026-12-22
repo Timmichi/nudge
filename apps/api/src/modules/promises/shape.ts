@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { bonusOnOffer, bonusStars, memberStates, sameWords, type PromiseFacts } from "../../rules/promises.js";
-import { sentenceOf } from "../../rules/sentences.js";
+import { sentenceOf, type Sentences } from "../../rules/sentences.js";
 import { award, countsAsKinds, earlierFor, starsFor, type Stars } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { wordsOf, type Now } from "../../rules/words.js";
@@ -82,20 +82,25 @@ function liveStars(bubble: YourBubble, facts: PromiseFacts, today: string, parts
   return most;
 }
 
+// A bubble's line (docs/copy.md, "Names in sentences"): its words with those still on it, or everyone once nobody is.
+export function bubbleSentences(bubble: YourBubble): Sentences {
+  const open = bubble.rows.filter((r) => r.state === "open" && r.friend !== null);
+  const named = (open.length > 0 ? open : bubble.rows).flatMap((r) => (r.friend === null ? [] : [r.friend.shortName]));
+  return sentenceOf(bubble.text, named, bubble.countsAs);
+}
+
 // A bubble as every route answers it. With `today` (Today's own answer: the ledger's rows for today), its stars are
 // what it would still add now.
 export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleAnswer {
   const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId, reminder } = bubble;
   const facts = factsOf(bubble);
   const live = today === undefined ? null : liveStars(bubble, facts, now.date, today);
-  const open = bubble.rows.filter((r) => r.state === "open" && r.friend !== null);
-  const named = (open.length > 0 ? open : bubble.rows).flatMap((r) => (r.friend === null ? [] : [r.friend.shortName]));
   return {
     id,
     kind,
     nudgeType,
     text,
-    ...sentenceOf(text, named, countsAs),
+    ...bubbleSentences(bubble),
     details,
     countsAs,
     stars: live?.kind ?? starsFor(countsAs, facts.forYourself),

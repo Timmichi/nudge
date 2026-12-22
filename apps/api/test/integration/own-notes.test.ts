@@ -62,7 +62,7 @@ describe("the evening review", () => {
     await notes(at("2026-12-15T01:00:20Z"));
     await notes(at("2026-12-15T01:01:20Z"));
     expect(got()).toEqual([
-      { title: "Tomorrow: Gym and 1 more", body: "Moving or calling one off tonight won't count against you.", open: "tomorrow" },
+      { title: "Tomorrow: Gym, and 1 more plan", body: "Moving or calling one off tonight won't count against you.", open: "tomorrow" },
     ]);
   });
 

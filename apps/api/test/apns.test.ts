@@ -11,7 +11,7 @@ const privateKey = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toSt
 const publicKey = pair.publicKey.export({ type: "spki", format: "pem" }).toString();
 const key = { teamId: "TEAM123456", keyId: "KEY1234567", privateKey, topic: "so.trynudge.app.staging" };
 const token = "ab".repeat(32);
-const note = { title: "Sam · Bring the book", body: "The blue one", open: "tray" as const };
+const note = { title: "Bring Sam the book", body: "The blue one", open: "tray" as const };
 const stalled = "99".repeat(32);
 
 // What Apple's stand-in answers, by token: the status and body to send back.
@@ -62,7 +62,7 @@ describe("apns", () => {
       "apns-collapse-id": "ping-1",
     });
     expect(JSON.parse(request?.body ?? "")).toEqual({
-      aps: { alert: { title: "Sam · Bring the book", body: "The blue one" }, sound: "default" },
+      aps: { alert: { title: "Bring Sam the book", body: "The blue one" }, sound: "default" },
       open: "tray",
     });
     const bearer = String(request?.headers.authorization).replace("bearer ", "");
