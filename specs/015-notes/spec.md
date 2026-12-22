@@ -579,8 +579,8 @@ everything".
   could be dropped).
 - After **Not replaced**, editing the newer line can replace the old fact again.
 
-- How you talk: a small AI call on a changed draft, if code's comparison misses most changes.
 - A day-before nudge for a dated line ("Noah's interview is tomorrow").
 - Notes written by other people or imported (calendar titles, contact cards): re-test injection first (spec 010).
 - Addresses and other personal details masked like phone numbers.
 - Importing notes from the old app (Q6, `docs/history.md`).
+- How you talk: a small AI call on a changed draft, if code's comparison misses most changes.
