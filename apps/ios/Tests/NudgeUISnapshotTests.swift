@@ -292,11 +292,11 @@ struct NudgeUISnapshotTests {
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
     /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
     /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +
-    /// losing its maroon.
-    @Test(arguments: [ColorScheme.light, .dark])
-    func reminderTray(_ scheme: ColorScheme) async throws {
+    /// losing its maroon. In parts, so each picture stays under the 200 KB image limit.
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderTrayStates.Part.rows, .others])
+    func reminderTray(_ scheme: ColorScheme, _ part: ReminderTrayStates.Part) async throws {
         try await assertSnapshot(
-            ReminderTrayStates(), named: "reminder-tray-\(scheme == .dark ? "dark" : "light")", scheme)
+            ReminderTrayStates(part), named: "reminder-tray-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// The late row alone, small enough that one word's colour shows (CLAUDE.md: setting aside is quiet, links ink

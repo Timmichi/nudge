@@ -335,7 +335,9 @@ public struct ReminderRowMenu: View {
 /// one just ticked; a row with its details bubble open; then the empty tray with notifications off. `.lateRow` is the late row alone, for a snapshot small enough to see one
 /// word's colour.
 public struct ReminderTrayStates: View {
-    public enum Part: Sendable { case all, lateRow }
+    /// The snapshots take the tray in two parts, so each picture stays under the 200 KB image limit: `rows`, the tray
+    /// with its rows; `others`, a details bubble and the empty tray.
+    public enum Part: Sendable { case all, rows, others, lateRow }
 
     let part: Part
 
@@ -345,22 +347,36 @@ public struct ReminderTrayStates: View {
         switch part {
         case .all:
             VStack(spacing: NudgeSpace.xl) {
-                ReminderTray(count: 6, add: {}, onClose: {}) {
-                    jersey
-                    ReminderRow(what: "Buy a card for Mom", glance: "Sun 9 AM · Mom", person: .mom, tick: {})
-                    ReminderRow(what: "Gym", glance: "7 PM · Just me", person: nil, tick: {})
-                    lateRow
-                    ReminderRow(lateChoosingDay: "Water Mom's plants", glance: "Sat · Mom", person: .mom)
-                    ReminderRow(what: "Call the dentist", glance: "9 AM · Just me", person: nil, done: true, tick: {})
-                }
-                VStack(alignment: .leading, spacing: NudgeSpace.l) {
-                    jersey
-                    ReminderDetailsPeek(details: "Size M, number 23. The shop on Elm St closes at 7 PM.")
-                }
-                ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
+                rows
+                others
             }
+        case .rows: rows
+        case .others: others
         case .lateRow:
             lateRow.padding(NudgeSpace.m)
+        }
+    }
+
+    private var rows: some View {
+        ReminderTray(
+            count: 6, add: {}, onClose: {},
+            rows: {
+                jersey
+                ReminderRow(what: "Buy a card for Mom", glance: "Sun 9 AM · Mom", person: .mom, tick: {})
+                ReminderRow(what: "Gym", glance: "7 PM · Just me", person: nil, tick: {})
+                lateRow
+                ReminderRow(lateChoosingDay: "Water Mom's plants", glance: "Sat · Mom", person: .mom)
+                ReminderRow(what: "Call the dentist", glance: "9 AM · Just me", person: nil, done: true, tick: {})
+            })
+    }
+
+    private var others: some View {
+        VStack(spacing: NudgeSpace.xl) {
+            VStack(alignment: .leading, spacing: NudgeSpace.l) {
+                jersey
+                ReminderDetailsPeek(details: "Size M, number 23. The shop on Elm St closes at 7 PM.")
+            }
+            ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
         }
     }
 
