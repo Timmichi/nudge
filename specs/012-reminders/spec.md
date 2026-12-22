@@ -21,10 +21,12 @@ reminders tray and Nudge's own notifications.
    notification; the reminder is the thing, with one title.
 4. **See today's reminders in the tray.** The reminders button beside the action bar shows how many are left; tap it
    or swipe up for the tray. A reminder is there from its first ping's day until you tick it or delete it, soonest
-   first, each with its friend's face (none for Just me), its words, a quiet line under them with its time and who
-   it's for ("6 PM · Sam", "Sun 9 AM · Mom"), and a box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
+   first. Ticked, it moves below a line, under "Done · N" (folded until tapped), faded and struck through, until the
+   day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
+   2026-12-22). Each row has its friend's face (none for Just me), its words, a quiet line under them with its time
+   and who it's for ("6 PM · Sam", "Sun 9 AM · Mom"), and a box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
-   done after all, it stays in the tray and that ping still comes; Mark it done: it leaves the tray and the ping
+   done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping
    won't come) (Tim, 2026-12-16; the title says why the question came up, Tim, 2026-12-22). The tray
    is on Today only, and reminders never count toward stars, the streak or Today's count.
 5. **"Still need it?"** A reminder still unticked 3 days after its day changes its row in the tray to "Send Sam the
