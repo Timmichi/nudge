@@ -167,7 +167,12 @@ and details he can see at a glance.
   now). The promise is called off before its day, which never counts against you.
 - One-tap Remind me (after a call-off, after a rhythm renewal) saves at once for today at the default time and shows
   the pill "Reminder at 4:15 PM · Undo"; in the check-in it is saved on its tap, like every check-in answer, and another answer on the row deletes it.
-- "Make it a promise" from a reminder opens the promise card filled in; saving it marks the reminder done.
+- "Make it a promise" from a reminder opens the promise card filled in; saving it deletes the reminder (to Recently
+  deleted, with no pill), so the plan shows once, as the promise (Tim, 2026-12-22: marked done, it sat under Done with
+  a green tick as if the plan had already happened).
+- Setting or taking off WHEN IT HAPPENS alone, on a reminder that has a day, works its day out from all its pings,
+  sent ones too, and needs no ping still to come (Tim, 2026-12-22: spec 2's "Send Sam the photos" is in the tray after
+  Friday's ping and can still get Sunday). A No day yet reminder still needs a ping to come before it gets a day.
 - A blank reminder card starts on the day ＋ Promise would (the day Today's strip shows, or today).
 - A reminder with WHEN IT HAPPENS less than a week away pings today at 9 AM (or an hour from now).
 - Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow; the check-in warning
