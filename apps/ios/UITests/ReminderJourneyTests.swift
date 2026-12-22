@@ -193,9 +193,10 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText(" and the fern")
         let more = app.buttons["More"]
         XCTAssertTrue(more.exists, "More should be over the keyboard, beside Done")
-        XCTAssertLessThan(
-            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add reminder'")).firstMatch.frame.maxY,
-            more.frame.minY, "The tray should sit above More and Done")
+        // Typing on the simulator drops the keyboard for a moment, and the tray with it; it rises again with the keyboard.
+        let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add reminder'")).firstMatch
+        for _ in 0..<10 where add.frame.maxY >= more.frame.minY { usleep(200_000) }
+        XCTAssertLessThan(add.frame.maxY, more.frame.minY, "The tray should sit above More and Done")
         attachScreenshot(named: "8-change-in-tray")
         // The bar's Done over the keyboard (the keyboard's own key is "done" too, and Return saves as well).
         app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()

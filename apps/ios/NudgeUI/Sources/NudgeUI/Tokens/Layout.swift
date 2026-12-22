@@ -91,6 +91,12 @@ public enum NudgeMotion {
     public static let pillInTime = pillInSpring.settlingDuration
     private static let pillInSpring = Spring(response: 0.35, dampingRatio: 0.8)
     public static let pillOut = Animation.easeOut(duration: 0.3)
+    /// The keyboard's own curve, for what rises and falls with it: the reminders tray while a row's words change. iOS
+    /// gives the keyboard's time as it moves (0.38 s on an iPhone 18 Pro); without it, that's the time. The curve is
+    /// the usual match for the keyboard's: fast out, a long soft landing.
+    public static func keyboard(_ time: Double? = nil) -> Animation {
+        .timingCurve(0.38, 0.7, 0.125, 1, duration: time ?? 0.38)
+    }
     /// How long Today's one-time hint holds the line under the bubbles before it fades (Tim, 2026-12-13; tune it
     /// after trying it on a phone).
     public static let hintStays: Duration = .seconds(8)
@@ -362,9 +368,6 @@ public enum NudgeChrome {
     public static let side: CGFloat = 16
     /// The box and search, docked on the keyboard: this far from its sides and above it, like the keyboard's own inset.
     public static let keyboardInset: CGFloat = 8
-    /// Room for the bar iOS floats over the keyboard (More and Done while a tray row's words change): its buttons are
-    /// 48 pt tall with 8 pt round them, drawn over the page, not counted in the keyboard's safe area.
-    public static let keyboardBar: CGFloat = 64
     /// The header's side margin.
     public static let headerSide: CGFloat = 22
     /// What the bottom takes on every tab, above the home indicator: the row and the tabs. Today's board keeps clear of

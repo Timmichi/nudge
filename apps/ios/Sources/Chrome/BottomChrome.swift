@@ -34,6 +34,12 @@ struct BottomChrome: View {
     /// half of that room (Tim, 2026-12-15), or half the page while no keyboard has come up (a hardware keyboard).
     @State private var page: CGFloat?
     @State private var aboveKeyboard: CGFloat?
+    /// The bottom's lower edge on screen, and the keyboard's top (below the screen when it's down): the tray rides on
+    /// the keyboard while a row's words change.
+    @State private var bottomEdge: CGFloat = 0
+    @State private var keyboardTop: CGFloat = .infinity
+    /// Today's row and the tabs, measured: the tray sits on them when it isn't riding on the keyboard.
+    @State private var lowerHeight: CGFloat = 0
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
     @FocusState private var searching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,11 +68,16 @@ struct BottomChrome: View {
         .overlayPreferenceValue(TrayPeek.Key.self) { peek in
             GeometryReader { bottom in
                 if let peek {
-                    ReminderDetailsPeek(details: peek.details)
-                        .padding(.leading, peek.leading)
-                        .offset(x: bottom[peek.row].minX, y: bottom[peek.row].maxY + NudgeSpace.s)
+                    let place = TrayPeek.place(row: bottom[peek.row], mark: bottom[peek.mark], width: bottom.size.width)
+                    let wide = min(ReminderDetailsPeek.widest, bottom.size.width)
+                    ReminderDetailsPeek(details: peek.details, tailAt: place.tailAt)
+                        .frame(width: wide, alignment: .leading)
+                        .offset(x: place.origin.x, y: place.origin.y)
                         .allowsHitTesting(false)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading)))
+                        // Grows out of its tail.
+                        .transition(
+                            .opacity.combined(with: .scale(scale: 0.9, anchor: UnitPoint(x: place.tailAt / wide, y: 0)))
+                        )
                 }
             }
             .animation(NudgeMotion.settle, value: peek?.details)
@@ -87,13 +98,26 @@ struct BottomChrome: View {
                 aboveKeyboard = height
             }
         }
-        // Only the box, search and the tray while its words change ride on the keyboard.
-        .ignoresSafeArea(.keyboard, edges: docked || chrome.trayTyping ? [] : .bottom)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).maxY
+        } action: {
+            bottomEdge = $0
+        }
+        // The box and search ride on the keyboard. The tray rides on it too while its words change, lifted by hand
+        // (`trayLift`), so the row and tabs stay where they are for the keyboard to cover.
+        .ignoresSafeArea(.keyboard, edges: docked ? [] : .bottom)
+        // Fired as the keyboard comes, goes or changes size; gone, its frame is below the screen. The tray follows it
+        // on the keyboard's own curve.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) {
+            guard let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let time = $0.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double
+            withAnimation(NudgeMotion.keyboard(time)) { keyboardTop = frame.minY }
+        }
         .animation(motion, value: chrome.boxOpen)
         .animation(motion, value: chrome.searchOpen)
         .animation(motion, value: chrome.condensed)
         .animation(motion, value: chrome.trayOpen)
-        .animation(motion, value: chrome.trayTyping)
+        .animation(NudgeMotion.keyboard(), value: chrome.trayTyping)
         .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
         .onChange(of: chrome.boxOpen) { _, open in typing = open }
         .onChange(of: searching) { _, now in chrome.searchTyping = now }
@@ -145,36 +169,52 @@ struct BottomChrome: View {
     /// follows the page. Only the row above it changes, its pieces morphing into each other: the action bar's pill and
     /// the orb, the reminders button and search.
     private var bottom: some View {
-        VStack(spacing: NudgeChrome.gap) {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: NudgeChrome.gap) {
+                if onToday {
+                    todayRow
+                } else {
+                    listRow
+                }
+                // Condensed, the capsule becomes the circle in the list's row: one glass, the same ID.
+                if !condensed {
+                    TabBar(selection: chrome.tabBinding, onSoftPage: !onToday).glassEffectID("tabs", in: glass)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            chrome.tabsHeight = $0
+                        }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                lowerHeight = $0
+            }
+            // Under the keyboard while the tray rides on it.
+            .accessibilityHidden(riding)
             if onToday && chrome.trayOpen {
                 tray
                     .glassEffectID("reminders", in: glass)
+                    .padding(.bottom, trayLift)
                     // Rises from above the button and sinks back down as it fades, as in the motion prototype. Scaled
                     // into the button's corner, the glass slid sideways off the screen as it closed (Tim, 2026-12-21).
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
-            // Changing a reminder's words, the tray sits straight on the keyboard (board "Exploring · quick reminders").
-            if !(onToday && chrome.trayTyping) {
-                VStack(spacing: NudgeChrome.gap) {
-                    if onToday {
-                        todayRow
-                    } else {
-                        listRow
-                    }
-                    // Condensed, the capsule becomes the circle in the list's row: one glass, the same ID.
-                    if !condensed {
-                        TabBar(selection: chrome.tabBinding, onSoftPage: !onToday).glassEffectID("tabs", in: glass)
-                            .onGeometryChange(for: CGFloat.self) {
-                                $0.size.height
-                            } action: {
-                                chrome.tabsHeight = $0
-                            }
-                    }
-                }
-            }
         }
-        // Clear of the More and Done bar iOS floats over the keyboard.
-        .padding(.bottom, chrome.trayTyping ? NudgeChrome.keyboardBar : 0)
+    }
+
+    /// A reminder's words are changing in the tray, which rides on the keyboard (board "Exploring · quick reminders").
+    private var riding: Bool { onToday && chrome.trayTyping }
+
+    /// The tray sits on Today's row. While its words change it rides on the keyboard (whose frame counts the bar iOS
+    /// floats over it), in one move with the keyboard: the row and tabs stay put and the keyboard covers them, so
+    /// nothing is left floating on its own (Tim, 2026-12-22). A hardware keyboard covers less than the row, and the
+    /// tray stays on it.
+    private var trayLift: CGFloat {
+        let onRow = lowerHeight + NudgeChrome.gap
+        guard riding else { return onRow }
+        return max(onRow, bottomEdge - keyboardTop + NudgeChrome.keyboardInset)
     }
 
     /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.

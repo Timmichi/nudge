@@ -48,6 +48,16 @@ public struct ReminderRow: View {
     /// What was tapped: the words, the time, or the name or face.
     public enum Part: Sendable { case words, time, who }
 
+    /// Where the note mark is, for the screen that draws the details bubble with its tail at the mark. Every row with
+    /// details sends its own; read it on the row.
+    public struct NoteMarkKey: PreferenceKey {
+        public static let defaultValue: Anchor<CGRect>? = nil
+
+        public static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+            value = value ?? nextValue()
+        }
+    }
+
     /// The words being changed in the row, and what saves them (Done, Return, or the keyboard going).
     public struct Changing {
         let words: Binding<String>
@@ -141,6 +151,7 @@ public struct ReminderRow: View {
                         if let peek {
                             Text("·").accessibilityHidden(true)
                             NoteMark(action: peek)
+                                .anchorPreference(key: NoteMarkKey.self, value: .bounds) { $0 }
                         }
                     }
                     .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
@@ -300,8 +311,19 @@ private struct NoteMark: View {
 /// mark, in the reminder menu's white style. The tray shows one at a time; a tap anywhere else closes it.
 public struct ReminderDetailsPeek: View {
     let details: String
+    let tailAt: CGFloat?
 
-    public init(details: String) { self.details = details }
+    /// - Parameters:
+    ///   - tailAt: from the bubble's left edge to the middle of its tail, so the tail points at the note mark wherever
+    ///     the bubble has to sit to stay on screen; nil for near its left corner.
+    public init(details: String, tailAt: CGFloat? = nil) {
+        self.details = details
+        self.tailAt = tailAt
+    }
+
+    /// The tail's width, and the most a bubble is wide.
+    public static let tailWidth: CGFloat = 18
+    public static let widest: CGFloat = 280
 
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: NudgeRadius.row)
@@ -311,11 +333,12 @@ public struct ReminderDetailsPeek: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, NudgeSpace.m).padding(.horizontal, 14)
-        .frame(maxWidth: 280, alignment: .leading)
+        .frame(maxWidth: Self.widest, alignment: .leading)
         .background(NudgeColor.paper, in: shape)
         .overlay(shape.strokeBorder(NudgeColor.chipEdge))
         .overlay(alignment: .topLeading) {
-            Tail().fill(NudgeColor.paper).frame(width: 18, height: 10).offset(x: NudgeSpace.xl, y: -9)
+            Tail().fill(NudgeColor.paper).frame(width: Self.tailWidth, height: 10)
+                .offset(x: (tailAt ?? NudgeSpace.xl + Self.tailWidth / 2) - Self.tailWidth / 2, y: -9)
         }
         .shadow(color: NudgeColor.dropShadow, radius: 12, y: 4)
         .accessibilityElement(children: .combine)

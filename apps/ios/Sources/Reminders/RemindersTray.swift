@@ -78,7 +78,8 @@ struct RemindersTray: View {
             }
         }
         .onChange(of: changing == nil) { _, done in
-            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayTyping = !done }
+            // On the keyboard's curve: the tray rises and falls with it.
+            withAnimation(NudgeMotion.keyboard()) { chrome.trayTyping = !done }
         }
         // Closed with a tap outside, or another tab: the words typed are kept, as with Done.
         .onDisappear {
@@ -197,8 +198,11 @@ private struct TrayRow: View {
         .clipShape(shape)
         // Its details bubble hangs under it, its tail at the note mark. The bottom draws it (`TrayPeek`), over the
         // tray, so the rows' scrolling never cuts it off.
-        .anchorPreference(key: TrayPeek.Key.self, value: .bounds) {
-            peeking ? TrayPeek(row: $0, details: reminder.details, leading: friend == nil ? 32 : 68) : nil
+        .overlayPreferenceValue(ReminderRow.NoteMarkKey.self) { mark in
+            Color.clear.anchorPreference(key: TrayPeek.Key.self, value: .bounds) { row in
+                guard peeking, let mark else { return nil }
+                return TrayPeek(row: row, mark: mark, details: reminder.details)
+            }
         }
         .allowsHitTesting(!leaving)
         .onGeometryChange(for: CGFloat.self) {
@@ -329,9 +333,25 @@ private struct TrayRow: View {
 /// The row in the tray whose details bubble is open, and what the bubble says: drawn by the bottom, over the tray.
 struct TrayPeek {
     let row: Anchor<CGRect>
+    /// The note mark, where the bubble's tail points.
+    let mark: Anchor<CGRect>
     let details: String
-    /// From the row's left edge to the note mark, where the bubble's tail points.
-    let leading: CGFloat
+
+    /// Where the bubble sits in a space `width` wide, `row` and `mark` resolved in it: its left edge, under the row
+    /// with its tail at the mark, kept inside the space; and from that edge to the middle of the tail. The tail rises
+    /// over the row's lower margin to just under the mark, so it never covers the row's words.
+    static func place(row: CGRect, mark: CGRect, width: CGFloat) -> (origin: CGPoint, tailAt: CGFloat) {
+        let bubble = min(ReminderDetailsPeek.widest, width)
+        // The tail stays clear of the bubble's rounded corners.
+        let corner = NudgeRadius.row + ReminderDetailsPeek.tailWidth / 2
+        let left = min(max(mark.midX - NudgeSpace.xl - ReminderDetailsPeek.tailWidth / 2, 0), width - bubble)
+        let tailAt = min(max(mark.midX - left, corner), bubble - corner)
+        return (CGPoint(x: left, y: max(mark.maxY + tailGap + tailHeight, row.maxY)), tailAt)
+    }
+
+    /// The tail's height, and the room between its tip and the mark.
+    private static let tailHeight: CGFloat = 9
+    private static let tailGap: CGFloat = 2
 
     struct Key: PreferenceKey {
         static let defaultValue: TrayPeek? = nil
