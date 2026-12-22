@@ -149,12 +149,14 @@ extension ChatStore {
         if edit.typed { keepEdit() } else { putBack() }
     }
 
-    /// The card whose missing time Nudge's line `lineId` offers to add ("Add a time?"), if any: the first card under the
-    /// line, while it's a promise not saved, with no time and nothing Nudge still needs. At most one offer, and none
-    /// when every part is filled.
+    /// The card whose missing time Nudge's line `lineId` offers to add ("Add a time?"), if any: the first card of the
+    /// line's answer, right under it, while it's a promise not saved, with no time and nothing Nudge still needs. At
+    /// most one offer, and none when every part is filled. Once that card has moved down under a later line, the next
+    /// card up here gets no offer of its own (from /code-review).
     func timeOffer(after lineId: UUID) -> UUID? {
         guard let line = items.firstIndex(where: { $0.id == lineId }), case .nudge(_, true, _) = items[line].body,
-            items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body,
+            items.indices.contains(line + 1), (items[line + 1].proposed?.place ?? 0) == 0,
+            case .card(let card, nil) = items[line + 1].body,
             card.kind == .promise, card.time == nil,
             // Nudge is already asking for a part it must have: that shows Needed, and no second question.
             card.needed.isEmpty, card.unknownNames.isEmpty

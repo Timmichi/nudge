@@ -300,7 +300,9 @@ import Observation
             }
             claimed.insert(items[found].id)
             let changed = parts(changedFrom: before, to: card)
-            let open = moveDown(found, earlier: &earlier)
+            // An unchanged card's earlier line goes with it (the new line says it again); a changed card's stays, so the
+            // chat still shows how the card got here, and its turn still goes back (from /code-review).
+            let open = moveDown(found, earlier: &earlier, dropLine: changed.isEmpty)
             guard !changed.isEmpty else {
                 // Nothing to change. It takes the answer's guess: "sometime this weekend" for the same Sat shows the
                 // "?" (from /code-review).
@@ -340,10 +342,12 @@ import Observation
     }
 
     /// Moves the card at `open`, from before this answer, to the end, under the answer's line; answers where it is now.
-    /// Its earlier line, left with no card under it, goes too: the new line says it again (from /code-review).
-    private func moveDown(_ open: Int, earlier: inout Int) -> Int {
+    /// With `dropLine`, its earlier line, left with no card under it, goes too: the new line says it again (from
+    /// /code-review).
+    private func moveDown(_ open: Int, earlier: inout Int, dropLine: Bool) -> Int {
         items.append(items.remove(at: open))
         earlier -= 1
+        guard dropLine else { return items.count - 1 }
         let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
         // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
         if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,

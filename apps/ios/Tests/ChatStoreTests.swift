@@ -638,6 +638,44 @@ import Testing
         #expect(cards(store).last?.0.time == "19:00")
     }
 
+    /// When the changed card was the first of two with no time, the earlier line keeps its words and its turn, and its
+    /// "Add a time?" doesn't jump to the card that's now under it; the offer goes with the moved card (from
+    /// /code-review). Break: Nudge's earlier reply deleted, its turn missing from the next message, or two offers.
+    @Test func aMovedCardTakesItsOfferAndLeavesTheEarlierLine() async throws {
+        let card = { (what: String, ref: String?) in
+            let named = ref.map { #""ref":"\#($0)","# } ?? ""
+            return
+                #"{"kind":"promise",\#(named)"what":"\#(what)","day":"2026-12-18","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}"#
+        }
+        let (store, server) = store([
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here are 2 plans for Noah.","answer":{"kind":"cards","cards":["#
+                    + [card("Dinner with Noah", nil), card("Run with Noah", nil)].joined(separator: ",") + "]}}")
+        ])
+        await store.send("Dinner and a run with Noah Fri")
+        let earlier = try #require(store.items.first { if case .nudge = $0.body { true } else { false } })
+        let dinner = try #require(store.items.first { if case .card = $0.body { true } else { false } }?.id)
+        #expect(store.timeOffer(after: earlier.id) == dinner)
+        server.then(
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here's the plan for Sat.","answer":{"kind":"cards","cards":["#
+                    + card("Dinner with Noah", dinner.uuidString).replacingOccurrences(
+                        of: "2026-12-18", with: "2026-12-19")
+                    + "]}}"))
+        await store.send("make dinner Saturday")
+
+        #expect(store.items.contains { $0.id == earlier.id }, "the earlier line stays")
+        #expect(store.timeOffer(after: earlier.id) == nil, "no offer moves onto the run")
+        let line = try #require(store.items.last { if case .nudge = $0.body { true } else { false } })
+        #expect(store.timeOffer(after: line.id) == dinner)
+        server.then(Self.outcome("cannot_help"))
+        await store.send("thanks")
+        let turns = try #require(try sent(server, 2)["turns"] as? [[String: String]])
+        #expect(turns.contains { $0["text"]?.hasPrefix("Here are 2 plans for Noah.") == true })
+    }
+
     /// Two cards for Noah in one answer are two cards. Break: the second card overwriting the first (from
     /// /code-review).
     @Test func twoCardsForOneFriendInOneAnswerStayTwo() async {

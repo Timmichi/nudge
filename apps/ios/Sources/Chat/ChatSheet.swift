@@ -70,8 +70,12 @@ struct ChatSheet: View {
                 } action: { _, sizes in
                     latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
                 }
-                .onChange(of: store.items.count) { before, now in
-                    if latest.arrived(store.items.suffix(max(0, now - before))) { scrollToEnd(scroll) }
+                // What came in, by id: a changed card moving down under a new line leaves the count as it was, or adds
+                // only the line before the card (from /code-review).
+                .onChange(of: store.items.map(\.id)) { before, _ in
+                    let old = Set(before)
+                    let new = store.items.filter { !old.contains($0.id) }
+                    if !new.isEmpty, latest.arrived(new) { scrollToEnd(scroll) }
                     noteOffers()
                 }
                 // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
