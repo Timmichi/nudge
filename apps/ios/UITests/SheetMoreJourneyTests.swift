@@ -6,7 +6,8 @@ import XCTest
 final class SheetMoreJourneyTests: XCTestCase {
     /// Break: the details showing before the swipe (the sheet opening as tall as everything), the time wheel opening
     /// under the buttons or on another time than the promise's, a row scrolled under the grabber to make room for it,
-    /// Save and Cancel coming back while it's open (edit in place, 2026-12-16), or a swipe up not showing the details.
+    /// Save and Cancel coming back while it's open (edit in place, 2026-12-16), the sheet staying as tall as the wheel
+    /// made it once the wheel closes, or a swipe up not showing the details.
     @MainActor
     func testTheDetailsShowOnceSwipedUp() throws {
         let app = XCUIApplication()
@@ -20,6 +21,7 @@ final class SheetMoreJourneyTests: XCTestCase {
         XCTAssertFalse(details.exists, "The details should wait below the fold")
         let shown = app.buttons["Already showed up"]
         let start = shown.frame
+        let titleTop = title.frame.minY
         attachScreenshot(named: "opened")
 
         // Turning the time: the wheel shows whole above the buttons, which stay where they were, with no Save.
@@ -44,6 +46,9 @@ final class SheetMoreJourneyTests: XCTestCase {
             day.frame.minY, fields.frame.minY, "The day's row shouldn't scroll under the grabber")
         app.buttons["6 PM"].tap()
         XCTAssertTrue(waitUntil { !wheel.exists }, "Done on the time's row should close the wheel")
+        sleep(1)
+        attachScreenshot(named: "time-closed")
+        XCTAssertEqual(title.frame.minY, titleTop, accuracy: 3, "The sheet should shrink back to where it opened")
 
         // Swiping up from the grabber shows the details and who's on it.
         let top = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))

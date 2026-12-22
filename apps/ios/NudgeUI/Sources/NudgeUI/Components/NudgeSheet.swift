@@ -15,7 +15,7 @@ import SwiftUI
 /// A sheet with `more` (a promise's sheet, Tim 2026-12-15) opens as tall as its content alone; `more` shows below it
 /// once the sheet is swiped up (or straight away when the content already fills the screen). What opens in the content
 /// with `shownWholeInSheet()` (the time wheel) scrolls the words at the top away, so the content shows from its top,
-/// and grows the sheet only by what still doesn't fit (frame "G · Change the time").
+/// and grows the sheet only by what still doesn't fit (frame "G · Change the time"); closed, the sheet shrinks back.
 public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let eyebrow: String?
     let eyebrowEnd: String?
@@ -49,9 +49,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// How tall the sheet is on screen, and whether it's shorter than its content asked for (the screen's too short).
     @State private var shownHeight: CGFloat = 0
     @State private var cutShort = false
-    /// The tallest this sheet has been. A fitted sheet grows when something is added (an error line, "Earlier?"'s
-    /// days) but never shrinks while it's open. It grows upward from its bottom edge, so its buttons stay put.
-    @State private var tallest: CGFloat = 0
+    /// How tall this sheet last asked to be. A fitted sheet follows what's on it: it grows when something is added (an
+    /// error line, the time wheel) and shrinks back when it goes, from its bottom edge, so its buttons stay put.
+    @State private var askedHeight: CGFloat = 0
     /// Where the keyboard's top edge is on screen; at the screen's bottom or below while it's away. A sheet never opens
     /// with the keyboard already up (presenting it puts the keyboard away), so its frame-change notifications are
     /// enough.
@@ -131,7 +131,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             // The fields scroll clear of the keyboard as before; with it down, they keep room for the buttons too.
             ScrollViewReader { scroller in
                 ScrollView {
-                    fields.environment(\.nudgeSheetHeld, $heldHeight)
+                    fields.onPreferenceChange(HeldHeight.self) { heldHeight = $0 }
                 }
                 // Scrolled, the fields go under the clear strip at the top, never under the grabber (frame G).
                 .padding(.top, NudgeSheetSpace.top)
@@ -218,17 +218,23 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         } action: {
             shownHeight = $0
         }
-        // Once the sheet has settled: while it rises it's shorter than it will be.
-        .task(id: shownHeight) {
-            guard folds, tallest > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+        // Once the sheet has settled: while it rises it's shorter than it will be. Again when it asks for less, which can
+        // leave its height on screen as it was.
+        .task(id: [shownHeight, askedHeight]) {
+            guard folds, askedHeight > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
             // Not while the keyboard is up, which takes its room from the sheet.
-            cutShort = !keyboardOverButtons && shownHeight + 2 < tallest
+            cutShort = !keyboardOverButtons && shownHeight + 2 < askedHeight
         }
         .onChange(of: fittedHeight, initial: true) {
             // Read now: the measurements can land after the change that called this.
             let height = fittedHeight
-            guard height > tallest, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else { return }
-            tallest = height
+            // Not for less than a point, which only measuring moves.
+            guard abs(height - askedHeight) >= 1, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else {
+                return
+            }
+            // Never shorter while the keyboard is up or once typed in, so it doesn't shrink under what's typed.
+            if height < askedHeight, keyboardTop.isFinite || fit?.wrappedValue.held == true { return }
+            askedHeight = height
             fit?.wrappedValue.height = height
         }
     }
@@ -619,18 +625,19 @@ extension View {
 }
 
 private struct ShownWholeInSheet: ViewModifier {
-    @Environment(\.nudgeSheetHeld) private var held
-
     func body(content: Content) -> some View {
-        content
-            // In the same layout pass as the content's own height, so the sheet never grows more than it needs.
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-            } action: {
-                held?.wrappedValue = $0
-            }
-            .onDisappear { held?.wrappedValue = 0 }
+        // A preference, so it comes and goes in the same layout pass as the content's own height: the sheet never grows
+        // more than it needs, nor drops too short for a moment as it closes.
+        content.background {
+            GeometryReader { Color.clear.preference(key: HeldHeight.self, value: $0.size.height) }
+        }
     }
+}
+
+/// How tall what's open with `shownWholeInSheet()` is.
+private struct HeldHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
 }
 
 /// How tall a fitted sheet's content is, and whether a swipe up on it opens it to full height (more is below its fold
@@ -645,8 +652,6 @@ struct SheetFit: Equatable {
 extension EnvironmentValues {
     /// Where a sheet presented with `.nudgeSheet(height: .fit)` writes how tall its content is.
     @Entry var nudgeSheetFit: Binding<SheetFit>?
-    /// Where `shownWholeInSheet()` writes how tall it is.
-    @Entry var nudgeSheetHeld: Binding<CGFloat>?
     /// Set to true to open a fitted sheet to full height, for something that needs the room and would otherwise
     /// make the sheet grow under the finger (Pick a new day's month calendar). Nil in a sheet that's already full.
     @Entry public var nudgeSheetExpanded: Binding<Bool>?
