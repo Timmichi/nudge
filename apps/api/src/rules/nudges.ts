@@ -34,10 +34,25 @@ export interface Made {
 }
 
 // A nudge tonight should make. A rhythm nudge's words come from the AI or the hand-written list (fallbacks.ts);
-// a birthday nudge's are fixed. `day` is the board it starts on.
+// a birthday nudge's are fixed; a nudge from a note line (specs/015-notes, "Nudges from notes") is only ever the AI's,
+// already checked, and `dated` when the line's date is tonight's day. `day` is the board it starts on.
 export type Wanted =
   | { nudgeType: "rhythm"; key: string; day: string; dueOn: string }
-  | { nudgeType: "birthday"; key: string; day: string; text: string; countsAs: CountsAs; onTheDay: boolean };
+  | { nudgeType: "birthday"; key: string; day: string; text: string; countsAs: CountsAs; onTheDay: boolean }
+  | NoteWanted;
+export interface NoteWanted {
+  nudgeType: "just_in_time";
+  key: string;
+  day: string;
+  lineId: string;
+  dated: boolean;
+}
+
+// At most 3 nudges from notes a morning, across all friends (specs/015-notes, decision 5).
+export const NOTES_A_MORNING = 3;
+
+// A note nudge's key: one line brings one nudge per friend, for its date or undated, ever.
+export const noteKey = (friendId: string, lineId: string, on: string | null): string => `note:${friendId}:${lineId}:${on ?? "undated"}`;
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 const isLeap = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -97,16 +112,22 @@ export const nudgeHidden = (
 
 const isDue = (dueOn: string | null, day: string): boolean => dueOn !== null && dueOn <= day;
 
-// The order when there are more than the setting allows: the one dated today (a birthday's own nudge), then the
-// birthday's week-before one, then the rhythm nudge.
-const rankOf = (wanted: Wanted): number => (wanted.nudgeType === "rhythm" ? 2 : wanted.onTheDay ? 0 : 1);
+// The order when there are more than the setting allows: what's dated today (a note's date, then a birthday's own
+// nudge), then the birthday's week-before one, then a note's undated nudge, then the rhythm nudge (specs/015-notes,
+// "Caps").
+function rankOf(wanted: Wanted): number {
+  if (wanted.nudgeType === "just_in_time") return wanted.dated ? 0 : 3;
+  if (wanted.nudgeType === "birthday") return wanted.onTheDay ? 1 : 2;
+  return 4;
+}
 
 // What tonight makes for one friend: nothing during a break. Nudges a day counts Nudge's own nudges about them on the
 // board, except a rhythm nudge that's due or overdue, which always gets through. A birthday's own nudge always comes
-// too, since it only means anything that day. The rest wait for a later night.
-export function nudgesFor(friend: NightFriend, day: string, made: Made, onBoard: OnBoard[]): Wanted[] {
+// too, since it only means anything that day. `notes` are the note nudges written for them tonight, in the order
+// given. The rest wait for a later night.
+export function nudgesFor(friend: NightFriend, day: string, made: Made, onBoard: OnBoard[], notes: NoteWanted[] = []): Wanted[] {
   if (onBreakOn(friend, day)) return [];
-  const wanted = [...birthdayNudges(friend, day, made.birthdayKeys), ...rhythmNudge(friend, day, made.rhythmOpen)].sort(
+  const wanted = [...notes, ...birthdayNudges(friend, day, made.birthdayKeys), ...rhythmNudge(friend, day, made.rhythmOpen)].sort(
     (a, b) => rankOf(a) - rankOf(b),
   );
   let room = friend.nudgesADay - onBoard.filter((n) => !(n.nudgeType === "rhythm" && isDue(n.dueOn, day))).length;
@@ -120,6 +141,25 @@ export function nudgesFor(friend: NightFriend, day: string, made: Made, onBoard:
     }
   }
   return tonight;
+}
+
+export interface NightInput {
+  friend: NightFriend;
+  made: Made;
+  onBoard: OnBoard[];
+  notes: NoteWanted[];
+}
+
+// What tonight makes for each friend, in the order given, with at most NOTES_A_MORNING note nudges in all: those dated
+// today first, then the friends' order. A friend whose note nudge loses out is asked again without it, so the room it
+// would have taken can go to their other nudges.
+export function nightNudges(friends: NightInput[], day: string): Wanted[][] {
+  const first = friends.map((f) => nudgesFor(f.friend, day, f.made, f.onBoard, f.notes));
+  const notes = first.flat().filter((w): w is NoteWanted => w.nudgeType === "just_in_time");
+  const kept = new Set(notes.toSorted((a, b) => Number(b.dated) - Number(a.dated)).slice(0, NOTES_A_MORNING).map((w) => w.key));
+  return friends.map((f, i) =>
+    notes.length <= NOTES_A_MORNING ? (first[i] ?? []) : nudgesFor(f.friend, day, f.made, f.onBoard, f.notes.filter((n) => kept.has(n.key))),
+  );
 }
 
 export interface Written {
@@ -145,3 +185,14 @@ export function checkWritten(written: Written): (Written & { countsAs: CountsAs 
 // The first of the AI's answers that passes the checks; the others are thrown away (6a).
 export const firstPassing = (answers: Written[]): (Written & { countsAs: CountsAs }) | null =>
   answers.map(checkWritten).find((w) => w !== null) ?? null;
+
+// A quote as it's compared: the same letters (NFC), any case, curly quotes as straight ones, runs of spaces as one.
+const asQuoted = (text: string): string =>
+  text.normalize("NFC").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/gu, " ").trim().toLowerCase();
+
+// The quote check on a nudge from a note (specs/015-notes, "Code checks the rest"): the words the AI says it relied on
+// are in the line, at least 3 letters of them.
+export function quoteIn(line: string, quote: string): boolean {
+  const words = asQuoted(quote);
+  return (words.match(/\p{L}/gu) ?? []).length >= 3 && asQuoted(line).includes(words);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fallbackFor, fallbacks } from "./fallbacks.js";
-import { checkWritten, firstPassing, nudgesFor, type NightFriend, type OnBoard } from "./nudges.js";
+import { checkWritten, firstPassing, nightNudges, noteKey, nudgesFor, quoteIn, type NightFriend, type NoteWanted, type OnBoard } from "./nudges.js";
 import { countsAsKinds } from "./stars.js";
 import { titleFits } from "./title.js";
 
@@ -133,6 +133,81 @@ describe("nudges a day", () => {
     expect(keysOf(nudgesFor(both, "2026-12-19", made("birthday:noah:2026:before", "rhythm:noah"), [plan]))).toEqual([
       "birthday:noah:2026:day",
     ]);
+  });
+});
+
+describe("nudges from notes", () => {
+  // specs/015-notes "Caps": "Over it: dated today first, then birthday, then note nudges, then rhythm", and "At most 3
+  // nudges from notes a morning across all friends".
+  const note = (friendId: string, line: string, dated: boolean, day = "2026-12-12"): NoteWanted => ({
+    nudgeType: "just_in_time",
+    key: noteKey(friendId, line, dated ? day : null),
+    day,
+    lineId: line,
+    dated,
+  });
+
+  // Break: a note's key that a second night wouldn't match, so a skipped one comes back.
+  it("keys a line's nudge by friend, line and date, or undated", () => {
+    expect(noteKey("noah", "l1", "2026-12-22")).toBe("note:noah:l1:2026-12-22");
+    expect(noteKey("noah", "l1", null)).toBe("note:noah:l1:undated");
+  });
+
+  // Break: the wrong order over the setting.
+  it("at 1 a day, a dated note beats the birthday's week-before nudge, which beats an undated note, which beats rhythm", () => {
+    const both = { ...noah, birthday: { month: 12, day: 19, year: null } };
+    const dated = note("noah", "interview", true);
+    const undated = note("noah", "sick", false);
+    expect(keysOf(nudgesFor(both, "2026-12-12", none, [], [undated, dated]))).toEqual([dated.key]);
+    expect(keysOf(nudgesFor(both, "2026-12-12", none, [], [undated]))).toEqual(["birthday:noah:2026:before"]);
+    expect(keysOf(nudgesFor(noah, "2026-12-12", none, [], [undated]))).toEqual([undated.key]);
+    expect(keysOf(nudgesFor({ ...noah, nudgesADay: 2 }, "2026-12-12", none, [], [undated]))).toEqual([undated.key, "rhythm:noah"]);
+  });
+
+  // Break: a note nudge pushing out a birthday's own nudge or a due rhythm nudge, which always come.
+  it("never holds back a birthday's own nudge or a due rhythm nudge", () => {
+    const birthday = { ...priya, rhythmDays: 7, lastCaughtUpOn: "2026-12-12" };
+    expect(keysOf(nudgesFor(birthday, "2026-12-19", made("birthday:priya:2026:before"), [], [note("priya", "party", true, "2026-12-19")]))).toEqual([
+      "note:priya:party:2026-12-19",
+      "birthday:priya:2026:day",
+      "rhythm:priya",
+    ]);
+  });
+
+  // Break: no cap across friends, or one that keeps undated notes over dated ones.
+  it("makes at most 3 a morning in all, dated ones first, and gives the room back to the friend who lost one", () => {
+    const friends = ["a", "b", "c", "d"].map((id) => ({ ...noah, id }));
+    const input = friends.map((f, i) => ({
+      friend: f,
+      made: none,
+      onBoard: [],
+      // d's note is dated, the others' aren't.
+      notes: [note(f.id, `line-${f.id}`, i === 3)],
+    }));
+    const tonight = nightNudges(input, "2026-12-12");
+    expect(tonight.map(keysOf)).toEqual([
+      ["note:a:line-a:undated"],
+      ["note:b:line-b:undated"],
+      // c's note lost out: their rhythm nudge takes the room.
+      ["rhythm:c"],
+      ["note:d:line-d:2026-12-12"],
+    ]);
+  });
+});
+
+describe("the quote check on a nudge from a note", () => {
+  // specs/015-notes: "the quote is in the line". Break: trusting the AI's quote, so a nudge can claim words you never
+  // wrote.
+  it("passes only words that are in the line", () => {
+    expect(quoteIn("Noah is sick, staying home all week", "Noah is sick")).toBe(true);
+    expect(quoteIn("Noah’s  interview is Tuesday", "noah's interview")).toBe(true);
+    expect(quoteIn("Noah is sick", "Noah has the flu")).toBe(false);
+    expect(quoteIn("Noah is sick", "is")).toBe(false);
+    expect(quoteIn("Noah is sick", "")).toBe(false);
+    // Letters are what count, not spaces or punctuation.
+    expect(quoteIn("Really?!? No way", "?!?")).toBe(false);
+    expect(quoteIn("Lunch a b c", "a b")).toBe(false);
+    expect(quoteIn("Dinner Thu night", "Thu")).toBe(true);
   });
 });
 

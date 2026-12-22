@@ -30523,6 +30523,7 @@ internal enum Operations {
                             internal enum nudgeTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case rhythm = "rhythm"
                                 case birthday = "birthday"
+                                case just_in_time = "just_in_time"
                             }
                             /// - Remark: Generated from `#/paths/v1/debug/run-nudges/POST/responses/200/content/json/madePayload/nudgeType`.
                             internal var nudgeType: Operations.runNudges.Output.Ok.Body.jsonPayload.madePayloadPayload.nudgeTypePayload
