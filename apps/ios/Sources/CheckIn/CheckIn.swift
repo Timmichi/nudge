@@ -47,6 +47,9 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     let needsAnswer: Bool
     /// Its answer, when a tap already saved one (a sheet opened again shows it).
     var given: CheckInGiven?
+    /// The server's question under a No: "Still want to text Jeun?", "Still want hotpot with Rachel?" (docs/copy.md,
+    /// "Names in sentences").
+    var stillWant: String? = nil
 
     var id: String { Self.id(day: day, bubbleId: bubbleId, friendId: friendId) }
 

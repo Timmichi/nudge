@@ -17,7 +17,7 @@ import Testing
         let promises = ids.map { id in
             #"""
             {"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up",
-             "stars":80,"day":"2026-12-08","time":null,"state":"open","label":"Promise","line":null,"place":null,
+             "sentence":"Basketball with Sam","shortSentence":"Basketball with Sam","stars":80,"day":"2026-12-08","time":null,"state":"open","label":"Promise","line":null,"place":null,
              "firstDay":"2026-12-08","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,
              "friends":[{"id":"sam","shortName":"Sam","state":"open","doneOn":null}],"friend":null}
             """#
@@ -333,8 +333,9 @@ import Testing
         #expect(!store.clearing)
     }
 
-    // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without.
-    // Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it" refused with would_break.
+    // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without; the pill
+    // shows the server's line. Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it"
+    // refused with would_break.
     @Test func callingOffOnItsDaySaysItCountsAsBroken() async throws {
         let calledOff = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubbleJSON),"changeId":"change-2"}"#)
         let (store, transport) = await store(then: [calledOff, Self.today([]), calledOff, Self.today()])

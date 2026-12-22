@@ -13,7 +13,7 @@ import OpenAPIRuntime
                     day: row.day, bubbleId: row.bubbleId, friendId: row.friendId, title: row.title,
                     kind: CheckInRow.Kind(rawValue: row.kind.rawValue) ?? .justInTime,
                     answers: row.answers.compactMap { CheckInAnswer(rawValue: $0.rawValue) },
-                    needsAnswer: row.required)
+                    needsAnswer: row.required, stillWant: row.stillWant)
             }
             let answered = day.answered.map { row in
                 CheckInRow(
@@ -23,7 +23,7 @@ import OpenAPIRuntime
                     needsAnswer: row.required,
                     given: Self.given(
                         row.answer.rawValue, after: row.after?.rawValue, doneOn: row.doneOn, newDay: row.newDay,
-                        stars: row.stars.kind + row.stars.keptYourWord))
+                        stars: row.stars.kind + row.stars.keptYourWord), stillWant: row.stillWant)
             }
             return CheckInDay(
                 day: day.day, closesAt: day.closesAt, rows: answered + waiting, streakAtRisk: day.streakAtRisk,
