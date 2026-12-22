@@ -4,11 +4,27 @@ import XCTest
 /// the "Nudge Journeys" scheme against `pnpm dev` with an AI key: it waits for Nudge's answers.
 final class ChatChangedCardJourneyTests: XCTestCase {
     /// Tim on staging, 2026-12-22: "Here's the updated reminder." showed under his message with the reminder it changed
-    /// four cards up, out of sight, so he never saved it. Four plans, a long talk reply so the cards scroll away, then a
-    /// change to the second: the changed card shows under Nudge's new line, on screen. Break: the line alone with its
+    /// four cards up, out of sight, so he never saved it. Four things, a long talk reply so the cards scroll away, then
+    /// a message that changes the reminder: it shows under Nudge's new line, on screen. Break: the line alone with its
     /// card out of sight.
     @MainActor
-    func testAChangedEarlierCardShowsUnderTheNewLine() throws {
+    func testAChangedReminderShowsUnderTheNewLine() {
+        change(
+            "Four things: dinner at Lucia's, a run by the river, pick up prescriptions and coffee before work",
+            card: "Pick up prescriptions", with: "Create a reminder to pick up prescriptions tomorrow after work",
+            shows: "5:30 PM", named: "reminder")
+    }
+
+    /// The same for a plan.
+    @MainActor
+    func testAChangedPlanShowsUnderTheNewLine() {
+        change(
+            "Four plans: dinner at Lucia's, a run by the river, a call about the trip and coffee before work",
+            card: "Run by", with: "Make the run 8 AM", shows: "8 AM", named: "plan")
+    }
+
+    @MainActor
+    private func change(_ first: String, card: String, with words: String, shows part: String, named name: String) {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session"]
         app.launch()
@@ -16,34 +32,47 @@ final class ChatChangedCardJourneyTests: XCTestCase {
         let bar = app.buttons["Tell Nudge anything"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
         bar.tap()
-        send("Four plans: dinner at Lucia's, a run by the river, a call about the trip and coffee before work", in: app)
+        send(first, in: app)
         let allow = app.buttons["Allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 10), "The first send asks for the OK")
         allow.tap()
-        let run = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Run by'")).firstMatch
-        XCTAssertTrue(run.waitForExistence(timeout: 20), "Nudge's cards should show")
+        let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", card)).firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 20), "Nudge's cards should show")
 
-        let box = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Tell Nudge anything…"))
-            .firstMatch
-        box.tap()
+        app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Tell Nudge anything…")).firstMatch.tap()
         send("It's been a long busy week, what should I do first", in: app)
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'That sounds'")).firstMatch
                 .waitForExistence(timeout: 20), "Nudge's reply should show")
-        XCTAssertFalse(run.isHittable, "The run card should be out of sight, up the chat")
-        attachScreenshot(named: "before-the-change")
+        XCTAssertFalse(shown.isHittable, "The card should be out of sight, up the chat")
+        attachScreenshot(named: "\(name)-before")
 
-        send("Make the run 8 AM", in: app)
+        send(words, in: app)
+        // Four cards come under "Here are…"; the change's own line is "Here's the…".
         let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Here's the")).firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 20), "Nudge's line should show")
-        // The card is taller than the room over the keyboard: its new time shows, and its words sit under the line.
-        let time = app.staticTexts["8 AM"].firstMatch
-        let shown = Date.now.addingTimeInterval(3)
-        while !(time.exists && time.isHittable) && Date.now < shown { usleep(100_000) }
-        XCTAssertTrue(time.isHittable, "The changed card should be on screen")
-        let changed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Run by'")).firstMatch
+        // With the keyboard down, your words, Nudge's line and the whole card fit.
+        hideKeyboard(in: app)
+        let changed = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS %@", part, words)
+        ).firstMatch
+        let end = Date.now.addingTimeInterval(3)
+        while !(changed.exists && changed.isHittable) && Date.now < end { usleep(100_000) }
+        attachScreenshot(named: "\(name)-after")
+        XCTAssertTrue(changed.exists && changed.isHittable, "The changed card should be on screen")
         XCTAssertGreaterThan(changed.frame.minY, line.frame.minY, "It should be under Nudge's new line")
-        attachScreenshot(named: "changed-card-under-the-line")
+    }
+
+    /// Drags the keyboard away, then back to the newest.
+    @MainActor
+    private func hideKeyboard(in app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.exists else { return }
+        let top = app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: 200, dy: keyboard.frame.minY - 120))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 420)))
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "The keyboard should go")
+        app.swipeUp()
     }
 
     /// Types `words` and sends them once the keyboard is back (typing from the test hides it for a moment).
