@@ -219,6 +219,10 @@ model Bubble {
   // Undo can bring them back (F6 E). Written and cleared with draftText.
   draftActionId      String?        @map("draft_action_id") @db.Uuid
   draftBefore        String?        @map("draft_before")
+  // The note line a nudge from your notes came from (F8), for Why this nudge. No foreign key: note_lines is keyed by
+  // (id, user_id) and bubbles have no owner; a trigger in migration 0033 ends its open nudge and empties this when the
+  // line goes.
+  fromLine           String?        @map("from_line") @db.Uuid
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
   draftFriend        Friend?        @relation("DraftFriend", fields: [draftFriendId], references: [id], onDelete: SetNull)
@@ -256,8 +260,8 @@ model BubbleMember {
   // switches the total to the ledger; dropped by a later contract migration.
   starsEarned Int?      @map("stars_earned")
   // What a nudge from Nudge is for, so the job never makes it twice (F5): rhythm:<friend id>, unique among open rows,
-  // or birthday:<friend id>:<year>:before|day, unique among all. Both partial unique indexes are in migration 0010
-  // (Prisma can't say them).
+  // birthday:<friend id>:<year>:before|day, unique among all, or note:<friend id>:<line id>:<date|undated>, unique
+  // among all (F8). The partial unique indexes are in migrations 0010 and 0033 (Prisma can't say them).
   nudgeKey    String?   @map("nudge_key")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
