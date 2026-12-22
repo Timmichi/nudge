@@ -118,3 +118,53 @@ describe("What Nudge knows about a friend", () => {
     expect((await knows(a, noah)).patterns).toHaveLength(1);
   });
 });
+
+describe("What Nudge knows, all of it", () => {
+  const all = async (who: Signed) =>
+    (await call(who, "GET", "/v1/knows")).json<{
+      you: { lineId: string; text: string; from: string; day: string }[];
+      friends: { friendId: string; count: number; newest: string }[];
+    }>();
+  const aboutMe = (lineId: string) => pool.query("update note_lines set about_me = 'auto' where id = $1", [lineId]);
+
+  // Spec 010, "The menu": About you, and one row per friend, "Noah · 6 things". Break: a removed fact or one from a
+  // deleted page still listed, a line about you and Noah listed twice, a friend with nothing or in Recently deleted
+  // listed, a count that differs from the friend's own page, or someone else's facts shown.
+  it("lists your own facts, and how much it knows about each friend", async () => {
+    expect(await all(a)).toEqual({ you: [], friends: [] });
+    const veg = line("I've been vegetarian since college");
+    const tuesdays = line("I'm free most Tuesday evenings");
+    const both = line("Noah and I are allergic to cats");
+    const nuts = line("Priya is allergic to nuts");
+    await save(a, "2026-12-03", [veg, nuts]);
+    await save(a, "2026-12-10", [tuesdays, both]);
+    for (const l of [veg, tuesdays, both]) await aboutMe(l.id);
+    await nudgeKnows(veg.id, "Vegetarian");
+    for (const l of [tuesdays, both, nuts]) await call(a, "PATCH", `/v1/notes/lines/${l.id}`, { known: "you" });
+    for (const day of ["2026-12-19", "2026-12-15", "2026-12-09", "2026-11-30"]) await caughtUp(a, priya, day, "text");
+
+    expect(await all(a)).toEqual({
+      you: [
+        { lineId: tuesdays.id, text: "I'm free most Tuesday evenings", from: "notes", day: "2026-12-10" },
+        { lineId: veg.id, text: "Vegetarian", from: "notes", day: "2026-12-03" },
+      ],
+      friends: [
+        { friendId: priya, count: 2, newest: "Priya is allergic to nuts" },
+        { friendId: noah, count: 1, newest: "Noah and I are allergic to cats" },
+      ],
+    });
+    const page = await knows(a, priya);
+    expect(page.facts.length + page.patterns.length).toBe(2);
+
+    await call(a, "PATCH", `/v1/notes/lines/${veg.id}`, { known: "removed" });
+    expect((await all(a)).you.map((f) => f.lineId)).toEqual([tuesdays.id]);
+    expect((await call(a, "DELETE", "/v1/notes/2026-12-10")).statusCode).toBe(204);
+    await call(a, "DELETE", `/v1/friends/${priya}/patterns/mostly:text`);
+    expect(await all(a)).toEqual({ you: [], friends: [{ friendId: priya, count: 1, newest: "Priya is allergic to nuts" }] });
+
+    expect((await call(a, "DELETE", `/v1/friends/${priya}`)).statusCode).toBeLessThan(300);
+    expect(await all(a)).toEqual({ you: [], friends: [] });
+
+    expect(await all(await signedUp("America/Los_Angeles"))).toEqual({ you: [], friends: [] });
+  });
+});

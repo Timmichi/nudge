@@ -20254,6 +20254,353 @@ internal enum Operations {
             }
         }
     }
+    /// What Nudge knows: about you, and how much about each friend
+    ///
+    /// Your own lasting facts, each with its source line and that line's day, and each friend Nudge knows something about, with how many facts and patterns and the newest. Pages and friends in Recently deleted are left out. Remove a fact with PATCH /v1/notes/lines/:id (`known: removed`).
+    ///
+    /// - Remark: HTTP `GET /v1/knows`.
+    /// - Remark: Generated from `#/paths//v1/knows/get(getKnows)`.
+    internal enum getKnows {
+        internal static let id: Swift.String = "getKnows"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/knows/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getKnows.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getKnows.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getKnows.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            internal init(headers: Operations.getKnows.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload`.
+                        internal struct youPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/lineId`.
+                            internal var lineId: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/text`.
+                            internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/from`.
+                            internal enum fromPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case notes = "notes"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/from`.
+                            internal var from: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayloadPayload.fromPayload
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/day`.
+                            internal var day: Swift.String
+                            /// Creates a new `youPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - lineId:
+                            ///   - text:
+                            ///   - from:
+                            ///   - day:
+                            internal init(
+                                lineId: Swift.String,
+                                text: Swift.String,
+                                from: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayloadPayload.fromPayload,
+                                day: Swift.String
+                            ) {
+                                self.lineId = lineId
+                                self.text = text
+                                self.from = from
+                                self.day = day
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case lineId
+                                case text
+                                case from
+                                case day
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/you`.
+                        internal typealias youPayload = [Operations.getKnows.Output.Ok.Body.jsonPayload.youPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/you`.
+                        internal var you: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayload
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/friendsPayload`.
+                        internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/friendsPayload/friendId`.
+                            internal var friendId: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/friendsPayload/count`.
+                            internal var count: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/friendsPayload/newest`.
+                            internal var newest: Swift.String
+                            /// Creates a new `friendsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - friendId:
+                            ///   - count:
+                            ///   - newest:
+                            internal init(
+                                friendId: Swift.String,
+                                count: Swift.Int,
+                                newest: Swift.String
+                            ) {
+                                self.friendId = friendId
+                                self.count = count
+                                self.newest = newest
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case friendId
+                                case count
+                                case newest
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/friends`.
+                        internal typealias friendsPayload = [Operations.getKnows.Output.Ok.Body.jsonPayload.friendsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/friends`.
+                        internal var friends: Operations.getKnows.Output.Ok.Body.jsonPayload.friendsPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - you:
+                        ///   - friends:
+                        internal init(
+                            you: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayload,
+                            friends: Operations.getKnows.Output.Ok.Body.jsonPayload.friendsPayload
+                        ) {
+                            self.you = you
+                            self.friends = friends
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case you
+                            case friends
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/application\/json`.
+                    case json(Operations.getKnows.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getKnows.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getKnows.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getKnows.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/knows/get(getKnows)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getKnows.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getKnows.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/knows/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/knows/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getKnows.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getKnows.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/knows/GET/responses/401/content/application\/json`.
+                    case json(Operations.getKnows.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getKnows.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getKnows.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getKnows.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/knows/get(getKnows)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getKnows.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getKnows.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/knows/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/knows/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/knows/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getKnows.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getKnows.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/knows/GET/responses/404/content/application\/json`.
+                    case json(Operations.getKnows.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getKnows.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getKnows.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getKnows.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/knows/get(getKnows)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getKnows.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getKnows.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Remove a pattern from What Nudge knows
     ///
     /// The pattern (its `key`, as GET /v1/friends/:id/notes sends it) is never shown or sent to Nudge's AI again for this friend. The same key again changes nothing (204). 400 for a key that isn't a pattern; 404 when they aren't your friend or are in Recently deleted.

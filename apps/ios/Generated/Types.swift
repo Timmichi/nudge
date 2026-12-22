@@ -300,6 +300,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/friends/{id}/notes`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/notes/get(getFriendNotes)`.
     func getFriendNotes(_ input: Operations.getFriendNotes.Input) async throws -> Operations.getFriendNotes.Output
+    /// What Nudge knows: about you, and how much about each friend
+    ///
+    /// Your own lasting facts, each with its source line and that line's day, and each friend Nudge knows something about, with how many facts and patterns and the newest. Pages and friends in Recently deleted are left out. Remove a fact with PATCH /v1/notes/lines/:id (`known: removed`).
+    ///
+    /// - Remark: HTTP `GET /v1/knows`.
+    /// - Remark: Generated from `#/paths//v1/knows/get(getKnows)`.
+    func getKnows(_ input: Operations.getKnows.Input) async throws -> Operations.getKnows.Output
     /// Remove a pattern from What Nudge knows
     ///
     /// The pattern (its `key`, as GET /v1/friends/:id/notes sends it) is never shown or sent to Nudge's AI again for this friend. The same key again changes nothing (204). 400 for a key that isn't a pattern; 404 when they aren't your friend or are in Recently deleted.
@@ -1181,6 +1188,15 @@ extension APIProtocol {
             query: query,
             headers: headers
         ))
+    }
+    /// What Nudge knows: about you, and how much about each friend
+    ///
+    /// Your own lasting facts, each with its source line and that line's day, and each friend Nudge knows something about, with how many facts and patterns and the newest. Pages and friends in Recently deleted are left out. Remove a fact with PATCH /v1/notes/lines/:id (`known: removed`).
+    ///
+    /// - Remark: HTTP `GET /v1/knows`.
+    /// - Remark: Generated from `#/paths//v1/knows/get(getKnows)`.
+    internal func getKnows(headers: Operations.getKnows.Input.Headers = .init()) async throws -> Operations.getKnows.Output {
+        try await getKnows(Operations.getKnows.Input(headers: headers))
     }
     /// Remove a pattern from What Nudge knows
     ///

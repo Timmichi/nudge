@@ -29,6 +29,14 @@ const FriendPage = Found.extend({
   }),
 });
 
+// How you talk joins as its own list (specs/015-notes, "How you talk").
+const Known = z.object({
+  // Facts about you, newest day first. `text` is Nudge's short wording or your line's own words; `day` is the line's page.
+  you: z.array(z.object({ lineId: z.string(), text: z.string(), from: z.enum(["notes"]), day: z.string() })),
+  // Friends Nudge knows something about, the most first: how many facts and patterns, and the newest one's words.
+  friends: z.array(z.object({ friendId: z.string(), count: z.int(), newest: z.string() })),
+});
+
 // Finding lines across your pages (specs/015-notes, spec items 4 and 5). Needs your account.
 export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
@@ -83,6 +91,27 @@ export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clo
         // Each fact without its private flag, which is for Nudge's own use.
         const facts = (knows?.facts ?? []).map(({ lineId, day, text }) => ({ lineId, day, text }));
         return reply.send({ ...found, knows: { facts, patterns: knows?.patterns ?? [], replaced: knows?.replaced ?? [] } });
+      },
+    );
+
+    app.withTypeProvider<ZodTypeProvider>().get(
+      "/v1/knows",
+      {
+        schema: {
+          operationId: "getKnows",
+          summary: "What Nudge knows: about you, and how much about each friend",
+          description:
+            "Your own lasting facts, each with its source line and that line's day, and each friend Nudge knows " +
+            "something about, with how many facts and patterns and the newest. Pages and friends in Recently deleted " +
+            "are left out. Remove a fact with PATCH /v1/notes/lines/:id (`known: removed`).",
+          security: [{ bearerAuth: [] }],
+          response: { 200: Known, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        return reply.send(await notes.knowsAll(account.id, todayFor(account, clock()).date));
       },
     );
 

@@ -9141,6 +9141,131 @@
         }
       }
     },
+    "/v1/knows": {
+      "get": {
+        "operationId": "getKnows",
+        "summary": "What Nudge knows: about you, and how much about each friend",
+        "description": "Your own lasting facts, each with its source line and that line's day, and each friend Nudge knows something about, with how many facts and patterns and the newest. Pages and friends in Recently deleted are left out. Remove a fact with PATCH /v1/notes/lines/:id (`known: removed`).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "you": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lineId": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string",
+                            "enum": [
+                              "notes"
+                            ]
+                          },
+                          "day": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "lineId",
+                          "text",
+                          "from",
+                          "day"
+                        ]
+                      }
+                    },
+                    "friends": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "friendId": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "newest": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "friendId",
+                          "count",
+                          "newest"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "you",
+                    "friends"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/friends/{id}/patterns/{key}": {
       "delete": {
         "operationId": "hideFriendPattern",
