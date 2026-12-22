@@ -96,6 +96,14 @@ struct TapOutsideArea: Shape {
     func path(in rect: CGRect) -> Path {
         Path(rect).subtracting(Path { $0.addRects(toasts.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }) })
     }
+
+    /// The part of the screen a pill at `frame` (on screen, where it comes to rest) takes taps on. A pill slides down
+    /// from the top as it arrives, higher than `frame` until it settles, so until then its part runs from the top of
+    /// the screen down to `frame` (Tim, 2026-12-22: a quick Undo closed the tray).
+    static func pill(_ frame: CGRect, arriving: Bool) -> CGRect {
+        guard arriving else { return frame }
+        return CGRect(x: frame.minX, y: 0, width: frame.width, height: frame.maxY)
+    }
 }
 
 extension View {
@@ -111,6 +119,8 @@ private struct ToastFrame: ViewModifier {
     let chrome: ChromeState?
     let shown: Bool
     @State private var frame: CGRect?
+    /// Still sliding in (`NudgeMotion.pillIn`, a spring that settles in about half a second).
+    @State private var arriving = true
 
     func body(content: Content) -> some View {
         content
@@ -119,7 +129,13 @@ private struct ToastFrame: ViewModifier {
             } action: {
                 frame = $0
             }
-            .onChange(of: shown ? frame : nil, initial: true) { _, now in chrome?.toasts[id] = now }
+            .onChange(of: shown ? frame.map { TapOutsideArea.pill($0, arriving: arriving) } : nil, initial: true) {
+                _, now in chrome?.toasts[id] = now
+            }
+            .task {
+                try? await Task.sleep(for: .milliseconds(600))
+                arriving = false
+            }
             .onDisappear { chrome?.toasts[id] = nil }
     }
 }
