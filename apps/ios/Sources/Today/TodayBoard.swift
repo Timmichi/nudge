@@ -27,6 +27,8 @@ struct TodayBoard: Equatable, Sendable {
         /// The friends whose rhythm doing it renews ("↻ Renews rhythm"); none for most.
         var renewsRhythmFor: [String] = []
         var renewsRhythm: Bool { !renewsRhythmFor.isEmpty }
+        /// The server's one-line line ("Text Jeun"), for a nudge's answering card; nil once its words change here.
+        var shortSentence: String? = nil
     }
 
     /// A nudge's own fields, for its details sheet.
@@ -157,7 +159,8 @@ struct TodayBoard: Equatable, Sendable {
                                         }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars,
                                         shortSentence: bubble.shortSentence), bubble),
                                 nudge: bubble.kind == .nudge ? nudge(bubble) : nil,
-                                renewsRhythmFor: bubble.renewsRhythmFor?.map(\.friendId) ?? [])
+                                renewsRhythmFor: bubble.renewsRhythmFor?.map(\.friendId) ?? [],
+                                shortSentence: bubble.shortSentence)
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)
@@ -219,7 +222,7 @@ extension TodayBoard.Item {
             state: "open",
             friends: friends.map {
                 PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
-            })
+            }, shortSentence: shortSentence)
     }
 }
 
