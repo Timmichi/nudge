@@ -9,7 +9,8 @@ what building needs.
 1. Friends tab → search ends with "Add … as a friend" → name (or "Add from Contacts", see "Names and contact
    photo") → "How close are you?" (Inner circle, Close friends,
    Good friends, Keeping in touch) → the rhythm shows under it, already set (every week, 2 weeks, month, 3 months),
-   changeable to any rhythm or None → optional birthday → the friend is in the list at once.
+   changeable to any rhythm or None → optional birthday → optional pronouns (see "Pronouns") → the friend is in the
+   list at once.
 2. The list opens on "Who needs you": Needs you, This week, Everyone else, each row with pips and one status line.
 3. Holding a row opens its menu: change rhythm, take a break, edit, delete. ("We caught up" needs bubbles, so it comes
    with F4.)
@@ -34,6 +35,7 @@ because nothing else would use the answer. If a later feature needs closeness, i
 | `pips` | 1 to 5, starts at 3 | Current pips (Q34: room both ways); F7 owns the rules. |
 | `birthday_month`, `birthday_day` | 1 to 12, 1 to 31, both or neither | See question E. |
 | `birthday_year` | optional | Only to say how old they turn. |
+| `pronouns` | `she`, `he` or `they`, or empty | Optional, only for counting and filtering. See "Pronouns". |
 | `created_at`, `updated_at` | timestamps | |
 
 Not yet (each comes with its feature): contact handle, tags (below), birthday nudges on
@@ -47,8 +49,8 @@ differ: a pip change settled in a later check-in counts on the day things happen
 **`friend_changes`**: append-only history of what you changed by hand, so an edit never erases the story. Columns:
 `id`, `user_id`, `friend_id` (cascade), `kind` (`rhythm`, `break_started`, `break_moved`, `break_ended`; `tag_added` and `tag_removed` come with tags),
 `from_value` and `to_value` (text, empty for None), `at` (when it counted) and `created_at`. Written in the same
-transaction as the change. A name or
-birthday fix is a correction, not a change in the relationship, so it isn't logged.
+transaction as the change. A name, birthday or
+pronouns fix is a correction, not a change in the relationship, so it isn't logged.
 
 Neither history table is ever edited; rows go only with the friend or the account. Every table has `created_at` and
 `updated_at`, set by the database, history tables included: one rule, no exceptions (founder: "there should always be
@@ -68,18 +70,18 @@ for every route).
 | Call | Body | Answers |
 |---|---|---|
 | `GET /friends` | | 200 `{ groups: [{ group, friends: [...] }] }` in "Who needs you" order. See question G. |
-| `POST /friends` | `{ firstName, middleName?, lastName?, contactId?, rhythmDays?, birthday? }` | 201 the friend. 400 for a bad name, rhythm or date. |
+| `POST /friends` | `{ firstName, middleName?, lastName?, contactId?, rhythmDays?, birthday?, pronouns? }` | 201 the friend. 400 for a bad name, rhythm, date or pronouns. |
 | `GET /friends/:id` | | 200 the friend, or 404. |
-| `PATCH /friends/:id` | any of `firstName`, `middleName`, `lastName`, `contactId`, `rhythm: { days? }`, `birthday`, `removeBirthday: true`, `remove: ["middleName" \| "lastName" \| "contactId"]` | 200 the friend. Only the fields sent change. |
+| `PATCH /friends/:id` | any of `firstName`, `middleName`, `lastName`, `contactId`, `rhythm: { days? }`, `birthday`, `removeBirthday: true`, `pronouns`, `remove: ["middleName" \| "lastName" \| "contactId" \| "pronouns"]` | 200 the friend. Only the fields sent change. |
 | `PUT /friends/:id/break` | `{ until? }` | 200 the friend, on a break. See "Taking a break". |
 | `DELETE /friends/:id/break` | | 200 the friend, back from a break today; not on a break, nothing changes. |
 | `DELETE /friends/:id` | | 204, to Recently deleted with everything of theirs. See question H. |
 
-A friend reads: `{ id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, onBreak: { since,
+A friend reads: `{ id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday: { month, day, year } | null, pronouns: "she" | "he" | "they" | null, pips, lastCaughtUpOn, onBreak: { since,
 until } | null, status }`, one shared `Friend` schema in `openapi.json`. Requests never use null, because the generated
 Swift client can't send it (a nil field is left out): a field left out means "no change" (PATCH) or "none" (POST:
 no rhythm, no birthday, no year); clearing is said with a value, `rhythm: {}` for rhythm None, `removeBirthday:
-true`, and `remove` for the optional name parts and the contact link. A `birthday` sent in PATCH replaces the whole birthday, so `{ month, day }` with no year clears the year.
+true`, and `remove` for the optional name parts, the contact link and pronouns. A `birthday` sent in PATCH replaces the whole birthday, so `{ month, day }` with no year clears the year.
 `status` is the row's one line in the spec's on-screen words ("Rhythm 3 days overdue", "Rhythm due today", "Rhythm due
 tonight" from 6 pm, "Rhythm due Fri", "Rhythm due Dec 16", "Caught up Dec 3", "No rhythm"), worked out on the server in
 your time zone. A rhythm counts from the last catch-up (or the day you added them, before the first one), or from the
@@ -120,6 +122,55 @@ Decided 2026-12-06 (see `docs/history.md`).
   these contacts" without it, or access off), the sheet says the photo won't show and links to Settings.
 - **Existing friends:** the migration splits `name` at the first space: first word to `first_name`, the rest, trimmed,
   to `last_name` (empty when nothing is left).
+
+## Pronouns
+
+Decided 2026-12-22 (`docs/decisions/2026-12-22-pronouns.md`). Tim wanted the chat to answer "What's my ratio of
+girls to guys?", stored on each friend and shown as pronouns, not as "girl, guy, other".
+
+- **The row:** **Pronouns**, optional, with three choices side by side: She/her, He/him, They/them. Nothing picked is
+  the default and is fine. It's a `NudgeField` holding three `ChoicePill`s, the same pills as the rhythm picker: white,
+  navy when picked. No new component and no icon.
+- **Where it's set:** Add a friend, on the "How close are you with Noah?" step, under Birthday; and Edit friend, under
+  Birthday. Board "Exploring · pronouns on a friend" in `nudge-explore-social.pen`. Add from Contacts leaves it empty.
+- **Changing and clearing:** tapping another choice moves the pick. Tapping the picked one again clears it, so
+  nothing is picked. On Edit, Save sends only what changed: `pronouns` for a new pick, `remove: ["pronouns"]` for a
+  cleared one. The row is the same height picked or not, so nothing on the sheet moves.
+- **Fit:** 8 points between the label and the pills, each pill a third of the row, every choice on one line. The row
+  comes last, so on a 402 x 874 screen it starts partly behind the buttons and you scroll to it: the buttons stay
+  put and the fields scroll behind them, as `NudgeSheet` already does. Edit friend opens at full height.
+- **Existing friends** start empty. Nudge never fills it in or guesses it: not from a name, a photo, Contacts or a
+  note.
+- **What reads it:** counting and filtering only. The chat's friend look-ups (spec 010, `tools.md`) can filter by it
+  and count by it: "What's my ratio of girls to guys?" counts She/her against He/him and says how many are They/them
+  and how many aren't set. Nothing else uses it. Nudge's own sentences, notifications and the titles it writes keep
+  using names (`docs/copy.md`, rule 3), and nudges, the note reader and the friend page don't read it.
+- **What the AI gets:** the field goes to the AI only inside a look-up result that counts or filters by it: the
+  counts, or the friends that matched. It is never in the friends list sent with every message, and never sent with
+  notes or nudges.
+- **Private:** only you see it. In v1.1 a linked friend never sees what you picked for them.
+- **Not logged** in `friend_changes`: like a name, it's a correction, not a change in the relationship.
+
+**API.** `POST /friends` and `PATCH /friends/:id` take `pronouns: "she" | "he" | "they"`: left out is none on POST
+and no change on PATCH. `remove: ["pronouns"]` clears it; sending `pronouns` and removing it at once is 400
+`bad_request`, as for the name parts. Any other value is 400 `bad_request`. Every friend reads with `pronouns: "she" |
+"he" | "they" | null` (`GET /friends`, `GET /friends/:id`, and every route that answers with a friend). In code one
+Zod enum, `Pronouns = z.enum(["she", "he", "they"])`, used by `AddFriend`, `ChangeFriend` (`Removable` gains
+`"pronouns"`) and `FriendShape` (`.nullable()`), so the generated Swift client gets one `Pronouns` enum.
+
+**Migration** `0034_friend_pronouns` (the next number on main on 2026-12-22; if another migration merges first, it
+takes the next free one):
+
+```sql
+-- A friend's pronouns (specs/003-friends, "Pronouns"): optional, only for counting and filtering. Every friend
+-- already saved starts empty. Added NOT VALID and then validated, as in 0004.
+ALTER TABLE "friends" ADD COLUMN "pronouns" TEXT;
+ALTER TABLE "friends" ADD CONSTRAINT "friends_pronouns" CHECK ("pronouns" IN ('she', 'he', 'they')) NOT VALID;
+ALTER TABLE "friends" VALIDATE CONSTRAINT "friends_pronouns";
+```
+
+Adding a column that can be empty changes no row, and the release before simply doesn't read it, so a rollback is
+safe. Prisma: `pronouns String? @map("pronouns")` on `Friend`.
 
 ## Friend history
 
@@ -196,5 +247,7 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   friend history screen.
 - Pips in the list order (F7, when pips can first change): anyone at 1 or 2 pips joins Needs you, and Everyone else
   puts fewest pips first.
+- Pronouns: more choices (she/they, he/they, your own words) if a tester asks. The note reader using a friend's
+  pronouns to tell who "she" is in a note is a new use, so it needs Tim's OK first.
 - Drop `friends.name` and its trigger once no running or rollback-target release reads or writes it (at least two
   releases after this one), and make `first_name` NOT NULL then.

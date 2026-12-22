@@ -32,7 +32,8 @@ erDiagram
 ## How the things connect
 
 - **User and friend.** A user keeps up with many friends. A friend is the user's own entry for someone: a name, a rhythm,
-  a birthday, the current pips (closeness is asked when adding, only to fill in the rhythm). It belongs to that one user and exists whether or not the person
+  a birthday, the current pips (closeness is asked when adding, only to fill in the rhythm), and optional pronouns
+  (She/her, He/him or They/them, only for the chat's counts; decision 2026-12-22). It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
 - **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_member`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble with friends who aren't on Nudge is yours alone, even when it lists them (v1.1); their joining Nudge later changes nothing, and sharing it with someone on Nudge is a separate manual invite (v1.1). Each person's row also says which of their own friends it's for (empty on the row of someone not on Nudge, who is the maker's friend entry). A promise marked "Only you" still has its
   friend: it means nobody else is in it. A promise to yourself has no friend (Q39). A nudge and a promise are the same thing with a
@@ -87,7 +88,7 @@ erDiagram
 | Feature | Adds |
 |---|---|
 | F1 Sign in and account | user (and, outside the database, the deleted-accounts list if question 3 is A) |
-| F2 Friends and rhythm | friend (with rhythm, birthday, current pips); the first pip change ("new friend"); friend change |
+| F2 Friends and rhythm | friend (with rhythm, birthday, current pips; pronouns added 2026-12-22); the first pip change ("new friend"); friend change |
 | F3 Today | bubble (the shape; Today reads it) and bubble member (one row, its owner) |
 | F4 Promises and Coming up | promises in bubble (day, time, place, first day) and done on, on bubble member |
 | F5 Nudges from Nudge, F5b birthdays | nudges in bubble; AI call |

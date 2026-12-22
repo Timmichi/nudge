@@ -6,7 +6,7 @@ How Nudge's words are written. This covers every word a person reads: on screen,
 
 1. **Say what happened, then what to do,** with the real name, day and time. "You missed Monday and Tuesday" is better than "Two days were missed".
 2. **Use everyday words.** Use the on-screen words from CLAUDE.md's Words table (Promise, Nudge, Streak, Reminder, Rhythm) and the lines Tim has approved ("↻ Renews your rhythm with June"). Other spec words need a plain rewrite: settle, window, cleared day, quiet day, catch-up, counts. "Settle yesterday" becomes "Answer yesterday by 8:40 PM".
-3. **Use names, never he or she.** The app doesn't know pronouns.
+3. **Use names, never he or she.** A friend's pronouns, when you set them, are only for counting (decision 2026-12-22); Nudge's own words still use the name.
 4. **Keep it short.** Titles are a few words. A body is one or two short sentences, with one idea each.
 5. **Make buttons say what happens:** "Promise it", "Start again today", "Keep it". Never use "OK" or "Yes" when a verb fits, and never show two buttons that do the same thing.
 6. **Warn without scolding.** Say what happens, the fix, and that the choice is still allowed: "Saturday is after Noah's due day. Pick Fri Dec 11 or earlier. Saturday still works, but it won't keep your rhythm."
