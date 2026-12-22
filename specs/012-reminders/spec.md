@@ -41,8 +41,9 @@ reminders tray and Nudge's own notifications.
 7. **A promise with a time reminds you.** Every promise gets a Remind me row, however it was made, the chat's cards
    too. With a time it's on by itself, an hour before (7 days before and that morning for a promise more than 7 days
    ahead). With no time it starts off; turning it on suggests 9 AM that day, or an hour from now once 9 AM has passed.
-   Adding a time turns it on, removing the time turns it back off, and a ping picked by hand is never changed by code
-   (Tim, 2026-12-21; this replaces Q33's "always switched on"). Example: "Dinner with Noah, Fri 7 PM" pings Fri 6 PM,
+   Adding a time turns it on, removing the time turns it back off, and a choice you made yourself (a ping picked by
+   hand, or Remind me switched on or off) is never changed by code (Tim, 2026-12-21; this replaces Q33's "always
+   switched on"). Example: "Dinner with Noah, Fri 7 PM" pings Fri 6 PM,
    and its bubble shows "7 PM" and a small bell; "Gym, Fri" pings only if you turn it on. Moving it (its day or its time) moves its
    pings by as much, and a quiet line under Remind me says so with a way back: "Reminder moved to Sat 6 PM · Keep
    the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). Keeping it early with a ping still to come asks "Keep your reminder for Sat 9 AM?" (Keep it, Mark it done too);
@@ -78,7 +79,8 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 - "Still need it?" shows on the 3rd day after a reminder's day, not before; New day, Done and Delete each act at once
   and Undo puts the reminder back as it was; ignoring it changes nothing anywhere else.
 - A promise with a time starts with Remind me on, one with none starts off, and gaining or losing a time switches it,
-  unless a ping was picked by hand.
+  unless a ping was picked by hand or Remind me was switched by hand (switched off for "Dinner, Fri 7 PM", it stays
+  off when its time is removed and added back).
 - A promise's default pings match the three cases above, across time zones, the 3 AM day end (a promise on Monday at
   12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM) and daylight-saving nights (rule tests).
 - Moving a promise shifts its pings still to come by the same amount; "Keep the old time" puts those pings back as
@@ -144,7 +146,9 @@ and details he can see at a glance.
 - Reminders keep pinging by default; only a promise's row starts off with no time (Tim, 2026-12-21). On a made
   promise, the server counts a ping as picked by hand when it is neither the default the promise got when it was made
   nor an hour before its time, its time, or 9 AM on a day with no time; gaining or losing a time leaves such a row as
-  it is.
+  it is. Remind me counts as switched by hand once the user flips it on the promise's card, or when the New promise
+  card saves it the other way from how it starts (off with a time, on without); from then on the switch stays as the
+  user left it.
 - Promises made before F11 ships start with the row off, so nothing pings by surprise.
 - "Make it a reminder instead" keeps the promise's pings still to come; with none, 9 AM on its day (or an hour from
   now). The promise is called off before its day, which never counts against you.
