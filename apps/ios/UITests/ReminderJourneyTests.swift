@@ -4,11 +4,12 @@ import XCTest
 /// "Nudge Journeys" scheme, like the other journeys. The simulator needs its on-screen keyboard (I/O › Keyboard ›
 /// Connect Hardware Keyboard off).
 final class ReminderJourneyTests: XCTestCase {
-    /// Spec 1 and 4: ＋ Reminder opens the card for Just me with the server's default ping; Save reminder makes it, and
-    /// it's in the tray with the button's count at 1. Its ping is still to come (an hour from now), so ticking it asks
+    /// Spec 1 and 4, and the quick card (Tim, 2026-12-21): ＋ Reminder opens the card for Just me with the keyboard up
+    /// in WHAT, Save faint until WHAT has words, the server's default ping on the time chip, and Details hidden until
+    /// "+ Details", which opens without the card growing; saved, it's in the tray with the button's count at 1. Its ping is still to come (an hour from now), so ticking it asks
     /// "Keep your reminder for …?"; Mark it done takes it out, with the Undo pill, and the count goes to 0.
-    /// Break: the card not saving, the tray not reading Today's reminders, the tick marking it done without asking, or
-    /// the row staying after Mark it done.
+    /// Break: the card opening without the keyboard, the card growing when Details opens, the tray not reading Today's reminders, the tick
+    /// marking it done without asking, or the row staying after Mark it done.
     @MainActor
     func testMakeAReminderSeeItInTheTrayAndTickIt() throws {
         let app = XCUIApplication()
@@ -25,21 +26,24 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["NEW REMINDER · JUST ME"].waitForExistence(timeout: 5)
                 || app.staticTexts["New reminder · Just me"].exists, "The card should open for Just me")
-        let what = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "placeholderValue == %@", "What do you want to remember?")).firstMatch
-        XCTAssertTrue(what.waitForExistence(timeout: 5))
-        what.tap()
-        app.typeText("Call the dentist\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        XCTAssertFalse(app.buttons["Save reminder"].isEnabled, "Save should wait for WHAT to have words")
+        XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
+        app.typeText("Call the dentist")
         let time = app.buttons["Remind me"]
         XCTAssertTrue(time.waitForExistence(timeout: 5), "The card should have the time chip")
         // "Today" until the server's default is read, then its time.
         let readDefault = expectation(for: NSPredicate(format: "value ENDSWITH 'M'"), evaluatedWith: time)
         wait(for: [readDefault], timeout: 5)
-        XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
         attachScreenshot(named: "1-card")
 
+        // + Details opens the field in room the card already had, so Save doesn't move.
+        let saveAt = app.buttons["Save reminder"].frame.minY
+        app.buttons["+ Details"].tap()
+        app.typeText("Ask about the cleaning")
+        XCTAssertEqual(app.buttons["Save reminder"].frame.minY, saveAt, "The card should keep its height")
         app.buttons["Save reminder"].tap()
-        XCTAssertTrue(app.buttons["Save reminder"].waitForNonExistence(timeout: 10), "Save reminder should close it")
+        XCTAssertTrue(app.buttons["Save reminder"].waitForNonExistence(timeout: 10), "Save should close it")
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
 
@@ -75,12 +79,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
         XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before a reminder that pings")
         plus.tap()
-        let what = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "placeholderValue == %@", "What do you want to remember?")).firstMatch
-        XCTAssertTrue(what.waitForExistence(timeout: 5))
-        what.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
         app.typeText("Call the dentist\n")
-        app.buttons["Save reminder"].tap()
 
         XCTAssertTrue(dontAllow.waitForExistence(timeout: 10), "iOS should ask right after the save (uninstall first)")
         attachScreenshot(named: "8-ask")
@@ -104,12 +104,8 @@ final class ReminderJourneyTests: XCTestCase {
         let plus = app.buttons["New reminder"]
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
         plus.tap()
-        let what = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "placeholderValue == %@", "What do you want to remember?")).firstMatch
-        XCTAssertTrue(what.waitForExistence(timeout: 5))
-        what.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
         app.typeText("Call the dentist\n")
-        app.buttons["Save reminder"].tap()
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
         // The pill names it too; once it's gone, the words are the row's alone.
@@ -127,10 +123,10 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(words.waitForExistence(timeout: 5), "The card should hold its words")
         // At the field's far end, so the cursor lands after the words.
         words.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        app.typeText(" at 4\n")
+        app.typeText(" at 4")
         attachScreenshot(named: "5-change")
-        app.buttons["Save reminder"].tap()
-        XCTAssertTrue(app.buttons["Save reminder"].waitForNonExistence(timeout: 10), "Save should close the card")
+        app.typeText("\n")
+        XCTAssertTrue(app.buttons["Save reminder"].waitForNonExistence(timeout: 10), "Return should save it")
         XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Still one reminder, changed")
         XCTAssertTrue(app.staticTexts["Reminder changed"].waitForNonExistence(timeout: 10))
 

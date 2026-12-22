@@ -20,6 +20,18 @@ struct ReminderCardTests {
             ReminderTextField.fitted(String(repeating: "👨‍👩‍👧‍👦", count: 21), limit: 140)
                 == String(repeating: "👨‍👩‍👧‍👦", count: 20))
     }
+
+    /// Return in What saves (Tim, 2026-12-21), wherever the cursor is, and when autocorrect swaps the last word as it's
+    /// pressed; a paste that ends in a line break brings more than a few letters and doesn't (from /code-review on
+    /// #746). Break: Return counted only at the very end of the words, or a pasted line saving the card.
+    @Test func returnInWhatSaves() {
+        #expect(ReminderTextField.returned(old: "Call the dentist", typed: "Call the dentist\n"))
+        #expect(ReminderTextField.returned(old: "Call the denti", typed: "Call the dentist\n"))
+        #expect(ReminderTextField.returned(old: "Call the dentist", typed: "Call\n the dentist"))
+        #expect(ReminderTextField.returned(old: "Call the dentsit", typed: "Call the dentist\n"))
+        #expect(!ReminderTextField.returned(old: "", typed: "Buy milk\n"))
+        #expect(!ReminderTextField.returned(old: "Gym", typed: "Gym\nRun\n"))
+    }
 }
 
 /// The reminder card's time chip (Tim, 2026-12-21: Remind me folded into the day and time chip).

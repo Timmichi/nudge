@@ -7,6 +7,8 @@ public struct ReminderSheetSample: View {
     @State private var what = "See Noah before he leaves"
     @State private var details = ""
     @State private var showsDetails = false
+    @FocusState private var whatTyping: Bool
+    @FocusState private var detailsTyping: Bool
 
     public init() {}
 
@@ -14,8 +16,12 @@ public struct ReminderSheetSample: View {
         NudgeSheet(eyebrow: ReminderFor.friend(.noah).eyebrow) {
             ReminderFields(
                 what: $what, details: $details, time: "Sat, Mar 21 · 9 AM", happens: nil, who: .friend(.noah),
-                showsDetails: showsDetails, changeTime: {}, changeHappens: {}, changeWho: {},
-                addDetails: { showsDetails = true })
+                showsDetails: showsDetails, whatTyping: $whatTyping, detailsTyping: $detailsTyping, onReturn: {},
+                changeTime: {}, changeHappens: {}, changeWho: {},
+                addDetails: {
+                    showsDetails = true
+                    detailsTyping = true
+                })
         } footer: {
             ReminderCardButtons(place: .sheet, canSave: !what.isEmpty, save: {}, other: {})
         }
