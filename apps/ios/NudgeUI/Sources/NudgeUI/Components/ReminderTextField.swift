@@ -37,6 +37,8 @@ public struct ReminderTextField: View {
     public var body: some View {
         VStack(alignment: .trailing, spacing: NudgeSpace.xs) {
             TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical)
+                // Up to five lines, then it scrolls inside: longer would push the counter and the day under the keyboard.
+                .lineLimit(1...5)
                 .submitLabel(.return)
                 .focused(typing)
                 .onChange(of: text, initial: true) { _, typed in
