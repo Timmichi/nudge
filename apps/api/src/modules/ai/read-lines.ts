@@ -1,15 +1,18 @@
 // Notes' reading call (specs/015-notes, "Reading a line"; plan.md, the reading call): one call reads every line of yours
 // not read yet, up to 50, and answers who each is about (your friends as f1, f2, "me", "none" or "unsure"), its date
-// words as written, and whether it's a lasting fact. Code checks each label is on the list and writes Nudge's tags; a
-// removed tag never comes back. Only with Allow given, not paused, the
+// words as written, and whether it's a lasting fact. Code checks each label is on the list, reads the date words
+// (lineDate) and writes Nudge's tags; a removed tag or date never comes back. Only with Allow given, not paused, the
 // agent on, and under the reading call's 100 a day and the month's cap; lines with crisis words are marked read and
 // never sent. The words go to the AI log (14 days, contact details masked, as for the chat), never to the app's logs.
+import { randomUUID } from "node:crypto";
 import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import type pg from "pg";
 import { z } from "zod";
 import { inTransaction } from "../../db.js";
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import { plainName } from "../../rules/friend-names.js";
+import { lineDate, type FoundDate } from "../../rules/line-dates.js";
+import { addDates, foundAt } from "../notes/dates.js";
 import { yourFriends } from "../notes/save-page.js";
 import { capHit, logCall, MODEL } from "./calls.js";
 import { hasOtherMarker, mask } from "./contact-details.js";
@@ -20,6 +23,8 @@ export const MOST_LINES = 50;
 // Tagged lines just above a line, sent so "She's been vegetarian" can follow a Priya line.
 const ABOVE = 2;
 const FACT_MAX = 80;
+// note_tags.said holds at most 40 characters.
+const SAID_MAX = 40;
 // A background call, a few seconds after a save: no one is waiting on screen.
 const READ_WAIT: Wait = { within: 60_000, retries: 1 };
 
@@ -171,6 +176,8 @@ async function markRead(db: Pick<pg.PoolClient, "query">, userId: string, line: 
 // Writes each answer under the note lock, on lines whose words haven't changed since they were sent. A line the
 // answer left out is marked read too, so it isn't paid for again.
 async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answer: Answers, friendOf: Map<string, string>, now: Date) {
+  // This call's people: "p1" from another call is another person, and "r:" never starts code's "<line id>:Sam".
+  const call = randomUUID().slice(0, 8);
   await inTransaction(pool, async (db) => {
     await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
     for (const [i, line] of lines.entries()) {
@@ -187,7 +194,17 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
           [line.noteId, userId, line.id, friendId, n],
         );
       }
+      await askWho(db, userId, line, said.unsure, friendOf, call);
       if (said.who.includes("me")) await db.query("update note_lines set about_me = 'auto' where id = $1 and user_id = $2 and about_me is null", [line.id, userId]);
+      const dates: FoundDate[] = [];
+      for (const words of said.dateWords.slice(0, 2)) {
+        const at = foundAt(line.text, words);
+        const date = at === null ? null : lineDate(words, line.writtenOn);
+        // The same words twice, or words inside the other's ("Jan 3" in "Jan 3 to 10"), are one date.
+        const overlaps = dates.some((d) => at !== null && d.at < at + words.length && at < d.at + d.words.length);
+        if (date !== null && at !== null && !overlaps) dates.push({ ...date, words, at });
+      }
+      if (dates.length > 0) await addDates(db, userId, line.id, line.text, dates);
       if (said.lasting) {
         // The AI saw contact details as markers: a fact with one would read "[phone 1]", so the line's own words show.
         const worded = said.fact === null || hasOtherMarker(said.fact, new Map()) ? null : said.fact;
@@ -196,4 +213,42 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
       }
     }
   });
+}
+
+// The line's "Who?"s: one a word (two "she"s merged, and two words sharing a likely friend), only with a likely friend
+// on the list, and none for words the line already asks about ("Sam?") or for a person one of whose friends is already
+// on the line, tagged or removed.
+async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, unsure: Answers["lines"][number]["unsure"], friendOf: Map<string, string>, call: string) {
+  const groups = new Map<string, { said: string; friendIds: string[]; person: string }>();
+  for (const person of unsure) {
+    const said = Array.from(person.said.trim()).slice(0, SAID_MAX).join("");
+    const friendIds = person.likely.flatMap((label) => friendOf.get(label) ?? []);
+    if (said.length === 0 || friendIds.length === 0) continue;
+    const group = groups.get(said.toLowerCase());
+    if (group === undefined) groups.set(said.toLowerCase(), { said, friendIds, person: `r:${call}:${person.person.slice(0, 20)}` });
+    else group.friendIds.push(...friendIds);
+  }
+  // Two words with a likely friend in common are one "Who?" (a friend has one row a line), asked by the first word.
+  const merged: { said: string; friendIds: string[]; person: string }[] = [];
+  for (const group of groups.values()) {
+    const same = merged.find((m) => m.friendIds.some((id) => group.friendIds.includes(id)));
+    if (same === undefined) merged.push(group);
+    else same.friendIds.push(...group.friendIds);
+  }
+  const onLine = await db.query<{ friend_id: string; said: string | null }>(
+    "select friend_id::text, lower(said) as said from note_tags where line_id = $1 and user_id = $2",
+    [line.id, userId],
+  );
+  for (const group of merged) {
+    const friendIds = [...new Set(group.friendIds)];
+    if (onLine.rows.some((row) => row.said === group.said.toLowerCase() || friendIds.includes(row.friend_id))) continue;
+    for (const [n, friendId] of friendIds.entries()) {
+      await db.query(
+        `insert into note_tags (note_id, user_id, line_id, friend_id, state, said, person, created_at)
+         values ($1, $2, $3, $4, 'unsure', $5, $6, now() + $7 * interval '1 millisecond')
+         on conflict (line_id, friend_id) do nothing`,
+        [line.noteId, userId, line.id, friendId, group.said, group.person, n],
+      );
+    }
+  }
 }

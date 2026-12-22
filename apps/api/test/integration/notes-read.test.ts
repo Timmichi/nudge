@@ -52,6 +52,7 @@ interface Line {
   text: string;
   tags: { friendId: string; state: string }[];
   me: string | null;
+  unsure: { said: string; friendIds: string[] }[];
   dates: { place: number; on: string; until: string | null; span: string; sure: boolean }[];
 }
 const line = (text: string) => ({ id: randomUUID(), text });
@@ -133,6 +134,31 @@ describe("readLines", () => {
     expect((await page(a)).lines.map((l) => l.tags)).toEqual([[], [], []]);
   });
 
+  // Spec: the reading call copies date words and code reads them ("wensday", a typo code skips on save); words not in
+  // the line are no date; a date you removed never comes back from the same words; the same words twice are one chip
+  // (from /code-review). Break: a typo left undated, an invented date saved, No date undone by the reading call, or two
+  // Wednesday chips.
+  it("dates the line from the words it copies, never over a removed date", async () => {
+    const surgery = line("Noah's surgery wensday");
+    const dinner = line("Dinner with Priya on Friday");
+    await save(a, [surgery, dinner]);
+    await call(a, "PATCH", `/v1/notes/lines/${dinner.id}`, { date: { place: 1, to: null } });
+    answerFor = (sent) => [
+      { ref: ref(sent, surgery.text), dateWords: ["wensday", "Wensday"] },
+      { ref: ref(sent, dinner.text), dateWords: ["Friday", "Jan 5"] },
+    ];
+    await read(a);
+    expect((await page(a)).lines.map((l) => l.dates)).toEqual([[{ place: 1, on: "2032-06-16", until: null, span: "day", sure: true }], []]);
+    // From /code-review: a removed span written another way ("Jan 3 - 10") still keeps "Jan 3" from coming back.
+    const trip = line("Priya's trip Jan 3 to 10");
+    await save(a, [surgery, dinner, trip]);
+    await call(a, "PATCH", `/v1/notes/lines/${trip.id}`, { date: { place: 1, to: null } });
+    await save(a, [surgery, dinner, { id: trip.id, text: "Priya's trip Jan 3 - 10" }]);
+    answerFor = (sent) => [{ ref: ref(sent, "Priya's trip Jan 3 - 10"), dateWords: ["Jan 3"] }];
+    await read(a);
+    expect((await page(a)).lines[2]?.dates).toEqual([]);
+  });
+
   // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.
   it("reads a refused line once", async () => {
     await save(a, [line("Something the model turns down")]);
@@ -157,6 +183,63 @@ describe("readLines", () => {
     const known = await pool.query("select known, known_text from note_lines where id = $1", [number.id]);
     expect(known.rows).toEqual([{ known: "nudge", known_text: null }]);
     expect((await page(a)).lines[1]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+  });
+
+  // Spec: "Who?" lists the likely friends, and with none likely there is no "Who?"; at most one "Who?" a word on a line
+  // (two "she"s become one). Break: a "Who?" with nobody in it, a friend off the list offered, or two menus for "she".
+  it("asks Who? only with a likely friend, once a word", async () => {
+    const lena = await friend(a, "Lena");
+    const moving = line("She said her sister is moving");
+    const stranger = line("He was rude at the cafe");
+    const visit = line("Her mum said she can visit");
+    await save(a, [moving, stranger, visit]);
+    answerFor = (sent) => [
+      {
+        ref: ref(sent, moving.text),
+        who: ["unsure"],
+        unsure: [
+          { said: "She", likely: [friendRef(sent, "Priya"), "f9"], person: "p1" },
+          { said: "she", likely: [friendRef(sent, "Lena")], person: "p2" },
+          { said: "her sister", likely: [], person: "p3" },
+        ],
+      },
+      { ref: ref(sent, stranger.text), who: ["unsure"], unsure: [{ said: "He", likely: ["f9"], person: "p4" }] },
+      {
+        ref: ref(sent, visit.text),
+        who: ["unsure"],
+        unsure: [
+          { said: "Her", likely: [friendRef(sent, "Lena")], person: "p5" },
+          { said: "she", likely: [friendRef(sent, "Priya"), friendRef(sent, "Lena")], person: "p5" },
+        ],
+      },
+    ];
+    await read(a);
+    // From /code-review: two words sharing a likely friend are one "Who?", with every friend it could be.
+    expect((await page(a)).lines.map((l) => l.unsure)).toEqual([[{ said: "She", friendIds: [priya, lena] }], [], [{ said: "Her", friendIds: [lena, priya] }]]);
+  });
+
+  // Spec: "answering "Who?" on one line answers those lines too", for lines the reading call said are the same person;
+  // a key from another call is another person, and never looks like code's "<line id>:Sam". Break: one answer missing
+  // the page's other line, or joining a line read in another call.
+  it("answers the same person on the page's other lines, within one call", async () => {
+    const lena = await friend(a, "Lena");
+    const veg = line("She's vegetarian");
+    const job = line("She got the job");
+    await save(a, [veg, job]);
+    const unsure = (sent: Sent) => [{ said: "She", likely: [friendRef(sent, "Priya"), friendRef(sent, "Lena")], person: "p1" }];
+    answerFor = (sent) => sent.lines.map((l) => ({ ref: l.ref, who: ["unsure"], unsure: unsure(sent) }));
+    await read(a);
+    const later = line("She moved to Denver");
+    await save(a, [veg, job, later]);
+    await read(a);
+    const keys = await pool.query<{ person: string }>("select distinct person from note_tags where user_id = $1 and state = 'unsure'", [a.id]);
+    expect(keys.rows.every((r) => r.person.startsWith("r:"))).toBe(true);
+    await call(a, "PATCH", `/v1/notes/lines/${veg.id}`, { who: { said: "She", answer: lena } });
+    expect((await page(a)).lines.map((l) => [l.tags, l.unsure.length])).toEqual([
+      [[{ friendId: lena, state: "you" }], 0],
+      [[{ friendId: lena, state: "you" }], 0],
+      [[], 1],
+    ]);
   });
 
   // Spec: no reading call before Allow; lines saved before Allow are read once it's given; 100 a day of its own. Phone
