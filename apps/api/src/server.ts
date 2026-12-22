@@ -27,6 +27,7 @@ import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createAgent, jobEnabled, tracesFor } from "./modules/agent/agent.js";
 import { forgetOldWords } from "./modules/ai/calls.js";
+import { readLines } from "./modules/ai/read-lines.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
 import { checkInStore } from "./modules/checkin/store.js";
@@ -87,6 +88,13 @@ const app = buildApp(
     }),
     traces,
     draftsOn: jobEnabled(process.env, "draft"),
+    // Never waited on: a save answers at once, and a failed ask is reported (the next save asks again).
+    readSoon: (userId) => {
+      queue.jobs?.readSoon(userId).catch((error: unknown) => {
+        app.log.error({ err: error, userId }, "asking for the reading call failed");
+        reportProblem("asking for Notes' reading call failed", error instanceof Error ? error.message : String(error));
+      });
+    },
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null
@@ -210,6 +218,17 @@ queue.jobs = await startJobs(
     );
     const error = pingsError ?? ownError;
     if (error !== null) throw error;
+  },
+  // Notes' reading call for one person. Message and stack only, as above: never the lines.
+  async (userId) => {
+    try {
+      return (await readLines(ai, pool, userId, new Date(), jobEnabled(process.env, "read"))) === "more";
+    } catch (error) {
+      const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+      app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "reading note lines failed");
+      reportProblem("reading one person's note lines failed", `${reason} (account ${userId})`);
+      return false;
+    }
   },
 );
 if (push === null) {

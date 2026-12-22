@@ -77,7 +77,8 @@ interface PageLine {
   me: boolean;
 }
 
-export type ReadResult = "read" | "nothing" | "not_allowed" | "capped" | "failed";
+// "more": read, and more lines wait for another call.
+export type ReadResult = "read" | "more" | "nothing" | "not_allowed" | "capped" | "failed";
 
 // Reads your unread lines once. `enabled` is the agent's switch (AGENT_ENABLED and AGENT_JOBS).
 export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, now: Date, enabled: boolean): Promise<ReadResult> {
@@ -98,7 +99,8 @@ export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, no
   const crisis = unread.rows.filter((l) => soundsLikeCrisis(l.text));
   for (const line of crisis) await markRead(pool, userId, line, now);
   const lines = unread.rows.filter((l) => !soundsLikeCrisis(l.text));
-  if (lines.length === 0) return "nothing";
+  const read = unread.rows.length === MOST_LINES ? "more" : "read";
+  if (lines.length === 0) return read === "more" ? read : "nothing";
   const cap = await capHit(pool, { id: userId, timeZone: you.timeZone }, now, "read_lines");
   const call = { userId, purpose: "read_lines" as const, inputTokens: 0, outputTokens: 0 };
   if (cap !== null) {
@@ -122,7 +124,7 @@ export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, no
   // paid for on every save until the day's cap (from /code-review).
   await saveAnswers(pool, userId, lines, answer.value ?? { lines: [] }, byRef, now);
   if (answer.value === null) return "failed";
-  return "read";
+  return read;
 }
 
 // Every line of the pages the unread lines are on, with who each is tagged to, for the lines above.

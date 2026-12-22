@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { NUDGES_JOB, PINGS_JOB, SETTLE_JOB, startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
+import { NUDGES_JOB, PINGS_JOB, READ_LINES_JOB, SETTLE_JOB, startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
 import { assertTestDatabase } from "../support/database.js";
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -12,6 +13,7 @@ afterAll(async () => {
 describe("the job queue", () => {
   it("starts against the same Postgres, keeps its own schema, and stops", async () => {
     const errors: Error[] = [];
+    const read: string[] = [];
     const jobs = await startJobs(
       assertTestDatabase(process.env.DATABASE_URL),
       (error) => errors.push(error),
@@ -19,6 +21,10 @@ describe("the job queue", () => {
       () => Promise.resolve(),
       () => Promise.resolve(),
       () => Promise.resolve(),
+      (userId) => {
+        read.push(userId);
+        return Promise.resolve(false);
+      },
     );
     expect(jobs.running()).toBe(true);
 
@@ -48,6 +54,23 @@ describe("the job queue", () => {
       [NUDGES_JOB],
     );
     expect(queue.rows).toEqual([{ policy: "singleton", retry_limit: 0, expire_seconds: 3300 }]);
+    // Notes' reading call (specs/015-notes): a job per person a few seconds after a save, at most one a minute: a
+    // second ask in the same minute waits for the next, and a third adds nothing. Break: each save reading at once (a
+    // call per keystroke pause), or asks after the first dropped (lines saved then never read).
+    const someone = randomUUID();
+    await Promise.all([jobs.readSoon(someone), jobs.readSoon(someone), jobs.readSoon(someone)]);
+    // Each in the person's group, read one at a time (from /code-review: a slow call and the next never overlap).
+    const waiting = await client.query<{ later: boolean; group_id: string }>(
+      `select start_after > now() + interval '1 second' as later, group_id from pgboss.job
+       where name = $1 and singleton_key = $2 order by start_after`,
+      [READ_LINES_JOB, someone],
+    );
+    expect(waiting.rows).toEqual([
+      { later: false, group_id: someone },
+      { later: true, group_id: someone },
+    ]);
+    for (let tries = 0; tries < 50 && read.length === 0; tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(read).toEqual([someone]);
 
     await jobs.stop();
     expect(jobs.running()).toBe(false);
