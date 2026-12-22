@@ -5,6 +5,13 @@ import type { ShownCard, TellTrace } from "../../src/modules/ai/tell.js";
 
 // The form's fields as the AI writes them (tell.ts, Form); read loosely, since a bad answer can have anything. The AI
 // writes "" for no ref, day or time; traces from before 2026-12-21 have null.
+interface Person {
+  name: string;
+}
+
+// The name a person was written as, from a trace of either age.
+const nameOf = (person: Person | string): string => (typeof person === "string" ? person : person.name);
+
 interface FormCard {
   kind?: string;
   ref?: string | null;
@@ -14,8 +21,9 @@ interface FormCard {
   day?: string | null;
   happensOn?: string | null;
   time?: string | null;
-  friends?: string[];
-  friend?: string | null;
+  // Each person as the AI wrote them: { name, friend, between } since #657 (a plain name in older traces).
+  friends?: (Person | string)[];
+  friend?: Person | string | null;
   pings?: { day: string; time: string | null }[];
   needed?: string[];
 }
@@ -100,7 +108,7 @@ const given = (value: string | null | undefined): string | null => (value == nul
 function cardSteps(form: FormCard, card: ShownCard, names: Map<string, string>): string[] {
   const steps: string[] = [];
   // Names: the AI copies them as you wrote them; the code finds your friend, or asks who it is.
-  const said = form.friends ?? (form.friend == null ? [] : [form.friend]);
+  const said = (form.friends ?? (form.friend == null ? [] : [form.friend])).map(nameOf);
   const ids = "friendIds" in card ? card.friendIds : card.friendId === null ? [] : [card.friendId];
   // A name written as your friend's ("Noah", "noah") needs no line; the rest ("Noa") matched the friends left over.
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

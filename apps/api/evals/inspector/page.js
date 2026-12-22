@@ -57,6 +57,23 @@ function marked(text) {
 }
 
 // Step 1: the request as the AI got it.
+// Your friends go in the second system block since #656 ("The user's friends to pick from …:" then a JSON list), not
+// in the message: read them from there, by short name.
+function friendNames(sent) {
+  const text = (sent.system ?? [])[1]?.text ?? "";
+  const list = text.slice(text.indexOf("\n") + 1);
+  try {
+    return JSON.parse(list).map((f) => f.name);
+  } catch {
+    return [];
+  }
+}
+
+// Nudge's rules: the first system block since #656 (a plain string before it).
+function rulesOf(sent) {
+  return typeof sent.system === "string" ? sent.system : ((sent.system ?? [])[0]?.text ?? "");
+}
+
 function sentStep(trace) {
   if (trace === null) return [];
   const { sent } = trace;
@@ -65,7 +82,7 @@ function sentStep(trace) {
   return [
     labelled("The message, as sent (phone numbers and emails hidden)", marked(asked.message)),
     labelled("Today", pre(`Nudge day ${asked.today}; clock ${asked.date} ${asked.time} (${asked.timeZone})`)),
-    labelled("Friends (short names only)", pre(asked.friends.join(", "))),
+    labelled("Friends (short names only)", pre(friendNames(trace.sent).join(", ") || "none")),
     labelled("Open cards (ref is the card's place in this list)", asked.cards ? json(asked.cards) : pre("none")),
     labelled("Turns so far", asked.turns.length === 0 ? pre("none") : asked.turns.map((t) => marked(`${t.from}: ${t.text}`))),
     asked.pinned ? labelled("Pinned card", pre(asked.pinned)) : null,
@@ -73,8 +90,8 @@ function sentStep(trace) {
     asked.alsoAbout ? labelled("Other friends the chat is about", json(asked.alsoAbout)) : null,
     ...notes.map((block) => labelled("Saved notes", marked(block.text))),
     labelled(
-      `Nudge's instructions (${sent.system.split("\n").length} lines)`,
-      el("details", {}, el("summary", {}, "Show"), pre(sent.system)),
+      `Nudge's instructions (${rulesOf(sent).split("\n").length} lines)`,
+      el("details", {}, el("summary", {}, "Show"), pre(rulesOf(sent))),
     ),
     labelled("Settings", pre(`${sent.model}, effort ${sent.output_config?.effort ?? "-"}, at most ${sent.max_tokens} tokens out`)),
     labelled("The whole request", el("details", {}, el("summary", {}, "Show"), json(sent))),
