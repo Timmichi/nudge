@@ -9,6 +9,8 @@ struct NotePageView: View {
     let photos: ContactPhotos
     /// Opened from "＋ Note": the keyboard comes up on the last line, where new words go.
     var startsTyping = false
+    /// Opened from a friend's lines or search: the page scrolls to this line.
+    var at: String?
     /// Back to the list: what was typed is sent, the list reads again, and a page that couldn't save is kept.
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
@@ -23,6 +25,10 @@ struct NotePageView: View {
     private static let titleField = "title"
 
     var body: some View {
+        ScrollViewReader { proxy in page(proxy) }
+    }
+
+    private func page(_ proxy: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.l) {
                 HStack {
@@ -57,6 +63,11 @@ struct NotePageView: View {
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .task {
             await store.load()
+            // Open from a friend's lines or search: the line in the middle of the screen, once it's laid out.
+            if let at, store.lines.contains(where: { $0.id == at }) {
+                await Task.yield()
+                proxy.scrollTo(at, anchor: .center)
+            }
             // "＋ Note": the keyboard on the last line once the push has ended and the lines are on screen (focus asked
             // for sooner may not take on a phone), unless the title or a line has it by then.
             guard startsTyping, !typingStarted else { return }
@@ -124,6 +135,7 @@ struct NotePageView: View {
                 ) { EmptyView() }
             }
         }
+        .id(typed.id)
     }
 
     /// The line as the server last sent it; a line not saved yet has no tags or dates.

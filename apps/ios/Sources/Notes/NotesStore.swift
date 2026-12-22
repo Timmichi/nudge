@@ -47,11 +47,17 @@ struct NoteDay: Identifiable, Equatable {
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     private let clock: any Clock<Duration>
+    /// Search on Notes (spec 015, "What you can do" 5): every line with the words typed, tagged or not.
+    let found: NoteLinesStore
 
     init(api: Client, clock: any Clock<Duration> = ContinuousClock()) {
         self.api = api
         self.clock = clock
+        found = NoteLinesStore("GET /v1/notes/search", read: NoteLinesStore.search(api, words: ""))
     }
+
+    /// Searches all notes for the words typed.
+    func search(_ words: String) async { await found.show(NoteLinesStore.search(api, words: words)) }
 
     /// The header's small line: whether today has a note yet.
     var countLine: String {
