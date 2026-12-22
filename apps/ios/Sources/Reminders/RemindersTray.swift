@@ -5,13 +5,14 @@ import SwiftUI
 /// from its first ping's day until it's ticked or deleted, soonest first, with its friend's face (none for Just me), its
 /// time or day, and a box to tick. Swipe right to tick, left to delete. "Still need it?" on a row 3 days late acts at
 /// once. The + opens the reminder card. A card opened from the tray opens over it, so the tray is still open when the
-/// card closes (Tim, 2026-12-21: it closed too easily). Tapping a row's words changes them right there, with More (the full card) and
-/// Done over the keyboard; tapping its time, name or face opens its card on that picker (Tim, 2026-12-21).
+/// card closes (Tim, 2026-12-21: it closed too easily). A row changes right where it is (spec 012, "Change it in the
+/// row"; Tim, 2026-12-22): its words with the keyboard and Done; its time or who in a small tray in the keyboard's
+/// place. No full card opens from a row.
 struct RemindersTray: View {
     let store: TodayStore
     let photos: ContactPhotos
-    /// A friend by id, for the row's face and "For Sam".
-    let friend: (String) -> FriendItem?
+    /// Your friends: a row's face and name, and who it can be for.
+    let friends: [FriendItem]
     @Environment(ChromeState.self) private var chrome
     /// Notifications off: the tray says so, with Turn on (decision 7).
     @Environment(PushNotifications.self) private var push: PushNotifications?
@@ -20,6 +21,8 @@ struct RemindersTray: View {
     @State private var peeking: String?
     /// The reminder whose words are changing in its row, and the words so far.
     @State private var changing: (reminder: ReminderItem, words: String)?
+    /// The row whose time or who is changing in the small tray, and what's picked so far.
+    @State private var picking: TrayPicking?
     /// Words saved from the tray, on their row until Today reads them back.
     @State private var sent: [String: String] = [:]
 
@@ -42,7 +45,7 @@ struct RemindersTray: View {
                     reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
                     friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
                     peeking: peeking == reminder.id, changing: changing?.reminder.id == reminder.id ? words : nil,
-                    beforeCard: finishChanging, peek: { peeking = reminder.id }, open: { open(reminder, $0) }
+                    beforeCard: finishChanging, peek: { peek(reminder) }, open: { open(reminder, $0) }
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
@@ -59,31 +62,29 @@ struct RemindersTray: View {
         // Its reminder gone (ticked or deleted elsewhere), or its details emptied: no bubble, and no catcher left.
         .onChange(of: reminders) { _, now in
             if let peeking, now.first(where: { $0.id == peeking })?.details.isEmpty != false { self.peeking = nil }
+            if let id = picking?.reminder.id, !now.contains(where: { $0.id == id }) { picking = nil }
             // The row whose words were changing left (ticked or deleted): nothing to save, and the bar comes back.
             if let id = changing?.reminder.id, !now.contains(where: { $0.id == id }) { changing = nil }
         }
         .toolbar {
             if changing != nil {
                 ToolbarItemGroup(placement: .keyboard) {
-                    // The word and the icon, as on the board; a toolbar draws a plain Label as its icon only.
-                    Button(action: more) {
-                        HStack(spacing: NudgeSpace.xs) {
-                            Image(systemName: "rectangle.bottomthird.inset.filled")
-                            Text("More")
-                        }
-                    }
                     Spacer()
                     Button("Done", action: finishChanging).fontWeight(.semibold)
                 }
             }
         }
+        // The time or who's small tray, drawn by the bottom in the keyboard's place.
+        .preference(key: TrayPicker.Key.self, value: pickerTray)
         .onChange(of: changing == nil) { _, done in
             // On the keyboard's curve: the tray rises and falls with it.
             withAnimation(NudgeMotion.keyboard()) { chrome.trayTyping = !done }
         }
-        // Closed with a tap outside, or another tab: the words typed are kept, as with Done.
+        // Closed with a tap outside, or another tab: the words typed are kept, as with Done; a time or who being
+        // picked is left as it was.
         .onDisappear {
             finishChanging()
+            picking = nil
             chrome.trayTyping = false
         }
     }
@@ -97,30 +98,89 @@ struct RemindersTray: View {
             }, done: finishChanging)
     }
 
+    /// A friend by id, for the row's face and "For Sam".
+    private func friend(_ id: String) -> FriendItem? { friends.first { $0.id == id } }
+
+    private func peek(_ reminder: ReminderItem) {
+        finishChanging()
+        endPicking()
+        peeking = reminder.id
+    }
+
+    private var pickerTray: TrayPicker? {
+        guard let picking else { return nil }
+        let id: String
+        switch picking.part {
+        case .time: id = "\(picking.reminder.id) time"
+        case .who: id = "\(picking.reminder.id) who"
+        }
+        return TrayPicker(
+            id: id,
+            view: AnyView(
+                TrayPickerView(
+                    picking: Binding {
+                        self.picking ?? picking
+                    } set: {
+                        self.picking = $0
+                    }, today: store.board?.days.first?.date ?? NudgeDay.of(.now), friends: friends, photos: photos,
+                    cancel: endPicking, keep: keepPicked)))
+    }
+
+    /// × on the small tray: the row stays as it was.
+    private func endPicking() {
+        guard picking != nil else { return }
+        withAnimation(NudgeMotion.keyboard()) { picking = nil }
+    }
+
+    /// ✓ on the small tray: the time or who picked is saved. A time already past isn't (the server refuses it): the
+    /// tray stays, and the pill says so.
+    private func keepPicked() {
+        guard let picking else { return }
+        switch picking.part {
+        case .time(let ping):
+            guard let shown = TrayPickerView.shownPing(picking.reminder) else { return endPicking() }
+            if ping != shown, ReminderWords.moment(ping).map({ $0 <= .now }) ?? false {
+                store.show(.note("That time has passed", detail: "Pick a later one"))
+                return
+            }
+            endPicking()
+            let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
+            Task {
+                await store.changeInRow(picking.reminder) { fields in
+                    fields.pings = picking.reminder.pings.map { $0 == shown ? ping : $0 }
+                }
+                // Moved to another day, it leaves today's tray: the pill says where it went.
+                if ping.day != shown.day, ping.day != today {
+                    store.show(
+                        .note("Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what))
+                }
+            }
+        case .who(let friendId):
+            endPicking()
+            Task { await store.changeInRow(picking.reminder) { $0.friendId = friendId } }
+        }
+    }
+
     private func close() {
         withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayOpen = false }
     }
 
-    /// The words change in the row; the time, the name or the face open its card on that picker.
+    /// The words change in the row with the keyboard; the time, the name or the face in the small tray.
     private func open(_ reminder: ReminderItem, _ part: ReminderRow.Part) {
         peeking = nil
         finishChanging()
         switch part {
-        case .words: changing = (reminder, sent[reminder.id] ?? reminder.what)
-        case .time: openCard(reminder, page: .times)
-        case .who: openCard(reminder, page: .who)
+        case .words:
+            endPicking()
+            changing = (reminder, sent[reminder.id] ?? reminder.what)
+        case .time:
+            guard let ping = TrayPickerView.shownPing(reminder) else { return }
+            withAnimation(NudgeMotion.keyboard()) { picking = TrayPicking(reminder: reminder, part: .time(ping)) }
+        case .who:
+            withAnimation(NudgeMotion.keyboard()) {
+                picking = TrayPicking(reminder: reminder, part: .who(reminder.friendId))
+            }
         }
-    }
-
-    private func openCard(_ reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil) {
-        store.editReminder(reminder, what: what, page: page)
-    }
-
-    /// More: the full card, with the words typed so far.
-    private func more() {
-        guard let (reminder, words) = changing else { return }
-        changing = nil
-        openCard(reminder, what: words)
     }
 
     /// Done, Return, the keyboard going, or the tray closing: the new words are saved, and stay on the row while
@@ -156,7 +216,8 @@ private struct TrayRow: View {
     let peeking: Bool
     /// Its words are changing in the row.
     let changing: ReminderRow.Changing?
-    /// Before a card opens over the tray: words changing in a row are saved, and the tray leaves the keyboard.
+    /// Before a card opens over the tray (Make it a promise): words changing in a row are saved, and the tray leaves
+    /// the keyboard.
     let beforeCard: () -> Void
     /// The note mark was tapped: its details bubble opens.
     let peek: () -> Void
@@ -251,10 +312,8 @@ private struct TrayRow: View {
         .accessibilityHidden(true)
     }
 
-    private func edit() {
-        beforeCard()
-        store.editReminder(reminder)
-    }
+    /// A tap on the row, or Edit in its menu: its words change right there.
+    private func edit() { open(.words) }
 
     /// "Sam", "Just me", or nothing while its friend isn't loaded (never "Just me" for a friend's reminder).
     private var who: String? {

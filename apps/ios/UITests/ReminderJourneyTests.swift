@@ -111,9 +111,9 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "9-off")
     }
 
-    /// Spec 6 and "Smaller rules": tapping a row opens its card to change it, and holding one shows its menu.
-    /// Back from the card, the tray is up again. Break: Edit doing nothing, Save making a second reminder rather than
-    /// changing this one, the tray gone after the card, or the menu missing Make it a promise.
+    /// Spec 6 and "Change it in the row": holding a row shows its menu, whose Edit changes the words right in the row
+    /// (Tim, 2026-12-22: no full card from the tray). Break: Edit doing nothing or opening the card, Return making a
+    /// second reminder rather than changing this one, or the menu missing Make it a promise.
     @MainActor
     func testChangeAReminderFromTheTrayThenDeleteItFromItsMenu() throws {
         let app = XCUIApplication()
@@ -136,21 +136,16 @@ final class ReminderJourneyTests: XCTestCase {
         row.press(forDuration: 1.0)
         XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5), "Holding it should show its menu")
         app.buttons["Edit"].tap()
-        XCTAssertTrue(
-            app.staticTexts["REMINDER · JUST ME"].waitForExistence(timeout: 5)
-                || app.staticTexts["Reminder · Just me"].exists, "Edit should open its card")
-        let words = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "value == %@", "Call the dentist")).firstMatch
-        XCTAssertTrue(words.waitForExistence(timeout: 5), "The card should hold its words")
+        let words = app.textFields.matching(NSPredicate(format: "value == %@", "Call the dentist")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Edit should put the words in a field in the row")
+        XCTAssertFalse(app.buttons["Save reminder"].exists, "Edit shouldn't open the card")
         // At the field's far end, so the cursor lands after the words.
         words.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         app.typeText(" at 4")
         attachScreenshot(named: "5-change")
         app.typeText("\n")
-        XCTAssertTrue(app.buttons["Save reminder"].waitForNonExistence(timeout: 10), "Return should save it")
         XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Still one reminder, changed")
-        // Opened from the tray, the card goes back to it (Tim, 2026-12-21).
-        XCTAssertTrue(app.buttons["Close reminders"].exists, "Back from the card, the tray should be up again")
+        XCTAssertTrue(app.buttons["Close reminders"].exists, "The tray should stay open")
         let changed = app.buttons["Call the dentist at 4"]
         XCTAssertTrue(changed.waitForExistence(timeout: 5), "The tray should show the new words")
         changed.press(forDuration: 1.0)
@@ -163,8 +158,8 @@ final class ReminderJourneyTests: XCTestCase {
 
     /// Tim's pick on the quick reminder board (2026-12-21): tapping a reminder's words in the tray puts the cursor
     /// there, the tray rises above the keyboard, and Done saves the new words with the count unchanged. Tapping who
-    /// it's for opens its card on "Who is it for?". Break: the tap opening the card instead, the keyboard covering the
-    /// tray, Done losing the words, or the name opening the card without its picker.
+    /// it's for opens the small tray in the keyboard's place, not the card (Tim, 2026-12-22). Break: the tap opening
+    /// the card instead, the keyboard covering the tray, Done losing the words, or the name opening the card.
     @MainActor
     func testChangeTheWordsRightInTheTray() throws {
         let app = XCUIApplication()
@@ -191,12 +186,14 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertLessThan(
             field.frame.maxY, app.keyboards.firstMatch.frame.minY, "The tray should sit above the keyboard")
         app.typeText(" and the fern")
-        let more = app.buttons["More"]
-        XCTAssertTrue(more.exists, "More should be over the keyboard, beside Done")
+        // Tim, 2026-12-22: no More (the full card) on the bar, only Done.
+        XCTAssertFalse(app.buttons["More"].exists, "The bar should have no More")
+        let done = app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch
+        XCTAssertTrue(done.exists, "Done should be over the keyboard")
         // Typing on the simulator drops the keyboard for a moment, and the tray with it; it rises again with the keyboard.
         let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add reminder'")).firstMatch
-        for _ in 0..<10 where add.frame.maxY >= more.frame.minY { usleep(200_000) }
-        XCTAssertLessThan(add.frame.maxY, more.frame.minY, "The tray should sit above More and Done")
+        for _ in 0..<10 where add.frame.maxY >= done.frame.minY { usleep(200_000) }
+        XCTAssertLessThan(add.frame.maxY, done.frame.minY, "The tray should sit above Done")
         attachScreenshot(named: "8-change-in-tray")
         // The bar's Done over the keyboard (the keyboard's own key is "done" too, and Return saves as well).
         app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
@@ -214,8 +211,53 @@ final class ReminderJourneyTests: XCTestCase {
 
         app.buttons["Just me"].tap()
         XCTAssertTrue(
-            app.staticTexts["Who is it for?"].waitForExistence(timeout: 5), "The name should open the card on who")
+            app.staticTexts["Changing who it's for"].waitForExistence(timeout: 5), "The name should open the small tray"
+        )
+        XCTAssertFalse(app.staticTexts["Who is it for?"].exists, "The name shouldn't open the card")
         attachScreenshot(named: "9-who")
+        app.buttons["Put it back"].tap()
+        XCTAssertTrue(app.staticTexts["Changing who it's for"].waitForNonExistence(timeout: 5), "× should close it")
+    }
+
+    /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's time changes in the small tray in the keyboard's
+    /// place; the full card never opens from the tray. Break: the time opening the card, or ✓ not moving the reminder.
+    @MainActor
+    func testChangeTheTimeRightInTheRow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Read the book\n")
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
+        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        button.tap()
+
+        let time = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' AM' OR label ENDSWITH ' PM'")).firstMatch
+        XCTAssertTrue(time.exists, "The row should show its time")
+        time.tap()
+        XCTAssertTrue(
+            app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time should open the small tray")
+        XCTAssertFalse(app.buttons["Save reminder"].exists, "The time shouldn't open the card")
+        // Two days on, which today's tray doesn't show.
+        let later = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", Self.dayName(inDays: 2)))
+            .firstMatch
+        XCTAssertTrue(later.exists, "The small tray should offer the days ahead")
+        later.tap()
+        attachScreenshot(named: "11-time-in-tray")
+        app.buttons["Keep it"].tap()
+        XCTAssertTrue(
+            app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "✓ should move it to that day, off today")
+    }
+
+    /// "Thursday" for the day two days from now.
+    private static func dayName(inDays days: Int) -> String {
+        let day = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
+        return day.formatted(.dateTime.weekday(.wide))
     }
 
     /// Spec 8: Remind me instead on a just-in-time nudge opens the reminder card with its words and friend, and saving
