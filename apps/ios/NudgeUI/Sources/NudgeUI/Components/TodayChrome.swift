@@ -328,7 +328,7 @@ public struct ReminderTray<Rows: View>: View {
             if let detail { Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
             if notificationsOff { NotificationsOffLine(turnOn: turnOn) }
             if let rows {
-                Text("Swipe right to complete · left to delete · tap for details")
+                Text("Tap the words to change them · swipe right when done")
                     .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
                 // The rows scroll when there are more than the space above the action bar holds.
                 ViewThatFits(in: .vertical) {
@@ -482,8 +482,8 @@ public struct NotificationsOffLine: View {
     VStack(spacing: NudgeChrome.gap) {
         Spacer()
         ReminderTray(count: 2, add: {}, onClose: {}) {
-            ReminderRow(what: "Pick up Sam's jersey", glance: "6 PM · Sam", person: .sam, tick: {})
-            ReminderRow(what: "Gym", glance: "7 PM · Just me", person: nil, tick: {})
+            ReminderRow(what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {})
+            ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {})
         }
         HStack(spacing: NudgeChrome.gap) {
             ActionBar()

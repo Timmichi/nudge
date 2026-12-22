@@ -204,8 +204,8 @@ extension ComponentsGallery {
                 ], selected: 1
             ).padding(.horizontal, -NudgeSpace.page)
             ReminderTray(count: 2, add: {}, onClose: {}) {
-                ReminderRow(what: "Pick up Sam's jersey", glance: "6 PM · Sam", person: .sam, tick: {})
-                ReminderRow(what: "Gym", glance: "7 PM · Just me", person: nil, tick: {})
+                ReminderRow(what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {})
+                ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {})
             }
             HStack(spacing: NudgeChrome.gap) {
                 ActionBar()

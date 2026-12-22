@@ -114,7 +114,8 @@ struct HomeView: View {
                                 ComingUpView(
                                     store: comingUp, photos: photos,
                                     friend: { id in friends.all.first { $0.id == id } },
-                                    onOpen: { today.sheet = .card(.edit($0)) }, onOpenReminder: today.editReminder)
+                                    onOpen: { today.sheet = .card(.edit($0)) },
+                                    onOpenReminder: { today.editReminder($0) })
                             }
                             tabPage(.friends) {
                                 FriendsView(

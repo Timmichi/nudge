@@ -72,12 +72,13 @@ struct BottomChrome: View {
                 aboveKeyboard = height
             }
         }
-        // Only the box and search ride on the keyboard.
-        .ignoresSafeArea(.keyboard, edges: docked ? [] : .bottom)
+        // Only the box, search and the tray while its words change ride on the keyboard.
+        .ignoresSafeArea(.keyboard, edges: docked || chrome.trayTyping ? [] : .bottom)
         .animation(motion, value: chrome.boxOpen)
         .animation(motion, value: chrome.searchOpen)
         .animation(motion, value: chrome.condensed)
         .animation(motion, value: chrome.trayOpen)
+        .animation(motion, value: chrome.trayTyping)
         .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
         .onChange(of: chrome.boxOpen) { _, open in typing = open }
         .onChange(of: searching) { _, now in chrome.searchTyping = now }
@@ -137,23 +138,28 @@ struct BottomChrome: View {
                     // into the button's corner, the glass slid sideways off the screen as it closed (Tim, 2026-12-21).
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
-            VStack(spacing: NudgeChrome.gap) {
-                if onToday {
-                    todayRow
-                } else {
-                    listRow
-                }
-                // Condensed, the capsule becomes the circle in the list's row: one glass, the same ID.
-                if !condensed {
-                    TabBar(selection: chrome.tabBinding, onSoftPage: !onToday).glassEffectID("tabs", in: glass)
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.size.height
-                        } action: {
-                            chrome.tabsHeight = $0
-                        }
+            // Changing a reminder's words, the tray sits straight on the keyboard (board "Exploring · quick reminders").
+            if !(onToday && chrome.trayTyping) {
+                VStack(spacing: NudgeChrome.gap) {
+                    if onToday {
+                        todayRow
+                    } else {
+                        listRow
+                    }
+                    // Condensed, the capsule becomes the circle in the list's row: one glass, the same ID.
+                    if !condensed {
+                        TabBar(selection: chrome.tabBinding, onSoftPage: !onToday).glassEffectID("tabs", in: glass)
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.height
+                            } action: {
+                                chrome.tabsHeight = $0
+                            }
+                    }
                 }
             }
         }
+        // Clear of the More and Done bar iOS floats over the keyboard.
+        .padding(.bottom, chrome.trayTyping ? NudgeChrome.keyboardBar : 0)
     }
 
     /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.

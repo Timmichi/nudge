@@ -71,9 +71,28 @@ extension TodayStore {
         }
     }
 
-    /// A row tapped in the tray, or Edit in its menu: its card, to change it.
-    func editReminder(_ reminder: ReminderItem) {
-        sheet = .editReminder(reminder)
+    /// A row tapped in the tray, or Edit in its menu: its card, to change it. From the tray, with the words typed there
+    /// (More), or on the picker for what was tapped (the time, the name or the face).
+    func editReminder(_ reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil) {
+        sheet = .editReminder(reminder, what: what, page: page)
+    }
+
+    /// The words changed right in the tray (Tim, 2026-12-21): only they are sent, without the spaces around them. Left
+    /// empty or unchanged, nothing is sent. `was`: the words last sent, which can be newer than the board's while an
+    /// earlier change is still on its way.
+    func changeWords(_ reminder: ReminderItem, from was: String, to words: String) async {
+        let what = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !what.isEmpty, what != was else { return }
+        let before = ReminderItem(
+            id: reminder.id, friendId: reminder.friendId, what: was, details: reminder.details,
+            happensOn: reminder.happensOn, day: reminder.day, pings: reminder.pings)
+        let fields = ReminderDraft(
+            what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
+            pings: reminder.pings)
+        await save("Change reminder words", hiding: nil) { [api] in
+            await ReminderCalls.change(api, before, to: fields)
+        } then: { _ in
+        }
     }
 
     /// Made or changed: the pill says so, and Today and Coming up read again so the tray has it.

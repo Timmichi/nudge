@@ -36,18 +36,17 @@ import Testing
         #expect(ReminderWords.when(bins, today: "2026-12-14", now: tenAM) == "1 AM")
     }
 
-    // Board "Exploring · quick reminders" (Tim, 2026-12-21): under the words, when and who it's for. Another day shows
-    // its ping that day ("Sun 9 AM · Mom"), or only the day when its pings come before. Break: the day losing its time,
-    // a friend's reminder saying "Just me" before its friend loads, or a stray " · " with no name.
+    // Board "Exploring · quick reminders" (Tim, 2026-12-21): under the words, when, then who it's for. Another day
+    // shows its ping that day ("Sun 9 AM"), or only the day when its pings come before. Break: the day losing its time,
+    // or another day's time shown with no day.
     @Test func aRowsQuietLine() throws {
         let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
         let card = reminder(day: "2026-12-20", pings: [("2026-12-20", "09:00")])
-        #expect(ReminderWords.glance(card, who: "Mom", today: "2026-12-14", now: tenAM) == "Sun 9 AM · Mom")
+        #expect(ReminderWords.rowTime(card, today: "2026-12-14", now: tenAM) == "Sun 9 AM")
         let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "18:00"), ("2026-12-18", "09:00")])
-        #expect(ReminderWords.glance(photos, who: "Sam", today: "2026-12-14", now: tenAM) == "Sun · Sam")
+        #expect(ReminderWords.rowTime(photos, today: "2026-12-14", now: tenAM) == "Sun")
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
-        #expect(ReminderWords.glance(gym, who: "Just me", today: "2026-12-14", now: tenAM) == "6 PM · Just me")
-        #expect(ReminderWords.glance(gym, who: nil, today: "2026-12-14", now: tenAM) == "6 PM")
+        #expect(ReminderWords.rowTime(gym, today: "2026-12-14", now: tenAM) == "6 PM")
     }
 
     // Spec 4: ticking one with a ping still to come asks "Keep your reminder for Fri 9 AM?" and sends nothing; Keep it
@@ -152,6 +151,32 @@ import Testing
         let second = try #require(json(server.bodies[1]))
         let pings = try #require(second["pings"] as? [[String: String]])
         #expect(pings == [["day": "2026-12-18", "time": "09:00"], ["day": "2026-12-19", "time": "18:00"]])
+    }
+
+    // Tim's pick on the quick reminder board (2026-12-21): the words changed right in the tray send only the words,
+    // without the spaces around them; words left empty or unchanged send nothing. Changed back while the first change
+    // is still on its way, the old words are sent again (from /code-review on #762). Break: the pings sent back too (a
+    // come-due one makes the server refuse the change), cleared words sent, which the server refuses, or a change back
+    // compared with the board's words, so the server keeps the first change.
+    @Test func changingTheWordsInTheTraySendsOnlyTheWords() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        let (store, server) = await store(
+            with: [gym],
+            then: [Self.answer(done: false), Self.today([gym]), Self.answer(done: false), Self.today([gym])])
+        await store.changeWords(gym, from: "Gym", to: "  ")
+        await store.changeWords(gym, from: "Gym", to: "Gym ")
+        #expect(server.bodies.count == 1, "Only Today's read")
+
+        await store.changeWords(gym, from: "Gym", to: " Gym at 6 ")
+        let change = try #require(server.requests.lastIndex { $0.method == .patch })
+        #expect(server.requests[change].path == "/v1/reminders/r1")
+        let sent = try #require(json(server.bodies[change]))
+        #expect(sent as NSDictionary == ["what": "Gym at 6"])
+
+        await store.changeWords(gym, from: "Gym at 6", to: "Gym")
+        let back = try #require(server.requests.lastIndex { $0.method == .patch })
+        #expect(back > change)
+        #expect(try #require(json(server.bodies[back])) as NSDictionary == ["what": "Gym"])
     }
 
     // Spec "Smaller rules": "Make it a promise" opens the promise card with the reminder's words, friend and day, and

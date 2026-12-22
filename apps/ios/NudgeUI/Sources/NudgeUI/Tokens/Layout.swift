@@ -373,6 +373,9 @@ public enum NudgeChrome {
     public static let side: CGFloat = 16
     /// The box and search, docked on the keyboard: this far from its sides and above it, like the keyboard's own inset.
     public static let keyboardInset: CGFloat = 8
+    /// Room for the bar iOS floats over the keyboard (More and Done while a tray row's words change): its buttons are
+    /// 48 pt tall with 8 pt round them, drawn over the page, not counted in the keyboard's safe area.
+    public static let keyboardBar: CGFloat = 64
     /// The header's side margin.
     public static let headerSide: CGFloat = 22
     /// What the bottom takes on every tab, above the home indicator: the row and the tabs. Today's board keeps clear of

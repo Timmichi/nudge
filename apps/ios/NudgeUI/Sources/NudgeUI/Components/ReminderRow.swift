@@ -22,9 +22,10 @@ public enum ReminderNewDay: CaseIterable, Sendable {
 
 /// One reminder in Today's tray (the approved `ReminderRow` design, 2026-11-28; board "Exploring · quick reminders",
 /// 2026-12-21): a box to tick, the friend's face (none for Just me), what, with the full width, and under it one quiet
-/// line with when and who it's for ("6 PM · Sam"), then a note mark when it has details. Drawn only: the tray's screen
-/// adds the swipes, the taps, the details bubble (`ReminderDetailsPeek`) and the menu (`ReminderRowMenu`). Ticking acts
-/// at once; the screen shows the Undo toast.
+/// line with when and who it's for ("6 PM · Sam"), then a note mark when it has details. The words, the time, the name
+/// and the face each say when they're tapped; while the words change, they're a field in a white row at the same
+/// height. The tray's screen adds the swipes, the details bubble (`ReminderDetailsPeek`) and the menu
+/// (`ReminderRowMenu`). Ticking acts at once; the screen shows the Undo toast.
 ///
 /// 3 days after its day, still unticked, the row asks "Still need it?" with New day (its four choices), Done and
 /// Delete, each acting at once (spec F11a; no frame yet, so this is a proposal in the tray's own language).
@@ -44,40 +45,66 @@ public struct ReminderRow: View {
         }
     }
 
+    /// What was tapped: the words, the time, or the name or face.
+    public enum Part: Sendable { case words, time, who }
+
+    /// The words being changed in the row, and what saves them (Done, Return, or the keyboard going).
+    public struct Changing {
+        let words: Binding<String>
+        let done: () -> Void
+
+        public init(words: Binding<String>, done: @escaping () -> Void) {
+            self.words = words
+            self.done = done
+        }
+    }
+
     let what: String
-    let glance: String
+    let time: String
+    let who: String?
     let person: Bubble.Person?
     let late: Late?
     let done: Bool
     let tick: () -> Void
     let peek: (() -> Void)?
+    let open: ((Part) -> Void)?
+    let changing: Changing?
     /// New day was tapped: its four choices show in the row in place of the answers.
     @State private var choosingDay: Bool
+    @FocusState private var typing: Bool
 
     /// - Parameters:
-    ///   - glance: the quiet line under it: when, then who it's for ("6 PM · Sam", "Sun 9 AM · Mom").
+    ///   - time: when, on the quiet line under it ("6 PM", "Sun 9 AM").
+    ///   - who: who it's for, after the time ("Sam", "Just me"); nil while its friend isn't known.
     ///   - person: the friend whose face shows; nil for Just me.
     ///   - late: how late it is and what New day and Delete do; nil when it isn't late.
     ///   - done: ticked, for the moment before it leaves the tray.
     ///   - peek: it has details: the note mark shows, and tapping it runs this; nil for none.
+    ///   - open: the words, the time, or the name or face was tapped; nil takes no taps there.
+    ///   - changing: the words are being changed; the field gets the keyboard as it shows.
     public init(
-        what: String, glance: String, person: Bubble.Person?, late: Late? = nil, done: Bool = false,
-        tick: @escaping () -> Void, peek: (() -> Void)? = nil
+        what: String, time: String, who: String?, person: Bubble.Person?, late: Late? = nil, done: Bool = false,
+        tick: @escaping () -> Void, peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
+        changing: Changing? = nil
     ) {
         self.what = what
-        self.glance = glance
+        self.time = time
+        self.who = who
         self.person = person
         self.late = late
         self.done = done
         self.tick = tick
         self.peek = peek
+        self.open = open
+        self.changing = changing
         _choosingDay = State(initialValue: false)
     }
 
     /// Late, with New day's choices already showing, for the snapshot tests (which can't tap).
-    init(lateChoosingDay what: String, glance: String, person: Bubble.Person?) {
+    init(lateChoosingDay what: String, time: String, who: String, person: Bubble.Person?) {
         self.init(
-            what: what, glance: glance, person: person, late: Late(days: 3, newDay: { _ in }, delete: {}), tick: {})
+            what: what, time: time, who: who, person: person, late: Late(days: 3, newDay: { _ in }, delete: {}),
+            tick: {})
         _choosingDay = State(initialValue: true)
     }
 
@@ -91,11 +118,26 @@ public struct ReminderRow: View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             HStack(spacing: 10) {
                 tickBox
-                if let person { PersonPhoto(name: person.name, photo: person.photo, size: 26) }
+                if let person {
+                    // The name after the time says it for VoiceOver.
+                    tappable(.who) { PersonPhoto(name: person.name, photo: person.photo, size: 26) }
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 1) {
-                    title
+                    if let changing {
+                        field(changing)
+                    } else {
+                        tappable(.words) { title.frame(maxWidth: .infinity, alignment: .leading) }
+                            .accessibilityHint(open == nil ? "" : "Change the words")
+                    }
                     HStack(spacing: 5) {
-                        Text(glance).lineLimit(1)
+                        HStack(spacing: 0) {
+                            tappable(.time) { Text(time) }.accessibilityHint(open == nil ? "" : "Change the time")
+                            if let who, !who.isEmpty {
+                                tappable(.who) { Text(" · \(who)") }.accessibilityLabel(who)
+                            }
+                        }
+                        .lineLimit(1)
                         if let peek {
                             Text("·").accessibilityHidden(true)
                             NoteMark(action: peek)
@@ -109,7 +151,15 @@ public struct ReminderRow: View {
         }
         .padding(.vertical, NudgeSpace.s).padding(.horizontal, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NudgeColor.trayRow, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .background(
+            changing == nil ? NudgeColor.trayRow : NudgeColor.paper,
+            in: RoundedRectangle(cornerRadius: NudgeRadius.field)
+        )
+        .overlay {
+            if changing != nil {
+                RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.quiet, lineWidth: 1)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
         // Ticked with the choices open: close them, so Undo brings back "Still need it?".
         .onChange(of: done) { _, ticked in
@@ -123,6 +173,44 @@ public struct ReminderRow: View {
         let lateWords = Text(asking.map { " · \($0.days) days late" } ?? "").foregroundStyle(NudgeColor.inkSoft)
         return Text("\(words)\(lateWords)")
             .font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).strikethrough(done, color: NudgeColor.inkSoft)
+    }
+
+    /// The words in a field at the title's size, with the cursor in it.
+    /// The words in a field that wraps as the title does, so the row keeps its height (from /code-review). Each change
+    /// is fitted in the binding itself: one line, at most the server's 140, and Return saves, as on the card. The
+    /// keyboard going saves too.
+    private func field(_ changing: Changing) -> some View {
+        let words = Binding<String> {
+            changing.words.wrappedValue
+        } set: { typed in
+            let returned = ReminderTextField.returned(old: changing.words.wrappedValue, typed: typed)
+            changing.words.wrappedValue = ReminderTextField.fitted(
+                returned ? typed.filter { !$0.isNewline } : typed, limit: reminderWhatLimit)
+            if returned { changing.done() }
+        }
+        return TextField("What", text: words, axis: .vertical)
+            .submitLabel(.done)
+            .font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
+            .tint(NudgeColor.maroon)
+            .focused($typing)
+            .onAppear { typing = true }
+            .onChange(of: typing) { _, now in
+                if !now { changing.done() }
+            }
+    }
+
+    /// Tappable when the screen takes taps: drawn as it is, the tap area a little taller than the small words.
+    @ViewBuilder private func tappable(_ part: Part, @ViewBuilder label: () -> some View) -> some View {
+        if let open {
+            Button {
+                open(part)
+            } label: {
+                label().padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
+            }
+            .buttonStyle(.plain)
+        } else {
+            label()
+        }
     }
 
     /// The round box: empty, or ticked in sage.
@@ -362,11 +450,12 @@ public struct ReminderTrayStates: View {
             count: 6, add: {}, onClose: {},
             rows: {
                 jersey
-                ReminderRow(what: "Buy a card for Mom", glance: "Sun 9 AM · Mom", person: .mom, tick: {})
-                ReminderRow(what: "Gym", glance: "7 PM · Just me", person: nil, tick: {})
+                ReminderRow(what: "Buy a card for Mom", time: "Sun 9 AM", who: "Mom", person: .mom, tick: {})
+                ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {})
                 lateRow
-                ReminderRow(lateChoosingDay: "Water Mom's plants", glance: "Sat · Mom", person: .mom)
-                ReminderRow(what: "Call the dentist", glance: "9 AM · Just me", person: nil, done: true, tick: {})
+                ReminderRow(lateChoosingDay: "Water Mom's plants", time: "Sat", who: "Mom", person: .mom)
+                ReminderRow(
+                    what: "Call the dentist", time: "9 AM", who: "Just me", person: nil, done: true, tick: {})
             })
     }
 
@@ -382,12 +471,12 @@ public struct ReminderTrayStates: View {
 
     private var lateRow: ReminderRow {
         ReminderRow(
-            what: "Send Sam the photos", glance: "Sat · Sam", person: .sam,
+            what: "Send Sam the photos", time: "Sat", who: "Sam", person: .sam,
             late: ReminderRow.Late(days: 3, newDay: { _ in }, delete: {}), tick: {})
     }
 
     private var jersey: ReminderRow {
-        ReminderRow(what: "Pick up Sam's jersey", glance: "6 PM · Sam", person: .sam, tick: {}, peek: {})
+        ReminderRow(what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {}, peek: {})
     }
 }
 
@@ -404,7 +493,7 @@ public struct ReminderTrayStates: View {
 }
 
 #Preview("A row's menu") {
-    ReminderRow(what: "See Noah before he leaves", glance: "9 AM · Noah", person: .noah, tick: {})
+    ReminderRow(what: "See Noah before he leaves", time: "9 AM", who: "Noah", person: .noah, tick: {})
         .contextMenu { ReminderRowMenu(makePromise: {}, done: {}, edit: {}, delete: {}) }
         .padding(NudgeChrome.side).nudgeSky()
 }

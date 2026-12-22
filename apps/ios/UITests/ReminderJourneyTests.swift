@@ -48,7 +48,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
 
         button.tap()
-        XCTAssertTrue(app.staticTexts["Call the dentist"].waitForExistence(timeout: 5), "The tray should list it")
+        XCTAssertTrue(app.buttons["Call the dentist"].waitForExistence(timeout: 5), "The tray should list it")
         attachScreenshot(named: "2-tray")
 
         app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Mark done", "Call the dentist"))
@@ -60,7 +60,7 @@ final class ReminderJourneyTests: XCTestCase {
         app.buttons["Mark it done"].tap()
 
         XCTAssertTrue(app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "The count should go to 0")
-        XCTAssertFalse(app.staticTexts["Call the dentist"].exists && app.buttons["Mark done"].exists)
+        XCTAssertFalse(app.buttons["Call the dentist"].exists && app.buttons["Mark done"].exists)
         attachScreenshot(named: "4-done")
     }
 
@@ -93,8 +93,8 @@ final class ReminderJourneyTests: XCTestCase {
     }
 
     /// Spec 6 and "Smaller rules": tapping a row opens its card to change it, and holding one shows its menu.
-    /// Break: the tap doing nothing ("tap for details" in the tray's hint), Save making a second reminder rather than
-    /// changing this one, or the menu missing Make it a promise.
+    /// Break: Edit doing nothing, Save making a second reminder rather than changing this one, or the menu missing Make
+    /// it a promise.
     @MainActor
     func testChangeAReminderFromTheTrayThenDeleteItFromItsMenu() throws {
         let app = XCUIApplication()
@@ -112,12 +112,14 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
         button.tap()
 
-        let row = app.staticTexts["Call the dentist"]
+        let row = app.buttons["Call the dentist"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "The tray should list it")
-        row.tap()
+        row.press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5), "Holding it should show its menu")
+        app.buttons["Edit"].tap()
         XCTAssertTrue(
             app.staticTexts["REMINDER · JUST ME"].waitForExistence(timeout: 5)
-                || app.staticTexts["Reminder · Just me"].exists, "Tapping the row should open its card")
+                || app.staticTexts["Reminder · Just me"].exists, "Edit should open its card")
         let words = app.descendants(matching: .any)
             .matching(NSPredicate(format: "value == %@", "Call the dentist")).firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 5), "The card should hold its words")
@@ -131,7 +133,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Reminder changed"].waitForNonExistence(timeout: 10))
 
         app.buttons["Reminders, 1 left"].tap()
-        let changed = app.staticTexts["Call the dentist at 4"]
+        let changed = app.buttons["Call the dentist at 4"]
         XCTAssertTrue(changed.waitForExistence(timeout: 5), "The tray should show the new words")
         changed.press(forDuration: 1.0)
         XCTAssertTrue(app.buttons["Make it a promise"].waitForExistence(timeout: 5), "Holding it should show its menu")
@@ -139,6 +141,62 @@ final class ReminderJourneyTests: XCTestCase {
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "Delete should take it out")
         attachScreenshot(named: "7-deleted")
+    }
+
+    /// Tim's pick on the quick reminder board (2026-12-21): tapping a reminder's words in the tray puts the cursor
+    /// there, the tray rises above the keyboard, and Done saves the new words with the count unchanged. Tapping who
+    /// it's for opens its card on "Who is it for?". Break: the tap opening the card instead, the keyboard covering the
+    /// tray, Done losing the words, or the name opening the card without its picker.
+    @MainActor
+    func testChangeTheWordsRightInTheTray() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Water the plants\n")
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
+        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        button.tap()
+
+        let words = app.buttons["Water the plants"]
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "The tray should list it")
+        words.tap()
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForExistence(timeout: 5), "Tapping the words should give the keyboard")
+        let field = app.textFields.matching(NSPredicate(format: "value == %@", "Water the plants")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The words should be in a field in the row")
+        XCTAssertLessThan(
+            field.frame.maxY, app.keyboards.firstMatch.frame.minY, "The tray should sit above the keyboard")
+        app.typeText(" and the fern")
+        let more = app.buttons["More"]
+        XCTAssertTrue(more.exists, "More should be over the keyboard, beside Done")
+        XCTAssertLessThan(
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add reminder'")).firstMatch.frame.maxY,
+            more.frame.minY, "The tray should sit above More and Done")
+        attachScreenshot(named: "8-change-in-tray")
+        // The bar's Done over the keyboard (the keyboard's own key is "done" too, and Return saves as well).
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
+        let changed = app.buttons["Water the plants and the fern"]
+        XCTAssertTrue(changed.waitForExistence(timeout: 10), "Done should keep the new words")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should put the keyboard away")
+        XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Still one reminder, changed")
+
+        // Return saves too, as on the card.
+        changed.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The words should take the keyboard again")
+        app.typeText(" today\n")
+        XCTAssertTrue(
+            app.buttons["Water the plants and the fern today"].waitForExistence(timeout: 10), "Return should save")
+
+        app.buttons["Just me"].tap()
+        XCTAssertTrue(
+            app.staticTexts["Who is it for?"].waitForExistence(timeout: 5), "The name should open the card on who")
+        attachScreenshot(named: "9-who")
     }
 
     /// Spec 8: Remind me instead on a just-in-time nudge opens the reminder card with its words and friend, and saving
@@ -299,7 +357,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
         button.tap()
         XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label == %@", "Basketball")).firstMatch
+            app.buttons.matching(NSPredicate(format: "label == %@", "Basketball")).firstMatch
                 .waitForExistence(timeout: 5), "The tray should list it")
         attachScreenshot(named: "17-in-the-tray")
     }
