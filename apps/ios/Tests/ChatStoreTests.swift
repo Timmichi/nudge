@@ -591,6 +591,53 @@ import Testing
         #expect(lines.count == 1)
     }
 
+    /// A message that changes one card of an earlier answer of several (Tim on staging, 2026-12-22: "Here's the updated
+    /// reminder." with the reminder four cards up, never saved) brings that card down under the new line; the others
+    /// stay under their own line, and Undo still finds it. Break: the line shown alone with its card out of sight, the
+    /// other cards moved, or the earlier answer's line dropped while its cards are still there.
+    @Test func aChangedEarlierCardMovesUnderTheNewLine() async throws {
+        let card = { (what: String, day: String) in
+            #"{"kind":"promise","what":"\#(what)","day":"\#(day)","time":"19:00","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}"#
+        }
+        let (store, server) = store([
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here are 3 plans for Noah.","answer":{"kind":"cards","cards":["#
+                    + [
+                        card("Dinner with Noah", "2026-12-18"), card("Run with Noah", "2026-12-19"),
+                        card("Call Noah", "2026-12-20"),
+                    ].joined(separator: ",") + "]}}")
+        ])
+        await store.send("Dinner Fri, run Sat, call Sun, all with Noah")
+        let run = try #require(
+            store.items.first { if case .card(let c, _) = $0.body { c.what == "Run with Noah" } else { false } })
+        server.then(
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here's the updated plan.","answer":{"kind":"cards","cards":[{"kind":"promise","ref":"\#(run.id.uuidString)","what":"Run with Noah","day":"2026-12-19","time":"08:00","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}]}}"#
+            ))
+        await store.send("make the run 8 AM")
+
+        let lastTwo = store.items.suffix(2)
+        guard case .nudge("Here's the updated plan.", true, _)? = lastTwo.first?.body,
+            case .card(let moved, nil)? = lastTwo.last?.body
+        else {
+            Issue.record("the changed card isn't under the new line")
+            return
+        }
+        #expect(lastTwo.last?.id == run.id)
+        #expect(moved.time == "08:00")
+        #expect(cards(store).map(\.0.what) == ["Dinner with Noah", "Call Noah", "Run with Noah"])
+        #expect(
+            store.items.contains {
+                if case .nudge("Here are 3 plans for Noah.", true, _) = $0.body { true } else { false }
+            })
+
+        let you = try #require(store.items.last { if case .you = $0.body { true } else { false } })
+        store.undo(you.id)
+        #expect(cards(store).last?.0.time == "19:00")
+    }
+
     /// Two cards for Noah in one answer are two cards. Break: the second card overwriting the first (from
     /// /code-review).
     @Test func twoCardsForOneFriendInOneAnswerStayTwo() async {

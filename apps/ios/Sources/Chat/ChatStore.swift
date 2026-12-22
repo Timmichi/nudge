@@ -207,12 +207,13 @@ import Observation
         // the message never changes a card under your hands.
         leave()
         answered(you)
-        let changes = place(cards, you: you, actionId: message.actionId)
+        place(cards, you: you, actionId: message.actionId)
         let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
         let said = ChatItem(
             actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn),
             notes: notes.isEmpty ? nil : notes)
-        items.insert(said, at: items.count - (cards.count - changes))
+        // Every card of the answer is at the end now, new, changed or the same again: the line goes over them.
+        items.insert(said, at: items.count - cards.count)
     }
 
     private func show(_ answer: ChatCalls.Answer, to message: Waiting, you: UUID) async {
@@ -271,13 +272,13 @@ import Observation
     func say(_ line: String) { items.append(ChatItem(body: .nudge(line: line, fromAI: false, turn: nil))) }
 
     /// Each card changes the open card from before this answer that it names by ref, or else that it's the same thing
-    /// as (an answer with no ref), in place; any other is added. The first change gets the line under your words, for
-    /// its Undo. A new or changed card takes the message's `actionId`, for Report. The same card again, unchanged,
-    /// moves down under this answer's line. Answers how many matched.
-    private func place(_ cards: [ProposedCard], you: UUID, actionId: String) -> Int {
+    /// as (an answer with no ref); any other is added. The first change gets the line under your words, for its Undo.
+    /// A new or changed card takes the message's `actionId`, for Report. A changed card, or the same card again,
+    /// moves down under this answer's line, so the line is never left alone with its card out of sight ("Here's the
+    /// updated reminder." with the reminder four cards up; Tim on staging, 2026-12-16 and 2026-12-22).
+    private func place(_ cards: [ProposedCard], you: UUID, actionId: String) {
         // Only cards from earlier answers: two cards for Noah in one answer are two cards (from /code-review).
         var earlier = items.count
-        var matched = 0
         // Each earlier card answers to one card of this answer at most.
         var claimed: Set<UUID> = []
         for (place, answered) in cards.enumerated() {
@@ -292,37 +293,23 @@ import Observation
             let named = answered.ref.flatMap { ref in
                 items[..<earlier].lastIndex { item in item.id.uuidString == ref && unclaimed(item)?.kind == card.kind }
             }
-            let open = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
-            guard let open, case .card(let before, _) = items[open].body else {
+            let found = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
+            guard let found, case .card(let before, _) = items[found].body else {
                 items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil), proposed: proposed))
                 continue
             }
-            claimed.insert(items[open].id)
+            claimed.insert(items[found].id)
             let changed = parts(changedFrom: before, to: card)
+            let open = moveDown(found, earlier: &earlier)
             guard !changed.isEmpty else {
-                // Nothing to change: the card comes down to sit under the new line, as a new one would, so the line is
-                // never left alone with its card out of sight (Tim on staging, 2026-12-16). It takes the answer's guess:
-                // "sometime this weekend" for the same Sat shows the "?" (from /code-review).
-                var kept = items.remove(at: open)
-                if case .card(var shown, let saved) = kept.body, shown.guessed != card.guessed {
+                // Nothing to change. It takes the answer's guess: "sometime this weekend" for the same Sat shows the
+                // "?" (from /code-review).
+                if case .card(var shown, let saved) = items[open].body, shown.guessed != card.guessed {
                     shown.guessed = card.guessed
-                    kept.body = .card(shown, saved: saved)
-                }
-                items.append(kept)
-                earlier -= 1
-                // Its earlier line, left with no card under it, goes too: the new line says it again (from
-                // /code-review).
-                let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
-                // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
-                if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,
-                    fromAI || [ChatWords.plan, ChatWords.planForYou].contains(line), !nextIsCard
-                {
-                    items.remove(at: open - 1)
-                    earlier -= 1
+                    items[open].body = .card(shown, saved: saved)
                 }
                 continue
             }
-            matched += 1
             // A change keeps the card an offer, and keeps its Not now.
             card.offered = card.offered ?? before.offered
             card.notNow = card.notNow ?? before.notNow
@@ -350,7 +337,22 @@ import Observation
                         words: words, cardId: id, before: before, after: card, beforeActionId: beforeActionId))
             }
         }
-        return matched
+    }
+
+    /// Moves the card at `open`, from before this answer, to the end, under the answer's line; answers where it is now.
+    /// Its earlier line, left with no card under it, goes too: the new line says it again (from /code-review).
+    private func moveDown(_ open: Int, earlier: inout Int) -> Int {
+        items.append(items.remove(at: open))
+        earlier -= 1
+        let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
+        // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
+        if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,
+            fromAI || [ChatWords.plan, ChatWords.planForYou].contains(line), !nextIsCard
+        {
+            items.remove(at: open - 1)
+            earlier -= 1
+        }
+        return items.count - 1
     }
 
     // MARK: Ideas
