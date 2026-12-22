@@ -64,6 +64,31 @@ const consented = async (): Promise<Signed> => {
 };
 const tell = (who: Signed, body: Record<string, unknown>) =>
   call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "Dinner with Noah at 7", spoken: false, turns: [], ...body });
+// Lines on one Aug 1 page, each tagged by you to `tagged`.
+type Noted = { text: string; share: string | null; writtenOn: string; tagged: string[]; known?: string };
+const noted = async (who: Signed, lines: Noted[]) => {
+  const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-08-01', 'Notes') returning id", [who.id]);
+  const noteId = note.rows[0]?.id;
+  for (const [position, { text, share, writtenOn, tagged, known }] of lines.entries()) {
+    const line = randomUUID();
+    await pool.query(
+      "insert into note_lines (id, note_id, user_id, position, text, written_on, share, known) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+      [line, noteId, who.id, position, text, writtenOn, share, known ?? null],
+    );
+    for (const friendId of tagged) {
+      await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [noteId, who.id, line, friendId]);
+    }
+  }
+};
+// The first friend's saved notes in the last chat call, each line's words to its share.
+const sharesSent = (): Record<string, string> => {
+  const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+  const content = request?.messages[0]?.content;
+  const block = Array.isArray(content) && content[1]?.type === "text" ? content[1].text : "";
+  return Object.fromEntries(
+    block.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as { text: string; share: string }).map((l) => [l.text, l.share]),
+  );
+};
 
 describe("POST /v1/agent/messages", () => {
   // Plan: answers { line, answer } with your friends by id; "A resent actionId answers the same thing with no second
@@ -237,38 +262,16 @@ describe("POST /v1/agent/messages", () => {
     const a = await consented();
     const sam = await friend(a, "Sam");
     const priya = await friend(a, "Priya");
-    const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-08-01', 'Notes') returning id", [a.id]);
-    const lines: [string, string | null, string, string[]][] = [
-      ["Sam has a peanut allergy", "open", "2031-06-01", [sam]],
-      ["Sam tore his ACL, surgery Friday", "them", "2031-08-10", [sam]],
-      ["Sam hurt his knee skiing", "them", "2031-06-01", [sam]],
-      ["Sam has been on Lexapro since March", "private", "2031-08-01", [sam]],
-      ["Sam goes to church most Sundays", null, "2031-08-01", [sam]],
-      ["Sam and Priya both have the flu", "them", "2031-08-12", [sam, priya]],
-    ];
-    for (const [position, [text, share, writtenOn, tagged]] of lines.entries()) {
-      const line = randomUUID();
-      await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on, share) values ($1, $2, $3, $4, $5, $6, $7)", [
-        line,
-        note.rows[0]?.id,
-        a.id,
-        position,
-        text,
-        writtenOn,
-        share,
-      ]);
-      for (const friendId of tagged) {
-        await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [note.rows[0]?.id, a.id, line, friendId]);
-      }
-    }
+    await noted(a, [
+      { text: "Sam has a peanut allergy", share: "open", writtenOn: "2031-06-01", tagged: [sam] },
+      { text: "Sam tore his ACL, surgery Friday", share: "them", writtenOn: "2031-08-10", tagged: [sam] },
+      { text: "Sam hurt his knee skiing", share: "them", writtenOn: "2031-06-01", tagged: [sam] },
+      { text: "Sam has been on Lexapro since March", share: "private", writtenOn: "2031-08-01", tagged: [sam] },
+      { text: "Sam goes to church most Sundays", share: null, writtenOn: "2031-08-01", tagged: [sam] },
+      { text: "Sam and Priya both have the flu", share: "them", writtenOn: "2031-08-12", tagged: [sam, priya] },
+    ]);
     await tell(a, { text: "help me text Sam" });
-    const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
-    const content = request?.messages[0]?.content;
-    const block = Array.isArray(content) && content[1]?.type === "text" ? content[1].text : "";
-    const shares = Object.fromEntries(
-      block.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as { text: string; share: string }).map((l) => [l.text, l.share]),
-    );
-    expect(shares).toEqual({
+    expect(sharesSent()).toEqual({
       "Sam has a peanut allergy": "ok anywhere",
       // Written Aug 10: day 42 is Sep 21.
       "Sam tore his ACL, surgery Friday": "ok to mention to Sam until 2031-09-21",
@@ -277,6 +280,19 @@ describe("POST /v1/agent/messages", () => {
       "Sam goes to church most Sundays": "you only",
       "Sam and Priya both have the flu": "you only",
     });
+  });
+
+  // Spec 015, What Nudge knows: "Every item can be removed with one tap, and from then on the AI never gets it". From
+  // the Claude review. Break: a fact you removed still sent as "ok anywhere", where a text to Sam could use it.
+  it("never sends a line whose fact you removed from What Nudge knows", async () => {
+    const a = await consented();
+    const sam = await friend(a, "Sam");
+    await noted(a, [
+      { text: "Sam has a peanut allergy", share: "open", writtenOn: "2031-08-01", tagged: [sam], known: "removed" },
+      { text: "Sam doesn't eat pork", share: "open", writtenOn: "2031-08-01", tagged: [sam], known: "you" },
+    ]);
+    await tell(a, { text: "help me text Sam" });
+    expect(sharesSent()).toEqual({ "Sam doesn't eat pork": "ok anywhere" });
   });
 
   // Spec 010, "The AI calls": your friends go with the message for Nudge to pick from, as plain names, with the full

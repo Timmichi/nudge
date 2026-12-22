@@ -181,6 +181,7 @@ knows about u and ur friends and also answer questions about it and encourage yo
       for that friend or group. Each line the chat gets carries code's answer as `share`: "you only", "ok to
       mention to Sam until 2027-01-12" or "ok anywhere". Ideas, and promises with friends on them, count as drafts
       for those friends (one friend, or a group for two or more), since Nudge drafts texts to them from those words.
+      A line whose fact you removed from What Nudge knows isn't sent at all.
   - **A newer plain fact replaces an older one.** "Sam quit vegetarianism last month, he's back on burgers" replaces
     "Sam's vegetarian, has been for years": the old fact leaves What Nudge knows' current facts and shows struck
     through below them, and its line stays on its page. Only a new plain statement you heard first-hand about the

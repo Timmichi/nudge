@@ -133,6 +133,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
   // Lines with the gate's crisis words are never sent (specs/015-notes). The word list is code, not SQL, so the newest
   // lines are read a page at a time and the crisis ones dropped, until there are `notesSent` others or none are left.
   // Each line comes with what reachOf needs: the line's share, the newer line that replaced it, and every friend it's tagged to.
+  // A line whose fact you removed from What Nudge knows is never sent ("from then on the AI never gets it").
   type NoteRow = { written: string; text: string; share: Share | null; replacedBy: string | null; friendIds: string[] };
   const notes: NoteRow[] = [];
   for (let offset = 0; notes.length < notesSent; offset += notesSent) {
@@ -143,6 +144,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
        from note_lines l join notes n on n.id = l.note_id
        join note_tags t on t.line_id = l.id and t.user_id = l.user_id
        where l.user_id = $1 and n.deleted_at is null and t.friend_id = $2 and t.state in ('you', 'auto')
+         and l.known is distinct from 'removed'
        order by l.written_on desc, l.position desc limit $3 offset $4`,
       [userId, friend.id, notesSent, offset],
     );
