@@ -53,13 +53,19 @@ extension ChatStore {
     /// A day tapped on the day tray: the card shows it at once; only ✓ keeps it.
     func pick(day: String) {
         guard edit?.part == .day else { return }
-        change { $0.day = day }
+        change { card in
+            card.day = day
+            card.makeYours(.day)
+        }
     }
 
     /// The time wheel turned ("19:30"), or "Remove the time" (nil).
     func pick(time: String?) {
         guard edit?.part == .time else { return }
-        change { $0.time = time }
+        change { card in
+            card.time = time
+            card.makeYours(.time)
+        }
     }
 
     /// Who's on the card while the who tray is open, by the New promise sheet's rules.
@@ -120,6 +126,8 @@ extension ChatStore {
         // Words typed for a card Nudge needed them for: Promise it can wake.
         if !card.what.isEmpty { card.needed.removeAll { $0 == "what" } }
         if card.day != nil { card.needed.removeAll { $0 == "day" } }
+        // ✓ on the day or time Nudge guessed: it's yours now, and the "?" goes.
+        card.makeYours(edit.part)
         if card == edit.before {
             replace(edit.cardId, with: card)
         } else {

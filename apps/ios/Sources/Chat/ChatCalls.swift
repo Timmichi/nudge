@@ -64,7 +64,14 @@ enum ChatCalls {
             friendIds: Array(card.friendIds.prefix(20)),
             unknownNames: card.unknownNames.isEmpty
                 ? nil : card.unknownNames.prefix(20).map { String($0.prefix(utf16: 100)) },
-            pings: card.pings.prefix(20).map { .init(day: $0.day, time: $0.time) })
+            pings: card.pings.prefix(20).map { .init(day: $0.day, time: $0.time) },
+            // The guess goes back, so a change that leaves the day or time keeps its "?" (the server keeps it).
+            guessed: card.kind == .promise
+                ? card.guessed.map {
+                    .init(
+                        day: $0.day.map { String($0.prefix(utf16: 40)) },
+                        time: $0.time.map { String($0.prefix(utf16: 40)) })
+                } : nil)
     }
 
     /// POST /v1/agent/messages. The action id makes a resend answer what it answered, with no second AI call.
@@ -129,7 +136,7 @@ enum ChatCalls {
             day: kind == .reminder ? card.happensOn : card.day, time: card.time,
             countsAs: card.countsAs?.rawValue ?? "meet_up", friendIds: card.friendIds, unknownNames: card.unknownNames,
             pings: (card.pings ?? []).map { .init(day: $0.day, time: $0.time) }, needed: card.needed ?? [],
-            ref: card.ref)
+            guessed: kind == .promise ? card.guessed.map { .init(day: $0.day, time: $0.time) } : nil, ref: card.ref)
     }
 
     /// POST /v1/agent/consent: Allow (true) or Not now (false).

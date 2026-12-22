@@ -34,11 +34,34 @@ struct ProposedCard: Codable, Equatable, Sendable {
     var offered: Bool? = nil
     /// Not now was tapped on the offer: "Not saved", with the save as a link, and Nudge is told not to offer it again.
     var notNow: Bool? = nil
+    /// Your words for a promise's day or time that is still Nudge's guess ("this weekend", "after 7"; spec 010, "A
+    /// guessed day or time"): shown with a "?" until you pick it or tap ✓ on it. Optional, so chats kept before it
+    /// still load.
+    struct Guessed: Codable, Equatable, Sendable {
+        var day: String?
+        var time: String?
+    }
+    var guessed: Guessed? = nil
     /// In an answer only: the open card this one replaces, as the app sent it (its chat item's id). Never kept.
     var ref: String? = nil
     /// The id its save sends (a promise's id, or an action id). New whenever the card changes, so a save that got no
     /// answer for the old fields is never taken as the new fields saved (from /code-review).
     var saveId = UUID().uuidString
+
+    /// The parts shown with a "?".
+    var guessedParts: Set<ChatPromisePart> {
+        var parts: Set<ChatPromisePart> = []
+        if guessed?.day != nil { parts.insert(.day) }
+        if guessed?.time != nil { parts.insert(.time) }
+        return parts
+    }
+
+    /// The day or time picked, or kept with ✓: it's yours now, and its "?" goes.
+    mutating func makeYours(_ part: ChatPromisePart) {
+        if part == .day { guessed?.day = nil }
+        if part == .time { guessed?.time = nil }
+        if guessed?.day == nil && guessed?.time == nil { guessed = nil }
+    }
 
     var kindOfPromise: CountsAs { CountsAs(rawValue: countsAs) ?? .meetUp }
 
