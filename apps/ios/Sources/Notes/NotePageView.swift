@@ -7,14 +7,20 @@ struct NotePageView: View {
     @State var store: NotePageStore
     let friends: FriendsStore
     let photos: ContactPhotos
+    /// Opened from "＋ Note": the keyboard comes up on the last line, where new words go.
+    var startsTyping = false
     /// Back to the list: what was typed is sent, the list reads again, and a page that couldn't save is kept.
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    /// The line with the keyboard, by id.
+    /// The line with the keyboard, by id, or the title (`titleField`).
     @FocusState private var typing: String?
     /// The friend or day tray a line's menu opened.
     @State private var tray: NoteLineTray.Pick?
+    /// "＋ Note" has put the keyboard on the last line. It does so once: not again after the crisis screen closes.
+    @State private var typingStarted = false
+    /// The title's focus id, beside the lines' ids.
+    private static let titleField = "title"
 
     var body: some View {
         ScrollView {
@@ -35,7 +41,16 @@ struct NotePageView: View {
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .task { await store.load() }
+        .task {
+            await store.load()
+            // "＋ Note": the keyboard on the last line once the push has ended and the lines are on screen (focus asked
+            // for sooner may not take on a phone), unless the title or a line has it by then.
+            guard startsTyping, !typingStarted else { return }
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
+            typingStarted = true
+            if typing == nil { typing = store.lines.last?.id }
+        }
         .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
@@ -65,6 +80,7 @@ struct NotePageView: View {
                     }
                 )
                 .font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                .focused($typing, equals: Self.titleField)
                 .submitLabel(.next).onSubmit { typing = store.lines.first?.id }
                 .accessibilityAddTraits(.isHeader)
             }
