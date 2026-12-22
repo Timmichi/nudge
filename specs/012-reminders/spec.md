@@ -23,7 +23,7 @@ reminders tray and Nudge's own notifications.
    or swipe up for the tray. A reminder is there from its first ping's day until you tick it or delete it, soonest
    first, each with its friend's face (none for Just me), its words, a quiet line under them with its time and who
    it's for ("6 PM · Sam", "Sun 9 AM · Mom"), and a box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
-   Sat at 9 AM" with "You ticked it before its ping. Mark it done and the ping won't come." (Keep the ping: it isn't
+   Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it leaves the tray and the ping
    won't come) (Tim, 2026-12-16; the title says why the question came up, Tim, 2026-12-22). The tray
    is on Today only, and reminders never count toward stars, the streak or Today's count.

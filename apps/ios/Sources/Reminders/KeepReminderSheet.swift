@@ -17,7 +17,7 @@ struct KeepReminderSheet: View {
         NudgeSheet(
             eyebrow: reminder.what, title: "It still pings you \(Self.when(ping, today: today))",
             message: promiseId == nil
-                ? "You ticked it before its ping. Mark it done and the ping won't come."
+                ? "Done already? Mark it done and the ping won't come."
                 : "You finished the promise before this ping. Mark it done too and the ping won't come."
         ) {
             NudgeButton(promiseId == nil ? "Mark it done" : "Mark it done too", systemImage: "checkmark") {
