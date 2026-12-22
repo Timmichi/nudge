@@ -22776,15 +22776,23 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/reminders/{id}/done/POST/requestBody/json/actionId`.
                     internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/done/POST/requestBody/json/withPromise`.
+                    internal var withPromise: Swift.Bool?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
-                    internal init(actionId: Swift.String) {
+                    ///   - withPromise:
+                    internal init(
+                        actionId: Swift.String,
+                        withPromise: Swift.Bool? = nil
+                    ) {
                         self.actionId = actionId
+                        self.withPromise = withPromise
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
+                        case withPromise
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/reminders/{id}/done/POST/requestBody/content/application\/json`.

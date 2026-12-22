@@ -97,8 +97,9 @@ import Testing
 
     // Review: with a sheet already up (We met up's "Anything to remember?") the question waits for it to
     // close; "Mark it done too" leaves the promise's Done pill and its Undo, and that Undo brings the reminder back
-    // too. Break: the question dropped when a sheet is up, the promise's Undo replaced, or Undo leaving the 6 PM ping
-    // off for a promise that's open again.
+    // too. It says it's done with its promise, so the tray doesn't list it under Done, where it never was (from
+    // /code-review). Break: the question dropped when a sheet is up, the promise's Undo replaced, Undo leaving the 6 PM
+    // ping off for a promise that's open again, or the reminder showing under the tray's Done.
     @Test func theQuestionWaitsAndUndoBringsTheReminderBack() async throws {
         let reminderJSON =
             #"{"id":"r1","friendId":"sam","what":"Dinner","details":"","happensOn":"2027-12-18","day":"2027-12-18","#
@@ -124,7 +125,9 @@ import Testing
         let done = zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/reminders/r1/done" }?.1
         #expect(await eventually { transport.requests.contains { $0.path == "/v1/reminders/r1/undo" } })
         let undone = zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/reminders/r1/undo" }?.1
-        #expect(done != nil && done == undone)
+        let actionId = try #require(undone?.components(separatedBy: "\"").dropFirst(3).first)
+        #expect(done?.contains(actionId) == true)
+        #expect(done?.replacingOccurrences(of: " ", with: "").contains(#""withPromise":true"#) == true)
     }
 
     // Review: Undo on the promise tapped before "Mark it done too" is saved (a slow network, or a Try again later)

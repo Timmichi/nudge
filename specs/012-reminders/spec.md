@@ -23,7 +23,8 @@ reminders tray and Nudge's own notifications.
    or swipe up for the tray. A reminder is there from its first ping's day until you tick it or delete it, soonest
    first. Ticked, it moves below a line, under "Done · N" (folded until tapped), faded and struck through, until the
    day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
-   2026-12-22). Each row has its friend's face (none for Just me), its words, a quiet line under them with its time
+   2026-12-22), and a ping whose time came while it was done isn't sent late. Done holds only what the tray held: not
+   a promise's reminder done with the promise ("Mark it done too"). Each row has its friend's face (none for Just me), its words, a quiet line under them with its time
    and who it's for ("6 PM · Sam", "Sun 9 AM · Mom"), and a box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping

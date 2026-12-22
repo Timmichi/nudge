@@ -16,6 +16,8 @@ interface Undo {
   undoneAt: string | null;
   // Set by a change or a delete since (store.ts): Undo would put back what that change replaced.
   ended?: true;
+  // Done with its promise ("Mark it done too", or kept with no ping left): never in the tray, so not under its Done.
+  withPromise?: true;
   old: { doneAt: string | null; day: string | null; happensOn: string | null; pings: Ping[] };
 }
 
@@ -24,10 +26,11 @@ export type NewDayAnswered = Answered | { status: "past_day" | "past_ping" };
 export type Undone = Answered | { status: "nothing_to_undo" | "too_late" };
 
 export interface ReminderAnswers {
-  // Ticks it: done, out of the tray, no more pings. Already done: stays done.
-  done(userId: string, now: Date, id: string, actionId: string): Promise<Answered>;
+  // Ticks it: done, under the tray's Done (not `withPromise`, done with its promise), no more pings. Already done:
+  // stays done.
+  done(userId: string, now: Date, id: string, actionId: string, withPromise?: boolean): Promise<Answered>;
   // Un-ticks it, any time (a swipe on a done one in the tray): back with the others, and its pings still to come ring.
-  // Not done: stays not done.
+  // One whose time came while it was done isn't sent late. Not done: stays not done.
   notDone(userId: string, now: Date, id: string, actionId: string): Promise<Answered>;
   // Moves it to `day` with one ping that day at 9 AM (WHEN IT HAPPENS moves with it); null is No day yet: no pings,
   // no day.
@@ -75,7 +78,7 @@ async function replacePings(db: Db, id: string, pings: Ping[]): Promise<void> {
 
 export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
   return {
-    done(userId, now, id, actionId) {
+    done(userId, now, id, actionId, withPromise = false) {
       return inTransaction(pool, async (db) => {
         const found = await locked(db, userId, id);
         if (found === null) return { status: "not_found" };
@@ -86,7 +89,7 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
         await db.query("update reminders set done_at = coalesce(done_at, $2), undo = $3 where id = $1", [
           id,
           now,
-          { ...undo, old: { ...undo.old, doneAt: null } },
+          { ...undo, old: { ...undo.old, doneAt: null }, ...(withPromise ? { withPromise: true } : {}) },
         ]);
         return answered(db, userId, id);
       });
@@ -97,7 +100,19 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
         const found = await locked(db, userId, id);
         if (found === null) return { status: "not_found" };
         if (found.undo?.actionId === actionId) return { status: "answered", reminder: found.reminder };
-        await db.query("update reminders set done_at = null, undo = $2 where id = $1", [id, undoOf(found, actionId, now)]);
+        // A ping whose time came while it was done is gone by: marked as sent, so the job never sends it late (it
+        // sends up to an hour late), and Undo, ticking it again, doesn't put it back to come.
+        const skipped = await db.query<Ping>(
+          `update reminder_pings p set sent_at = $3 from users u
+           where p.reminder_id = $1 and u.id = $4 and p.sent_at is null
+             and ((p.day + p.time) at time zone u.time_zone) > $2 and ((p.day + p.time) at time zone u.time_zone) <= $3
+           returning p.day::text as day, to_char(p.time, 'HH24:MI') as time`,
+          [id, found.doneAt, now, userId],
+        );
+        const gone = new Set(skipped.rows.map((p) => `${p.day} ${p.time}`));
+        const undo = undoOf(found, actionId, now);
+        const old = { ...undo.old, pings: undo.old.pings.filter((p) => !gone.has(`${p.day} ${p.time}`)) };
+        await db.query("update reminders set done_at = null, undo = $2 where id = $1", [id, { ...undo, old }]);
         return answered(db, userId, id);
       });
     },

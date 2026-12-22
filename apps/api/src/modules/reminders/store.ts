@@ -166,11 +166,12 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
     async tray(userId, today, ticked) {
       const found = await pool.query<StoredReminder>(
         // A promise's reminder joins the tray only once the promise is kept and you chose Keep it (spec, decision 2):
-        // nothing of it open, some of it done. Ticked today, it stays, under the others; not one its promise marked
-        // done when kept (`doneWithPromise` ends its Undo), which was never in the tray.
+        // nothing of it open, some of it done. Ticked today, it stays, under the others; not one done with its promise
+        // (`withPromise`: "Mark it done too", or `doneWithPromise`), which was never in the tray. A change since
+        // doesn't move it.
         `select ${reminderColumns}
          from ${listed(`(r.done_at is null or (${daySql("r.done_at", "$2")} = $3::date
-                         and not coalesce((r.undo ->> 'ended')::boolean, false)))`)}`,
+                         and not coalesce((r.undo ->> 'withPromise')::boolean, false)))`)}`,
         [userId, ticked.timeZone, ticked.today],
       );
       const rows = found.rows.map(shown);

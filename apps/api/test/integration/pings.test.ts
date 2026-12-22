@@ -51,6 +51,7 @@ const fake: Apns = {
   close() {},
 };
 beforeEach(async () => {
+  accounts.clock.now = new Date("2026-12-14T15:00:00Z");
   // Every test starts with no ping waiting from another test's account, all of whose pings were due on the same day.
   await pool.query(
     "update reminder_pings set sent_at = coalesce(sent_at, now())",
@@ -150,6 +151,25 @@ describe("sending pings", () => {
       run(at("2026-12-14T16:00:20Z")),
     ]);
     expect([first.sent + second.sent, pushed.length]).toEqual([1, 1]);
+  });
+
+  // Spec 4 (from /code-review): un-ticked, a ping whose time came while it was done isn't sent late; the next one
+  // still comes. Ticked at 10 AM, un-ticked at 11:30 AM. Break: the 11 AM ping sent at 11:30, as the hour-late
+  // window allows, or the 1 PM one lost.
+  it("never sends late a ping whose time came while it was done", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const r = await remind(a, {
+      pings: [
+        { day: "2026-12-14", time: "11:00" },
+        { day: "2026-12-14", time: "13:00" },
+      ],
+    });
+    await call(a, "POST", `/v1/reminders/${r.id}/done`, { actionId: randomUUID() });
+    accounts.clock.now = at("2026-12-14T16:30:00Z");
+    expect((await call(a, "POST", `/v1/reminders/${r.id}/not-done`, { actionId: randomUUID() })).statusCode).toBe(200);
+    expect((await run(at("2026-12-14T16:30:20Z"))).sent).toBe(0);
+    expect((await run(at("2026-12-14T18:00:20Z"))).sent).toBe(1);
   });
 
   // Acceptance: "A done, deleted, switched-off or No day yet reminder never pings; a called-off promise's reminder

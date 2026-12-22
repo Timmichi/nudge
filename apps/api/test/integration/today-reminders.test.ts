@@ -8,7 +8,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 // database. Expected answers from the spec, on Mon Dec 14 2026 at 10 AM in New York.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
-const { call, signedUp, friend } = promiseHelpers(() => accounts);
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const MON_10AM = new Date("2026-12-14T15:00:00Z");
 const day = (n: number) => new Date(MON_10AM.getTime() + n * 86_400_000);
 
@@ -127,10 +127,31 @@ describe("the tray", () => {
     const a = await signedUp("America/New_York");
     const later = await remind(a, { what: "Book flights", pings: [{ day: "2026-12-18", time: "09:00" }] });
     await call(a, "POST", `/v1/reminders/${later}/done`, { actionId: randomUUID() });
-    const kept = await remind(a, { what: "Bring the ball", pings: [{ day: "2026-12-14", time: "11:00" }] });
-    // As `doneWithPromise` leaves it: done, its Undo ended.
-    await pool.query(`update reminders set done_at = $2, undo = '{"ended": true}' where id = $1`, [kept, MON_10AM]);
+    // Kept early, "Mark it done too" (the app says it's done with its promise).
+    const sam = await friend(a, "Sam");
+    const ball = await make(a, { text: "Bring the ball", day: "2026-12-14", time: "19:00", friendIds: [sam] });
+    const promiseId = ball.json<{ id: string }>().id;
+    expect((await call(a, "POST", `/v1/bubbles/${promiseId}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
+    const kept = await pool.query<{ id: string }>("select id from reminders where promise_id = $1", [promiseId]);
+    const keptId = kept.rows[0]?.id ?? "none";
+    const done = { actionId: randomUUID(), withPromise: true };
+    expect((await call(a, "POST", `/v1/reminders/${keptId}/done`, done)).statusCode).toBe(200);
+    // Kept at 6:30 PM, after its 6 PM ping: done quietly with it (`doneWithPromise`).
+    const jog = await make(a, { text: "Jog", day: "2026-12-14", time: "19:00", friendIds: [sam] });
+    accounts.clock.now = new Date("2026-12-14T23:30:00Z");
+    const jogged = await call(a, "POST", `/v1/bubbles/${jog.json<{ id: string }>().id}/done`, { actionId: randomUUID() });
+    expect(jogged.statusCode).toBe(200);
     expect(whats(await today(a))).toEqual([]);
+  });
+
+  // Spec 4 (from /code-review): a done one whose details change (in its bubble) stays under Done. Break: a change
+  // ending its Undo taking it out of the tray, as if done with its promise.
+  it("keeps a done one under Done after a change", async () => {
+    const a = await signedUp("America/New_York");
+    const gym = await remind(a, { what: "Gym", pings: [{ day: "2026-12-14", time: "11:00" }] });
+    await call(a, "POST", `/v1/reminders/${gym}/done`, { actionId: randomUUID() });
+    expect((await call(a, "PATCH", `/v1/reminders/${gym}`, { details: "Leg day" })).statusCode).toBe(200);
+    expect((await today(a)).reminders).toMatchObject([{ what: "Gym", done: true }]);
   });
 
   // Spec 5: "Still need it?" on the 3rd day after its day, not before, with how late it is. Break: daysLate from the

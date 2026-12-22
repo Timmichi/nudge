@@ -663,7 +663,7 @@ import SwiftUI
         let actionId = UUID().uuidString
         remindersDoneWith[promiseId] = .init(reminderId: reminder.id, actionId: actionId)
         let saved = await save("Reminder done", hiding: nil, bubble: "\(promiseId)/reminder-done") { [api] in
-            await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
+            await ReminderCalls.done(api, id: reminder.id, actionId: actionId, withPromise: true)
         } then: { [weak self] _ in
             guard let self, var done = self.remindersDoneWith[promiseId], done.actionId == actionId else { return }
             if done.promiseUndone {
