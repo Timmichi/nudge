@@ -550,7 +550,8 @@ stripping and restoring numbers and emails are ordinary API tests
   founder (or an agent) pushes that exact commit to a branch in the repo, where the eval runs with the key.
 - **Before launch, once:** promptfoo's attack scan (`redteam`) against staging, for a few dollars. Its online attack
   generator sees the prompt and fake test messages, never real data. Anything it gets through becomes a case.
-- **A failing safety group blocks the merge.** A real miss in production becomes a new case first, then the fix.
+- **By hand only, for now** (Tim, 2026-12-21: "tests should be manual for now"): Actions › Evals › Run workflow; PRs and the weekly run call nothing until Tim turns them back on. Until then a PR that changes the AI code lists the cases to run in its body.
+- **A failing safety group blocks the merge** (once PR runs are back). A real miss in production becomes a new case first, then the fix.
 
 ## Before launch (not checked yet)
 

@@ -6,7 +6,7 @@ import { addDays, dayNumber } from "./today.js";
 // the same day every time. Days are Nudge days (YYYY-MM-DD); `today` is the user's.
 
 // Maps, so a word like "constructor" is just an unknown word (from /code-review).
-const WEEKDAYS = new Map<string, number>(Object.entries({
+export const WEEKDAYS = new Map<string, number>(Object.entries({
   sunday: 0, sun: 0,
   monday: 1, mon: 1,
   tuesday: 2, tue: 2, tues: 2,
@@ -15,7 +15,7 @@ const WEEKDAYS = new Map<string, number>(Object.entries({
   friday: 5, fri: 5,
   saturday: 6, sat: 6,
 }));
-const MONTHS = new Map<string, number>(
+export const MONTHS = new Map<string, number>(
   ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"].flatMap(
     (name, i) => [[name, i + 1], [name.slice(0, 3), i + 1]] as [string, number][],
   ).concat([["sept", 9]]),
@@ -58,7 +58,7 @@ const SHORT = new Map(Object.entries({ tmrw: "tomorrow", tmr: "tomorrow", tmrow:
 
 // The word as said, or the one day word it's a slip of: from 6 letters up to 2 letters off, from 4 letters 1 (letters
 // swapped count as 1), never under 4, and only when one word is closest ("munday" is as near Monday as Sunday, so neither).
-function typoFixed(word: string): string {
+export function typoFixed(word: string): string {
   const short = SHORT.get(word);
   if (short !== undefined) return short;
   if (SAID_AS.has(word) || word.length < 4 || !/^[a-z]+$/.test(word)) return word;
@@ -73,7 +73,7 @@ function typoFixed(word: string): string {
 
 // A month and a day of it, the next one to come: this year's if it's today or later, else next year's. Null if
 // there's no such day ("Feb 30").
-function nextDate(month: number, date: number, today: string): string | null {
+export function nextDate(month: number, date: number, today: string): string | null {
   const [year = 0] = today.split("-").map(Number);
   for (const y of [year, year + 1]) {
     const day = `${String(y)}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
@@ -86,7 +86,7 @@ function nextDate(month: number, date: number, today: string): string | null {
 // (month first), or a month and a year ("December 2027", its 1st). Without a year, the next one to come; with one,
 // that day if it's today or later and within ten years. Undefined when the words aren't a written date at all; null
 // when they are one but no such day ("Feb 30", one gone by).
-function writtenDate(words: string, today: string): string | null | undefined {
+export function writtenDate(words: string, today: string): string | null | undefined {
   const yearPart = "(?: (\\d{4}|\\d{2}))?";
   const dayFirst = new RegExp(`^(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z]+)${yearPart}$`).exec(words);
   const monthFirst = new RegExp(`^([a-z]+)(?: the)? (\\d{1,2})(?:st|nd|rd|th)?${yearPart}$`).exec(words);
@@ -122,17 +122,17 @@ function writtenDate(words: string, today: string): string | null | undefined {
   return isDay(day) && dayNumber(day) >= dayNumber(today) && dayNumber(day) - dayNumber(today) <= MOST_DAYS ? day : null;
 }
 
-const countOf = (word: string): number | undefined => COUNTS.get(word) ?? (/^\d{1,4}$/.test(word) ? Number(word) : undefined);
+export const countOf = (word: string): number | undefined => COUNTS.get(word) ?? (/^\d{1,4}$/.test(word) ? Number(word) : undefined);
 
-const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
+export const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
 // A real calendar date: "2026-02-30" and "2031-07-32" aren't.
-function isDay(day: string): boolean {
+export function isDay(day: string): boolean {
   const date = new Date(`${day}T12:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
 }
 
 // The same day of the month `months` later, or that month's last day ("in a month" on Jan 31 is Feb 28).
-function addMonths(day: string, months: number): string {
+export function addMonths(day: string, months: number): string {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
   const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month - 1 + months, Math.min(date, last))).toISOString().slice(0, 10);
