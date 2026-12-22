@@ -98,19 +98,21 @@ struct TapOutsideArea: Shape {
     }
 
     /// The part of the screen a pill at `frame` (on screen, where it comes to rest) takes taps on. A pill slides down
-    /// from the top as it arrives, higher than `frame` until it settles, so until then its part runs from the top of
-    /// the screen down to `frame` (Tim, 2026-12-22: a quick Undo closed the tray).
-    static func pill(_ frame: CGRect, arriving: Bool) -> CGRect {
+    /// as it arrives, from just above the top of what it's drawn in (`above`: the room between that top and the pill),
+    /// so until it settles its part reaches up that far too (Tim, 2026-12-22: a quick Undo closed the tray).
+    static func pill(_ frame: CGRect, above: CGFloat, arriving: Bool) -> CGRect {
         guard arriving else { return frame }
-        return CGRect(x: frame.minX, y: 0, width: frame.width, height: frame.maxY)
+        let slide = frame.height + above
+        return CGRect(x: frame.minX, y: frame.minY - slide, width: frame.width, height: frame.height + slide)
     }
 }
 
 extension View {
     /// A pill on the page: kept in `chrome.toasts` while it shows, so a tap on it reaches it with the reminders tray or
     /// empty search open. `shown`: false while it takes no taps (hidden on another tab, or under a held bubble).
-    func toastFrame(_ id: String, in chrome: ChromeState?, shown: Bool = true) -> some View {
-        modifier(ToastFrame(id: id, chrome: chrome, shown: shown))
+    /// `above`: the room above it in what it's drawn in, which it slides down through as it arrives.
+    func toastFrame(_ id: String, in chrome: ChromeState?, shown: Bool = true, above: CGFloat) -> some View {
+        modifier(ToastFrame(id: id, chrome: chrome, shown: shown, above: above))
     }
 }
 
@@ -118,8 +120,9 @@ private struct ToastFrame: ViewModifier {
     let id: String
     let chrome: ChromeState?
     let shown: Bool
+    let above: CGFloat
     @State private var frame: CGRect?
-    /// Still sliding in (`NudgeMotion.pillIn`, a spring that settles in about half a second).
+    /// Still sliding in.
     @State private var arriving = true
 
     func body(content: Content) -> some View {
@@ -129,11 +132,13 @@ private struct ToastFrame: ViewModifier {
             } action: {
                 frame = $0
             }
-            .onChange(of: shown ? frame.map { TapOutsideArea.pill($0, arriving: arriving) } : nil, initial: true) {
+            .onChange(
+                of: shown ? frame.map { TapOutsideArea.pill($0, above: above, arriving: arriving) } : nil, initial: true
+            ) {
                 _, now in chrome?.toasts[id] = now
             }
             .task {
-                try? await Task.sleep(for: .milliseconds(600))
+                try? await Task.sleep(for: .seconds(NudgeMotion.pillInTime))
                 arriving = false
             }
             .onDisappear { chrome?.toasts[id] = nil }

@@ -304,14 +304,19 @@ public struct ReminderTray<Rows: View>: View {
     let add: (() -> Void)?
     let onClose: () -> Void
     let rows: Rows?
+    let rowsShown: Int?
+    /// A one-line row's height (50 pt, and 1 to spare so five whole rows fit), growing with the text size.
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 51
 
     /// - Parameters:
     ///   - count: how many rows it shows, ticked ones included until they leave; 0 shows the empty tray.
     ///   - add: "Add reminder" was tapped: open the reminder card.
     ///   - turnOn: "Turn on" was tapped: open iOS Settings.
+    ///   - rowsShown: how many one-line rows show before the rest scroll; nil shows them all (until they fill the
+    ///     space it's given).
     public init(
         count: Int, notificationsOff: Bool = false, turnOn: @escaping () -> Void = {}, add: @escaping () -> Void,
-        onClose: @escaping () -> Void, @ViewBuilder rows: () -> Rows
+        onClose: @escaping () -> Void, rowsShown: Int? = nil, @ViewBuilder rows: () -> Rows
     ) {
         self.title = count > 0 ? "Reminders · \(count)" : "Reminders"
         self.detail = count > 0 ? nil : "Nothing to remember today."
@@ -320,6 +325,7 @@ public struct ReminderTray<Rows: View>: View {
         self.add = add
         self.onClose = onClose
         self.rows = count > 0 ? rows() : nil
+        self.rowsShown = rowsShown
     }
 
     public var body: some View {
@@ -330,11 +336,12 @@ public struct ReminderTray<Rows: View>: View {
             if let rows {
                 Text("Tap the words to change them · swipe right when done")
                     .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
-                // The rows scroll when there are more than the space above the action bar holds.
+                // The rows scroll when there are more than `rowsShown`, or than the space above the action bar holds.
                 ViewThatFits(in: .vertical) {
                     VStack(spacing: NudgeSpace.s) { rows }
                     ScrollView { VStack(spacing: NudgeSpace.s) { rows } }
                 }
+                .frame(maxHeight: rowsShown.map { CGFloat($0) * rowHeight + CGFloat($0 - 1) * NudgeSpace.s })
                 // A row's details bubble hangs over "Add reminder" too.
                 .zIndex(1)
             }
@@ -397,6 +404,7 @@ extension ReminderTray where Rows == EmptyView {
         self.add = nil
         self.onClose = onClose
         self.rows = nil
+        self.rowsShown = nil
     }
 }
 

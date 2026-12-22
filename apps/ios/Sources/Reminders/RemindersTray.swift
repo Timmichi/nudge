@@ -31,7 +31,11 @@ struct RemindersTray: View {
             add: {
                 finishChanging()
                 store.newReminder(onToday: true)
-            }, onClose: close
+            }, onClose: close,
+            // Four, then they scroll: a taller tray covered the pill under the day strip, with its close button over
+            // Undo (Tim, 2026-12-22). The motion prototype shows five, but it has no make chips and no hint line, and
+            // here five still hide half of Undo on an iPhone 18 Pro.
+            rowsShown: 4
         ) {
             ForEach(reminders) { reminder in
                 TrayRow(
@@ -40,8 +44,6 @@ struct RemindersTray: View {
                     peeking: peeking == reminder.id, changing: changing?.reminder.id == reminder.id ? words : nil,
                     beforeCard: finishChanging, peek: { peeking = reminder.id }, open: { open(reminder, $0) }
                 )
-                // Its bubble over the rows under it.
-                .zIndex(peeking == reminder.id ? 1 : 0)
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
@@ -51,6 +53,8 @@ struct RemindersTray: View {
                     .accessibilityAddTraits(.isButton).accessibilityLabel("Close the details")
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("reminders-tray")
         .animation(NudgeMotion.Swipe.leave, value: reminders.map(\.id))
         // Its reminder gone (ticked or deleted elsewhere), or its details emptied: no bubble, and no catcher left.
         .onChange(of: reminders) { _, now in
@@ -191,16 +195,11 @@ private struct TrayRow: View {
         .background { behind }
         // The row slides inside its own place, so it never goes past the tray's edge.
         .clipShape(shape)
-        // Hanging under the row, its tail at the note mark, outside the row's clip.
-        .overlay(alignment: .bottomLeading) {
-            if peeking {
-                ReminderDetailsPeek(details: reminder.details)
-                    .alignmentGuide(.bottom) { $0[.top] - NudgeSpace.s }
-                    .padding(.leading, friend == nil ? 32 : 68)
-                    .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topLeading)))
-            }
+        // Its details bubble hangs under it, its tail at the note mark. The bottom draws it (`TrayPeek`), over the
+        // tray, so the rows' scrolling never cuts it off.
+        .anchorPreference(key: TrayPeek.Key.self, value: .bounds) {
+            peeking ? TrayPeek(row: $0, details: reminder.details, leading: friend == nil ? 32 : 68) : nil
         }
-        .animation(NudgeMotion.settle, value: peeking)
         .allowsHitTesting(!leaving)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
@@ -324,5 +323,21 @@ private struct TrayRow: View {
         armed = false
         guard !leaving else { return }
         withAnimation(Swipe.back) { offset = 0 }
+    }
+}
+
+/// The row in the tray whose details bubble is open, and what the bubble says: drawn by the bottom, over the tray.
+struct TrayPeek {
+    let row: Anchor<CGRect>
+    let details: String
+    /// From the row's left edge to the note mark, where the bubble's tail points.
+    let leading: CGFloat
+
+    struct Key: PreferenceKey {
+        static let defaultValue: TrayPeek? = nil
+
+        static func reduce(value: inout TrayPeek?, nextValue: () -> TrayPeek?) {
+            value = value ?? nextValue()
+        }
     }
 }
