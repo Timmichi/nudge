@@ -67,23 +67,23 @@ struct BottomChrome: View {
             }
         }
         .nudgeChromeShadow(onSoftPage: !onToday)
-        // A tray row's details bubble, over the tray and outside its glass. A tap on it reaches the tray, which closes it.
+        // A tray row's details bubble, over the tray and outside its glass: a tap on its words changes them, a tap
+        // anywhere else in the tray closes it.
         .overlayPreferenceValue(TrayPeek.Key.self) { peek in
             GeometryReader { bottom in
                 if let peek {
                     let place = TrayPeek.place(row: bottom[peek.row], mark: bottom[peek.mark], width: bottom.size.width)
                     let wide = min(ReminderDetailsPeek.widest, bottom.size.width)
-                    ReminderDetailsPeek(details: peek.details, tailAt: place.tailAt)
+                    ReminderDetailsPeek(words: peek.words, tailAt: place.tailAt)
                         .frame(width: wide, alignment: .leading)
                         .offset(x: place.origin.x, y: place.origin.y)
-                        .allowsHitTesting(false)
                         // Grows out of its tail.
                         .transition(
                             .opacity.combined(with: .scale(scale: 0.9, anchor: UnitPoint(x: place.tailAt / wide, y: 0)))
                         )
                 }
             }
-            .animation(NudgeMotion.settle, value: peek?.details)
+            .animation(NudgeMotion.settle, value: peek == nil)
         }
         .padding(.horizontal, docked ? NudgeChrome.keyboardInset : NudgeChrome.side)
         .padding(.bottom, docked ? NudgeChrome.keyboardInset : 0)

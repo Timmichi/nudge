@@ -219,10 +219,60 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Changing who it's for"].waitForNonExistence(timeout: 5), "× should close it")
     }
 
-    /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's time changes in the small tray in the keyboard's
-    /// place; the full card never opens from the tray. Break: the time opening the card, or ✓ not moving the reminder.
+    /// From /code-review: a reminder with no details can get some from its menu, in the bubble, with the keyboard; on
+    /// the bottom row of a full tray, the bubble stays above the keyboard. Break: no Add details, the bubble opening
+    /// without the keyboard or under it, or the details not saved.
     @MainActor
-    func testChangeTheTimeRightInTheRow() throws {
+    func testAddDetailsFromTheRowsMenu() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        // Four, so the tray is full and the one without details is its bottom row (soonest first, then by the words).
+        for (n, what) in ["Book flights", "Call the dentist", "Pay rent", "Water the plants"].enumerated() {
+            plus.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+            app.typeText(what)
+            app.buttons["Save reminder"].tap()
+            XCTAssertTrue(app.buttons["Reminders, \(n + 1) left"].waitForExistence(timeout: 10), "It should be saved")
+        }
+        let button = app.buttons["Reminders, 4 left"]
+        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        button.tap()
+
+        let row = app.buttons["Water the plants"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The tray should list it")
+        XCTAssertFalse(app.buttons["Details"].exists, "With no details, no row has a note mark")
+        row.press(forDuration: 1.0)
+        let add = app.buttons["Add details"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "Its menu should offer details when it has none")
+        add.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Add details should give the keyboard")
+        app.typeText("The shop on Elm St, next to the bakery, open until 6 PM on weekdays")
+        // The tray rises on the keyboard's curve, with the bottom row's bubble above the keyboard too.
+        let field = app.textFields["Details"].firstMatch
+        let done = app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch
+        for _ in 0..<10 where field.frame.maxY > done.frame.minY { usleep(200_000) }
+        XCTAssertLessThanOrEqual(
+            field.frame.maxY, done.frame.minY, "The details being typed should stay above the keyboard")
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should put the keyboard away")
+        let mark = app.buttons["Details"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 10), "Saved, the row should show its note mark")
+        mark.tap()
+        let details = "The shop on Elm St, next to the bakery, open until 6 PM on weekdays"
+        XCTAssertTrue(
+            app.textFields.matching(NSPredicate(format: "value == %@", details)).firstMatch
+                .waitForExistence(timeout: 5), "The bubble should hold the new details")
+    }
+
+    /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's details change in their bubble, and its time in the
+    /// small tray in the keyboard's place; the full card never opens from the tray. Break: the bubble only showing the
+    /// details, Done losing what was typed, the time opening the card, or ✓ not moving the reminder.
+    @MainActor
+    func testChangeTheDetailsAndTimeRightInTheRow() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -231,11 +281,30 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
         plus.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
-        app.typeText("Read the book\n")
+        app.typeText("Read the book")
+        app.buttons["+ Details"].tap()
+        app.typeText("Chapter 3")
+        app.buttons["Save reminder"].tap()
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
         XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
         button.tap()
+
+        app.buttons["Details"].firstMatch.tap()
+        let details = app.textFields["Details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "The bubble's details should be a field")
+        // At its far end, so the cursor lands after the words.
+        details.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Tapping them should give the keyboard")
+        app.typeText(", page 40")
+        attachScreenshot(named: "10-details-in-bubble")
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should put the keyboard away")
+        app.buttons["Details"].firstMatch.tap()
+        XCTAssertTrue(
+            app.textFields.matching(NSPredicate(format: "value == %@", "Chapter 3, page 40")).firstMatch
+                .waitForExistence(timeout: 10), "Done should keep the new details")
+        app.buttons["Close the details"].tap()
 
         let time = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' AM' OR label ENDSWITH ' PM'")).firstMatch
         XCTAssertTrue(time.exists, "The row should show its time")

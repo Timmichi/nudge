@@ -310,14 +310,38 @@ private struct NoteMark: View {
 /// A row's details at a glance (Tim, 2026-12-21): a small white bubble under the row, its tail pointing up at the note
 /// mark, in the reminder menu's white style. The tray shows one at a time; a tap anywhere else closes it.
 public struct ReminderDetailsPeek: View {
+    /// The bubble's words changing right in it (spec 012, "Change it in the row"): a tap on them gives the keyboard.
+    public struct Words {
+        let words: Binding<String>
+        let typing: Binding<Bool>
+
+        /// - Parameters:
+        ///   - words: the details as they're changed.
+        ///   - typing: the words have the keyboard; set false to put it away.
+        public init(words: Binding<String>, typing: Binding<Bool>) {
+            self.words = words
+            self.typing = typing
+        }
+    }
+
     let details: String
+    let words: Words?
     let tailAt: CGFloat?
+    @FocusState private var focused: Bool
 
     /// - Parameters:
     ///   - tailAt: from the bubble's left edge to the middle of its tail, so the tail points at the note mark wherever
     ///     the bubble has to sit to stay on screen; nil for near its left corner.
     public init(details: String, tailAt: CGFloat? = nil) {
         self.details = details
+        words = nil
+        self.tailAt = tailAt
+    }
+
+    /// The bubble whose words can change in it.
+    public init(words: Words, tailAt: CGFloat? = nil) {
+        details = words.words.wrappedValue
+        self.words = words
         self.tailAt = tailAt
     }
 
@@ -329,20 +353,35 @@ public struct ReminderDetailsPeek: View {
         let shape = RoundedRectangle(cornerRadius: NudgeRadius.row)
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
             Text("Details").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-            Text(details).font(NudgeFont.body(14, .regular, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
-                .fixedSize(horizontal: false, vertical: true)
+            if let words {
+                TextField("Add details", text: words.words, axis: .vertical)
+                    .font(Self.font).foregroundStyle(NudgeColor.ink).tint(NudgeColor.maroon)
+                    .focused($focused)
+                    .onChange(of: focused) { _, now in
+                        if words.typing.wrappedValue != now { words.typing.wrappedValue = now }
+                    }
+                    .onChange(of: words.typing.wrappedValue) { _, now in focused = now }
+                    // Opened to add details: the keyboard comes with it.
+                    .onAppear { focused = words.typing.wrappedValue }
+                    .accessibilityLabel("Details")
+            } else {
+                Text(details).font(Self.font).foregroundStyle(NudgeColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, NudgeSpace.m).padding(.horizontal, 14)
         .frame(maxWidth: Self.widest, alignment: .leading)
         .background(NudgeColor.paper, in: shape)
-        .overlay(shape.strokeBorder(NudgeColor.chipEdge))
+        .overlay(shape.strokeBorder(focused ? NudgeColor.quiet : NudgeColor.chipEdge))
         .overlay(alignment: .topLeading) {
             Tail().fill(NudgeColor.paper).frame(width: Self.tailWidth, height: 10)
                 .offset(x: (tailAt ?? NudgeSpace.xl + Self.tailWidth / 2) - Self.tailWidth / 2, y: -9)
         }
         .shadow(color: NudgeColor.dropShadow, radius: 12, y: 4)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: words == nil ? .combine : .contain)
     }
+
+    private static let font = NudgeFont.body(14, .regular, relativeTo: .subheadline)
 
     private struct Tail: Shape {
         func path(in rect: CGRect) -> Path {
@@ -421,15 +460,18 @@ public struct ReminderRowMenu: View {
     let makePromise: () -> Void
     let done: () -> Void
     let edit: () -> Void
+    let addDetails: (() -> Void)?
     let delete: () -> Void
 
+    /// - Parameter addDetails: for one with no details yet; nil leaves it out.
     public init(
         makePromise: @escaping () -> Void, done: @escaping () -> Void, edit: @escaping () -> Void,
-        delete: @escaping () -> Void
+        addDetails: (() -> Void)? = nil, delete: @escaping () -> Void
     ) {
         self.makePromise = makePromise
         self.done = done
         self.edit = edit
+        self.addDetails = addDetails
         self.delete = delete
     }
 
@@ -437,6 +479,7 @@ public struct ReminderRowMenu: View {
         Button("Make it a promise", systemImage: "hand.raised", action: makePromise)
         Button("Done", systemImage: "checkmark.circle", action: done)
         Button("Edit", systemImage: "pencil", action: edit)
+        if let addDetails { Button("Add details", systemImage: "note.text", action: addDetails) }
         Button("Delete", systemImage: "trash", role: .destructive, action: delete)
     }
 }

@@ -14,6 +14,29 @@ struct TrayPicking: Equatable {
 
     let reminder: ReminderItem
     var part: Part
+    /// The ping the time opened on, which ✓ replaces even if its time passes while the tray is open.
+    let was: ReminderItem.Ping?
+
+    enum Opening { case time, who }
+
+    /// The row's time opens on the ping it shows; who on who it's for. nil for a time with no ping.
+    init?(opening reminder: ReminderItem, part: Opening, now: Date = .now) {
+        self.reminder = reminder
+        switch part {
+        case .time:
+            guard let ping = TrayPickerView.shownPing(reminder, now: now) else { return nil }
+            self.part = .time(ping)
+            was = ping
+        case .who:
+            self.part = .who(reminder.friendId)
+            was = nil
+        }
+    }
+
+    /// The reminder's pings with the one the time opened on put as `ping`.
+    func pings(with ping: ReminderItem.Ping) -> [ReminderItem.Ping] {
+        reminder.pings.map { $0 == was ? ping : $0 }
+    }
 }
 
 /// What the bottom draws in the keyboard's place while a row's time or who changes. Sent up from the tray, which knows
@@ -63,7 +86,7 @@ struct TrayPickerView: View {
     private var detail: String {
         switch picking.part {
         case .time(let ping):
-            let was = Self.shownPing(picking.reminder).map { ReminderWords.ping($0, today: today) } ?? ""
+            let was = picking.was.map { ReminderWords.ping($0, today: today) } ?? ""
             let now = ReminderWords.ping(ping, today: today)
             return now == was ? "Was \(was)" : "\(now) · was \(was)"
         case .who:
