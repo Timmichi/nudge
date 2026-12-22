@@ -92,10 +92,9 @@ struct TapOutsideArea: Shape {
     let toasts: [CGRect]
     let origin: CGPoint
 
+    /// The pills are cut out as one shape, so where two overlap (one fading out as the next comes in) is still a pill.
     func path(in rect: CGRect) -> Path {
-        var path = Path(rect)
-        for toast in toasts { path.addRect(toast.offsetBy(dx: -origin.x, dy: -origin.y)) }
-        return path
+        Path(rect).subtracting(Path { $0.addRects(toasts.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }) })
     }
 }
 

@@ -50,5 +50,11 @@ struct ChromeStateTests {
         let moved = TapOutsideArea(toasts: [undoPill.offsetBy(dx: 280, dy: 0)], origin: CGPoint(x: 280, y: 0))
             .path(in: page)
         #expect(!moved.contains(CGPoint(x: 300, y: 197), eoFill: true))
+
+        // One pill fading out while the next slides into its place (from /code-review): where they overlap is still a
+        // pill.
+        let next = undoPill.offsetBy(dx: 20, dy: 4)
+        let both = TapOutsideArea(toasts: [undoPill, next], origin: .zero).path(in: page)
+        #expect(!both.contains(CGPoint(x: 300, y: 197), eoFill: true), "Undo should get the tap mid-handover")
     }
 }

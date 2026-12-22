@@ -28,14 +28,17 @@ struct RemindersTray: View {
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         ReminderTray(
             count: reminders.count, notificationsOff: push?.allowed == false, turnOn: { push?.openSettings() },
-            add: { store.newReminder(onToday: true) }, onClose: close
+            add: {
+                finishChanging()
+                store.newReminder(onToday: true)
+            }, onClose: close
         ) {
             ForEach(reminders) { reminder in
                 TrayRow(
                     reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
                     friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
                     peeking: peeking == reminder.id, changing: changing?.reminder.id == reminder.id ? words : nil,
-                    peek: { peeking = reminder.id }, open: { open(reminder, $0) }
+                    beforeCard: finishChanging, peek: { peeking = reminder.id }, open: { open(reminder, $0) }
                 )
                 // Its bubble over the rows under it.
                 .zIndex(peeking == reminder.id ? 1 : 0)
@@ -148,6 +151,8 @@ private struct TrayRow: View {
     let peeking: Bool
     /// Its words are changing in the row.
     let changing: ReminderRow.Changing?
+    /// Before a card opens over the tray: words changing in a row are saved, and the tray leaves the keyboard.
+    let beforeCard: () -> Void
     /// The note mark was tapped: its details bubble opens.
     let peek: () -> Void
     /// Its words, time, or name or face were tapped.
@@ -206,7 +211,10 @@ private struct TrayRow: View {
         .onTapGesture { if changing == nil { edit() } }
         .contextMenu {
             ReminderRowMenu(
-                makePromise: { store.makePromise(from: reminder, friend: friend) }, done: tick, edit: edit,
+                makePromise: {
+                    beforeCard()
+                    store.makePromise(from: reminder, friend: friend)
+                }, done: tick, edit: edit,
                 delete: { Task { await store.delete(reminder) } })
         }
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
@@ -241,6 +249,7 @@ private struct TrayRow: View {
     }
 
     private func edit() {
+        beforeCard()
         store.editReminder(reminder)
     }
 
