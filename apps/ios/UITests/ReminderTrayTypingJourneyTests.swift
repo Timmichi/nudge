@@ -1,7 +1,8 @@
 import XCTest
 
 /// Spec 012, "Change it in the row" (Tim, 2026-12-22): no Done bar floats over the keyboard while a row's words change;
-/// Return or a tap outside the row saves them, and the tray stays open. From the text-field sweep: the tray keeps its height, words stay put as they wrap, a paste stops at 140, and
+/// Return or a tap outside the row saves them, and the tray stays open. Each row's pencil opens its whole card over the
+/// tray. From the text-field sweep: the tray keeps its height, words stay put as they wrap, a paste stops at 140, and
 /// long details scroll. Run by hand with the "Nudge Journeys" scheme against `pnpm dev`,
 /// with the simulator's on-screen keyboard.
 final class ReminderTrayTypingJourneyTests: XCTestCase {
@@ -9,8 +10,8 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Break: the Done bar coming back; Return, a tap on the page or leaving the app losing the words; or that tap
-    /// closing the tray.
+    /// Break: the Done bar coming back; Return, a tap on the page or leaving the app losing the words; that tap closing
+    /// the tray; or the pencil sliding off the row or under its words.
     @MainActor
     func testShortAndLongWordsSaveWithReturnOrATapOutside() throws {
         let app = signedIn()
@@ -20,6 +21,7 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         // Short: Return saves, no Done bar.
         let short = app.buttons["Call Mom"]
         XCTAssertTrue(short.waitForExistence(timeout: 5), "The tray should list it")
+        checkPencil(app, of: "Call Mom")
         short.tap()
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForExistence(timeout: 5), "Tapping the words should give the keyboard")
@@ -57,7 +59,42 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "A tap outside should end typing")
         XCTAssertTrue(button(app, long).waitForExistence(timeout: 10), "A tap outside should save the words")
         XCTAssertTrue(app.buttons["Close reminders"].exists, "A tap outside while typing shouldn't close the tray")
+        checkPencil(app, of: long)
         attachScreenshot(named: "3-long-saved")
+    }
+
+    /// Break: the pencil opening the words in the row instead of the card, the card opening without the reminder's
+    /// words, or the tray closed once the card is.
+    @MainActor
+    func testThePencilOpensTheCardOverTheTray() throws {
+        let app = signedIn()
+        make(app, ["Call Mom"])
+        app.buttons["Reminders, 1 left"].tap()
+        let pencil = app.buttons["Edit Call Mom"]
+        XCTAssertTrue(pencil.waitForExistence(timeout: 5), "The row should have its pencil")
+
+        pencil.tap()
+        XCTAssertTrue(app.buttons["Save reminder"].waitForExistence(timeout: 5), "The pencil should open the card")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Call Mom")).firstMatch
+                .exists, "The card should have the reminder's words")
+        attachScreenshot(named: "5-card")
+        // Down off the card: nothing changed, so it closes without asking.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(app.buttons["Save reminder"].waitForNonExistence(timeout: 5), "The card should close")
+        XCTAssertTrue(app.buttons["Close reminders"].exists, "The tray should still be open")
+        XCTAssertTrue(app.buttons["Call Mom"].exists, "The tray should still list it")
+
+        // Straight from typing: the words are saved first, and the card opens with them.
+        app.buttons["Call Mom"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" tonight")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit Call Mom'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save reminder"].waitForExistence(timeout: 10), "The card should open once saved")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Call Mom tonight")).firstMatch
+                .exists, "The card should have the words just typed")
     }
 
     /// From /code-review. Break: a tap on Done · N or on a done row while words are typed neither saving them nor
@@ -166,6 +203,7 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         app.typeText("\n")
         let saved = fitted.trimmingCharacters(in: .whitespaces)
         XCTAssertTrue(button(app, saved).waitForExistence(timeout: 10), "Return should save the pasted words")
+        checkPencil(app, of: saved)
     }
 
     /// Break: the tray sent off the top of the screen as the keyboard rises, long details running under it, or off the
@@ -240,6 +278,17 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
             XCTAssertTrue(app.buttons["Reminders, \(index + 1) left"].waitForExistence(timeout: 10))
         }
         XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+    }
+
+    /// The pencil is under the words, on the quiet line, and inside the tray.
+    @MainActor
+    private func checkPencil(_ app: XCUIApplication, of what: String) {
+        let pencil = button(app, "Edit \(what)")
+        XCTAssertTrue(pencil.waitForExistence(timeout: 5), "The row should have its pencil")
+        let words = button(app, what).frame
+        let tray = app.descendants(matching: .any)["reminders-tray"].frame
+        XCTAssertGreaterThan(pencil.frame.midY, words.maxY - 6, "The pencil should sit under the words")
+        XCTAssertLessThanOrEqual(pencil.frame.maxX, tray.maxX, "The pencil should stay inside the tray")
     }
 
     /// By its whole label: XCUI refuses a plain query over 128 characters.

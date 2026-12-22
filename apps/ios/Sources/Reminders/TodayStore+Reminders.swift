@@ -72,25 +72,26 @@ extension TodayStore {
         }
     }
 
-    /// A row tapped in the tray, or Edit in its menu: its card, to change it. From the tray, with the words typed there
-    /// (More), or on the picker for what was tapped (the time, the name or the face).
+    /// The pencil on a tray row, or a reminder tapped in Coming up: its card, to change it. With other words than
+    /// its own (`what`), or on the picker for what was tapped (the time, the name or the face).
     func editReminder(_ reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil) {
         sheet = .editReminder(reminder, what: what, page: page)
     }
 
     /// The words changed right in the tray (Tim, 2026-12-21): only they are sent, without the spaces around them. Left
     /// empty or unchanged, nothing is sent. `was`: the words last sent, which can be newer than the board's while an
-    /// earlier change is still on its way.
-    func changeWords(_ reminder: ReminderItem, from was: String, to words: String) async {
+    /// earlier change is still on its way. Answers whether it's saved (so does `changeInRow`): the pencil waits for it.
+    @discardableResult
+    func changeWords(_ reminder: ReminderItem, from was: String, to words: String) async -> Bool {
         let what = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !what.isEmpty, what != was else { return }
+        guard !what.isEmpty, what != was else { return true }
         let before = ReminderItem(
             id: reminder.id, friendId: reminder.friendId, what: was, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day, pings: reminder.pings)
         let fields = ReminderDraft(
             what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
             pings: reminder.pings)
-        await save("Change reminder words", hiding: nil) { [api] in
+        return await save("Change reminder words", hiding: nil) { [api] in
             await ReminderCalls.change(api, before, to: fields)
         } then: { _ in
         }
@@ -99,17 +100,18 @@ extension TodayStore {
     /// The time, who it's for or the details changed right in the row (Tim, 2026-12-22: no full card from the tray):
     /// only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is sent. `saved`
     /// is the pill once it's saved ("Moved to Thu 9 AM"); one that isn't saved shows why instead.
+    @discardableResult
     func changeInRow(
         _ reminder: ReminderItem, saved: Pill.Kind? = nil, _ change: (inout ReminderDraft) -> Void
-    ) async {
+    ) async -> Bool {
         let before = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId,
             happensOn: reminder.happensOn, pings: reminder.pings)
         var changed = before
         change(&changed)
-        guard changed != before else { return }
+        guard changed != before else { return true }
         let fields = changed
-        await save("Change reminder", hiding: nil) { [api] in
+        return await save("Change reminder", hiding: nil) { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
         } then: { [weak self] _ in
             if let saved { self?.show(saved) }

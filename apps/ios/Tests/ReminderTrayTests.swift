@@ -106,11 +106,12 @@ import Testing
             await clock.waitForSleepers()
             clock.advance(by: .seconds(1))
         }
-        await changing.value
+        // The pencil's card doesn't open on a change that isn't saved.
+        #expect(await changing.value == false)
         #expect(offline.pill?.kind == .couldntSave)
 
         let (online, _) = await store(with: [gym], then: [Self.answer(done: false), Self.today([])])
-        await online.changeInRow(gym, saved: moved) { $0.pings = thursday }
+        #expect(await online.changeInRow(gym, saved: moved) { $0.pings = thursday })
         #expect(online.pill?.kind == moved)
     }
 
