@@ -88,11 +88,19 @@ struct NudgeUISnapshotTests {
     }
 
     /// Everyone on a promise (Tim, 2026-12-21; board "Exploring · everyone on the promise"): one friend with the ↻
-    /// badge, three, five with Add faded and a long name cut, Just you, and Remove's menu over Priya. Break: the badge or a name lost, the row growing taller with more faces, Add not fading at 5, a long name
-    /// running into the next, or the menu leaving its face or losing its red. The menu's glass isn't drawn off screen.
+    /// badge, three, Just you, and Remove's menu over Priya. Break: the badge or a name lost, the row growing taller
+    /// with more faces, or the menu leaving its face or losing its red. The menu's glass isn't drawn off screen.
     @Test(arguments: [ColorScheme.light, .dark])
     func faceRow(_ scheme: ColorScheme) async throws {
-        try await assertSnapshot(FaceRowStates(), named: "face-row-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(FaceRowStates(.rows), named: "face-row-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Five friends, the most: Add faded and a long name cut. Break: Add not fading at 5, or a long name running into
+    /// the next.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func faceRowFull(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FaceRowStates(.full), named: "face-row-full-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// A new promise's day and time picks on the keyboard's edge (`specs/014-quick-promise`, board frame 6): who's on

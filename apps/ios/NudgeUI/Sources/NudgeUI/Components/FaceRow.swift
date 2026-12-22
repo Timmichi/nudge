@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Everyone on a promise, on its card (Tim, 2026-12-21; board "Exploring · everyone on the promise"): a row of 46 pt
 /// faces, each with the first name under it, then ＋ Add. A friend whose rhythm keeping it renews has a small blue ↻
-/// badge at the face's bottom right. The row is as tall for 1 friend as for 5, and its gaps shrink on a narrow phone so
-/// 5 faces and Add always fit on one line. Add fades at 5, the most a promise holds. A face taken off shrinks away and
+/// badge at the face's bottom right. The row is as tall for 1 friend as for 5. On a narrow phone its gaps shrink, and
+/// on the narrowest (320 pt with Display Zoom) the faces too, so 5 faces and Add always fit on one line. Add fades at 5, the most a promise holds. A face taken off shrinks away and
 /// the faces after it slide over; one put back grows in its old place.
 ///
 /// The screen says what a tap on a face does (`onTap`; nil on the short card, where a tap does nothing). Its menu is
@@ -57,6 +57,13 @@ public struct FaceRow: View {
         return min(Self.gap, max(Self.leastGap, room.rounded(.down)))
     }
 
+    /// The faces' size: 46 pt, smaller only when even the least gaps don't leave room for 6 of them.
+    private var size: CGFloat {
+        guard width > 0 else { return Self.size }
+        let room = (width - CGFloat(Self.most) * spacing) / CGFloat(Self.most + 1)
+        return min(Self.size, room.rounded(.down))
+    }
+
     public var body: some View {
         HStack(alignment: .top, spacing: spacing) {
             ForEach(faces) { face in
@@ -83,7 +90,7 @@ public struct FaceRow: View {
                     .anchorPreference(key: FaceAnchors.self, value: .bounds) { [face.id: $0] }
                 name(face.name)
             }
-            .frame(width: Self.size)
+            .frame(width: size)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -98,19 +105,19 @@ public struct FaceRow: View {
     private func name(_ words: String) -> some View {
         Text(words).font(NudgeFont.body(13, .bold, relativeTo: .caption)).foregroundStyle(NudgeColor.ink)
             .lineLimit(1).truncationMode(.tail)
-            .frame(width: Self.size + spacing - 2)
+            .frame(width: size + spacing - 2)
     }
 
     private func photo(_ face: Face) -> some View {
         ZStack(alignment: .bottomTrailing) {
             if let person = face.person {
-                PersonPhoto(name: person.name, photo: person.photo, size: Self.size)
+                PersonPhoto(name: person.name, photo: person.photo, size: size)
                     .overlay(Circle().strokeBorder(NudgeColor.paper, lineWidth: 1.5))
             } else {
                 // You, as the face picker draws Me.
                 Image(systemName: "person").font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(NudgeColor.maroon)
-                    .frame(width: Self.size, height: Self.size)
+                    .frame(width: size, height: size)
                     .background(NudgeColor.maroon.opacity(0.12), in: Circle())
             }
             if face.renews {
@@ -122,7 +129,7 @@ public struct FaceRow: View {
                     .offset(x: 3, y: 3)
             }
         }
-        .frame(width: Self.size, height: Self.size)
+        .frame(width: size, height: size)
     }
 
     private func addColumn(_ add: @escaping () -> Void) -> some View {
@@ -130,13 +137,13 @@ public struct FaceRow: View {
         return Button(action: add) {
             VStack(spacing: 5) {
                 Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(NudgeColor.ink)
-                    .frame(width: Self.size, height: Self.size)
+                    .frame(width: size, height: size)
                     .background(NudgeColor.paper.opacity(0.7), in: Circle())
                     .overlay(
                         Circle().strokeBorder(NudgeColor.inkSoft, style: StrokeStyle(lineWidth: 1.2, dash: [3, 3])))
                 name("Add")
             }
-            .frame(width: Self.size)
+            .frame(width: size)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -275,45 +282,65 @@ struct PointedCapsule: InsettableShape {
     }
 }
 
-/// Every state of the row, as the board draws them: one friend whose rhythm it renews; three, one with no photo; five,
-/// the most, with Add faded and a long name cut; a promise to yourself; and Remove's menu open over Priya.
+/// Every state of the row, as the board draws them, in two parts (each its own snapshot, under the 200 KB picture
+/// limit). `rows`: one friend whose rhythm it renews; three, one with no photo; a promise to yourself; and Remove's
+/// menu open over Priya. `full`: five, the most, with Add faded and a long name cut. (The narrowest phone's smaller
+/// faces come from the row's measured width, which an off-screen picture doesn't settle, so they aren't drawn here.)
 public struct FaceRowStates: View {
-    public init() {}
+    public enum Part: Sendable {
+        case rows
+        case full
+    }
+
+    let part: Part
+
+    public init(_ part: Part) { self.part = part }
 
     private static let sam = Bubble.Person(name: "Sam Lee", photo: SampleFace.named("sam"))
     private static let priya = Bubble.Person(name: "Priya Shah", photo: SampleFace.named("priya"))
-    private static let leo = Bubble.Person(name: "Leo Moss", photo: SampleFace.named("leo"))
     private static let three: [FaceRow.Face] = [
         .init(id: "sam", person: sam, renews: true), .init(id: "priya", person: priya, renews: true),
         .init(id: "leo", person: Bubble.Person(name: "Leo Moss")),
     ]
+    private static let five: [FaceRow.Face] = [
+        .init(id: "sam", person: sam), .init(id: "priya", person: priya, renews: true),
+        .init(id: "leo", person: Bubble.Person(name: "Leo Moss")),
+        .init(id: "bart", person: Bubble.Person(name: "Bartholomew Fry")),
+        .init(id: "mia", person: Bubble.Person(name: "Mia Chen")),
+    ]
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
-            FaceRow(faces: [.init(id: "sam", person: Self.sam, renews: true)], onTap: { _ in }, add: {})
-            FaceRow(faces: Self.three, onTap: { _ in }, add: {})
-            FaceRow(
-                faces: [
-                    .init(id: "sam", person: Self.sam), .init(id: "priya", person: Self.priya, renews: true),
-                    .init(id: "leo", person: Self.leo),
-                    .init(id: "bart", person: Bubble.Person(name: "Bartholomew Fry")),
-                    .init(id: "mia", person: Bubble.Person(name: "Mia Chen")),
-                ], onTap: { _ in }, add: {})
-            FaceRow(faces: [.init(id: "you", person: nil)], add: {})
-            FaceRow(faces: Self.three, onTap: { _ in }, add: {})
-                .padding(.top, 60)
-                .faceMenu(open: .constant("priya"), label: { _ in "Remove Priya" }, remove: { _ in })
+            switch part {
+            case .rows:
+                FaceRow(faces: [.init(id: "sam", person: Self.sam, renews: true)], onTap: { _ in }, add: {})
+                FaceRow(faces: Self.three, onTap: { _ in }, add: {})
+                FaceRow(faces: [.init(id: "you", person: nil)], add: {})
+                FaceRow(faces: Self.three, onTap: { _ in }, add: {})
+                    .padding(.top, 60)
+                    .faceMenu(open: .constant("priya"), label: { _ in "Remove Priya" }, remove: { _ in })
+            case .full:
+                FaceRow(faces: Self.five, onTap: { _ in }, add: {})
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 #Preview("Faces on a promise") {
-    FaceRowStates().padding(NudgeSheetSpace.side).nudgeSoftPage()
+    VStack(spacing: NudgeSpace.l) {
+        FaceRowStates(.rows)
+        FaceRowStates(.full)
+    }
+    .padding(NudgeSheetSpace.side).nudgeSoftPage()
 }
 
 #Preview("Faces on a promise, dark") {
-    FaceRowStates().padding(NudgeSheetSpace.side).nudgeSoftPage().preferredColorScheme(.dark)
+    VStack(spacing: NudgeSpace.l) {
+        FaceRowStates(.rows)
+        FaceRowStates(.full)
+    }
+    .padding(NudgeSheetSpace.side).nudgeSoftPage().preferredColorScheme(.dark)
 }
 
 /// Tap a face for its menu, Remove to take it off, and the button below to put it back.
