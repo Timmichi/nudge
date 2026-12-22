@@ -334,8 +334,9 @@ struct ChatSheet: View {
                     NudgeField("What") { Text(card.what) }
                     FieldGroup {
                         FieldRow(
-                            systemImage: "calendar", value: words.reminderDay ?? "No day yet", empty: card.day == nil)
-                        if card.day != nil || !words.pings.isEmpty {
+                            systemImage: "calendar", value: words.reminderDay ?? "No day yet",
+                            empty: words.reminderDay == nil)
+                        if words.reminderDay != nil {
                             if words.pings.isEmpty {
                                 FieldRow(systemImage: "bell.slash", value: "No ping", empty: true)
                             }
@@ -530,7 +531,8 @@ struct ChatCardWords {
     let eyebrow: String
     let who: String
     let day: String?
-    /// A reminder's day as on its card: "Today, Tue Dec 22", "Thu, Dec 24"; nil for No day yet.
+    /// A reminder's day as on its card: "Today, Tue Dec 22", "Thu, Dec 24"; with none, its last ping's day, as once
+    /// it's saved; nil for No day yet.
     let reminderDay: String?
     /// A reminder's pings as on its card: "Pings you that day at 6 PM", "Pings you the day before · Sat, Mar 27 at 6
     /// PM".
@@ -544,10 +546,11 @@ struct ChatCardWords {
         // Nobody on it: the row asks, as the New promise sheet does (spec 010, "Who").
         who = people.isEmpty ? "Who's it for?" : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
-        reminderDay = card.day.map { ReminderCardPings.dayRow($0, today: today) }
+        let reminderDay = card.day ?? card.pings.map(\.day).max()
+        self.reminderDay = reminderDay.map { ReminderCardPings.dayRow($0, today: today) }
         pings = card.pings.map { ping in
             let line = ReminderCardPings.line(
-                .init(day: ping.day, time: ping.time), day: card.day ?? ping.day, today: today)
+                .init(day: ping.day, time: ping.time), day: reminderDay ?? ping.day, today: today)
             return [line.sentence, line.when].compactMap { $0 }.joined(separator: " · ")
         }
         let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
