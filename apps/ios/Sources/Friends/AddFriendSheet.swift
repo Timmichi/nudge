@@ -50,7 +50,8 @@ struct AddFriendSheet: View {
     }
 
     private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var namesFit: Bool { !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 } }
+    /// Each name stops at the server's 60 (`TypedLimit.name`), so a first name is all Next needs.
+    private var namesFit: Bool { !first.isEmpty }
     /// The contact's photo as it is now: read again after "Add a photo".
     /// Read from Contacts when Nudge can (so a photo removed there is gone here too); otherwise the one handed over.
     private var photo: Image? { pickedReadable ? photos.photo(for: picked?.id) : picked?.photo }
@@ -82,14 +83,22 @@ struct AddFriendSheet: View {
             }
             HStack(spacing: NudgeSpace.s) {
                 NudgeField("First name") {
-                    TextField("First name", text: $firstName).textContentType(.givenName).submitLabel(.next)
-                        .focused($nameFocused).onSubmit(next)
+                    NameField(text: $firstName) {
+                        TextField("First name", text: $firstName).textContentType(.givenName).submitLabel(.next)
+                            .focused($nameFocused).onSubmit(next)
+                    }
                 }
                 if showsMiddle {
-                    NudgeField("Middle") { TextField("Middle", text: $middleName).textContentType(.middleName) }
+                    NudgeField("Middle") {
+                        NameField(text: $middleName) {
+                            TextField("Middle", text: $middleName).textContentType(.middleName)
+                        }
+                    }
                 }
                 NudgeField("Last name") {
-                    TextField("Optional", text: $lastName).textContentType(.familyName).onSubmit(next)
+                    NameField(text: $lastName) {
+                        TextField("Optional", text: $lastName).textContentType(.familyName).onSubmit(next)
+                    }
                 }
             }
             if !first.isEmpty {
@@ -361,6 +370,21 @@ struct BirthdayField: View {
             current.year
         } set: {
             birthday = .init(month: current.month, day: current.day, year: $0)
+        }
+    }
+}
+
+/// A name typed when adding or editing a friend: it stops at 60 characters, as the server keeps, with "9 left" beside
+/// it from 50 on (beside, so the box never grows as you type and stays level with the next name's). Before, a longer
+/// name greyed out Next with nothing saying why (text-field sweep, 2026-12-22).
+struct NameField<Field: View>: View {
+    @Binding var text: String
+    @ViewBuilder let field: Field
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.xs) {
+            field.limited($text, to: .name)
+            LimitCounter(text: text, limit: .name).fixedSize()
         }
     }
 }
