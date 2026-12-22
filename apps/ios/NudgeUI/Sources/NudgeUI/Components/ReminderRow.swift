@@ -202,6 +202,8 @@ public struct ReminderRow: View {
             }
         }
         .contentShape(Self.shape)
+        // Done, it's faded until a swipe moves it (the prototype's).
+        .opacity(done && swiping == .none ? 0.62 : 1)
         // Ticked with the choices open: close them, so Undo brings back "Still need it?".
         .onChange(of: done) { _, ticked in
             if ticked { choosingDay = false }
@@ -542,15 +544,17 @@ public struct ReminderTrayStates: View {
 
     private var rows: some View {
         ReminderTray(
-            count: 6, add: {}, onClose: {},
+            count: 5, done: 1, add: {}, onClose: {},
             rows: {
                 jersey
                 ReminderRow(what: "Buy a card for Mom", time: "Sun 9 AM", who: "Mom", person: .mom, tick: {})
                 ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {})
                 lateRow
                 ReminderRow(lateChoosingDay: "Water Mom's plants", time: "Sat", who: "Mom", person: .mom)
-                ReminderRow(
-                    what: "Call the dentist", time: "9 AM", who: "Just me", person: nil, done: true, tick: {})
+                ReminderDoneSection(count: 1, open: .constant(true)) {
+                    ReminderRow(
+                        what: "Call the dentist", time: "9 AM", who: "Just me", person: nil, done: true, tick: {})
+                }
             })
     }
 
@@ -565,6 +569,10 @@ public struct ReminderTrayStates: View {
                 what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {},
                 swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true))
             ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
+            // Only done ones, folded.
+            ReminderTray(count: 0, done: 2, add: {}, onClose: {}) {
+                ReminderDoneSection(count: 2, open: .constant(false)) { EmptyView() }
+            }
         }
     }
 

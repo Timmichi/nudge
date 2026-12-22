@@ -323,6 +323,21 @@ import SwiftUI
         redraw()
     }
 
+    /// Shows a reminder ticked, or not, before it's saved, so it moves under Done (or back) at once.
+    func showDone(_ id: String, _ done: Bool) {
+        // A read started before this has it the old way: its answer no longer counts.
+        guard var board = serverBoard else { return }
+        readShown = readsStarted
+        board.reminders = board.reminders.map { reminder in
+            guard reminder.id == id else { return reminder }
+            var changed = reminder
+            changed.done = done
+            return changed
+        }
+        serverBoard = board
+        redraw()
+    }
+
     /// Shows the server's board less the bubbles answered since.
     private func redraw() {
         if let serverBoard { result = .loaded(serverBoard.hiding(saving.union(saved))) }
@@ -605,6 +620,11 @@ import SwiftUI
         }
     }
 
+    /// The pill offering Undo for `bubbleId`'s change goes: a later change has made that Undo one the server refuses.
+    func dropUndo(for bubbleId: String) {
+        if pill?.undo?.bubbleId == bubbleId { pill = nil }
+    }
+
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
@@ -722,9 +742,11 @@ import SwiftUI
     /// bubble drops an older one still waiting for Try again.
     /// `stars` moves the header's total at once, by this save's own amount, and back if it's refused or can't be
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
+    /// `ifFailed` puts back what the caller showed at once, for a save that got no answer; a refused one shows Today as
+    /// read again.
     @discardableResult
     func save<Value: Sendable>(
-        _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
+        _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0, ifFailed: (() -> Void)? = nil,
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
@@ -772,12 +794,14 @@ import SwiftUI
             return false
         case .failed:
             moveStars(by: -stars)
+            ifFailed?()
             redraw()
             retries.append(
                 (
                     bubble ?? hiding, nil,
                     { [weak self] in
-                        await self?.save(name, hiding: hiding, bubble: bubble, stars: stars, attempt, then: then)
+                        await self?.save(
+                            name, hiding: hiding, bubble: bubble, stars: stars, ifFailed: ifFailed, attempt, then: then)
                     }
                 ))
             show(.couldntSave)

@@ -138,14 +138,34 @@ extension TodayStore {
         return true
     }
 
-    /// Mark it done: out of the tray, and no more pings.
+    /// Mark it done: under Done in the tray at once, and no more pings; back if it can't be saved. Refused, or with an
+    /// answer that couldn't be read, Today read again shows which.
     func markDone(_ reminder: ReminderItem) async {
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
-        await save("Reminder done", hiding: reminder.id) { [api] in
+        showDone(reminder.id, true)
+        await save(
+            "Reminder done", hiding: nil, bubble: reminder.id,
+            ifFailed: { [weak self] in self?.showDone(reminder.id, false) }
+        ) { [api] in
             await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
         } then: { [weak self] _ in
             self?.show(.note("Done", detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
+        }
+    }
+
+    /// A done one swiped right (spec 012, point 4): back with the others at once, its pings still to come ringing again.
+    /// No pill, as in the motion prototype: swiping it right again ticks it again. The tick's Undo goes with it.
+    func notDone(_ reminder: ReminderItem) async {
+        let actionId = UUID().uuidString
+        dropUndo(for: reminder.id)
+        showDone(reminder.id, false)
+        await save(
+            "Reminder not done", hiding: nil, bubble: reminder.id,
+            ifFailed: { [weak self] in self?.showDone(reminder.id, true) }
+        ) { [api] in
+            await ReminderCalls.notDone(api, id: reminder.id, actionId: actionId)
+        } then: { _ in
         }
     }
 

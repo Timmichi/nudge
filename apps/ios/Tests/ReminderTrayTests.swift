@@ -112,14 +112,17 @@ import Testing
         #expect(online.pill?.kind == moved)
     }
 
-    // Spec 4 and 5: a tick with nothing still to come leaves the tray at once with the Undo pill; Undo sends the same
-    // action id back and it returns. Break: Undo going to the bubbles' route, or the row staying while it saves.
+    // Spec 4 and 5: a tick with nothing still to come moves it under Done at once, with the Undo pill; Undo sends the
+    // same action id back and it's back to do. Break: Undo going to the bubbles' route, or the row leaving the tray.
     @Test func tickThenUndo() async throws {
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "09:00")])
+        var ticked = gym
+        ticked.done = true
         let (store, server) = await store(
-            with: [gym], then: [Self.answer(done: true), Self.today([]), Self.answer(done: false), Self.today([gym])])
+            with: [gym],
+            then: [Self.answer(done: true), Self.today([ticked]), Self.answer(done: false), Self.today([gym])])
         await store.markDone(gym)
-        #expect(store.board?.reminders.isEmpty == true)
+        #expect(store.board?.reminders.map(\.done) == [true])
         #expect(store.pill?.kind == .note("Done", detail: "Gym"))
         let undo = try #require(store.pill?.undo)
         await store.undo(undo)
@@ -129,6 +132,62 @@ import Testing
         #expect(paths.contains("/v1/reminders/r1/undo"))
         #expect(server.bodies[1] == server.bodies[3])
         #expect(store.board?.reminders.map(\.id) == ["r1"])
+        #expect(store.board?.reminders.map(\.done) == [false])
+    }
+
+    // Spec 4 (Tim, 2026-12-22): a done one swiped right is back to do, sent to its own route, with no pill. If the server
+    // says no, it's under Done again. Break: it staying under Done, a pill, or a refused one left looking not done.
+    @Test func aDoneOneComesBack() async throws {
+        var gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        gym.done = true
+        var back = gym
+        back.done = false
+        let (store, server) = await store(
+            with: [gym], then: [Self.answer(done: false), Self.today([back]), .json(.notFound, ""), Self.today([gym])])
+        await store.notDone(gym)
+        #expect(server.requests.last(where: { $0.method == .post })?.path == "/v1/reminders/r1/not-done")
+        #expect(store.board?.reminders.map(\.done) == [false])
+        #expect(store.pill == nil)
+
+        await store.notDone(gym)
+        #expect(store.board?.reminders.map(\.done) == [true])
+    }
+
+    // From /code-review: a tick whose answer came but couldn't be read may well have saved; Today, read again, tells
+    // which, and the row stays as it says. One that got no answer at all goes back. Break: the row put back after the
+    // read, so a saved tick shows still to do.
+    @Test func aTickWithAnUnreadableAnswerShowsWhatTodaySays() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        var done = gym
+        done.done = true
+        let (unread, _) = await store(with: [gym], then: [.json(.ok, "{not json"), Self.today([done])])
+        await unread.markDone(gym)
+        #expect(unread.board?.reminders.map(\.done) == [true])
+        #expect(unread.pill == nil)
+
+        let (offline, _) = await store(with: [gym], then: [.offline, .offline, .offline])
+        let ticking = Task { await offline.markDone(gym) }
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            clock.advance(by: .seconds(1))
+        }
+        await ticking.value
+        #expect(offline.board?.reminders.map(\.done) == [false])
+    }
+
+    // From /code-review: a ticked one brought back takes the tick's Undo with it, which the server would now refuse
+    // ("Couldn't save that" for something that went fine). Break: the Done pill and its Undo staying.
+    @Test func bringingOneBackTakesTheTicksUndo() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        var done = gym
+        done.done = true
+        let (store, _) = await store(
+            with: [gym],
+            then: [Self.answer(done: true), Self.today([done]), Self.answer(done: false), Self.today([gym])])
+        await store.markDone(gym)
+        #expect(store.pill?.undo != nil)
+        await store.notDone(done)
+        #expect(store.pill == nil)
     }
 
     // Spec 5: New day › This weekend sends the coming Saturday (worked out from Today's day); No day yet sends none.
@@ -331,7 +390,7 @@ import Testing
             let pings = r.pings.map { #"{"day":"\#($0.day)","time":"\#($0.time)","sent":false}"# }
             return #"{"id":"\#(r.id)","friendId":null,"what":"\#(r.what)","details":"","happensOn":null,"#
                 + #""day":"\#(r.day ?? "")","pings":[\#(pings.joined(separator: ","))],"promiseId":null,"#
-                + #""on":true,"done":false,"daysLate":\#(r.daysLate.map(String.init) ?? "null")}"#
+                + #""on":true,"done":\#(r.done),"daysLate":\#(r.daysLate.map(String.init) ?? "null")}"#
         }
         return .json(
             .ok,
