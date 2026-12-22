@@ -217,6 +217,22 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "9-who")
         app.buttons["Put it back"].tap()
         XCTAssertTrue(app.staticTexts["Changing who it's for"].waitForNonExistence(timeout: 5), "× should close it")
+
+        // Tim's phone, 2026-12-22: typing on until the words wrapped to a second line closed the tray and the
+        // keyboard. Break: the row growing a line ending the change or closing the tray.
+        app.buttons["Water the plants and the fern today"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The words should take the keyboard again")
+        app.typeText(" in the kitchen and the hall upstairs")
+        let wrapped = "Water the plants and the fern today in the kitchen and the hall upstairs"
+        XCTAssertTrue(
+            app.textFields.matching(NSPredicate(format: "value == %@", wrapped)).firstMatch.waitForExistence(
+                timeout: 5),
+            "The words should still be changing after they wrap")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should stay as they wrap")
+        XCTAssertTrue(app.otherElements["reminders-tray"].exists, "The tray should stay open as they wrap")
+        attachScreenshot(named: "9b-words-wrapped")
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons[wrapped].waitForExistence(timeout: 10), "Done should keep the wrapped words")
     }
 
     /// From /code-review: a reminder with no details can get some from its menu, in the bubble, with the keyboard; on
@@ -312,6 +328,16 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time should open the small tray")
         XCTAssertFalse(app.buttons["Save reminder"].exists, "The time shouldn't open the card")
+        // From /code-review: going straight from one small tray to the other keeps the tray above it. Break: the
+        // tray dropping back down behind the new small tray.
+        app.buttons["Just me"].tap()
+        let who = app.staticTexts["Changing who it's for"]
+        XCTAssertTrue(who.waitForExistence(timeout: 5), "Who should open its small tray in place of the time's")
+        let words = app.buttons["Read the book"]
+        for _ in 0..<10 where words.frame.maxY >= who.frame.minY { usleep(200_000) }
+        XCTAssertLessThan(words.frame.maxY, who.frame.minY, "The tray should stay above the small tray")
+        time.tap()
+        XCTAssertTrue(app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time's should come back")
         // Two days on, which today's tray doesn't show.
         let later = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", Self.dayName(inDays: 2)))
             .firstMatch

@@ -188,14 +188,15 @@ struct RemindersTray: View {
             }
             endPicking()
             let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
+            // Moved to another day, it leaves today's tray: once saved, the pill says where it went.
+            let moved =
+                ping.day != shown.day && ping.day != today
+                ? TodayStore.Pill.Kind.note(
+                    "Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what)
+                : nil
             Task {
-                await store.changeInRow(picking.reminder) { fields in
+                await store.changeInRow(picking.reminder, saved: moved) { fields in
                     fields.pings = picking.pings(with: ping)
-                }
-                // Moved to another day, it leaves today's tray: the pill says where it went.
-                if ping.day != shown.day, ping.day != today {
-                    store.show(
-                        .note("Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what))
                 }
             }
         case .who(let friendId):
@@ -241,10 +242,10 @@ struct RemindersTray: View {
     }
 }
 
-/// One row, with its swipes, which feel like the motion prototype's (Tim, 2026-12-21): the row follows the finger over
-/// sage (tick) or red (delete), with a click as it crosses the line. A tick shows the sage check for a moment before
-/// the row leaves; a delete slides it out of its place. Tapped, its card opens to change it; held, its menu (Make it a
-/// promise, Done, Edit, Delete).
+/// One row, with the motion prototype's swipes (Tim, 2026-12-21 and 2026-12-22): swiped right, the row fills with green
+/// and reads as done past the line, with a click as it crosses; let go, it flashes full green before it leaves. Swiped
+/// left, red shows behind it, and past the line it slides out of the tray. A swipe never opens anything: the tap iOS
+/// sends as its finger lifts is dropped (`SwipeTaps`). Held, its menu (Make it a promise, Done, Edit, Delete).
 private struct TrayRow: View {
     let reminder: ReminderItem
     /// Its words, or the ones just changed in the tray while they're sent.
@@ -278,10 +279,12 @@ private struct TrayRow: View {
     @GestureState private var dragging = false
     /// Deleted and sliding out: it takes no more taps or swipes.
     @State private var leaving = false
+    /// Drops the tap each swipe's lift sends, and no other.
+    @State private var taps = SwipeTaps()
 
     private typealias Swipe = NudgeMotion.Swipe
     private var deleteAt: CGFloat { width * Swipe.deleteShare }
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: NudgeRadius.field) }
+    private var shape: RoundedRectangle { ReminderRow.shape }
 
     var body: some View {
         ReminderRow(
@@ -293,7 +296,9 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: ticked, tick: tick, peek: hasMark ? peek : nil, open: open, changing: changing
+            }, done: ticked, tick: { if taps.take() { tick() } },
+            peek: hasMark ? { if taps.take() { peek() } } : nil,
+            open: { part in if taps.take() { open(part) } }, changing: changing, swiping: swiping
         )
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
@@ -315,7 +320,7 @@ private struct TrayRow: View {
             width = $0
         }
         .contentShape(.rect)
-        .onTapGesture { if changing == nil { edit() } }
+        .onTapGesture { if taps.take() && changing == nil { edit() } }
         .contextMenu {
             ReminderRowMenu(
                 makePromise: {
@@ -337,7 +342,14 @@ private struct TrayRow: View {
     /// Its note mark shows while it has details or its bubble is open.
     private var hasMark: Bool { !reminder.details.isEmpty || peeking != nil }
 
-    /// What the row uncovers as it slides: sage with a check to the right, red with a bin to the left. The icon pops
+    /// How far it's swiped right: green fills it up to the line, and all of it once ticked.
+    private var swiping: ReminderRow.Swiping {
+        if ticked { return .init(fill: 1, flips: false) }
+        let progress = offset > 0 ? min(offset / Swipe.completeAt, 1) : 0
+        return .init(fill: progress * Swipe.fill, flips: armed && offset > 0)
+    }
+
+    /// What the row uncovers as it slides: green with a check to the right, red with a bin to the left. The icon pops
     /// once the row is past the line.
     private var behind: some View {
         HStack {
@@ -350,7 +362,7 @@ private struct TrayRow: View {
         .foregroundStyle(NudgeColor.onFill)
         .padding(.horizontal, NudgeSpace.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(offset >= 0 ? NudgeColor.sage : NudgeColor.dangerFill, in: shape)
+        .background(offset >= 0 ? NudgeColor.swipeDone : NudgeColor.swipeDelete, in: shape)
         .opacity(min(abs(offset) / Swipe.revealFull, 1))
         // Only the strip the row uncovers: the row's own fill is see-through.
         .mask(alignment: offset >= 0 ? .leading : .trailing) { Rectangle().frame(width: abs(offset)) }
@@ -382,7 +394,10 @@ private struct TrayRow: View {
             .updating($dragging) { _, state, _ in state = true }
             .onChanged { drag in
                 let move = drag.translation
-                if sideways == nil { sideways = abs(move.width) > abs(move.height) * 1.2 }
+                if sideways == nil {
+                    sideways = abs(move.width) > abs(move.height) * 1.2
+                    if sideways == true { taps.began() }
+                }
                 guard sideways == true else { return }
                 // Some pull past the tick line, none towards delete.
                 offset =
@@ -400,6 +415,12 @@ private struct TrayRow: View {
                 sideways = nil
                 armed = false
                 guard wasSideways else { return }
+                let swipe = taps.swipes
+                Task {
+                    // The lift's tap comes right after; if none came, the next tap is a real one.
+                    try? await Task.sleep(for: .milliseconds(300))
+                    taps.noTap(after: swipe)
+                }
                 if wasArmed && offset > 0 {
                     withAnimation(Swipe.ticked) { offset = 0 }
                     tick()
@@ -415,7 +436,7 @@ private struct TrayRow: View {
     private func leave() {
         leaving = true
         DoneHaptics.shared.play(.setAside)
-        withAnimation(Swipe.out) { offset = -width }
+        withAnimation(Swipe.out) { offset = -width - Swipe.outPast }
         Task {
             try? await Task.sleep(for: Swipe.outTime)
             // Deleted, the row has left the tray. If the delete didn't go through, it comes back into its place.
@@ -430,6 +451,7 @@ private struct TrayRow: View {
     private func settle() {
         sideways = nil
         armed = false
+        taps.noTap(after: taps.swipes)
         guard !leaving else { return }
         withAnimation(Swipe.back) { offset = 0 }
     }
