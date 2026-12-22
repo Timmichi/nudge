@@ -136,6 +136,9 @@ girls to guys?", stored on each friend and shown as pronouns, not as "girl, guy,
 - **Changing and clearing:** tapping another choice moves the pick. Tapping the picked one again clears it, so
   nothing is picked. On Edit, Save sends only what changed: `pronouns` for a new pick, `remove: ["pronouns"]` for a
   cleared one. The row is the same height picked or not, so nothing on the sheet moves.
+- **Fit:** 8 points between the label and the pills, each pill a third of the row, every choice on one line. The row
+  comes last, so on a 402 x 874 screen it starts partly behind the buttons and you scroll to it: the buttons stay
+  put and the fields scroll behind them, as `NudgeSheet` already does. Edit friend opens at full height.
 - **Existing friends** start empty. Nudge never fills it in or guesses it: not from a name, a photo, Contacts or a
   note.
 - **What reads it:** counting and filtering only. The chat's friend look-ups (spec 010, `tools.md`) can filter by it
