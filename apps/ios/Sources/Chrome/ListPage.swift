@@ -86,14 +86,20 @@ struct ListTabsHeader: View {
     var body: some View {
         let tab = chrome.listTab
         let shown = chrome.tab != .today
+        let collapse = shown ? HeaderCollapse.progress(scrolled: chrome.listScroll[tab] ?? 0) : 0
         PageHeaderBar(
-            line: shown ? line(tab) : chrome.todayLine, title: tab.rawValue,
-            collapse: shown ? HeaderCollapse.progress(scrolled: chrome.listScroll[tab] ?? 0) : 0, onMenu: onMenu
+            line: shown ? line(tab) : chrome.todayLine, title: tab.rawValue, collapse: collapse, onMenu: onMenu
         ) {
             if shown && tab == .friends {
                 Chip(systemImage: "person.badge.plus", label: "Add a friend", action: onAddFriend)
+                    // In and out with the page, not on the tab bar's spring.
+                    .transition(.identity)
             }
         }
+        // On a tab change the bar comes in already folded as far as the list under it, with its frost and one-line
+        // title, rather than unfolding on the tab bar's spring after the page is there (from /code-review). Only then
+        // does the small line skip its roll, and a folded bar hides it anyway.
+        .animation(nil, value: collapse)
         .contentTransition(reduceMotion ? .opacity : .numericText())
         .animation(nil) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
