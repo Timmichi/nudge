@@ -7,6 +7,8 @@ import type { DateSpan, LineDate } from "../../rules/line-dates.js";
 import type { Db } from "./pages.js";
 import { type Audience, createKnowsStore, type Fact, factsFor, REPLACER, type Share } from "./knows.js";
 import type pg from "pg";
+import { plainName } from "../../rules/friend-names.js";
+import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { addDays } from "../../rules/today.js";
 
 export interface AiLine {
@@ -156,6 +158,54 @@ export async function meLines(db: Db, userId: string, today: string): Promise<Me
     },
   );
   return rows.sort((a, b) => Number(a.fact) - Number(b.fact) || a.writtenOn.localeCompare(b.writtenOn) || a.position - b.position);
+}
+
+// A line or fact that a search of your notes found, under one of the friends it's about; `matches` is how many of the
+// search's words it has.
+export type FoundLine = AiLine & { fact: boolean; matches: number; friend: { id: string; firstName: string; shortName: string } };
+
+// $1 the user, $2 the friends (empty for all of yours), $3 the words, $4 and $5 the written days (null for any). One row
+// for each friend a line is tagged to. The words match as in CHAT_LINES, and a phrase ("New York") when the line has all
+// of its words; a slash is a space, or Postgres reads "hiking/climbing" as a file's path. A fact's own words count as its
+// line's do.
+const SEARCH = `
+  select l.id::text as line_id, l.written_on::text, l.text, l.known_text, l.known is not null as fact, l.share, l.position,
+         case when l.known is null then l.replaced_by::text else ${REPLACER}::text end as replaced_by,
+         ${TAGGED_TO} as friend_ids, d.starts_on::text, d.ends_on::text, d.span, d.state, w.matches::int,
+         f.id::text as friend_id, coalesce(f.first_name, f.name) as first_name, f.last_name, ${firstNameShared("f")} as shared
+  from note_lines l
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
+  join friends f on f.id = t.friend_id and f.user_id = l.user_id and f.deleted_at is null
+  cross join lateral (select count(*) as matches from unnest($3::text[]) asked
+    where to_tsvector('english', translate(l.text || ' ' || coalesce(l.known_text, ''), '/', ' '))
+          @@ plainto_tsquery('english', translate(asked, '/', ' '))) w
+  ${FIRST_DATE}
+  where l.user_id = $1 and (l.known is null or l.known in ('you', 'nudge')) and (cardinality($3::text[]) = 0 or w.matches > 0)
+    and (cardinality($2::uuid[]) = 0 or f.id = any($2::uuid[]))
+    and ($4::date is null or l.written_on >= $4::date) and ($5::date is null or l.written_on <= $5::date)
+  order by w.matches desc, l.written_on desc, l.position desc`;
+
+// Every line and current fact about your friends (or just `friendIds`) with any of `words`, or all of them with no
+// words, written on the days of `when`: more words first, then the newest. The answer is for you, so every share comes;
+// never crisis words, a fact you removed or one a newer line replaced, as everywhere here.
+export async function searchLines(
+  db: Db,
+  userId: string,
+  { words, friendIds, when }: { words: string[]; friendIds: string[]; when: { from: string; to: string } | null },
+  today: string,
+): Promise<FoundLine[]> {
+  type Found = Row & { known_text: string | null; fact: boolean; matches: number; friend_id: string; first_name: string; last_name: string | null; shared: boolean };
+  const { rows } = await db.query<Found>(SEARCH, [userId, friendIds, words, when?.from ?? null, when?.to ?? null]);
+  const fine = rows.filter((r) => !soundsLikeCrisis(r.text) && !soundsLikeCrisis(r.known_text ?? ""));
+  const lines = fine.map((r) => ({
+    ...lineOf(r),
+    text: r.fact ? (r.known_text ?? r.text) : r.text,
+    fact: r.fact,
+    matches: r.matches,
+    friend: { id: r.friend_id, firstName: r.first_name, shortName: plainName(shortNameOf({ firstName: r.first_name, lastName: r.last_name }, r.shared)) },
+  }));
+  return factsFor({ to: "you" }, lines, today);
 }
 
 // The first `most` rows `read` gives (a page of `most` at a time, from an offset) that aren't crisis lines and that
