@@ -36,19 +36,22 @@ import Testing
         #expect(ReminderWords.when(bins, today: "2026-12-14", now: tenAM) == "1 AM")
     }
 
-    // Board "Exploring · quick reminders" (Tim, 2026-12-21): under the words, when, then who it's for. Another day
-    // shows its ping that day ("Sun 9 AM"), or only the day when its pings come before. Break: the day losing its time,
-    // or another day's time shown with no day.
+    // Frame A6 (Tim, 2026-12-22): "🔔 Pings 6 PM · Sam" with a ping; "Pinged 9 AM · for Sun" once its last ping
+    // has rung before its day; with none, just its day as before. Break: a bell on a reminder that never pings, a ping
+    // gone by read as still to come, or the reminder's own day lost.
     @Test func aRowsQuietLine() throws {
         let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
-        let card = reminder(day: "2026-12-20", pings: [("2026-12-20", "09:00")])
-        #expect(ReminderWords.rowTime(card, today: "2026-12-14", now: tenAM) == "Sun 9 AM")
-        let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "18:00"), ("2026-12-18", "09:00")])
-        #expect(ReminderWords.rowTime(photos, today: "2026-12-14", now: tenAM) == "Sun")
+        let line = { (r: ReminderItem) in ReminderWords.rowLine(r, today: "2026-12-14", now: tenAM) }
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
-        #expect(ReminderWords.rowTime(gym, today: "2026-12-14", now: tenAM) == "6 PM")
+        #expect(line(gym) == ("Pings 6 PM", true))
+        let card = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00")])
+        #expect(line(card) == ("Pinged 9 AM · for Sun", true))
+        let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00"), ("2026-12-18", "09:00")])
+        #expect(line(photos) == ("Pings Fri 9 AM · for Sun", true))
+        let plants = reminder(day: "2026-12-14", pings: [])
+        #expect(line(plants) == ("Today", false))
         // Tim, 2026-12-22: one with no day is in the tray every day, its grey line saying so.
-        #expect(ReminderWords.rowTime(reminder(day: nil, pings: []), today: "2026-12-14", now: tenAM) == "No day")
+        #expect(line(reminder(day: nil, pings: [])) == ("No day", false))
     }
 
     // Spec 4: ticking one with a ping still to come asks "It still pings you Fri at 9 AM" and sends nothing; Keep the ping

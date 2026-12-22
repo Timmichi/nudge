@@ -111,6 +111,7 @@ public struct ReminderRow: View {
 
     let what: String
     let time: String
+    let bell: Bool
     let who: String?
     let person: Bubble.Person?
     let late: Late?
@@ -125,7 +126,8 @@ public struct ReminderRow: View {
     @FocusState private var typing: Bool
 
     /// - Parameters:
-    ///   - time: when, on the quiet line under it ("6 PM", "Sun 9 AM").
+    ///   - time: when, on the quiet line under it ("Pings 6 PM", "Pinged 9 AM · for Sun", or "Sun" with no ping).
+    ///   - bell: it has a ping: a small bell before `time` (design A, A6).
     ///   - who: who it's for, after the time ("Sam", "Just me"); nil while its friend isn't known.
     ///   - person: the friend whose face shows; nil for Just me.
     ///   - late: how late it is and what New day and Delete do; nil when it isn't late.
@@ -136,12 +138,13 @@ public struct ReminderRow: View {
     ///   - changing: the words are being changed; the field gets the keyboard as it shows.
     ///   - swiping: how far a swipe to tick it has gone.
     public init(
-        what: String, time: String, who: String?, person: Bubble.Person?, late: Late? = nil, done: Bool = false,
-        tick: @escaping () -> Void, peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
+        what: String, time: String, bell: Bool = false, who: String?, person: Bubble.Person?, late: Late? = nil,
+        done: Bool = false, tick: @escaping () -> Void, peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
         changing: Changing? = nil, swiping: Swiping = .none
     ) {
         self.what = what
         self.time = time
+        self.bell = bell
         self.who = who
         self.person = person
         self.late = late
@@ -197,7 +200,14 @@ public struct ReminderRow: View {
                     .zIndex(1)
                     HStack(spacing: 5) {
                         HStack(spacing: 0) {
-                            tappable(.time) { Text(time) }.accessibilityHint(open == nil ? "" : "Change the time")
+                            tappable(.time) {
+                                HStack(spacing: 3) {
+                                    if bell { Image(systemName: "bell").accessibilityHidden(true) }
+                                    Text(time)
+                                }
+                            }
+                            .accessibilityHint(open == nil ? "" : bell ? "Change the time" : "Add a ping")
+                            .accessibilityIdentifier("reminder-row-time")
                             if let who, !who.isEmpty {
                                 tappable(.who) { Text(" · \(who)") }.accessibilityLabel(who)
                             }
@@ -551,17 +561,21 @@ public struct ReminderRowMenu: View {
     let makePromise: () -> Void
     let done: () -> Void
     let edit: () -> Void
+    let changeDay: () -> Void
     let addDetails: (() -> Void)?
     let delete: () -> Void
 
-    /// - Parameter addDetails: for one with no details yet; nil leaves it out.
+    /// - Parameters:
+    ///   - changeDay: Change the day (design A, Tim 2026-12-22): its pings move with it.
+    ///   - addDetails: for one with no details yet; nil leaves it out.
     public init(
         makePromise: @escaping () -> Void, done: @escaping () -> Void, edit: @escaping () -> Void,
-        addDetails: (() -> Void)? = nil, delete: @escaping () -> Void
+        changeDay: @escaping () -> Void, addDetails: (() -> Void)? = nil, delete: @escaping () -> Void
     ) {
         self.makePromise = makePromise
         self.done = done
         self.edit = edit
+        self.changeDay = changeDay
         self.addDetails = addDetails
         self.delete = delete
     }
@@ -570,6 +584,7 @@ public struct ReminderRowMenu: View {
         Button("Make it a promise", systemImage: "hand.raised", action: makePromise)
         Button("Done", systemImage: "checkmark.circle", action: done)
         Button("Edit", systemImage: "pencil", action: edit)
+        Button("Change the day", systemImage: "calendar", action: changeDay)
         if let addDetails { Button("Add details", systemImage: "note.text", action: addDetails) }
         Button("Delete", systemImage: "trash", role: .destructive, action: delete)
     }
@@ -609,13 +624,18 @@ public struct ReminderTrayStates: View {
             rows: {
                 jersey
                 ReminderRow(
-                    what: "Buy a card for Mom", time: "Sun 9 AM", who: "Mom", person: .mom, tick: {}, open: { _ in })
-                ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {}, open: { _ in })
+                    what: "Buy a card for Mom", time: "Pinged 9 AM · for Sun", bell: true, who: "Mom", person: .mom,
+                    tick: {}, open: { _ in })
+                // A day and no ping: no bell, just its day.
+                ReminderRow(
+                    what: "Water the plants", time: "Today", who: "Just me", person: nil, tick: {}, open: { _ in })
                 lateRow
                 ReminderRow(lateChoosingDay: "Water Mom's plants", time: "Sat", who: "Mom", person: .mom)
                 ReminderDoneSection(count: 1, open: .constant(true)) {
                     ReminderRow(
-                        what: "Call the dentist", time: "9 AM", who: "Just me", person: nil, done: true, tick: {})
+                        what: "Call the dentist", time: "Pinged 9 AM", bell: true, who: "Just me", person: nil,
+                        done: true,
+                        tick: {})
                 }
             })
     }
@@ -629,7 +649,7 @@ public struct ReminderTrayStates: View {
             // Long words wrap; the quiet line and its pencil stay under them.
             ReminderRow(
                 what: "Ask Sam which size he wants, and if the shop on Elm St can print his name on the back",
-                time: "Sat 9 AM", who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
+                time: "Pings Sat 9 AM", bell: true, who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
             // Swiped right: past the line, and filling with green.
             ReminderRow(
                 what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {},
@@ -650,7 +670,8 @@ public struct ReminderTrayStates: View {
 
     private var jersey: ReminderRow {
         ReminderRow(
-            what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
+            what: "Pick up Sam's jersey", time: "Pings 6 PM", bell: true, who: "Sam", person: .sam, tick: {}, peek: {},
+            open: { _ in })
     }
 }
 
@@ -668,6 +689,6 @@ public struct ReminderTrayStates: View {
 
 #Preview("A row's menu") {
     ReminderRow(what: "See Noah before he leaves", time: "9 AM", who: "Noah", person: .noah, tick: {})
-        .contextMenu { ReminderRowMenu(makePromise: {}, done: {}, edit: {}, delete: {}) }
+        .contextMenu { ReminderRowMenu(makePromise: {}, done: {}, edit: {}, changeDay: {}, delete: {}) }
         .padding(NudgeChrome.side).nudgeSky()
 }

@@ -144,7 +144,7 @@ struct RemindersTray: View {
             peeking: peeking == reminder.id ? peekWords : nil,
             changing: changing?.reminder.id == reminder.id ? words : nil,
             beforeCard: finishChanging, peek: { peek(reminder) }, addDetails: { addDetails(reminder) },
-            open: { open(reminder, $0) }
+            changeDay: { changeDay(reminder) }, open: { open(reminder, $0) }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
@@ -193,6 +193,7 @@ struct RemindersTray: View {
         let id: String
         switch picking.part {
         case .time: id = "\(picking.reminder.id) time"
+        case .day: id = "\(picking.reminder.id) day"
         case .who: id = "\(picking.reminder.id) who"
         }
         return TrayPicker(
@@ -213,22 +214,21 @@ struct RemindersTray: View {
         withAnimation(NudgeMotion.keyboard()) { picking = nil }
     }
 
-    /// ✓ on the small tray: the time or who picked is saved. A time already past isn't (the server refuses it): the
-    /// tray stays, and the pill says so.
+    /// ✓ on the small tray: the time, day or who picked is saved. A time already past isn't (the server refuses it):
+    /// the tray stays, and the pill says so. A new day takes the pings with it, each as early as before.
     private func keepPicked() {
         guard let picking else { return }
+        let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         switch picking.part {
         case .time(let ping):
-            guard let shown = picking.was else { return endPicking() }
-            if ping != shown, ReminderWords.moment(ping).map({ $0 <= .now }) ?? false {
+            if ping != picking.was, ReminderWords.moment(ping).map({ $0 <= .now }) ?? false {
                 store.show(.note("That time has passed", detail: "Pick a later one"))
                 return
             }
             endPicking()
-            let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
             // Moved to another day, it leaves today's tray: once saved, the pill says where it went.
             let moved =
-                ping.day != shown.day && ping.day != today
+                picking.was.map { ping.day != $0.day } == true && ping.day != today
                 ? TodayStore.Pill.Kind.note(
                     "Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what)
                 : nil
@@ -237,10 +237,35 @@ struct RemindersTray: View {
                     fields.pings = picking.pings(with: ping)
                 }
             }
+        case .day(let day):
+            endPicking()
+            let reminder = picking.reminder
+            guard day != reminder.day else { return }
+            let moved =
+                day != today
+                ? TodayStore.Pill.Kind.note("Moved to \(ReminderWords.happens(day))", detail: reminder.what) : nil
+            save(reminder) {
+                await store.changeInRow(reminder, saved: moved) { fields in
+                    fields.happensOn = day
+                    // No day yet has no pings to move.
+                    if let from = reminder.day {
+                        fields.pings =
+                            reminder.pings.filter(\.sent) + ReminderCardPings.moved(reminder.pings, from: from, to: day)
+                    }
+                }
+            }
         case .who(let friendId):
             endPicking()
             save(picking.reminder) { await store.changeInRow(picking.reminder) { $0.friendId = friendId } }
         }
+    }
+
+    /// Change the day, from the row's menu: the small tray with the week's days.
+    private func changeDay(_ reminder: ReminderItem) {
+        closePeek()
+        finishChanging()
+        guard let opened = TrayPicking(opening: reminder, part: .day) else { return }
+        withAnimation(NudgeMotion.keyboard()) { picking = opened }
     }
 
     private func close() {
@@ -335,6 +360,8 @@ private struct TrayRow: View {
     let peek: () -> Void
     /// Add details in its menu, for one with none.
     let addDetails: () -> Void
+    /// Change the day in its menu.
+    let changeDay: () -> Void
     /// Its words, time, name or face, or pencil were tapped.
     let open: (ReminderRow.Part) -> Void
     @State private var ticked = false
@@ -361,8 +388,9 @@ private struct TrayRow: View {
     private var shape: RoundedRectangle { ReminderRow.shape }
 
     var body: some View {
-        ReminderRow(
-            what: what, time: ReminderWords.rowTime(reminder, today: today), who: who,
+        let line = ReminderWords.rowLine(reminder, today: today)
+        return ReminderRow(
+            what: what, time: line.time, bell: line.bell, who: who,
             person: friend.map {
                 Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
             },
@@ -409,7 +437,8 @@ private struct TrayRow: View {
                     makePromise: {
                         beforeCard()
                         store.makePromise(from: reminder, friend: friend)
-                    }, done: tick, edit: edit, addDetails: reminder.details.isEmpty ? addDetails : nil,
+                    }, done: tick, edit: edit, changeDay: changeDay,
+                    addDetails: reminder.details.isEmpty ? addDetails : nil,
                     delete: { Task { await store.delete(reminder) } })
             }
         }

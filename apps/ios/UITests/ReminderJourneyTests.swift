@@ -413,6 +413,59 @@ final class ReminderJourneyTests: XCTestCase {
                 .waitForExistence(timeout: 5), "The bubble should hold the new details")
     }
 
+    /// Details hold up to 2,000 characters, short, wrapped or pasted (QA, 2026-12-22: more than that failed every save
+    /// with "Couldn't save"). Pasted past it, they stop at 2,000 and say "0 left", Save stays on screen and works, and
+    /// the tray's bubble holds them all above the keyboard. Break: Save pushed off the card by long details, more than
+    /// 2,000 kept, or the bubble running off the screen.
+    @MainActor
+    func testDetailsHoldUpToTheLimit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Call the dentist")
+        app.buttons["+ Details"].tap()
+        app.typeText("Ask about the cleaning")
+        attachScreenshot(named: "20-details-short")
+        app.typeText(" and whether they can do a morning after the holidays, and bring the new insurance card")
+        let field = app.descendants(matching: .any).matching(
+            NSPredicate(format: "value BEGINSWITH %@", "Ask about the cleaning")
+        ).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The details should be in their field")
+        attachScreenshot(named: "21-details-wrapped")
+
+        UIPasteboard.general.string = String(repeating: " Bring the forms they sent.", count: 80)
+        field.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Holding the details should offer Paste")
+        paste.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"]
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        let left = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '0 '")).firstMatch
+        XCTAssertTrue(left.waitForExistence(timeout: 5), "At the limit the card should say none are left")
+        attachScreenshot(named: "22-details-at-the-limit")
+        let save = app.buttons["Save reminder"]
+        XCTAssertTrue(save.isHittable, "Long details shouldn't push Save off the card")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10), "2,000 characters should save")
+
+        app.buttons["Reminders, 1 left"].tap()
+        let mark = app.buttons["Details"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "The row should have its note mark")
+        mark.tap()
+        let bubble = app.textFields["Details"].firstMatch
+        XCTAssertTrue(bubble.waitForExistence(timeout: 5), "The bubble should open")
+        XCTAssertEqual((bubble.value as? String)?.utf16.count, 2000, "All 2,000 should be there")
+        attachScreenshot(named: "23-details-in-bubble-at-the-limit")
+        let screen = app.windows.firstMatch.frame
+        XCTAssertGreaterThanOrEqual(bubble.frame.minY, screen.minY, "The bubble shouldn't run off the top")
+        XCTAssertLessThanOrEqual(bubble.frame.maxY, screen.maxY, "The bubble shouldn't run off the bottom")
+    }
+
     /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's details change in their bubble, and its time in the
     /// small tray in the keyboard's place; the full card never opens from the tray. Break: the bubble only showing the
     /// details, Done losing what was typed, the time opening the card, or ✓ not moving the reminder.
@@ -454,8 +507,8 @@ final class ReminderJourneyTests: XCTestCase {
                 .waitForExistence(timeout: 10), "Done should keep the new details")
         app.buttons["Close the details"].tap()
 
-        let time = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' AM' OR label ENDSWITH ' PM'")).firstMatch
-        XCTAssertTrue(time.exists, "The row should show its time")
+        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings '")).firstMatch
+        XCTAssertTrue(time.exists, "The row should show its ping, \"Pings …\"")
         time.tap()
         XCTAssertTrue(
             app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time should open the small tray")
@@ -470,12 +523,20 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertLessThan(words.frame.maxY, who.frame.minY, "The tray should stay above the small tray")
         time.tap()
         XCTAssertTrue(app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time's should come back")
-        // Two days on, which today's tray doesn't show.
+        // A ping never comes after its reminder's day (today here); a later day is Change the day.
         let later = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", Self.dayName(inDays: 2)))
-            .firstMatch
-        XCTAssertTrue(later.exists, "The small tray should offer the days ahead")
-        later.tap()
+        XCTAssertFalse(later.firstMatch.exists, "The time tray should stop at the reminder's day")
         attachScreenshot(named: "11-time-in-tray")
+        app.buttons["Put it back"].tap()
+
+        // Change the day, from its menu: two days on, it leaves today's tray with its ping.
+        app.buttons["Read the book"].press(forDuration: 1.0)
+        let changeDay = app.buttons["Change the day"]
+        XCTAssertTrue(changeDay.waitForExistence(timeout: 5), "Its menu should offer Change the day")
+        changeDay.tap()
+        XCTAssertTrue(app.staticTexts["Changing the day"].waitForExistence(timeout: 5), "The day tray should open")
+        later.firstMatch.tap()
+        attachScreenshot(named: "11b-day-in-tray")
         tapOnceStill(app.buttons["Keep it"])
         XCTAssertTrue(
             app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "✓ should move it to that day, off today")
@@ -519,6 +580,38 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "The reminder should go")
         XCTAssertFalse(app.buttons["Done, 1"].exists, "Nothing should wait under Done")
         attachScreenshot(named: "after-make-it-a-promise")
+    }
+
+    /// Design A (Tim, 2026-12-22): a reminder with a day and no time has no ping, and waits in today's tray with
+    /// just its day and no bell; tapping that day opens the small tray, and ✓ adds a ping, so the row reads "Pings …".
+    /// Break: a day-only reminder missing from its day's tray, a bell on one that never pings, or ✓ adding nothing.
+    @MainActor
+    func testADayOnlyReminderWaitsInTheTrayAndGetsAPingThere() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Water the plants\n")
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "With no ping, it should still be in today's tray")
+        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        button.tap()
+
+        let when = app.buttons.matching(identifier: "reminder-row-time").firstMatch
+        XCTAssertTrue(when.waitForExistence(timeout: 5), "The row should show its day")
+        XCTAssertEqual(when.label, "Today", "With no ping, the quiet line is just its day, no bell")
+        attachScreenshot(named: "12-day-only-in-tray")
+        when.tap()
+        XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "Its day should open the tray")
+        attachScreenshot(named: "13-adding-a-ping-in-tray")
+        tapOnceStill(app.buttons["Keep it"])
+        let pinged = expectation(for: NSPredicate(format: "label BEGINSWITH 'Pings '"), evaluatedWith: when)
+        wait(for: [pinged], timeout: 10)
+        attachScreenshot(named: "14-pings-in-tray")
     }
 
     /// "Thursday" for the day two days from now.
