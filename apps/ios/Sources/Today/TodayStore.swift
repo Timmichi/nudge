@@ -765,8 +765,9 @@ import SwiftUI
     ) async -> Bool {
         let startedOn = tab
         // Sent to tomorrow (Not today), it shows there while it saves; tomorrow as the board has it now, also on Try
-        // again after 3 AM.
-        if toTomorrow, let hiding, let tomorrow = board?.days.dropFirst().first?.date { sentTo[hiding] = tomorrow }
+        // again after 3 AM. Any other answer hides it, also one sent to tomorrow before.
+        let wasSentTo = hiding.flatMap { sentTo[$0] }
+        if let hiding { sentTo[hiding] = toTomorrow ? board?.days.dropFirst().first?.date : nil }
         if let hiding {
             let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
             saving.insert(hiding)
@@ -785,8 +786,9 @@ import SwiftUI
         unanswered -= 1
         if let hiding {
             saving.remove(hiding)
-            // Not saved: back where it was, and a later answer to it doesn't send it to tomorrow.
-            if case .saved = answer {} else { sentTo[hiding] = nil }
+            // Not saved: back where it was before this answer. A Not today that failed sends nothing to tomorrow
+            // later; another answer that failed leaves a nudge already sent there on tomorrow.
+            if case .saved = answer {} else { sentTo[hiding] = wasSentTo }
         }
         // In the same turn as `then` below, which sets the answer's pill and moments.
         if unanswered == 0 { clearing = false }

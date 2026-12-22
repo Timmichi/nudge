@@ -197,6 +197,30 @@ import Testing
         try await keeping.value
     }
 
+    // /code-review: Not today saved, then another answer on the nudge, now on tomorrow's board, that the server
+    // refuses. Break: the refused answer forgets the nudge was sent, so it leaves tomorrow's board and Noah its pill
+    // until Today is read again, though the server has it there.
+    @Test func anotherAnswerThatFailsLeavesTheSentNudgeOnTomorrow() async throws {
+        let sent = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble("open")),"changeId":"change-2"}"#)
+        let refused = FakeServer.Answer.json(.conflict, #"{"error":"not_open"}"#)
+        let firstRead = FakeServer.Held(Self.twoDays(sent: true))
+        let secondRead = FakeServer.Held(Self.twoDays(sent: true))
+        let (store, _) = await store(
+            first: Self.twoDays(sent: false), then: [sent, .held(firstRead), refused, .held(secondRead)])
+        let item = try nudge(store)
+        let sending = Task { await store.notToday(item) }
+        await firstRead.sent()
+
+        let keeping = Task { await store.keep(item) }
+        await secondRead.sent()
+        #expect(store.board?.days.last?.open.map(\.id) == ["w1", "n1"])
+        #expect(store.board?.days.last?.faces.map(\.name) == ["Sam", "Noah"])
+        firstRead.release()
+        secondRead.release()
+        await sending.value
+        await keeping.value
+    }
+
     // Break (Claude on #777): answering a nudge drops the server's line, so "I can't make it" on a rhythm nudge for
     // Noah says "Called off · Ask how the week went", with no name, and so do the sheets' eyebrows.
     @Test func callingOffANudgeShowsTheServersLine() async throws {
