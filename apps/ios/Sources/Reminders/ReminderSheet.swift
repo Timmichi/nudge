@@ -122,7 +122,10 @@ struct ReminderSheet: View {
         // Opened on a picker: full height, as `open` makes it.
         .onAppear { if page != nil { expanded?.wrappedValue = true } }
         // ＋ Reminder opens ready to type (Tim, 2026-12-21), with the new promise's motion (Tim, 2026-12-22).
-        .opensReadyToType(editing == nil && opened.what.isEmpty, typing: $whatTyping)
+        // Not if a picker opened meanwhile, or Details has the keyboard (from /code-review).
+        .opensReadyToType(editing == nil && opened.what.isEmpty, typing: $whatTyping) {
+            page == nil && !detailsTyping
+        }
     }
 
     private var card: some View {

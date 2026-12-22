@@ -220,14 +220,19 @@ extension View {
     /// straight to full height in one motion, and the title gets the keyboard once the sheet is up. Asked for while the
     /// sheet still rises, the keyboard may not come, and when it does it opens a fitted sheet to full height in a second
     /// motion. Put it on the sheet's own view, which appears once, and pass the title's `sheetTitleReturn` Bool.
-    public func opensReadyToType(_ on: Bool, typing: Binding<Bool>) -> some View {
-        modifier(OpensReadyToType(on: on, typing: typing))
+    /// - Parameter stillWanted: asked when the keyboard is due: false when the person has moved on meanwhile (a picker
+    ///   opened, another field took the keyboard), so the title doesn't take it back.
+    public func opensReadyToType(
+        _ on: Bool, typing: Binding<Bool>, stillWanted: @escaping () -> Bool = { true }
+    ) -> some View {
+        modifier(OpensReadyToType(on: on, typing: typing, stillWanted: stillWanted))
     }
 }
 
 private struct OpensReadyToType: ViewModifier {
     let on: Bool
     let typing: Binding<Bool>
+    let stillWanted: () -> Bool
     @Environment(\.nudgeSheetExpanded) private var expanded
 
     func body(content: Content) -> some View {
@@ -235,7 +240,7 @@ private struct OpensReadyToType: ViewModifier {
             guard on else { return }
             expanded?.wrappedValue = true
             try? await Task.sleep(for: .milliseconds(450))
-            typing.wrappedValue = true
+            if stillWanted() { typing.wrappedValue = true }
         }
     }
 }
