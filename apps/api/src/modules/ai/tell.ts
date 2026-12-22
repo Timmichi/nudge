@@ -20,7 +20,7 @@ import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble, type 
 import { mentionedIn } from "../../rules/friend-names.js";
 import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
-import { dateSent, savedNotes } from "./saved-notes.js";
+import { dateSent, myNotes, savedNotes } from "./saved-notes.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
 
 export interface TellAsk {
@@ -50,6 +50,9 @@ export interface TellAsk {
   about: AboutFriend | null;
   // The other friends the chat is about, as background (talk first: at most 3 with `about`), in order.
   alsoAbout: AboutFriend[];
+  // Your Me lines (specs/015-notes: at most 10), for cards, ideas and questions about yourself; numbered after the
+  // friends' notes.
+  me: ChatNote[];
 }
 
 export interface OpenCard {
@@ -223,7 +226,9 @@ cards the user can save with a tap. You never save, send or change anything your
   their own block, numbered on from one block to the next: lines the user wrote ("text"), and facts that last
   ("fact", what Nudge knows about them), with "pattern"s the app counted from their plans, unnumbered. They are only
   some of their notes: when they don't answer a question about the friend, say you only looked at their latest
-  notes, never that nothing is noted.
+  notes, never that nothing is noted. The block about="me" is the user's notes about themselves: use them for cards,
+  ideas and questions about the user ("When am I free?", "Am I busy that weekend?"), and never comment on a feeling
+  in them.
 - Each saved note has a share: who words from it may reach. Your talk is only for the user, so it may use any note,
   apart from a message you write for the user to send: that follows the share, as an idea does. Ideas, and promises
   with friends on them, can reach those friends: Nudge drafts texts to them from those words. An idea's text and
@@ -526,8 +531,8 @@ function lineFor(answer: Exclude<TellAnswer, { kind: "talk" }>, ask: TellAsk, to
 // The friends the chat is about, in order (talk first: at most 3).
 const chatFriends = (ask: TellAsk): AboutFriend[] => (ask.about === null ? ask.alsoAbout : [ask.about, ...ask.alsoAbout]);
 
-// Their notes as numbered for the model: one after another, friend by friend, from 1.
-const chatNotes = (ask: TellAsk): AboutFriend["notes"] => chatFriends(ask).flatMap((f) => f.notes);
+// The notes as numbered for the model: one after another, friend by friend, from 1, then yours.
+const chatNotes = (ask: TellAsk): ChatNote[] => [...chatFriends(ask).flatMap((f) => f.notes), ...ask.me];
 
 // What is sent about the friend: as for a nudge (sentAbout), or with no rhythm their name and last bubbles.
 // `titles` are the bubbles' titles as sent (masked).
@@ -682,7 +687,8 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     notes: next(friend.notes.length),
     patterns: next(friend.patterns.length),
   }));
-  // Each listed friend's names, masked with the rest (see tell), follow the notes: short name, then full name.
+  const me = next(ask.me.length);
+  // Each listed friend's names, masked with the rest (see tell), follow your notes: short name, then full name.
   const friendTexts = rest.slice(at);
   const maskedFriends = listed.map((f, i) => ({
     ...f,
@@ -710,18 +716,17 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
   // date ("on", with "sure" when the words were exact or you confirmed it). Numbers run on from one friend to the next,
   // so each names one note. Patterns have no number: no line or day is behind them.
   let number = 0;
+  const entry = (note: ChatNote | undefined, text: string, name: string) => {
+    const share = note === undefined ? YOU_ONLY : shareWords(note.reach, name);
+    const said = note?.fact === true ? { fact: text } : { text, ...dateSent(note?.on ?? null) };
+    return { note: (number += 1), written: note?.written ?? null, ...said, share };
+  };
   for (const { friend, notes, patterns } of about.filter((f) => f.notes.length + f.patterns.length > 0)) {
-    const entries = [
-      ...notes.map((text, i) => {
-        const note = friend.notes[i];
-        const share = note === undefined ? YOU_ONLY : shareWords(note.reach, friend.shortName);
-        const said = note?.fact === true ? { fact: text } : { text, ...dateSent(note?.on ?? null) };
-        return { note: (number += 1), written: note?.written ?? null, ...said, share };
-      }),
-      ...patterns.map((pattern) => ({ pattern })),
-    ];
+    const entries = [...notes.map((text, i) => entry(friend.notes[i], text, friend.shortName)), ...patterns.map((pattern) => ({ pattern }))];
     content.push({ type: "text", text: savedNotes(friend.shortName, entries) });
   }
+  // Your own notes last, in their own block (a Me line's share never names a friend).
+  if (me.length > 0) content.push({ type: "text", text: myNotes(me.map((text, i) => entry(ask.me[i], text, ""))) });
   return {
     model: MODEL,
     max_tokens: 2000,
@@ -815,7 +820,11 @@ function draftRepeatsHidden(told: Told, ask: TellAsk): boolean {
     answer.kind === "ideas"
       ? answer.ideas.map((i) => ({ words: [i.text, i.details], friendIds: i.friendIds }))
       : answer.kind === "feedback" ? [] : promises(answer.cards);
-  const lines = chatFriends(ask).flatMap((f) => f.notes.map((n) => ({ text: n.text, reach: n.reach, friendId: f.id })));
+  // Your Me lines too: none is any friend's own, so only an "ok anywhere" one may go in a draft.
+  const lines = [
+    ...chatFriends(ask).flatMap((f) => f.notes.map((n) => ({ text: n.text, reach: n.reach, friendId: f.id }))),
+    ...ask.me.map((n) => ({ text: n.text, reach: n.reach, friendId: "" })),
+  ];
   // Your own words only: the open cards are Nudge's earlier drafts, and a reminder may use any line (from /code-review).
   const yours = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)];
   const names = ask.friends.flatMap((f) => [f.shortName, f.fullName ?? ""]);
@@ -979,9 +988,11 @@ export async function tell(
   const yours = yourWords(ask);
   // Friend by friend: their bubbles' titles, their notes, then their patterns (tellRequest reads them back in that order).
   const theirs = chatFriends(ask).flatMap((f) => [...f.recent.map((b) => b.title), ...f.notes.map((n) => n.text), ...f.patterns]);
+  // Your Me lines after them, masked the same way and never put back.
+  const mine = ask.me.map((n) => n.text);
   // The friends' names too: a number or email saved in one never goes (tellRequest reads them back from the tail).
   const listed = listFor(ask);
-  const masked = mask([...yours, ...theirs, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length);
+  const masked = mask([...yours, ...theirs, ...mine, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length);
   // The check judges the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   // Your last 3 turns go beside it as context only, so risk that builds over a chat is seen (talk first).

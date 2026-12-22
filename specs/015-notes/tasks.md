@@ -33,8 +33,10 @@ Server
   cases written for "Reading a line" and "Lasting or not".
 - [x] **S6. What Nudge knows** (`known`, patterns in `rules/patterns.ts`, `hidden_patterns`). Shows: a lasting line
   listed with its source line and day; removed stays removed; "You mostly text Priya" from 90 days of history.
-- [ ] **S7. The AI jobs read lines** (chat, ideas, rerolls, text draft) with `written`, `on`, refs, limits per the
-  spec's table, Me lines, "From your note, Tue Dec 1". After #663 and talk-first; eval cases written.
+- [x] **S7. The AI jobs read lines** (chat, ideas, rerolls, text draft) with `written`, `on`, refs, limits per the
+  spec's table, Me lines, "From your note, Tue Dec 1". After #663 and talk-first; eval cases written. Left for later:
+  a chat card's day checked against Me dates ("You noted you're away Jan 3 to 10"), which needs a new field on the
+  card in the API.
 - [x] **S8. Nudges from notes overnight** (`from_line`, the key, 3 a morning, quote check, consent). Shows the spec's
   "Nudges from notes" rules with a fake AI and clock; deleting the line ends its open nudge.
 - [ ] **S9. The words around it**: consent sheet, "I don't know much about Jeun yet…", "Set Noah's birthday?".

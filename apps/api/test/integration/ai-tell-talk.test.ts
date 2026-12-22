@@ -72,6 +72,7 @@ const ask = (text: string): TellAsk => ({
   cards: [],
   about: null,
   alsoAbout: [],
+  me: [],
 });
 // The board's offer: "Saturday works, nothing else is on that evening. Make it a promise for Sat?"
 const dinner = {

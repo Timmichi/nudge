@@ -5,8 +5,9 @@
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import type { DateSpan, LineDate } from "../../rules/line-dates.js";
 import type { Db } from "./pages.js";
-import { type Audience, createKnowsStore, type Fact, factsFor, type Share } from "./knows.js";
+import { type Audience, createKnowsStore, type Fact, factsFor, REPLACER, type Share } from "./knows.js";
 import type pg from "pg";
+import { addDays } from "../../rules/today.js";
 
 export interface AiLine {
   lineId: string;
@@ -116,10 +117,52 @@ export async function chatLinesAbout(
   return rows.sort((a, b) => a.writtenOn.localeCompare(b.writtenOn) || a.position - b.position);
 }
 
+// Your Me lines as the chat reads them (specs/015-notes, "What the AI reads": at most 10): What Nudge knows about you
+// (`fact`, in Nudge's wording or your line's words), then lines with a date still to come, then the newest from the
+// last 14 days; lines oldest first, then facts. The chat's answer is for you, so every share goes, each with what
+// factsFor needs (a fact is replaced only while the line that replaced it is in What Nudge knows, as on your page). A
+// line or fact with crisis words never goes, nor one whose fact you removed. A Me line tagged to a friend goes only in
+// that friend's block, when the chat is about them: never the notes of a friend the chat isn't about (spec 010,
+// decision 11), and never twice with two shares (from /code-review).
+export type MeLine = AiLine & { fact: boolean };
+export const ME_LINES_MOST = 10;
+const ME_LINE_DAYS = 14;
+
+// $1 the user, $2 today, $3 the first written day of the newest lines, $4 lines a page, $5 the offset.
+const ME_LINES = `
+  select l.id::text as line_id, l.written_on::text, l.text, l.known_text, r.rank = 0 as fact, l.share, ${REPLACER}::text as replaced_by, l.position,
+         '{}'::text[] as friend_ids, d.starts_on::text, d.ends_on::text, d.span, d.state
+  from note_lines l
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  left join lateral (
+    select starts_on, ends_on, span, state from note_line_dates x
+    where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed' order by x.place limit 1) d on true
+  cross join lateral (select case
+    when l.known in ('you', 'nudge') then 0
+    when exists (select 1 from note_line_dates x where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed'
+                 and coalesce(x.ends_on, x.starts_on) >= $2::date) then 1
+    when l.written_on >= $3::date then 2 end as rank) r
+  where l.user_id = $1 and l.about_me in ('you', 'auto') and l.known is distinct from 'removed' and r.rank is not null
+    and not exists (select 1 from note_tags x where x.line_id = l.id and x.user_id = l.user_id and x.state in ('you', 'auto'))
+  order by r.rank, l.written_on desc, l.position desc limit $4 offset $5`;
+
+export async function meLines(db: Db, userId: string, today: string): Promise<MeLine[]> {
+  type MeRow = Row & { known_text: string | null; fact: boolean };
+  const rows = await firstRows(
+    (limit, offset) => db.query<MeRow>(ME_LINES, [userId, today, addDays(today, -ME_LINE_DAYS), limit, offset]),
+    ME_LINES_MOST,
+    (lines) => {
+      const fine = lines.filter((l) => l.known_text === null || !soundsLikeCrisis(l.known_text));
+      return factsFor({ to: "you" }, fine.map((l) => ({ ...lineOf(l), fact: l.fact, text: l.fact ? (l.known_text ?? l.text) : l.text })), today);
+    },
+  );
+  return rows.sort((a, b) => Number(a.fact) - Number(b.fact) || a.writtenOn.localeCompare(b.writtenOn) || a.position - b.position);
+}
+
 // The first `most` rows `read` gives (a page of `most` at a time, from an offset) that aren't crisis lines and that
 // `keep` keeps. The crisis words are code, not SQL, so pages are read until there are enough or none are left.
-async function firstRows(read: (limit: number, offset: number) => Promise<{ rows: Row[] }>, most: number, keep: (rows: Row[]) => AiLine[]): Promise<AiLine[]> {
-  const kept: AiLine[] = [];
+async function firstRows<R extends Row, T>(read: (limit: number, offset: number) => Promise<{ rows: R[] }>, most: number, keep: (rows: R[]) => T[]): Promise<T[]> {
+  const kept: T[] = [];
   for (let offset = 0; kept.length < most; offset += most) {
     const { rows } = await read(most, offset);
     kept.push(...keep(rows.filter((r) => !soundsLikeCrisis(r.text))).slice(0, most - kept.length));

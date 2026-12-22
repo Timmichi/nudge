@@ -1,6 +1,6 @@
 // A message to Nudge from the chat (specs/010-nudge-agent, layers 1 and 2): a resend answers what it answered, then
-// the gate, then what is sent (your friends' short names, the pinned bubble, the chat's turns, and for the one friend
-// the message names, their rhythm, last 10 bubbles and saved notes), then tell (modules/ai/tell.ts).
+// the gate, then what is sent (your friends' short names, the pinned bubble, the chat's turns, for the friends the chat
+// is about their rhythm, last 10 bubbles and saved notes, and your Me lines), then tell (modules/ai/tell.ts).
 import type pg from "pg";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
@@ -26,8 +26,8 @@ import {
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
-import { type AiLine, chatLinesAbout, currentKnown, linesAbout } from "../notes/for-ai.js";
-import { type Fact, reachOf } from "../notes/knows.js";
+import { type AiLine, chatLinesAbout, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
+import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
@@ -194,6 +194,16 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
   };
 }
 
+// A Me line or fact as the chat reads it. None is any friend's own, so a text drafted with it may go anywhere when its
+// share is open, and otherwise to no one (factsFor's group rule).
+const myNote = (line: MeLine, today: string): ChatNote => ({
+  written: line.written,
+  text: line.text,
+  on: line.fact ? null : line.on,
+  fact: line.fact,
+  reach: factsFor({ to: "group" }, [line], today).length > 0 ? { to: "anyone" } : { to: "you" },
+});
+
 // The pinned bubble as Nudge reads it; null when it isn't one of yours.
 async function pinnedBubble(pool: pg.Pool, userId: string, id: string): Promise<string | null> {
   const found = await pool.query<{ kind: string; what: string; details: string; day: string | null }>(
@@ -344,6 +354,7 @@ export function createAgent(
       cards: message.cards ?? [],
       about: friend === null ? null : (about[0] ?? null),
       alsoAbout: friend === null ? about : about.slice(1),
+      me: (await meLines(pool, userId, today)).map((line) => myNote(line, today)),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
     return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
