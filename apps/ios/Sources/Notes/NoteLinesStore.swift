@@ -51,11 +51,20 @@ struct FoundDay: Equatable, Identifiable {
         self.read = read
     }
 
-    /// Reads the newest page again.
-    func load() async { await show(read) }
+    /// Reads the newest page again. If that fails, what's showing stays: it's still the answer for these words.
+    func load() async { await show(read, again: true) }
+
+    /// Reads again only when something shows, as after coming back from a page that may have changed: nothing is read
+    /// for search that was closed, or that's still waiting on its first answer.
+    func reloadShown() async {
+        guard case .loaded = state else { return }
+        await load()
+    }
 
     /// Reads with new words: what's showing stays until the answer comes.
-    func show(_ read: @escaping Read) async {
+    func show(_ read: @escaping Read) async { await show(read, again: false) }
+
+    private func show(_ read: @escaping Read, again: Bool) async {
         self.read = read
         started += 1
         let this = started
@@ -68,6 +77,7 @@ struct FoundDay: Equatable, Identifiable {
             guard !Task.isCancelled, this == started else { return }
             Self.log.error(
                 "\(self.what, privacy: .public) failed: \(String(describing: type(of: error)), privacy: .public)")
+            if again, case .loaded = state { return }
             state = .failed
         }
     }

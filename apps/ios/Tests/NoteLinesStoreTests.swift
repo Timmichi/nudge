@@ -46,6 +46,31 @@ import Testing
         #expect(shown(store).map(\.first) == ["2026-12-21", "2026-12-19", "2026-11-30"])
     }
 
+    // Break: coming back from a page you opened (and maybe changed or deleted) with a bad signal, the lines you were
+    // looking at replaced by "Couldn't load".
+    @Test func aFailedRereadKeepsWhatsShowing() async throws {
+        let server = FakeServer([Self.found([("a", "2026-12-21", "Knee surgery Tuesday")], more: false), .offline])
+        let store = NoteLinesStore("GET /v1/notes/search", read: NoteLinesStore.search(api(server), words: "knee"))
+        await store.load()
+        await store.load()
+        #expect(shown(store) == [["2026-12-21", "Knee surgery Tuesday"]])
+    }
+
+    // Break: after opening a found line and deleting its note (or changing the line), search still lists the old
+    // line, and tapping it opens a page that's in Recently deleted.
+    @Test func leavingAPageReadsTheSearchAgain() async throws {
+        let server = FakeServer([
+            Self.found([("a", "2026-12-21", "Knee surgery Tuesday")], more: false),
+            .json(.ok, #"{"days":[],"more":false}"#),
+            Self.found([], more: false),
+        ])
+        let notes = NotesStore(api: api(server))
+        await notes.search("knee")
+        await notes.left(notes.page("2026-12-21"))
+        #expect(server.requests.last?.path == "/v1/notes/search?q=knee")
+        #expect(notes.found.state == .loaded([], more: false))
+    }
+
     // Break: the answer for "kn", which lands after the one for "knee", showing lines without "knee" under "knee".
     @Test func anOlderSearchThatAnswersLateNeverReplacesTheNewerOne() async throws {
         let late = FakeServer.Held(Self.found([("x", "2026-12-20", "Kneading bread")], more: false))

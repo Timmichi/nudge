@@ -76,12 +76,15 @@ struct NoteDay: Identifiable, Equatable {
             if open[page.day] === page { open[page.day] = nil }
             showDeleted(page.day)
             await load()
+            await found.reloadShown()
             return
         }
         open[page.day] = page
         await page.finish()
         if page.problem == nil, open[page.day] === page { open[page.day] = nil }
         await load()
+        // Search stays open behind the page: its lines may have changed there.
+        await found.reloadShown()
     }
 
     /// Undo on "Deleted": the note comes back from Recently deleted with all its lines.
