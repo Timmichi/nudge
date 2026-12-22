@@ -155,6 +155,14 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ChatLinesStates(), named: "chat-lines-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A reply's light formatting (spec 010, "How replies look"): paragraphs, a list whose bold leads sit on their own
+    /// lines, a mark it doesn't use shown as written, and the reply halfway typed out with the rest keeping its place.
+    /// Break: "**" or "- " showing, a bold lead joining the words under it, or the unseen words taking no room.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func replyText(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(ReplyTextStates(), named: "reply-text-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
     /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
     /// soft page, the sky gone from behind it, or the white thinned so ink soft drops under 4.5:1. Dark mode draws
