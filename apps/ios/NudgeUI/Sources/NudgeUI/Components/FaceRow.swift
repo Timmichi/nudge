@@ -225,6 +225,8 @@ private struct FaceMenu: ViewModifier {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        // Mostly white, as the board draws it (92%), so "Remove" reads over the title under it.
+        .background(NudgeColor.paper.opacity(0.92), in: shape)
         .nudgeGlass(.chip, in: shape)
         .shadow(color: NudgeColor.pipChipShadow, radius: 12, y: 8)
         .accessibilityLabel(label(id))
