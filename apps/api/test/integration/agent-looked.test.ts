@@ -12,6 +12,12 @@ import { formAnswer } from "../support/tell-form.js";
 // The answer's `looked` lines (specs/010-nudge-agent, "The chat feels like an agent", "What Nudge looked at"; task A1),
 // with Anthropic faked and the real database. Fri Sep 12 2031, 3 PM in New York: a month only this test's calls use.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+// Set to make the next queries starting with these words fail, as a dropped connection would.
+let failOn: string | null = null;
+const query = pool.query.bind(pool) as (...args: unknown[]) => unknown;
+pool.query = ((...args: unknown[]) =>
+  failOn !== null && String(args[0]).startsWith(failOn) ? Promise.reject(new Error("connection lost")) : query(...args)) as typeof pool.query;
+const reported: string[] = [];
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const message = (json: unknown): Message =>
@@ -28,7 +34,7 @@ const ai: Ai = {
     };
     return Promise.resolve(message(formAnswer({ kind: "cards", cards: [card] })));
   },
-  report: () => undefined,
+  report: (problem) => { reported.push(problem); },
 };
 
 const clearMonth = () => pool.query("delete from ai_calls where created_at >= '2031-09-01' and created_at < '2031-10-01'");
@@ -123,5 +129,42 @@ describe("what Nudge looked at", () => {
     expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([]);
     await noteAbout(a, noah, "Noah loves ramen");
     expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([{ text: "Looked at your notes about Noah", details: [], friendId: noah }]);
+  });
+
+  // docs/copy.md, "Names in sentences". Break: a name saved with an emoji shown as saved inside a sentence.
+  it("says a friend's plain name", async () => {
+    fake.answer = "talk";
+    const a = await consented();
+    const noah = await friend(a, "Noah ❤️");
+    await noteAbout(a, noah, "Noah loves ramen");
+    expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([{ text: "Looked at your notes about Noah", details: [], friendId: noah }]);
+  });
+
+  // docs/copy.md, "Names in sentences". Break: a plan's title without who it's with, or, of several plans, whichever
+  // the database lists first. Five untimed plans, so an order by id passes by luck 1 time in 6.
+  it("names the day's earliest plan and who it's with", async () => {
+    fake.answer = "card";
+    fake.day = "2031-09-17";
+    const a = await consented();
+    await friend(a, "Noah");
+    const rachel = await friend(a, "Rachel");
+    for (const text of ["Laundry", "Gym", "Read", "Clean", "Shop"]) expect((await make(a, { friendIds: [], day: "2031-09-17", text })).statusCode).toBe(201);
+    expect((await make(a, { friendIds: [rachel], day: "2031-09-17", time: "09:00", text: "Breakfast" })).statusCode).toBe(201);
+    expect((await tell(a, "Dinner with Noah Wednesday at 7")).looked).toEqual([
+      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Breakfast with Rachel and 5 more"], friendId: null },
+    ]);
+  });
+
+  // Break: a problem working out these lines losing the answer itself, already made and paid for (from /code-review).
+  it("still answers, with no lines, when they can't be worked out", async () => {
+    fake.answer = "card";
+    fake.day = "2031-09-17";
+    const a = await consented();
+    await friend(a, "Noah");
+    reported.length = 0;
+    failOn = "update ai_calls set output_text";
+    const answer = await tell(a, "Dinner with Noah Wednesday at 7").finally(() => { failOn = null; });
+    expect(answer).toMatchObject({ outcome: "answered", answer: { kind: "cards" }, looked: [] });
+    expect(reported).toEqual(["The looked lines failed"]);
   });
 });

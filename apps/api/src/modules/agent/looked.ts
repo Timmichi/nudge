@@ -2,7 +2,9 @@
 // from what was sent to the AI and what code checked, never by the model, so a line can't claim a step that didn't
 // happen (Nudge has no tools).
 import type pg from "pg";
+import type { CountsAs } from "../../rules/stars.js";
 import { plainName } from "../../rules/friend-names.js";
+import { sentenceOf } from "../../rules/sentences.js";
 import { dayNumber } from "../../rules/today.js";
 import { onDay } from "../../rules/words.js";
 import type { AboutFriend, Told } from "../ai/tell.js";
@@ -35,7 +37,7 @@ export async function lookedAt(
   const day = await checkedDay(pool, userId, told, friends, today);
   const notes = noted.flatMap((id): Looked[] => {
     const friend = friends.find((f) => f.id === id);
-    return friend === undefined ? [] : [{ text: `Looked at your notes about ${friend.shortName}`, details: [], friendId: id }];
+    return friend === undefined ? [] : [{ text: `Looked at your notes about ${plainName(friend.shortName)}`, details: [], friendId: id }];
   });
   return [...notes.slice(0, LOOKED_MAX - (day === null ? 0 : 1)), ...(day === null ? [] : [day])];
 }
@@ -45,14 +47,20 @@ async function checkedDay(pool: pg.Pool, userId: string, told: Told & { outcome:
   if (answer.kind !== "cards" && answer.kind !== "talk") return null;
   const card = answer.cards.find((c) => c.kind === "promise" && c.day !== null);
   if (card?.kind !== "promise" || card.day === null) return null;
-  const on = await pool.query<{ text: string }>(
-    `select distinct on (b.id) b.text from bubbles b join bubble_members p on p.bubble_id = b.id
+  const on = await pool.query<{ text: string; counts_as: CountsAs | null; friend_ids: string[] }>(
+    `select b.text, b.counts_as,
+            coalesce(array_agg(p.friend_id order by p.created_at, p.friend_id) filter (where p.friend_id is not null), '{}') as friend_ids
+     from bubbles b join bubble_members p on p.bubble_id = b.id
      where p.user_id = $1 and b.kind = 'promise' and b.deleted_at is null and p.state = 'open' and b.day = $2::date
-     order by b.id, b.time nulls last`,
+     group by b.id order by b.time nulls last, b.created_at, b.id`,
     [userId, card.day],
   );
   const date = onDay(card.day, { weekday: "short", month: "short", day: "numeric" });
-  const plans = on.rows.map((row) => row.text);
+  // Each plan with who it's with ("Hotpot with Rachel"), as everywhere else (docs/copy.md, "Names in sentences").
+  const plans = on.rows.map((row) => {
+    const names = row.friend_ids.flatMap((id) => friends.find((f) => f.id === id)?.shortName ?? []);
+    return sentenceOf(row.text, names, row.counts_as).shortSentence;
+  });
   const planned = plans.length === 0 ? "nothing else planned" : plans.length === 1 ? (plans[0] ?? "") : `${plans[0] ?? ""} and ${String(plans.length - 1)} more`;
   const friend = friends.find((f) => f.id === card.friendIds[0]);
   const since = friend === undefined ? null : sinceLine(friend, today);

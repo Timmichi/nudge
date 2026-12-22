@@ -336,10 +336,23 @@ export function createAgent(
     },
   };
 
-  // The answer with what Nudge looked at: the friends whose notes went with the message, and the day code checked.
-  async function withLooked(userId: string, told: Told, about: { noted: string[]; yours: StoredFriend[]; today: string }): Promise<AgentAnswer> {
+  // The answer with what Nudge looked at: the friends whose notes went with the message, and the day code checked. A new
+  // answer's `keep` saves whose notes went. The lines are extra: a problem with them never loses the answer itself.
+  async function withLooked(
+    userId: string,
+    told: Told,
+    about: { noted: string[]; yours: StoredFriend[]; today: string },
+    keep?: () => Promise<void>,
+  ): Promise<AgentAnswer> {
     if (told.outcome !== "answered") return told;
-    return { ...told, looked: await lookedAt(pool, userId, { told, noted: about.noted, friends: about.yours, today: about.today }) };
+    try {
+      await keep?.();
+      return { ...told, looked: await lookedAt(pool, userId, { told, noted: about.noted, friends: about.yours, today: about.today }) };
+    } catch (error) {
+      // The error's name only: its message can hold the answer's words.
+      ai?.report("The looked lines failed", error instanceof Error ? error.name : "unknown");
+      return { ...told, looked: [] };
+    }
   }
 
   // Keeps only the ids of the friends whose notes went, so a resend never says it looked at notes added since. The
@@ -390,8 +403,7 @@ export function createAgent(
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
     const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
     const noted = notedFriends(about);
-    if (told.outcome === "answered") await keepNoted(userId, message.actionId, noted);
-    return withLooked(userId, told, { noted, yours, today });
+    return withLooked(userId, told, { noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
   }
 
   // Your friends, the one the message is about, and what's sent about the friends the chat is about.
