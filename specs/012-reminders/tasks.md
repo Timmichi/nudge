@@ -37,12 +37,12 @@ iOS
 - [ ] **I3. NudgeUI: the bell on `Bubble` and the Remind me row** on the promise card (on, off, two pings, "Notifications
   are off"). Own PR, Tim's OK.
 - [ ] **I4. Making and changing reminders by hand** (＋ Reminder, the tray's +, a friend's page, Coming up), the tray
-  on Today, tick (and "Keep your reminder for Sat 9 AM?") and Undo, "Still need it?" acting at once, delete and
+  on Today, tick (and "It still pings you Sat at 9 AM") and Undo, "Still need it?" acting at once, delete and
   Recently deleted. Shows: screenshots by the frames.
 - [ ] **I5. Coming up's reminders**: the Reminders chip, "No day yet", search, a reminder row opening its card; reads
   `type: "reminder"` and skips types it doesn't know. Shows: screenshots.
-- [ ] **I6. A promise's reminder**: the row on every promise card, "Reminder moved to … · Keep the old time", "Keep your reminder for
-  Sat 9 AM?", Make it a reminder instead, Remind me instead (the card, filled in), and Remind me in the check-in, after a call-off and after
+- [ ] **I6. A promise's reminder**: the row on every promise card, "Reminder moved to … · Keep the old time", "It still pings you
+  Sat at 9 AM", Make it a reminder instead, Remind me instead (the card, filled in), and Remind me in the check-in, after a call-off and after
   a rhythm renewal. Shows: a video of each sheet.
 - [ ] **I7. Notifications on the phone**: the capability, the token, iOS's question at the first save that pings,
   taps opening the tray, tomorrow or the check-in, and Settings › Notifications linked from iOS Settings. Shows: a

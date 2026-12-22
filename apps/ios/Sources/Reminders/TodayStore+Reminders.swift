@@ -118,8 +118,8 @@ extension TodayStore {
         if let afterSave { Task { await afterSave() } }
     }
 
-    /// Ticked, or Done on "Still need it?" (spec 4): with a ping still to come it asks "Keep your reminder for Fri
-    /// 9 AM?" first; else it's done, with Undo. Answers whether it's being done, so the row can show its tick for the
+    /// Ticked, or Done on "Still need it?" (spec 4): with a ping still to come it asks "It still pings you Fri
+    /// at 9 AM" first; else it's done, with Undo. Answers whether it's being done, so the row can show its tick for the
     /// `pause` before it leaves.
     @discardableResult
     func tick(_ reminder: ReminderItem, now: Date = .now, pause: Duration = .zero) -> Bool {

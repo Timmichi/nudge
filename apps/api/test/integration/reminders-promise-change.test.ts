@@ -201,7 +201,7 @@ describe("keeping a promise and its reminder", () => {
     }
   });
 
-  // Spec 4 and 7: kept early with a ping still to come, the app asks "Keep your reminder for Fri 6 PM?"; until then the
+  // Spec 4 and 7: kept early with a ping still to come, the app asks "It still pings you Fri at 6 PM"; until then the
   // reminder isn't done. Break: done marking it done anyway, so Keep it could never keep it.
   it("isn't done with a ping still to come", async () => {
     const a = await signedUp("America/New_York");

@@ -70,7 +70,7 @@ import Testing
         #expect(patches.dropFirst().first?["pings"] as? [[String: String]] == [["day": "2027-12-18", "time": "17:30"]])
     }
 
-    // Spec 7: done early with a ping still to come asks "Keep your reminder for 6 PM?" (Keep it, Mark it done too);
+    // Spec 7: done early with a ping still to come asks "It still pings you at 6 PM" (Keep the ping, Mark it done too);
     // done after its last ping, or with Remind me off, asks nothing. Break: the question never asked, so the 6 PM ping
     // comes about a dinner already had, or asked when no ping is left.
     @Test func doneEarlyAsksAboutTheReminder() async throws {

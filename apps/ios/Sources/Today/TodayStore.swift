@@ -102,7 +102,7 @@ import SwiftUI
             // A sheet's changes in place go as it closes, or as another sheet takes its place.
             if let id = oldValue?.editing, id != sheet?.editing { inPlace[id]?.close() }
             if let id = sheet?.editing { inPlace[id]?.reopen() }
-            // A question kept for after the sheet that was up ("Keep your reminder for 6 PM?" after We met up's).
+            // A question kept for after the sheet that was up ("It still pings you at 6 PM" after We met up's).
             if sheet == nil, let next = nextSheet {
                 nextSheet = nil
                 sheet = next
@@ -419,7 +419,7 @@ import SwiftUI
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
             self.showRenewed(kept.renewed, stillWant: kept.stillWant)
-            // Done early with a ping still to come (spec 7): "Keep your reminder for 6 PM?", once a sheet that's up
+            // Done early with a ping still to come (spec 7): "It still pings you at 6 PM", once a sheet that's up
             // (We met up's "Anything to remember?") closes.
             if leaves, let reminder = promise.reminder, reminder.on, let ping = reminder.pingToCome(now: now ?? .now) {
                 let ask = TodaySheet.keepReminder(reminder, ping, promiseId: promise.id)
@@ -622,7 +622,7 @@ import SwiftUI
             }
         } then: { [weak self] _ in
             guard let self else { return }
-            // Undone, a call-off's "Still want to?", new day or "Keep your reminder…?" no longer applies.
+            // Undone, a call-off's "Still want to?", new day or "It still pings you…" no longer applies.
             if self.nextSheet?.promiseId == change.bubbleId { self.nextSheet = nil }
             if self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
             // Its reminder, marked done with it, comes back too: now, or once its done is saved.
@@ -851,7 +851,7 @@ enum TodaySheet {
     /// The reminder card, new: for a friend or Just me (nil), starting on `day` (nil for today). From Remind me instead,
     /// with the nudge's words and the nudge it answers.
     case reminder(friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil)
-    /// A reminder ticked with a ping still to come: "Keep your reminder for Fri 9 AM?". `promiseId`: its promise was
+    /// A reminder ticked with a ping still to come: "It still pings you Fri at 9 AM". `promiseId`: its promise was
     /// just done, so the reminder is the promise's (spec 7).
     case keepReminder(ReminderItem, ReminderItem.Ping, promiseId: String? = nil)
     /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu. From the tray's words, with what

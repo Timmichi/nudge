@@ -7,7 +7,7 @@ final class ReminderJourneyTests: XCTestCase {
     /// Spec 1 and 4, and the quick card (Tim, 2026-12-21): ＋ Reminder opens the card for Just me with the keyboard up
     /// in WHAT, Save faint until WHAT has words, the server's default ping on the time chip, and Details hidden until
     /// "+ Details", which opens without the card growing; saved, it's in the tray with the button's count at 1. Its ping is still to come (an hour from now), so ticking it asks
-    /// "Keep your reminder for …?"; Mark it done takes it out, with the Undo pill, and the count goes to 0. Undo brings
+    /// "It still pings you …"; Mark it done takes it out, with the Undo pill, and the count goes to 0. Undo brings
     /// it back into the tray, which stays up, and ＋ Reminder made with the tray up comes back to it (Tim, 2026-12-21).
     /// Break: the card opening without the keyboard, the card growing when Details opens, the tray not reading Today's reminders, the tick
     /// marking it done without asking, the row staying after Mark it done, or Undo or the card closing the tray.
@@ -54,7 +54,7 @@ final class ReminderJourneyTests: XCTestCase {
 
         app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Mark done", "Call the dentist"))
             .firstMatch.tap()
-        let ask = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Keep your reminder for"))
+        let ask = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "It still pings you"))
             .firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "A ping still to come should ask first")
         attachScreenshot(named: "3-keep-it")
@@ -63,7 +63,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "The count should go to 0")
         XCTAssertFalse(app.buttons["Call the dentist"].exists && app.buttons["Mark done"].exists)
         let tray = app.buttons["Close reminders"]
-        XCTAssertTrue(tray.exists, "The tray should stay up under Keep your reminder")
+        XCTAssertTrue(tray.exists, "The tray should stay up under It still pings you")
         attachScreenshot(named: "4-done")
 
         // Tim, 2026-12-21: Undo with the tray up brings the reminder back into the tray, which stays up.

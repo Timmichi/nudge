@@ -49,7 +49,7 @@ import Testing
         #expect(ReminderWords.rowTime(gym, today: "2026-12-14", now: tenAM) == "6 PM")
     }
 
-    // Spec 4: ticking one with a ping still to come asks "Keep your reminder for Fri 9 AM?" and sends nothing; Keep it
+    // Spec 4: ticking one with a ping still to come asks "It still pings you Fri at 9 AM" and sends nothing; Keep the ping
     // leaves it as it is. Break: the tick marking it done at once, so Friday's ping never comes.
     @Test func tickingWithAPingToComeAsksFirst() async throws {
         let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00"), ("2026-12-18", "09:00")])
@@ -73,6 +73,23 @@ import Testing
         #expect(KeepReminderSheet.words(.init(day: "2026-12-19", time: "01:00"), today: "2026-12-14") == "Fri 1 AM")
         #expect(
             KeepReminderSheet.words(.init(day: "2026-12-15", time: "09:00"), today: "2026-12-14") == "tomorrow at 9 AM")
+    }
+
+    // The sheet's title says why it came up: "It still pings you …", with the time as the tray's row has it. Worked
+    // examples from the spec (Tim, 2026-12-22): today, tomorrow, within the week, beyond, and 1 AM as the day before.
+    // Break: a day word dropped or "at" missing, or a ping after midnight named for the calendar day.
+    @Test func theTitleSaysWhenItPings() {
+        let today = "2026-12-14"
+        func when(_ day: String, _ time: String) -> String {
+            KeepReminderSheet.when(.init(day: day, time: time), today: today)
+        }
+        #expect(when("2026-12-14", "18:00") == "at 6 PM")
+        #expect(when("2026-12-15", "09:00") == "tomorrow at 9 AM")
+        #expect(when("2026-12-19", "09:00") == "Sat at 9 AM")
+        #expect(when("2026-12-28", "09:00") == "Mon Dec 28 at 9 AM")
+        // 1 AM Tuesday belongs to Monday's Nudge day (today); 1 AM Saturday to Friday's.
+        #expect(when("2026-12-15", "01:00") == "at 1 AM")
+        #expect(when("2026-12-19", "01:00") == "Fri at 1 AM")
     }
 
     // Spec 4 and 5: a tick with nothing still to come leaves the tray at once with the Undo pill; Undo sends the same
