@@ -5,3 +5,4 @@ Decision: Note lines tagged to a friend get a vector from Voyage AI (MongoDB, ho
 Founder's words: "No, we should search by meaning. It's to be a semantic search type thing, for sure. This is how chats work. We can't do exact word search stuff. This is not sustainable." Then: "Yeah, let's start with hosted. Is there a way we don't have to use Voyage AI, or is this the only option that we do have? If it is the best option, then I think it's fine." Then: "Sounds good. Let's spec it that way."
 Was: lines sharing a word with the message (Postgres's English words), so "Did Mom have an operation?" missed "Mom has surgery next week".
 Still for Tim's OK: the table and the `embed` purpose (the spec's "For Tim's OK").
+Changed 2026-12-22 (`2026-12-22-chat-look-ups.md`): later. The chat's notes look-up, with search words Claude picks, comes first; Voyage, `note_line_vectors`, `embed` and consent version 3 wait until the look-up evals show search words missing real notes.
