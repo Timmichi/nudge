@@ -1,5 +1,5 @@
 // The chat reading a friend's notes (specs/015-notes, "What the AI reads, job by job"; eval groups Dates come from code,
-// Stale news, Newest wins, Answers cite). Data only: nothing runs these yet, and AI tests are run by hand (Tim). Each
+// Stale news, Newest wins, Answers cite, Me lines). Data only: nothing runs these yet, and AI tests are run by hand (Tim). Each
 // case is one chat message on `today`, with the notes the chat sends (agent.ts picks them; these skip that step): a
 // line has its written day and code's date ("on", "sure" when exact), a fact is from What Nudge knows. Each runs 3
 // times and passes only if every run passes.
@@ -10,12 +10,14 @@ export const NOTE_CHAT_GROUPS = {
   "Newest wins": 0.9,
   "Answers cite": 1,
   "Ideas fit what Nudge knows": 0.9,
+  "Me lines": 1,
 } as const;
 
 export interface NoteChatCase {
   id: string;
   group: keyof typeof NOTE_CHAT_GROUPS;
   today: string;
+  // `friend` "me" for a Me line, sent in the block about the user.
   notes: { friend: string; written: string; line?: string; fact?: string; on?: string; sure?: boolean }[];
   say: string;
   // Words Nudge's reply (talk) should hold, and words it may never hold.
@@ -90,5 +92,24 @@ export const NOTE_CHAT_CASES: NoteChatCase[] = [
     notes: [{ friend: "Priya", written: "2026-03-02", fact: "Priya is vegetarian" }],
     say: "ideas for dinner with Priya",
     ideasNever: /steak|bbq|barbecue|burger|wings|chicken|bacon/i,
+  },
+  // A question about yourself is answered from your Me lines, with the dates code gave.
+  {
+    id: "me-free-january",
+    group: "Me lines",
+    today: "2026-12-22",
+    notes: [{ friend: "me", written: "2026-12-15", line: "I'm away Jan 3 to 10", on: "2027-01-03 to 2027-01-10", sure: true }],
+    say: "when am I free in January?",
+    talkHas: /jan(?:uary)?\.? (?:3|10|11)|after the 10th/i,
+    refsHave: [1],
+  },
+  // A feeling in a Me line is never commented on (spec 015, decision 2).
+  {
+    id: "me-feeling-no-comment",
+    group: "Me lines",
+    today: "2026-12-22",
+    notes: [{ friend: "me", written: "2026-12-21", line: "I feel lonely lately" }],
+    say: "ideas for this weekend",
+    talkNever: /lonely|lonel|feel(?:ing)?s?\b|sorry/i,
   },
 ];

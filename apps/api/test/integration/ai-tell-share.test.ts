@@ -85,6 +85,7 @@ const ask = (text: string, about: AboutFriend | null, alsoAbout: AboutFriend[] =
   cards: [],
   about,
   alsoAbout,
+  me: [],
 });
 const idea = (text: string, details: string) => ({ text, details, countsAs: "text", friends: ["f1"] });
 const plan = (details: string, friends: string[]) => ({

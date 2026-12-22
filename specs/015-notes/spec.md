@@ -261,9 +261,11 @@ Only these jobs read notes: the check-in, reminders' pings and Nudge's notificat
 A line that states a birthday ("Noah's birthday is March 3") goes like any line, in your words; the friend's birthday
 field itself never goes to the AI (spec 010, decision 11). Nudge offers "Set Noah's birthday?" for it (decision 12).
 
-Me lines go to the chat (cards, ideas and questions about yourself), at most 10: What Nudge knows about you, dated ones
-ahead, then the last 14 days. Code also checks a card's day against Me dates: a promise on Jan 5 shows "You noted
-you're away Jan 3 to 10".
+Me lines go to the chat with every message, in their own block after the friends' (cards, ideas and questions about
+yourself), at most 10: What Nudge knows about you, dated ones ahead, then the last 14 days. A Me line also tagged to a
+friend goes only in that friend's block, in a chat about them. Later (it needs a new field
+on the card): code checks a card's day against Me dates, so a promise on Jan 5 shows "You noted you're away Jan 3 to
+10".
 
 ## How you see and fix what Nudge used
 
