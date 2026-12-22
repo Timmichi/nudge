@@ -4,6 +4,7 @@ import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { anthropicFrom, writeNudges, type Ai, type FriendToWrite } from "../../src/modules/ai/nudges.js";
+import { NO_NOTES } from "../../src/modules/notes/for-ai.js";
 
 // Nudge's words for rhythm nudges (specs/006-nudges "The nightly job and the AI"): Anthropic is faked, ai_calls is the
 // real table. The calls happen in March 2031, which only the AI tests use and each test clears first, so the
@@ -53,8 +54,9 @@ const noah: FriendToWrite = {
   rhythmDays: 7,
   dueOn: "2031-03-15",
   recent: [{ title: "Send that playlist", countsAs: "text", outcome: "done" }],
+  notes: NO_NOTES,
 };
-const sam: FriendToWrite = { shortName: "Sam K.", rhythmDays: 30, dueOn: "2031-03-20", recent: [] };
+const sam: FriendToWrite = { shortName: "Sam K.", rhythmDays: 30, dueOn: "2031-03-20", recent: [], notes: NO_NOTES };
 // What the hand-written list gives a friend with none of its nudges in their last 10 (fallbacks.ts: the first one),
 // and the one after it in turn.
 const fromList = { text: "Send them a photo from your day", details: "", countsAs: "text" };

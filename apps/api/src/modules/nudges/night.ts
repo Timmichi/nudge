@@ -11,7 +11,8 @@ import type { CountsAs } from "../../rules/stars.js";
 import type { Db } from "../ai/calls.js";
 import { writeNoteNudges, type FriendNotesToWrite, type WrittenNote } from "../ai/note-nudges.js";
 import { writeNudges, type Ai, type FriendToWrite, type RecentBubble } from "../ai/nudges.js";
-import { createKnowsStore, factsFor } from "../notes/knows.js";
+import { knownAbout, linesAbout, NO_NOTES, type FriendNotes } from "../notes/for-ai.js";
+import { addDays } from "../../rules/today.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { CONSENTED_SQL } from "../me/users.js";
 import { insertNudge } from "./birthday-nudges.js";
@@ -136,6 +137,16 @@ interface ToMake {
   countsAs: CountsAs;
 }
 
+// What a rhythm nudge (and a reroll of one) reads of the friend's notes (specs/015-notes, "What the AI reads, job by
+// job"): What Nudge knows, and the newest 10 lines from the last 30 days before `day`. A nudge is your own suggestion,
+// so every fact may shape it (factsFor's "you").
+export const RHYTHM_LINES = 10;
+export const RHYTHM_LINE_DAYS = 30;
+export async function rhythmNotes(pool: pg.Pool, userId: string, friendId: string, day: string): Promise<FriendNotes> {
+  const lines = await linesAbout(pool, userId, friendId, { from: addDays(day, -RHYTHM_LINE_DAYS), most: RHYTHM_LINES, audience: { to: "you" }, today: day });
+  return { lines, ...(await knownAbout(pool, userId, friendId, { to: "you" }, day)) };
+}
+
 // A note nudge written tonight as the rules read it.
 const noteWanted = (note: WrittenNote, day: string): NoteWanted => ({
   nudgeType: "just_in_time",
@@ -169,18 +180,16 @@ async function wantedOn(db: Db, userId: string, day: string, notes: WrittenNote[
 async function writeFromNotes(pool: pg.Pool, ai: Ai, person: Person, day: string, now: Date) {
   const friends = (await pool.query<FriendRow>(FRIENDS, [person.id, day])).rows;
   const candidates = await noteCandidates(pool, person.id, day);
-  const knows = createKnowsStore(pool);
   const toWrite: FriendNotesToWrite[] = [];
   for (const row of friends) {
     const lines = candidates.filter((c) => c.friendId === row.id);
     if (lines.length === 0 || onBreakOn(nightFriend(row), day)) continue;
-    const known = await knows.knows(person.id, row.id, day);
+    const known = await knownAbout(pool, person.id, row.id, { to: "you" }, day);
     toWrite.push({
       friendId: row.id,
       shortName: shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.first_name_shared),
       lines: lines.map((c) => ({ key: c.key, lineId: c.lineId, dated: c.on !== null, written: c.writtenOn, text: c.text, on: c.on })),
-      facts: factsFor({ to: "you" }, known?.facts ?? [], day).map((f) => f.text),
-      patterns: (known?.patterns ?? []).map((p) => p.text),
+      ...known,
     });
   }
   return writeNoteNudges(ai, pool, { id: person.id, timeZone: person.timeZone }, day, toWrite, now);
@@ -242,15 +251,6 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
         null,
       ])
     ).rows;
-    const toWrite: FriendToWrite[] = rhythm.map(({ row, wanted: w }) => ({
-      shortName: shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.first_name_shared),
-      // A rhythm nudge is only wanted with a rhythm.
-      rhythmDays: row.rhythm_days ?? 0,
-      dueOn: w.nudgeType === "rhythm" ? w.dueOn : day,
-      recent: recent
-        .filter((r) => r.friend_id === row.id)
-        .map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
-    }));
     // Claude writes the words only with Allow on the consent sheet (specs/010-nudge-agent, "What Allow covers"); without
     // it nothing is sent and the words come from the hand-written list. The caps count real days: Claude is told who,
     // never the pretend days.
@@ -259,6 +259,20 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
       [person.id, now],
     );
     const writer = allowed.rows[0]?.consent === true ? ai : null;
+    const toWrite: FriendToWrite[] = [];
+    for (const { row, wanted: w } of rhythm) {
+      toWrite.push({
+        shortName: shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.first_name_shared),
+        // A rhythm nudge is only wanted with a rhythm.
+        rhythmDays: row.rhythm_days ?? 0,
+        dueOn: w.nudgeType === "rhythm" ? w.dueOn : day,
+        recent: recent
+          .filter((r) => r.friend_id === row.id)
+          .map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
+        // Read only when they'll be sent.
+        notes: writer === null ? NO_NOTES : await rhythmNotes(pool, person.id, row.id, day),
+      });
+    }
     // Nudges from notes send notes, so only with Allow, and never while Nudge is paused for you (specs/015-notes).
     const fromNotes =
       writer === null || allowed.rows[0]?.paused !== false
