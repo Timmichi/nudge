@@ -83,7 +83,7 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         XCTAssertTrue(button(app, saved).waitForExistence(timeout: 10), "Return should save the pasted words")
     }
 
-    /// Break: long details running under the keyboard while typed, or off the bottom of the screen, over the tabs,
+    /// Break: the tray sent off the top of the screen as the keyboard rises, long details running under it, or off the bottom of the screen, over the tabs,
     /// when the bubble is opened again (the text-field sweep, 2026-12-22).
     @MainActor
     func testLongDetailsScrollInsideTheirBubble() throws {
@@ -110,6 +110,8 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         XCTAssertLessThan(
             details.frame.maxY, app.keyboards.firstMatch.frame.minY, "Long details should stay above the keyboard")
         XCTAssertLessThan(details.frame.height, 150, "Long details should scroll inside the bubble")
+        XCTAssertGreaterThan(
+            app.buttons["Close reminders"].frame.minY, 60, "The tray should stay on screen while details are typed")
 
         app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))

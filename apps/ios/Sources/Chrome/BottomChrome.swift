@@ -41,9 +41,8 @@ struct BottomChrome: View {
     /// The top of the small tray that changes a tray row's time or who, in the keyboard's place; below the screen
     /// when there's none.
     @State private var pickerTop: CGFloat = .infinity
-    /// How far a row's details bubble hangs below the tray (0 with none), and the tray's bottom it's measured from.
-    @State private var peekBottom: CGFloat = 0
-    @State private var trayBottom: CGFloat = 0
+    /// How far a row's details bubble hangs below the tray; 0 with none.
+    @State private var peekHang: CGFloat = 0
     /// Today's row and the tabs, measured: the tray sits on them when it isn't riding on the keyboard.
     @State private var lowerHeight: CGFloat = 0
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
@@ -77,15 +76,17 @@ struct BottomChrome: View {
                 if let peek {
                     let place = TrayPeek.place(row: bottom[peek.row], mark: bottom[peek.mark], width: bottom.size.width)
                     let wide = min(ReminderDetailsPeek.widest, bottom.size.width)
+                    let trayBottom = peek.tray.map { bottom[$0].maxY } ?? bottom.size.height
                     ReminderDetailsPeek(words: peek.words, tailAt: place.tailAt)
                         .frame(width: wide, alignment: .leading)
-                        // Inside the offset, so it's where the bubble is drawn.
+                        // The bubble and the tray measured together, so lifting them both never changes it. Two places
+                        // on screen, each read as it moved, sent the tray off the top as the keyboard rose.
                         .onGeometryChange(for: CGFloat.self) {
-                            $0.frame(in: .global).maxY
-                        } action: { bottom in
-                            withAnimation(NudgeMotion.keyboard()) { peekBottom = bottom }
+                            max(place.origin.y + $0.size.height - trayBottom, 0)
+                        } action: { hang in
+                            withAnimation(NudgeMotion.keyboard()) { peekHang = hang }
                         }
-                        .onDisappear { peekBottom = 0 }
+                        .onDisappear { peekHang = 0 }
                         .offset(x: place.origin.x, y: place.origin.y)
                         // Grows out of its tail.
                         .transition(
@@ -225,11 +226,7 @@ struct BottomChrome: View {
             if onToday && chrome.trayOpen {
                 tray
                     .glassEffectID("reminders", in: glass)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .global).maxY
-                    } action: {
-                        trayBottom = $0
-                    }
+                    .transformAnchorPreference(key: TrayPeek.Key.self, value: .bounds) { $0?.tray = $1 }
                     .padding(.bottom, trayLift)
                     // Rises from above the button and sinks back down as it fades, as in the motion prototype. Scaled
                     // into the button's corner, the glass slid sideways off the screen as it closed (Tim, 2026-12-21).
@@ -250,7 +247,7 @@ struct BottomChrome: View {
         let onRow = lowerHeight + NudgeChrome.gap
         guard riding else { return onRow }
         // A details bubble being typed in, hanging below the tray, stays above the keyboard too.
-        let peek = chrome.trayTyping ? max(peekBottom - trayBottom, 0) : 0
+        let peek = chrome.trayTyping ? peekHang : 0
         return max(onRow, bottomEdge - min(keyboardTop, pickerTop) + NudgeChrome.keyboardInset + peek)
     }
 
