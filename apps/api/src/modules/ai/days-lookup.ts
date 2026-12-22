@@ -6,7 +6,7 @@ import { outcomeOf } from "../../rules/promise-counts.js";
 import { addDays, isOnBoard } from "../../rules/today.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { remindersBetween } from "../reminders/store.js";
-import { promiseSent } from "./find-promises.js";
+import { bubbleSent, promiseSent } from "./find-promises.js";
 import type { Lookup } from "./lookups.js";
 import type { LookupResult } from "./run-lookup.js";
 import { labelOf, refOf, type SentSoFar } from "./sent-so-far.js";
@@ -44,7 +44,7 @@ export async function daysLookup(db: Db, userId: string, today: string, lookup: 
       day: today,
       order: `2 ${b.id}`,
       item: () => {
-        const { time, line, friends } = promiseSent(b, sent);
+        const { time, line, friends } = bubbleSent(b, sent);
         return { type: "nudge", line, time, state: "open", friends };
       },
     })),
