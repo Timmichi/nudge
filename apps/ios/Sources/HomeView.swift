@@ -297,6 +297,10 @@ struct HomeView: View {
                             chatShown = false
                             today.newPromise(onToday: chrome.tab == .today)
                         },
+                        openFriend: { id in
+                            chatShown = false
+                            today.friendPage = id
+                        },
                         close: { chatShown = false })
                 }
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge

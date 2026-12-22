@@ -59,6 +59,15 @@ import Observation
     private var generation = 0
     /// When you last sent Nudge a message: within the hour the action bar opens the whole chat.
     private var lastSent: Date?
+    /// Nudge's reply being typed out (spec 010, "Word by word"): its id, the message it answers (its cards wait), and
+    /// how many of its words show.
+    struct Typing: Equatable {
+        let id: UUID
+        let actionId: String?
+        var shown: Int
+    }
+    private(set) var typing: Typing?
+    private var typer: Task<Void, Never>?
 
     init(
         api: Client, account: String = "", defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
@@ -136,6 +145,7 @@ import Observation
         generation += 1
         // Its "Try again" goes with it: tapped later it would do nothing.
         if unanswered != nil { removeTryAgain() }
+        stopTyping()
         unanswered = nil
         problems = [:]
         cooking = false
@@ -246,7 +256,12 @@ import Observation
         guard asked == generation else { return }
         cooking = false
         switch answer {
-        case .saved(let answer): await show(answer, to: message, you: you)
+        case .saved(let told):
+            await show(told.answer, to: message, you: you)
+            if let index = items.lastIndex(where: { $0.actionId == message.actionId && $0.isReply }) {
+                if !told.looked.isEmpty { items[index].looked = told.looked }
+                typeOut(items[index])
+            }
         case .refused("too_many"): say(ChatWords.tooMany)
         case .refused, .failed:
             unanswered = message
@@ -257,8 +272,9 @@ import Observation
 
     /// Nudge's line and its cards: a card that changes one already in the chat changes it in place, and the line goes
     /// above the new cards it introduces.
-    private func showCards(line: String, _ cards: [ProposedCard], to message: Waiting, you: UUID, notes: [String] = [])
-    {
+    private func showCards(
+        line: String, _ cards: [ProposedCard], to message: Waiting, you: UUID, notes: [String] = [], talk: Bool = false
+    ) {
         // An answer to a message sent before a part was opened: the part closes first, as a tap on the chat would, so
         // the message never changes a card under your hands.
         leave()
@@ -267,7 +283,7 @@ import Observation
         let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
         let said = ChatItem(
             actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn),
-            notes: notes.isEmpty ? nil : notes)
+            notes: notes.isEmpty ? nil : notes, talk: talk ? true : nil)
         // Every card of the answer is at the end now, new, changed or the same again: the line goes over them.
         items.insert(said, at: items.count - cards.count)
     }
@@ -297,7 +313,7 @@ import Observation
                 card.offered = true
                 return card
             }
-            showCards(line: line, offered, to: message, you: you, notes: notes)
+            showCards(line: line, offered, to: message, you: you, notes: notes, talk: true)
         case .feedback(let line, let words):
             answered(you)
             items.append(ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: line)))
@@ -324,6 +340,75 @@ import Observation
             case .you(let text, _, let change) = items[index].body
         else { return }
         items[index].body = .you(text: text, answered: true, change: change)
+    }
+
+    /// Types out Nudge's reply word by word, about 40 words a second and never longer than 1.5 seconds in all; what's
+    /// under it waits until the words are done. The answer is whole and checked already: nothing shown is taken back.
+    private func typeOut(_ item: ChatItem) {
+        guard case .nudge(let line, true, _) = item.body else { return }
+        let words = ReplyFormat.wordCount(line)
+        guard words > 1 else { return }
+        let step = Duration.seconds(min(1.0 / 40, 1.5 / Double(words)))
+        stopTyping()
+        typing = Typing(id: item.id, actionId: item.actionId, shown: 0)
+        let clock = clock
+        typer = Task {
+            for shown in 1..<words {
+                try? await clock.sleep(for: step)
+                guard !Task.isCancelled, typing?.id == item.id else { return }
+                typing?.shown = shown
+            }
+            try? await clock.sleep(for: step)
+            if !Task.isCancelled, typing?.id == item.id { typing = nil }
+        }
+    }
+
+    private func stopTyping() {
+        typer?.cancel()
+        typer = nil
+        typing = nil
+    }
+
+    /// Stop while Nudge works (spec 010, "Word by word"): its answer is dropped when it comes. Your message stays, not
+    /// answered, so it never goes back to Nudge; it still counts toward the day's 100 on the server.
+    func stop() {
+        guard cooking else { return }
+        generation += 1
+        cooking = false
+        keep()
+    }
+
+    /// The newest talk reply, while it answers your newest message, nothing of it is saved and it changed no card:
+    /// Retry goes under it (spec 010, "Copy and Retry").
+    var retryable: UUID? {
+        let isYou = { (item: ChatItem) in if case .you = item.body { true } else { false } }
+        guard let reply = todays.lastIndex(where: { $0.talk == true }),
+            let you = items[..<reply].lastIndex(where: isYou), case .you(_, true, nil) = items[you].body,
+            !items[(reply + 1)...].contains(where: isYou)
+        else { return nil }
+        let actionId = items[reply].actionId
+        let saved = items[(reply + 1)...].contains {
+            if $0.actionId == actionId, case .card(_, _?) = $0.body { true } else { false }
+        }
+        return saved ? nil : items[reply].id
+    }
+
+    /// Retry: the same message asked again, with a new action id, so it counts toward the day's 100. The new reply
+    /// takes the old one's place, with its cards.
+    func retry() async {
+        guard !busy, edit == nil, let id = retryable, let reply = items.firstIndex(where: { $0.id == id }),
+            let you = items[..<reply].lastIndex(where: { if case .you = $0.body { true } else { false } }),
+            case .you(let text, _, _) = items[you].body
+        else { return }
+        let actionId = items[reply].actionId
+        for index in items.indices[reply...].reversed() where items[index].actionId == actionId {
+            items.remove(at: index)
+        }
+        if typing?.id == id { stopTyping() }
+        // Not answered for now, so it isn't also sent as an earlier turn.
+        items[you].body = .you(text: text, answered: false, change: nil)
+        lastSent = now()
+        await ask(Waiting(actionId: UUID().uuidString, text: text, spoken: false), shown: true)
     }
 
     /// One of the app's own lines in the chat (never sent back to Nudge).
