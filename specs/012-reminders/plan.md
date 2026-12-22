@@ -47,8 +47,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   each promise's `reminder` (`on`, `pings`); `GET /coming-up` gains items `{ type: "reminder", reminder }` and a
   `noDayYet` list (a new value in an existing list, so the app build that
   reads it ships first, section 9); `POST /bubbles` takes `reminder` (left out = the default, `{ on: false }`, or
-  pings); `PATCH /bubbles/:id` takes `reminder: "move" | "keep"` when the day or time changes; done marks it done
-  when no ping is left; call-off deletes its unsent pings, kept in the `bubble_changes` row so Undo puts them back;
+  pings); `PATCH /bubbles/:id` takes `reminder: "move" | "keep"` when the day or time changes; done marks it done,
+  stopping its pings even one still to come (Tim, 2026-12-22); call-off deletes its unsent pings, kept in the `bubble_changes` row so Undo puts them back;
   `POST /bubbles/:id/make-reminder` (before its day: called off and the reminder kept, in one transaction).
 - **Not added** (from 010's draft): `GET /reminders` (the tray comes with `GET /today`, Coming up with
   `GET /coming-up`), `promiseId` on `POST /reminders` (a promise's reminder is made with the promise, in one

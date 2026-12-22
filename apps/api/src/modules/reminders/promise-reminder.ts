@@ -196,15 +196,12 @@ async function settled(db: Db, userId: string, promiseId: string): Promise<boole
   return open.rowCount === 0;
 }
 
-// Kept (plan.md "Changed": done marks it done when no ping is left): once nothing of the promise is open and its
-// reminder has no ping still to come, the reminder is done too. With one to come it stays, and the app asks "Keep your
-// reminder for Sat 9 AM?" (Mark it done is POST /v1/reminders/:id/done). Answers whether it was marked, for Undo.
+// Kept: once nothing of the promise is open, its pings are done too, quietly, ping still to come or not (Tim,
+// 2026-12-22: a promise's pings are notifications on the promise, so finishing it stops them; nothing is asked). Answers
+// whether it was marked, for Undo.
 export async function doneWithPromise(db: Db, userId: string, now: Date, promiseId: string): Promise<boolean> {
   const reminder = await toPing(db, userId, promiseId);
   if (reminder === null || !(await settled(db, userId, promiseId))) return false;
-  const timeZone = await timeZoneOf(db, userId);
-  // Switched off, nothing of it will ping, so it's done too (from the Claude review on #591).
-  if (reminder.on && notSent(reminder.pings).some((ping) => allToCome(timeZone, [ping], now))) return false;
   // It ends the reminder's own Undo, which would un-tick it. Never in the tray, it isn't listed under its Done.
   await db.query(
     `update reminders set done_at = $2, undo = coalesce(undo, '{}') || '{"ended": true, "withPromise": true}' where id = $1`,

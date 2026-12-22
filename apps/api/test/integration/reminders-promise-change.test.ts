@@ -201,12 +201,15 @@ describe("keeping a promise and its reminder", () => {
     }
   });
 
-  // Spec 4 and 7: kept early with a ping still to come, the app asks "It still pings you Fri at 6 PM"; until then the
-  // reminder isn't done. Break: done marking it done anyway, so Keep it could never keep it.
-  it("isn't done with a ping still to come", async () => {
+  // Spec 7 (Tim, 2026-12-22): a promise's pings are notifications on it, so keeping it early stops them quietly, with
+  // a ping still to come; Undo brings them back. Break: Friday's 6 PM still pinging for a dinner already done.
+  it("is done with a ping still to come, and Undo takes that back", async () => {
     const a = await signedUp("America/New_York");
     const p = await dinner(a);
-    expect((await keep(a, p.id)).bubble.reminder).toMatchObject({ done: false, pings: [{ day: "2026-12-18", time: "18:00" }] });
+    const kept = await keep(a, p.id);
+    expect(kept.bubble.reminder).toMatchObject({ done: true });
+    const undone = (await call(a, "POST", `/v1/bubbles/${p.id}/undo`, { changeId: kept.changeId })).json<Bubble>();
+    expect(undone.reminder).toMatchObject({ done: false, pings: [{ day: "2026-12-18", time: "18:00" }] });
   });
 });
 
@@ -321,18 +324,15 @@ describe("the promise's reminder after other answers (from /code-review)", () =>
 });
 
 describe("the tray and a promise's reminder", () => {
-  // Spec decision 2: a promise's reminder shows only as its bell, and gets a tray row once the promise is kept and you
-  // chose Keep it (the app sends nothing for Keep it). Dinner today at 7 PM pings at 6 PM; kept at 10 AM. Break: a
-  // promise's reminder never in the tray (Keep it would lose it), or in it before the promise is kept (listed twice).
-  it("has it only once the promise is kept with a ping to come", async () => {
+  // Spec decision 2 (Tim, 2026-12-22): a promise's pings show only as its bell, never as a tray row, before or after
+  // it's kept. Dinner today at 7 PM pings at 6 PM; kept at 10 AM. Break: the dinner in the tray (listed twice, or a
+  // reminder left over from a promise already done).
+  it("never has it, before or after the promise is kept", async () => {
     const a = await signedUp("America/New_York");
     const p = (await make(a, { text: "Dinner with Noah", friendIds: [], day: "2026-12-14", time: "19:00" })).json<Bubble>();
     const tray = async () => (await call(a, "GET", "/v1/today")).json<{ reminders: { what: string }[] }>().reminders;
     expect(await tray()).toEqual([]);
     await call(a, "POST", `/v1/bubbles/${p.id}/done`, { actionId: randomUUID() });
-    expect((await tray()).map((r) => r.what)).toEqual(["Dinner with Noah"]);
-    // Switched off from its card after Keep it, it leaves the tray (from the Claude review on #591).
-    await call(a, "PATCH", `/v1/reminders/${(p as Bubble & { reminder: { id: string } }).reminder.id}`, { on: false });
     expect(await tray()).toEqual([]);
   });
 

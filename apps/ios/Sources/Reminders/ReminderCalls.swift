@@ -175,14 +175,10 @@ enum ReminderCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// POST /v1/reminders/:id/done: ticked, no more pings. Undo with the same `actionId`. `withPromise` for "Mark it
-    /// done too" on a promise just kept: it was never in the tray, so it isn't listed under the tray's Done.
-    static func done(
-        _ api: Client, id: String, actionId: String, withPromise: Bool = false
-    ) async -> Saving.Answer<ReminderItem> {
+    /// POST /v1/reminders/:id/done: ticked, no more pings. Undo with the same `actionId`.
+    static func done(_ api: Client, id: String, actionId: String) async -> Saving.Answer<ReminderItem> {
         do {
-            let body = Operations.reminderDone.Input.Body.jsonPayload(
-                actionId: actionId, withPromise: withPromise ? true : nil)
+            let body = Operations.reminderDone.Input.Body.jsonPayload(actionId: actionId)
             switch try await api.reminderDone(path: .init(id: id), body: .json(body)) {
             case .ok(let ok): return .saved(item(try ok.body.json))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
