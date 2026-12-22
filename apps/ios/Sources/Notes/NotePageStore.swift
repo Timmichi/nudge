@@ -1,0 +1,218 @@
+import Foundation
+import Observation
+import os
+
+/// One day's page as you type it (spec 015, "What you can do" 1; plan.md "Saving and tagging"): read from GET
+/// /v1/notes/:day, saved with PUT a moment after typing stops, and read again a few seconds later so Nudge's tags show.
+/// A day with no note reads as an empty page; the first save makes it.
+@MainActor @Observable final class NotePageStore {
+    enum State: Equatable {
+        case loading
+        case loaded
+        case failed
+    }
+
+    /// A line as typed: the server's id, or a new one the app made.
+    struct Typed: Equatable, Identifiable {
+        let id: String
+        var text: String
+
+        static func empty() -> Typed { Typed(id: UUID().uuidString.lowercased(), text: "") }
+        var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// Why what's typed isn't saved.
+    enum Problem: Equatable {
+        case couldntSave
+        case full
+    }
+
+    let day: String
+    private(set) var state = State.loading
+    /// The server's latest answer: each line's tags and dates by id, and the version the next save starts from.
+    private(set) var page: NotePage?
+    /// The lines as typed, ending with an empty one where new words go.
+    private(set) var lines: [Typed] = [.empty()]
+    /// The title as typed: the day's own ("Monday, Dec 21") until renamed.
+    private(set) var title = ""
+    private(set) var problem: Problem?
+    /// A save answered that a new or changed line has words about suicide or self-harm: the crisis screen shows once
+    /// for a line, not again at each pause while it's typed.
+    var crisisShown = false
+    /// The lines the crisis screen showed for.
+    private var crisisLines: Set<String> = []
+    /// A pasted line came back from the server in pieces: the keyboard goes from the line to its last piece.
+    private(set) var moved: Moved?
+
+    struct Moved: Equatable {
+        let from: String
+        let to: String
+    }
+
+    /// How long after the last keystroke the page saves.
+    static let pause: Duration = .seconds(1)
+
+    private let api: Client
+    private let clock: any Clock<Duration>
+    /// Typed since the last save was sent.
+    private var edited = false
+    private var saving: Task<Void, Never>?
+    private var waiting: Task<Void, Never>?
+    /// Saves sent, so a read that started before one never lands over its answer.
+    private var sends = 0
+    private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
+
+    init(api: Client, day: String, clock: any Clock<Duration> = ContinuousClock()) {
+        self.api = api
+        self.day = day
+        self.clock = clock
+    }
+
+    var isToday: Bool { day == NotesStore.today() }
+
+    /// The page as the server has it. While something typed is unsaved, the save coming up reads it again instead.
+    func load() async {
+        guard state != .loaded || (!edited && saving == nil) else { return }
+        let before = sends
+        do {
+            let read = try await read()
+            guard !edited, saving == nil, sends == before else { return }
+            adopt(read, words: true)
+            title = read.title
+            state = .loaded
+        } catch {
+            guard !Task.isCancelled else { return }
+            Self.log.error("GET /v1/notes/:day failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            if state != .loaded { state = .failed }
+        }
+    }
+
+    /// Words typed into a line. A line break ends the line: what follows it goes on new lines below. Answers the id of
+    /// the line that should take the keyboard, or nil when it stays.
+    @discardableResult func type(_ text: String, into id: String) -> String? {
+        guard let at = lines.firstIndex(where: { $0.id == id }), lines[at].text != text else { return nil }
+        let pieces = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        lines[at].text = pieces[0]
+        var added = pieces.dropFirst().map { Typed(id: UUID().uuidString.lowercased(), text: $0) }
+        var next = added.last?.id
+        // Return at the end of the line above the empty last one moves down to it instead of adding another.
+        if added.last?.text == "", at + 1 < lines.count, lines[at + 1].text.isEmpty {
+            added.removeLast()
+            next = added.last?.id ?? lines[at + 1].id
+        }
+        lines.insert(contentsOf: added, at: at + 1)
+        if lines.last?.text.isEmpty != true { lines.append(.empty()) }
+        changed()
+        return next
+    }
+
+    /// The keyboard left a line: an emptied one goes, apart from the last, where new words go.
+    func leave(_ id: String) {
+        guard let at = lines.firstIndex(where: { $0.id == id }), at < lines.count - 1, lines[at].isBlank else { return }
+        lines.remove(at: at)
+    }
+
+    func rename(_ typed: String) {
+        // The server counts 100 UTF-16 units, so an emoji takes two or more.
+        var fitted = String(typed.prefix(100))
+        while fitted.utf16.count > 100 { fitted.removeLast() }
+        guard fitted != title else { return }
+        title = fitted
+        changed()
+    }
+
+    /// Saves now what's waiting for the pause: leaving the page, or before changing a line on the server.
+    func flush() async {
+        waiting?.cancel()
+        await save()
+    }
+
+    /// Saves the page as typed, after any save still out.
+    func save() async {
+        while let out = saving { await out.value }
+        guard edited, state == .loaded else { return }
+        // The task clears `saving` itself, so whichever waiter wakes first sees the save as done.
+        let task = Task {
+            await send()
+            saving = nil
+        }
+        saving = task
+        await task.value
+    }
+
+    // MARK: Saving
+
+    private func changed() {
+        edited = true
+        waiting?.cancel()
+        waiting = Task { [clock] in
+            try? await clock.sleep(for: Self.pause)
+            guard !Task.isCancelled else { return }
+            await self.save()
+        }
+    }
+
+    private func send() async {
+        edited = false
+        sends += 1
+        let sent = lines.filter { !$0.isBlank }
+        let new = Set(sent.filter { line in page?.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
+        let body = Operations.saveNote.Input.Body.jsonPayload(
+            title: sentTitle, version: page?.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
+        do {
+            switch try await api.saveNote(path: .init(day: day), body: .json(body)) {
+            case .ok(let ok):
+                let answer = try ok.body.json
+                adopt(try NotePage(answer), words: !edited)
+                problem = nil
+                if answer.crisis {
+                    if !new.isSubset(of: crisisLines) { crisisShown = true }
+                    crisisLines.formUnion(new)
+                }
+                return
+            // Over 20,000 characters (spec item 7); another phone's save and a page in Recently deleted come next.
+            case .conflict(let no): problem = (try? no.body.json.error) == .note_full ? .full : .couldntSave
+            default: problem = .couldntSave
+            }
+        } catch {
+            Self.log.error("PUT /v1/notes/:day failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            problem = .couldntSave
+        }
+        // Not saved: the words wait for Try again or the next keystroke.
+        edited = true
+    }
+
+    /// The title sent: none (the day's own) when it's empty or the day's own words.
+    private var sentTitle: String? {
+        let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty || typed == NotePage.Line.LineDate.format(day, "EEEE, MMM d") ? nil : typed
+    }
+
+    /// The server's answer, and its words when nothing was typed since and they differ from what's here (a pasted
+    /// line over 2,000 characters comes back in pieces, or another phone changed the page). Empty lines being typed
+    /// into are never sent, so the server's words alone would drop them.
+    private func adopt(_ read: NotePage, words: Bool) {
+        page = read
+        let theirs = read.lines.map { Typed(id: $0.id, text: $0.text) }
+        guard words, theirs != lines.filter({ !$0.isBlank }) else { return }
+        moved = Self.lastPiece(of: lines, in: theirs)
+        lines = theirs + [lines.last.flatMap { $0.text.isEmpty ? $0 : nil } ?? .empty()]
+    }
+
+    /// A line here whose words came back cut short, followed by lines new to this phone: the pieces of a long paste.
+    private static func lastPiece(of here: [Typed], in theirs: [Typed]) -> Moved? {
+        let ids = Set(here.map(\.id))
+        for (at, line) in theirs.enumerated() {
+            guard let typed = here.first(where: { $0.id == line.id }), typed.text.count > line.text.count,
+                typed.text.hasPrefix(line.text)
+            else { continue }
+            let pieces = theirs[(at + 1)...].prefix { !ids.contains($0.id) }
+            if let last = pieces.last { return Moved(from: line.id, to: last.id) }
+        }
+        return nil
+    }
+
+    private func read() async throws -> NotePage {
+        try NotePage(await api.getNote(path: .init(day: day)).ok.body.json)
+    }
+}

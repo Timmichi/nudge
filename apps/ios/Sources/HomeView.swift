@@ -221,7 +221,9 @@ struct HomeView: View {
                         }
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(item: $noteDay) { day in
-                        NotePageView(store: NotePageStore(api: api, day: day), friends: friends, photos: photos)
+                        NotePageView(store: notes.page(day), friends: friends, photos: photos) { page in
+                            await notes.left(page)
+                        }
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
