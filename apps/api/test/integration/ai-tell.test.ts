@@ -293,7 +293,8 @@ describe("tell", () => {
           { day: "2031-07-25", time: null, pings: [{ day: "2031-07-24", time: "09:00" }] },
           { day: "2031-07-16", time: null },
           { day: null, needed: ["day"] },
-          { pings: [{ day: "2031-07-20", time: "09:00" }] },
+          // "Remind me Sunday to…" written as a ping with no time: Sunday, with no ping (Tim, 2026-12-22).
+          { happensOn: "2031-07-20", pings: [] },
         ],
       },
     });
@@ -409,6 +410,12 @@ describe("tell", () => {
     const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: "", happensOnAsDate: "", dayFromNote: 0, pings: [ping("2031-07-17", "09:00")], needed: [] };
     const reminded = await tell(fakeAnthropic(message(cards(moved))).ai, pool, user, { ...ask("Thursday at 9 instead"), cards: [books] }, randomUUID(), NOW);
     expect((reminded as { line?: string }).line).toBe("Here's the reminder at 9 AM on Thu.");
+    // "No ping on that": a reminder with a day and no ping is whole now (Tim, 2026-12-22), and its line says "no ping"
+    // (from /code-review: "Here's the reminder with no reminder.").
+    const unpinged = { ...moved, happensOn: "2031-07-20", pings: [] };
+    const sunday = { ...books, happensOn: "2031-07-20" };
+    const quiet = await tell(fakeAnthropic(message(cards(unpinged))).ai, pool, user, { ...ask("no ping on that"), cards: [sunday] }, randomUUID(), NOW);
+    expect((quiet as { line?: string }).line).toBe("Here's the reminder with no ping.");
   });
 
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:

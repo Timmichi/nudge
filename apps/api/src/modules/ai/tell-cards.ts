@@ -325,7 +325,22 @@ function pingsFrom(
   return read;
 }
 
-function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
+// A reminder pings only when it has a time (Tim, 2026-12-22): with no day of its own, a ping with a day and no time
+// ("remind me Saturday to…" written as a ping) is its day instead, with no ping. With a day, an untimed ping the user
+// asked for ("the day before") stays, at 9 AM.
+function dayFromUntimedPing(card: Extract<CardForm, { kind: "reminder" }>): Extract<CardForm, { kind: "reminder" }> {
+  const untimed = card.pings.find((p) => given(p.time) === null);
+  if (untimed === undefined || given(card.happensOn) !== null) return card;
+  return {
+    ...card,
+    happensOn: untimed.day,
+    happensOnAsDate: untimed.dayAsDate ?? null,
+    pings: card.pings.filter((p) => given(p.time) !== null),
+  };
+}
+
+function checkedCard(form: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
+  const card = form.kind === "reminder" ? dayFromUntimedPing(form) : form;
   if (card.kind === "note") {
     const { ids, unknown } = matched(card.friend === null ? [] : [card.friend], context.friends);
     const line = shortened(put(card.line), fitsNote, whole);
@@ -397,10 +412,10 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   const happensOn = day !== null && day >= context.today ? day : null;
   // A reminder with a day and no ping ("Remind me Sunday to…", the day put in happensOn) has no ping, as one made by
   // hand: it waits in the tray on Sunday (Tim, 2026-12-22: a reminder pings only when it has a time).
-  // No day and no ping left, when it had one or a day ("Remind me Sunday" read two ways): the card asks when (from
-  // /code-review).
+  // No ping left, when the user gave one (its time read two ways, gone by, or a day that can't be read) or a day that
+  // couldn't be read: the card asks when, so a time asked for is never dropped quietly (from /code-review).
   const lost = card.pings.length > 0 || (given(card.happensOn) !== null && happensOn === null);
-  const needed = pings.length === 0 && happensOn === null && lost && !asked.includes("pings") ? [...asked, "pings" as const] : asked.filter((field) => field !== "pings" || pings.length === 0);
+  const needed = pings.length === 0 && lost && !asked.includes("pings") ? [...asked, "pings" as const] : asked.filter((field) => field !== "pings" || pings.length === 0);
   return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };
 }
 

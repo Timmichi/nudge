@@ -186,11 +186,23 @@ describe("checkedCards", () => {
     expect(check({ ...promise, time: "morning" })?.[0]).toMatchObject({ time: null });
     expect(check({ ...reminder, pings: [{ day: "2031-07-17", time: "9am" }] })?.[0]).toMatchObject({ pings: [{ day: "2031-07-17", time: "09:00" }] });
     // "Remind me Sunday to…" with the day put in happensOn and no ping is that day with no ping, as one made by hand
-    // (Tim, 2026-12-22: a reminder pings only when it has a time); with its only ping gone by, the same, never a
-    // question. Break: the old 9 AM ping added, or the card asking when.
+    // (Tim, 2026-12-22: a reminder pings only when it has a time). Break: the old 9 AM ping added, or the card asking
+    // when.
     expect(check({ ...reminder, pings: [] })?.[0]).toMatchObject({ happensOn: "2031-07-20", pings: [], needed: [] });
     const past = { day: "2031-07-16", time: "09:00" };
-    expect(check({ ...reminder, pings: [past] })?.[0]).toMatchObject({ happensOn: "2031-07-20", pings: [], needed: [] });
+    // A time the user asked for that has gone by is never dropped quietly: the card asks when (from /code-review).
+    expect(check({ ...reminder, pings: [past] })?.[0]).toMatchObject({ happensOn: "2031-07-20", pings: [], needed: ["pings"] });
+    // "Remind me Saturday to…" written as a ping with no time is that day with no ping; with a day of its own, an
+    // untimed ping asked for ("the day before") stays at 9 AM. Break: the model's untimed ping made a 9 AM ping.
+    expect(check({ ...reminder, happensOn: null, pings: [{ day: "2031-07-19", time: null }] })?.[0]).toMatchObject({
+      happensOn: "2031-07-19",
+      pings: [],
+      needed: [],
+    });
+    expect(check({ ...reminder, pings: [{ day: "2031-07-19", time: null }] })?.[0]).toMatchObject({
+      happensOn: "2031-07-20",
+      pings: [{ day: "2031-07-19", time: "09:00" }],
+    });
     expect(check({ ...promise, pings: [past] })?.[0]).toMatchObject({ pings: [] });
     expect(check({ ...reminder, happensOn: "2031-07-15", pings: [past] })?.[0]).toMatchObject({
       happensOn: null,
