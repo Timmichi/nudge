@@ -37,6 +37,13 @@ const weekdays = ["thursday", "friday", "saturday", "sunday", "monday", "tuesday
 const weekdayOf = (date: string) => weekdays[((dayNumber(date) % 7) + 7) % 7] ?? "monday";
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
+const KEY = new RegExp(
+  `^(?:mostly:(?:${Object.keys(mostlyWords).join("|")})|skips:(?:${Object.keys(skipsWords).join("|")})|usually:(?:${weekdays.join("|")}))$`,
+);
+
+// A key DELETE /friends/:id/patterns/:key may hide: one of the three kinds, with a kind or weekday that has words.
+export const isPatternKey = (key: string): boolean => KEY.test(key);
+
 // The thing that's more than half of `items`, if any.
 function most<T>(items: T[]): T | null {
   const counts = new Map<T, number>();

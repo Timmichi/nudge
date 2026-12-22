@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { patternsFor, type Answered } from "./patterns.js";
+import { isPatternKey, patternsFor, type Answered } from "./patterns.js";
 
 // specs/015-notes, "What Nudge knows": patterns counted by code from done, skipped and expired bubbles in the last 90
 // days, never guessed by the AI; a removed one is never shown again. Thresholds as agreed for S6 (2026-12-21). Today
@@ -71,3 +71,10 @@ describe("patternsFor", () => {
   });
 });
 
+describe("isPatternKey", () => {
+  // Break: DELETE taking any text into hidden_patterns.
+  it("takes only the three kinds of key", () => {
+    expect(["mostly:text", "skips:meet_up", "usually:sunday"].every(isPatternKey)).toBe(true);
+    expect(["mostly:give", "often:call", "usually:someday", "mostly:text:x", ""].some(isPatternKey)).toBe(false);
+  });
+});

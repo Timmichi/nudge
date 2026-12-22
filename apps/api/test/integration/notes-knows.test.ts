@@ -5,8 +5,8 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // What Nudge knows on a friend's page (specs/015-notes, "What Nudge knows"; tasks S6): GET /v1/friends/:id/notes
-// lists their lasting facts, each with its source line and day, and the patterns code counts from the last 90 days.
-// The real database; the clock is faked.
+// lists their lasting facts, each with its source line and day, and the patterns code counts from the last 90 days;
+// DELETE /v1/friends/:id/patterns/:key removes one for good. The real database; the clock is faked.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend } = promiseHelpers(() => accounts);
@@ -98,5 +98,23 @@ describe("What Nudge knows about a friend", () => {
     for (const day of ["2026-12-18", "2026-12-17", "2026-12-16", "2026-12-14"]) await caughtUp(a, noah, day, "meet_up");
 
     expect((await knows(a, priya)).patterns).toEqual([{ key: "mostly:text", text: "You mostly text Priya" }]);
+  });
+
+  // Spec: "Every item can be removed with one tap, and from then on the AI never gets it". Break: the pattern back on
+  // the next read, another friend's pattern hidden too, or any words taken as a key.
+  it("removes a pattern for good, for that friend only", async () => {
+    for (const day of ["2026-12-19", "2026-12-15", "2026-12-09", "2026-11-30"]) {
+      await caughtUp(a, priya, day, "text");
+      await caughtUp(a, noah, day, "text");
+    }
+    expect((await call(a, "DELETE", `/v1/friends/${priya}/patterns/mostly:text`)).statusCode).toBe(204);
+    expect((await call(a, "DELETE", `/v1/friends/${priya}/patterns/mostly:text`)).statusCode).toBe(204);
+    expect((await knows(a, priya)).patterns).toEqual([]);
+    expect((await knows(a, noah)).patterns).toEqual([{ key: "mostly:text", text: "You mostly text Noah" }]);
+
+    expect((await call(a, "DELETE", `/v1/friends/${priya}/patterns/mostly:anything`)).statusCode).toBe(400);
+    const b = await signedUp("America/Los_Angeles");
+    expect((await call(b, "DELETE", `/v1/friends/${noah}/patterns/mostly:text`)).statusCode).toBe(404);
+    expect((await knows(a, noah)).patterns).toHaveLength(1);
   });
 });
