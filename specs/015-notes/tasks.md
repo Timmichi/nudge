@@ -56,3 +56,19 @@ iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
 - [ ] **I7. Search all notes; Recently deleted notes; the mic and Tidy on Notes** (Tidy returns one line per
   thought).
 - [ ] **I8. Why this nudge and Nudge noticed** open the line.
+
+How you talk (spec, "How you talk", 2026-12-22). In this order; each a small PR.
+- [ ] **V0. F: OK `how_you_talk`, `DELETE /v1/how-you-talk/:id`, `POST /v1/bubbles/:id/draft/sent` and `howYouTalk`
+  on `GET /v1/knows`** (spec, "For Tim's OK: how you talk").
+- [ ] **V1. The table and its routes.** Shows: × keeps a line removed, also when Nudge notices it again; B can't
+  remove A's line; at most 50 lines.
+- [ ] **V2. Your words from the chat** (`noticed` in the answer form, code's checks, friend picks). Shows: the
+  grammar budget test still passes; a word not in your messages, a friend's own name or a label not on the list is
+  never saved; "dinner with the boys Friday" with that line gives one card with Sam, Leo and Noah.
+- [ ] **V3. Your style, by code.** Shows: 5 lowercase messages today make "Writes short, lowercase messages"; 4 don't;
+  at most once a day.
+- [ ] **V4. Drafts you changed** (`draft/sent` and the comparison). Shows: "basketball" changed to "hoops" twice makes
+  one word line, once makes none; a full rewrite teaches nothing; "see ya" added twice makes the sign-off line.
+- [ ] **V5. The lines go to the chat and Text drafts** (15, yours first, cached), with the prompt's rules on
+  matching style and never commenting on feelings; eval cases written, run by hand.
+- [ ] **V6. The How you talk group** on the What Nudge knows page (after spec 010's A7), with its line under it.

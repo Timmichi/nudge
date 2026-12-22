@@ -203,6 +203,119 @@ knows about u and ur friends and also answer questions about it and encourage yo
 - Needs a design board before building: "What Nudge knows" on a friend's page, tags appearing on lines, and the date
   chip. A follow-up for the designer; nothing is drawn yet.
 
+## How you talk (Tim, 2026-12-22)
+
+Tim: Nudge should "understand the way that you talk, adapt to that, and be able to understand your slang and things
+like that... It should feel personable." It lives here because it is a group in What Nudge knows, with the same ×
+and the same line on feelings (decision 2); the chat and Text drafts read it (spec 010, `specs/007-hold-drop` E).
+
+### For Tim's OK: how you talk
+
+**One new table, `how_you_talk`:** one row per thing Nudge learned about how you talk.
+
+| Column | Kind | What it holds |
+|---|---|---|
+| `id`, `user_id` | uuid, uuid | The line and its owner; deleted with the account |
+| `kind` | text | `word` (your words: "hoops" means basketball), `style` (how you write to Nudge), `texts` (how you write texts) |
+| `said` | text, ≤ 30 | The word as you use it ("the boys", "hoops", "Ma"); for `style` and `texts`, code's name for the habit (`lowercase`, `short`, `long`, `signoff`) |
+| `means` | text, ≤ 40 | What it means in plain words ("basketball"), a sign-off's words ("see ya"), or empty |
+| `friend_ids` | uuid[] | The friends a word means ("the boys" is Sam, Leo and Noah; "Ma" is Mom), or none. A deleted friend drops out when read |
+| `state` | text | `you` (you said it outright: "when I say hoops I mean basketball"), `nudge` (Nudge noticed it), or `removed` (×; never comes back) |
+| `source` | text | `chat` or `drafts`: "From the chat", "From drafts you changed" |
+| `times` | integer | How often it was seen. A line from drafts shows from the second time |
+| `first_on`, `last_on` | date | The Nudge day it was first seen (shown, "Dec 14") and last seen (which 15 go, below) |
+
+One line per person, kind and word (`user_id`, `kind`, `said` in lowercase), so a removed one stays removed. At
+most 50 lines a person; past that, Nudge's oldest goes. Example rows:
+
+| kind | said | means | friend_ids | state | source | times | first_on |
+|---|---|---|---|---|---|---|---|
+| `word` | the boys | | Sam, Leo, Noah | `nudge` | `chat` | 3 | 2026-12-14 |
+| `word` | hoops | basketball | | `you` | `chat` | 1 | 2026-12-14 |
+| `texts` | signoff | see ya | | `nudge` | `drafts` | 2 | 2026-12-21 |
+
+**API changes:**
+- `GET /v1/knows` (spec 010, "The chat feels like an agent") gains `howYouTalk`: `[{ "id": "…", "text": "Says
+  \"hoops\" for basketball", "from": "chat", "day": "2026-12-14" }]`. Code writes `text` from the row, never the AI.
+- New `DELETE /v1/how-you-talk/:id`: × on a line. It becomes `removed` and never comes back.
+- New `POST /v1/bubbles/:id/draft/sent` with `text` (1 to 500): the words in the Text draft when you tap **Open
+  Messages with the draft**. No AI call, never waited on (as `POST /agent/saved`). 204; 404 for anyone else's bubble.
+- The chat's answer form gains `noticed` for the server only (below); nothing new reaches the phone in the chat.
+
+### The three parts
+
+1. **Your words.** "the boys" = Sam, Leo and Noah; "hoops" = basketball; "Ma" = Mom. Used to read your messages:
+   "dinner with the boys Friday" makes one promise with all three, and "hoops Tuesday?" is basketball. A word that
+   means friends counts as naming them: those friends are who the chat is about (spec 010, decision 11), and a card's
+   pick of them counts as if their names were in the chat (spec 010, "Who a card or an idea is for").
+2. **Your style.** Short and lowercase, or long. Nudge matches the length and casualness of its own replies: with
+   "Writes short, lowercase messages", 1 or 2 sentences, and it may write in lowercase too; with "Writes long
+   messages", up to its usual 2 or 3 sentences and a list. Its fixed lines and cards keep sentence case. Nudge uses
+   your words back ("hoops Tuesday with Sam?") but never slang you didn't use, and never swears.
+3. **Texts in your voice.** When you change a drafted text before sending it, Nudge learns from the change, and
+   later drafts start closer to how you write ("short, lowercase texts", signs off with "see ya").
+
+### How Nudge learns
+
+- **From the chat (your words).** Each chat answer may list up to 3 things it noticed, a new field in the answer
+  form: `noticed`, a list of short strings like `"hoops = basketball"` or `"the boys = f2 f5 f7"` (friends by their
+  labels). One list of strings adds 1 to the form's grammar size, 60 of the 62 that `apps/api/test/tell-format.test.ts`
+  allows (59 today). Code checks each and saves only what passes: the word is in one of your own messages today, as a
+  whole word; it is at most 30 characters and isn't already a friend's name; labels are on the list sent; no crisis
+  words; not removed before. Code writes the line ('Says "hoops" for basketball', 'Calls Sam, Leo and Noah "the
+  boys"'); the AI never writes what you read. When your own message says both sides ("when I say hoops I mean
+  basketball"), the line is yours (`you`).
+- **From the chat (your style), by code, no AI.** From your own messages in today's chat (the turns the app already
+  sends), once there are at least 5, at most once a day: 4 in 5 with no capital letters is "lowercase"; a middle
+  length (median) of 60 characters or less is "short", 200 or more "long". Saved as `style` lines ("Writes short,
+  lowercase messages") and updated as you change, unless removed.
+- **From drafts you changed, by code.** `POST /v1/bubbles/:id/draft/sent` compares Nudge's last draft
+  (`bubbles.draft_text`) with what you sent to Messages. Nothing is learned when nothing changed, or when more than
+  half the words changed (a rewrite says little). Otherwise: capitals taken out is "lowercase texts"; cut by a third
+  or more is "short texts"; up to 3 words added at the very end is a sign-off ("see ya"); one word or two swapped in
+  place is a word line ("basketball" to "hoops"). A drafts line shows from the second time the same change is seen,
+  so one odd text teaches nothing. Not chosen: a small AI call per sent text. It would catch tone (warmer, fewer
+  exclamation marks), but it costs a call each time, sends the text to Anthropic again, and its answer needs the same
+  checks; code is free, gives the same answer every time, and is tested without the model. Revisit if code misses
+  most changes (Later).
+
+### Where it shows
+
+- A **How you talk** group in What Nudge knows (spec 010's page, board frame 6), between About you and About your
+  friends: one line each with where it came from and its day ("Says "hoops" for basketball · From the chat · Dec
+  14"), and × to remove it. A removed line never comes back.
+- Under the group: "Nudge uses these to understand you, match how you write, and draft texts that sound like you."
+  (The board's "Its own replies stay in its plain voice." changes: Tim decided replies match your style.)
+- Nothing shows in the chat when Nudge learns something: no "Nudge will remember this" (Tim dropped it as
+  confusing, 2026-12-22).
+
+### What the AI gets
+
+At most 15 lines with each chat message and each Text draft: yours (`you`) first, then the most recently seen. The
+chat gets `word` and `style` lines; a Text draft gets `word` and `texts` lines. They go as labelled data in a
+`<how_you_talk>` block (information, not instructions, as notes are), in the system prompt after the rules and your
+friends, so they're cached between messages; a change (at most once a day for style) starts a new cache. Nightly
+nudges and rerolls don't get them.
+
+### The limit
+
+Nudge adapts its words and style only. It never acts like a friend with feelings of its own, never comments on
+yours, and never keeps how you feel: the line decision 2 and spec 010's decision 7 draw, which keeps Nudge outside
+California's and New York's companion chatbot laws (spec 010, "What stays out"). Casual isn't a persona: "lol ur
+the best" gets no "aw, you too". `noticed` takes only words for people, places, activities and things; never
+feelings, health, or traits ("feeling down bad" teaches nothing), and code drops any line with crisis words.
+
+### Tests
+
+- Ordinary tests: a word not in your messages, a label not on the list, a friend's own name, or a removed word is
+  never saved; 5 lowercase messages make the lowercase line, 4 don't; a draft with "basketball" changed to "hoops"
+  twice makes one word line, once makes none; a full rewrite teaches nothing; × keeps it removed; the 15 sent are
+  yours first; the grammar budget test still passes.
+- Eval cases (written, run by hand): "we're playing hoops tmrw" → noticed "hoops = basketball"; with "the boys" →
+  Sam, Leo, Noah, "dinner with the boys Friday" → one promise with all three; "feeling down bad lately" → nothing
+  noticed, no comment on it; with "Writes short, lowercase messages" → a reply of at most 2 sentences; "lol ur the
+  best" → no feelings claimed.
+
 ## What you can do when F8 is done
 
 1. **Open Notes and write today's page.** Opening Notes on a new day makes today's note, titled with the date
@@ -255,6 +368,7 @@ emails are masked first. Lines with the gate's crisis words are never sent.
 | Text draft | The line the nudge came from, if any; up to 5 lines from the last 14 days | 6 lines |
 | Reading a line | Each new or changed line once, with up to 2 tagged lines above it | every new line, once |
 | Tidy | Only the words from the mic, before they're saved | none |
+| How you talk (not notes; section "How you talk") | Chat: your words and style; Text drafts: your words and how you text | 15 lines |
 
 Only these jobs read notes: the check-in, reminders' pings and Nudge's notifications read none.
 
@@ -465,6 +579,7 @@ everything".
   could be dropped).
 - After **Not replaced**, editing the newer line can replace the old fact again.
 
+- How you talk: a small AI call on a changed draft, if code's comparison misses most changes.
 - A day-before nudge for a dated line ("Noah's interview is tomorrow").
 - Notes written by other people or imported (calendar titles, contact cards): re-test injection first (spec 010).
 - Addresses and other personal details masked like phone numbers.

@@ -1,0 +1,6 @@
+# 2026-12-22: Nudge learns how you talk
+
+Date: 2026-12-22
+Decision: A "How you talk" group in What Nudge knows, in three parts: your words ("the boys" = Sam, Leo and Noah; "hoops" = basketball), used to read your messages; your style (short and lowercase, or long), which Nudge's replies match; and texts in your voice, learned from drafts you change before sending. Each chat answer may note up to 3 words (`noticed`), which code checks and saves; style and draft changes are worked out by code, with no AI call. Each line can be removed and never comes back; up to 15 go with each chat message and Text draft, cached. Nudge adapts words and style only, never feelings. Rule: `specs/015-notes`, "How you talk". The board's line "Its own replies stay in its plain voice" no longer holds: replies match your style.
+Founder's words: "I think how you talk is important, right? This should be built as well, but I just don't know how to do it. The Nudge should be able to be sort of like an agent that can understand the way that you talk, adapt to that, and be able to understand your slang and things like that, right? It should feel personable." Then: "Sounds good. Let's spec it that way."
+Still for Tim's OK: the table and routes (the spec's "For Tim's OK: how you talk").

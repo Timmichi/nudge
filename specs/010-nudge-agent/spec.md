@@ -361,7 +361,8 @@ way past, and each has a test.
     for?" still go by the one friend your message names; the others are background for talk and cards
     (`docs/decisions/2026-12-21-three-friends-per-chat.md`). With no friend named, only
     your Me lines (spec 015). Never other surnames, birthdays, contact details, the notes of a friend the chat isn't
-    about, or ids.
+    about, or ids. With every message, up to 15 How you talk lines, cached with the rules (spec 015, "How you talk",
+    2026-12-22); a word there that means friends ("the boys") names them, as above.
 12. **Testing.** About 50 cases with promptfoo (section "Tests"), plus one attack scan before launch.
 
 **Notes go in as data.** A friend's note lines are sent JSON-encoded inside a `<saved_notes friend="Noah">` block
@@ -430,7 +431,7 @@ is reported to Sentry by name.
 
 | Purpose | When | Answer form |
 |---|---|---|
-| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line). The answer is one object whose `kind` says which of its fields count, the rest left empty, and a missing ref, day or time is `""`, both to keep the form small enough for Anthropic to compile (it refused it as too large after #663). Kinds: `talk` (talk first: Nudge's words ≤ 400, 0 to 5 offered `cards`, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
+| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line). The answer is one object whose `kind` says which of its fields count, the rest left empty, and a missing ref, day or time is `""`, both to keep the form small enough for Anthropic to compile (it refused it as too large after #663). Every kind may carry `noticed`, up to 3 of your words it noticed ("hoops = basketball"), checked and saved by code (spec 015, "How you talk"). Kinds: `talk` (talk first: Nudge's words ≤ 400, 0 to 5 offered `cards`, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
 | `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |
@@ -442,8 +443,8 @@ is reported to Sentry by name.
   about Nudge gives the label of the friend they mean, or the 2 or 3 labels it can't choose between, or none. It
   reads slips, nicknames, sound-alikes, case, accents and emoji itself ("June" and "Jeum" are Jeun, "rachel" is
   Rachel ❤️, "Mikey" is Michael). Code checks what must hold: a label not on the list sent is no friend; a pick
-  counts only when the name Nudge copied is in the chat as a whole word, or the friend is on the chat's cards or the
-  one it's about; and when two listed friends share the first name you wrote, code asks which, because Nudge can
+  counts only when the name Nudge copied is in the chat as a whole word, a How you talk word in the chat means that
+  friend ("the boys"; spec 015), or the friend is on the chat's cards or the one it's about; and when two listed friends share the first name you wrote, code asks which, because Nudge can
   pick a different Sam from one try to the next, unless your own words give the last name or its first letter ("Sam
   Kim", "Sam K"), the card changed already has that Sam, or you're answering "Which Sam do you mean?" ("Lee"). A
   kept pick is spelled as saved in the card's words ("Call Jeum" is "Call Jeun"; Tim, 2026-12-16); a dropped one is
