@@ -24,6 +24,8 @@ import os
     /// Why what's typed isn't saved.
     enum Problem: Equatable {
         case couldntSave
+        /// A change from a line's menu didn't get through: Try again sends it again.
+        case couldntChange(line: String, NoteLineChange)
         case full
         case inRecentlyDeleted
     }
@@ -62,13 +64,15 @@ import os
     private var edited = false
     private var saving: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
-    /// Saves sent, so a read that started before one never lands over its answer.
+    /// Saves and menu changes sent, so a read that started before one never lands over its answer.
     private var sends = 0
     private var rereading: Task<Void, Never>?
     /// Restore is out.
     private var restoring = false
     /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
     private var seen: Set<String> = []
+    /// The menu change out, so the next one waits for its answer and the page never shows older tags over newer.
+    private var changing: Task<Void, Never>?
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client, day: String, clock: any Clock<Duration> = ContinuousClock()) {
@@ -130,6 +134,36 @@ import os
         changed()
     }
 
+    /// A change from a line's menu (PATCH /v1/notes/lines/:id), once what's typed is saved, so a new line is on the
+    /// server first. The answer is the page with the line's tags and dates as they are now; its version doesn't move.
+    func change(_ line: String, _ change: NoteLineChange) async {
+        let before = changing
+        let task = Task {
+            await before?.value
+            await send(line, change)
+        }
+        changing = task
+        await task.value
+    }
+
+    /// Try again on "Couldn't save": the menu change that didn't get through, or the page.
+    func tryAgain() async {
+        if case .couldntChange(let line, let change) = problem {
+            // The toast goes while it's out, so a second tap doesn't send it twice.
+            problem = nil
+            await self.change(line, change)
+        } else {
+            await save()
+        }
+    }
+
+    /// Leaving the page: what's typed is saved, after any menu change still out, so a change that fails stays on the
+    /// list.
+    func finish() async {
+        await changing?.value
+        await flush()
+    }
+
     /// Saves now what's waiting for the pause: leaving the page, or before changing a line on the server.
     func flush() async {
         waiting?.cancel()
@@ -172,6 +206,27 @@ import os
 
     // MARK: Saving
 
+    private func send(_ line: String, _ change: NoteLineChange) async {
+        await flush()
+        // A read out now would land with the tags from before this change.
+        sends += 1
+        do {
+            let answer = try await api.changeNoteLine(path: .init(id: line), body: .json(change.body)).ok.body.json
+            adopt(try NotePage(answer), words: !edited && saving == nil)
+            // Only this change's own toast goes: a typing save that failed still says so.
+            if changeFailed { problem = nil }
+        } catch {
+            Self.log.error(
+                "PATCH /v1/notes/lines/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            // A full page or one in Recently deleted keeps its own toast, with Restore.
+            if problem != .full, problem != .inRecentlyDeleted { problem = .couldntChange(line: line, change) }
+        }
+    }
+
+    private var changeFailed: Bool {
+        if case .couldntChange = problem { true } else { false }
+    }
+
     private func changed() {
         edited = true
         rereading?.cancel()
@@ -195,7 +250,8 @@ import os
             case .ok(let ok):
                 let answer = try ok.body.json
                 adopt(try NotePage(answer), words: !edited)
-                problem = nil
+                // A menu change that didn't get through keeps its toast and Try again.
+                if !changeFailed { problem = nil }
                 if answer.crisis {
                     if !new.isSubset(of: crisisLines) { crisisShown = true }
                     crisisLines.formUnion(new)

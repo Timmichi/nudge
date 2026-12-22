@@ -52,7 +52,7 @@ struct NoteDay: Identifiable, Equatable {
     /// after that if they couldn't be, opening its day again gives back this page.
     func left(_ page: NotePageStore) async {
         open[page.day] = page
-        await page.flush()
+        await page.finish()
         if page.problem == nil, open[page.day] === page { open[page.day] = nil }
         await load()
     }
