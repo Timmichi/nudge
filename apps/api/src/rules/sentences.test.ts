@@ -37,6 +37,7 @@ describe("a promise or reminder's line", () => {
       line("Ask her mom how she's doing", ["Jeun"]),
       line("Ask about their trip", ["Sam"]),
       line("Ask how they are", ["Jeun"]),
+      line("Text her mom", ["Jeun"]),
     ]).toEqual([
       "See Priya",
       "Call Noah tonight",
@@ -44,6 +45,7 @@ describe("a promise or reminder's line", () => {
       "Ask Jeun's mom how Jeun's doing",
       "Ask about Sam's trip",
       "Ask Jeun how they are",
+      "Text Jeun's mom",
     ]);
   });
 
@@ -65,6 +67,26 @@ describe("a promise or reminder's line", () => {
       "Call June",
       "Call Jeun",
       "Lunch with Sam & Noah",
+    ]);
+  });
+
+  // From /code-review: a verb that already has its thing, a Title Case title, or "show up" never takes the name in
+  // the middle, and the name is never left out. Break: "Call Jeun mom", "Thank Sam you card", "Send Christmas card".
+  it("puts the name at the end when the verb has its thing already", () => {
+    expect([
+      line("Call mom", ["Jeun"]),
+      line("Thank you card", ["Sam"], "give"),
+      line("Show up to the game", ["Sam"]),
+      line("Send Christmas card", ["Jeun"], "give"),
+      line("Ask About The Offer", ["Jeun"]),
+      line("Send that playlist", ["Noah"]),
+    ]).toEqual([
+      "Call mom with Jeun",
+      "Thank you card for Sam",
+      "Show up to the game with Sam",
+      "Send Christmas card for Jeun",
+      "Ask Jeun About The Offer",
+      "Send Noah that playlist",
     ]);
   });
 

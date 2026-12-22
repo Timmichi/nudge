@@ -12,7 +12,7 @@ export interface Sentences {
   shortSentence: string;
 }
 
-// Verbs a person follows straight away, whatever comes next: "Ask Jeun how the offer went", "Bring Sam the book".
+// Verbs a person follows straight away, before a word like "how" or at the end: "Ask Jeun how the offer went".
 const TAKES_A_PERSON = new Set(
   "ask text call message email facetime phone ring ping dm tell remind send write help thank congratulate invite wish show teach bring buy give lend"
     .split(" "),
@@ -27,8 +27,16 @@ const AFTER_A_PERSON = new Set(
 );
 // Words that start a thing, not a person: "See a movie" is with Noah.
 const THINGS = new Set(["a", "an", "the", "some"]);
-// Verbs that give someone something, so "her" after them is the person: "Bring her dinner", "Get her flowers".
+// Verbs that give someone something, so "her" after them is the person ("Bring her dinner", "Get her flowers"), and
+// the name goes before the thing ("Bring Sam the book").
 const GIVES = new Set("bring buy get give send make cook show tell text teach lend write wish".split(" "));
+// Words that are someone's after "her": "Text her mom" is "Text Jeun's mom".
+const THEIR_OWN = new Set(
+  "mom mum dad mother father parents sister brother family husband wife boyfriend girlfriend partner kids son daughter baby grandma grandpa friend friends boss birthday place house dog cat"
+    .split(" "),
+);
+// Words that finish a verb rather than start what comes after a person: "Show up" is never "Show Sam up".
+const PARTICLES = new Set(["up", "out"]);
 // Other verbs a line may start with, so the check-in asks "Still want to read bible with Rachel?" and not "Still want
 // read bible…".
 const OTHER_VERBS =
@@ -87,7 +95,8 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
     const [base = "", ...rest] = word.text.split(/(?=['’])/u);
     const said = base.toLowerCase();
     const next = lower(words[i + 1]);
-    const persons = said === "her" && (next === undefined || AFTER_A_PERSON.has(next) || GIVES.has(lower(words[i - 1]) ?? ""));
+    const gives = GIVES.has(lower(words[i - 1]) ?? "") && !THEIR_OWN.has(next ?? "");
+    const persons = said === "her" && (next === undefined || AFTER_A_PERSON.has(next) || gives);
     const name =
       said === "them" || said === "him" || said === "she" || said === "he" || persons
         ? who
@@ -98,15 +107,23 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
   }
   if (swapped !== title) return swapped;
 
-  // A verb that takes a person: the name goes straight after it, unless a capital says the title names someone already
-  // ("Call June").
-  const [verb, next] = words;
+  // A verb that takes a person: the name goes straight after it when nothing follows or a word like "how" does ("Ask
+  // Jeun how the offer went"), or before the thing it gives ("Bring Sam the book"). A capital on the next word, with
+  // nothing after it but a word like "about", says the title names someone already ("Call June"); a title in Title
+  // Case says nothing.
+  const [verb, next, third] = words;
+  const verbWord = lower(verb) ?? "";
   const nextWord = lower(next);
-  const takes = TAKES_A_PERSON.has(lower(verb) ?? "");
-  const meets = MEETS_A_PERSON.has(lower(verb) ?? "");
-  if ((takes || meets) && next !== undefined && next.text.charAt(0) !== nextWord?.charAt(0)) return title;
-  const before = nextWord === undefined || (AFTER_A_PERSON.has(nextWord) && !THINGS.has(nextWord));
-  if (verb !== undefined && (takes || (meets && before))) {
+  const titleCase = words.length > 2 && words.every((w) => w.text.charAt(0) !== w.text.charAt(0).toLowerCase());
+  const capital = !titleCase && next !== undefined && next.text.charAt(0) !== nextWord?.charAt(0);
+  const takes = TAKES_A_PERSON.has(verbWord);
+  const meets = MEETS_A_PERSON.has(verbWord);
+  if ((takes || meets) && capital && (third === undefined || AFTER_A_PERSON.has(lower(third) ?? ""))) return title;
+  const before =
+    nextWord === undefined ||
+    (AFTER_A_PERSON.has(nextWord) && !THINGS.has(nextWord) && !PARTICLES.has(nextWord)) ||
+    (takes && GIVES.has(verbWord) && (THINGS.has(nextWord) || nextWord === "that" || nextWord === "this"));
+  if (verb !== undefined && !capital && (takes || meets) && before) {
     const after = verb.at + verb.text.length;
     return `${title.slice(0, after)} ${who}${title.slice(after)}`;
   }
