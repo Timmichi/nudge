@@ -243,8 +243,8 @@ struct RemindersTray: View {
 
 /// One row, with the motion prototype's swipes (Tim, 2026-12-21 and 2026-12-22): swiped right, the row fills with green
 /// and reads as done past the line, with a click as it crosses; let go, it flashes full green before it leaves. Swiped
-/// left, red shows behind it, and past the line it slides out of the tray. A swipe never opens anything: once the row
-/// slides, taps under the finger are dropped. Held, its menu (Make it a promise, Done, Edit, Delete).
+/// left, red shows behind it, and past the line it slides out of the tray. A swipe never opens anything: the tap iOS
+/// sends as its finger lifts is dropped (`SwipeTaps`). Held, its menu (Make it a promise, Done, Edit, Delete).
 private struct TrayRow: View {
     let reminder: ReminderItem
     /// Its words, or the ones just changed in the tray while they're sent.
@@ -278,8 +278,8 @@ private struct TrayRow: View {
     @GestureState private var dragging = false
     /// Deleted and sliding out: it takes no more taps or swipes.
     @State private var leaving = false
-    /// It slid sideways under this touch: the tap iOS sends as the finger lifts is the swipe's, not a tap.
-    @State private var swiped = false
+    /// Drops the tap each swipe's lift sends, and no other.
+    @State private var taps = SwipeTaps()
 
     private typealias Swipe = NudgeMotion.Swipe
     private var deleteAt: CGFloat { width * Swipe.deleteShare }
@@ -295,9 +295,9 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: ticked, tick: { if !swiped { tick() } },
-            peek: hasMark ? { if !swiped { peek() } } : nil,
-            open: { part in if !swiped { open(part) } }, changing: changing, swiping: swiping
+            }, done: ticked, tick: { if taps.take() { tick() } },
+            peek: hasMark ? { if taps.take() { peek() } } : nil,
+            open: { part in if taps.take() { open(part) } }, changing: changing, swiping: swiping
         )
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
@@ -319,7 +319,7 @@ private struct TrayRow: View {
             width = $0
         }
         .contentShape(.rect)
-        .onTapGesture { if changing == nil && !swiped { edit() } }
+        .onTapGesture { if taps.take() && changing == nil { edit() } }
         .contextMenu {
             ReminderRowMenu(
                 makePromise: {
@@ -393,9 +393,11 @@ private struct TrayRow: View {
             .updating($dragging) { _, state, _ in state = true }
             .onChanged { drag in
                 let move = drag.translation
-                if sideways == nil { sideways = abs(move.width) > abs(move.height) * 1.2 }
+                if sideways == nil {
+                    sideways = abs(move.width) > abs(move.height) * 1.2
+                    if sideways == true { taps.began() }
+                }
                 guard sideways == true else { return }
-                swiped = true
                 // Some pull past the tick line, none towards delete.
                 offset =
                     move.width > Swipe.completeAt
@@ -412,10 +414,11 @@ private struct TrayRow: View {
                 sideways = nil
                 armed = false
                 guard wasSideways else { return }
+                let swipe = taps.swipes
                 Task {
-                    // Past the lift's tap, which comes right after.
+                    // The lift's tap comes right after; if none came, the next tap is a real one.
                     try? await Task.sleep(for: .milliseconds(300))
-                    swiped = false
+                    taps.noTap(after: swipe)
                 }
                 if wasArmed && offset > 0 {
                     withAnimation(Swipe.ticked) { offset = 0 }
@@ -447,7 +450,7 @@ private struct TrayRow: View {
     private func settle() {
         sideways = nil
         armed = false
-        swiped = false
+        taps.noTap(after: taps.swipes)
         guard !leaving else { return }
         withAnimation(Swipe.back) { offset = 0 }
     }
