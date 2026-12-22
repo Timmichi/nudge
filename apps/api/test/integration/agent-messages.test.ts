@@ -64,31 +64,46 @@ const consented = async (): Promise<Signed> => {
 };
 const tell = (who: Signed, body: Record<string, unknown>) =>
   call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "Dinner with Noah at 7", spoken: false, turns: [], ...body });
-// Lines on one Aug 1 page, each tagged by you to `tagged`.
-type Noted = { text: string; share: string | null; writtenOn: string; tagged: string[]; known?: string };
-const noted = async (who: Signed, lines: Noted[]) => {
-  const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-08-01', 'Notes') returning id", [who.id]);
+// Lines on one page (Aug 1 unless `day`), each tagged by you to `tagged`, with Nudge's wording of a known one and a date.
+type Noted = {
+  text: string;
+  share: string | null;
+  writtenOn: string;
+  tagged: string[];
+  known?: string;
+  knownText?: string;
+  date?: { startsOn: string; endsOn?: string; span: string; state: string };
+};
+const noted = async (who: Signed, lines: Noted[], day = "2031-08-01") => {
+  const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, $2, 'Notes') returning id", [who.id, day]);
   const noteId = note.rows[0]?.id;
-  for (const [position, { text, share, writtenOn, tagged, known }] of lines.entries()) {
+  for (const [position, { text, share, writtenOn, tagged, known, knownText, date }] of lines.entries()) {
     const line = randomUUID();
     await pool.query(
-      "insert into note_lines (id, note_id, user_id, position, text, written_on, share, known) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-      [line, noteId, who.id, position, text, writtenOn, share, known ?? null],
+      "insert into note_lines (id, note_id, user_id, position, text, written_on, share, known, known_text) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+      [line, noteId, who.id, position, text, writtenOn, share, known ?? null, knownText ?? null],
     );
     for (const friendId of tagged) {
       await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [noteId, who.id, line, friendId]);
     }
+    if (date !== undefined) {
+      await pool.query(
+        "insert into note_line_dates (line_id, user_id, place, starts_on, ends_on, span, words, state) values ($1, $2, 1, $3, $4, $5, 'words', $6)",
+        [line, who.id, date.startsOn, date.endsOn ?? null, date.span, date.state],
+      );
+    }
   }
 };
-// The first friend's saved notes in the last chat call, each line's words to its share.
-const sharesSent = (): Record<string, string> => {
+// Each block of saved notes in the last chat call, each note as sent.
+type SentNote = { note?: number; written?: string; text?: string; fact?: string; pattern?: string; on?: string; sure?: boolean; share?: string };
+const notesSent = (): SentNote[][] => {
   const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
   const content = request?.messages[0]?.content;
-  const block = Array.isArray(content) && content[1]?.type === "text" ? content[1].text : "";
-  return Object.fromEntries(
-    block.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as { text: string; share: string }).map((l) => [l.text, l.share]),
-  );
+  const blocks = Array.isArray(content) ? content.slice(1).map((block) => (block.type === "text" ? block.text : "")) : [];
+  return blocks.map((block) => block.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as SentNote));
 };
+// The first friend's saved notes in the last chat call, each line's or fact's words to its share.
+const sharesSent = (): Record<string, string> => Object.fromEntries((notesSent()[0] ?? []).map((n) => [n.text ?? n.fact ?? "", n.share ?? ""]));
 
 describe("POST /v1/agent/messages", () => {
   // Plan: answers { line, answer } with your friends by id; "A resent actionId answers the same thing with no second
@@ -171,10 +186,10 @@ describe("POST /v1/agent/messages", () => {
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order
   // you wrote them, then those named in the turns, newest first; two friends saved under the same name count as
-  // neither. The first keeps 20 notes, the others their newest 5, numbered across all of them (decision
-  // 2026-12-21-three-friends-per-chat). Break: only one friend sent, the turns ignored, the order or the 3 ignored, an
-  // Ana picked from two, or every friend's whole history sent.
-  it("sends up to 3 friends the chat is about, the first with 20 notes and the others 5", async () => {
+  // neither. The first keeps 40 lines (specs/015-notes, "What the AI reads"), the others their newest 5, numbered
+  // across all of them (decision 2026-12-21-three-friends-per-chat). Break: only one friend sent, the turns ignored,
+  // the order or the 3 ignored, an Ana picked from two, or every friend's whole history sent.
+  it("sends up to 3 friends the chat is about, the first with 40 lines and the others 5", async () => {
     const a = await consented();
     const ids = new Map<string, string>();
     for (const name of ["Noah", "Leo", "Priya", "Sam", "Ana", "Ana"]) ids.set(name, await friend(a, name));
@@ -200,7 +215,7 @@ describe("POST /v1/agent/messages", () => {
       }
     };
     await noted("Sam", 22, "2031-08-01");
-    await noted("Priya", 8, "2031-08-02");
+    await noted("Priya", 45, "2031-08-02");
     await noted("Leo", 8, "2031-08-03");
     // "Samantha" holds "Sam" but isn't him: the order is where each whole name stands (from /code-review).
     const turns = [
@@ -218,18 +233,18 @@ describe("POST /v1/agent/messages", () => {
     expect(sentAbout.alsoAbout?.map((f) => f.name)).toEqual(["Priya", "Sam", "Leo"]);
     const notes = texts.slice(1).map((block) => [...block.matchAll(/"note":(\d+)/g)].map((m) => Number(m[1])));
     const from = (first: number, count: number) => Array.from({ length: count }, (_, i) => first + i);
-    // Priya has 8 lines, all sent; Sam 22, his newest 5; Leo 8, his newest 5.
-    expect(notes).toEqual([from(1, 8), from(9, 5), from(14, 5)]);
+    // Priya has 45 lines, 40 sent; Sam 22, his newest 5; Leo 8, his newest 5.
+    expect(notes).toEqual([from(1, 40), from(41, 5), from(46, 5)]);
   });
 
-  // Spec 015 (notes): lines with crisis words are never sent to the AI. The chat still sends the newest 20 lines that
+  // Spec 015 (notes): lines with crisis words are never sent to the AI. The chat still sends the newest 40 lines that
   // are fine. Break: aboutFriend sending a crisis line, or sending fewer lines because it cut them after the limit.
-  it("leaves crisis lines out of a friend's notes and still sends 20 other lines", async () => {
+  it("leaves crisis lines out of a friend's notes and still sends 40 other lines", async () => {
     const a = await consented();
     const noah = await friend(a, "Noah");
     const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-08-10', 'Notes') returning id", [a.id]);
     const lines = [
-      ...Array.from({ length: 22 }, (_, i) => `Noah plain line ${String(i + 1)}`),
+      ...Array.from({ length: 42 }, (_, i) => `Noah plain line ${String(i + 1)}`),
       "Noah said he wants to die",
       "Noah is thinking about suicide again",
     ];
@@ -245,14 +260,99 @@ describe("POST /v1/agent/messages", () => {
       await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [note.rows[0]?.id, a.id, line, noah]);
     }
     sent.length = 0;
-    await tell(a, { text: "Ideas for Noah's birthday?" });
+    await tell(a, { text: "What should I bring Noah?" });
     const everything = JSON.stringify(sent);
     expect(everything).not.toContain("wants to die");
     expect(everything).not.toContain("thinking about suicide");
     const request = sent.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS);
     const content = request?.messages[0]?.content;
     const texts = Array.isArray(content) ? content.map((block) => (block.type === "text" ? block.text : "")) : [];
-    expect(texts.slice(1).join("").match(/"note":\d+/g)).toHaveLength(20);
+    expect(texts.slice(1).join("").match(/"note":\d+/g)).toHaveLength(40);
+  });
+
+  // Spec 015, "What the AI reads, job by job": for the chat, lines dated from 7 days ago to 90 days ahead, then lines
+  // whose words match the message, then the newest, 40 lines; each with its written day and code's date ("on", "sure"
+  // when exact). Fri Aug 15 2031: the window is Aug 8 to Nov 13. Break: only the newest sent, so a wedding noted in
+  // January or the pottery line is missed; a date the window doesn't reach sent; no "on"; lines sent newest first.
+  it("sends the friend's dated lines, then those matching the message, then the newest, each with its date", async () => {
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    const line = (text: string, writtenOn: string, date?: Noted["date"]) => ({ text, share: null, writtenOn, tagged: [noah], ...(date === undefined ? {} : { date }) });
+    await noted(
+      a,
+      [
+        line("Noah's wedding is Sep 1", "2031-01-05", { startsOn: "2031-09-01", span: "day", state: "read" }),
+        line("Noah is away the week of Aug 4", "2031-01-05", { startsOn: "2031-08-04", endsOn: "2031-08-10", span: "week", state: "guessed" }),
+        line("Noah moved on Jan 10", "2031-01-05", { startsOn: "2031-01-10", span: "day", state: "read" }),
+      ],
+      "2031-01-05",
+    );
+    await noted(a, [line("Noah got into pottery", "2031-02-01"), line("Noah likes jazz", "2031-02-01")], "2031-02-01");
+    await noted(a, Array.from({ length: 45 }, (_, i) => line(`Noah plain line ${String(i + 1)}`, "2031-08-10")), "2031-08-10");
+    await tell(a, { text: "Does Noah still do pottery?" });
+    const [lines = []] = notesSent();
+    expect(lines).toHaveLength(40);
+    expect(lines.slice(0, 4)).toEqual([
+      { note: 1, written: "2031-01-05", text: "Noah's wedding is Sep 1", on: "2031-09-01", sure: true, share: "you only" },
+      { note: 2, written: "2031-01-05", text: "Noah is away the week of Aug 4", on: "week of 2031-08-04", share: "you only" },
+      { note: 3, written: "2031-02-01", text: "Noah got into pottery", share: "you only" },
+      { note: 4, written: "2031-08-10", text: "Noah plain line 9", share: "you only" },
+    ]);
+    expect(lines.at(-1)?.text).toBe("Noah plain line 45");
+  });
+
+  // Spec 015, "What the AI reads": three ideas get lines dated in the next 30 days, then the newest from the last 30
+  // days, 20 lines. A quick reply after "3 ideas for Noah" is ideas for Noah. Fri Aug 15 2031: dated Aug 15 to Sep 14,
+  // written from Jul 16. Break: ideas sent the chat's 40, an old undated line sent, a date in October counted, or any
+  // message after ideas, or with "idea" in it, read as asking for them.
+  it("sends ideas the friend's lines dated in the next 30 days, then their newest from the last 30, 20 in all", async () => {
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    const line = (text: string, writtenOn: string, date?: Noted["date"]) => ({ text, share: null, writtenOn, tagged: [noah], ...(date === undefined ? {} : { date }) });
+    await noted(
+      a,
+      [
+        line("Noah's recital is Sep 5", "2031-06-01", { startsOn: "2031-09-05", span: "day", state: "read" }),
+        line("Noah's wedding is Oct 1", "2031-06-01", { startsOn: "2031-10-01", span: "day", state: "read" }),
+        line("Noah likes jazz", "2031-06-01"),
+      ],
+      "2031-06-01",
+    );
+    await noted(a, Array.from({ length: 25 }, (_, i) => line(`Noah plain line ${String(i + 1)}`, "2031-08-10")), "2031-08-10");
+    const turns = [
+      { from: "you", text: "ideas for Noah" },
+      { from: "nudge", text: "3 ideas for Noah" },
+    ];
+    await tell(a, { text: "Only texts", turns });
+    const [lines = []] = notesSent();
+    expect(lines.map((l) => l.text)).toEqual(["Noah's recital is Sep 5", ...Array.from({ length: 19 }, (_, i) => `Noah plain line ${String(i + 7)}`)]);
+    // A question after the ideas, or "no idea", is no ask for ideas: the chat's 40, the October wedding too (from
+    // /code-review).
+    for (const text of ["when is his wedding?", "I have no idea what Noah wants"]) {
+      await tell(a, { text, turns });
+      expect(notesSent()[0]?.map((l) => l.text)).toContain("Noah's wedding is Oct 1");
+    }
+  });
+
+  // Spec 015, "What Nudge knows" and decision 22: the chat gets each friend's facts in Nudge's words, with who a text
+  // drafted with them may go to, and their lines; a line in What Nudge knows goes once, as its fact; a fact on a line
+  // with crisis words never goes, however mild its wording (from /code-review). Break: facts left out, sent as their
+  // line's words, sent twice, sent without a share, or a crisis line let through by its fact.
+  it("sends What Nudge knows about the friend as facts, each with its share", async () => {
+    const a = await consented();
+    const sam = await friend(a, "Sam");
+    await noted(a, [
+      { text: "Sam told me he stopped eating pork", share: "open", writtenOn: "2031-08-01", tagged: [sam], known: "nudge", knownText: "Sam doesn't eat pork" },
+      { text: "Sam is moving in May", share: null, writtenOn: "2031-08-01", tagged: [sam] },
+      { text: "Sam said he wants to die", share: "private", writtenOn: "2031-08-01", tagged: [sam], known: "you", knownText: "Sam is having a hard time" },
+    ]);
+    await tell(a, { text: "help me text Sam" });
+    expect(notesSent()).toEqual([
+      [
+        { note: 1, written: "2031-08-01", text: "Sam is moving in May", share: "you only" },
+        { note: 2, written: "2031-08-01", fact: "Sam doesn't eat pork", share: "ok anywhere" },
+      ],
+    ]);
   });
 
   // Spec 015 decision 22, "In the chat": every line the chat gets says who a text drafted with it may go to, as

@@ -336,12 +336,17 @@ describe("nudges from notes overnight", () => {
     for (const [i, id] of ids.entries()) await noteLine(a.id, `${names[i] ?? ""} is sick today`, written[i] ?? "2026-12-12", [id]);
     const { ai } = fakeAi();
     await createNudgeMaker(pool, ai).prepare(a, DAY, NOW);
+    // Made in one transaction, they share a created_at, so they're compared in friend order (the test failed 2 runs in
+    // 10 on main by expecting the order they were picked in).
     const made = await nudgesOf(a.id);
-    expect(made.map((n) => [n.friend_id, n.nudge_type])).toEqual([
-      [ids[0], "just_in_time"],
-      [ids[1], "just_in_time"],
-      [ids[2], "just_in_time"],
-    ]);
+    const byFriend = (rows: (string | null | undefined)[][]) => rows.sort((x, y) => String(x[0]).localeCompare(String(y[0])));
+    expect(byFriend(made.map((n) => [n.friend_id, n.nudge_type]))).toEqual(
+      byFriend([
+        [ids[0], "just_in_time"],
+        [ids[1], "just_in_time"],
+        [ids[2], "just_in_time"],
+      ]),
+    );
   });
 
   // "One line, one nudge per friend." A line about two friends makes one for each. Break: one line, one nudge in all.

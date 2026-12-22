@@ -24,8 +24,9 @@ export interface Fact {
 }
 
 export interface Knows {
-  // Every current one, newest day first, so each can be removed.
-  facts: Fact[];
+  // Every current one, newest day first, so each can be removed; `lineText` is its line's own words, for the crisis
+  // check.
+  facts: (Fact & { lineText: string })[];
   patterns: Pattern[];
   // The newest replaced facts, struck through; `until` is the newer line's day.
   replaced: { lineId: string; text: string; until: string; byLineId: string }[];

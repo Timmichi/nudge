@@ -9,12 +9,26 @@ import { mentionedAt, mentionedIn, plainName } from "../../rules/friend-names.js
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { FOR_YOU, IDEAS_LINE, lastNudgeLine, tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type TellAsk, type TellTrace, type Told } from "../ai/tell.js";
+import {
+  FOR_YOU,
+  IDEAS_LINE,
+  lastNudgeLine,
+  tell,
+  withYourDetails,
+  yourWords,
+  type AboutFriend,
+  type ChatNote,
+  type OpenCard,
+  type TellAsk,
+  type TellTrace,
+  type Told,
+} from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
-import { soundsLikeCrisis } from "../../rules/crisis.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
-import { reachOf, type Share } from "../notes/knows.js";
+import { type AiLine, chatLinesAbout, currentKnown, linesAbout } from "../notes/for-ai.js";
+import { type Fact, reachOf } from "../notes/knows.js";
+import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
 
@@ -50,11 +64,15 @@ export interface SavedCard {
   edited: (typeof EDITABLE)[number][];
 }
 
-// The most friends a chat is about (spec 010, decision 11; talk first), and the most saved notes sent about each,
-// newest first: the first friend 20, the others 5, as background (decision 2026-12-21-three-friends-per-chat).
+// The most friends a chat is about (spec 010, decision 11; talk first), and the most lines sent about each (linesFor).
 const ABOUT_MOST = 3;
-const NOTES_FIRST = 20;
+const TELL_LINES = 40;
+const IDEAS_LINES = 20;
 const NOTES_OTHERS = 5;
+// A message asking for ideas ("ideas for Noah's birthday?", never "no idea"), or one of the quick replies under them
+// (ChatIdeas in NudgeUI), which get the lines ideas need.
+const ASKS_IDEAS = /\bideas\b/i;
+const IDEA_REPLIES = new Set(["low-key", "outdoors", "big gesture", "only calls", "only texts", "something new", "more like the first"]);
 
 // The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, or when its
 // call failed (Try again calls again). A crisis kept no words; one whose words were cleared after 14 days answers can't
@@ -128,32 +146,38 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
   });
 }
 
-async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, notesSent: number): Promise<AboutFriend> {
-  const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
-  // Lines with the gate's crisis words are never sent (specs/015-notes). The word list is code, not SQL, so the newest
-  // lines are read a page at a time and the crisis ones dropped, until there are `notesSent` others or none are left.
-  // Each line comes with what reachOf needs: the line's share, the newer line that replaced it, and every friend it's
-  // tagged to, those in Recently deleted too (a line about Sam and Jun is never Sam's alone).
-  // A line whose fact you removed from What Nudge knows is never sent ("from then on the AI never gets it").
-  type NoteRow = { written: string; text: string; share: Share | null; replacedBy: string | null; friendIds: string[] };
-  const notes: NoteRow[] = [];
-  for (let offset = 0; notes.length < notesSent; offset += notesSent) {
-    const page = await pool.query<NoteRow>(
-      `select l.written_on::text as written, l.text, l.share, l.replaced_by::text as "replacedBy",
-              array(select o.friend_id::text from note_tags o
-                    where o.line_id = l.id and o.user_id = l.user_id and o.state in ('you', 'auto')) as "friendIds"
-       from note_lines l join notes n on n.id = l.note_id
-       join note_tags t on t.line_id = l.id and t.user_id = l.user_id
-       where l.user_id = $1 and n.deleted_at is null and t.friend_id = $2 and t.state in ('you', 'auto')
-         and l.known is distinct from 'removed'
-       order by l.written_on desc, l.position desc limit $3 offset $4`,
-      [userId, friend.id, notesSent, offset],
-    );
-    for (const line of page.rows) {
-      if (notes.length < notesSent && !soundsLikeCrisis(line.text)) notes.push(line);
-    }
-    if (page.rows.length < notesSent) break;
+// How the chat picks a friend's lines (specs/015-notes, "What the AI reads, job by job"): for the friend a message is
+// about, lines dated from 7 days ago to 90 days ahead, then lines sharing a word with the message, then the newest, 40
+// in all; for ideas, lines dated in the next 30 days, then the newest from the last 30 days, 20 in all; for the other
+// friends the chat is about, their newest 5 (decision 2026-12-21-three-friends-per-chat).
+export type LinesFor = "tell" | "ideas" | "background";
+
+async function linesFor(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, job: LinesFor, text: string): Promise<AiLine[]> {
+  if (job === "background") return linesAbout(pool, userId, friend.id, { from: "0001-01-01", most: NOTES_OTHERS, audience: { to: "you" }, today });
+  if (job === "ideas") {
+    return chatLinesAbout(pool, userId, friend.id, { dated: { from: today, to: addDays(today, 30) }, words: "", writtenFrom: addDays(today, -30), most: IDEAS_LINES, today });
   }
+  const dated = { from: addDays(today, -7), to: addDays(today, 90) };
+  return chatLinesAbout(pool, userId, friend.id, { dated, words: withoutNames(text, friend), writtenFrom: null, most: TELL_LINES, today });
+}
+
+// The message's words for finding lines, without the friend's own names, which most of their lines hold ("Noah's").
+function withoutNames(text: string, friend: StoredFriend): string {
+  const names = new Set(`${plainName(friend.shortName)} ${friend.firstName}`.toLowerCase().split(/\s+/));
+  return text
+    .split(/[^\p{L}\p{N}']+/u)
+    .filter((word) => !names.has(word.toLowerCase().replace(/'s$/, "")))
+    .join(" ");
+}
+
+// The friend as the chat reads them: rhythm, last 10 bubbles, the lines `job` picks (crisis lines never), and What Nudge
+// knows. The chat's answer is for you, so every share goes, each line and fact with who a text drafted with it may go to
+// (reachOf); a line whose fact you removed never goes ("from then on the AI never gets it").
+async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, job: LinesFor, text: string): Promise<AboutFriend> {
+  const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
+  const lines = await linesFor(pool, userId, friend, today, job, text);
+  const known = await currentKnown(pool, userId, friend.id, today);
+  const reach = (line: Pick<Fact, "share" | "writtenOn" | "friendIds" | "replacedBy">) => reachOf(line, friend.id, today);
   // The due day of the stretch running today, as the Friends tab shows it; none with rhythm None or on a break.
   const stretch = stretchOf(friend, today);
   return {
@@ -162,11 +186,11 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
     shortName: plainName(friend.shortName),
     rhythm: friend.rhythmDays === null || stretch === null ? null : { days: friend.rhythmDays, dueOn: stretch.dueOn },
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
-    notes: notes.map((n) => ({
-      written: n.written,
-      text: n.text,
-      reach: reachOf({ share: n.share, writtenOn: n.written, friendIds: n.friendIds, replacedBy: n.replacedBy }, friend.id, today),
-    })),
+    notes: [
+      ...lines.map((l): ChatNote => ({ written: l.written, text: l.text, on: l.on, fact: false, reach: reach(l) })),
+      ...known.facts.map((f): ChatNote => ({ written: f.writtenOn, text: f.text, on: null, fact: true, reach: reach(f) })),
+    ],
+    patterns: known.patterns,
   };
 }
 
@@ -293,13 +317,18 @@ export function createAgent(
     // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
     // "ideas for myself" or "Priya and Sam" (from /code-review).
     const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
-    const friend = named(yours, message.text) ?? (carries ? ideasFriend(yours, message.turns) : null);
+    const carried = carries ? ideasFriend(yours, message.turns) : null;
+    const friend = named(yours, message.text) ?? carried;
+    // Ideas for the friend the message is about: asked for, or a quick reply after them ("Only texts"). Anything else
+    // after ideas ("when is her interview?") reads the lines for talk and cards (from /code-review).
+    const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
+    const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
     // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
     // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
     const clock = clockFor(user, now);
-    // The friends the chat is about, the first with 20 notes, the others 5 (talk first).
+    // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
     const about = await Promise.all(
-      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? NOTES_FIRST : NOTES_OTHERS)),
+      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text)),
     );
     const ask = {
       text: message.text,
