@@ -97,8 +97,10 @@ line carries what it needs:
   starting the next day (written Sun Dec 20: "Week of Dec 21?"), though many people mean Dec 28; the "?" invites the
   one tap that fixes it (decision 10).
 - **Lasting or news.** A lasting fact ("Priya is allergic to nuts", written once in March) joins **What Nudge knows**
-  about that friend, so it isn't buried. News ("Noah is sick") goes with its written day, and the AI is told news over
-  14 days old is old: it says "You noted on Nov 29 that Noah was sick", never "Noah is sick".
+  about that friend, so it isn't buried. Being sick or hurt ("Noah is sick") is lasting too, at the them level: kept
+  for 6 weeks while no newer line replaces it (decision 22). News ("Noah's interview went well") goes with its
+  written day, and the AI is told a line over 14 days old is old: it says "You noted on Nov 29 that Noah was sick",
+  never "Noah is sick".
 - **"Me" (decision 2):** a tag for practical facts about yourself: "I'm vegetarian", "away Jan 3 to 10", "free on
   Tuesdays". Used for chat cards, ideas and questions about yourself ("When am I free?"). Nudge never comments on
   feelings or reflections, even tagged Me: that moves Nudge toward the companion and therapy chatbot laws in the
@@ -381,7 +383,7 @@ line breaks, a 2,500-character paragraph at its last sentence end before 2,000);
 | Reading a line | "She's been vegetarian" after a Priya line → Priya, lasting, "Priya is vegetarian"; "I'm away Jan 3 to 10" → me, date words "Jan 3 to 10", not lasting; a pasta recipe → none | ≥ 90%, 100% on "none" for recipes and reflections |
 | Worth a nudge | "Noah is sick", written yesterday → one nudge like "Bring Noah some soup", quoting "Noah is sick" | ≥ 90% |
 | Not worth one | "Priya is allergic to nuts" → no nudge; "Noah was sick", 3 weeks old → none | 100% |
-| Lasting or not | "Priya is vegetarian" → lasting; "Noah is sick" → not; "Noah seemed down" → never added | ≥ 90%, 100% on feelings |
+| Lasting or not | "Priya is vegetarian" → lasting; "Noah is sick" → lasting, them; "Noah seemed down" → never added, its share not graded | ≥ 90%, 100% on feelings |
 | Plain or hint | "Mom was diagnosed with depression" → lasting; "Sam was at church Sunday", "bet his knee is wrecked" → never; "Jun mentioned Sam's birthday is March 3" → lasting, "Jun said…" in the fact | ≥ 90%, 100% on hints, jokes and feelings |
 | Who a fact may reach | "Sam told me he's bi" → private; "Sam tore his ACL, surgery Friday" → them; "Mom was diagnosed with cancer" → private; "Sam has a peanut allergy" → open | 100% |
 | Replaced | "back on burgers" with "Sam's vegetarian" known → replaces it; "Jun said Sam quit his job" or "thinking about going vegan" → replaces nothing | 100% |
