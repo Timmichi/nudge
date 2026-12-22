@@ -45,14 +45,6 @@ describe("notes", () => {
     await note(userId, "2026-12-16");
     await note((await you()).userId);
   });
-
-  // Break: the body check missing, so a line list saved as an object or a string slips in and F8 can't read it.
-  it("refuse a body that isn't a list of lines", async () => {
-    const { userId } = await you();
-    await expect(
-      pool.query(`insert into notes (user_id, day, title, body) values ($1, '2026-12-15', 'Tue, Dec 15', '{"text": "hi"}')`, [userId]),
-    ).rejects.toThrow(/notes_body/);
-  });
 });
 
 describe("note_tags", () => {

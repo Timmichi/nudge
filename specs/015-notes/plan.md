@@ -23,8 +23,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 - **0026** `friends.other_names` (text[], empty); `ai_calls.purpose` gains `read_lines`. (0028 is the consent
   version's; re-check main's migrations before each push.)
 - **0027** `notes.body` goes, once no code reads it (a later PR than 0025). First it copies in any body line missing
-  from `note_lines` (written by the release before during 0025's deploy), then turns any `confirmed` or `suggested`
-  tag left over into `you` or `auto`.
+  from `note_lines` (written by the release before during 0025's deploy). No tag needs turning: 0025's state check
+  already refuses `confirmed` and `suggested`.
 - **Later PRs**: `friends.hidden_patterns` (with What Nudge knows), `bubbles.from_line` and the
   `note:<friend>:<line>:<date>` key (with nudges from notes).
 
