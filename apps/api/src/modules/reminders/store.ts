@@ -5,7 +5,7 @@ import { skipIn } from "../nudges/answers.js";
 import { inTransaction } from "../../db.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
-import { allToCome, daysLate, defaultReminderPings, inTray, movedLater, reminderDay, sinceMove, type Ping } from "../../rules/reminders.js";
+import { allToCome, daysLate, defaultReminderPings, inTray, movedLater, reminderDay, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
@@ -165,17 +165,21 @@ const listedReminders = listed();
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
     async tray(userId, today, ticked) {
-      const found = await pool.query<StoredReminder & { movedAt: Date | null }>(
+      const found = await pool.query<StoredReminder & { trayPings: Ping[] }>(
         // Ticked today, it stays, under the others; not one done with its promise (`withPromise`), which was never in
         // the tray (a promise's own pings never list, above).
-        `select ${reminderColumns}, (r.undo ->> 'movedAt')::timestamptz as "movedAt"
+        // `trayPings`: not those sent before its last move to a later day (`movedAt`, answers.ts), which were for its old day.
+        `select ${reminderColumns},
+           coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI')))
+                     from reminder_pings p where p.reminder_id = r.id
+                       and (p.sent_at <= (r.undo ->> 'movedAt')::timestamptz) is not true), '[]') as "trayPings"
          from ${listed(`(r.done_at is null or (${daySql("r.done_at", "$2")} = $3::date
                          and not coalesce((r.undo ->> 'withPromise')::boolean, false)))`)}`,
         [userId, ticked.timeZone, ticked.today],
       );
       // Only what the tray holds: not one for a later day ticked from Coming up.
       const rows = found.rows
-        .filter((r) => inTray({ day: r.day, pings: sinceMove(ticked.timeZone, r.pings, r.movedAt) }, today))
+        .filter((r) => inTray({ day: r.day, pings: r.trayPings }, today))
         .map(shown);
       const open = rows.filter((r) => !r.done).sort(soonest);
       const done = rows.filter((r) => r.done).sort(soonest);

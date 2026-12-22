@@ -172,6 +172,20 @@ describe("the tray", () => {
       expect(whats(await today(a))).toEqual(["Photos"]);
     });
 
+    // From /code-review: 9 AM in New York reads as noon there once you're in Los Angeles, after the 10 AM move. Break:
+    // telling the pings from before the move by their clock time instead of when they were sent.
+    it("stays out of the tray when you fly west after moving it", async () => {
+      const a = await signedUp("America/New_York");
+      accounts.clock.now = day(0);
+      const id = await remind(a, { what: "Photos", happensOn: "2026-12-17", pings: [{ day: "2026-12-17", time: "09:00" }] });
+      await pool.query("update reminder_pings set sent_at = $2 where reminder_id = $1", [id, at("2026-12-17T14:00:20Z")]);
+      accounts.clock.now = at("2026-12-17T15:00:00Z");
+      await newDay(a, id, "2026-12-28");
+      await pool.query("update users set time_zone = 'America/Los_Angeles' where id = (select user_id from reminders where id = $1)", [id]);
+      accounts.clock.now = at("2026-12-18T20:00:00Z");
+      expect(whats(await today(a))).toEqual([]);
+    });
+
     // Not a move: a new ping on the same day, an earlier day, or a first WHEN IT HAPPENS on its own (spec 2: after
     // Friday's ping it can still get Sunday). Break: any change of the pings or the day taking it out of the tray.
     it.each([

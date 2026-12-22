@@ -19,7 +19,7 @@ interface Undo {
   // Done with its promise (kept, or "Mark it done too" from older app builds): never in the tray, so not under Done.
   withPromise?: true;
   // When it last moved to a later day (ISO), by New day or by a change (store.ts); every answer keeps it. The tray
-  // leaves out the pings from before it (rules/reminders.ts sinceMove).
+  // leaves out the pings sent before it (store.ts tray).
   movedAt?: string | undefined;
   old: { doneAt: string | null; day: string | null; happensOn: string | null; pings: Ping[]; movedAt?: string | undefined };
 }
