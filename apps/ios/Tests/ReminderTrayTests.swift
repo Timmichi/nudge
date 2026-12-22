@@ -310,14 +310,15 @@ import Testing
     }
 
     // Spec "Smaller rules": "Make it a promise" opens the promise card with the reminder's words, friend and day, and
-    // saving the promise marks the reminder done. Break: the card opening blank, or the reminder left in the tray.
-    @Test func makingItAPromiseFillsTheCardAndTicksTheReminder() async throws {
+    // saving the promise deletes the reminder (Tim, 2026-12-22), so the plan shows once, as the promise. Break: the
+    // card opening blank, or the reminder marked done, so it waits under Done with a tick as if the plan had happened.
+    @Test func makingItAPromiseFillsTheCardAndDeletesTheReminder() async throws {
         // A friend's reminder while Friends hasn't loaded: no card, rather than a promise to yourself in their place.
         let photos = ReminderItem(
             id: "r2", friendId: "f1", what: "Send Sam the photos from the wedding at the lake house", details: "",
             happensOn: nil, day: "2026-12-16", pings: [])
         let gym = reminder(day: "2026-12-16", pings: [("2026-12-14", "09:00")])
-        let (store, server) = await store(with: [gym], then: [Self.answer(done: true), Self.today([])])
+        let (store, server) = await store(with: [gym], then: [.json(.noContent, ""), Self.today([])])
         let sam = FriendItem(
             id: "f1", name: "Sam", firstName: "Sam", middleName: nil, lastName: nil, contactId: nil, rhythmDays: nil,
             birthday: nil, pips: 3, onBreak: nil, status: "")
@@ -338,7 +339,8 @@ import Testing
         }
         #expect(cut == "Send Sam the photos from the wedding at ")
         await store.reminderBecamePromise(gym)
-        #expect(server.requests.last(where: { $0.method == .post })?.path == "/v1/reminders/r1/done")
+        let sent = server.requests.filter { $0.method != .get }.map { "\($0.method) \($0.path ?? "")" }
+        #expect(sent == ["DELETE /v1/reminders/r1"])
         #expect(store.board?.reminders.isEmpty == true)
     }
 

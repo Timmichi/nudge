@@ -349,6 +349,43 @@ final class ReminderJourneyTests: XCTestCase {
             app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "✓ should move it to that day, off today")
     }
 
+    /// Spec 012, "Smaller rules" (Tim, 2026-12-22): Make it a promise from a reminder's hold menu deletes the reminder
+    /// once the promise is made, so nothing waits under Done as if the plan had already happened. Break: the reminder
+    /// marked done instead, under "Done · 1".
+    @MainActor
+    func testMakeItAPromiseDeletesTheReminder() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Send Sam the photos\n")
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
+        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        button.tap()
+
+        let row = app.buttons["Send Sam the photos"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The tray should list it")
+        row.press(forDuration: 1.0)
+        app.buttons["Make it a promise"].tap()
+        XCTAssertTrue(
+            app.staticTexts["Tap a face or type a name. Return picks Me."].waitForExistence(timeout: 5),
+            "The promise card should open on who")
+        app.buttons["Me"].tap()
+        app.buttons["keyboard-strip-hide"].tap()
+        let promise = app.buttons["Promise it"]
+        for _ in 0..<10 where !promise.isHittable { usleep(200_000) }
+        promise.tap()
+        XCTAssertTrue(promise.waitForNonExistence(timeout: 10), "Promise it should make it")
+        XCTAssertTrue(app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "The reminder should go")
+        XCTAssertFalse(app.buttons["Done, 1"].exists, "Nothing should wait under Done")
+        attachScreenshot(named: "after-make-it-a-promise")
+    }
+
     /// "Thursday" for the day two days from now.
     private static func dayName(inDays days: Int) -> String {
         let day = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
