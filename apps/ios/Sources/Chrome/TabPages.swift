@@ -1,0 +1,101 @@
+import NudgeUI
+import SwiftUI
+
+// Each tab's page as `HomeView` mounts it. HomeView's body runs again on every tab change, sheet and pill, and the
+// pages' actions are closures, which SwiftUI can't compare, so it rebuilt all four pages each time (22 to 55 ms in a
+// Debug build, found on #779). Each page here is equal to the last one unless something it shows changed, so it's
+// rebuilt only then. What a page reads from a store it reads in its own body, so a change there still updates it. The
+// actions are left out of `==`: they only reach the same stores and HomeView's own state.
+
+/// Today's page.
+struct TodayTab: View, Equatable {
+    let today: TodayStore
+    let friends: FriendsStore
+    let checkIn: CheckInStore
+    let chrome: ChromeState
+    let photos: ContactPhotos
+    /// Bumped by HomeView to load Today again.
+    let refresh: Int
+    let reduceMotion: Bool
+    let onMenu: () -> Void
+    let addFriend: (String) -> Void
+
+    var body: some View {
+        TodayScreen(
+            store: today, photos: photos, refresh: refresh, onMenu: onMenu,
+            onAddFriend: {
+                withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.select(.friends) }
+                addFriend("")
+            },
+            pips: friends.pips(of:),
+            settle: (words: checkIn.pillWords(now:), open: { checkIn.shown = true }),
+            friend: friends.state == .loading ? nil : { id in friends.all.first { $0.id == id } },
+            checkInOpen: checkIn.shown
+        )
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.today === b.today && a.friends === b.friends && a.checkIn === b.checkIn && a.chrome === b.chrome
+            && a.photos === b.photos && a.refresh == b.refresh && a.reduceMotion == b.reduceMotion
+    }
+}
+
+/// Coming up's page.
+struct ComingUpTab: View, Equatable {
+    let comingUp: ComingUpStore
+    let friends: FriendsStore
+    let today: TodayStore
+    let photos: ContactPhotos
+
+    var body: some View {
+        ComingUpView(
+            store: comingUp, photos: photos,
+            friend: { id in friends.all.first { $0.id == id } },
+            onOpen: { today.sheet = .card(.edit($0)) },
+            onOpenReminder: { today.editReminder($0) })
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.comingUp === b.comingUp && a.friends === b.friends && a.today === b.today && a.photos === b.photos
+    }
+}
+
+/// Friends' page.
+struct FriendsTab: View, Equatable {
+    let friends: FriendsStore
+    let today: TodayStore
+    let photos: ContactPhotos
+    /// The add-a-friend sheet, starting with a name (what was typed in search) or nothing.
+    let addFriend: (String) -> Void
+
+    var body: some View {
+        FriendsView(
+            store: friends, photos: photos, onAdd: addFriend,
+            onPromise: { friend in
+                today.sheet = .card(
+                    .new([.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open")]))
+            },
+            onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.friends === b.friends && a.today === b.today && a.photos === b.photos
+    }
+}
+
+/// Notes' page.
+struct NotesTab: View, Equatable {
+    let notes: NotesStore
+    let friends: FriendsStore
+    let photos: ContactPhotos
+    /// Opens a day's page, by its day (YYYY-MM-DD).
+    let open: (String) -> Void
+
+    var body: some View {
+        NotesView(store: notes, friends: friends, photos: photos, onOpen: open)
+    }
+
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.notes === b.notes && a.friends === b.friends && a.photos === b.photos
+    }
+}

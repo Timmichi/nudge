@@ -97,19 +97,11 @@ struct HomeView: View {
                     // frame (`tabPage`).
                     ZStack {
                         tabPage(.today) {
-                            TodayScreen(
-                                store: today, photos: photos, refresh: refresh, onMenu: openDrawer,
-                                onAddFriend: {
-                                    withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
-                                        chrome.select(.friends)
-                                    }
-                                    addFriend("")
-                                },
-                                pips: friends.pips(of:),
-                                settle: (words: checkIn.pillWords(now:), open: { checkIn.shown = true }),
-                                friend: friends.state == .loading ? nil : { id in friends.all.first { $0.id == id } },
-                                checkInOpen: checkIn.shown
+                            TodayTab(
+                                today: today, friends: friends, checkIn: checkIn, chrome: chrome, photos: photos,
+                                refresh: refresh, reduceMotion: reduceMotion, onMenu: openDrawer, addFriend: addFriend
                             )
+                            .equatable()
                             // The list's small line, for Today's to roll to as it hides (spec 009).
                             .environment(\.listLine, listLine(chrome.listTab))
                         }
@@ -117,30 +109,19 @@ struct HomeView: View {
                         // line rolls to the next tab's (spec 009). Today keeps its own; its small line rolls too.
                         ZStack {
                             tabPage(.comingUp) {
-                                ComingUpView(
-                                    store: comingUp, photos: photos,
-                                    friend: { id in friends.all.first { $0.id == id } },
-                                    onOpen: { today.sheet = .card(.edit($0)) },
-                                    onOpenReminder: { today.editReminder($0) })
+                                ComingUpTab(comingUp: comingUp, friends: friends, today: today, photos: photos)
+                                    .equatable()
                             }
                             tabPage(.friends) {
-                                FriendsView(
-                                    store: friends, photos: photos, onAdd: addFriend,
-                                    onPromise: { friend in
-                                        today.sheet = .card(
-                                            .new([
-                                                .init(
-                                                    id: friend.id, shortName: friend.name, contactId: friend.contactId,
-                                                    state: "open")
-                                            ]))
-                                    },
-                                    onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
+                                FriendsTab(friends: friends, today: today, photos: photos, addFriend: addFriend)
+                                    .equatable()
                             }
                             tabPage(.notes) {
-                                NotesView(store: notes, friends: friends, photos: photos) {
+                                NotesTab(notes: notes, friends: friends, photos: photos) {
                                     noteTyping = false
                                     noteDay = $0
                                 }
+                                .equatable()
                             }
                         }
                         .safeAreaBar(edge: .top) {
