@@ -387,3 +387,43 @@ describe("nudges from notes overnight", () => {
     expect((await nudgesOf(a.id)).map((n) => n.text)).toEqual(["Text Noah"]);
   });
 });
+
+describe("a rhythm nudge reads the friend's notes", () => {
+  // specs/015-notes, "What the AI reads, job by job": rhythm ideas overnight get What Nudge knows and the newest lines
+  // from the last 30 days, at most 10, each with its written day and code's date, contact details masked. Break: no
+  // notes sent, a line older than 30 days, another friend's, a crisis line or a removed fact's line sent, or a number
+  // sent as typed.
+  it("sends What Nudge knows and the last 30 days of lines, masked, oldest first", async () => {
+    const a = await person();
+    // Weekly, added Dec 8: due Dec 15, so the rhythm nudge shows from Dec 13.
+    const noah = await friendOf(a.id, "Noah", "rhythm_days = 7, created_at = '2026-12-08T17:00:00Z'");
+    const priya = await friendOf(a.id, "Priya");
+    await noteLine(a.id, "Noah is vegetarian", "2026-10-01", [noah], { known: "nudge" });
+    await noteLine(a.id, "Noah ran a marathon", "2026-11-12", [noah]);
+    await noteLine(a.id, "Noah is training for a triathlon", "2026-12-03", [noah], { known: "removed" });
+    await noteLine(a.id, "Noah's knee surgery is on Friday", "2026-11-20", [noah], { date: { on: "2026-11-27" } });
+    await noteLine(a.id, "Noah's new number is 415 555 0134", "2026-12-01", [noah]);
+    await noteLine(a.id, "Noah said he wants to kill himself", "2026-12-02", [noah]);
+    await noteLine(a.id, "Priya got the Figma job", "2026-12-05", [priya]);
+    for (let day = 1; day <= 10; day++) await noteLine(a.id, `Noah update ${String(day)}`, "2026-11-14", [noah]);
+    const asked: MessageCreateParamsNonStreaming[] = [];
+    const ai: Ai = {
+      ask: (request) => {
+        asked.push(request);
+        return Promise.resolve({ content: [{ type: "text", text: JSON.stringify({ friends: [] }), citations: null }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } } as unknown as Message);
+      },
+      report: () => undefined,
+    };
+    await createNudgeMaker(pool, ai).prepare(a, DAY, NOW);
+    expect(asked).toHaveLength(1);
+    const [block] = blocksOf(asked[0] as MessageCreateParamsNonStreaming);
+    expect(block?.friend).toBe("Noah");
+    expect(block?.entries).toEqual([
+      // The 10 newest of the 12 lines in the last 30 days: two of the ten Nov 14 updates are left out.
+      ...[3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ ref: `n${String(n - 2)}`, written: "2026-11-14", text: `Noah update ${String(n)}` })),
+      { ref: "n9", written: "2026-11-20", text: "Noah's knee surgery is on Friday", on: "2026-11-27", sure: true },
+      { ref: "n10", written: "2026-12-01", text: "Noah's new number is [phone 1]" },
+      { ref: "k1", fact: "Noah is vegetarian" },
+    ]);
+  });
+});

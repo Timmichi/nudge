@@ -5,6 +5,7 @@ import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { rerollNudge, type RerollAsk } from "../../src/modules/ai/reroll.js";
+import { NO_NOTES } from "../../src/modules/notes/for-ai.js";
 
 // A reroll's call to Anthropic (specs/006-nudges "The nightly job and the AI", 6c, 7b): Anthropic is faked, ai_calls is
 // the real table. The calls happen in March 2031, which only the AI tests use and each test clears first.
@@ -61,7 +62,7 @@ const answer = (nudges: unknown[]): Message =>
 
 const coffee = { text: "Grab a coffee together", details: "Somewhere near his work.", countsAs: "meet_up" as const };
 const ask: RerollAsk = {
-  friend: { shortName: "Noah", rhythmDays: 7, dueOn: "2031-03-15", recent: [] },
+  friend: { shortName: "Noah", rhythmDays: 7, dueOn: "2031-03-15", recent: [], notes: NO_NOTES },
   current: { text: "Send that playlist", details: "The road trip one.", countsAs: "text" },
   how: "surprise",
 };

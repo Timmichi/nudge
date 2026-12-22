@@ -12,7 +12,9 @@ import { knownAction, lockYours } from "../promises/change.js";
 import { fingerprint, isBubbleId, readBubble, type YourBubble } from "../promises/read.js";
 import { reread } from "../promises/store.js";
 import { lockYou } from "./answers.js";
-import { RECENT } from "./night.js";
+import { RECENT, rhythmNotes } from "./night.js";
+import { todayFor } from "../../rules/day.js";
+import { NO_NOTES } from "../notes/for-ai.js";
 
 // How to roll: `kind` comes with make_it, `words` (what you typed) with tell. `actionId` is the app's id for this
 // reroll: a resend with it answers the same.
@@ -68,7 +70,8 @@ async function resent(db: Db, userId: string, id: string, actionId: string): Pro
 }
 
 // What Claude is told about the nudge's friend (question B): their short name, rhythm, the due day, and the last 10
-// other bubbles with them. null when there's no rhythm to roll for (cleared since the nudge came).
+// other bubbles with them; their notes are added before the call (rhythmNotes). null when there's no rhythm to roll
+// for (cleared since the nudge came).
 async function friendOf(db: Db, userId: string, bubble: YourBubble): Promise<FriendToWrite | null> {
   const friend = bubble.rows.find((r) => r.friend !== null)?.friend;
   if (friend == null || bubble.dueOn == null) return null;
@@ -88,6 +91,7 @@ async function friendOf(db: Db, userId: string, bubble: YourBubble): Promise<Fri
     rhythmDays,
     dueOn: bubble.dueOn,
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
+    notes: NO_NOTES,
   };
 }
 
@@ -105,8 +109,11 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
       const found = await rerollable(pool, user.id, id, false);
       // The first try may have saved (and used the last roll) just now.
       if (!("bubble" in found)) return (await resentNow(user.id, id, request.actionId)) ?? found;
-      const friend = await friendOf(pool, user.id, found.bubble);
-      if (friend === null) return { status: "not_rhythm" };
+      const rolling = await friendOf(pool, user.id, found.bubble);
+      if (rolling === null) return { status: "not_rhythm" };
+      // As the night's rhythm nudge reads them, counted from your real day.
+      const friendId = found.bubble.rows.find((r) => r.friend !== null)?.friend?.id ?? "";
+      const friend = { ...rolling, notes: await rhythmNotes(pool, user.id, friendId, todayFor(user, now).date) };
       const { text, details, countsAs } = found.bubble;
       const { how, kind, words } = request;
       const rolled = await rerollNudge(ai, pool, user, { friend, current: { text, details, countsAs }, how, kind, words }, now);
