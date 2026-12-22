@@ -7,6 +7,7 @@ import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
+import { formAnswer } from "../support/tell-form.js";
 
 // POST /v1/agent/messages (specs/010-nudge-agent, plan.md "Proposed routes"; tasks S2 and S3), with Anthropic faked
 // and the real database. Fri Aug 15 2031, 3 PM in New York: a month only this test's calls use.
@@ -33,11 +34,11 @@ const ai: Ai = {
     if (request.max_tokens === SCREEN_MAX_TOKENS) return reply({ harmful: false, self_harm: false });
     // A change to the first open card the app sent, by its ref (none sent: a new card).
     const read = JSON.parse((request.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: { ref: string }[] };
-    const ref = read.cards?.[0]?.ref ?? null; // "1", the first card's place
+    const ref = read.cards?.[0]?.ref ?? ""; // "1", the first card's place
     const dinner = { kind: "promise", ref, what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "" };
     // Noah is the user's first friend, f1.
     const card = { ...dinner, friends: [{ name: "Noah", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
-    return reply({ line: "Dinner with Noah tonight at 7 PM.", answer: { kind: "cards", cards: [card], offerNote: false } });
+    return reply(formAnswer({ kind: "cards", cards: [card] }));
   },
   report: () => undefined,
 };
@@ -346,12 +347,12 @@ describe("POST /v1/agent/messages, with pretend days", () => {
     const asked: MessageCreateParamsNonStreaming[] = [];
     // Two pings on the pretend Sun 17, at 3 PM there: 10 AM, already past (still to come by the real clock), and 4 PM.
     const pings = [{ day: "2031-08-17", time: "10:00", dayAsDate: "", timeWords: "" }, { day: "2031-08-17", time: "16:00", dayAsDate: "", timeWords: "" }];
-    const reminder = { kind: "reminder", ref: null, what: "Buy soup", details: "", friend: null, happensOn: null, happensOnAsDate: "", dayFromNote: 0, pings, needed: [] };
+    const reminder = { kind: "reminder", ref: "", what: "Buy soup", details: "", friend: null, happensOn: "", happensOnAsDate: "", dayFromNote: 0, pings, needed: [] };
     const ahead: Ai = {
       ask: (request) => {
         asked.push(request);
         if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(reply({ harmful: false, self_harm: false }));
-        return Promise.resolve(reply({ line: "Here's a reminder.", answer: { kind: "cards", cards: [reminder], offerNote: false } }));
+        return Promise.resolve(reply(formAnswer({ kind: "cards", cards: [reminder] })));
       },
       report: () => undefined,
     };

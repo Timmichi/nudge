@@ -3,7 +3,8 @@
 // describes what changed, never runs the rules again. A step that changes nothing ("Noah" is Noah) isn't listed.
 import type { ShownCard, TellTrace } from "../../src/modules/ai/tell.js";
 
-// The form's fields as the AI writes them (tell.ts, Form); read loosely, since a bad answer can have anything.
+// The form's fields as the AI writes them (tell.ts, Form); read loosely, since a bad answer can have anything. The AI
+// writes "" for no ref, day or time; traces from before 2026-12-21 have null.
 interface FormCard {
   kind?: string;
   ref?: string | null;
@@ -93,6 +94,9 @@ export function stepsOf(trace: TellTrace, names: Map<string, string>): string[] 
   return [...steps, `Logged as ${trace.result}.`];
 }
 
+// A ref, day or time the AI gave, or null for none ("" or, in older traces, null).
+const given = (value: string | null | undefined): string | null => (value == null || value === "" ? null : value);
+
 function cardSteps(form: FormCard, card: ShownCard, names: Map<string, string>): string[] {
   const steps: string[] = [];
   // Names: the AI copies them as you wrote them; the code finds your friend, or asks who it is.
@@ -126,29 +130,34 @@ function cardSteps(form: FormCard, card: ShownCard, names: Map<string, string>):
   }
   if (card.kind === "note") return steps;
   // The day and time: the AI copies your words ("friday"); the code turns them into a date.
-  const formDay = card.kind === "promise" ? form.day : form.happensOn;
+  const formDay = given(card.kind === "promise" ? form.day : form.happensOn);
+  const formTime = given(form.time);
   const cardDay = card.kind === "promise" ? card.day : card.happensOn;
-  if (formDay != null && cardDay !== null && formDay !== cardDay) steps.push(`${quoted(formDay)} became ${dayWords(cardDay)}.`);
-  if (formDay != null && cardDay === null) steps.push(`${quoted(formDay)} couldn't be read as a day still to come, so it was left empty.`);
-  if (card.kind === "promise" && form.time != null && form.time !== card.time) {
-    steps.push(card.time === null ? `${quoted(form.time)} isn't a time, so the card has none.` : `${quoted(form.time)} became ${timeWords(card.time)}.`);
+  if (formDay !== null && cardDay !== null && formDay !== cardDay) steps.push(`${quoted(formDay)} became ${dayWords(cardDay)}.`);
+  if (formDay !== null && cardDay === null) steps.push(`${quoted(formDay)} couldn't be read as a day still to come, so it was left empty.`);
+  if (card.kind === "promise" && formTime !== null && formTime !== card.time) {
+    steps.push(card.time === null ? `${quoted(formTime)} isn't a time, so the card has none.` : `${quoted(formTime)} became ${timeWords(card.time)}.`);
   }
   // Pings: from the AI's words, or the default a reminder made by hand gets.
   const formPings = form.pings ?? [];
   const pings = card.pings.map((p) => `${dayWords(p.day)} at ${timeWords(p.time)}`);
   if (formPings.length === 0 && pings.length > 0) steps.push(`The AI gave no reminder time, so it got the default one, as by hand: ${joined(pings)}.`);
   if (formPings.length > 0) {
-    const words = formPings.map((p) => (p.time === null ? p.day : `${p.day} ${p.time}`));
+    const words = formPings.map((p) => {
+      const time = given(p.time);
+      return time === null ? p.day : `${p.day} ${time}`;
+    });
     steps.push(`The reminder words ${joined(words.map(quoted))} became ${pings.length === 0 ? "nothing still to come" : joined(pings)}.`);
   }
   const added = card.needed.filter((n) => !(form.needed ?? []).includes(n));
   if (added.length > 0) steps.push(`Marked as still needing ${joined(added)}, so the card asks for it.`);
   // Refs: the AI names an open card by its place in the list; the code swaps in the app's own ref.
-  if (form.ref != null) {
+  const ref = given(form.ref);
+  if (ref !== null) {
     steps.push(
       card.ref === undefined
-        ? `The AI said it changes open card ${form.ref}, but that card is another kind (or not there), so this is a new card.`
-        : `Changes open card ${form.ref}, so the phone puts it in that card's place.`,
+        ? `The AI said it changes open card ${ref}, but that card is another kind (or not there), so this is a new card.`
+        : `Changes open card ${ref}, so the phone puts it in that card's place.`,
     );
   }
   return steps;

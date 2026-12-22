@@ -63,8 +63,8 @@ is saved: the card's saved line says it.
 - The relationship redirect the chat builder was going to add (steering friend talk to a promise or note) folds in
   here: Nudge talks first and offers to save when there's something to keep, instead of redirecting.
 - Answering questions about friends is part of talking, not a job of its own: same call, same answer form.
-- The answer form gains `talk`: Nudge's words (at most 400 characters, 2 or 3 short sentences), `offer` (0 to 5
-  promise, reminder or note cards, filled in as today, such as a note and a reminder for "Noah is going to Indonesia
+- The answer form gains `talk`: Nudge's words (at most 400 characters, 2 or 3 short sentences), its `cards` (0 to 5
+  promise, reminder or note cards it offers, filled in as today, such as a note and a reminder for "Noah is going to Indonesia
   in 4 months") and the `refs` of the notes it used. Code drops any reply that claims something was saved, sent or
   done ("I've added…", "Saved"): with cards offered it shows them under the server's line; with none it shows the
   fixed can't-help line, as for any answer that fails a check.
@@ -426,7 +426,7 @@ is reported to Sentry by name.
 
 | Purpose | When | Answer form |
 |---|---|---|
-| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `talk` (talk first: Nudge's words ≤ 400, 0 to 5 `offer` cards, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
+| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line). The answer is one object whose `kind` says which of its fields count, the rest left empty, and a missing ref, day or time is `""`, both to keep the form small enough for Anthropic to compile (it refused it as too large after #663). Kinds: `talk` (talk first: Nudge's words ≤ 400, 0 to 5 offered `cards`, the note `refs` it used), `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`; or, with no friend named, none and `whoFor`, the friends to offer, which the server writes, not the model), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
 | `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |

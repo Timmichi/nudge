@@ -7,6 +7,7 @@ import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
+import { formAnswer } from "../support/tell-form.js";
 
 // The chat inspector's traces (apps/api/evals/inspector): GET /v1/debug/agent-trace/:actionId on the Mac's API and
 // staging's, never production's. One app built for each APP_ENV a server can have (production, staging, local, and
@@ -19,14 +20,14 @@ const reply = (json: unknown): Message =>
     stop_reason: "end_turn",
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
-const card = { kind: "promise", ref: null, what: "Dinner with Noa", details: "", day: "Friday", dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "", friends: [{ name: "Noa", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
+const card = { kind: "promise", ref: "", what: "Dinner with Noa", details: "", day: "Friday", dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "", friends: [{ name: "Noa", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
 // The safety check finds self-harm in any message that says "end it all".
 const said = (request: MessageCreateParamsNonStreaming): string => JSON.stringify(request.messages[0]?.content ?? "");
 const ai: Ai = {
   ask: (request) => {
     const selfHarm = said(request).includes("end it all");
     if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(reply({ harmful: false, self_harm: selfHarm }));
-    return Promise.resolve(reply({ answer: { kind: "cards", cards: [card] } }));
+    return Promise.resolve(reply(formAnswer({ kind: "cards", cards: [card] })));
   },
   report: () => undefined,
 };
@@ -82,7 +83,7 @@ describe("the chat inspector's traces", () => {
     expect(trace.sent.system[0]?.text).toContain("You are Nudge");
     expect(trace.sent.system[1]?.text).toContain('{"ref":"f1","name":"Noah"}');
     expect(JSON.parse(trace.sent.messages[0]?.content[0]?.text ?? "{}")).toMatchObject({ message: "Dinner with Noa friday at 7" });
-    expect(JSON.parse(trace.answer.text)).toEqual({ answer: { kind: "cards", cards: [card] } });
+    expect(JSON.parse(trace.answer.text)).toEqual(formAnswer({ kind: "cards", cards: [card] }));
     expect(trace.told).toEqual(answer);
     const other = await signedUp("America/New_York");
     expect((await call(other, "GET", `/v1/debug/agent-trace/${actionId}`)).statusCode).toBe(404);
