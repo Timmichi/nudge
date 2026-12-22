@@ -20,7 +20,7 @@ reminders tray and Nudge's own notifications.
    HAPPENS; one with none (made before the card had a day of its own) has its last ping's day, and gets that day as WHEN
    IT HAPPENS the next time its card saves. Example: "Send Sam the photos" for Sunday, with a ping on Friday: Friday's ping comes, it's in the
    tray from Friday marked "Sun", and in Coming up on Sunday (Tim, 2026-12-16).
-3. **Get pinged.** At 9 AM Thursday your phone shows "Pick up Sam's jersey", even with Nudge closed. A ping is one
+3. **Get pinged.** At 6 PM Thursday your phone shows "Pick up Sam's jersey", even with Nudge closed. A ping is one
    notification; the reminder is the thing, with one title.
 4. **See today's reminders in the tray.** The reminders button beside the action bar shows how many are left; tap it
    or swipe up for the tray. A reminder is there from its day, or its first ping's day if that is earlier, ping or
@@ -123,10 +123,11 @@ and details he can see at a glance.
 - **Change it in the row** (Tim, 2026-12-22: no full card from the tray). Everything changes in the row, which keeps
   its height, with the tray riding above the keyboard or the picker:
   - the words: tap them to type, Done on the keyboard's bar (or Return) saves;
-  - the time: tap it for a small tray in the keyboard's place with the next 7 days and the time wheel, × and ✓; it
-    changes the ping the row shows, and any other pings stay as they are. On one with no ping, the day in its quiet
-    line opens the same tray, and ✓ adds a ping at that time. A ping moved after the reminder's day moves the day
-    to the ping's day;
+  - the time: tap it for a small tray in the keyboard's place with the days from today to the reminder's day (at
+    most 7) and the time wheel, × and ✓; it changes the ping the row shows, and any other pings stay as they are. A
+    ping is never after its reminder's day, as on the card; a later day is the hold menu's Change the day, which
+    moves the pings with it. On one with no ping, the day in its quiet line opens the same tray, and ✓ adds a ping
+    at that time;
   - who it's for: tap the name or face for the same small tray with Me and your friends' faces;
   - the details: tap the note mark, then the words in the bubble to change them; Done saves. One with none gets them
     from Add details in its hold menu: the empty bubble opens with the keyboard.
@@ -173,9 +174,9 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
    settles the first half.
 6. **Repeats on the reminder card ("Gym, every Tue") comes with regular promises (F12)**, next after this; the card
    leaves out Repeats until then. *Why:* the same repeat rules and code as a regular promise, built once.
-7. **iOS asks to send notifications right after the first save that will ping** (a reminder, or a promise with
-   Remind me on). If they're off, the tray and the Remind me row show one quiet line, "Notifications are off · Turn
-   on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
+7. **iOS asks to send notifications right after the first save that will ping** (a reminder with a ping, or a promise
+   with Remind me on). If they're off, the tray (when a reminder in it has a ping to come) and the Remind me row
+   show one quiet line, "Notifications are off · Turn on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
 8. **The friend's face on a notification comes later;** for now the title's line names them ("Read bible with Rachel";
    Tim, 2026-12-21, was "Rachel · Read bible"). *Why:* the face needs an extra iOS extension and Apple's
    messaging-notification setup; the name already says who.
@@ -202,17 +203,19 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   card saves it the other way from how it starts (off with a time, on without); from then on the switch stays as the
   user left it.
 - Promises made before F11 ships start with the row off, so nothing pings by surprise.
-- "Make it a reminder instead" keeps the promise's pings still to come; with none, one at its time if it has one still
-  to come, and otherwise none: it waits in the tray on its day. The promise is called off before its day, which never counts against you.
+- "Make it a reminder instead" keeps the promise's pings still to come. With Remind me on and none left, it gets one
+  at the promise's time if that's still to come (a day and a time: one ping at that time); with Remind me off, or no
+  time, none: it waits in the tray on its day. The promise is called off before its day, which never counts against you.
 - One-tap Remind me (after a call-off, after a rhythm renewal) saves at once for today at the default time (9 AM, or an
   hour from now once that has passed; it has a time, so it pings) and shows
   the pill "Reminder at 4:15 PM · Undo"; in the check-in it is saved on its tap, like every check-in answer, and another answer on the row deletes it.
 - "Make it a promise" from a reminder opens the promise card filled in; saving it deletes the reminder (to Recently
   deleted, with no pill), so the plan shows once, as the promise (Tim, 2026-12-22: marked done, it sat under Done with
   a green tick as if the plan had already happened).
-- Setting or taking off WHEN IT HAPPENS alone, on a reminder that has a day, works its day out from all its pings,
-  sent ones too (Tim, 2026-12-22: spec 2's "Send Sam the photos" is in the tray after Friday's ping and can still get
-  Sunday). No reminder needs a ping still to come.
+- The card saves its day as WHEN IT HAPPENS, with its pings moved to match; No day yet takes the day off with its
+  pings. The API still takes WHEN IT HAPPENS alone (the chat, and older apps) and then works the day out from all the
+  pings, sent ones too (Tim, 2026-12-22: spec 2's "Send Sam the photos" is in the tray after Friday's ping and can
+  still get Sunday). No reminder needs a ping still to come.
 - A blank reminder card starts on the day ＋ Promise would (the day Today's strip shows, or today).
 - Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow; the check-in warning
   opens the check-in. The evening review is not sent when nothing is on tomorrow.

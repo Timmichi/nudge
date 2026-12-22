@@ -51,7 +51,7 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | Reminder with a day only | Remind me Sunday to send Sam the photos | Reminder, Sam, on Sunday, no ping (rule 6) |
 | Reminder, no day | Remind me to call Sam | Reminder, Sam, no ping made up, ping Needed |
 | Note | Noah just got a puppy named Biscuit | Note for Noah |
-| News | Noah's moving to Lisbon in March | Note for Noah and a reminder before he goes |
+| News | Noah's moving to Lisbon in March | Note for Noah and a reminder in March, no ping (rule 6) |
 | Change the day | make it Sunday | Only the day changes |
 | Change the time | make it 8 instead | Only the time changes (8 PM) |
 | Take the time off | no set time | Time empty, nothing else changes |
