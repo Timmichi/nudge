@@ -4,7 +4,8 @@ import SwiftUI
 /// Today's reminders tray (spec 4; tray frame "ReminderTray · open"), risen from the reminders button: each reminder
 /// from its first ping's day until it's ticked or deleted, soonest first, with its friend's face (none for Just me), its
 /// time or day, and a box to tick. Swipe right to tick, left to delete. "Still need it?" on a row 3 days late acts at
-/// once. The + opens the reminder card. Tapping a row's words changes them right there, with More (the full card) and
+/// once. The + opens the reminder card. A card opened from the tray opens over it, so the tray is still open when the
+/// card closes (Tim, 2026-12-21: it closed too easily). Tapping a row's words changes them right there, with More (the full card) and
 /// Done over the keyboard; tapping its time, name or face opens its card on that picker (Tim, 2026-12-21).
 struct RemindersTray: View {
     let store: TodayStore
@@ -28,7 +29,7 @@ struct RemindersTray: View {
         ReminderTray(
             count: reminders.count, notificationsOff: push?.allowed == false, turnOn: { push?.openSettings() },
             add: {
-                close()
+                finishChanging()
                 store.newReminder(onToday: true)
             }, onClose: close
         ) {
@@ -37,7 +38,7 @@ struct RemindersTray: View {
                     reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
                     friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
                     peeking: peeking == reminder.id, changing: changing?.reminder.id == reminder.id ? words : nil,
-                    closeTray: close, peek: { peeking = reminder.id }, open: { open(reminder, $0) }
+                    beforeCard: finishChanging, peek: { peeking = reminder.id }, open: { open(reminder, $0) }
                 )
                 // Its bubble over the rows under it.
                 .zIndex(peeking == reminder.id ? 1 : 0)
@@ -107,7 +108,6 @@ struct RemindersTray: View {
     }
 
     private func openCard(_ reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil) {
-        close()
         store.editReminder(reminder, what: what, page: page)
     }
 
@@ -151,8 +151,8 @@ private struct TrayRow: View {
     let peeking: Bool
     /// Its words are changing in the row.
     let changing: ReminderRow.Changing?
-    /// The tray goes down before a card opens over Today, as for its +.
-    let closeTray: () -> Void
+    /// Before a card opens over the tray: words changing in a row are saved, and the tray leaves the keyboard.
+    let beforeCard: () -> Void
     /// The note mark was tapped: its details bubble opens.
     let peek: () -> Void
     /// Its words, time, or name or face were tapped.
@@ -212,9 +212,10 @@ private struct TrayRow: View {
         .contextMenu {
             ReminderRowMenu(
                 makePromise: {
-                    closeTray()
+                    beforeCard()
                     store.makePromise(from: reminder, friend: friend)
-                }, done: tick, edit: edit, delete: { Task { await store.delete(reminder) } })
+                }, done: tick, edit: edit,
+                delete: { Task { await store.delete(reminder) } })
         }
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
         .simultaneousGesture(swipe, including: changing == nil ? .all : .subviews)
@@ -248,7 +249,7 @@ private struct TrayRow: View {
     }
 
     private func edit() {
-        closeTray()
+        beforeCard()
         store.editReminder(reminder)
     }
 

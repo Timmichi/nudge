@@ -239,9 +239,13 @@ struct TodayView: View {
                     .overlay(alignment: .top) {
                         ZStack {
                             if let pill {
-                                pill.view.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
-                                    .transition(.move(edge: .top).combined(with: .opacity))
-                                    .id(pill.id)
+                                // A tap on it reaches it with the tray open; not while another tab hides Today.
+                                pill.view.toastFrame(
+                                    "board \(pill.id)", in: chrome, shown: !holding && chrome?.tab == .today
+                                )
+                                .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                                .id(pill.id)
                             }
                         }
                         // Out of the way while a bubble is held, and back as it was (not sliding in again).

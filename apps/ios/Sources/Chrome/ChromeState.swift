@@ -31,6 +31,9 @@ import SwiftUI
     var condensed = false
     /// Today's reminders tray is open, risen from the reminders button.
     var trayOpen = false
+    /// Where Today's pills are on screen (global), by pill: a tap on one reaches it, so its Undo works with the tray
+    /// open and the tray stays (Tim, 2026-12-21).
+    var toasts: [String: CGRect] = [:]
     /// A reminder's words are being changed in the tray: it rides on the keyboard, with the row and tabs under it gone.
     var trayTyping = false
     /// A bubble is held on Today: the row (the make chips, the action bar and the reminders button) steps aside for the
@@ -71,7 +74,7 @@ import SwiftUI
 
     /// What's open closes on a tap outside it, and that tap goes no further, as with an iOS popover (spec 009, "A tap
     /// outside"): Today's reminders tray, or search with nothing typed. Search with words typed lets a tap through, so
-    /// a result still opens.
+    /// a result still opens. A tap on a pill (`toasts`) isn't outside.
     var closesOnTapOutside: Bool { (trayOpen && tab == .today) || (searchOpen && searchText.isEmpty) }
 
     /// A tap outside (spec 009): the tray closes, and search puts its keyboard away; with nothing typed, search folds
@@ -80,6 +83,44 @@ import SwiftUI
         trayOpen = false
         searchTyping = false
         if searchText.isEmpty { closeSearch() }
+    }
+}
+
+/// Where a tap counts as outside what's open (spec 009, "A tap outside"): the whole page but Today's pills.
+/// `toasts` are on screen (global); `origin` is where the area's own top left is on screen.
+struct TapOutsideArea: Shape {
+    let toasts: [CGRect]
+    let origin: CGPoint
+
+    /// The pills are cut out as one shape, so where two overlap (one fading out as the next comes in) is still a pill.
+    func path(in rect: CGRect) -> Path {
+        Path(rect).subtracting(Path { $0.addRects(toasts.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }) })
+    }
+}
+
+extension View {
+    /// A pill on the page: kept in `chrome.toasts` while it shows, so a tap on it reaches it with the reminders tray or
+    /// empty search open. `shown`: false while it takes no taps (faded out on another tab, or under a held bubble).
+    func toastFrame(_ id: String, in chrome: ChromeState?, shown: Bool = true) -> some View {
+        modifier(ToastFrame(id: id, chrome: chrome, shown: shown))
+    }
+}
+
+private struct ToastFrame: ViewModifier {
+    let id: String
+    let chrome: ChromeState?
+    let shown: Bool
+    @State private var frame: CGRect?
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                frame = $0
+            }
+            .onChange(of: shown ? frame : nil, initial: true) { _, now in chrome?.toasts[id] = now }
+            .onDisappear { chrome?.toasts[id] = nil }
     }
 }
 

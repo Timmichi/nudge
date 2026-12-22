@@ -59,7 +59,9 @@ taken from that build, and what is left open. No server change: it is iOS only.
   like Details, only adds a line, so the icon is how to reach the sheet's buttons without a drag, with VoiceOver too.
   Not on the action bar's box, which has send.
 - **A tap outside** the reminders tray or empty search, on the page, closes it on the chrome's spring, by the same
-  morph as its own close, and goes no further; the bottom's buttons still work (rule in `nudge-rebuild-spec.md`).
+  morph as its own close, and goes no further; the bottom's buttons still work (rule in `nudge-rebuild-spec.md`). The
+  pill under Today's day strip isn't outside: a tap on it, or on its Undo, reaches it and the tray stays open (Tim,
+  2026-12-21).
 - **Header:** sides 22. First row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the small line
   (13.5 bold, letter spacing 1.1, a dark blue), and on Today the streak and stars chips (44 tall). Title 32 bold
   rounded. On the other tabs the title is the list's first line: over the first 50 pt of scroll it shrinks to 55%

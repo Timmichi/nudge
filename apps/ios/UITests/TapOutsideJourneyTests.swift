@@ -19,7 +19,7 @@ final class TapOutsideJourneyTests: XCTestCase {
         XCTAssertTrue(run.waitForExistence(timeout: 10), "Today should show the sample bubbles")
         // The bubbles drift in and settle.
         sleep(2)
-        app.buttons["Reminders"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders'")).firstMatch.tap()
         let tray = app.buttons["Close reminders"]
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "The reminders button should open the tray")
         attachScreenshot(named: "1-tray-open")

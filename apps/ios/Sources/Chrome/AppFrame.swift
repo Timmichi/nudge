@@ -74,15 +74,20 @@ private struct AppFrame: ViewModifier {
 
     /// Over the page while the reminders tray or empty search is open: a tap, or the end of a drag, anywhere on it only
     /// closes what's open, by the same morph as its own close, as with an iOS popover; the bubble or row under the
-    /// finger doesn't act (spec 009, "A tap outside"). The bottom stays above it, so its buttons still work.
+    /// finger doesn't act (spec 009, "A tap outside"). The bottom stays above it, so its buttons still work, and the
+    /// pills are left out of it, so Undo works and the tray stays (Tim, 2026-12-21).
     @ViewBuilder private var outside: some View {
         if chrome.closesOnTapOutside {
-            Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-                .gesture(DragGesture(minimumDistance: 0).onEnded { _ in closeOutside() })
-                .accessibilityElement()
-                .accessibilityLabel("Close")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { closeOutside() }
+            GeometryReader { page in
+                Color.clear.contentShape(
+                    TapOutsideArea(toasts: Array(chrome.toasts.values), origin: page.frame(in: .global).origin))
+            }
+            .ignoresSafeArea()
+            .gesture(DragGesture(minimumDistance: 0).onEnded { _ in closeOutside() })
+            .accessibilityElement()
+            .accessibilityLabel("Close")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { closeOutside() }
         }
     }
 

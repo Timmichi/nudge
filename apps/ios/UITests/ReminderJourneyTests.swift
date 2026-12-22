@@ -7,9 +7,10 @@ final class ReminderJourneyTests: XCTestCase {
     /// Spec 1 and 4, and the quick card (Tim, 2026-12-21): ＋ Reminder opens the card for Just me with the keyboard up
     /// in WHAT, Save faint until WHAT has words, the server's default ping on the time chip, and Details hidden until
     /// "+ Details", which opens without the card growing; saved, it's in the tray with the button's count at 1. Its ping is still to come (an hour from now), so ticking it asks
-    /// "Keep your reminder for …?"; Mark it done takes it out, with the Undo pill, and the count goes to 0.
+    /// "Keep your reminder for …?"; Mark it done takes it out, with the Undo pill, and the count goes to 0. Undo brings
+    /// it back into the tray, which stays up, and ＋ Reminder made with the tray up comes back to it (Tim, 2026-12-21).
     /// Break: the card opening without the keyboard, the card growing when Details opens, the tray not reading Today's reminders, the tick
-    /// marking it done without asking, or the row staying after Mark it done.
+    /// marking it done without asking, the row staying after Mark it done, or Undo or the card closing the tray.
     @MainActor
     func testMakeAReminderSeeItInTheTrayAndTickIt() throws {
         let app = XCUIApplication()
@@ -61,7 +62,25 @@ final class ReminderJourneyTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "The count should go to 0")
         XCTAssertFalse(app.buttons["Call the dentist"].exists && app.buttons["Mark done"].exists)
+        let tray = app.buttons["Close reminders"]
+        XCTAssertTrue(tray.exists, "The tray should stay up under Keep your reminder")
         attachScreenshot(named: "4-done")
+
+        // Tim, 2026-12-21: Undo with the tray up brings the reminder back into the tray, which stays up.
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Undo should bring it back")
+        XCTAssertTrue(tray.exists, "Undo shouldn't close the tray")
+        XCTAssertTrue(app.buttons["Call the dentist"].waitForExistence(timeout: 5), "The tray should list it again")
+        attachScreenshot(named: "4b-undone")
+
+        // ＋ Reminder with the tray up: once it's saved, the tray is up again with both.
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Buy milk\n")
+        XCTAssertTrue(app.buttons["Reminders, 2 left"].waitForExistence(timeout: 10), "Saved, the count should be 2")
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "Back from the card, the tray should be up again")
+        XCTAssertTrue(app.buttons["Buy milk"].waitForExistence(timeout: 5), "The tray should list the new one")
+        attachScreenshot(named: "4c-back-from-the-card")
     }
 
     /// Decision 7: iOS asks to send notifications right after the first save that will ping, not at launch; turned
@@ -93,8 +112,8 @@ final class ReminderJourneyTests: XCTestCase {
     }
 
     /// Spec 6 and "Smaller rules": tapping a row opens its card to change it, and holding one shows its menu.
-    /// Break: Edit doing nothing, Save making a second reminder rather than changing this one, or the menu missing Make
-    /// it a promise.
+    /// Back from the card, the tray is up again. Break: Edit doing nothing, Save making a second reminder rather than
+    /// changing this one, the tray gone after the card, or the menu missing Make it a promise.
     @MainActor
     func testChangeAReminderFromTheTrayThenDeleteItFromItsMenu() throws {
         let app = XCUIApplication()
@@ -130,9 +149,8 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("\n")
         XCTAssertTrue(app.buttons["Save reminder"].waitForNonExistence(timeout: 10), "Return should save it")
         XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Still one reminder, changed")
-        XCTAssertTrue(app.staticTexts["Reminder changed"].waitForNonExistence(timeout: 10))
-
-        app.buttons["Reminders, 1 left"].tap()
+        // Opened from the tray, the card goes back to it (Tim, 2026-12-21).
+        XCTAssertTrue(app.buttons["Close reminders"].exists, "Back from the card, the tray should be up again")
         let changed = app.buttons["Call the dentist at 4"]
         XCTAssertTrue(changed.waitForExistence(timeout: 5), "The tray should show the new words")
         changed.press(forDuration: 1.0)
