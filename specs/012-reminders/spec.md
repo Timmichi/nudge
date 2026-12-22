@@ -157,8 +157,10 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   it); the time wheel; and "Remove this ping". A new ping starts on That day at 9 AM, or an hour from now once that
   has passed today. A choice that would be in the past can't be picked.
 - **Changing the day moves the pings with it,** each as early as before (Tim, 2026-12-22): Noah's moves to Sat Apr 3, so
-  "a week before" at 9 AM moves from Mar 21 to Mar 27. A ping that would then be in the past is left off. A ping
-  already sent stays as it was. The same goes for New day and the tray's Change the day.
+  "a week before" at 9 AM moves from Mar 21 to Mar 27. That goes for a ping already sent too: it stays as history, and
+  a new one is set on the shifted day, so a moved reminder still pings. "Photos", Mon Dec 14, pinged at 6 PM and moved
+  on Thu Dec 17 to Mon Dec 28, pings Dec 28 at 6 PM. A ping whose shifted time has already passed is left off, never
+  sent late. The same goes for New day and the tray's Change the day.
 - **No ping is added by itself** for a reminder, ever, and never a week before: a week before is one tap, "A week
   before". Giving a day-only reminder a time (a ping) is what makes it ping.
 - A promise's pings don't change: with a time, an hour before (7 days before and that morning when more than 7 days
