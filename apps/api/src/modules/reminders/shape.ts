@@ -10,12 +10,15 @@ export const Clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 // A ping: a calendar date and a clock time in your time zone.
 export const Ping = z.object({ day: z.iso.date(), time: Clock });
 
-// A reminder's columns, from `reminders r`, its pings sent or not in order.
+// A reminder's columns, from `reminders r`, its pings sent or not in order. Those sent before its last move to a later
+// day (`movedAt`, answers.ts) stay in reminder_pings but aren't read: they were for its old day, so they don't keep it in
+// the tray or move with it again.
 export const reminderColumns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_on::text as "happensOn",
   r.day::text as day, r.promise_id as "promiseId", r.switched_off_at is null as on, r.done_at is not null as done,
   coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI'),
                                               'sent', p.sent_at is not null) order by p.day, p.time)
-            from reminder_pings p where p.reminder_id = r.id), '[]') as pings,
+            from reminder_pings p where p.reminder_id = r.id
+              and (p.sent_at <= (r.undo ->> 'movedAt')::timestamptz) is not true), '[]') as pings,
   ${namesSql("r")} as names, (select b.counts_as from bubbles b where b.id = r.promise_id) as "countsAs"`;
 
 // SQL: the friends a reminder's line names (docs/copy.md, "Names in sentences"), from the reminders row `row`: its own

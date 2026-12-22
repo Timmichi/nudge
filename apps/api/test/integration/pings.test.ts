@@ -376,7 +376,6 @@ describe("a reminder moved to a new day", () => {
     expect((await run(at("2026-12-14T23:00:20Z"))).sent).toBe(1);
     accounts.clock.now = at("2026-12-17T15:00:00Z");
     expect(await pingsOf(a, photos.id, "2026-12-28")).toEqual([
-      { ...on("2026-12-14"), sent: true },
       { ...on("2026-12-28"), sent: false },
     ]);
     expect((await run(at("2026-12-17T15:01:00Z"))).sent).toBe(0);
@@ -396,7 +395,6 @@ describe("a reminder moved to a new day", () => {
     expect((await run(at("2026-12-14T23:00:20Z"))).sent).toBe(1);
     accounts.clock.now = at("2026-12-15T15:00:00Z");
     expect(await pingsOf(a, noah.id, "2026-12-28")).toEqual([
-      { ...on("2026-12-14"), sent: true },
       { ...on("2026-12-21"), sent: false },
     ]);
     expect((await run(at("2026-12-21T23:00:20Z"))).sent).toBe(1);
@@ -413,9 +411,21 @@ describe("a reminder moved to a new day", () => {
     });
     expect((await run(at("2026-12-14T23:00:20Z"))).sent).toBe(1);
     accounts.clock.now = at("2026-12-17T23:30:00Z");
-    expect(await pingsOf(a, photos.id, "2026-12-17")).toEqual([
-      { ...on("2026-12-14"), sent: true },
-    ]);
+    expect(await pingsOf(a, photos.id, "2026-12-17")).toEqual([]);
     expect((await run(at("2026-12-17T23:30:20Z"))).sent).toBe(0);
+  });
+
+  // From /code-review: "Photos" pinged Thu Dec 17 at 6 PM; that evening New day to Sat Dec 19, then to Sun Dec 20.
+  // Break: Thursday's ping moving again too, so the phone also pings on Friday, a day nobody picked.
+  it("pings once after two moves", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const photos = await remind(a, { happensOn: "2026-12-17", pings: [on("2026-12-17")] });
+    expect((await run(at("2026-12-17T23:00:20Z"))).sent).toBe(1);
+    accounts.clock.now = at("2026-12-18T00:00:00Z");
+    await pingsOf(a, photos.id, "2026-12-19");
+    expect(await pingsOf(a, photos.id, "2026-12-20")).toEqual([{ ...on("2026-12-20"), sent: false }]);
+    expect((await run(at("2026-12-18T23:00:20Z"))).sent).toBe(0);
+    expect((await run(at("2026-12-20T23:00:20Z"))).sent).toBe(1);
   });
 });

@@ -165,22 +165,16 @@ const listedReminders = listed();
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
     async tray(userId, today, ticked) {
-      const found = await pool.query<StoredReminder & { trayPings: Ping[] }>(
+      const found = await pool.query<StoredReminder>(
         // Ticked today, it stays, under the others; not one done with its promise (`withPromise`), which was never in
         // the tray (a promise's own pings never list, above).
-        // `trayPings`: not those sent before its last move to a later day (`movedAt`, answers.ts), which were for its old day.
-        `select ${reminderColumns},
-           coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI')))
-                     from reminder_pings p where p.reminder_id = r.id
-                       and (p.sent_at <= (r.undo ->> 'movedAt')::timestamptz) is not true), '[]') as "trayPings"
+        `select ${reminderColumns}
          from ${listed(`(r.done_at is null or (${daySql("r.done_at", "$2")} = $3::date
                          and not coalesce((r.undo ->> 'withPromise')::boolean, false)))`)}`,
         [userId, ticked.timeZone, ticked.today],
       );
       // Only what the tray holds: not one for a later day ticked from Coming up.
-      const rows = found.rows
-        .filter((r) => inTray({ day: r.day, pings: r.trayPings }, today))
-        .map(shown);
+      const rows = found.rows.map(shown).filter((r) => inTray(r, today));
       const open = rows.filter((r) => !r.done).sort(soonest);
       const done = rows.filter((r) => r.done).sort(soonest);
       return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));
