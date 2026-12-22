@@ -155,7 +155,7 @@ internal protocol APIProtocol: Sendable {
     func callOffPromise(_ input: Operations.callOffPromise.Input) async throws -> Operations.callOffPromise.Output
     /// Make it a reminder instead: called off before its day, and a reminder for the same day
     ///
-    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come, or with none one at its time if it has one still to come, else none (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
+    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come (none with Remind me off; then it has no ping) (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/make-reminder`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/make-reminder/post(makeReminderInstead)`.
@@ -843,7 +843,7 @@ extension APIProtocol {
     }
     /// Make it a reminder instead: called off before its day, and a reminder for the same day
     ///
-    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come, or with none one at its time if it has one still to come, else none (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
+    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come (none with Remind me off; then it has no ping) (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/make-reminder`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/make-reminder/post(makeReminderInstead)`.
