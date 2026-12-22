@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { forgetOldWords } from "../../src/modules/ai/calls.js";
+import { forgetOldWords, logCall } from "../../src/modules/ai/calls.js";
 
 // The agent's columns and checks (specs/010-nudge-agent, plan.md "Proposed tables"), before any route uses them: the
 // database refuses what the spec rules out even if the API forgot. The calls happen in June 2031, which only this test
@@ -60,7 +60,7 @@ const wordsOf = async (id: string) =>
 const words = { input: "Dinner with Noah Friday at 7", output: '{"line":"Here\'s a plan for Noah."}' };
 
 describe("ai_calls for the agent", () => {
-  // Plan: purposes gain tell, tidy, screen and (spec 015) read_lines; results gain off_topic, cannot_help, crisis and
+  // Plan: purposes gain tell, tidy, screen, look_up and (spec 015) read_lines; results gain off_topic, cannot_help, crisis and
   // blocked. Break: one of them left out of a check, so the agent's first call of that kind fails to log.
   it("take the agent's purposes and results", async () => {
     const userId = await newUser();
@@ -70,6 +70,8 @@ describe("ai_calls for the agent", () => {
     await call(userId, { purpose: "screen", actionId: null });
     // Notes' reading call (spec 015, migration 0026), a background job with no actionId.
     await call(userId, { purpose: "read_lines", actionId: null });
+    // A chat call that asked for look-ups (migration 0035), with its message's actionId.
+    await call(userId, { purpose: "look_up" });
     await expect(call(userId, { result: "maybe" })).rejects.toThrow(/ai_calls_result/);
     await expect(call(userId, { purpose: "chat", actionId: null })).rejects.toThrow(/ai_calls_purpose/);
   });
@@ -86,6 +88,7 @@ describe("ai_calls for the agent", () => {
   it("take a tell only with its actionId, and an actionId only on a draft, a tell or its screen", async () => {
     const userId = await newUser();
     await expect(call(userId, { actionId: null })).rejects.toThrow(/ai_calls_action_id/);
+    await expect(call(userId, { purpose: "look_up", actionId: null })).rejects.toThrow(/ai_calls_action_id/);
     await expect(call(userId, { purpose: "nightly_nudges" })).rejects.toThrow(/ai_calls_action_id/);
     await expect(call(userId, { purpose: "tidy" })).rejects.toThrow(/ai_calls_action_id/);
   });
@@ -123,6 +126,29 @@ describe("forgetOldWords", () => {
     await forgetOldWords(pool, NOW);
     expect(await wordsOf(old)).toEqual({ input_text: null, output_text: null });
     expect(await wordsOf(young)).toEqual({ input_text: words.input, output_text: words.output });
+  });
+});
+
+describe("ai_calls.lookups", () => {
+  const lookups = [{ tool: "find_notes", words: 3, friend: "all" as const, found: 7, chars: 812, ms: 14, ok: true }];
+
+  // Spec, "Keeping it safe", Logs: "ai_calls.lookups keeps, past the 14 days, only each look-up's name and sizes".
+  // Break: the column not written, or wiped with the words.
+  it("keep a look-up's name and sizes after its words are wiped", async () => {
+    const userId = await newUser();
+    const asked = { userId, purpose: "look_up" as const, inputTokens: 900, outputTokens: 60, result: "ok" as const };
+    const at = new Date(NOW.getTime() - 14 * 86_400_000);
+    await logCall(pool, { ...asked, actionId: randomUUID(), words: { input: "Who likes sushi?", output: "sushi" }, lookups }, at);
+    await forgetOldWords(pool, NOW);
+    const row = await pool.query("select input_text, output_text, lookups from ai_calls where user_id = $1", [userId]);
+    expect(row.rows).toEqual([{ input_text: null, output_text: null, lookups }]);
+  });
+
+  // Spec: "empty for other calls". Break: an answer's call logged with them, so they're counted twice.
+  it("refuse look-ups on any other call", async () => {
+    const userId = await newUser();
+    const answer = { userId, purpose: "tell" as const, inputTokens: 900, outputTokens: 60, result: "ok" as const };
+    await expect(logCall(pool, { ...answer, actionId: randomUUID(), lookups }, NOW)).rejects.toThrow(/ai_calls_lookups/);
   });
 });
 
