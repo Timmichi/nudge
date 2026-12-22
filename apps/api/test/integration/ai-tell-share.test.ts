@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { tell, type AboutFriend, type TellAsk } from "../../src/modules/ai/tell.js";
+import { formAnswer } from "../support/tell-form.js";
 
 // Spec 015 decision 22, "In the chat": Nudge's own words may use every note line, but an idea or a promise with
 // friends on it is a draft for them, and code drops one that repeats a line its share keeps from them. Anthropic is
@@ -42,10 +43,10 @@ const message = (json: unknown): Message =>
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
 // Anthropic, faked: the safety check passes and the message answers `answer`. Sentry, faked: what it was told.
-function answering(answer: unknown) {
+function answering(answer: Parameters<typeof formAnswer>[0]) {
   const reported: string[] = [];
   const ai: Ai = {
-    ask: (request) => Promise.resolve(message(request.max_tokens === SCREEN_MAX_TOKENS ? { harmful: false, self_harm: false } : { answer })),
+    ask: (request) => Promise.resolve(message(request.max_tokens === SCREEN_MAX_TOKENS ? { harmful: false, self_harm: false } : formAnswer(answer))),
     report: (problem) => reported.push(problem),
   };
   return { ai, reported };
@@ -87,13 +88,13 @@ const ask = (text: string, about: AboutFriend | null, alsoAbout: AboutFriend[] =
 const idea = (text: string, details: string) => ({ text, details, countsAs: "text", friends: ["f1"] });
 const plan = (details: string, friends: string[]) => ({
   kind: "promise",
-  ref: null,
+  ref: "",
   what: "Dinner with Sam and Priya",
   details,
   day: "2033-05-20",
   dayAsDate: "2033-05-20",
   dayFromNote: 0,
-  time: null,
+  time: "",
   timeWords: "",
   friends: friends.map((ref) => ({ name: ref === "f1" ? "Sam" : "Priya", friend: ref, between: [] })),
   countsAs: "meet_up",
@@ -117,7 +118,7 @@ describe("a draft that repeats a note line it may not use", () => {
   it("lets Nudge's own words use every line", async () => {
     const user = await newUser();
     const words = "You noted Sam has been on Lexapro since March, and he goes to church most Sundays.";
-    const { ai } = answering({ kind: "talk", talk: words, offer: [], refs: [3, 4] });
+    const { ai } = answering({ kind: "talk", talk: words, refs: [3, 4] });
     expect(await tell(ai, pool, user, ask("what do I know about Sam?", sam), randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: words });
   });
 
