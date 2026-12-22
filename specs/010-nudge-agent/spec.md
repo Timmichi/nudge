@@ -8,7 +8,8 @@ the rest on 2026-12-14. On 2026-12-16 Tim narrowed the pause to clearly heinous 
 (decision 9), and said when the consent sheet shows (decision 8); words stay 14 days (decision 10).
 On 2026-12-20 Tim asked for the chat to talk first and save when you're ready, and approved section "Talk first,
 save when you're ready" the same day ("go with your pick for everything"); the rules it changes below are marked
-(talk first).
+(talk first). On 2026-12-22 Tim asked for the chat to feel like talking to an agent (section "The chat feels like an
+agent"); the rules it changes are marked (agent feel).
 
 **The name.** "The Nudge agent" is the AI behind the action bar, the chat and every Ask Nudge pill, in documents and
 code (`agent`). On screen it is just "Nudge" ("Tell Nudge anything…", "Ask Nudge"): "agent" is an insider word.
@@ -74,8 +75,9 @@ is saved: the card's saved line says it.
   words. Both kinds carry the AI tag and Report.
 - The consent sheet's wording (Fixed words, below) adds talking, and sorting your notes by who they're about (spec
   015, #648).
-- Memory within a chat: the model gets the last 20 turns (was 10). Nothing is summarised: a summary can drop what
-  you said (research report, the inbox agent that lost "STOP"). A chat still clears at 3 AM or with New chat.
+- Memory within a chat: the model gets the last 20 turns (was 10), and only today's (agent feel). Nothing is
+  summarised: a summary can drop what you said (research report, the inbox agent that lost "STOP"). The chat on the
+  phone is never cleared by itself (agent feel; was: at 3 AM or with New chat).
 - The safety check reads your last 3 turns as context, so risk that builds over a conversation is seen (research
   report: models miss most there), but judges only the new message: one message brings at most one strike and one
   crisis screen, and an earlier turn is never flagged again.
@@ -153,7 +155,8 @@ card when you're ready, you tap. Nothing is saved, sent or changed until you tap
     feedback?" with a feedback card (your words, editable) → **Send feedback** opens iOS's mail sheet in the app,
     filled in to `support@trynudge.so` with your words and the app version; you tap Send. No email
     service of our own. "Noah's app is confusing" is about Noah, not Nudge.
-11. **See what Nudge can do.** A new or empty chat shows 3 suggestion chips, different each time, using your real
+11. **See what Nudge can do.** The light open (agent feel) shows 3 suggestion chips above the box, in one row that
+    scrolls sideways, different each time, using your real
     friends where it can ("Dinner with Noah Friday at 7", "Remind me about Ana's birthday", "Ideas for Sam", "Draft
     a text to Mom", "Send feedback about Nudge"). Tapping one fills the box; it doesn't send. The pill's placeholder
     can rotate too ("Tell Nudge anything…", "Try: remind me to call Mom Sunday"). A fixed list in code, no AI call
@@ -168,6 +171,98 @@ friends and plans is in, however casual. It is never a companion or a therapist 
 saved, never sends anything, and never acts on its own (later features come back to the founder as their own
 decision, with their own tests).
 
+## The chat feels like an agent (Tim, 2026-12-22)
+
+Tim wanted the chat to feel like talking to an agent, like the Claude app or Muse, while keeping the light open Tim
+likes. Board "Exploring · chat that feels like an agent" (`nudge-explore-social.pen`), frames 1 to 6, with the
+changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" line, no New chat).
+
+**For Tim's OK (two API changes, no new tables).**
+- `POST /v1/agent/messages`' answer gains `looked`: up to 3 lines the server writes about what it sent to the AI or
+  checked, shown above Nudge's reply. Example: `"looked": [{ "text": "Looked at your notes about Noah", "details":
+  [], "friendId": "…" }, { "text": "Checked your Saturday", "details": ["Sat, Dec 26: nothing else planned", "Nothing
+  with Noah since Dec 5"], "friendId": null }]`.
+- New `GET /v1/knows`, for the What Nudge knows page (frame 6): `{ "you": [{ "lineId": "…", "text": "Vegetarian",
+  "from": "notes", "day": "2026-12-03" }], "friends": [{ "friendId": "…", "count": 6, "newest": "Leaving for
+  Indonesia in March" }] }`. Removing an item uses the routes that exist
+  (`PATCH /v1/notes/lines/:id`, `DELETE /v1/friends/:id/patterns/:key`).
+- Nothing else changes: the app sends only today's turns in `turns`, which it already sends.
+
+**Where it lives: a sheet, not a tab.**
+- **The light open** (frame 1). Tapping "Tell Nudge anything…" on Today, or the orb on another tab, opens only the
+  box on the keyboard, with Today still behind it, and 3 suggestion chips above it in one row that scrolls sideways
+  (item 11). No chat shows until you send.
+- **After you send** (frame 2), the sheet rises from the box to nearly full screen, with a sliver of Today showing
+  at the top. It shows only this exchange: your message and Nudge's answer, with "Earlier" at the top. Scrolling up,
+  or tapping Earlier, shows the history above.
+- **Done, or a swipe down** closes it, back into the pill or orb.
+- **Light or the whole chat.** The light open shows the first time, after an hour with no message from you, and on a
+  new Nudge day (from 3 AM). Within an hour of your last message, the pill opens the whole chat where you left off.
+  An Ask Nudge pill always opens the whole chat with its card pinned, as today.
+- The sheet is less see-through than today's, so longer replies stay easy to read over Today.
+- **Soft glass at the edges** (Tim, 2026-12-22: "a modern blurred glass feel like Claude or Muse as you scroll, at
+  the top and bottom edges. It should be elegant, not annoying"). Messages scrolling under the header (Nudge, ⋯,
+  Done) and under the box soften into a gentle blur that fades in over a short distance: no hard line, no dark band.
+  The edge is clear when nothing is under it, and text stays readable through it. Builder: use iOS 26's own scroll
+  edge effect (`scrollEdgeEffectStyle(.soft, for:)`, as `Chrome/ListPage.swift` already does at the top), not a
+  hand-made gradient.
+
+**How replies look** (frames 2 and 3).
+- Nudge's replies are plain text across the sheet, with no bubble and no mark beside each line. Your messages sit in
+  a soft bubble on the right.
+- Light formatting only: short paragraphs, a bold lead-in, a short list. The model writes a small set of Markdown
+  (blank lines between paragraphs, `**bold**`, and `- ` list items, at most 3); the app shows those and shows any
+  other mark as plain text. Replies stay short: 2 or 3 sentences plus at most that list, within the 400 characters
+  (formatting marks not counted). Example: "That's a big move. March is about 10 weeks away, so there's time to plan
+  something good. Two ideas from your notes:" then "**Ramen on 24th** You wrote on Nov 28 that Noah keeps asking to
+  go back." and "**A day at Point Reyes** Noah said in October that he's never seen the lighthouse.", then "Want to
+  plan one of these?".
+- **Word by word.** The phone types out the finished, checked answer word by word, about 40 words a second and never
+  longer than 1.5 seconds in all; cards show once the words are done. With Reduce Motion the reply shows whole. The
+  server doesn't change: it still checks the whole answer before sending it, so nothing shows that is later taken
+  back. While Nudge works, its mark breathes where the reply will go ("While Nudge works", below), and Send becomes
+  Stop: Stop drops the answer when it comes, and the message still counts toward the day's 100. Real streaming is a
+  later step (Later).
+- **What Nudge looked at.** Above a reply, a small line says what Nudge looked at: "Looked at your notes about
+  Noah" for each friend whose notes or What Nudge knows went with the message, and "Checked your Saturday" when the
+  answer has a promise card with a day. The server writes these from what it sent to the AI or checked in code,
+  never the model, so they can't claim a step that didn't happen (Nudge has no tools). For the day, code reads what's
+  on that day and when you last did something with the friend, after the answer. Tapping a notes line opens that
+  friend's page at their notes (`specs/015-notes`, I6); tapping a day line opens it in place, showing what code found
+  ("Sat, Dec 26: nothing else planned", "Nothing with Noah since Dec 5").
+- **Copy and Retry** sit quietly under talk replies only, beside the AI tag. Copy copies the reply's words. Retry
+  shows on the newest talk reply while none of its cards is saved; it asks again for the same message, the new reply
+  takes the old one's place, and it counts toward the day's 100. To change a card, you say what to change or tap the
+  part, as today. Report stays on press and hold (decision 8).
+
+**History** (frame 4).
+- The chat is kept on the phone and never cleared by itself, with day dividers: "Today", "Yesterday", then "Mon,
+  Dec 21".
+- Cards from earlier days shrink to one line that says what happened: "Promised · Dinner with Priya · Sat 7:00 PM",
+  "Not saved · Reminder · Get Priya a card". Tapping a saved one opens it. Tapping a "Not saved" one puts its words
+  back in the box ("Get Priya a card"), so you can ask again. Today's cards stay whole.
+- Under the first divider of each new day, one quiet line: "Nudge starts fresh each day. It still has what you saved
+  and What Nudge knows."
+- The ⌄ button ("Back to the newest", below) takes you back to the newest.
+
+**What the AI reads.** Only today's messages (since 3 AM), the last 20 turns at most, plus your notes, What Nudge
+knows and How you talk (`specs/015-notes`, once built), chosen as decision 11 says. Older days stay on the phone for you to
+read; they never go to the AI. The server still keeps no chat history.
+
+**The menu (⋯)** (frame 5), next to Done:
+- **What Nudge knows** opens frame 6: About you (your Me facts), How you talk (`specs/015-notes`, "How you talk"),
+  and About your friends (one row per friend, "Noah · 6 things", opening their page). Each item shows where it came
+  from and its day, with × to remove it. "Tell Nudge something about you" opens the box. The page ends: "Nudge keeps
+  practical things and how you write. It never keeps how you feel." The board's "New" badge waits (Later): nothing
+  records when an item joined.
+- **Clear chat**, in red: "Deletes every message on this phone. What you saved stays." An iOS confirm asks first
+  ("Clear chat?", **Clear chat** in red, **Cancel**).
+- No New chat: the chat starts fresh for the AI each day by itself.
+
+**Dropped as confusing** (Tim, 2026-12-22: "I would drop it if it's confusing"): no "Saved to What Nudge knows" line
+with Undo under a reply, and no "Nudge will remember this" label. Saving news still goes through the note card, as
+today; What Nudge knows fills from your notes as `specs/015-notes` says.
+
 ## How it looks and sounds
 
 - **Nudge's mark:** two realistic soap bubbles with a rainbow film, a big one and a small one beside it (decided
@@ -176,8 +271,8 @@ decision, with their own tests).
 - **While Nudge works** ("cooking"): the big bubble breathes and small bubbles rise off it, wobble and pop into
   rainbow droplets (preview `nudge-shots/logo/round6-cooking.mp4`). With Reduce Motion, a slow fade instead. The
   mark and the animation are a NudgeUI change: their own PR with previews, approved before anything uses them.
-- **Voice:** in a talk answer (talk first), Nudge's own words: 2 or 3 short sentences, at most 400 characters, plain,
-  no emoji, written to `docs/copy.md`, never claiming something was saved. Around cards, one short, warm line
+- **Voice:** in a talk answer (talk first), Nudge's own words: 2 or 3 short sentences, plus at most a short list (agent
+  feel), at most 400 characters, plain, no emoji, written to `docs/copy.md`, never claiming something was saved. Around cards, one short, warm line
   before them, with the friend's name, no emoji, at most 100 characters ("Here's
   a plan for Noah."). No human name, no personality, never asks how you feel. The server writes this line from the
   answer, never the model (in a talk answer the model writes the reply, and code drops one that claims a save), so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
@@ -200,17 +295,14 @@ decision, with their own tests).
     Phone numbers and emails in your words are swapped for markers ("[email 1]") before tidying and put back
     after; if a marker comes back missing, your raw words stay. Tidied words only fill the box: they are checked
     like any message when you send them.
-- **One running chat:** closing Nudge keeps the conversation, and reopening shows it where you left it (check your
-  notes, come back). **New chat** clears it, and it starts fresh at the new day (3 AM). The chat itself is kept on the
-  phone (the server keeps no chat history, only each call's words for 14 days, decision 10); the model gets the
-  last 20 turns (talk first; was 10), never a summary.
+- **One running chat** (agent feel): one long chat kept on the phone with day dividers, never cleared by itself;
+  the model gets only today's turns (section "The chat feels like an agent"). The server keeps no chat history, only
+  each call's words for 14 days (decision 10). Was: New chat cleared it, and it cleared at 3 AM.
 - **Opening and closing** (Tim, 2026-12-18: "a smooth transition opening up from the small one to the big one"):
-  the chat grows out of what you opened it from, in one motion. Sent from the box, the box stays where it is with
-  your words and the keyboard stays up; the chat grows up from it, and its own box, in the same place, takes the
-  keyboard over. Opened from the pill on Today or the orb on the other tabs, it grows out of that. Done, or a drag
-  down from its top, shrinks it back into the pill or orb as the keyboard goes down. With Reduce Motion it fades in
-  and out. The one-time OK before Nudge uses AI (decision 8) puts the keyboard away, so your words and the card
-  both show.
+  the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
+  box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as
+  the keyboard goes down. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
+  puts the keyboard away, so your words and the card both show.
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows at the
   right end of the ＋ Promise, ＋ Reminder and ＋ Note row, with a count when messages came while you were up there.
   Tapping it scrolls smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you
@@ -575,6 +667,9 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 
 ## Later
 
+- Real streaming (agent feel): the server sends the reply as the model writes it. It needs the answer checks to work
+  on a reply still being written, with cards held back until the whole answer passes.
+- The "New" badge in What Nudge knows (board frame 6): needs the day each item joined.
 - A counter near the limit ("1,850 / 2,000") and a greyed-out Send over it: both change the approved ActionBox piece,
   so they wait for its own PR and Tim's OK. Until then Send gives the Too long line.
 - The mic in the Text draft's Change it field: Tim approved the Text draft with "no mic in the field until F9", so it

@@ -56,7 +56,8 @@ included, through `POST /v1/bubbles`.
 - **NudgeUI first, each its own PR with previews for the founder's OK:** the two-bubble mark and its cooking
   animation; the chat (Nudge's line, cards, the in-place change line with Undo, suggestion chips); the listening bar;
   the consent sheet; the crisis screen. The reminder card (F11a) is `specs/012-reminders` I1; the chat uses it.
-- **The chat** opened from the pill, the orb and every Ask Nudge pill; kept on the phone until New chat or 3 AM.
+- **The chat** opened from the pill, the orb and every Ask Nudge pill; kept on the phone, never cleared by itself,
+  and only today's turns sent (spec, "The chat feels like an agent", 2026-12-22).
 - **Speaking**: SpeechAnalyzer on the phone, tap to start, ✓ to finish, 2 minutes; then `tidy`.
 
 ## Setup only the founder can do

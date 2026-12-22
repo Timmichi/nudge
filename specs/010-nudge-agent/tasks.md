@@ -30,6 +30,21 @@ can do. Server (S) and iOS (I) run as two tracks once F6 is merged; I1 to I4 don
 - [ ] **T1 to T6. Talk first** (`plan.md`, "Talk first: how it's built"). Shows: a talk answer with an offer; a reply
   that claims a save dropped; 101st chat message stopped while a reroll still works; the offer's four board states on
   the simulator; the consent sheet's new words.
+- [ ] **A0. F: OK `looked` and `GET /v1/knows`** (spec, "The chat feels like an agent", For Tim's OK).
+- [ ] **A1. Server: `looked`.** Shows: "Looked at your notes about Noah" only when Noah's lines or facts went;
+  "Checked your Saturday" with "Sat, Dec 26: nothing else planned" for a card on an empty day, and the plan's name
+  when one is there; none for a talk answer with no card.
+- [ ] **A2. Server: replies with light formatting.** The prompt's Markdown set and the list of at most 3; eval cases
+  for a reply with a list staying under 400 characters, written, not run (AI tests are by hand).
+- [ ] **A3. NudgeUI: the chat's new pieces** (plain reply with formatting, your bubble, the looked line open and
+  shut, Copy and Retry, a day divider with its line, a one-line older card), previews, F's OK.
+- [ ] **A4. iOS: the light open and the rising sheet.** Shows: the box alone with chips; sending raises the sheet
+  with "Earlier"; within the hour the pill opens the whole chat; after an hour, or after 3 AM, light again; soft
+  edges at the top and the box.
+- [ ] **A5. iOS: history.** Shows: yesterday under its divider, its cards one line; a "Not saved" card puts its words
+  back in the box; only today's turns sent; Clear chat after its confirm; no New chat.
+- [ ] **A6. iOS: word by word, Stop, Copy and Retry.**
+- [ ] **A7. `GET /v1/knows` and the What Nudge knows page** from the menu (How you talk joins with spec 015's).
 - [ ] **8. F: the setup steps in `plan.md`.** I'll give the clicks.
 - [ ] **9. F: on your iPhone,** talk to Nudge for a day; then the pre-launch attack scan.
 - [ ] **10. Close F9:** tick `spec.md`'s criteria, each with its test or your check.
