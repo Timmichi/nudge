@@ -31,8 +31,8 @@ struct ListPage<Pinned: View, Content: View>: View {
         let collapse = HeaderCollapse.progress(scrolled: scrolled)
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                // The page's own title: on a tab change it crossfades with its page; only the small line rolls (spec
-                // 009, Tim 2026-12-15).
+                // The page's own title: on a tab change it swaps with its page; only the small line rolls (spec 009,
+                // Tim 2026-12-15).
                 PageTitle(tab.rawValue, collapse: collapse)
                 content
             }
@@ -71,9 +71,9 @@ struct ListPage<Pinned: View, Content: View>: View {
 /// going between them the menu stays put, the small line rolls over to the next tab's letter by letter (with Reduce
 /// Motion it crossfades), and the bar's one-line title crossfades in place. It collapses with the list showing. While
 /// Today shows (it has its own header) it's hidden and its small line says Today's, so it rolls from Today's to the
-/// list's as it fades in, and back as it fades out (spec 009). Hidden, it's also at rest with nothing of a list's own
-/// (no folded title, frost or Add a friend), so it fades in from that, never from the last list's, which may not be the
-/// one coming (from /code-review).
+/// list's as it shows, and back as it hides; it shows and hides in one frame with the pages (spec 009). Hidden, it's
+/// also at rest with nothing of a list's own (no folded title, frost or Add a friend), so it comes in from that, never
+/// from the last list's, which may not be the one coming (from /code-review).
 struct ListTabsHeader: View {
     let chrome: ChromeState
     /// Each list tab's small line ("27 friends · 3 need you").
@@ -95,7 +95,7 @@ struct ListTabsHeader: View {
             }
         }
         .contentTransition(reduceMotion ? .opacity : .numericText())
-        .animation(NudgeMotion.tabHeader(shown: shown)) { $0.opacity(shown ? 1 : 0) }
+        .animation(nil) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
     }

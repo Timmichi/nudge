@@ -155,7 +155,7 @@ struct CondenseRule {
 }
 
 extension EnvironmentValues {
-    /// The small line of the list tab showing, for Today's header to roll to while it fades out (spec 009). Nil
+    /// The small line of the list tab showing, for Today's header to roll to while it hides (spec 009). Nil
     /// outside the tabs (previews).
     @Entry var listLine: String?
 }

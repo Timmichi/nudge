@@ -90,7 +90,7 @@ struct TodayView: View {
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
     /// The list tab's small line: while Today is hidden its header says it, so on a tab change Today's rolls over to it
-    /// as it fades out, and back as it fades in, in step with the list's header (spec 009).
+    /// as it hides, and back as it shows, in step with the list's header (spec 009).
     @Environment(\.listLine) private var listLine
     /// The day showing: 0 is today, 1 the first of `nextDays` (spec F3, Q25).
     @State private var selected = 0
