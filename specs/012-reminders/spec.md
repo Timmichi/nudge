@@ -111,8 +111,10 @@ and details he can see at a glance.
   - the time: tap it for a small tray in the keyboard's place with the next 7 days and the time wheel, × and ✓; it
     changes the time the row shows, and any other times stay as they are;
   - who it's for: tap the name or face for the same small tray with Me and your friends' faces;
-  - the details: tap the note mark, then the words in the bubble to change them; Done saves.
-  Holding a row still offers Make it a promise, Done, Edit (the words, in the row) and Delete. The hint reads "Tap the
+  - the details: tap the note mark, then the words in the bubble to change them; Done saves. One with none gets them
+    from Add details in its hold menu: the empty bubble opens with the keyboard.
+  Holding a row still offers Make it a promise, Done, Edit (the words, in the row), Add details (with none yet) and
+  Delete. The hint reads "Tap the
   words to change them · swipe right when done".
 - **The tray stays open until you close it** (Tim, 2026-12-21: "the reminders tab closes too easily"). It closes on
   its own close, the reminders button, a tap on the page, another tab, another day, holding a bubble, the action bar

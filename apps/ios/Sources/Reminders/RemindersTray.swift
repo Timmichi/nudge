@@ -49,7 +49,8 @@ struct RemindersTray: View {
                     friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
                     peeking: peeking == reminder.id ? peekWords : nil,
                     changing: changing?.reminder.id == reminder.id ? words : nil,
-                    beforeCard: finishChanging, peek: { peek(reminder) }, open: { open(reminder, $0) }
+                    beforeCard: finishChanging, peek: { peek(reminder) }, addDetails: { addDetails(reminder) },
+                    open: { open(reminder, $0) }
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
@@ -130,6 +131,12 @@ struct RemindersTray: View {
         endPicking()
         details = reminder.details
         peeking = reminder.id
+    }
+
+    /// Add details, from the row's menu: its empty bubble opens with the keyboard (today's reminders have no card).
+    private func addDetails(_ reminder: ReminderItem) {
+        peek(reminder)
+        detailsTyping = true
     }
 
     /// The bubble closes, and its words are saved if they changed.
@@ -255,6 +262,8 @@ private struct TrayRow: View {
     let beforeCard: () -> Void
     /// The note mark was tapped: its details bubble opens.
     let peek: () -> Void
+    /// Add details in its menu, for one with none.
+    let addDetails: () -> Void
     /// Its words, time, or name or face were tapped.
     let open: (ReminderRow.Part) -> Void
     @State private var ticked = false
@@ -284,7 +293,7 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: ticked, tick: tick, peek: reminder.details.isEmpty ? nil : peek, open: open, changing: changing
+            }, done: ticked, tick: tick, peek: hasMark ? peek : nil, open: open, changing: changing
         )
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
@@ -312,7 +321,7 @@ private struct TrayRow: View {
                 makePromise: {
                     beforeCard()
                     store.makePromise(from: reminder, friend: friend)
-                }, done: tick, edit: edit,
+                }, done: tick, edit: edit, addDetails: reminder.details.isEmpty ? addDetails : nil,
                 delete: { Task { await store.delete(reminder) } })
         }
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
@@ -324,6 +333,9 @@ private struct TrayRow: View {
         .accessibilityAction(named: "Edit", edit)
         .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
     }
+
+    /// Its note mark shows while it has details or its bubble is open.
+    private var hasMark: Bool { !reminder.details.isEmpty || peeking != nil }
 
     /// What the row uncovers as it slides: sage with a check to the right, red with a bin to the left. The icon pops
     /// once the row is past the line.

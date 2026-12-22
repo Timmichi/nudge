@@ -361,6 +361,8 @@ public struct ReminderDetailsPeek: View {
                         if words.typing.wrappedValue != now { words.typing.wrappedValue = now }
                     }
                     .onChange(of: words.typing.wrappedValue) { _, now in focused = now }
+                    // Opened to add details: the keyboard comes with it.
+                    .onAppear { focused = words.typing.wrappedValue }
                     .accessibilityLabel("Details")
             } else {
                 Text(details).font(Self.font).foregroundStyle(NudgeColor.ink)
@@ -458,15 +460,18 @@ public struct ReminderRowMenu: View {
     let makePromise: () -> Void
     let done: () -> Void
     let edit: () -> Void
+    let addDetails: (() -> Void)?
     let delete: () -> Void
 
+    /// - Parameter addDetails: for one with no details yet; nil leaves it out.
     public init(
         makePromise: @escaping () -> Void, done: @escaping () -> Void, edit: @escaping () -> Void,
-        delete: @escaping () -> Void
+        addDetails: (() -> Void)? = nil, delete: @escaping () -> Void
     ) {
         self.makePromise = makePromise
         self.done = done
         self.edit = edit
+        self.addDetails = addDetails
         self.delete = delete
     }
 
@@ -474,6 +479,7 @@ public struct ReminderRowMenu: View {
         Button("Make it a promise", systemImage: "hand.raised", action: makePromise)
         Button("Done", systemImage: "checkmark.circle", action: done)
         Button("Edit", systemImage: "pencil", action: edit)
+        if let addDetails { Button("Add details", systemImage: "note.text", action: addDetails) }
         Button("Delete", systemImage: "trash", role: .destructive, action: delete)
     }
 }
