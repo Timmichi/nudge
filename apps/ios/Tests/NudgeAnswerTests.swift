@@ -149,6 +149,8 @@ import Testing
         #expect(tomorrow()?.open == ["w1", "n1"])
         #expect(tomorrow()?.faces == ["Sam 1", "Noah 1"])
         #expect(tomorrow()?.total == 2)
+        // So Today floats it into tomorrow's pill as it leaves, rather than swelling away.
+        #expect(store.isSentAway("n1"))
 
         held.release()
         try await sending.value
@@ -187,6 +189,7 @@ import Testing
         }
         try await sending.value
         #expect(store.board?.days.first?.open.map(\.id) == ["n1"])
+        #expect(!store.isSentAway("n1"))
 
         let keeping = Task { await store.keep(try nudge(store)) }
         await held.sent()
@@ -219,6 +222,16 @@ import Testing
         secondRead.release()
         await sending.value
         await keeping.value
+    }
+
+    // Tim, 2026-12-22: a bubble sent to tomorrow floats into tomorrow's pill, and its friend's photo joins the pill as
+    // it lands. Break: the photo already there while the bubble is on its way, or a friend with another bubble that
+    // day dropped from the pill meanwhile.
+    @Test func aPillWaitsForTheBubbleFloatingIntoIt() {
+        let faces = [StripFace(name: "Sam"), StripFace(name: "Noah", count: 2), StripFace(name: "Priya")]
+        let waiting = TodayView.faces(faces, without: ["Priya", "Noah"])
+        #expect(waiting.map(\.name) == ["Sam", "Noah"])
+        #expect(waiting.map(\.count) == [1, 1])
     }
 
     // Break (Claude on #777): answering a nudge drops the server's line, so "I can't make it" on a rhythm nudge for

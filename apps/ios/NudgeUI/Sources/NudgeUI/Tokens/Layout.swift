@@ -115,6 +115,17 @@ public enum NudgeMotion {
         reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.9)
     }
 
+    /// A bubble sent to another day with Not today floats into that day's pill in the strip (Tim, 2026-12-22: "it should
+    /// float off the screen to the right"): easing in and out over 0.45 s, since on a spring such as `grow` it was there
+    /// in a quarter of a second, too fast to follow; bowing this far right on its way, in points, and shrinking to a
+    /// photo's size. The pill gives a small pop (`land`, to this scale) as it arrives, this long after it set off, just
+    /// before it has faded. A plain fade with Reduce Motion.
+    public static let sent = Animation.easeInOut(duration: 0.45)
+    public static let sentBow: CGFloat = 60
+    public static let sentSize: CGFloat = 20
+    public static let sentLands = Duration.milliseconds(380)
+    public static let landedPop: CGFloat = 1.12
+
     /// Today's bubbles' soft physics (spec F3): the motion prototype's numbers, to tune on a phone.
     public enum Bubbles {
         /// How hard a bubble is pulled toward its spot, per second squared, and how much its speed is damped per
