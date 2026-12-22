@@ -203,9 +203,8 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
   card saves it the other way from how it starts (off with a time, on without); from then on the switch stays as the
   user left it.
 - Promises made before F11 ships start with the row off, so nothing pings by surprise.
-- "Make it a reminder instead" keeps the promise's pings still to come. With Remind me on and none left, it gets one
-  at the promise's time if that's still to come (a day and a time: one ping at that time); with Remind me off, or no
-  time, none: it waits in the tray on its day. The promise is called off before its day, which never counts against you.
+- "Make it a reminder instead" keeps the promise's pings still to come. With none (Remind me off, or no time), it has
+  no ping: it waits in the tray on its day. No ping is added by itself. The promise is called off before its day, which never counts against you.
 - One-tap Remind me (after a call-off, after a rhythm renewal) saves at once for today at the default time (9 AM, or an
   hour from now once that has passed; it has a time, so it pings) and shows
   the pill "Reminder at 4:15 PM · Undo"; in the check-in it is saved on its tap, like every check-in answer, and another answer on the row deletes it.
