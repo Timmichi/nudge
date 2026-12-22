@@ -89,6 +89,14 @@ describe("POST /v1/notes/today/lines", () => {
     expect((await notesOf(a)).map((n) => n.day)).toEqual(["2026-12-15"]);
   });
 
+  // Tasks S4: a line saved from the chat is dated as a typed one is ("Saturday" said on Tue Dec 15 is Sat Dec 19).
+  // Break: only pages saved from Notes get dates.
+  it("dates the line by its words", async () => {
+    await remember(a, [sam], "Sam's party Saturday");
+    const page = (await request(a, "GET", "/v1/notes/2026-12-15")).json<{ lines: { dates: unknown[] }[] }>();
+    expect(page.lines[0]?.dates).toEqual([{ place: 1, on: "2026-12-19", until: null, span: "day", sure: true }]);
+  });
+
   // "A resent actionId finds that line and saves nothing twice", even after the day turns. Break: a resend adding the
   // line again, or tagging it twice.
   it("answers a resend with the line already saved, once", async () => {

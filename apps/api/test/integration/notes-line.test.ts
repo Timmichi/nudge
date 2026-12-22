@@ -192,13 +192,8 @@ describe("PATCH /v1/notes/lines/:id", () => {
   // away". Break: confirm leaving the "?", a fix keeping the old span, or No date leaving the chip.
   it("confirms, fixes or removes a date by its place", async () => {
     const interview = line("Noah has an interview next week, then moves sometime next month");
+    // Saving dates it by code (S4): "Week of Dec 28?" and "January?".
     await save(a, null, [interview]);
-    await pool.query(
-      `insert into note_line_dates (line_id, user_id, place, starts_on, ends_on, span, words, state)
-       values ($1, $2, 1, '2026-12-28', '2027-01-03', 'week', 'next week', 'guessed'),
-              ($1, $2, 2, '2027-01-01', '2027-01-31', 'month', 'sometime next month', 'guessed')`,
-      [interview.id, a.id],
-    );
     const sure = await changed(a, interview.id, { date: { place: 1, to: "confirm" } });
     expect(sure.lines[0]?.dates[0]).toEqual({ place: 1, on: "2026-12-28", until: "2027-01-03", span: "week", sure: true });
     const fixed = await changed(a, interview.id, { date: { place: 2, to: { on: "2027-01-09" } } });

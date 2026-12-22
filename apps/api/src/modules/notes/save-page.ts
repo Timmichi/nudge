@@ -1,6 +1,6 @@
 // Saving a day's page as typed (specs/015-notes, plan.md "Saving and tagging"): keeps line ids, gives new lines today as
-// their written day, splits pasted text into lines (linePieces), and tags names code knows (codeTags). Never logs the
-// words.
+// their written day, splits pasted text into lines (linePieces), tags names code knows (codeTags) and dates new and
+// changed lines (dateByCode). Never logs the words.
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
@@ -8,6 +8,7 @@ import { soundsLikeCrisis } from "../../rules/crisis.js";
 import { linePieces } from "../../rules/note-lines.js";
 import { codeTags, type TaggableFriend } from "../../rules/note-tags.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
+import { dateByCode } from "./dates.js";
 import { NOTE_MAX } from "./lines.js";
 import { type Db, type Page, readPage, titleFor } from "./pages.js";
 
@@ -103,14 +104,18 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
         const noteId = saved.rows[0]?.id;
         if (noteId === undefined) throw new Error("saving a page returned no note");
         const before = new Map(
-          (await db.query<{ id: string; text: string }>("select id::text, text from note_lines where note_id = $1", [noteId])).rows.map((l) => [l.id, l.text]),
+          (
+            await db.query<{ id: string; text: string; written_on: string }>("select id::text, text, written_on::text from note_lines where note_id = $1", [
+              noteId,
+            ])
+          ).rows.map((l) => [l.id, l]),
         );
         await db.query("delete from note_lines where note_id = $1 and not (id = any($2::uuid[]))", [noteId, lines.map((l) => l.id)]);
         const friends = await yourFriends(db, userId);
         let crisis = false;
         for (const [position, line] of lines.entries()) {
           const was = before.get(line.id);
-          if (was === line.text) {
+          if (was?.text === line.text) {
             await db.query("update note_lines set position = $2 where id = $1 and user_id = $3", [line.id, position, userId]);
             continue;
           }
@@ -120,14 +125,15 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
               [line.id, noteId, userId, position, line.text, today],
             );
           } else {
-            // New words are read again; a date whose words are gone goes with them.
+            // New words are read again (a date whose words are gone goes with them, in dateByCode).
             await db.query("update note_lines set position = $2, text = $3, read_at = null where id = $1 and user_id = $4", [line.id, position, line.text, userId]);
             // New words are asked about afresh: an old "Sam?" goes, and code (here) and the reading call ask again.
             await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = 'unsure'", [line.id, userId]);
-            await db.query("delete from note_line_dates where line_id = $1 and user_id = $2 and strpos(lower($3), lower(words)) = 0", [line.id, userId, line.text]);
           }
           crisis ||= soundsLikeCrisis(line.text);
           await tagByCode(db, userId, noteId, line.id, line.text, friends);
+          // Dates count from the day the line was written, never the day of the edit.
+          await dateByCode(db, userId, line.id, line.text, was?.written_on ?? today);
         }
         return { status: "saved", page: await readPage(db, userId, day), crisis };
       });

@@ -21,6 +21,7 @@ interface Line {
   writtenOn: string;
   tags: { friendId: string; state: string }[];
   unsure: { said: string; friendIds: string[] }[];
+  dates: { place: number; on: string; until: string | null; span: string; sure: boolean }[];
 }
 interface Page {
   day: string;
@@ -139,6 +140,78 @@ describe("PUT /v1/notes/:day", () => {
     await pool.query("update notes set deleted_at = now() where user_id = $1", [a.id]);
     const refused = await save(a, "2026-12-21", null, [line("Back again")]);
     expect([refused.statusCode, refused.json()]).toEqual([409, { error: "in_recently_deleted" }]);
+  });
+
+  // Tasks S4: "next week" written Mon Dec 21 is "Week of Dec 28?"; a typo fix keeps the date; changed date words are
+  // read against the line's written day, not today. Break: no date written on save, an edit re-reading a confirmed
+  // date, or "Wednesday" counted from the day of the edit.
+  it("dates a line on save from its written day, and an edit keeps the date", async () => {
+    const interview = line("Noah has an interview next week");
+    const surgery = line("Priya's surgery Tuesday");
+    const first = (await save(a, "2026-12-21", null, [interview, surgery])).json<Page>();
+    expect(first.lines.map((l) => l.dates)).toEqual([
+      [{ place: 1, on: "2026-12-28", until: "2027-01-03", span: "week", sure: false }],
+      [{ place: 1, on: "2026-12-22", until: null, span: "day", sure: true }],
+    ]);
+    await call(a, "PATCH", `/v1/notes/lines/${interview.id}`, { date: { place: 1, to: "confirm" } });
+    accounts.clock.now = la("2026-12-28T10:00:00");
+    const version = (await page(a, "2026-12-21")).version;
+    const edited = (
+      await save(a, "2026-12-21", version, [
+        { id: interview.id, text: "Noah has an intervew next week" },
+        { id: surgery.id, text: "Priya's surgery Wednesday, then Friday" },
+      ])
+    ).json<Page>();
+    expect(edited.lines.map((l) => l.dates)).toEqual([
+      [{ place: 1, on: "2026-12-28", until: "2027-01-03", span: "week", sure: true }],
+      [
+        { place: 1, on: "2026-12-23", until: null, span: "day", sure: true },
+        { place: 2, on: "2026-12-25", until: null, span: "day", sure: true },
+      ],
+    ]);
+  });
+
+  // Tim, 2026-12-21: No date keeps the date as removed, so the same words never bring it back, even without their "on";
+  // new date words still date the line. Break: a removed date written again on the next save.
+  it("never brings back a date you removed from the same words", async () => {
+    const dinner = line("Dinner with Noah on Friday");
+    const first = (await save(a, "2026-12-21", null, [dinner])).json<Page>();
+    await call(a, "PATCH", `/v1/notes/lines/${dinner.id}`, { date: { place: 1, to: null } });
+    const version = (await page(a, "2026-12-21")).version;
+    const again = (await save(a, "2026-12-21", version, [{ id: dinner.id, text: "Dinner with Noah, Friday, his pick" }])).json<Page>();
+    expect([first.lines[0]?.dates.length, again.lines[0]?.dates]).toEqual([1, []]);
+    const moved = (await save(a, "2026-12-21", again.version, [{ id: dinner.id, text: "Dinner with Noah on Friday, then Christmas" }])).json<Page>();
+    expect(moved.lines[0]?.dates).toEqual([{ place: 2, on: "2026-12-25", until: null, span: "day", sure: true }]);
+  });
+
+  // From /code-review: changed date words are read again ("Jan 1" to "Jan 12", "Tuesday" to "next Tuesday"), chips
+  // follow the order of the words, and a free place takes a later date. Break: the old date kept because its words are
+  // inside the new ones, Christmas shown before Friday, or a third date skipped while a place is free.
+  it("reads changed date words again and keeps chips in word order", async () => {
+    const flight = line("Flight Jan 1");
+    const surgery = line("Priya's surgery Tuesday");
+    const plans = line("Tuesday then Friday");
+    const first = (await save(a, "2026-12-21", null, [flight, surgery, plans])).json<Page>();
+    await call(a, "PATCH", `/v1/notes/lines/${plans.id}`, { date: { place: 1, to: null } });
+    const version = (await page(a, "2026-12-21")).version;
+    const edited = (
+      await save(a, "2026-12-21", version, [
+        { id: flight.id, text: "Flight Jan 12" },
+        { id: surgery.id, text: "Priya's surgery next Tuesday" },
+        { id: plans.id, text: "Tuesday, Tuesday again, then Christmas" },
+      ])
+    ).json<Page>();
+    expect([first.lines[0]?.dates[0]?.on, ...edited.lines.map((l) => l.dates.map((d) => [d.place, d.on]))]).toEqual([
+      "2027-01-01",
+      [[1, "2027-01-12"]],
+      [[1, "2026-12-29"]],
+      [[2, "2026-12-25"]],
+    ]);
+    const swapped = (await save(a, "2026-12-21", edited.version, [{ id: plans.id, text: "Saturday then Christmas" }])).json<Page>();
+    expect(swapped.lines[0]?.dates.map((d) => [d.place, d.on])).toEqual([
+      [1, "2026-12-26"],
+      [2, "2026-12-25"],
+    ]);
   });
 
   // Two accounts never see each other's pages; no page for a day not yet come. Break: B reading A's lines, or a page
