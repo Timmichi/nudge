@@ -13,7 +13,7 @@ const trace = (form: unknown, told: Told, screen = "ok", result = "ok"): TellTra
     result,
     told,
   }) as unknown as TellTrace;
-const dinner = { kind: "promise", ref: null, what: "Have dinner with Noa", details: "", day: "Friday", time: "19:00", friends: ["Noa"], countsAs: "meet_up", pings: [], needed: [] };
+const dinner = { kind: "promise", ref: "", what: "Have dinner with Noa", details: "", day: "Friday", time: "19:00", friends: ["Noa"], countsAs: "meet_up", pings: [], needed: [] };
 const card = { ...dinner, what: "Have dinner with Noah", day: "2026-12-25", friendIds: ["noah-id"], unknownNames: [], friends: undefined };
 
 describe("stepsOf", () => {

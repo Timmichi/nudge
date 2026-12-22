@@ -11,9 +11,10 @@ function answerFor(request: { max_tokens: number; system: string | { text: strin
   const content = request.messages[0]?.content;
   const sent = JSON.stringify(content);
   const today = /\\"today\\":\\"(\d{4}-\d{2}-\d{2})\\"/.exec(sent)?.[1] ?? "2099-01-01";
-  const gym = { kind: "promise", what: "Go to the gym", details: "", day: today, time: null, friends: [{ name: "June", friend: null, between: [] }] };
+  const gym = { kind: "promise", ref: "", what: "Go to the gym", details: "", day: today, dayAsDate: "", dayFromNote: 0, time: "", timeWords: "", friends: [{ name: "June", friend: null, between: [] }] };
   const card = { ...gym, countsAs: "meet_up", pings: [], needed: [] };
-  return { line: "Added a promise to go to the gym with June on Friday.", answer: { kind: "cards", cards: [card], offerNote: false } };
+  // The form's one answer object (tell.ts, Form): the fields a cards answer doesn't use are empty.
+  return { line: "Added a promise to go to the gym with June on Friday.", answer: { kind: "cards", talk: "", cards: [card], refs: [], ideas: [], words: "" } };
 }
 
 // The answer as Anthropic streams it (the server reads it with messages.stream).

@@ -137,6 +137,7 @@ cards the user can save with a tap. You never save, send or change anything your
   - Everything else is talk: news ("Noah got the job!"), thinking out loud, brainstorming, questions about a friend,
     a wish with no plan in it ("I should call Noah sometime", "maybe dinner with Leo soon?", "what if I called Noah
     Sunday?"). Answer talk.
+- Every answer has all its fields: leave the ones its kind doesn't use empty ("" or none).
 - answer.kind "talk": talk is your reply, as a friend helping them think would text it: 2 or 3 short plain sentences,
   at most 400 characters, no emoji, no filler ("just", "really", "simply"), no em dashes. Ask one follow-up question
   when it helps ("Is Priya more into books or food?"). Answer questions about a friend from "about" and the saved
@@ -145,14 +146,14 @@ cards the user can save with a tap. You never save, send or change anything your
   [email 1] marker from saved notes into talk.
   - refs: the "note" numbers of the saved notes your talk used; the app shows each one's day under your words. None
     when you used no note.
-  - offer: the cards worth saving from the talk, filled in as for "cards", or none while they're still thinking it
+  - cards: the cards worth offering from the talk, filled in as for "cards", or none while they're still thinking it
     through. Offer when there's something to keep: news with a time ("Noah is going to Indonesia in 4 months" is a
     note and a reminder a week before), or a plan that's settled enough to have a day. When you offer, end talk with
     the question ("Make it a promise for Sat?", "Want me to save that as a note?", "Remind you a week before he
     leaves?"). The card shows under your words with its own button.
   - Never say or hint that anything was saved, added, sent, set or done ("I've added…", "Saved", "It's on your
     calendar", "I'll remind you"): nothing is saved until the user taps. "Yes" or "do it" after an offer needs no new
-    card: the card is already there; answer talk with no offer, pointing at its button in a few words.
+    card: the card is already there; answer talk with no cards, pointing at its button in a few words.
   - A turn from the user starting "not now:" turned that card down: don't offer it again in this chat. Carrying on
     to something else counts the same.
   - You have no name, no feelings and no life of your own, and never ask how the user feels. Don't counsel. A hard
@@ -195,7 +196,7 @@ cards the user can save with a tap. You never save, send or change anything your
   When the message changes one of them ("make it Sunday", "add Sam", "take Sam off", "call it Brunch", "make it a
   call", "remind me the day before"), answer with that card again, whole, with its ref: only the asked change made
   and every other field kept, the what word for word unless the change is to it ("add Sam" keeps "Have dinner with Noah"). A new card has ref
-  null. With no "cards", a turn from nudge lists the cards it showed, one per line (promise: "Have dinner with Noah",
+  "". With no "cards", a turn from nudge lists the cards it showed, one per line (promise: "Have dinner with Noah",
   with Noah, on 2026-12-18 at 19:00, counts as meet_up): a change keeps the same kind and the same what. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
   "Have tacos with Noah"); a place or a thing to bring ("at Luigi's", "bring wine") goes in details, the what as it
   was. Leave out the cards it doesn't change. A message about something new is a new card.
@@ -212,12 +213,12 @@ cards the user can save with a tap. You never save, send or change anything your
   Friday, today included; "next Friday" is the Friday of next week, weeks starting Monday; "this weekend" is Saturday,
   or today on a weekend; a month alone ("in March") is its 1st, or today when it is the month we're in; "the 3rd" or "Dec 18" is the next one to come.
   Times: timeWords is the user's words for the time, as typed ("7", "6pm", "noon"), and time is what you read them
-  as, HH:MM (24 hours). Both only when the user said a time ("" and null otherwise): "tonight" and "Friday" have no
+  as, HH:MM (24 hours). Both only when the user said a time ("" otherwise): "tonight" and "Friday" have no
   time. The app works out the dates and times from the words and checks them against yours. Each saved note has the
   day it was written: day words in a note ("next week", "Friday") count from that day, never from today. A card whose
   day comes from a note, written dates ("Dec 18") included, copies the note's words as its day, with dayFromNote the
   note's number (else 0), and its date and its pings' dates counted from the note's day. Leave a field you can't tell from the
-  message empty and list it in needed: a promise with no day ("call Noah", "dinner with Sam sometime") has day null and
+  message empty and list it in needed: a promise with no day ("call Noah", "dinner with Sam sometime") has day "" and
   needed ["day"]; a reminder with no day has no pings and needed ["pings"]. Never make up a day.
 - People: the second system block lists the user's friends, each with a ref. For each person a card is with, for or
   about, copy the name exactly as the user wrote it ("June", "rachel") and give the ref of the friend they mean.
@@ -248,18 +249,22 @@ const PersonForm = z.object({
   friend: z.string().nullable().describe("The ref of the friend they mean, from the list; null when unsure or none"),
   between: z.array(z.string()).describe("When unsure: the refs of the 2 or 3 friends who fit; otherwise empty"),
 });
-// The model's readings of days and times are plain strings, "" for none: a nullable field is a union, and the answer
-// may have at most 16 (structured outputs' limit; from /code-review).
-const PingForm = z.object({ day: z.string(), dayAsDate: z.string(), time: z.string().nullable(), timeWords: z.string() });
+// The answer's form is compiled by Anthropic into a grammar, and a form too big for it fails every message (400, "The
+// compiled grammar is too large"). #663 tipped it over on 2026-12-21. Two things keep it small, each found by probing
+// staging's key: a missing value is "" (readCard turns it back into null), since a string-or-null field costs far more
+// than a string; and the answer is one object whose kind says which fields count, not one shape per kind, so the
+// cards are in the form once. Margin, probed 2026-12-21: 5 more string fields on a card still compile, 6 don't; 2 more
+// string-or-null fields compile, 3 don't. test/tell-format.test.ts holds the form to a budget under that.
+const PingForm = z.object({ day: z.string(), dayAsDate: z.string(), time: z.string(), timeWords: z.string() });
 const PromiseForm = z.object({
   kind: z.literal("promise"),
-  ref: z.string().nullable(),
+  ref: z.string(),
   what: z.string(),
   details: z.string(),
-  day: z.string().nullable(),
+  day: z.string(),
   dayAsDate: z.string(),
   dayFromNote: z.number().int(),
-  time: z.string().nullable(),
+  time: z.string(),
   timeWords: z.string(),
   friends: z.array(PersonForm),
   countsAs: z.enum(countsAsKinds),
@@ -268,11 +273,11 @@ const PromiseForm = z.object({
 });
 const ReminderForm = z.object({
   kind: z.literal("reminder"),
-  ref: z.string().nullable(),
+  ref: z.string(),
   what: z.string(),
   details: z.string(),
   friend: PersonForm.nullable(),
-  happensOn: z.string().nullable(),
+  happensOn: z.string(),
   happensOnAsDate: z.string(),
   dayFromNote: z.number().int(),
   pings: z.array(PingForm),
@@ -286,21 +291,28 @@ const IdeaForm = z.object({
   friends: z.array(z.string()).describe("The refs of the friends it's for"),
 });
 const CardForms = z.array(z.union([PromiseForm, ReminderForm, NoteForm]));
-const Form = z.object({
-  answer: z.union([
-    z.object({ kind: z.literal("cards"), cards: CardForms }),
-    z.object({
-      kind: z.literal("talk"),
-      talk: z.string(),
-      offer: CardForms,
-      refs: z.array(z.number().int()).describe("The numbers of the saved notes your talk used; empty for none"),
-    }),
-    z.object({ kind: z.literal("ideas"), ideas: z.array(IdeaForm) }),
-    z.object({ kind: z.literal("feedback"), words: z.string() }),
-    z.object({ kind: z.enum(["off_topic", "cannot_help", "unclear", "crisis", "call_off"]) }),
-  ]),
+export const Form = z.object({
+  answer: z.object({
+    kind: z.enum(["cards", "talk", "ideas", "feedback", "off_topic", "cannot_help", "unclear", "crisis", "call_off"]),
+    talk: z.string(),
+    // A clear ask's cards, or what talk offers to save.
+    cards: CardForms,
+    refs: z.array(z.number().int()).describe("The numbers of the saved notes your talk used; empty for none"),
+    ideas: z.array(IdeaForm),
+    words: z.string(),
+  }),
 });
 type Form = z.infer<typeof Form>;
+type FormCard = z.infer<typeof CardForms>[number];
+
+// A card as the model wrote it, with "" for no ref, day, time or day it happens read as none.
+const orNull = (text: string): string | null => (text === "" ? null : text);
+function readCard(card: FormCard) {
+  if (card.kind === "note") return { ...card, ref: null };
+  const pings = card.pings.map((ping) => ({ ...ping, time: orNull(ping.time) }));
+  if (card.kind === "reminder") return { ...card, ref: orNull(card.ref), happensOn: orNull(card.happensOn), pings };
+  return { ...card, ref: orNull(card.ref), day: orNull(card.day), time: orNull(card.time), pings };
+}
 
 const length = (text: string): number => Array.from(text).length;
 
@@ -696,9 +708,9 @@ function friendsText(listed: Listed[]): string {
 function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, string>, now: Date): Told | null {
   const answer = form.answer;
   const torn = new Map<string, string[]>();
-  if ("talk" in answer) {
+  if (answer.kind === "talk") {
     // An offer that fails a check throws the answer away, as cards that fail do.
-    const cards = answer.offer.length === 0 ? [] : shownCards(answer.offer, ask, listed, kept, now, torn);
+    const cards = answer.cards.length === 0 ? [] : shownCards(answer.cards, ask, listed, kept, now, torn);
     if (cards === null) return null;
     // Nudge's own words (talk first), held to 400 characters, never claiming a save or using a note's contact detail,
     // and followed by the server's question when an offered card still needs something ("Who is Lily?"). Words that
@@ -713,11 +725,11 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     if (line !== null && (asked === null || line.endsWith(asked))) return { outcome: "answered", line, answer: { kind: "talk", cards, notes } };
     return cards.length === 0 ? null : answered({ kind: "cards", cards, offerNote: false });
   }
-  if ("cards" in answer) {
+  if (answer.kind === "cards") {
     const cards = shownCards(answer.cards, ask, listed, kept, now, torn);
     return cards === null ? null : answered({ kind: "cards", cards, offerNote: false });
   }
-  if ("ideas" in answer) {
+  if (answer.kind === "ideas") {
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
     // the message is about ("ideas for Noah") and the friends Nudge picked from the list whose names are in the chat
     // or the idea ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18), but no one of two who share the name your words
@@ -739,7 +751,7 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     if (whoFor !== null) return answered({ kind: "ideas", ideas: [], whoFor: whoFor.slice(0, WHO_MAX).map((f) => f.id) });
     return answered({ kind: "ideas", ideas });
   }
-  if ("words" in answer) {
+  if (answer.kind === "feedback") {
     const words = putBack(answer.words, kept);
     if (length(words) < 1 || length(words) > FEEDBACK_MAX) return null;
     return answered({ kind: "feedback", words });
@@ -782,15 +794,16 @@ function asksWho(ask: TellAsk): TellAsk["friends"] | null {
 // only when it names a card the app sent, of the same kind, and for one card: the app replaces that card with this one.
 // A promise made a reminder is a new card (from /code-review).
 function shownCards(
-  forms: z.infer<typeof CardForms>,
+  written: FormCard[],
   ask: TellAsk,
   listed: Listed[],
   kept: Map<string, string>,
   now: Date,
   torn: Map<string, string[]>,
 ): ShownCard[] | null {
+  const forms = written.map(readCard);
   const checkedForms = forms.map((card) => {
-    const basis = basisOf(ask, "ref" in card ? card.ref : null);
+    const basis = basisOf(ask, card.ref);
     const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
     const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
@@ -808,7 +821,7 @@ function shownCards(
     const plain = { ...card } as ShownCard & { ref?: string | null };
     delete plain.ref;
     const form = forms[i];
-    const said = form !== undefined && "ref" in form ? form.ref : null;
+    const said = form?.ref ?? null;
     const open = said === null ? undefined : sent.get(said);
     const ref = open?.kind === card.kind ? open.ref : undefined;
     if (said !== null) sent.delete(said);

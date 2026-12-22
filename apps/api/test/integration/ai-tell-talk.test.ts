@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { tell, type TellAsk } from "../../src/modules/ai/tell.js";
+import { formAnswer } from "../support/tell-form.js";
 
 // Talk first (specs/010-nudge-agent, "Talk first, save when you're ready"; Tim's board, 2026-12-20): Nudge answers in
 // its own words and offers cards only when there's something to keep. Anthropic is faked, ai_calls is the real table.
@@ -40,15 +41,15 @@ const message = (json: unknown): Message =>
     stop_sequence: null,
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
-// Anthropic, faked: the safety check (the small request) passes, the message answers `talk` with `offer` and the
-// numbers of the notes it used (`refs`).
+// Anthropic, faked: the safety check (the small request) passes, the message answers `talk` with the cards it offers
+// (`offer`) and the numbers of the notes it used (`refs`).
 function talking(talk: string, offer: unknown[] = [], refs: number[] = []) {
   const sent: MessageCreateParamsNonStreaming[] = [];
   const ai: Ai = {
     ask: (request) => {
       sent.push(request);
       if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(message({ harmful: false, self_harm: false }));
-      return Promise.resolve(message({ answer: { kind: "talk", talk, offer, refs } }));
+      return Promise.resolve(message(formAnswer({ kind: "talk", talk, cards: offer, refs })));
     },
     report: () => undefined,
   };
@@ -75,7 +76,7 @@ const ask = (text: string): TellAsk => ({
 // The board's offer: "Saturday works, nothing else is on that evening. Make it a promise for Sat?"
 const dinner = {
   kind: "promise",
-  ref: null,
+  ref: "",
   what: "Dinner to celebrate the new job",
   details: "The Thai place on Valencia",
   day: "Saturday",
