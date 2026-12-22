@@ -335,6 +335,8 @@ public struct ReminderTray<Rows: View>: View {
                     VStack(spacing: NudgeSpace.s) { rows }
                     ScrollView { VStack(spacing: NudgeSpace.s) { rows } }
                 }
+                // A row's details bubble hangs over "Add reminder" too.
+                .zIndex(1)
             }
             if let add {
                 Button(action: add) {
@@ -480,8 +482,8 @@ public struct NotificationsOffLine: View {
     VStack(spacing: NudgeChrome.gap) {
         Spacer()
         ReminderTray(count: 2, add: {}, onClose: {}) {
-            ReminderRow(what: "Pick up Sam's jersey", detail: "For Sam", when: "6 PM", person: .sam, tick: {})
-            ReminderRow(what: "Gym", detail: "Just me", when: "7 PM", person: nil, tick: {})
+            ReminderRow(what: "Pick up Sam's jersey", glance: "6 PM · Sam", person: .sam, tick: {})
+            ReminderRow(what: "Gym", glance: "7 PM · Just me", person: nil, tick: {})
         }
         HStack(spacing: NudgeChrome.gap) {
             ActionBar()

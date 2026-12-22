@@ -57,6 +57,19 @@ enum ReminderWords {
         return next.map { PromiseItem.clock($0.time) } ?? "Today"
     }
 
+    /// A tray row's quiet line (Tim, 2026-12-21): when, then who it's for. "6 PM · Sam" today; another day with its ping
+    /// that day "Sun 9 AM · Mom", or just "Sun" when its pings come before; "11 AM · Just me". `who` is nil while its
+    /// friend isn't loaded.
+    static func glance(_ reminder: ReminderItem, who: String?, today: String, now: Date = .now) -> String {
+        var words = when(reminder, today: today, now: now)
+        if let day = reminder.day, day != today,
+            let ping = reminder.pings.first(where: { NudgeDay.of(ping: $0) == day })
+        {
+            words += " \(PromiseItem.clock(ping.time))"
+        }
+        return [words, who].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    }
+
     /// The moment a ping rings on this phone's clock, to tell whether it has passed; nil for one that can't be read.
     static func moment(_ ping: ReminderItem.Ping, in zone: TimeZone = .current) -> Date? {
         let day = ping.day.split(separator: "-").compactMap { Int($0) }
