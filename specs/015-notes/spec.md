@@ -178,7 +178,11 @@ knows about u and ur friends and also answer questions about it and encourage yo
       until the reading call has read its line's words.
     - **In the chat:** Nudge's own answer to you ("What do I know about Mom?", "What should I get Sam?") may use
       every fact, private ones too. A text it drafts there for a friend or a group still goes through `factsFor`
-      for that friend or group.
+      for that friend or group. Each line the chat gets carries code's answer as `share`: "you only", "ok to
+      mention to Sam until 2027-01-12" or "ok anywhere". Ideas, and promises with friends on them, count as drafts
+      for those friends (one friend, or a group for two or more), since Nudge drafts texts to them from those words,
+      and so does a message Nudge writes out in its answer for you to send. A promise uses a them line only when its
+      day is within the 6 weeks. A line whose fact you removed from What Nudge knows isn't sent at all.
   - **A newer plain fact replaces an older one.** "Sam quit vegetarianism last month, he's back on burgers" replaces
     "Sam's vegetarian, has been for years": the old fact leaves What Nudge knows' current facts and shows struck
     through below them, and its line stays on its page. Only a new plain statement you heard first-hand about every
