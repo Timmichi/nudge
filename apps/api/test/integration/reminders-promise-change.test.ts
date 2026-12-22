@@ -119,6 +119,35 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
     expect((await change(a, off.id, { remove: ["time"] })).bubble.reminder).toMatchObject({ on: false, ...picked });
   });
 
+  // Tim, 2026-12-21: a choice the user made themselves is never overwritten, so the switch follows the time only until
+  // it's flipped by hand (from the Claude review on #764). Break: Remind me switched off for "Dinner" turning back on
+  // when its time comes back, or switched on for "Gym" turning off when its time goes again.
+  it("keeps Remind me switched by hand as the time comes and goes", async () => {
+    const a = await signedUp("America/New_York");
+    type WithId = Bubble & { reminder: { id: string } };
+    const dinner = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00" })).json<WithId>();
+    await call(a, "PATCH", `/v1/reminders/${dinner.reminder.id}`, { on: false });
+    await change(a, dinner.id, { remove: ["time"] });
+    expect((await change(a, dinner.id, { time: "19:00" })).bubble.reminder).toMatchObject({
+      on: false,
+      pings: [{ day: "2026-12-18", time: "18:00" }],
+    });
+    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-18" })).json<WithId>();
+    await call(a, "PATCH", `/v1/reminders/${gym.reminder.id}`, { on: true });
+    await change(a, gym.id, { time: "08:00" });
+    expect((await change(a, gym.id, { remove: ["time"] })).bubble.reminder).toMatchObject({
+      on: true,
+      pings: [{ day: "2026-12-18", time: "09:00" }],
+    });
+    // Switched off on the New promise card before saving: the card sends on false for a promise with a time.
+    const quiet = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: { on: false } })).json<Bubble>();
+    await change(a, quiet.id, { remove: ["time"] });
+    expect((await change(a, quiet.id, { time: "19:00" })).bubble.reminder).toMatchObject({ on: false });
+    // Left as the card starts it (on with a time), the switch still follows the time. Break: every on read as by hand.
+    const asStarted = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: { on: true } })).json<Bubble>();
+    expect((await change(a, asStarted.id, { remove: ["time"] })).bubble.reminder).toMatchObject({ on: false });
+  });
+
   // A promise for today made at 10 AM with no time keeps "an hour from now" (11 AM) for switching on: still its
   // default, so a time at 6 PM turns it on at 5 PM (from /code-review). Break: 11 AM taken for a pick by hand.
   it("turns on when today's promise gains a time", async () => {

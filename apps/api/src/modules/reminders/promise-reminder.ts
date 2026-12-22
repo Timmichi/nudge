@@ -45,6 +45,9 @@ export function whatOf(title: string): string {
 export interface PromiseReminder {
   pings: Ping[];
   on: boolean;
+  // Switched away from how the row starts for the promise's time (on with one, off without): the user's own choice,
+  // which a change of time never overwrites (Tim, 2026-12-21).
+  byHand: boolean;
 }
 
 // The promise's pings: the ones sent, or the default for its day and time. With the row on, a sent ping not still to
@@ -61,7 +64,7 @@ export async function promiseReminderOf(
   const asked = unique(choice.pings ?? defaultPromisePings(timeZone, now, promise));
   if (choice.on && choice.pings !== null && !allToCome(timeZone, asked, now)) return null;
   const pings = choice.on ? asked : asked.filter((ping) => allToCome(timeZone, [ping], now));
-  return { pings, on: choice.on && pings.length > 0 };
+  return { pings, on: choice.on && pings.length > 0, byHand: choice.on !== remindsByDefault(promise) };
 }
 
 // Saves a promise's reminder. A promise has at most one: a second is never made (the unique promise_id).
@@ -74,26 +77,27 @@ export async function savePromiseReminder(
 ): Promise<void> {
   const inserted = await db.query<{ id: string }>(
     // Made at `now`, the moment its default pings were worked out from (byDefault reads it back).
-    `insert into reminders (user_id, what, promise_id, switched_off_at, day, action_id, created_at)
-     values ($1, $2, $3, $4, $5, gen_random_uuid(), $6)
+    `insert into reminders (user_id, what, promise_id, switched_off_at, switched_by_hand, day, action_id, created_at)
+     values ($1, $2, $3, $4, $5, $6, gen_random_uuid(), $7)
      on conflict (promise_id) do nothing returning id`,
-    [userId, whatOf(promise.text), promise.id, reminder.on ? null : now, reminderDay(null, reminder.pings), now],
+    [userId, whatOf(promise.text), promise.id, reminder.on ? null : now, reminder.byHand, reminderDay(null, reminder.pings), now],
   );
   const id = inserted.rows[0]?.id;
   if (id !== undefined) await addPings(db, id, reminder.pings);
 }
 
-// A promise's reminder still to ping (not done, not deleted): whether it's on, when it was made, and its pings, sent or
-// not.
+// A promise's reminder still to ping (not done, not deleted): whether it's on and switched by hand, when it was made, and
+// its pings, sent or not.
 interface ToPing {
   id: string;
   on: boolean;
+  byHand: boolean;
   madeAt: Date;
   pings: SavedPing[];
 }
 async function toPing(db: Db, userId: string, promiseId: string): Promise<ToPing | null> {
   const found = await db.query<ToPing>(
-    `select r.id, r.switched_off_at is null as on, r.created_at as "madeAt",
+    `select r.id, r.switched_off_at is null as on, r.switched_by_hand as "byHand", r.created_at as "madeAt",
             coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI'),
                                                         'sent', p.sent_at is not null) order by p.day, p.time)
                       from reminder_pings p where p.reminder_id = r.id), '[]') as pings
@@ -132,7 +136,7 @@ async function replacePings(db: Db, userId: string, now: Date, reminder: { id: s
 // "Move your reminder too?" Move it too (spec acceptance): every ping not sent yet shifted by as much as the promise
 // moved (rules/reminders.ts shiftPings). A promise that gains or loses its time gets the default pings for its new
 // moment instead, there being no "as much" between a day and a time, and its row turns on with a time and off without
-// (Tim, 2026-12-21); a row with a ping picked by hand is left as it is. A ping then in the past is dropped. Answers
+// (Tim, 2026-12-21), unless it was switched by hand; a row with a ping picked by hand is left as it is. A ping then in the past is dropped. Answers
 // what it replaced, for Undo; null when there was nothing to move.
 export async function movePromiseReminder(
   db: Db,
@@ -152,7 +156,8 @@ export async function movePromiseReminder(
   }
   const timeZone = await timeZoneOf(db, userId);
   if (!byDefault(timeZone, reminder.madeAt, from, before)) return null;
-  await replacePings(db, userId, now, reminder, defaultPromisePings(timeZone, now, to), remindsByDefault(to));
+  const on = reminder.byHand ? reminder.on : remindsByDefault(to);
+  await replacePings(db, userId, now, reminder, defaultPromisePings(timeZone, now, to), on);
   return { pings: before, on: reminder.on };
 }
 
