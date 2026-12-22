@@ -105,6 +105,10 @@ and details he can see at a glance.
 - **Change it in the tray:** tapping a reminder's words edits them right there, at the same height, with the tray
   above the keyboard; the bar on the keyboard has More (the full card) and Done (saves). Tapping the time, the name or
   the face opens the full card on that picker. The hint reads "Tap the words to change them · swipe right when done".
+- **The tray stays open until you close it** (Tim, 2026-12-21: "the reminders tab closes too easily"). It closes on
+  its own close, the reminders button, a tap on the page, another tab, another day, holding a bubble, the action bar
+  or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
+  Reminder opens over the tray, so it's still open when the card closes; ＋ Promise and Make it a promise do the same.
 
 ## Decided with the spec (the recommended answers, 2026-12-16)
 

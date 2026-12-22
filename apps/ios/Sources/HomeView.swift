@@ -151,7 +151,8 @@ struct HomeView: View {
                     .overlay(alignment: .top) {
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
                             let here = pill.tab == chrome.tab
-                            TodayPill(pill: pill, store: today).id(pill.id)
+                            TodayPill(pill: pill, store: today).toastFrame("tab \(pill.id)", in: chrome, shown: here)
+                                .id(pill.id)
                                 .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
                                 .animation(NudgeMotion.tabPage(shown: here)) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(!here)

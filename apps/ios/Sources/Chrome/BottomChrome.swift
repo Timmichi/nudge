@@ -257,18 +257,13 @@ struct BottomChrome: View {
     private var makeChips: some View {
         MakeChips(
             onSoftPage: !onToday, glass: glass,
+            // The card opens over the reminders tray, which is still open when it closes (Tim, 2026-12-21).
             onPromise: {
-                withAnimation(motion) {
-                    chrome.boxOpen = false
-                    chrome.trayOpen = false
-                }
+                withAnimation(motion) { chrome.boxOpen = false }
                 onPromise()
             },
             onReminder: {
-                withAnimation(motion) {
-                    chrome.boxOpen = false
-                    chrome.trayOpen = false
-                }
+                withAnimation(motion) { chrome.boxOpen = false }
                 onReminder()
             },
             onNote: { soon("Notes are coming soon") }
