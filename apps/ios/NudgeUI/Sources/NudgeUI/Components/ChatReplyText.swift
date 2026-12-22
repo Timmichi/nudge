@@ -49,7 +49,7 @@ public enum ReplyFormat {
     }
 
     /// `**` around words makes them bold; one left unpaired shows as written.
-    static func runs(_ line: String) -> [Run] {
+    public static func runs(_ line: String) -> [Run] {
         var parts = line.components(separatedBy: "**")
         // An even count of parts means an odd count of marks: the last one has no pair.
         if parts.count.isMultiple(of: 2), let last = parts.popLast(), let before = parts.popLast() {
@@ -62,6 +62,20 @@ public enum ReplyFormat {
 
     /// The reply's words without the marks, as Copy and VoiceOver give them: a blank line between paragraphs, each list
     /// item on its own line.
+    /// A list item's bold lead and the words under it, on their own lines; nil when it has no bold lead with words
+    /// after it. Punctuation right after the lead stays on its line ("**Ramen on 24th**: You wrote…" shows "Ramen on
+    /// 24th:", then "You wrote…"), never starting the next one (from /code-review).
+    public static func leadLine(_ runs: [Run]) -> (lead: [Run], rest: [Run])? {
+        guard let lead = runs.first, lead.bold, runs.count > 1 else { return nil }
+        var rest = Array(runs.dropFirst())
+        let next = rest[0]
+        let stuck = next.text.prefix { !$0.isWhitespace }
+        guard !stuck.isEmpty else { return ([lead], rest) }
+        rest[0] = Run(text: String(next.text.dropFirst(stuck.count)), bold: next.bold)
+        if rest[0].text.allSatisfy(\.isWhitespace) { rest.removeFirst() }
+        return rest.isEmpty ? nil : ([lead, Run(text: String(stuck), bold: next.bold)], rest)
+    }
+
     public static func plain(_ text: String) -> String {
         var plain = ""
         var lastWasItem = false
@@ -122,10 +136,10 @@ public struct ReplyText: View {
 
     /// A list item: its bold lead on its own line, then the rest under it, as the board draws them.
     @ViewBuilder private func item(_ runs: [ReplyFormat.Run], from first: Int) -> some View {
-        if let lead = runs.first, lead.bold, runs.count > 1 {
+        if let (lead, rest) = ReplyFormat.leadLine(runs) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(styled([lead], from: first))
-                Text(styled(Array(runs.dropFirst()), from: first + Self.count(lead.text)))
+                Text(styled(lead, from: first))
+                Text(styled(rest, from: first + lead.reduce(0) { $0 + Self.count($1.text) }))
                     .lineSpacing(2)
             }
         } else {
@@ -195,7 +209,7 @@ public struct ReplyTextStates: View {
 
         Two ideas from your notes:
         - **Ramen on 24th** You wrote on Nov 28 that Noah keeps asking to go back.
-        - **A day at Point Reyes** Noah said in October that he's never seen the lighthouse.
+        - **A day at Point Reyes**: Noah said in October that he's never seen the lighthouse.
 
         Want to plan one of these?
         """

@@ -49,4 +49,15 @@ struct ReplyFormatTests {
     @Test func countsOnlyWords() {
         #expect(ReplyFormat.wordCount("Two ideas:\n- **Ramen** on 24th") == 5)
     }
+
+    /// A bold lead with punctuation stuck to it keeps the punctuation on its line (from /code-review). Break: the words
+    /// under it starting with ": ".
+    @Test func punctuationStaysWithTheBoldLead() throws {
+        let runs = ReplyFormat.runs("**Ramen on 24th**: You wrote on Nov 28.")
+        let (lead, rest) = try #require(ReplyFormat.leadLine(runs))
+        #expect(lead.map(\.text).joined() == "Ramen on 24th:")
+        #expect(rest.map(\.text).joined() == " You wrote on Nov 28.")
+        #expect(ReplyFormat.leadLine(ReplyFormat.runs("**Ramen**.")) == nil, "nothing under it: one line")
+        #expect(ReplyFormat.leadLine(ReplyFormat.runs("**Ramen** on 24th"))?.lead.map(\.text) == ["Ramen"])
+    }
 }
