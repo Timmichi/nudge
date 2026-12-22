@@ -41,22 +41,27 @@ public struct ChatDayDivider: View {
 }
 
 /// A card from an earlier day, shrunk to the one line that says what happened (spec 010, "History"; board frame 4):
-/// "Promised · Dinner with Priya · Sat 7:00 PM", or "Not saved · Reminder · Get Priya a card". A saved one opens what it
+/// "Promised · Dinner with Priya · Sat 26, 7 PM", or "Not saved · Reminder · Get Priya a card". A saved one opens what it
 /// made; a "Not saved" one puts its words back in the box.
 public struct ChatCardLine: View {
     let saved: Bool
     let status: String
     let words: String
+    let when: String
     let action: () -> Void
 
     /// - Parameters:
     ///   - saved: it was saved: its status in maroon with a tick. False: quiet.
     ///   - status: "Promised", "Reminder set", "Added to today's note", or "Not saved".
-    ///   - words: what it was: "Dinner with Priya · Sat 7:00 PM", "Reminder · Get Priya a card".
-    public init(saved: Bool, status: String = "Not saved", words: String, action: @escaping () -> Void) {
+    ///   - words: what it was: "Dinner with Priya", "Reminder · Get Priya a card". Long ones shorten, never `when`.
+    ///   - when: its day and time, "Sat 26, 7 PM"; empty when it has none.
+    public init(
+        saved: Bool, status: String = "Not saved", words: String, when: String = "", action: @escaping () -> Void
+    ) {
         self.saved = saved
         self.status = status
         self.words = words
+        self.when = when
         self.action = action
     }
 
@@ -71,8 +76,12 @@ public struct ChatCardLine: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status).font(NudgeFont.body(13, .bold, relativeTo: .footnote))
                         .foregroundStyle(saved ? NudgeColor.maroon : NudgeColor.inkSoft)
-                    Text(words).font(NudgeFont.body(15, .semibold, relativeTo: .body))
-                        .foregroundStyle(saved ? NudgeColor.ink : NudgeColor.inkSoft).lineLimit(1)
+                    HStack(spacing: 0) {
+                        Text(words)
+                        if !when.isEmpty { Text(verbatim: " · \(when)").layoutPriority(1) }
+                    }
+                    .font(NudgeFont.body(15, .semibold, relativeTo: .body))
+                    .foregroundStyle(saved ? NudgeColor.ink : NudgeColor.inkSoft).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
@@ -85,7 +94,7 @@ public struct ChatCardLine: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(status), \(words)")
+        .accessibilityLabel("\(status), \(words)" + (when.isEmpty ? "" : " · \(when)"))
         .accessibilityHint(saved ? "Opens it" : "Puts its words back in the box")
     }
 }
@@ -173,10 +182,11 @@ public struct ChatHistoryStates: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             EarlierPill {}
             ChatDayDivider("Yesterday")
-            ChatCardLine(saved: true, status: "Promised", words: "Dinner with Priya · Sat 7:00 PM") {}
+            ChatCardLine(saved: true, status: "Promised", words: "Dinner with Priya", when: "Sat 26, 7 PM") {}
             ChatCardLine(saved: false, words: "Reminder · Get Priya a card") {}
             ChatCardLine(
-                saved: true, status: "Promised", words: "Dinner at the new ramen place on 24th with Noah · Sat 7:00 PM"
+                saved: true, status: "Promised", words: "Dinner at the new ramen place on 24th with Noah",
+                when: "Sat 26, 7 PM"
             ) {}
             ChatDayDivider("Today", fresh: true)
             SuggestionRow(

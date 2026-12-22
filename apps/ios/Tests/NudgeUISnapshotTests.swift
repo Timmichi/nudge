@@ -176,9 +176,9 @@ struct NudgeUISnapshotTests {
     }
 
     /// The chat's history and its light open (spec 010, "History", "The light open"; board frames 1 and 4): Earlier, a
-    /// day divider, older cards shrunk to one line (promised in maroon, not saved quiet, a long one cut to one line),
+    /// day divider, older cards shrunk to one line (promised in maroon, not saved quiet, a long one's words cut, its day and time whole),
     /// today's divider with the line that Nudge starts fresh, and the suggestions in one row. Break: a one-line card
-    /// growing to two lines, "Not saved" in maroon, the fresh line under every divider, or the suggestions wrapping.
+    /// growing to two lines or losing its day and time, "Not saved" in maroon, the fresh line under every divider, or the suggestions wrapping.
     @Test(arguments: [ColorScheme.light, .dark])
     func chatHistory(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
