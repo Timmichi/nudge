@@ -813,7 +813,6 @@ is reported to Sentry by name.
 - The chat can change a card's day, time, friends, title, details, counts as and reminder; the place stays by hand for
   now. It never calls off or deletes: asked to, it answers "You can call it off from the promise itself.", with no
   card.
-<<<<<<< HEAD
 - **No second copy of a saved promise** (Tim, staging 2026-12-22: he promised "Call Rachel about Bible reading" from
   the chat, asked for a reminder on it, got a new promise card with the same words and tapped it, so he had two promises
   he could break). The chat changes only cards it still shows unsaved; it can't change a saved promise yet (that's
@@ -824,11 +823,8 @@ is reported to Sentry by name.
   doesn't count. Such a card is taken out, and the answer talks in the server's words: "You already have "Call Rachel
   about Bible reading" today. You can change its time or reminder from the promise itself.", with any other cards of
   the answer offered under it ("… Here's a reminder."). The rule is in `rules/same-promise.ts`.
-- `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
-=======
 - `ai_calls` gains purposes `tell`, `tidy`, `screen` and, with look-ups, `look_up` (a call that asked for look-ups,
   counted in the chat's 100 a day) and the column `lookups` (look-ups, "Keeping it safe") (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
->>>>>>> e8ebe4ee8 (Spec: the chat looks things up (read tools now, write tools as proposals later))
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 - `ai_calls.duration_ms` (migration 0021, Tim 2026-12-20): how long each call took, for every purpose, timed on the
   server from sending the request to having the whole answer (the SDK's quick retries included), or to giving up on a
