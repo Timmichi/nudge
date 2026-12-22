@@ -39,5 +39,5 @@ export const sentWith = (...friends: [string, string][]): SentSoFar => ({
 export async function look(pool: pg.Pool, who: Signed, name: Lookup["name"], input: object, sent = sentWith()): Promise<unknown> {
   const checked = checkLookup(name, input, sent.friends, TODAY);
   if ("error" in checked) throw new Error(checked.error);
-  return (await runLookup(pool, who.id, TODAY, checked.lookup as Extract<Lookup, { name: "find_notes" | "find_promises" }>, sent)).result;
+  return (await runLookup(pool, who.id, TODAY, checked.lookup as Exclude<Lookup, { name: "friend_numbers" }>, sent)).result;
 }

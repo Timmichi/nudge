@@ -62,7 +62,7 @@ change nothing the chat does until L6 offers the tools.
   examples; sort and ties; a friend on a break; rhythm None gives null; with 9 she, 7 he, 2 they and 5 not set,
   `count_by: "pronouns"` gives those four numbers and `pronouns: ["he"]` lists only the 7; no friend row has a
   `pronouns` field. Needs `friends.pronouns` (specs/003-friends, tasks P1).
-- [ ] **L5. `find_promises` and `days`**, with `when` read by `rules/asked-days.ts` (L1). Shows: the state
+- [x] **L5. `find_promises` and `days`**, with `when` read by `rules/asked-days.ts` (L1). Shows: the state
   mapping against `rules/promises.ts`; `count_by` groups; "last month" on Dec 22 is Nov 1 to Nov 30; 20 listed, counts
   for the whole range; 30 things and 92 days for `days`; no birthdays; Recently deleted never counts.
 - [ ] **L6. The loop in `ai/tell.ts`** and the prompt's rules (when to look, words to search, numbers as found,
