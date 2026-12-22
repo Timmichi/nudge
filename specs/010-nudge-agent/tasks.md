@@ -55,7 +55,7 @@ change nothing the chat does until L6 offers the tools.
 - [x] **L2. `ai_calls`: `look_up` and `lookups`** (migration), `look_up` counted in the chat's 100 a day
   (`capHit`). Shows: a `look_up` row counts toward the day and the month; `lookups` survives the 14-day wipe and holds
   no words.
-- [ ] **L3. `find_notes`** (`notes/for-ai.ts`, beside `chatLinesAbout`). Shows: B never gets A's lines; every
+- [x] **L3. `find_notes`** (`notes/for-ai.ts`, beside `chatLinesAbout`). Shows: B never gets A's lines; every
   matching friend with its count and 2 quotes, 20 with one friend, the 100-line limit and `leftOut`; no untagged, Me, crisis, removed-fact, replaced-fact or Recently deleted
   line; facts come as `fact`; numbers carry on from the notes sent.
 - [ ] **L4. `friend_numbers`** (`rules/friend-numbers.ts` pure, then its query). Shows: the `rhythmKept` worked
