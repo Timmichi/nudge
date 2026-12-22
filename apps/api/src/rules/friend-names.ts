@@ -44,6 +44,15 @@ export function plainName(name: string): string {
   return /[\p{L}\p{N}]/u.test(plain) ? plain : name.trim();
 }
 
+// Words for finding a friend's notes, without the friends' own names, which most of their lines hold ("Noah's").
+export function withoutNames(text: string, names: string[]): string {
+  const theirs = new Set(names.flatMap((name) => `${plainName(name)} ${name}`.toLowerCase().split(/\s+/)));
+  return text
+    .split(/[^\p{L}\p{N}']+/u)
+    .filter((word) => !theirs.has(word.toLowerCase().replace(/'s$/, "")))
+    .join(" ");
+}
+
 // A name for matching: plain (plainName), in lower case.
 const plain = (name: string): string => plainName(name).toLowerCase();
 
