@@ -129,7 +129,7 @@ describe("What Nudge knows, all of it", () => {
 
   // Spec 010, "The menu": About you, and one row per friend, "Noah · 6 things". Break: a removed fact or one from a
   // deleted page still listed, a line about you and Noah listed twice, a friend with nothing or in Recently deleted
-  // listed, a count that differs from the friend's own page, or someone else's facts shown.
+  // listed, or a count that differs from the friend's own page.
   it("lists your own facts, and how much it knows about each friend", async () => {
     expect(await all(a)).toEqual({ you: [], friends: [] });
     const veg = line("I've been vegetarian since college");
@@ -165,6 +165,42 @@ describe("What Nudge knows, all of it", () => {
     expect((await call(a, "DELETE", `/v1/friends/${priya}`)).statusCode).toBeLessThan(300);
     expect(await all(a)).toEqual({ you: [], friends: [] });
 
-    expect(await all(await signedUp("America/Los_Angeles"))).toEqual({ you: [], friends: [] });
+  });
+
+  // Who can see whose data. Break: the query missing whose lines, tags or friends they are, either way round.
+  it("never lists another account's facts", async () => {
+    const mine = [line("I've been vegetarian since college"), line("Priya is allergic to nuts")];
+    await save(a, "2026-12-03", mine);
+    await aboutMe(mine[0]?.id ?? "");
+    for (const l of mine) await call(a, "PATCH", `/v1/notes/lines/${l.id}`, { known: "you" });
+    const before = await all(a);
+    expect([before.you.length, before.friends.length]).toEqual([1, 1]);
+
+    const b = await signedUp("America/Los_Angeles");
+    expect(await all(b)).toEqual({ you: [], friends: [] });
+    const hers = await friend(b, "Priya");
+    const theirs = line("Priya hates olives");
+    await save(b, "2026-12-04", [theirs]);
+    await call(b, "PATCH", `/v1/notes/lines/${theirs.id}`, { known: "you" });
+    expect(await all(b)).toEqual({ you: [], friends: [{ friendId: hers, count: 1, newest: "Priya hates olives" }] });
+    expect(await all(a)).toEqual(before);
+  });
+
+  // Spec 010, "The menu": × removes it for good. Break: a removed fact back once its page is saved again, about you or
+  // about a friend.
+  it("keeps a removed fact out, even after its page is saved again", async () => {
+    const lines = [line("I've been vegetarian since college"), line("Priya is allergic to nuts")];
+    await save(a, "2026-12-03", lines);
+    await aboutMe(lines[0]?.id ?? "");
+    for (const l of lines) await nudgeKnows(l.id, l.text);
+    const known = await all(a);
+    expect([known.you.length, known.friends.length]).toEqual([1, 1]);
+    for (const l of lines) await call(a, "PATCH", `/v1/notes/lines/${l.id}`, { known: "removed" });
+    expect(await all(a)).toEqual({ you: [], friends: [] });
+
+    const { version } = (await call(a, "GET", "/v1/notes/2026-12-03")).json<{ version: number }>();
+    const again = await call(a, "PUT", "/v1/notes/2026-12-03", { title: null, version, lines: [...lines, line("Bought a kite")] });
+    expect(again.statusCode).toBe(200);
+    expect(await all(a)).toEqual({ you: [], friends: [] });
   });
 });
