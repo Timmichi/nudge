@@ -86,7 +86,7 @@ phrasings are what you might type; Claude picks the tool and fills in the filter
 
 | Tool | Read or write | Inputs | Returns or proposes | Tables | What you'd say | When |
 |---|---|---|---|---|---|---|
-| `find_notes` | read | words: 0 to 5 words Claude picks (the thing and close words); friends: labels, empty for all; when: your words for when it was written, or empty | Up to 20 matching lines (5 a friend across all friends), each with friend, written day, date, who it may reach; facts from What Nudge knows | note_lines, note_tags, note_line_dates, notes, friends | "Which of my friends would be down to grab sushi?"; "What did I note about Sam's job?"; "Did Mom have an operation?"; "Who's into hiking?"; "What did I write about Priya last week?" | Now |
+| `find_notes` | read | words: 0 to 5 words Claude picks (the thing and close words); friends: labels, empty for all; when: your words for when it was written, or empty | Every friend with a match: name, how many lines matched, and up to 2 as quotes (up to 20 when one friend is named), each with written day, date, who it may reach; facts from What Nudge knows. A safety limit of 100 quoted lines; past it every friend is still listed by name and count, and the result says how many friends and lines were left unquoted | note_lines, note_tags, note_line_dates, notes, friends | "Which of my friends would be down to grab sushi?"; "What did I note about Sam's job?"; "Did Mom have an operation?"; "Who's into hiking?"; "What did I write about Priya last week?" | Now |
 | `find_promises` | read | friends: labels, "me", or empty for all; when: day words or empty for all time; states: open, kept, called_off, broken, they_cancelled, moved; kinds: Counts as kinds; words: in the title, or empty; count_by: none, friend, month, state or kind | Counts (made, kept, called off, broken, they cancelled, open), grouped by count_by, and up to 20 promises newest first, each with a ref for a proposal | bubbles, bubble_members, friends | "How many promises have I made with Noah since September?"; "Who do I make the most plans with?"; "How many promises did I break last month?"; "What did I promise Priya?"; "Do I keep my promises to myself?" | Now |
 | `friend_numbers` | read | friends: labels, empty for all; days: 7 to 365 (default 90); sort: most_done, most_met_up, rhythm_kept, longest_since; most: 1 to 20 | Per friend: rhythm, days kept on rhythm, last time you did something, last meet-up, how many of each, promises counted, pips, on a break | friends, bubbles, bubble_members, friend_changes (Later) | "Who are my closest friends?"; "Who do I keep the rhythm with the most?"; "Who haven't I seen in a while?"; "How am I doing with Leo?"; "Who do I meet up with most?" | Now |
 | `days` | read | when: day words ("this weekend", "last Saturday"), at most 92 days; empty for the next 14 | Each day's promises, reminders and (for today) nudges, at most 30, each with a ref | bubbles, bubble_members, reminders, friends | "What do I have this weekend?"; "Am I free Friday night?"; "What's on next week?"; "What did I do last Saturday?" | Now |
@@ -121,14 +121,22 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
 - Match: the word match the chat already uses (`chatLinesAbout` in `apps/api/src/modules/notes/for-ai.ts`: Postgres's
   English words, so "pottery?" finds "got into pottery"), any word counting. Lines matching more words first, then the
   newest.
-- Gives back: `{ "searched": ["sushi", "omakase", "japanese"], "friends": "all", "found": 7, "lines": [{ "note": 41,
-  "friend": "f2", "name": "Priya", "written": "2026-11-02", "text": "Priya wants to try the omakase place on 24th",
-  "on": null, "share": "ok anywhere" }] }`. A fact from What Nudge knows comes as `"fact": "Sam doesn't eat raw fish"`
-  instead of `text`. `note` numbers carry on from the notes already sent with the message, so the answer's `refs` and
-  "From your note, Sun Nov 2" work as for any line. `share` is code's answer, as for every line the chat gets (spec
-  015, "Who a fact may reach").
-- Caps: 20 lines; across all friends, at most 5 a friend, so one friend's 30 sushi notes don't crowd out the rest;
-  6,000 characters of note text in all, a longer line cut at its last whole word with "…".
+- Gives back **every friend with a match**, never only the first few (Tim, 2026-12-22: "if there are 30 friends who
+  like sushi, you're not going to get all those friends? Seems kind of not right"). Each friend comes with how many of
+  their lines matched and up to 2 of those lines as quotes, best match first:
+  `{ "searched": ["sushi", "omakase", "japanese"], "friends": "all", "matched": { "friends": 3, "lines": 7 },
+  "byFriend": [{ "friend": "f2", "name": "Priya", "found": 4, "lines": [{ "note": 41, "written": "2026-11-02", "text":
+  "Priya wants to try the omakase place on 24th", "on": null, "share": "ok anywhere" }] }], "leftOut": { "friends": 0,
+  "lines": 0 } }`. Friends with the most matches first, ties by first name. A fact from What Nudge knows comes as
+  `"fact": "Sam doesn't eat raw fish"` instead of `text`. `note` numbers carry on from the notes already sent with the
+  message, so the answer's `refs` and "From your note, Sun Nov 2" work as for any line. `share` is code's answer, as
+  for every line the chat gets (spec 015, "Who a fact may reach").
+- **With one friend named,** up to 20 of their matching lines, since "Did Mom have an operation?" needs more than 2.
+- **A safety limit of 100 quoted lines in all,** each quote cut at its last whole word before 200 characters, with
+  "…". It's there so one message can't send a huge result; everyday searches never reach it. Past it, code still
+  lists every matching friend by name and count, quoting none of their lines, and `leftOut` says how many friends got
+  no quotes and how many lines weren't quoted. The prompt tells Claude to name everyone it can and say the rest
+  plainly ("and 6 more"), or to search again with narrower words or `friends`.
 - Never: a line about nobody, a Me line (those already go with every message), a page in Recently deleted, a line with
   crisis words, a line whose fact you removed, a removed tag's friend, a fact a newer one replaced. These are the
   rules every job already follows (`for-ai.ts`; spec 015, "What the AI reads").
@@ -208,6 +216,17 @@ short name, and counts as sent for the rest of that answer.
 - **What a write tool needs before it's built:** its card in NudgeUI with Tim's OK, the answer form's new card kind
   (an API change, for Tim's OK), and eval cases that delete or move only what you named.
 
+## What Nudge can't answer
+
+Some questions need data Nudge doesn't keep. Then Nudge says it doesn't know, plainly, and never guesses:
+- **Gender.** "What's my ratio of girls to guys?" Friends have no gender field, and Nudge never guesses gender from a
+  name, a photo or the words in a note: "Nudge doesn't know your friends' genders, so it can't count that."
+- **What happens outside Nudge.** "How often do I text Priya?" Nudge doesn't see your messages or calls; it knows only
+  what you marked done ("You've marked 6 texts to Priya done since September").
+- **Things not in your notes.** Ages, where friends live, how they know each other: only if a note says so, found by
+  `find_notes` and quoted with its day.
+- **Answers no tool gives yet** (Next and Later rows): "I can't look that up yet."
+
 ## Never, by any tool
 
 - Delete a friend or your account, change Settings, consent or the pause.
@@ -231,7 +250,7 @@ sequenceDiagram
   Note over Server: The safety check runs beside it
   Claude-->>Server: find_notes { words: [sushi, omakase, japanese], friends: [] }
   Server->>DB: Fixed query, read-only, filtered to you, 1 s limit
-  DB-->>Server: 3 lines (Priya, Sam), capped and checked
+  DB-->>Server: Every friend with a match (Priya 4, Sam 1), 2 lines each
   Server->>Claude: The lines, in a tool result marked as data
   Claude-->>Server: Answer: Priya wants to try the omakase place (note 41)...
   Server->>Server: Check the answer: numbers, refs, length, no claimed save

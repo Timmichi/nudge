@@ -55,8 +55,8 @@ change nothing the chat does until L6 offers the tools.
 - [ ] **L2. `ai_calls`: `look_up` and `lookups`** (migration), `look_up` counted in the chat's 100 a day
   (`capHit`). Shows: a `look_up` row counts toward the day and the month; `lookups` survives the 14-day wipe and holds
   no words.
-- [ ] **L3. `find_notes`** (`notes/for-ai.ts`, beside `chatLinesAbout`). Shows: B never gets A's lines; 20 lines,
-  5 a friend across all, 6,000 characters; no untagged, Me, crisis, removed-fact, replaced-fact or Recently deleted
+- [ ] **L3. `find_notes`** (`notes/for-ai.ts`, beside `chatLinesAbout`). Shows: B never gets A's lines; every
+  matching friend with its count and 2 quotes, 20 with one friend, the 100-line limit and `leftOut`; no untagged, Me, crisis, removed-fact, replaced-fact or Recently deleted
   line; facts come as `fact`; numbers carry on from the notes sent.
 - [ ] **L4. `friend_numbers`** (`rules/friend-numbers.ts` pure, then its query). Shows: the `rhythmKept` worked
   examples; sort and ties; a friend on a break; rhythm None gives null.
@@ -68,7 +68,7 @@ change nothing the chat does until L6 offers the tools.
   loop tests in the spec; the grammar budget test still passes.
 - [ ] **L7. `looked` lines from look-ups** (after A1, #815). Shows: each example line in the spec from the look-up
   run, details of up to 5, "Couldn't look at your notes" on a failure, still at most 3 lines.
-- [ ] **L8. Evals: "Looks things up"** (10 cases) and the look-up speed targets in `evals.md`; written, run by hand.
+- [ ] **L8. Evals: "Looks things up"** (12 cases) and the look-up speed targets in `evals.md`; written, run by hand.
 - [ ] **L9. F: run the look-up evals by hand** on staging; then decide whether Voyage (spec 015, later) is needed.
 - [ ] **W1 and on. Write tools, one per PR, each after its own OK** (`tools.md`, "Write tools"): `propose_change`,
   `propose_call_off`, `propose_done`, `propose_delete`, then `find_deleted` and `propose_restore`. Each needs its card
