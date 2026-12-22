@@ -68,6 +68,10 @@ public struct ComponentsGallery: View {
                 ReminderCardStates()
                 Text("Face picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 FacePickerStates()
+                Text("Faces on a promise").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(
+                    .top, NudgeSpace.l)
+                FaceRowStates(.rows)
+                FaceRowStates(.full)
                 Text("Quick picks").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 QuickPicksStates()
                 Text("Typed field row").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
