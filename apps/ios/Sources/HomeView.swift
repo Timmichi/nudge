@@ -26,6 +26,8 @@ struct HomeView: View {
     @State private var noteDay: String?
     /// The page opened from "＋ Note": the keyboard comes up on its last line.
     @State private var noteTyping = false
+    /// The line the note opens at: tapped in search or on a friend's lines.
+    @State private var noteLine: String?
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
     @State private var aiConsent: AIConsentStore
@@ -137,9 +139,10 @@ struct HomeView: View {
                                     onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
                             }
                             tabPage(.notes) {
-                                NotesView(store: notes, friends: friends, photos: photos) {
+                                NotesView(store: notes, friends: friends, photos: photos) { day, line in
                                     noteTyping = false
-                                    noteDay = $0
+                                    noteLine = line
+                                    noteDay = day
                                 }
                             }
                         }
@@ -183,6 +186,7 @@ struct HomeView: View {
                         onNote: {
                             chrome.select(.notes)
                             noteTyping = true
+                            noteLine = nil
                             noteDay = NotesStore.today()
                         },
                         onSend: { text in
@@ -233,7 +237,8 @@ struct HomeView: View {
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(item: $noteDay) { day in
                         NotePageView(
-                            store: notes.page(day), friends: friends, photos: photos, startsTyping: noteTyping
+                            store: notes.page(day), friends: friends, photos: photos, startsTyping: noteTyping,
+                            at: noteLine
                         ) { page in await notes.left(page) }
                     }
                     .navigationDestination(isPresented: $settingsShown) {

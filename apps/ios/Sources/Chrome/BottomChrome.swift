@@ -91,7 +91,11 @@ struct BottomChrome: View {
     private var motion: Animation { NudgeMotion.chrome(reduceMotion: reduceMotion) }
 
     private var searchPrompt: String {
-        chrome.tab == .comingUp ? "Search coming up" : "Search friends"
+        switch chrome.tab {
+        case .comingUp: "Search coming up"
+        case .notes: "Search notes"
+        default: "Search friends"
+        }
     }
 
     /// The action bar's pill or orb: today's chat where you left it, or the box when there's none.
@@ -210,10 +214,7 @@ struct BottomChrome: View {
                 } action: {
                     chrome.barFrame = $0
                 }
-            // Notes has no search yet (spec 015's search comes later), so its button would search friends.
-            if chrome.tab != .notes {
-                SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
-            }
+            SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
         }
     }
 
