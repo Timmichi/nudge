@@ -408,8 +408,9 @@ way past, and each has a test.
    field, where press and hold already moves the cursor; the founder reads reports within a few days. The support email
    is published in Settings › Help and on the App Store page.
    **Settings › Privacy** (Tim, 2026-12-21): a Privacy group with one switch, "Let Nudge use AI", subtitle "Your
-   words, notes and plans go to Anthropic (Claude)". Off saves Not now at once, with no confirm; under it, "Nothing
-   goes to Anthropic. Nudge asks again the next time you send it a message." On shows the consent sheet first, and only
+   words, notes and plans go to Anthropic (Claude) and MongoDB (Voyage AI)" (MongoDB added 2026-12-22, spec 015
+   "Notes found by meaning"). Off saves Not now at once, with no confirm; under it, "Nothing goes to Anthropic or
+   MongoDB. Nudge asks again the next time you send it a message." On shows the consent sheet first, and only
    Allow turns it on ("You can turn it off at any time and still make everything by hand." under it).
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Pasted or spoken text is never cut:
@@ -437,7 +438,9 @@ way past, and each has a test.
 10. **Logs.** Each call's facts (who, when, purpose, result, tokens, cost) live as long as the account. Its words
     (your message and the answer) are kept 14 days for debugging, then cleared by the nightly job, and cleared at
     once when the account is deleted. The privacy policy says: sent to Anthropic to talk with you about your friends and plans, make your cards, ideas, texts and nightly nudges, and sort your notes by who they're about (talk first, spec 015), not used for
-    training, deleted by Anthropic within 30 days unless flagged by their safety systems.
+    training, deleted by Anthropic within 30 days unless flagged by their safety systems. And (2026-12-22, spec 015
+    "Notes found by meaning"): note lines about friends and chat messages sent to MongoDB (Voyage AI) to find notes by
+    meaning, not used for training, with how long MongoDB keeps them once its terms are read.
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets, with every chat message, your friends to pick from: each one's plain short name under a label ("f1"),
     and the full name of a friend whose first name another friend has ("Sam Kim", "Sam Lee"), all of them up to 50,
@@ -494,11 +497,14 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   about your friends and plans, turn what you say into cards, suggest ideas and texts, sort your notes by who they're
   about, and each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first
   names, your notes, and your recent plans with them (what, when, and how they went). Anthropic doesn't train on it
-  and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Was: "…to turn what you
+  and deletes it within 30 days, unless its safety systems flag it, which it may keep longer. To find your notes by
+  meaning, we also send your notes about friends and your messages to MongoDB (Voyage AI), which doesn't train on
+  them." (The last sentence added 2026-12-22, version 3, spec 015 "Notes found by meaning".) Was: "…to turn what you
   say into cards, suggest ideas and texts, and each night to suggest nudges for your friends. For that we send
   Anthropic your words, your friends' first names, what you've noted about them, and your recent plans…". Buttons
   **Allow** and **Not now**. Settings › Privacy can change it later. Allow sends which words the sheet showed, as a
-  number (1 for the words before talk first, 2 for these, one more each time the words change), and the server keeps
+  number (1 for the words before talk first, 2 for talk first's, 3 for these, one more each time the words change;
+  `CONSENT_VERSION` in `modules/me/users.ts` and the app's `AgentConsentSheet.version`), and the server keeps
   it. An Allow on older words counts as none: the chat answers `no_consent`, so the sheet shows the new words (Tim,
   2026-12-21).
 
