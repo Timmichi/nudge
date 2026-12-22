@@ -1,0 +1,93 @@
+// The chat's find_promises look-up (specs/010-nudge-agent/tools.md): your promises counted, in groups too when asked,
+// and the newest of them listed.
+import { withoutNames } from "../../rules/friend-names.js";
+import { countOutcomes, outcomeOf, type Outcome } from "../../rules/promise-counts.js";
+import { bubbleState } from "../../rules/promises.js";
+import { readBubbles, type Db, type YourBubble, type YourRow } from "../promises/read.js";
+import { bubbleSentences } from "../promises/shape.js";
+import type { Lookup } from "./lookups.js";
+import type { LookupResult } from "./run-lookup.js";
+import { labelOf, refOf, type SentSoFar } from "./sent-so-far.js";
+
+const LISTED_MOST = 20;
+const GROUPS_MOST = 20;
+type Asked = Extract<Lookup, { name: "find_promises" }>;
+
+export async function findPromises(db: Db, userId: string, lookup: Asked, sent: SentSoFar): Promise<LookupResult> {
+  const { who, when, states, kinds } = lookup;
+  const names = who === null ? [] : sent.friends.filter((f) => who.friendIds.includes(f.id)).map((f) => f.shortName);
+  // A title doesn't say its friends' names. A word finds "Dinners" and "dinner" alike, or any part of the title.
+  const words = names.length === 0 ? lookup.words : withoutNames(lookup.words, names);
+  const found = await readBubbles(
+    db,
+    userId,
+    `b.kind = 'promise' and b.deleted_at is null and ($2::date is null or b.day between $2::date and $3::date)
+     and (cardinality($4::text[]) = 0 or b.counts_as = any($4::text[]))
+     and ($5 = '' or strpos(lower(b.text), lower($5)) > 0 or to_tsvector('english', b.text) @@ plainto_tsquery('english', $5))`,
+    [when?.from ?? null, when?.to ?? null, kinds, words],
+  );
+  const asked = (row: YourRow) => who === null || (row.friend === null ? who.me : who.friendIds.includes(row.friend.id));
+  const fits = (bubble: YourBubble, outcome: Outcome) =>
+    states.length === 0 || states.includes(outcome) || (states.includes("moved") && bubble.movedAt !== null);
+  // A promise's state is that of your rows for the friends asked about.
+  const theirs = found.map((bubble) => ({ bubble, rows: bubble.rows.filter(asked) })).filter(({ rows }) => rows.length > 0);
+  const promises = theirs
+    .map(({ bubble, rows }) => ({ bubble, outcome: outcomeOf(bubbleState(rows.map((r) => r.state))) }))
+    .filter(({ bubble, outcome }) => fits(bubble, outcome))
+    .sort((a, b) => (newest(a.bubble) < newest(b.bubble) ? 1 : -1));
+
+  const groups = new Map<string, { key: object; outcomes: Outcome[] }>();
+  const add = (id: string, key: () => object, outcome: Outcome) => {
+    const group = groups.get(id) ?? { key: key(), outcomes: [] };
+    groups.set(id, group);
+    group.outcomes.push(outcome);
+  };
+  switch (lookup.countBy) {
+    case "none":
+      break;
+    case "friend":
+      // By each friend's own row: Leo cancelled, and it was kept with Noah.
+      for (const { bubble, rows } of theirs) {
+        for (const { friend, state } of rows) {
+          const outcome = outcomeOf(state);
+          if (!fits(bubble, outcome)) continue;
+          add(friend?.id ?? "me", () => (friend === null ? { friend: "me", name: "the user" } : { friend: labelOf(sent, friend), name: sent.masked(friend.shortName) }), outcome);
+        }
+      }
+      break;
+    case "month":
+      for (const { bubble, outcome } of promises) {
+        const month = bubble.day?.slice(0, 7) ?? "";
+        add(month, () => ({ month }), outcome);
+      }
+      break;
+    case "state":
+      for (const { outcome } of promises) add(outcome, () => ({ state: outcome }), outcome);
+      break;
+    case "kind":
+      for (const { bubble, outcome } of promises) add(bubble.countsAs, () => ({ kind: bubble.countsAs }), outcome);
+  }
+  const by = [...groups.values()].sort((a, b) => b.outcomes.length - a.outcomes.length);
+  return {
+    result: {
+      ...(when === null ? {} : { when }),
+      counts: countOutcomes(promises.map((p) => p.outcome)),
+      by: by.slice(0, GROUPS_MOST).map(({ key, outcomes }) => ({ ...key, ...countOutcomes(outcomes) })),
+      ...(by.length > GROUPS_MOST ? { groups: by.length } : {}),
+      of: promises.length,
+      promises: promises.slice(0, LISTED_MOST).map(({ bubble, outcome }) => ({ ...promiseSent(bubble, sent), countsAs: bubble.countsAs, state: outcome })),
+    },
+    found: promises.length,
+  };
+}
+
+const newest = (b: YourBubble): string => `${b.day ?? ""} ${b.time ?? ""} ${b.id}`;
+
+// A promise as Claude reads it: the line Coming up shows, and never its details or place.
+export const promiseSent = (bubble: YourBubble, sent: SentSoFar) => ({
+  ref: refOf(sent, "p", bubble.id),
+  day: bubble.day,
+  time: bubble.time ?? "",
+  line: sent.masked(bubbleSentences(bubble).sentence),
+  friends: bubble.rows.map((r) => (r.friend === null ? "me" : labelOf(sent, r.friend))),
+});

@@ -4,6 +4,7 @@
 import type pg from "pg";
 import { readOnly } from "../../db.js";
 import { findNotes } from "./find-notes.js";
+import { findPromises } from "./find-promises.js";
 import type { Lookup } from "./lookups.js";
 import type { SentSoFar } from "./sent-so-far.js";
 
@@ -14,6 +15,13 @@ export interface LookupResult {
   found: number;
 }
 
-export function runLookup(pool: pg.Pool, userId: string, today: string, lookup: Extract<Lookup, { name: "find_notes" }>, sent: SentSoFar): Promise<LookupResult> {
-  return readOnly(pool, (db) => findNotes(db, userId, today, lookup, sent));
+export function runLookup(pool: pg.Pool, userId: string, today: string, lookup: Extract<Lookup, { name: "find_notes" | "find_promises" }>, sent: SentSoFar): Promise<LookupResult> {
+  return readOnly(pool, (db) => {
+    switch (lookup.name) {
+      case "find_notes":
+        return findNotes(db, userId, today, lookup, sent);
+      case "find_promises":
+        return findPromises(db, userId, lookup, sent);
+    }
+  });
 }
