@@ -175,6 +175,16 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ChatReplyStates([.typing]), named: "chat-replies-typing-\(mode)", scheme)
     }
 
+    /// The chat's history and its light open (spec 010, "History", "The light open"; board frames 1 and 4): Earlier, a
+    /// day divider, older cards shrunk to one line (promised in maroon, not saved quiet, a long one cut to one line),
+    /// today's divider with the line that Nudge starts fresh, and the suggestions in one row. Break: a one-line card
+    /// growing to two lines, "Not saved" in maroon, the fresh line under every divider, or the suggestions wrapping.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatHistory(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatHistoryStates(), named: "chat-history-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
     /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
     /// soft page, the sky gone from behind it, or the white thinned so ink soft drops under 4.5:1. Dark mode draws

@@ -127,10 +127,10 @@ public struct NudgeSoftPage: View {
 
 /// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"; the glass sheet in frame
 /// `Tell/review`): Today's sky under the sheet glass's white, so the chat reads as frosted glass over the sky. A
-/// full-height sheet's own glass turns plain white in light mode. The white is the sheet recipe's (75% at the top to
-/// 62%), so ink soft keeps 4.7:1 where the sky is deepest; the frame's lighter 55% would leave it at 4.2:1. Dark mode
-/// draws nothing here: the sheet's Obsidian glass already matches the dark frames. With Reduce Transparency, the soft
-/// page.
+/// full-height sheet's own glass turns plain white in light mode. The white is thicker than the sheet recipe's (90% at
+/// the top to 84%, was 75% to 62%), so longer replies stay easy to read over Today (spec 010, "The chat feels like an
+/// agent": "less see-through than today's"); the sky still shows through faintly. Dark mode draws nothing here: the
+/// sheet's Obsidian glass already matches the dark frames. With Reduce Transparency, the soft page.
 public struct NudgeChatPage: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -138,7 +138,6 @@ public struct NudgeChatPage: View {
     public init() {}
 
     public var body: some View {
-        let tint = NudgeGlass.sheetTint(dark: false)
         ZStack {
             if scheme == .dark {
                 Color.clear
@@ -146,7 +145,8 @@ public struct NudgeChatPage: View {
                 NudgeColor.softPage
             } else {
                 NudgeSky()
-                LinearGradient(colors: [tint.top, tint.bottom], startPoint: .top, endPoint: .bottom)
+                LinearGradient(
+                    colors: [.white.opacity(0.9), .white.opacity(0.84)], startPoint: .top, endPoint: .bottom)
             }
         }
         .ignoresSafeArea()
