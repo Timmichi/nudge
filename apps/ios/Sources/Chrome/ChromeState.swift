@@ -78,9 +78,14 @@ import SwiftUI
     var closesOnTapOutside: Bool { (trayOpen && tab == .today) || (searchOpen && searchText.isEmpty) }
 
     /// A tap outside (spec 009): the tray closes, and search puts its keyboard away; with nothing typed, search folds
-    /// back into its button.
+    /// back into its button. While a reminder is typed in the tray, only the keyboard goes: the tray saves what was
+    /// typed and stays (Tim, 2026-12-22).
     func tappedOutside() {
-        trayOpen = false
+        if trayTyping {
+            trayTyping = false
+        } else {
+            trayOpen = false
+        }
         searchTyping = false
         if searchText.isEmpty { closeSearch() }
     }

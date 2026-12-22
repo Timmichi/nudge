@@ -36,6 +36,19 @@ struct ChromeStateTests {
         #expect(!chrome.searchOpen)
     }
 
+    /// Tim, 2026-12-22: with no Done over the keyboard, a tap on the page is how typing in the tray ends. It only puts
+    /// the keyboard away (the tray saves what was typed) and leaves the tray open; the next tap closes it. Break: a tap
+    /// outside closing the whole tray while a reminder's words are being typed.
+    @Test func aTapOutsideWhileTypingInTheTrayKeepsItOpen() {
+        let chrome = ChromeState()
+        chrome.trayOpen = true
+        chrome.trayTyping = true
+        chrome.tappedOutside()
+        #expect(chrome.trayOpen && !chrome.trayTyping)
+        chrome.tappedOutside()
+        #expect(!chrome.trayOpen)
+    }
+
     /// Tim, 2026-12-21: tapping Undo with the reminders tray open closed the tray, and the Undo never happened. A tap
     /// on a pill isn't outside; one beside it, on the page, still is. Break: the area over the page covering the pills
     /// again, or a pill's hole landing in the wrong place once the page has moved (the drawer open).

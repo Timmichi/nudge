@@ -128,7 +128,8 @@ and details he can see at a glance.
   anywhere else closes it.
 - **Change it in the row** (Tim, 2026-12-22: no full card from the tray). Everything changes in the row, which keeps
   its height, with the tray riding above the keyboard or the picker:
-  - the words: tap them to type, Done on the keyboard's bar (or Return) saves;
+  - the words: tap them to type; Return saves, and so does a tap outside the row. No bar floats over the keyboard. A
+    tap on the page while typing only ends the typing: the tray stays open;
   - the time: tap it for a small tray in the keyboard's place with the days from today to the reminder's day (at
     most 7) and the time wheel, × and ✓; it changes the ping the row shows, and any other pings stay as they are. A
     ping is never after its reminder's day, as on the card; a later day is the hold menu's Change the day, which

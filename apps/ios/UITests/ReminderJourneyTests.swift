@@ -163,9 +163,9 @@ final class ReminderJourneyTests: XCTestCase {
     }
 
     /// Tim's pick on the quick reminder board (2026-12-21): tapping a reminder's words in the tray puts the cursor
-    /// there, the tray rises above the keyboard, and Done saves the new words with the count unchanged. Tapping who
+    /// there, the tray rises above the keyboard, and Return saves the new words with the count unchanged. Tapping who
     /// it's for opens the small tray in the keyboard's place, not the card (Tim, 2026-12-22). Break: the tap opening
-    /// the card instead, the keyboard covering the tray, Done losing the words, or the name opening the card.
+    /// the card instead, the keyboard covering the tray, Return losing the words, or the name opening the card.
     @MainActor
     func testChangeTheWordsRightInTheTray() throws {
         let app = XCUIApplication()
@@ -192,23 +192,24 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertLessThan(
             field.frame.maxY, app.keyboards.firstMatch.frame.minY, "The tray should sit above the keyboard")
         app.typeText(" and the fern")
-        // Tim, 2026-12-22: no More (the full card) on the bar, only Done.
+        // Tim, 2026-12-22: no bar over the keyboard at all, neither More nor Done (the keyboard's own key is "done").
         XCTAssertFalse(app.buttons["More"].exists, "The bar should have no More")
-        let done = app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch
-        XCTAssertTrue(done.exists, "Done should be over the keyboard")
+        XCTAssertFalse(
+            app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.exists,
+            "No Done should float over the keyboard")
         // Typing on the simulator drops the keyboard for a moment, and the tray with it; it rises again with the keyboard.
         let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add reminder'")).firstMatch
-        for _ in 0..<10 where add.frame.maxY >= done.frame.minY { usleep(200_000) }
-        XCTAssertLessThan(add.frame.maxY, done.frame.minY, "The tray should sit above Done")
+        let keyboard = app.keyboards.firstMatch
+        for _ in 0..<10 where add.frame.maxY >= keyboard.frame.minY { usleep(200_000) }
+        XCTAssertLessThan(add.frame.maxY, keyboard.frame.minY, "The tray should sit above the keyboard")
         attachScreenshot(named: "8-change-in-tray")
-        // The bar's Done over the keyboard (the keyboard's own key is "done" too, and Return saves as well).
-        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
+        app.typeText("\n")
         let changed = app.buttons["Water the plants and the fern"]
-        XCTAssertTrue(changed.waitForExistence(timeout: 10), "Done should keep the new words")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should put the keyboard away")
+        XCTAssertTrue(changed.waitForExistence(timeout: 10), "Return should keep the new words")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return should put the keyboard away")
         XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Still one reminder, changed")
 
-        // Return saves too, as on the card.
+        // Again, a second change right after the first.
         changed.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The words should take the keyboard again")
         app.typeText(" today\n")
@@ -237,8 +238,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should stay as they wrap")
         XCTAssertTrue(app.otherElements["reminders-tray"].exists, "The tray should stay open as they wrap")
         attachScreenshot(named: "9b-words-wrapped")
-        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons[wrapped].waitForExistence(timeout: 10), "Done should keep the wrapped words")
+        app.typeText("\n")
+        XCTAssertTrue(app.buttons[wrapped].waitForExistence(timeout: 10), "Return should keep the wrapped words")
     }
 
     /// From /code-review: a reminder with no details can get some from its menu, in the bubble, with the keyboard; on

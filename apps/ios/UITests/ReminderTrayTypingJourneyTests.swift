@@ -1,11 +1,96 @@
 import XCTest
 
-/// Typing in the reminders tray (the text-field sweep, 2026-12-22): the tray keeps its height, words stay put as they
-/// wrap, a paste stops at 140, and long details scroll. Run by hand with the "Nudge Journeys" scheme against `pnpm dev`,
+/// Spec 012, "Change it in the row" (Tim, 2026-12-22): no Done bar floats over the keyboard while a row's words change;
+/// Return or a tap outside the row saves them, and the tray stays open. From the text-field sweep: the tray keeps its height, words stay put as they wrap, a paste stops at 140, and
+/// long details scroll. Run by hand with the "Nudge Journeys" scheme against `pnpm dev`,
 /// with the simulator's on-screen keyboard.
 final class ReminderTrayTypingJourneyTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
+    }
+
+    /// Break: the Done bar coming back; Return, a tap on the page or leaving the app losing the words; or that tap
+    /// closing the tray.
+    @MainActor
+    func testShortAndLongWordsSaveWithReturnOrATapOutside() throws {
+        let app = signedIn()
+        make(app, ["Call Mom", "Water the plants"])
+        app.buttons["Reminders, 2 left"].tap()
+
+        // Short: Return saves, no Done bar.
+        let short = app.buttons["Call Mom"]
+        XCTAssertTrue(short.waitForExistence(timeout: 5), "The tray should list it")
+        short.tap()
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForExistence(timeout: 5), "Tapping the words should give the keyboard")
+        XCTAssertFalse(doneBar(app).exists, "No Done should float over the keyboard")
+        app.typeText(" tonight")
+        attachScreenshot(named: "1-short")
+        app.typeText("\n")
+        XCTAssertTrue(app.buttons["Call Mom tonight"].waitForExistence(timeout: 10), "Return should save the words")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return should put the keyboard away")
+        XCTAssertTrue(app.buttons["Close reminders"].exists, "The tray should stay open")
+
+        // Long, onto three lines.
+        app.buttons["Water the plants"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        let more = " in the kitchen and the big fern by the window before we go away"
+        for key in more { tapKey(app, key) }
+        XCTAssertFalse(doneBar(app).exists, "No Done should float over the keyboard")
+        let long = "Water the plants" + more
+        let field = app.textFields.matching(NSPredicate(format: "value == %@", long)).firstMatch
+        XCTAssertTrue(field.exists, "Every key typed should be in the field")
+        XCTAssertGreaterThan(field.frame.height, 50, "The words should wrap onto three lines")
+        attachScreenshot(named: "2-long-wrapping")
+
+        // Away to the Home Screen and back while typing: the words are still there.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        let kept = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ OR value == %@", long, long))
+        XCTAssertTrue(kept.firstMatch.waitForExistence(timeout: 10), "Leaving the app shouldn't lose the words")
+        if !app.keyboards.firstMatch.exists { button(app, long).tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+
+        // A tap on the page above saves them and leaves the tray open.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "A tap outside should end typing")
+        XCTAssertTrue(button(app, long).waitForExistence(timeout: 10), "A tap outside should save the words")
+        XCTAssertTrue(app.buttons["Close reminders"].exists, "A tap outside while typing shouldn't close the tray")
+        attachScreenshot(named: "3-long-saved")
+    }
+
+    /// From /code-review. Break: a tap on Done · N or on a done row while words are typed neither saving them nor
+    /// putting the keyboard away.
+    @MainActor
+    func testATapUnderDoneSavesTheWords() throws {
+        let app = signedIn()
+        make(app, ["Call Mom", "Gym"])
+        app.buttons["Reminders, 2 left"].tap()
+        let box = app.buttons.matching(NSPredicate(format: "label == 'Mark done' AND value == 'Gym'")).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "The row should have its box")
+        box.tap()
+        // Its ping is still to come, so it asks first.
+        let anyway = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Mark it done'")).firstMatch
+        if anyway.waitForExistence(timeout: 3) { anyway.tap() }
+        let done = app.buttons["Done, 1"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The ticked one should wait under Done")
+        // The Done pill names it too, for its 6 seconds; then the words are only the row's.
+        XCTAssertTrue(app.staticTexts["Gym"].waitForNonExistence(timeout: 10), "Done should start folded")
+
+        app.buttons["Call Mom"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" tonight")
+        done.tap()
+        XCTAssertTrue(app.buttons["Call Mom tonight"].waitForExistence(timeout: 10), "Done · 1 should save the words")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard should go")
+
+        app.buttons["Call Mom tonight"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" at 8")
+        app.staticTexts["Gym"].tap()
+        XCTAssertTrue(app.buttons["Call Mom tonight at 8"].waitForExistence(timeout: 10), "A done row should save them")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard should go")
     }
 
     /// Break: the tray growing to four rows' height while its one row's words are typed.
@@ -83,8 +168,8 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         XCTAssertTrue(button(app, saved).waitForExistence(timeout: 10), "Return should save the pasted words")
     }
 
-    /// Break: the tray sent off the top of the screen as the keyboard rises, long details running under it, or off the bottom of the screen, over the tabs,
-    /// when the bubble is opened again (the text-field sweep, 2026-12-22).
+    /// Break: the tray sent off the top of the screen as the keyboard rises, long details running under it, or off the
+    /// bottom, over the tabs, when the bubble is opened again (the text-field sweep, 2026-12-22).
     @MainActor
     func testLongDetailsScrollInsideTheirBubble() throws {
         let app = signedIn()
@@ -169,6 +254,12 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
     private func rowsHeight(_ app: XCUIApplication) -> CGFloat {
         let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add reminder'")).firstMatch
         return add.frame.minY - app.buttons["Close reminders"].frame.maxY
+    }
+
+    /// The bar's Done (the keyboard's own key is "done", lower case).
+    @MainActor
+    private func doneBar(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch
     }
 
     private func attachScreenshot(named name: String) {
