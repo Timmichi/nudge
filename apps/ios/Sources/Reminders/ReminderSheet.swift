@@ -37,8 +37,8 @@ struct ReminderSheet: View {
 
     /// A picker over the card.
     private enum Page: Equatable {
-        /// A ping by its place in the pings, or nil for "+ Add another time" (or picking one with No day yet).
-        case ping(Int?)
+        /// Every ping, the one at this place lit; nil for "+ Add another time" (or picking one with No day yet).
+        case times(Int?)
         case happens
         case who
     }
@@ -90,7 +90,7 @@ struct ReminderSheet: View {
     var body: some View {
         ZStack {
             switch page {
-            case .ping(let index): pingPage(index).transition(.sheetPage(reduceMotion: reduceMotion))
+            case .times(let index): timesPage(index).transition(.sheetPage(reduceMotion: reduceMotion))
             case .happens: happensPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case .who: whoPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case nil: card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
@@ -116,7 +116,7 @@ struct ReminderSheet: View {
                 what: $draft.what, details: $draft.details, pings: pingWords,
                 happens: draft.happensOn.map(ReminderWords.happens),
                 who: who, changePing: changePing,
-                addPing: { if !reading { open(.ping(nil)) } },
+                addPing: { if !reading { open(.times(nil)) } },
                 changeHappens: { open(.happens) }, changeWho: { open(.who) })
         } footer: {
             if let problem {
@@ -160,25 +160,12 @@ struct ReminderSheet: View {
         return words.isEmpty ? "New reminder" : words
     }
 
-    private func pingPage(_ index: Int?) -> some View {
-        let shown = index.flatMap { pings.indices.contains($0) ? pings[$0] : nil }
-        // A new one starts the day after the last, at 9 AM; with none, on the card's day.
-        let start =
-            shown ?? pings.last.map { .init(day: LocalDay.adding(1, to: $0.day), time: "09:00") }
-            ?? .init(day: startDay, time: "09:00")
-        let off: ReminderPingPage.Off? =
-            shown == nil ? nil : pings.count > 1 ? .remove : draft.happensOn == nil ? .noDayYet : nil
-        return ReminderPingPage(
-            start: start, today: today, plans: [:], back: back, off: off,
+    private func timesPage(_ index: Int?) -> some View {
+        ReminderTimesPage(
+            start: pings, lit: index, adding: index == nil, startDay: startDay, today: today, back: back,
+            canBeNoDay: draft.happensOn == nil,
             done: { picked in
-                var next = pings
-                switch (index.flatMap { pings.indices.contains($0) ? $0 : nil }, picked) {
-                case (let at?, let ping?): next[at] = ping
-                case (let at?, nil): next.remove(at: at)
-                case (nil, let ping?): next.append(ping)
-                case (nil, nil): break
-                }
-                draft.pings = Array(Set(next)).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
+                draft.pings = picked
                 shut()
             }, close: shut)
     }
@@ -214,7 +201,7 @@ struct ReminderSheet: View {
     private func changePing(_ index: Int?) {
         guard !reading else { return }
         if let index, pings.indices.contains(index), pings[index].sent { return }
-        open(.ping(index))
+        open(.times(index))
     }
 
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.

@@ -21,8 +21,8 @@ reminders tray and Nudge's own notifications.
    notification; the reminder is the thing, with one title.
 4. **See today's reminders in the tray.** The reminders button beside the action bar shows how many are left; tap it
    or swipe up for the tray. A reminder is there from its first ping's day until you tick it or delete it, soonest
-   first, each with its friend's face (none for Just me), its time, its day when that isn't today ("Sun"), and a box
-   to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "Keep your reminder for
+   first, each with its friend's face (none for Just me), its words, a quiet line under them with its time and who
+   it's for ("6 PM · Sam", "Sun 9 AM · Mom"), and a box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "Keep your reminder for
    Sat 9 AM?" (Keep it: it isn't done after all, it stays in the tray and that ping still comes; Mark it done: it
    leaves the tray and no more pings come) (Tim, 2026-12-16). The tray
    is on Today only, and reminders never count toward stars, the streak or Today's count.
@@ -85,6 +85,23 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
   token sends only its owner's pings.
 - Retrying any call makes nothing twice: one reminder, one set of pings, one notification per ping.
 
+## Quick reminders (Tim, 2026-12-21)
+
+Approved on the board "Exploring · quick reminders" ("Works"), after Tim asked for reminders he can change right away
+and details he can see at a glance.
+
+- **＋ Reminder opens ready to type:** the cursor in WHAT and the keyboard up. Save reminder stays faint until WHAT has
+  words; from then the Return key saves too. The keyboard still covers the buttons (the sheet rule of 2026-12-15).
+- **Two chips under WHAT:** the time and who it's for. The time chip's page holds the day, the time and every ping,
+  with "+ Add another time"; Remind me is no longer a row of its own. Repeats will go on this page (spec 016).
+- **Details and When it happens wait** behind "+ Details" and "+ When it happens" until tapped. The card keeps one
+  height from the start, with room for Details, so nothing jumps when it opens.
+- **A tray row:** the words get the full width, with the time and who it's for in the quiet line under them. A note
+  mark shows when it has details; tapping it opens a small white bubble with them, and a tap anywhere else closes it.
+- **Change it in the tray:** tapping a reminder's words edits them right there, at the same height, with the tray
+  above the keyboard; the bar on the keyboard has More (the full card) and Done (saves). Tapping the time, the name or
+  the face opens the full card on that picker. The hint reads "Tap the words to change them · swipe right when done".
+
 ## Decided with the spec (the recommended answers, 2026-12-16)
 
 2. **A promise's own reminder shows only as the bell** on the bubble and the Remind me row on its card, never as a
@@ -106,7 +123,7 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 - New day's choices: This weekend is the coming Saturday (on a Saturday or Sunday, the next one); Next week is next
   Monday. WHEN IT HAPPENS moves with it, if it had one.
 - Coming up's "No day yet" is one line under Repeating ("No day yet · 2"); tapping it opens the list. The reminder
-  card's REMIND ME can also be set to No day yet. Until Repeating comes (F12) the line is at the top of the list, and
+  card's time chip can also be set to No day yet. Until Repeating comes (F12) the line is at the top of the list, and
   it opens in place, like a month (2026-12-21).
 - In Coming up a day lists its promises first, then its reminders by their next ping; a reminder's row is lighter than
   a promise's, with its next ping on the right ("9 AM", or "Fri 9 AM" on another day). The header says "3 promises ·

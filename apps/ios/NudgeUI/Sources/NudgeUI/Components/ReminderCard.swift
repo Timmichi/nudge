@@ -135,6 +135,40 @@ extension ReminderFields where What == Text, Details == Text {
     }
 }
 
+/// The time chip's page (Tim, 2026-12-21): one pill per ping, the one being changed lit, then "+ Add another time".
+/// With one ping, only "+ Add another time".
+public struct ReminderTimeChoices: View {
+    let times: [String]
+    let lit: Int
+    let pick: (Int) -> Void
+    let add: () -> Void
+
+    /// - Parameters:
+    ///   - times: each ping in words ("Fri · 9 AM"), soonest first.
+    ///   - lit: the ping the day and time pickers change.
+    public init(times: [String], lit: Int, pick: @escaping (Int) -> Void, add: @escaping () -> Void) {
+        self.times = times
+        self.lit = lit
+        self.pick = pick
+        self.add = add
+    }
+
+    public var body: some View {
+        FlowLine(spacing: NudgeSpace.s) {
+            if times.count > 1 {
+                ForEach(Array(times.enumerated()), id: \.offset) { index, time in
+                    ChoicePill(time, selected: index == lit, size: .compact) { pick(index) }
+                }
+            }
+            Button(action: add) {
+                Text("+ Add another time").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
 /// A field with its label and, on the label's line, a quiet word on the right ("Change", "Optional"), as the reminder
 /// card draws REMIND ME and WHEN IT HAPPENS.
 private struct LabelledBox<Value: View>: View {
@@ -228,7 +262,7 @@ public struct ReminderCardStates: View {
         case all
         /// For a friend, with WHEN IT HAPPENS, and the sheet's footer.
         case friend
-        /// Two pings.
+        /// Two pings, and the time page's choices.
         case twoPings
         /// Just me on a blank card, No day yet, and the chat's footer.
         case justMe
@@ -251,6 +285,7 @@ public struct ReminderCardStates: View {
                 card(
                     .friend(.sam), what: "Send Sam the photos", details: "",
                     pings: ["Fri, Dec 18 · 9 AM", "Sun · 9 AM"], happens: nil)
+                ReminderTimeChoices(times: ["Fri · 9 AM", "Sun · 9 AM"], lit: 1, pick: { _ in }, add: {})
             }
             if part == .all || part == .justMe {
                 card(.justMe, what: "", details: "", pings: ["Thu · 9 AM"], happens: nil)
