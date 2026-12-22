@@ -100,3 +100,17 @@ change) is unchanged. A stack of small PRs, server first:
 groups, plus about 10 messages that must offer no card and save nothing ("Sam's been quiet lately", "should I call
 Noah?") beside clear asks that get their card at once, each graded on kind, friend, day and card-or-not. Each PR lists
 the cases to run when they're back on.
+
+## Look-ups: how it's built (2026-12-22)
+
+Spec section "The chat looks things up" and `tools.md`; tasks L0 to L9. Server only: the app already shows `looked`
+lines and their details (A3, A6), so look-ups need no iOS work.
+
+- **Table change:** `ai_calls.purpose` gains `look_up` (a call that asked for look-ups; counted in the chat's 100 a
+  day and the month), and `ai_calls.lookups` (jsonb, empty for other calls): each look-up's tool, input sizes,
+  rows and characters returned, time and ok, never words. Kept as long as the row, like `saved_cards`.
+- **No route or answer-shape change.** `looked` (A1) carries the look-up lines.
+- **Where the code goes:** `ai/lookups.ts` (definitions, input checks, dispatch, the read-only transaction with its
+  1-second limit); the queries beside the data they read (`notes/for-ai.ts`, `friends/numbers.ts`,
+  `promises/for-ai.ts`); pure counting in `rules/friend-numbers.ts`; the loop in `ai/tell.ts`; the lines in
+  `agent/looked.ts`.
