@@ -38,6 +38,9 @@ struct BottomChrome: View {
     /// the keyboard while a row's words change.
     @State private var bottomEdge: CGFloat = 0
     @State private var keyboardTop: CGFloat = .infinity
+    /// The top of the small tray that changes a tray row's time or who, in the keyboard's place; below the screen
+    /// when there's none.
+    @State private var pickerTop: CGFloat = .infinity
     /// Today's row and the tabs, measured: the tray sits on them when it isn't riding on the keyboard.
     @State private var lowerHeight: CGFloat = 0
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
@@ -84,6 +87,22 @@ struct BottomChrome: View {
         }
         .padding(.horizontal, docked ? NudgeChrome.keyboardInset : NudgeChrome.side)
         .padding(.bottom, docked ? NudgeChrome.keyboardInset : 0)
+        // A tray row's time or who changing: its small tray in the keyboard's place, across the screen and down to its
+        // edge, covering the row and tabs as the keyboard does.
+        .overlayPreferenceValue(TrayPicker.Key.self, alignment: .bottom) { picker in
+            if let picker, onToday {
+                picker.view
+                    .id(picker.id)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .global).minY
+                    } action: { top in
+                        withAnimation(NudgeMotion.keyboard()) { pickerTop = top }
+                    }
+                    .onDisappear { withAnimation(NudgeMotion.keyboard()) { pickerTop = .infinity } }
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .transition(.move(edge: .bottom))
+            }
+        }
         // All the room the frame gives, the pieces at its bottom, so the box knows how far it may grow. The empty room
         // above them takes no taps.
         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -204,17 +223,18 @@ struct BottomChrome: View {
         }
     }
 
-    /// A reminder's words are changing in the tray, which rides on the keyboard (board "Exploring · quick reminders").
-    private var riding: Bool { onToday && chrome.trayTyping }
+    /// A tray row is changing, and the tray rides on the keyboard (board "Exploring · quick reminders") or on the small
+    /// tray that picks its time or who.
+    private var riding: Bool { onToday && (chrome.trayTyping || pickerTop.isFinite) }
 
-    /// The tray sits on Today's row. While its words change it rides on the keyboard (whose frame counts the bar iOS
-    /// floats over it), in one move with the keyboard: the row and tabs stay put and the keyboard covers them, so
+    /// The tray sits on Today's row. While a row changes it rides on the keyboard (whose frame counts the bar iOS
+    /// floats over it) or the small tray, in one move with it: the row and tabs stay put and the keyboard covers them, so
     /// nothing is left floating on its own (Tim, 2026-12-22). A hardware keyboard covers less than the row, and the
     /// tray stays on it.
     private var trayLift: CGFloat {
         let onRow = lowerHeight + NudgeChrome.gap
         guard riding else { return onRow }
-        return max(onRow, bottomEdge - keyboardTop + NudgeChrome.keyboardInset)
+        return max(onRow, bottomEdge - min(keyboardTop, pickerTop) + NudgeChrome.keyboardInset)
     }
 
     /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.

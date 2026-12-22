@@ -158,7 +158,7 @@ struct HomeView: View {
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count,
                         tray: AnyView(
-                            RemindersTray(store: today, photos: photos) { id in friends.all.first { $0.id == id } }),
+                            RemindersTray(store: today, photos: photos, friends: friends.all)),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         // Notes, then today's page over it, so back goes to the list.

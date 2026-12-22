@@ -103,10 +103,17 @@ and details he can see at a glance.
 - **Details and When it happens wait** behind "+ Details" and "+ When it happens" until tapped. The card keeps one
   height from the start, with room for Details, so nothing jumps when it opens.
 - **A tray row:** the words get the full width, with the time and who it's for in the quiet line under them. A note
-  mark shows when it has details; tapping it opens a small white bubble with them, and a tap anywhere else closes it.
-- **Change it in the tray:** tapping a reminder's words edits them right there, at the same height, with the tray
-  above the keyboard; the bar on the keyboard has More (the full card) and Done (saves). Tapping the time, the name or
-  the face opens the full card on that picker. The hint reads "Tap the words to change them · swipe right when done".
+  mark shows when it has details; tapping it opens a small white bubble under the row, its tail at the mark, and a tap
+  anywhere else closes it.
+- **Change it in the row** (Tim, 2026-12-22: no full card from the tray). Everything changes in the row, which keeps
+  its height, with the tray riding above the keyboard or the picker:
+  - the words: tap them to type, Done on the keyboard's bar (or Return) saves;
+  - the time: tap it for a small tray in the keyboard's place with the next 7 days and the time wheel, × and ✓; it
+    changes the time the row shows, and any other times stay as they are;
+  - who it's for: tap the name or face for the same small tray with Me and your friends' faces;
+  - the details: tap the note mark, then the words in the bubble to change them; Done saves.
+  Holding a row still offers Make it a promise, Done, Edit (the words, in the row) and Delete. The hint reads "Tap the
+  words to change them · swipe right when done".
 - **The tray stays open until you close it** (Tim, 2026-12-21: "the reminders tab closes too easily"). It closes on
   its own close, the reminders button, a tap on the page, another tab, another day, holding a bubble, the action bar
   or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
