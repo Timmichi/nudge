@@ -43,7 +43,8 @@ interface Row {
   state: string | null;
 }
 
-// $1 the user, $2 the friend, $3 the first written day, $4 lines to read a page at a time, $5 the offset.
+// $1 the user, $2 the friend, $3 the first written day, $4 lines to read a page at a time, $5 the offset, $6 one line
+// only, or null.
 const LINES = `
   select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text,
          array(select x.friend_id::text from note_tags x where x.line_id = l.id and x.user_id = l.user_id
@@ -55,21 +56,22 @@ const LINES = `
   left join lateral (
     select starts_on, ends_on, span, state from note_line_dates x
     where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed' order by x.place limit 1) d on true
-  where l.user_id = $1 and l.written_on >= $3::date
+  where l.user_id = $1 and l.written_on >= $3::date and ($6::uuid is null or l.id = $6::uuid)
     and l.known is null
   order by l.written_on desc, l.position desc limit $4 offset $5`;
 
-// The friend's newest `most` lines written on or after `from`, that `audience` may reach on `today`, oldest first.
+// The friend's newest `most` lines written on or after `from` (only `lineId` when given), that `audience` may reach on
+// `today`, oldest first.
 // The crisis words are code, not SQL, so lines are read a page at a time until there are enough or none are left.
 export async function linesAbout(
   db: Db,
   userId: string,
   friendId: string,
-  { from, most, audience, today }: { from: string; most: number; audience: Audience; today: string },
+  { from, most, audience, today, lineId = null }: { from: string; most: number; audience: Audience; today: string; lineId?: string | null },
 ): Promise<AiLine[]> {
   const kept: AiLine[] = [];
   for (let offset = 0; kept.length < most; offset += most) {
-    const rows = (await db.query<Row>(LINES, [userId, friendId, from, most, offset])).rows;
+    const rows = (await db.query<Row>(LINES, [userId, friendId, from, most, offset, lineId])).rows;
     const lines = rows.filter((r) => !soundsLikeCrisis(r.text)).map(lineOf);
     kept.push(...factsFor(audience, lines, today).slice(0, most - kept.length));
     if (rows.length < most) break;

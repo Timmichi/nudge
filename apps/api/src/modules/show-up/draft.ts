@@ -8,6 +8,9 @@ import { inTransaction } from "../../db.js";
 import type { AiUser, Db } from "../ai/calls.js";
 import type { Ai } from "../ai/nudges.js";
 import { draftText } from "../ai/text-draft.js";
+import { type AiLine, linesAbout } from "../notes/for-ai.js";
+import { todayFor } from "../../rules/day.js";
+import { addDays } from "../../rules/today.js";
 import { lockYours } from "../promises/change.js";
 import { isBubbleId, readBubble, type YourBubble } from "../promises/read.js";
 
@@ -131,6 +134,22 @@ async function refusal(db: Db, bubble: YourBubble, friendId: string, again: bool
   return !again && (await used(db, bubble.id)) >= DRAFTS ? { status: "no_drafts_left" } : null;
 }
 
+// What a draft reads of the friend's notes (specs/015-notes, "What the AI reads, job by job"): the line the nudge came
+// from, if any, and up to 5 lines from the last 14 days, only those this friend may be told about (factsFor), on your
+// real day. At most 6, oldest first.
+const DRAFT_LINES = 5;
+const DRAFT_LINE_DAYS = 14;
+async function draftNotes(pool: pg.Pool, user: AiUser, bubbleId: string, friendId: string, now: Date): Promise<AiLine[]> {
+  const today = todayFor(user, now).date;
+  const audience = { to: "friend" as const, friendId };
+  const from = await pool.query<{ from_line: string | null }>("select from_line::text from bubbles where id = $1", [bubbleId]);
+  const lineId = from.rows[0]?.from_line ?? null;
+  const own = lineId === null ? [] : await linesAbout(pool, user.id, friendId, { from: "0001-01-01", most: 1, audience, today, lineId });
+  const recent = await linesAbout(pool, user.id, friendId, { from: addDays(today, -DRAFT_LINE_DAYS), most: DRAFT_LINES + own.length, audience, today });
+  const others = recent.filter((l) => l.lineId !== lineId).slice(-DRAFT_LINES);
+  return [...own, ...others].sort((a, b) => (a.written < b.written ? -1 : a.written > b.written ? 1 : 0));
+}
+
 export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
   return {
     async draft(user, now, id, sent) {
@@ -145,7 +164,8 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
       if (refused !== null) return refused;
       const friend = bubble.rows.find((r) => r.friend?.id === request.friendId)?.friend;
       if (friend == null) return { status: "bad_request" };
-      const ask = { shortName: friend.shortName, what: bubble.text, details: bubble.details, countsAs: bubble.countsAs, change: request.change };
+      const notes = await draftNotes(pool, user, bubble.id, friend.id, now);
+      const ask = { shortName: friend.shortName, what: bubble.text, details: bubble.details, countsAs: bubble.countsAs, change: request.change, notes };
       const drafted = await draftText(ai, pool, user, ask, { bubbleId: bubble.id, actionId: request.actionId }, now);
       if (drafted.status !== "drafted") return { status: drafted.status };
       return inTransaction(pool, async (db) => {

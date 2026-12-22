@@ -35,11 +35,17 @@ export function savedNotes(name: string, entries: object[]): string {
     .join("\n")}\n</saved_notes>`;
 }
 
-// Each friend's block, with phone numbers and emails masked (none put back) and refs running on from one friend to the
-// next (n1…, k1…, p1…), so each names one item; none for a friend with nothing noted. `refs` gives each line's ref.
-export function notesBlocks(friends: { name: string; notes: FriendNotes }[]): { blocks: string[]; refs: Map<string, AiLine> } {
-  const texts = friends.flatMap(({ notes }) => [...notes.lines.map((l) => l.text), ...notes.facts, ...notes.patterns]);
-  const masked = mask(texts, 0).texts;
+// Every text of these notes, in the order notesBlocks sends them, for a caller that masks them with its own words.
+export const notesTextsOf = (friends: { notes: FriendNotes }[]): string[] =>
+  friends.flatMap(({ notes }) => [...notes.lines.map((l) => l.text), ...notes.facts, ...notes.patterns]);
+
+// Each friend's block, with phone numbers and emails masked and refs running on from one friend to the next (n1…, k1…,
+// p1…), so each names one item; none for a friend with nothing noted. `refs` gives each line's ref. `masked` is the
+// texts (notesTextsOf) as sent: by default masked here, none put back.
+export function notesBlocks(
+  friends: { name: string; notes: FriendNotes }[],
+  masked: string[] = mask(notesTextsOf(friends), 0).texts,
+): { blocks: string[]; refs: Map<string, AiLine> } {
   let at = 0;
   const next = (): string => masked[at++] ?? "";
   const refs = new Map<string, AiLine>();
