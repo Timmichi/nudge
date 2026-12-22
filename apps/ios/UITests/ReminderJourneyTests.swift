@@ -219,10 +219,11 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Changing who it's for"].waitForNonExistence(timeout: 5), "× should close it")
     }
 
-    /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's time changes in the small tray in the keyboard's
-    /// place; the full card never opens from the tray. Break: the time opening the card, or ✓ not moving the reminder.
+    /// Spec 012, "Change it in the row" (Tim, 2026-12-22): a row's details change in their bubble, and its time in the
+    /// small tray in the keyboard's place; the full card never opens from the tray. Break: the bubble only showing the
+    /// details, Done losing what was typed, the time opening the card, or ✓ not moving the reminder.
     @MainActor
-    func testChangeTheTimeRightInTheRow() throws {
+    func testChangeTheDetailsAndTimeRightInTheRow() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -231,11 +232,30 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
         plus.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
-        app.typeText("Read the book\n")
+        app.typeText("Read the book")
+        app.buttons["+ Details"].tap()
+        app.typeText("Chapter 3")
+        app.buttons["Save reminder"].tap()
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
         XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
         button.tap()
+
+        app.buttons["Details"].firstMatch.tap()
+        let details = app.textFields["Details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "The bubble's details should be a field")
+        // At its far end, so the cursor lands after the words.
+        details.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Tapping them should give the keyboard")
+        app.typeText(", page 40")
+        attachScreenshot(named: "10-details-in-bubble")
+        app.buttons.matching(NSPredicate(format: "label == 'Done'")).firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should put the keyboard away")
+        app.buttons["Details"].firstMatch.tap()
+        XCTAssertTrue(
+            app.textFields.matching(NSPredicate(format: "value == %@", "Chapter 3, page 40")).firstMatch
+                .waitForExistence(timeout: 10), "Done should keep the new details")
+        app.buttons["Close the details"].tap()
 
         let time = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' AM' OR label ENDSWITH ' PM'")).firstMatch
         XCTAssertTrue(time.exists, "The row should show its time")

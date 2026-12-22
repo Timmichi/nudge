@@ -7,7 +7,7 @@ import SwiftUI
 /// once. The + opens the reminder card. A card opened from the tray opens over it, so the tray is still open when the
 /// card closes (Tim, 2026-12-21: it closed too easily). A row changes right where it is (spec 012, "Change it in the
 /// row"; Tim, 2026-12-22): its words with the keyboard and Done; its time or who in a small tray in the keyboard's
-/// place. No full card opens from a row.
+/// place; its details in their bubble. No full card opens from a row.
 struct RemindersTray: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -23,6 +23,9 @@ struct RemindersTray: View {
     @State private var changing: (reminder: ReminderItem, words: String)?
     /// The row whose time or who is changing in the small tray, and what's picked so far.
     @State private var picking: TrayPicking?
+    /// The open bubble's details as they're changed, and whether they have the keyboard.
+    @State private var details = ""
+    @State private var detailsTyping = false
     /// Words saved from the tray, on their row until Today reads them back.
     @State private var sent: [String: String] = [:]
 
@@ -44,7 +47,8 @@ struct RemindersTray: View {
                 TrayRow(
                     reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
                     friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
-                    peeking: peeking == reminder.id, changing: changing?.reminder.id == reminder.id ? words : nil,
+                    peeking: peeking == reminder.id ? peekWords : nil,
+                    changing: changing?.reminder.id == reminder.id ? words : nil,
                     beforeCard: finishChanging, peek: { peek(reminder) }, open: { open(reminder, $0) }
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
@@ -52,7 +56,7 @@ struct RemindersTray: View {
         }
         .overlay {
             if peeking != nil {
-                Color.clear.contentShape(Rectangle()).onTapGesture { peeking = nil }
+                Color.clear.contentShape(Rectangle()).onTapGesture { closePeek() }
                     .accessibilityAddTraits(.isButton).accessibilityLabel("Close the details")
             }
         }
@@ -61,22 +65,29 @@ struct RemindersTray: View {
         .animation(NudgeMotion.Swipe.leave, value: reminders.map(\.id))
         // Its reminder gone (ticked or deleted elsewhere), or its details emptied: no bubble, and no catcher left.
         .onChange(of: reminders) { _, now in
-            if let peeking, now.first(where: { $0.id == peeking })?.details.isEmpty != false { self.peeking = nil }
+            if let peeking, !now.contains(where: { $0.id == peeking }) {
+                self.peeking = nil
+                detailsTyping = false
+            }
             if let id = picking?.reminder.id, !now.contains(where: { $0.id == id }) { picking = nil }
             // The row whose words were changing left (ticked or deleted): nothing to save, and the bar comes back.
             if let id = changing?.reminder.id, !now.contains(where: { $0.id == id }) { changing = nil }
         }
         .toolbar {
-            if changing != nil {
+            if changing != nil || detailsTyping {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done", action: finishChanging).fontWeight(.semibold)
+                    Button("Done") {
+                        finishChanging()
+                        closePeek()
+                    }
+                    .fontWeight(.semibold)
                 }
             }
         }
         // The time or who's small tray, drawn by the bottom in the keyboard's place.
         .preference(key: TrayPicker.Key.self, value: pickerTray)
-        .onChange(of: changing == nil) { _, done in
+        .onChange(of: changing == nil && !detailsTyping) { _, done in
             // On the keyboard's curve: the tray rises and falls with it.
             withAnimation(NudgeMotion.keyboard()) { chrome.trayTyping = !done }
         }
@@ -84,6 +95,7 @@ struct RemindersTray: View {
         // picked is left as it was.
         .onDisappear {
             finishChanging()
+            closePeek()
             picking = nil
             chrome.trayTyping = false
         }
@@ -101,10 +113,34 @@ struct RemindersTray: View {
     /// A friend by id, for the row's face and "For Sam".
     private func friend(_ id: String) -> FriendItem? { friends.first { $0.id == id } }
 
+    /// The open bubble's words, changed right in it; Done or a tap elsewhere saves them.
+    private var peekWords: ReminderDetailsPeek.Words {
+        ReminderDetailsPeek.Words(
+            words: $details,
+            typing: Binding {
+                detailsTyping
+            } set: { now in
+                if now { endPicking() }
+                detailsTyping = now
+            })
+    }
+
     private func peek(_ reminder: ReminderItem) {
         finishChanging()
         endPicking()
+        details = reminder.details
         peeking = reminder.id
+    }
+
+    /// The bubble closes, and its words are saved if they changed.
+    private func closePeek() {
+        guard let id = peeking else { return }
+        peeking = nil
+        detailsTyping = false
+        guard let reminder = store.board?.reminders.first(where: { $0.id == id }) else { return }
+        let words = details.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard words != reminder.details else { return }
+        Task { await store.changeInRow(reminder) { $0.details = words } }
     }
 
     private var pickerTray: TrayPicker? {
@@ -167,7 +203,7 @@ struct RemindersTray: View {
 
     /// The words change in the row with the keyboard; the time, the name or the face in the small tray.
     private func open(_ reminder: ReminderItem, _ part: ReminderRow.Part) {
-        peeking = nil
+        closePeek()
         finishChanging()
         switch part {
         case .words:
@@ -212,8 +248,8 @@ private struct TrayRow: View {
     let friend: FriendItem?
     let photos: ContactPhotos
     let store: TodayStore
-    /// Its details bubble is open.
-    let peeking: Bool
+    /// Its details bubble is open, with its words as they're changed.
+    let peeking: ReminderDetailsPeek.Words?
     /// Its words are changing in the row.
     let changing: ReminderRow.Changing?
     /// Before a card opens over the tray (Make it a promise): words changing in a row are saved, and the tray leaves
@@ -261,8 +297,8 @@ private struct TrayRow: View {
         // tray, so the rows' scrolling never cuts it off.
         .overlayPreferenceValue(ReminderRow.NoteMarkKey.self) { mark in
             Color.clear.anchorPreference(key: TrayPeek.Key.self, value: .bounds) { row in
-                guard peeking, let mark else { return nil }
-                return TrayPeek(row: row, mark: mark, details: reminder.details)
+                guard let peeking, let mark else { return nil }
+                return TrayPeek(row: row, mark: mark, words: peeking)
             }
         }
         .allowsHitTesting(!leaving)
@@ -394,7 +430,7 @@ struct TrayPeek {
     let row: Anchor<CGRect>
     /// The note mark, where the bubble's tail points.
     let mark: Anchor<CGRect>
-    let details: String
+    let words: ReminderDetailsPeek.Words
 
     /// Where the bubble sits in a space `width` wide, `row` and `mark` resolved in it: its left edge, under the row
     /// with its tail at the mark, kept inside the space; and from that edge to the middle of the tail. The tail rises
@@ -413,7 +449,7 @@ struct TrayPeek {
     private static let tailGap: CGFloat = 2
 
     struct Key: PreferenceKey {
-        static let defaultValue: TrayPeek? = nil
+        static var defaultValue: TrayPeek? { nil }
 
         static func reduce(value: inout TrayPeek?, nextValue: () -> TrayPeek?) {
             value = value ?? nextValue()
