@@ -331,7 +331,9 @@ describe("nudges from notes overnight", () => {
     // Ana is weekly, added Dec 8 (due Dec 15, shows from Dec 13): her note nudge takes her one nudge a day.
     const ids = [await friendOf(a.id, "Ana", "rhythm_days = 7, created_at = '2026-12-08T17:00:00Z'")];
     for (const name of names.slice(1)) ids.push(await friendOf(a.id, name));
-    for (const [i, id] of ids.entries()) await noteLine(a.id, `${names[i] ?? ""} is sick today`, "2026-12-12", [id]);
+    // Written on different days, so the cap's tie-break is clear: the earliest 3 win, and Dee's line is the newest.
+    const written = ["2026-12-10", "2026-12-11", "2026-12-11", "2026-12-12"];
+    for (const [i, id] of ids.entries()) await noteLine(a.id, `${names[i] ?? ""} is sick today`, written[i] ?? "2026-12-12", [id]);
     const { ai } = fakeAi();
     await createNudgeMaker(pool, ai).prepare(a, DAY, NOW);
     const made = await nudgesOf(a.id);

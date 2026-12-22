@@ -40,6 +40,7 @@ export interface WrittenNote {
   friendId: string;
   lineId: string;
   dated: boolean;
+  written: string;
   text: string;
   details: string;
   countsAs: CountsAs;
@@ -135,7 +136,7 @@ function readerFor(sent: Sent): (message: Message) => Read<WrittenNote[]> {
       const checked = checkWritten(a.nudge);
       if (checked === null || hasOtherMarker(`${checked.text} ${checked.details}`, new Map())) return [];
       const { line, friend } = found;
-      return [{ key: line.key, friendId: friend.friendId, lineId: line.lineId, dated: line.dated, ...checked }];
+      return [{ key: line.key, friendId: friend.friendId, lineId: line.lineId, dated: line.dated, written: line.written, ...checked }];
     });
     return { result: "ok", value: nudges };
   };
