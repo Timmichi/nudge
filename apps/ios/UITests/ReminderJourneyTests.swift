@@ -385,9 +385,11 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(
             instead.waitForExistence(timeout: 5), "A just-in-time nudge's sheet should offer Remind me instead")
         instead.tap()
+        // The words are the card's title, drawn as words until tapped (Tim, 2026-12-22).
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Ask how the offer went"))
-                .firstMatch.waitForExistence(timeout: 5), "The card should have the nudge's words")
+            app.descendants(matching: .any)["title-words"].firstMatch.waitForExistence(timeout: 5)
+                && app.descendants(matching: .any)["title-words"].firstMatch.label == "Ask how the offer went",
+            "The card should have the nudge's words")
         attachScreenshot(named: "12-remind-me-instead")
         app.buttons["Save reminder"].tap()
         XCTAssertTrue(offer.waitForNonExistence(timeout: 10), "Saving should answer the nudge, so it leaves Today")
