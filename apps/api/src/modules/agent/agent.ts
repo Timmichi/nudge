@@ -132,14 +132,15 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
   // Lines with the gate's crisis words are never sent (specs/015-notes). The word list is code, not SQL, so the newest
   // lines are read a page at a time and the crisis ones dropped, until there are `notesSent` others or none are left.
-  // Each line comes with what reachOf needs: the line's share, the newer line that replaced it, and every friend it's tagged to.
+  // Each line comes with what reachOf needs: the line's share, the newer line that replaced it, and every friend it's
+  // tagged to, those in Recently deleted too (a line about Sam and Jun is never Sam's alone).
   // A line whose fact you removed from What Nudge knows is never sent ("from then on the AI never gets it").
   type NoteRow = { written: string; text: string; share: Share | null; replacedBy: string | null; friendIds: string[] };
   const notes: NoteRow[] = [];
   for (let offset = 0; notes.length < notesSent; offset += notesSent) {
     const page = await pool.query<NoteRow>(
       `select l.written_on::text as written, l.text, l.share, l.replaced_by::text as "replacedBy",
-              array(select o.friend_id::text from note_tags o join friends f on f.id = o.friend_id and f.deleted_at is null
+              array(select o.friend_id::text from note_tags o
                     where o.line_id = l.id and o.user_id = l.user_id and o.state in ('you', 'auto')) as "friendIds"
        from note_lines l join notes n on n.id = l.note_id
        join note_tags t on t.line_id = l.id and t.user_id = l.user_id

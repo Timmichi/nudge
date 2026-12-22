@@ -257,11 +257,13 @@ describe("POST /v1/agent/messages", () => {
 
   // Spec 015 decision 22, "In the chat": every line the chat gets says who a text drafted with it may go to, as
   // factsFor's rules give it today (Fri Aug 15 2031). Break: a private, unread, stale, replaced or shared-with-two
-  // line marked as fine to mention, the 6 weeks counted from the wrong day, or an allergy kept out of a group plan.
+  // line marked as fine to mention (the other friend in Recently deleted too), the 6 weeks counted from the wrong day,
+  // or an allergy kept out of a group plan.
   it("sends each line with who a drafted text using it may go to", async () => {
     const a = await consented();
     const sam = await friend(a, "Sam");
     const priya = await friend(a, "Priya");
+    const jun = await friend(a, "Jun");
     await noted(a, [
       { text: "Sam has a peanut allergy", share: "open", writtenOn: "2031-06-01", tagged: [sam] },
       { text: "Sam tore his ACL, surgery Friday", share: "them", writtenOn: "2031-08-10", tagged: [sam] },
@@ -269,7 +271,9 @@ describe("POST /v1/agent/messages", () => {
       { text: "Sam has been on Lexapro since March", share: "private", writtenOn: "2031-08-01", tagged: [sam] },
       { text: "Sam goes to church most Sundays", share: null, writtenOn: "2031-08-01", tagged: [sam] },
       { text: "Sam and Priya both have the flu", share: "them", writtenOn: "2031-08-12", tagged: [sam, priya] },
+      { text: "Sam and Jun both have a cold", share: "them", writtenOn: "2031-08-12", tagged: [sam, jun] },
     ]);
+    expect((await call(a, "DELETE", `/v1/friends/${jun}`)).statusCode).toBe(204);
     await tell(a, { text: "help me text Sam" });
     expect(sharesSent()).toEqual({
       "Sam has a peanut allergy": "ok anywhere",
@@ -279,6 +283,7 @@ describe("POST /v1/agent/messages", () => {
       "Sam has been on Lexapro since March": "you only",
       "Sam goes to church most Sundays": "you only",
       "Sam and Priya both have the flu": "you only",
+      "Sam and Jun both have a cold": "you only",
     });
   });
 
