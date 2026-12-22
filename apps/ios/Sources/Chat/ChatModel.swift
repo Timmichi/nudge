@@ -314,6 +314,16 @@ extension ChatItem {
     }
 }
 
+extension ChatCalls.Answer {
+    /// An answer of Nudge's own, which Retry puts in the old one's place; the app's own lines leave the old one.
+    var isNew: Bool {
+        switch self {
+        case .cards, .talk, .ideas, .who, .feedback: true
+        default: false
+        }
+    }
+}
+
 extension ChatWords {
     /// A card from a day before, as its one line: saved, its saved line's status, its words and when ("Promised",
     /// "Dinner with Priya", "Sat 26, 7 PM"); not saved, its kind and words ("Not saved", "Reminder · Get Priya a card").

@@ -109,6 +109,57 @@ import Testing
         #expect(store.retryable == nil)
     }
 
+    /// No new answer, no loss: the daily limit, no signal and Stop each leave the old reply and its card (from
+    /// /code-review). Break: any of them taking the card, or your message, out of the chat.
+    @Test(arguments: ["limit", "offline", "stop"]) func retryWithNoAnswerKeepsTheOldOne(_ how: String) async throws {
+        let none: FakeServer.Answer =
+            switch how {
+            case "limit": .json(.ok, #"{"outcome":"daily_limit"}"#)
+            case "offline": .offline
+            default: Self.talk("How about Friday?")
+            }
+        let (store, _) = store([Self.talk("Sounds fun.", cards: Self.dinner), none])
+        await store.send("Dinner with Priya")
+        let before = store.items
+        let asking = Task { await store.retry() }
+        if how == "stop" {
+            while !store.cooking { await Task.yield() }
+            #expect(store.retrying == before.last?.actionId, "Out of sight while Nudge answers")
+            store.stop()
+        }
+        await asking.value
+        #expect(Array(store.items.prefix(before.count)) == before)
+        #expect(store.retrying == nil)
+        #expect(store.draft.isEmpty)
+    }
+
+    /// No Retry while a card is being saved: the new answer would offer it again (from /code-review). Break: Retry
+    /// still there, so the promise could be made twice.
+    @Test func noRetryWhileACardIsSaving() async throws {
+        let held = FakeServer.Held(.json(.created, Self.bubble))
+        let (store, _) = store([Self.talk("Sounds fun.", cards: Self.dinner), .held(held), .json(.noContent, "{}")])
+        await store.send("Dinner with Priya")
+        let card = try #require(store.items.last)
+        let saving = Task { await store.save(card.id, savedWords: "Promised · Dinner with Priya") }
+        await held.sent()
+        #expect(store.retryable == nil)
+        held.release()
+        await saving.value
+        #expect(store.retryable == nil)
+    }
+
+    /// Stop never hides help: a crisis answer that comes after it still shows the screen, and the words go (from
+    /// /code-review). Break: nothing shown, or the words kept.
+    @Test func helpShowsEvenAfterStop() async {
+        let (store, _) = store([.json(.ok, #"{"outcome":"crisis"}"#)])
+        let asking = Task { await store.send("I don't want to be here anymore") }
+        while !store.cooking { await Task.yield() }
+        store.stop()
+        await asking.value
+        #expect(store.crisisShown)
+        #expect(store.items.isEmpty)
+    }
+
     /// What Nudge looked at is kept with its reply. Break: the lines lost, or put on your message.
     @Test func lookedIsKeptWithTheReply() async throws {
         let looked = #"[{"text":"Looked at your notes about Priya","details":[],"friendId":"p1"}]"#
