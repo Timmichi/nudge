@@ -345,6 +345,9 @@ import SwiftUI
         redraw()
     }
 
+    /// The bubble `id` is on its way to another day with Not today: as it leaves Today it floats into that day's pill.
+    func isSentAway(_ id: String) -> Bool { sentTo[id] != nil }
+
     /// Shows the server's board less the bubbles answered since, and those sent to another day (Not today) already on
     /// it. A send that wasn't saved is neither saving nor saved, so it's back where it was.
     private func redraw() {

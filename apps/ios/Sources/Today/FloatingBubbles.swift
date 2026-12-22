@@ -44,6 +44,11 @@ struct FloatingBubbles: View {
     /// Another day sliding in: its bubbles appear already in place instead of growing in (only the first time; a
     /// bubble added later still grows in).
     var arrivesInPlace = false
+    /// Whether a bubble was sent to another day (Not today), by its id: asked as it leaves, so Today floats it into
+    /// that day's pill instead of it swelling away here.
+    var sentAway: (String) -> Bool = { _ in false }
+    /// A sent bubble left the board, and where it was: Today draws it on its way from there.
+    var onSentAway: ((SentBubble) -> Void)?
 
     @State private var motion = BubbleMotion()
     /// Today is the tab showing (spec 009).
@@ -65,6 +70,12 @@ struct FloatingBubbles: View {
     @State private var paging = false
     /// Where the finger was when this drag turned from scrolling into changing day: the day swipe counts from there.
     @State private var pageBase: CGFloat = 0
+    /// The last bubble dropped on an action: where, in this view's points, and how big on screen. Sent to another day,
+    /// it floats away from there rather than from its spot.
+    @State private var dropped: (id: String, at: CGPoint, scale: CGFloat)?
+    /// The bubbles as last drawn: in the redraw that takes some away, those leaving are these less `bubbles`.
+    @State private var shownIds: [String] = []
+    private var leaving: [String] { shownIds.filter { id in !bubbles.contains { $0.id == id } } }
     /// The board has placed its first bubbles.
     @State private var placed = false
     /// The board's width on screen: the strip runs the screen's whole width, even when the board is scaled to fit.
@@ -153,15 +164,11 @@ struct FloatingBubbles: View {
                     // The held one over the others (under the stage's pills); on the strip the nearer, bigger bubbles
                     // over the ones further round.
                     .zIndex(isHeld ? 100 : Double(node?.scale ?? 0))
-                    // Answered, it swells a little where it is and fades as it goes (the prototype's). `position`
-                    // fills the board, so the swell is anchored at the bubble's own point on it.
+                    // `position` fills the board, so the bubble's own point on it anchors how it leaves.
                     .transition(
-                        .asymmetric(
-                            insertion: .opacity,
-                            removal: reduceMotion
-                                ? .opacity
-                                : .scale(scale: NudgeMotion.Hold.leaveScale, anchor: anchor(onScreen(position)))
-                                    .combined(with: .opacity))
+                        Leaving(
+                            id: bubble.id, sentAway: sentAway, at: anchor(onScreen(position)),
+                            reduceMotion: reduceMotion)
                     )
                     // Off the strip's ends, faded away: not there to touch.
                     .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
@@ -180,7 +187,10 @@ struct FloatingBubbles: View {
                 .offset(y: NudgeMotion.Hold.stageTop).zIndex(200)
             }
         }
-        .animation(NudgeMotion.Hold.leave, value: bubbles.map(\.id))
+        // An answered bubble leaves on `leave`; one sent to another day goes at once, as Today draws it floating away.
+        .animation(
+            leaving.contains(where: sentAway) && !reduceMotion ? nil : NudgeMotion.Hold.leave, value: bubbles.map(\.id)
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .bottom) { line.padding(.bottom, NudgeSpace.underBubbles) }
         .contentShape(Rectangle())
@@ -211,6 +221,11 @@ struct FloatingBubbles: View {
             Task { @MainActor in play(moment) }
         }
         .onChange(of: bubbles.map(\.id), initial: true) { old, ids in
+            shownIds = ids
+            // Before `arrange` lets the board forget where it was.
+            for id in old where !ids.contains(id) && sentAway(id) {
+                if let sent = sent(id) { onSentAway?(sent) }
+            }
             let fresh = old.isEmpty || ids.count > old.count + 1
             // A fresh strip mid-swipe (the board read again): the old scroll ends, and the finger's next move starts a
             // new one on the new strip from where it is, instead of carrying the old swipe's travel onto it.
@@ -280,6 +295,17 @@ struct FloatingBubbles: View {
     /// A point in this view as a share of its size, to scale something drawn there about that point.
     private func anchor(_ point: CGPoint) -> UnitPoint {
         UnitPoint(x: point.x / max(bounds.width, 1), y: point.y / max(bounds.height, 1))
+    }
+
+    /// Where bubble `id` is on screen, in `TodayView.space` (where it was dropped, if it was), and how big; nil once the
+    /// board has let it go.
+    private func sent(_ id: String) -> SentBubble? {
+        guard let node = motion.physics.body(id), node.radius > 0 else { return nil }
+        let drop = dropped?.id == id ? dropped : nil
+        let here = drop?.at ?? onScreen(node.position)
+        return SentBubble(
+            id: id, at: CGPoint(x: origin.x + here.x, y: origin.y + here.y), scale: drop?.scale ?? scale * node.scale,
+            width: 2 * node.radius)
     }
 
     /// A point on the board, in the board's points, on screen in this view.
@@ -407,6 +433,10 @@ struct FloatingBubbles: View {
     private func letGo(_ id: String, dropping: Bool) {
         guard hold.id == id else { return }
         let action = dropping ? hold.over : nil
+        if action != nil, let point = hold.point, let radius = motion.physics.body(id)?.radius, radius > 0 {
+            let lift = NudgeMotion.Hold.liftScale * NudgeMotion.Hold.overAction
+            dropped = (id, point, NudgeMotion.Hold.heldSize / (2 * radius) * lift)
+        }
         // Measured afresh for the next hold: larger text or a new width moves the pills.
         pills = [:]
         withAnimation(NudgeMotion.Hold.returnSpring) {
@@ -782,5 +812,33 @@ private struct Squash: ViewModifier {
                 }
             }
         }
+    }
+}
+
+/// A bubble sent to another day as it left the board: its middle in `TodayView.space`, its scale on screen, and its
+/// laid-out width before that scale.
+struct SentBubble: Equatable {
+    let id: String
+    let at: CGPoint
+    let scale: CGFloat
+    let width: CGFloat
+}
+
+/// How a bubble leaves the board. Answered, it swells a little where it is and fades (the prototype's); with Reduce
+/// Motion it only fades. Sent to another day with Not today, it goes at once: Today draws it floating into that day's
+/// pill. Which is asked as it leaves (`sentAway`): the send comes in the same change that takes it off the board, after
+/// its last frame here was drawn.
+private struct Leaving: Transition {
+    let id: String
+    let sentAway: (String) -> Bool
+    /// Its point on the board, as a share of the board.
+    let at: UnitPoint
+    let reduceMotion: Bool
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let swells = phase == .didDisappear && !reduceMotion && !sentAway(id)
+        content
+            .scaleEffect(swells ? NudgeMotion.Hold.leaveScale : 1, anchor: at)
+            .opacity(phase.isIdentity ? 1 : 0)
     }
 }

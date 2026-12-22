@@ -179,7 +179,11 @@ struct NudgeDetailsSheet: View {
                 NudgeButton("Not today", systemImage: "moon", kind: .quiet) {
                     guard let answering else { return }
                     store.sheet = nil
-                    Task { await store.notToday(answering) }
+                    // Once the sheet is down, so the bubble is seen floating into tomorrow's pill.
+                    Task {
+                        try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
+                        await store.notToday(answering)
+                    }
                 }
             }
         } else {
