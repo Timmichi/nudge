@@ -111,6 +111,10 @@ struct NotePageView: View {
             .buttonStyle(.plain)
         case .full:
             Toast("\(note) is full", detail: "Delete some lines to add more.")
+        case .inRecentlyDeleted:
+            Toast(
+                "\(note) is in Recently deleted", detail: "Restore it to add to it.",
+                next: .init("Restore") { Task { await store.restore() } })
         case nil:
             EmptyView()
         }

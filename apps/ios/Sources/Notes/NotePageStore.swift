@@ -25,6 +25,7 @@ import os
     enum Problem: Equatable {
         case couldntSave
         case full
+        case inRecentlyDeleted
     }
 
     let day: String
@@ -51,6 +52,9 @@ import os
 
     /// How long after the last keystroke the page saves.
     static let pause: Duration = .seconds(1)
+    /// When to read the page again after a save: Nudge's reading call runs within seconds of the first save in a minute
+    /// and in the next minute for later ones (READ_LINES_JOB).
+    static let rereads: [Duration] = [.seconds(5), .seconds(60)]
 
     private let api: Client
     private let clock: any Clock<Duration>
@@ -60,6 +64,11 @@ import os
     private var waiting: Task<Void, Never>?
     /// Saves sent, so a read that started before one never lands over its answer.
     private var sends = 0
+    private var rereading: Task<Void, Never>?
+    /// Restore is out.
+    private var restoring = false
+    /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
+    private var seen: Set<String> = []
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client, day: String, clock: any Clock<Duration> = ContinuousClock()) {
@@ -133,17 +142,39 @@ import os
         guard edited, state == .loaded else { return }
         // The task clears `saving` itself, so whichever waiter wakes first sees the save as done.
         let task = Task {
-            await send()
+            await send(tries: 2)
             saving = nil
         }
         saving = task
         await task.value
     }
 
+    /// Restore on "Today's note is in Recently deleted": its lines come back, with what was typed since.
+    func restore() async {
+        // A second tap while the first is out would merge and save what was typed twice.
+        guard problem == .inRecentlyDeleted, !restoring else { return }
+        restoring = true
+        defer { restoring = false }
+        do {
+            let restored = try NotePage(await api.restoreNote(path: .init(day: day)).ok.body.json)
+            problem = nil
+            // Lines shown here before the page was deleted elsewhere come back, rather than read as deleted here. A
+            // line in the last page read here and gone from this one was deleted here, and stays gone.
+            seen.subtract(Set(restored.lines.map(\.id)).subtracting(page?.lines.map(\.id) ?? []))
+            catchUp(restored)
+            await save()
+        } catch {
+            Self.log.error(
+                "POST /v1/notes/:day/restore failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            problem = .couldntSave
+        }
+    }
+
     // MARK: Saving
 
     private func changed() {
         edited = true
+        rereading?.cancel()
         waiting?.cancel()
         waiting = Task { [clock] in
             try? await clock.sleep(for: Self.pause)
@@ -152,7 +183,7 @@ import os
         }
     }
 
-    private func send() async {
+    private func send(tries: Int) async {
         edited = false
         sends += 1
         let sent = lines.filter { !$0.isBlank }
@@ -169,9 +200,18 @@ import os
                     if !new.isSubset(of: crisisLines) { crisisShown = true }
                     crisisLines.formUnion(new)
                 }
+                rereadSoon()
                 return
-            // Over 20,000 characters (spec item 7); another phone's save and a page in Recently deleted come next.
-            case .conflict(let no): problem = (try? no.body.json.error) == .note_full ? .full : .couldntSave
+            case .conflict(let no):
+                switch try? no.body.json.error {
+                case .changed where tries > 1:
+                    catchUp(try await read())
+                    await send(tries: tries - 1)
+                    return
+                case .note_full: problem = .full
+                case .in_recently_deleted: problem = .inRecentlyDeleted
+                default: problem = .couldntSave
+                }
             default: problem = .couldntSave
             }
         } catch {
@@ -193,6 +233,7 @@ import os
     /// into are never sent, so the server's words alone would drop them.
     private func adopt(_ read: NotePage, words: Bool) {
         page = read
+        seen.formUnion(read.lines.map(\.id))
         let theirs = read.lines.map { Typed(id: $0.id, text: $0.text) }
         guard words, theirs != lines.filter({ !$0.isBlank }) else { return }
         moved = Self.lastPiece(of: lines, in: theirs)
@@ -210,6 +251,42 @@ import os
             if let last = pieces.last { return Moved(from: line.id, to: last.id) }
         }
         return nil
+    }
+
+    /// Another phone, or the chat, saved this page since it was read here. A line typed into here keeps its words;
+    /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
+    /// never had join after the line they follow there, so the next save keeps both. The title goes the same way.
+    private func catchUp(_ read: NotePage) {
+        let before = Dictionary(uniqueKeysWithValues: (page?.lines ?? []).map { ($0.id, $0.text) })
+        let theirs = Dictionary(uniqueKeysWithValues: read.lines.map { ($0.id, $0.text) })
+        var merged = lines.compactMap { line -> Typed? in
+            guard before[line.id] == line.text else { return line }
+            return theirs[line.id].map { Typed(id: line.id, text: $0) }
+        }
+        let here = Set(lines.map(\.id))
+        for (at, line) in read.lines.enumerated() where !seen.contains(line.id) && !here.contains(line.id) {
+            let follows = read.lines[..<at].last { earlier in merged.contains { $0.id == earlier.id } }
+            let spot = follows.flatMap { earlier in merged.firstIndex { $0.id == earlier.id } }.map { $0 + 1 } ?? 0
+            merged.insert(Typed(id: line.id, text: line.text), at: spot)
+        }
+        if merged.last?.text.isEmpty != true { merged.append(.empty()) }
+        lines = merged
+        // A title not renamed here takes the one saved there.
+        if title == page?.title { title = read.title }
+        page = read
+        seen.formUnion(read.lines.map(\.id))
+        edited = true
+    }
+
+    private func rereadSoon() {
+        rereading?.cancel()
+        rereading = Task { [clock] in
+            for wait in Self.rereads {
+                try? await clock.sleep(for: wait)
+                guard !Task.isCancelled else { return }
+                await self.load()
+            }
+        }
     }
 
     private func read() async throws -> NotePage {

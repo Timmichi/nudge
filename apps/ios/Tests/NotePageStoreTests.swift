@@ -18,14 +18,16 @@ import Testing
     }
 
     /// The page as the server answers it: each line an (id, text, tagged friend or nil).
-    private static func page(version: String?, _ lines: [(String, String, String?)], crisis: Bool = false) -> String {
+    private static func page(
+        version: String?, _ lines: [(String, String, String?)], crisis: Bool = false, title: String = "Monday, Dec 21"
+    ) -> String {
         let lines = lines.map { id, text, friend in
             let tags = friend.map { #"[{"friendId":"\#($0)","state":"auto"}]"# } ?? "[]"
             return #"{"id":"\#(id)","text":"\#(text)","writtenOn":"2026-12-21","tags":\#(tags),"unsure":[],"#
                 + #""me":null,"dates":[],"known":null}"#
         }
         let version = version.map { #""\#($0)""# } ?? "null"
-        return #"{"day":"2026-12-21","title":"Monday, Dec 21","version":\#(version),"#
+        return #"{"day":"2026-12-21","title":"\#(title)","version":\#(version),"#
             + #""lines":[\#(lines.joined(separator: ","))],"crisis":\#(crisis)}"#
     }
 
@@ -83,6 +85,166 @@ import Testing
         server.then(.json(.ok, Self.page(version: "v1", [])))
         await pauseEnds(server, until: 2)
         #expect(try sentLines(server.bodies[1]) == ["Coffee with Noah", "He's moving"])
+    }
+
+    // Break: never reading the page again, so a tag from Nudge's reading call only shows after leaving the page, or a
+    // reread putting back old words over what was typed since. Plan: "reads the page again a few seconds later".
+    @Test func readsAgainAfterASaveForNudgesTags() async throws {
+        let server = FakeServer([.json(.ok, Self.empty)])
+        let notes = store(server)
+        await notes.load()
+        let id = try #require(notes.lines.first).id
+        notes.type("She's been vegetarian since last year", into: id)
+        server.then(.json(.ok, Self.page(version: "v1", [(id, "She's been vegetarian since last year", nil)])))
+        await pauseEnds(server, until: 2)
+        server.then(.json(.ok, Self.page(version: "v1", [(id, "She's been vegetarian since last year", "priya")])))
+        await clock.waitForSleepers(1, dueWithin: NotePageStore.rereads[0])
+        clock.advance(by: NotePageStore.rereads[0])
+        #expect(await eventually { notes.page?.lines.first?.tags.map(\.friendId) == ["priya"] })
+        #expect(server.requests[2].method == .get)
+        #expect(notes.lines.first?.text == "She's been vegetarian since last year")
+    }
+
+    // Break: a 409 changed losing what was typed here, dropping the line the chat saved meanwhile, or saving again on
+    // the old version forever. Plan: "409 changed (another phone saved since `version`)".
+    @Test func aSaveFromElsewhereKeepsBothPagesLines() async throws {
+        let server = FakeServer([.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)]))])
+        let notes = store(server)
+        await notes.load()
+        notes.type("Noah is sick, flu", into: "a")
+        server.answers += [
+            .json(.conflict, #"{"error":"changed"}"#),
+            .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil), ("b", "Sam's moving to Denver", nil)])),
+            .json(
+                .ok, Self.page(version: "v3", [("a", "Noah is sick, flu", nil), ("b", "Sam's moving to Denver", nil)])),
+        ]
+        await pauseEnds(server, until: 4)
+        #expect(try sent(server.bodies[3])["version"] as? String == "v2")
+        #expect(try sentLines(server.bodies[3]) == ["Noah is sick, flu", "Sam's moving to Denver"])
+        #expect(await eventually { notes.problem == nil && notes.page?.version == "v3" })
+    }
+
+    // Break: the merge after a 409 keeping this phone's copy of every line, so a line another phone changed goes back
+    // to its old words and one it deleted comes back, or a line saved there going to the bottom instead of after the
+    // line it follows there. Plan: "409 changed (another phone saved since `version`)".
+    @Test func aSaveFromElsewhereKeepsItsChangesAndDeletions() async throws {
+        let server = FakeServer([
+            .json(
+                .ok,
+                Self.page(
+                    version: "v1",
+                    [("a", "Noah is sick", nil), ("b", "Sam's moving", nil), ("c", "Coffee Friday", nil)]))
+        ])
+        let notes = store(server)
+        await notes.load()
+        notes.type("Noah is sick, flu", into: "a")
+        let there: [(String, String, String?)] = [
+            ("a", "Noah is sick", nil), ("n", "Lunch with Priya", nil), ("b", "Sam's moving to Denver", nil),
+        ]
+        server.answers += [
+            .json(.conflict, #"{"error":"changed"}"#), .json(.ok, Self.page(version: "v2", there)),
+            .json(.ok, Self.page(version: "v3", [])),
+        ]
+        await pauseEnds(server, until: 4)
+        #expect(try sentLines(server.bodies[3]) == ["Noah is sick, flu", "Lunch with Priya", "Sam's moving to Denver"])
+    }
+
+    // Break: Restore not reaching the server, or losing the restored lines or what was typed. Spec item 9: "Today's
+    // note is in Recently deleted. Restore it to add to it." with Restore.
+    @Test func restoringADeletedPageKeepsWhatWasTyped() async throws {
+        let server = FakeServer([.json(.ok, Self.empty), .json(.conflict, #"{"error":"in_recently_deleted"}"#)])
+        let notes = store(server)
+        await notes.load()
+        let id = try #require(notes.lines.first).id
+        notes.type("Noah is back from Denver", into: id)
+        await pauseEnds(server, until: 2)
+        #expect(await eventually { notes.problem == .inRecentlyDeleted })
+        server.answers += [
+            .json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)])),
+            .json(.ok, Self.page(version: "v2", [(id, "Noah is back from Denver", nil), ("a", "Noah is sick", nil)])),
+        ]
+        await notes.restore()
+        #expect(server.requests[2].path?.hasSuffix("/restore") == true)
+        // The restored line goes back to its place on the page, ahead of the one written since.
+        #expect(try sentLines(server.bodies[3]) == ["Noah is sick", "Noah is back from Denver"])
+        #expect(notes.problem == nil)
+    }
+
+    // Break: Restore dropping the page's lines when this phone had shown them before the page was deleted elsewhere,
+    // since they look like lines deleted here. Spec item 9: Restore brings the note back.
+    @Test func restoringBringsBackLinesThisPhoneHadShown() async throws {
+        let server = FakeServer([.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)]))])
+        let notes = store(server)
+        await notes.load()
+        // Deleted on another phone: the page reads empty here.
+        server.then(.json(.ok, Self.empty))
+        await notes.load()
+        let id = try #require(notes.lines.last).id
+        notes.type("Coffee Friday", into: id)
+        server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
+        await notes.flush()
+        #expect(notes.problem == .inRecentlyDeleted)
+        server.answers += [
+            .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil)])),
+            .json(.ok, Self.page(version: "v3", [("a", "Noah is sick", nil), (id, "Coffee Friday", nil)])),
+        ]
+        await notes.restore()
+        #expect(try sentLines(server.bodies[4]) == ["Noah is sick", "Coffee Friday"])
+    }
+
+    // Break: Restore bringing back a line deleted here before the save found the page in Recently deleted.
+    @Test func restoringKeepsALineDeletedHere() async throws {
+        let server = FakeServer([
+            .json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil), ("b", "Coffee Friday", nil)]))
+        ])
+        let notes = store(server)
+        await notes.load()
+        notes.type("", into: "b")
+        notes.leave("b")
+        notes.type("Noah is sick, flu", into: "a")
+        server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
+        await notes.flush()
+        server.answers += [
+            .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil), ("b", "Coffee Friday", nil)])),
+            .json(.ok, Self.page(version: "v3", [("a", "Noah is sick, flu", nil)])),
+        ]
+        await notes.restore()
+        #expect(try sentLines(server.bodies[3]) == ["Noah is sick, flu"])
+    }
+
+    // Break: a second tap on Restore while the first is out sending it twice, so what was typed is merged and saved
+    // twice.
+    @Test func restoreTappedTwiceSendsOnce() async throws {
+        let server = FakeServer([.json(.ok, Self.empty), .json(.conflict, #"{"error":"in_recently_deleted"}"#)])
+        let notes = store(server)
+        await notes.load()
+        notes.type("Noah is back from Denver", into: try #require(notes.lines.first).id)
+        await notes.flush()
+        let slow = FakeServer.Held(.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)])))
+        server.answers += [.held(slow), .json(.ok, Self.page(version: "v2", [])), .json(.ok, Self.empty)]
+        let first = Task { await notes.restore() }
+        await slow.sent()
+        await notes.restore()
+        slow.release()
+        await first.value
+        #expect(server.requests.filter { $0.path?.hasSuffix("/restore") == true }.count == 1)
+    }
+
+    // Break: a page renamed on another phone getting its old title back from this phone's next save, when the title
+    // here was never touched. Plan: "409 changed (another phone saved since `version`)".
+    @Test func aSaveFromElsewhereKeepsItsTitle() async throws {
+        let server = FakeServer([.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)]))])
+        let notes = store(server)
+        await notes.load()
+        notes.type("Noah is sick, flu", into: "a")
+        server.answers += [
+            .json(.conflict, #"{"error":"changed"}"#),
+            .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil)], title: "Noah's week")),
+            .json(.ok, Self.page(version: "v3", [("a", "Noah is sick, flu", nil)], title: "Noah's week")),
+        ]
+        await notes.flush()
+        #expect(try sent(server.bodies[3])["title"] as? String == "Noah's week")
+        #expect(notes.title == "Noah's week")
     }
 
     // Break: a full page or crisis words passing silently. Spec item 7: "Today's note is full. Delete some lines to add
