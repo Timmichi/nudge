@@ -4,6 +4,7 @@
 // Nudge knows go the same way, labelled k1 and p1. Crisis lines never get here (they're left out where lines are read).
 import type { LineDate } from "../../rules/line-dates.js";
 import type { AiLine, FriendNotes } from "../notes/for-ai.js";
+import type { Reach } from "../notes/knows.js";
 import { mask } from "./contact-details.js";
 
 // Code's date as the AI reads it: "2026-12-22", "2027-01-03 to 2027-01-10", "week of 2026-12-07" or "month of
@@ -22,8 +23,13 @@ export function lineSent(ref: string, line: { written: string; text: string; on:
   return { ref, written: line.written, text: line.text, ...dateSent(line.on) };
 }
 
+// Who a text drafted with a line may go to, as the model reads it (S7, spec 015 decision 22).
+export const YOU_ONLY = "you only";
+export const shareWords = (reach: Reach, name: string): string =>
+  reach.to === "anyone" ? "ok anywhere" : reach.to === "friend" ? `ok to mention to ${name} until ${reach.until}` : YOU_ONLY;
+
 // JSON with < and > written as \u003c and \u003e, so a line saying "</saved_notes>" can't close its block early.
-const asData = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+export const asData = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
 
 // The block for one friend: `entries` already as sent (lineSent, or { ref, fact } and { ref, pattern }).
 export function savedNotes(name: string, entries: object[]): string {
