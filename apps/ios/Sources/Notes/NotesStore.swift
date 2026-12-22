@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Observation
 import os
 
@@ -27,6 +28,15 @@ struct NoteDay: Identifiable, Equatable {
     private(set) var state = State.loading
     /// The last read of older days failed: the end of the list shows Try again in place of the spinner.
     private(set) var moreFailed = false
+    /// The day of a note just deleted, while "Deleted" and its Undo show over the list.
+    private(set) var deleted: Deleted?
+
+    struct Deleted: Equatable {
+        let id = UUID()
+        let day: String
+        /// Undo didn't get through: the toast says so, with Try again.
+        var undoFailed = false
+    }
     /// Pages left with words still being sent, or that couldn't save, by day. Opening that day again gives back
     /// this page with its words, so a day never has two pages at once.
     private var open: [String: NotePageStore] = [:]
@@ -36,7 +46,12 @@ struct NoteDay: Identifiable, Equatable {
     private var readShown = 0
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    init(api: Client) { self.api = api }
+    private let clock: any Clock<Duration>
+
+    init(api: Client, clock: any Clock<Duration> = ContinuousClock()) {
+        self.api = api
+        self.clock = clock
+    }
 
     /// The header's small line: whether today has a note yet.
     var countLine: String {
@@ -51,10 +66,41 @@ struct NoteDay: Identifiable, Equatable {
     /// Back from a page: its last words are sent, then the list is read again for them. Until they're sent, and
     /// after that if they couldn't be, opening its day again gives back this page.
     func left(_ page: NotePageStore) async {
+        if page.deleted {
+            if open[page.day] === page { open[page.day] = nil }
+            showDeleted(page.day)
+            await load()
+            return
+        }
         open[page.day] = page
         await page.finish()
         if page.problem == nil, open[page.day] === page { open[page.day] = nil }
         await load()
+    }
+
+    /// Undo on "Deleted": the note comes back from Recently deleted with all its lines.
+    func undoDelete() async {
+        guard let shown = deleted else { return }
+        do {
+            _ = try await api.restoreNote(path: .init(day: shown.day)).ok
+            if deleted?.id == shown.id { deleted = nil }
+            await load()
+        } catch {
+            Self.log.error(
+                "POST /v1/notes/:day/restore failed: \(String(describing: type(of: error)), privacy: .public)")
+            guard deleted?.id == shown.id else { return }
+            deleted?.undoFailed = true
+        }
+    }
+
+    /// "Deleted" with Undo, for as long as other Undos show; one that failed stays until Try again or the next delete.
+    private func showDeleted(_ day: String) {
+        let shown = Deleted(day: day)
+        deleted = shown
+        Task { [clock] in
+            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            if self.deleted == shown { self.deleted = nil }
+        }
     }
 
     /// The page to open for a day: the one left with words not saved yet, or a new one.

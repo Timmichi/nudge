@@ -75,3 +75,77 @@ import Testing
         #expect(!NotePageView.isName("she", of: []))
     }
 }
+
+/// Delete note (spec 015, item 9): the day's note waits 30 days in Settings → Recently deleted, with Undo on the list.
+@MainActor struct NoteDeleteTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+    private let day = "2026-12-21"
+
+    private func api(_ server: FakeServer) -> Client {
+        APIClient.make(config: config, transport: server, accessToken: { realToken })
+    }
+
+    private func page(_ version: String, _ text: String) -> FakeServer.Answer {
+        .json(
+            .ok,
+            #"{"day":"\#(day)","title":"Monday, Dec 21","version":"\#(version)","lines":[{"id":"l1","text":"\#(text)","#
+                + #""writtenOn":"\#(day)","tags":[],"unsure":[],"me":null,"dates":[],"known":null}],"crisis":false}"#)
+    }
+
+    private var list: FakeServer.Answer {
+        .json(
+            .ok, #"{"days":[{"day":"\#(day)","title":"Monday, Dec 21","firstWords":"Priya","faces":[]}],"more":false}"#)
+    }
+
+    private func sent(_ server: FakeServer) -> [String] {
+        server.requests.map { "\($0.method) \($0.path ?? "")" }
+    }
+
+    // Break: the note deleted before the words still waiting for the pause are saved, so they're lost instead of
+    // waiting in Recently deleted with the rest; or leaving the page trying to save into the deleted note, so the list
+    // says "Couldn't save today's note" over the "Deleted" it should show.
+    @Test func deletingSavesWhatsTypedFirstAndLeavesNothingToSave() async throws {
+        let server = FakeServer([
+            page("v1", "Priya got"), page("v2", "Priya got the job"), .json(.noContent, ""), list,
+        ])
+        let notes = NotesStore(api: api(server))
+        let opened = notes.page(day)
+        await opened.load()
+        opened.type("Priya got the job", into: "l1")
+        #expect(await opened.delete())
+        await notes.left(opened)
+        #expect(
+            sent(server) == [
+                "GET /v1/notes/\(day)", "PUT /v1/notes/\(day)", "DELETE /v1/notes/\(day)", "GET /v1/notes",
+            ])
+        #expect(notes.deleted?.day == day)
+        #expect(notes.unsaved.isEmpty)
+    }
+
+    // Break: Undo on "Deleted" going nowhere, or the list not showing the note again after it comes back.
+    @Test func undoBringsTheNoteBack() async throws {
+        let server = FakeServer([page("v1", "Priya got the job"), .json(.noContent, ""), list, page("v1", "x"), list])
+        let notes = NotesStore(api: api(server))
+        let opened = notes.page(day)
+        await opened.load()
+        #expect(await opened.delete())
+        await notes.left(opened)
+        await notes.undoDelete()
+        #expect(sent(server).suffix(2) == ["POST /v1/notes/\(day)/restore", "GET /v1/notes"])
+        #expect(notes.deleted == nil)
+    }
+
+    // Break: a delete that didn't get through left on the list as "Couldn't save today's note", which opens a page
+    // with nothing to save.
+    @Test func aFailedDeleteIsSaidOnThePageOnly() async throws {
+        let server = FakeServer([page("v1", "Priya got the job"), .offline, list])
+        let notes = NotesStore(api: api(server))
+        let opened = notes.page(day)
+        await opened.load()
+        #expect(await opened.delete() == false)
+        #expect(opened.problem == .couldntDelete)
+        await notes.left(opened)
+        #expect(notes.unsaved.isEmpty)
+        #expect(notes.deleted == nil)
+    }
+}

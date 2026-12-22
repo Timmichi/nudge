@@ -2,7 +2,7 @@ import NudgeUI
 import SwiftUI
 
 /// Settings → Recently deleted (no frame drawn yet; built from the Settings groups): friends, promises, then
-/// reminders, each with when it goes for good. Tapping one asks Restore or Delete now.
+/// reminders, then notes, each with when it goes for good. Tapping one asks Restore or Delete now.
 struct RecentlyDeletedView: View {
     let store: RecentlyDeletedStore
     @State private var chosen: DeletedThing?
@@ -50,14 +50,15 @@ struct RecentlyDeletedView: View {
                 NudgeButton("Try again", kind: .outlined) { Task { await store.load() } }.fixedSize()
             }
             .frame(maxWidth: .infinity)
-        case .loaded(let promises, let friends, let reminders)
-        where promises.isEmpty && friends.isEmpty && reminders.isEmpty:
-            Text("Nothing here. A friend, promise or reminder you delete waits here for 30 days.").font(NudgeFont.text)
-                .foregroundStyle(NudgeColor.inkSoft)
-        case .loaded(let promises, let friends, let reminders):
+        case .loaded(let promises, let friends, let reminders, let notes)
+        where promises.isEmpty && friends.isEmpty && reminders.isEmpty && notes.isEmpty:
+            Text("Nothing here. A friend, promise, reminder or note you delete waits here for 30 days.")
+                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+        case .loaded(let promises, let friends, let reminders, let notes):
             if !friends.isEmpty { group("Friends", friends) }
             if !promises.isEmpty { group("Promises", promises) }
             if !reminders.isEmpty { group("Reminders", reminders) }
+            if !notes.isEmpty { group("Notes", notes) }
         }
     }
 
@@ -114,6 +115,8 @@ private struct RestoreSheet: View {
         case .reminder:
             "Restore brings it back; pings that came while it was deleted won't come. Delete now removes it for good. "
                 + "It can't be undone."
+        case .note:
+            "Restore brings back the day's note with all its lines. Delete now removes it for good. It can't be undone."
         }
     }
 

@@ -31,7 +31,11 @@ import Testing
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
         + #"{"id":"r3","friendId":"f1","what":"Book Sam's train","details":"","happensOn":null,"#
         + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
-        + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}],"notes":[]}"#
+        + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}],"#
+        + #""notes":[{"day":"2026-12-07","title":"Camping plan","firstWords":"Big Basin","#
+        + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
+        + #"{"day":"2026-12-06","title":"","firstWords":"Noah has a cold","#
+        + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
 
     // Break: a list that hides who a deleted promise was with, or names them apart from the server's line ("Text them
     // with Noah"; docs/copy.md, "Names in sentences"), or the day it goes for good; or a deleted reminder
@@ -41,7 +45,7 @@ import Testing
     @Test func listsFriendsPromisesAndRemindersWithTheirWipeDay() async {
         let deleted = store(StubTransport(json: Self.list))
         await deleted.load()
-        guard case .loaded(let promises, let friends, let reminders) = deleted.state else {
+        guard case .loaded(let promises, let friends, let reminders, let notes) = deleted.state else {
             Issue.record("expected the list, got \(deleted.state)")
             return
         }
@@ -49,6 +53,8 @@ import Testing
         #expect(friends.map(\.title) == ["Sam Lee"])
         #expect(friends.first?.line.hasSuffix("gone for good Jan 7") == true)
         #expect(reminders.map(\.title) == ["Call the dentist", "Book Sam's train"])
+        // A deleted note (spec 015, item 9) by its name, or its day when it has none.
+        #expect(notes.map(\.title) == ["Camping plan", "Sunday, Dec 6"])
     }
 
     // Break: a friend's Restore or Delete now sent to the promise routes (404, so it looks like nothing happened), or
@@ -60,23 +66,31 @@ import Testing
             kind: .promise, thingId: "p1", title: "Dinner", deletedAt: .now, wipedOn: "2027-01-07")
         let reminder = DeletedThing(
             kind: .reminder, thingId: "r1", title: "Call the dentist", deletedAt: .now, wipedOn: "2027-01-07")
+        let note = DeletedThing(
+            kind: .note, thingId: "2026-12-07", title: "Camping plan", deletedAt: .now, wipedOn: "2027-01-07")
 
         let restoring = StubTransport(json: #"{"error":"unused"}"#)
         _ = await store(restoring).restore(friend)
         _ = await store(restoring).restore(promise)
         _ = await store(restoring).restore(reminder)
+        _ = await store(restoring).restore(note)
         let restored = restoring.requests.filter { $0.method == .post }.map(\.path)
-        #expect(restored == ["/v1/friends/f1/restore", "/v1/bubbles/p1/restore", "/v1/reminders/r1/restore"])
+        #expect(
+            restored == [
+                "/v1/friends/f1/restore", "/v1/bubbles/p1/restore", "/v1/reminders/r1/restore",
+                "/v1/notes/2026-12-07/restore",
+            ])
 
         let wiping = StubTransport(status: .noContent, json: "")
         #expect(await store(wiping).deleteNow(friend))
         #expect(await store(wiping).deleteNow(promise))
         #expect(await store(wiping).deleteNow(reminder))
+        #expect(await store(wiping).deleteNow(note))
         let wiped = wiping.requests.filter { $0.method == .delete }.map(\.path)
         #expect(
             wiped == [
                 "/v1/recently-deleted/friends/f1", "/v1/recently-deleted/bubbles/p1",
-                "/v1/recently-deleted/reminders/r1",
+                "/v1/recently-deleted/reminders/r1", "/v1/recently-deleted/notes/2026-12-07",
             ])
     }
 

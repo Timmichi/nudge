@@ -60,9 +60,27 @@ struct NotesView: View {
         }
     }
 
-    /// A page left before its words were saved: opening it gives them back, with its own Try again or Restore.
+    /// A note just deleted, with Undo; or a page left before its words were saved: opening it gives them back, with its
+    /// own Try again or Restore.
     @ViewBuilder private var unsaved: some View {
-        if let page = store.unsaved.first {
+        if let deleted = store.deleted {
+            Group {
+                if deleted.undoFailed {
+                    Button {
+                        Task { await store.undoDelete() }
+                    } label: {
+                        Toast("Couldn't restore your note · Try again", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Toast("Deleted", detail: "In Settings → Recently deleted for 30 days") {
+                        Task { await store.undoDelete() }
+                    }
+                }
+            }
+            .id(deleted.id)
+            .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
+        } else if let page = store.unsaved.first {
             let day = LocalDay.words(page.day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
             Toast(
                 page.isToday ? "Couldn't save today's note" : "Couldn't save your note for \(day)",

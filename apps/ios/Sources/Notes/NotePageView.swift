@@ -28,6 +28,18 @@ struct NotePageView: View {
                 HStack {
                     Chip(systemImage: "chevron.left", label: "Notes") { dismiss() }
                     Spacer()
+                    // A day never saved has nothing to delete.
+                    if store.page?.version != nil {
+                        Menu {
+                            Button("Delete note", systemImage: "trash", role: .destructive) {
+                                typing = nil
+                                Task { if await store.delete() { dismiss() } }
+                            }
+                        } label: {
+                            Chip(systemImage: "ellipsis", label: "More")
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .padding(.top, NudgeSpace.s)
                 content
@@ -191,6 +203,13 @@ struct NotePageView: View {
             Toast("Split into \(split.pieces.count) lines", undo: { Task { await store.undoSplit() } }).id(split.id)
         } else {
             switch store.problem {
+            case .couldntDelete:
+                Button {
+                    Task { if await store.delete() { dismiss() } }
+                } label: {
+                    Toast("Couldn't delete this note · Try again", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
             case .couldntSave, .couldntChange:
                 Button {
                     Task { await store.tryAgain() }
