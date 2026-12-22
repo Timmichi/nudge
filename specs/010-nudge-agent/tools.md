@@ -108,7 +108,7 @@ phrasings are what you might type; Claude picks the tool and fills in the filter
 
 Claude names a friend by the label it already has ("f2", spec decision 11), never an id; code turns the label into
 the friend, and an unknown label is an error, never another friend. Every input is required, "" or [] meaning none,
-so the tools stay small for the answer form's grammar (spec, "The loop"). Code checks every input with Zod before
+so the tools stay small beside the answer form (spec, "The loop": Anthropic compiles the two together). Code checks every input with Zod before
 running anything, and each result goes back as JSON inside the tool result. Items that a write tool could later act on
 carry a ref ("p3", "r2"), which the server maps to the item for this message only. Every query is filtered to you by code: notes and friends by
 their `user_id`; promises, which have no owner column, through `bubble_members` to your friends.

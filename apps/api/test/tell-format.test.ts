@@ -4,15 +4,15 @@ import { Form } from "../src/modules/ai/tell.js";
 
 // The chat's answer form has to stay small enough for Anthropic to compile into a grammar (tell.ts, Form). Too big,
 // and every chat message fails with "Couldn't reach Nudge · Try again", as it did from #663 until this test came.
-// Break: a change to Form that Anthropic would refuse, such as the cards appearing twice or 3 more string-or-null
-// fields.
+// Break: a change to Form that Anthropic would refuse, such as the cards appearing twice or one more
+// field.
 //
 // Anthropic doesn't publish how it sizes the grammar, so this counts a stand-in, `size`: every field, with each shared
-// shape counted once per place it's used, plus 1 more for each field that can be null. Probing staging's key on
-// 2026-12-21 with this form as the base (size 59): up to 64 compiled (5 more string fields, or 2 more string-or-null
-// fields), and 65 was refused either way. Every refused form probed counted 64 or more. The budget keeps 2 under the
-// largest that compiled, since the count is only a stand-in.
-const BUDGET = 62;
+// shape counted once per place it's used, plus 1 more for each field that can be null. The look-ups the chat offers
+// (lookups.ts) take up the same room, whether or not they're marked strict: probed on 2026-12-22 with all four beside
+// it, a form of 59 was refused, 56 compiled, and 56 plus one string field was refused. So there's no spare room: a new
+// field means taking one out, or probing again.
+const BUDGET = 56;
 
 type Schema = { [key: string]: unknown };
 const isSchema = (value: unknown): value is Schema => typeof value === "object" && value !== null;
