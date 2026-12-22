@@ -150,6 +150,12 @@
           "what": {
             "type": "string"
           },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
           "details": {
             "type": "string"
           },
@@ -231,6 +237,12 @@
             ]
           },
           "text": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
             "type": "string"
           },
           "details": {
@@ -381,6 +393,12 @@
             "type": "string"
           },
           "what": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
             "type": "string"
           },
           "details": {
@@ -790,6 +808,12 @@
           "what": {
             "type": "string"
           },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
           "details": {
             "type": "string"
           },
@@ -871,6 +895,12 @@
             ]
           },
           "text": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
             "type": "string"
           },
           "details": {
@@ -1021,6 +1051,12 @@
             "type": "string"
           },
           "what": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
             "type": "string"
           },
           "details": {
@@ -2971,6 +3007,12 @@
                                   ]
                                 },
                                 "text": {
+                                  "type": "string"
+                                },
+                                "sentence": {
+                                  "type": "string"
+                                },
+                                "shortSentence": {
                                   "type": "string"
                                 },
                                 "details": {
@@ -10402,6 +10444,12 @@
                           "text": {
                             "type": "string"
                           },
+                          "sentence": {
+                            "type": "string"
+                          },
+                          "shortSentence": {
+                            "type": "string"
+                          },
                           "details": {
                             "type": "string"
                           },
@@ -10700,6 +10748,12 @@
                             "type": "string"
                           },
                           "what": {
+                            "type": "string"
+                          },
+                          "sentence": {
+                            "type": "string"
+                          },
+                          "shortSentence": {
                             "type": "string"
                           },
                           "details": {
@@ -11337,6 +11391,15 @@
                                 "title": {
                                   "type": "string"
                                 },
+                                "sentence": {
+                                  "type": "string"
+                                },
+                                "shortSentence": {
+                                  "type": "string"
+                                },
+                                "stillWant": {
+                                  "type": "string"
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -11397,6 +11460,15 @@
                                   "type": "string"
                                 },
                                 "title": {
+                                  "type": "string"
+                                },
+                                "sentence": {
+                                  "type": "string"
+                                },
+                                "shortSentence": {
+                                  "type": "string"
+                                },
+                                "stillWant": {
                                   "type": "string"
                                 },
                                 "kind": {

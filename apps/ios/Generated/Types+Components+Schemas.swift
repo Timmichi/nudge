@@ -171,6 +171,10 @@ extension Components {
             internal var friendId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ReminderInput/what`.
             internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/sentence`.
+            internal var sentence: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ReminderInput/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/ReminderInput/happensOn`.
@@ -222,6 +226,8 @@ extension Components {
             ///   - id:
             ///   - friendId:
             ///   - what:
+            ///   - sentence:
+            ///   - shortSentence:
             ///   - details:
             ///   - happensOn:
             ///   - day:
@@ -233,6 +239,8 @@ extension Components {
                 id: Swift.String,
                 friendId: Swift.String? = nil,
                 what: Swift.String,
+                sentence: Swift.String? = nil,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 happensOn: Swift.String? = nil,
                 day: Swift.String? = nil,
@@ -244,6 +252,8 @@ extension Components {
                 self.id = id
                 self.friendId = friendId
                 self.what = what
+                self.sentence = sentence
+                self.shortSentence = shortSentence
                 self.details = details
                 self.happensOn = happensOn
                 self.day = day
@@ -256,6 +266,8 @@ extension Components {
                 case id
                 case friendId
                 case what
+                case sentence
+                case shortSentence
                 case details
                 case happensOn
                 case day
@@ -287,6 +299,10 @@ extension Components {
             internal var nudgeType: Components.Schemas.BubbleInput.nudgeTypePayload?
             /// - Remark: Generated from `#/components/schemas/BubbleInput/text`.
             internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/sentence`.
+            internal var sentence: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/BubbleInput/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/BubbleInput/countsAs`.
@@ -415,6 +431,8 @@ extension Components {
             ///   - kind:
             ///   - nudgeType:
             ///   - text:
+            ///   - sentence:
+            ///   - shortSentence:
             ///   - details:
             ///   - countsAs:
             ///   - stars:
@@ -435,6 +453,8 @@ extension Components {
                 kind: Components.Schemas.BubbleInput.kindPayload,
                 nudgeType: Components.Schemas.BubbleInput.nudgeTypePayload? = nil,
                 text: Swift.String,
+                sentence: Swift.String? = nil,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 countsAs: Components.Schemas.BubbleInput.countsAsPayload,
                 stars: Swift.Int,
@@ -455,6 +475,8 @@ extension Components {
                 self.kind = kind
                 self.nudgeType = nudgeType
                 self.text = text
+                self.sentence = sentence
+                self.shortSentence = shortSentence
                 self.details = details
                 self.countsAs = countsAs
                 self.stars = stars
@@ -476,6 +498,8 @@ extension Components {
                 case kind
                 case nudgeType
                 case text
+                case sentence
+                case shortSentence
                 case details
                 case countsAs
                 case stars
@@ -501,6 +525,10 @@ extension Components {
             internal var friendId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/what`.
             internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/sentence`.
+            internal var sentence: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/happensOn`.
@@ -554,6 +582,8 @@ extension Components {
             ///   - id:
             ///   - friendId:
             ///   - what:
+            ///   - sentence:
+            ///   - shortSentence:
             ///   - details:
             ///   - happensOn:
             ///   - day:
@@ -566,6 +596,8 @@ extension Components {
                 id: Swift.String,
                 friendId: Swift.String? = nil,
                 what: Swift.String,
+                sentence: Swift.String? = nil,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 happensOn: Swift.String? = nil,
                 day: Swift.String? = nil,
@@ -578,6 +610,8 @@ extension Components {
                 self.id = id
                 self.friendId = friendId
                 self.what = what
+                self.sentence = sentence
+                self.shortSentence = shortSentence
                 self.details = details
                 self.happensOn = happensOn
                 self.day = day
@@ -591,6 +625,8 @@ extension Components {
                 case id
                 case friendId
                 case what
+                case sentence
+                case shortSentence
                 case details
                 case happensOn
                 case day
@@ -1100,6 +1136,10 @@ extension Components {
             internal var friendId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Reminder/what`.
             internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Reminder/sentence`.
+            internal var sentence: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Reminder/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Reminder/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/Reminder/happensOn`.
@@ -1151,6 +1191,8 @@ extension Components {
             ///   - id:
             ///   - friendId:
             ///   - what:
+            ///   - sentence:
+            ///   - shortSentence:
             ///   - details:
             ///   - happensOn:
             ///   - day:
@@ -1162,6 +1204,8 @@ extension Components {
                 id: Swift.String,
                 friendId: Swift.String? = nil,
                 what: Swift.String,
+                sentence: Swift.String? = nil,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 happensOn: Swift.String? = nil,
                 day: Swift.String? = nil,
@@ -1173,6 +1217,8 @@ extension Components {
                 self.id = id
                 self.friendId = friendId
                 self.what = what
+                self.sentence = sentence
+                self.shortSentence = shortSentence
                 self.details = details
                 self.happensOn = happensOn
                 self.day = day
@@ -1185,6 +1231,8 @@ extension Components {
                 case id
                 case friendId
                 case what
+                case sentence
+                case shortSentence
                 case details
                 case happensOn
                 case day
@@ -1216,6 +1264,10 @@ extension Components {
             internal var nudgeType: Components.Schemas.Bubble.nudgeTypePayload?
             /// - Remark: Generated from `#/components/schemas/Bubble/text`.
             internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Bubble/sentence`.
+            internal var sentence: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Bubble/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/Bubble/countsAs`.
@@ -1344,6 +1396,8 @@ extension Components {
             ///   - kind:
             ///   - nudgeType:
             ///   - text:
+            ///   - sentence:
+            ///   - shortSentence:
             ///   - details:
             ///   - countsAs:
             ///   - stars:
@@ -1364,6 +1418,8 @@ extension Components {
                 kind: Components.Schemas.Bubble.kindPayload,
                 nudgeType: Components.Schemas.Bubble.nudgeTypePayload? = nil,
                 text: Swift.String,
+                sentence: Swift.String? = nil,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 countsAs: Components.Schemas.Bubble.countsAsPayload,
                 stars: Swift.Int,
@@ -1384,6 +1440,8 @@ extension Components {
                 self.kind = kind
                 self.nudgeType = nudgeType
                 self.text = text
+                self.sentence = sentence
+                self.shortSentence = shortSentence
                 self.details = details
                 self.countsAs = countsAs
                 self.stars = stars
@@ -1405,6 +1463,8 @@ extension Components {
                 case kind
                 case nudgeType
                 case text
+                case sentence
+                case shortSentence
                 case details
                 case countsAs
                 case stars
@@ -1430,6 +1490,10 @@ extension Components {
             internal var friendId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminder/what`.
             internal var what: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/sentence`.
+            internal var sentence: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/shortSentence`.
+            internal var shortSentence: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminder/details`.
             internal var details: Swift.String
             /// - Remark: Generated from `#/components/schemas/TrayReminder/happensOn`.
@@ -1483,6 +1547,8 @@ extension Components {
             ///   - id:
             ///   - friendId:
             ///   - what:
+            ///   - sentence:
+            ///   - shortSentence:
             ///   - details:
             ///   - happensOn:
             ///   - day:
@@ -1495,6 +1561,8 @@ extension Components {
                 id: Swift.String,
                 friendId: Swift.String? = nil,
                 what: Swift.String,
+                sentence: Swift.String? = nil,
+                shortSentence: Swift.String? = nil,
                 details: Swift.String,
                 happensOn: Swift.String? = nil,
                 day: Swift.String? = nil,
@@ -1507,6 +1575,8 @@ extension Components {
                 self.id = id
                 self.friendId = friendId
                 self.what = what
+                self.sentence = sentence
+                self.shortSentence = shortSentence
                 self.details = details
                 self.happensOn = happensOn
                 self.day = day
@@ -1520,6 +1590,8 @@ extension Components {
                 case id
                 case friendId
                 case what
+                case sentence
+                case shortSentence
                 case details
                 case happensOn
                 case day

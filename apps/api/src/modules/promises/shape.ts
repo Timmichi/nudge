@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bonusOnOffer, bonusStars, memberStates, sameWords, type PromiseFacts } from "../../rules/promises.js";
+import { sentenceOf } from "../../rules/sentences.js";
 import { award, countsAsKinds, earlierFor, starsFor, type Stars } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { wordsOf, type Now } from "../../rules/words.js";
@@ -27,6 +28,11 @@ export const BubbleShape = z
     nudgeType: z.enum(["rhythm", "just_in_time", "birthday"]).nullable(),
     // 1 to 40 characters as a person counts them (PR #127).
     text: z.string().refine(titleFits),
+    // The line lists show (docs/copy.md, "Names in sentences"): "Text Jeun", "Hotpot with Rachel, Jeun & Noah", naming
+    // those still on it (everyone, once nobody is); shortSentence fits one line ("Hotpot with Rachel +2"). Always
+    // sent, but optional here so the app's existing fixtures keep decoding.
+    sentence: z.string().optional(),
+    shortSentence: z.string().optional(),
     details: z.string(),
     countsAs: z.enum(countsAsKinds),
     // What it's worth per friend (a promise to yourself: 10), before Kept your word. On Today, what it would still add
@@ -82,11 +88,14 @@ export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleA
   const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId, reminder } = bubble;
   const facts = factsOf(bubble);
   const live = today === undefined ? null : liveStars(bubble, facts, now.date, today);
+  const open = bubble.rows.filter((r) => r.state === "open" && r.friend !== null);
+  const named = (open.length > 0 ? open : bubble.rows).flatMap((r) => (r.friend === null ? [] : [r.friend.shortName]));
   return {
     id,
     kind,
     nudgeType,
     text,
+    ...sentenceOf(text, named, countsAs),
     details,
     countsAs,
     stars: live?.kind ?? starsFor(countsAs, facts.forYourself),

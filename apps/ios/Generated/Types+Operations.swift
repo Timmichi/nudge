@@ -4997,6 +4997,10 @@ internal enum Operations {
                                 internal var nudgeType: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.nudgeTypePayload?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/text`.
                                 internal var text: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/sentence`.
+                                internal var sentence: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/shortSentence`.
+                                internal var shortSentence: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/details`.
                                 internal var details: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/countsAs`.
@@ -5215,6 +5219,8 @@ internal enum Operations {
                                 ///   - kind:
                                 ///   - nudgeType:
                                 ///   - text:
+                                ///   - sentence:
+                                ///   - shortSentence:
                                 ///   - details:
                                 ///   - countsAs:
                                 ///   - stars:
@@ -5242,6 +5248,8 @@ internal enum Operations {
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
                                     nudgeType: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.nudgeTypePayload? = nil,
                                     text: Swift.String,
+                                    sentence: Swift.String? = nil,
+                                    shortSentence: Swift.String? = nil,
                                     details: Swift.String,
                                     countsAs: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.countsAsPayload,
                                     stars: Swift.Int,
@@ -5269,6 +5277,8 @@ internal enum Operations {
                                     self.kind = kind
                                     self.nudgeType = nudgeType
                                     self.text = text
+                                    self.sentence = sentence
+                                    self.shortSentence = shortSentence
                                     self.details = details
                                     self.countsAs = countsAs
                                     self.stars = stars
@@ -5297,6 +5307,8 @@ internal enum Operations {
                                     case kind
                                     case nudgeType
                                     case text
+                                    case sentence
+                                    case shortSentence
                                     case details
                                     case countsAs
                                     case stars
@@ -24193,6 +24205,10 @@ internal enum Operations {
                             internal var nudgeType: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.nudgeTypePayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/text`.
                             internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/sentence`.
+                            internal var sentence: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/shortSentence`.
+                            internal var shortSentence: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/details`.
                             internal var details: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/countsAs`.
@@ -24325,6 +24341,8 @@ internal enum Operations {
                             ///   - kind:
                             ///   - nudgeType:
                             ///   - text:
+                            ///   - sentence:
+                            ///   - shortSentence:
                             ///   - details:
                             ///   - countsAs:
                             ///   - stars:
@@ -24347,6 +24365,8 @@ internal enum Operations {
                                 kind: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.kindPayload,
                                 nudgeType: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.nudgeTypePayload? = nil,
                                 text: Swift.String,
+                                sentence: Swift.String? = nil,
+                                shortSentence: Swift.String? = nil,
                                 details: Swift.String,
                                 countsAs: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.countsAsPayload,
                                 stars: Swift.Int,
@@ -24369,6 +24389,8 @@ internal enum Operations {
                                 self.kind = kind
                                 self.nudgeType = nudgeType
                                 self.text = text
+                                self.sentence = sentence
+                                self.shortSentence = shortSentence
                                 self.details = details
                                 self.countsAs = countsAs
                                 self.stars = stars
@@ -24392,6 +24414,8 @@ internal enum Operations {
                                 case kind
                                 case nudgeType
                                 case text
+                                case sentence
+                                case shortSentence
                                 case details
                                 case countsAs
                                 case stars
@@ -24598,6 +24622,10 @@ internal enum Operations {
                             internal var friendId: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/what`.
                             internal var what: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/sentence`.
+                            internal var sentence: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/shortSentence`.
+                            internal var shortSentence: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/details`.
                             internal var details: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/happensOn`.
@@ -24653,6 +24681,8 @@ internal enum Operations {
                             ///   - id:
                             ///   - friendId:
                             ///   - what:
+                            ///   - sentence:
+                            ///   - shortSentence:
                             ///   - details:
                             ///   - happensOn:
                             ///   - day:
@@ -24666,6 +24696,8 @@ internal enum Operations {
                                 id: Swift.String,
                                 friendId: Swift.String? = nil,
                                 what: Swift.String,
+                                sentence: Swift.String? = nil,
+                                shortSentence: Swift.String? = nil,
                                 details: Swift.String,
                                 happensOn: Swift.String? = nil,
                                 day: Swift.String? = nil,
@@ -24679,6 +24711,8 @@ internal enum Operations {
                                 self.id = id
                                 self.friendId = friendId
                                 self.what = what
+                                self.sentence = sentence
+                                self.shortSentence = shortSentence
                                 self.details = details
                                 self.happensOn = happensOn
                                 self.day = day
@@ -24693,6 +24727,8 @@ internal enum Operations {
                                 case id
                                 case friendId
                                 case what
+                                case sentence
+                                case shortSentence
                                 case details
                                 case happensOn
                                 case day
@@ -26343,6 +26379,12 @@ internal enum Operations {
                                 internal var contactId: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/title`.
                                 internal var title: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/sentence`.
+                                internal var sentence: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/shortSentence`.
+                                internal var shortSentence: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/stillWant`.
+                                internal var stillWant: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/kind`.
                                 internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
                                     case promise = "promise"
@@ -26375,6 +26417,9 @@ internal enum Operations {
                                 ///   - shortName:
                                 ///   - contactId:
                                 ///   - title:
+                                ///   - sentence:
+                                ///   - shortSentence:
+                                ///   - stillWant:
                                 ///   - kind:
                                 ///   - day:
                                 ///   - required:
@@ -26385,6 +26430,9 @@ internal enum Operations {
                                     shortName: Swift.String? = nil,
                                     contactId: Swift.String? = nil,
                                     title: Swift.String,
+                                    sentence: Swift.String? = nil,
+                                    shortSentence: Swift.String? = nil,
+                                    stillWant: Swift.String? = nil,
                                     kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.kindPayload,
                                     day: Swift.String,
                                     required: Swift.Bool,
@@ -26395,6 +26443,9 @@ internal enum Operations {
                                     self.shortName = shortName
                                     self.contactId = contactId
                                     self.title = title
+                                    self.sentence = sentence
+                                    self.shortSentence = shortSentence
+                                    self.stillWant = stillWant
                                     self.kind = kind
                                     self.day = day
                                     self.required = required
@@ -26406,6 +26457,9 @@ internal enum Operations {
                                     case shortName
                                     case contactId
                                     case title
+                                    case sentence
+                                    case shortSentence
+                                    case stillWant
                                     case kind
                                     case day
                                     case required
@@ -26428,6 +26482,12 @@ internal enum Operations {
                                 internal var contactId: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/title`.
                                 internal var title: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/sentence`.
+                                internal var sentence: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/shortSentence`.
+                                internal var shortSentence: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/stillWant`.
+                                internal var stillWant: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/answeredPayload/kind`.
                                 internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
                                     case promise = "promise"
@@ -26527,6 +26587,9 @@ internal enum Operations {
                                 ///   - shortName:
                                 ///   - contactId:
                                 ///   - title:
+                                ///   - sentence:
+                                ///   - shortSentence:
+                                ///   - stillWant:
                                 ///   - kind:
                                 ///   - day:
                                 ///   - required:
@@ -26543,6 +26606,9 @@ internal enum Operations {
                                     shortName: Swift.String? = nil,
                                     contactId: Swift.String? = nil,
                                     title: Swift.String,
+                                    sentence: Swift.String? = nil,
+                                    shortSentence: Swift.String? = nil,
+                                    stillWant: Swift.String? = nil,
                                     kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.answeredPayloadPayload.kindPayload,
                                     day: Swift.String,
                                     required: Swift.Bool,
@@ -26559,6 +26625,9 @@ internal enum Operations {
                                     self.shortName = shortName
                                     self.contactId = contactId
                                     self.title = title
+                                    self.sentence = sentence
+                                    self.shortSentence = shortSentence
+                                    self.stillWant = stillWant
                                     self.kind = kind
                                     self.day = day
                                     self.required = required
@@ -26576,6 +26645,9 @@ internal enum Operations {
                                     case shortName
                                     case contactId
                                     case title
+                                    case sentence
+                                    case shortSentence
+                                    case stillWant
                                     case kind
                                     case day
                                     case required
