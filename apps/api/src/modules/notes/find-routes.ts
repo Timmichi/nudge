@@ -24,6 +24,8 @@ const FriendPage = Found.extend({
     facts: z.array(z.object({ lineId: z.string(), day: z.string(), text: z.string() })),
     // Counted by code from the last 90 days: "You mostly text Priya", "Usually Saturdays".
     patterns: z.array(z.object({ key: z.string(), text: z.string() })),
+    // The 5 newest facts a newer line replaced, shown struck through: `until` is the newer line's day.
+    replaced: z.array(z.object({ lineId: z.string(), text: z.string(), until: z.string(), byLineId: z.string() })),
   }),
 });
 
@@ -80,7 +82,7 @@ export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clo
         const knows = before === null ? await notes.knows(account.id, friendId, todayFor(account, clock()).date) : null;
         // Each fact without its private flag, which is for Nudge's own use.
         const facts = (knows?.facts ?? []).map(({ lineId, day, text }) => ({ lineId, day, text }));
-        return reply.send({ ...found, knows: { facts, patterns: knows?.patterns ?? [] } });
+        return reply.send({ ...found, knows: { facts, patterns: knows?.patterns ?? [], replaced: knows?.replaced ?? [] } });
       },
     );
 

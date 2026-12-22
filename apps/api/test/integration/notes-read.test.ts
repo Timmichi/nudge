@@ -19,6 +19,7 @@ const NOW = new Date("2032-06-14T17:00:00Z");
 interface Sent {
   friends: { ref: string; name: string }[];
   lines: { ref: string; text: string; above: { text: string; about: string[] }[] }[];
+  known: { ref: string; about: string[]; text: string }[];
 }
 interface Answer {
   ref: string;
@@ -28,6 +29,7 @@ interface Answer {
   lasting: boolean;
   fact: string | null;
   share: "open" | "them" | "private";
+  replaces: string[];
 }
 const requests: Sent[] = [];
 // What the fake Anthropic answers for what it was sent.
@@ -37,7 +39,7 @@ const ai: Ai = {
   ask: (request: MessageCreateParamsNonStreaming) => {
     const sent = JSON.parse(request.messages[0]?.content as string) as Sent;
     requests.push(sent);
-    const lines = answerFor(sent).map((l) => ({ who: [], unsure: [], dateWords: [], lasting: false, fact: null, share: "open", ...l }));
+    const lines = answerFor(sent).map((l) => ({ who: [], unsure: [], dateWords: [], lasting: false, fact: null, share: "open", replaces: [], ...l }));
     return Promise.resolve({
       content: [{ type: "text", text: JSON.stringify({ lines }), citations: null }],
       stop_reason: stopReason,
@@ -258,6 +260,105 @@ describe("readLines", () => {
     await call(a, "PATCH", `/v1/notes/lines/${church.id}`, { known: "you" });
     expect(await factsAbout(a, priya)).toEqual([[cello.id, cello.text]]);
     expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([cello.id, church.id]);
+  });
+
+  // Spec decision 22: a newer first-hand plain fact replaces an older one of the same friend; the old one shows struck
+  // through, and Not replaced or deleting the newer line brings it back. Break: a replaced fact still current, Noah's
+  // line replacing Priya's fact, a line that isn't lasting replacing one, or no way back.
+  it("replaces an older fact of the same friend, until you undo it", async () => {
+    const veg = line("Priya's vegetarian, has been for years");
+    await save(a, [veg]);
+    answerFor = (sent) => [{ ref: ref(sent, veg.text), lasting: true, fact: "Priya is vegetarian" }];
+    await read(a);
+    const vegRef = (sent: Sent) => sent.known.find((k) => k.text === "Priya is vegetarian")?.ref ?? "missing";
+    const noah = line("Noah quit being vegetarian");
+    const maybe = line("Priya might go back to meat");
+    const burgers = line("Priya quit vegetarianism last month, back on burgers");
+    await save(a, [veg, noah, maybe, burgers]);
+    answerFor = (sent) => [
+      { ref: ref(sent, noah.text), lasting: true, fact: "Noah isn't vegetarian", replaces: [vegRef(sent)] },
+      { ref: ref(sent, maybe.text), replaces: [vegRef(sent)] },
+      { ref: ref(sent, burgers.text), lasting: true, fact: "Priya eats meat again", replaces: [vegRef(sent)] },
+    ];
+    await read(a);
+    expect(requests[1]?.known).toEqual([{ ref: expect.any(String) as string, about: [friendRef(requests[1] as Sent, "Priya")], text: "Priya is vegetarian" }]);
+    const knows = async () => (await call(a, "GET", `/v1/friends/${priya}/notes`)).json<{ knows: { facts: { lineId: string }[]; replaced: unknown[] } }>().knows;
+    expect((await knows()).facts.map((f) => f.lineId)).toEqual([burgers.id]);
+    expect((await knows()).replaced).toEqual([{ lineId: veg.id, text: "Priya is vegetarian", until: DAY, byLineId: burgers.id }]);
+    expect((await call(a, "PATCH", `/v1/notes/lines/${veg.id}`, { replaced: false })).statusCode).toBe(200);
+    expect((await knows()).facts.map((f) => f.lineId)).toEqual([veg.id, burgers.id]);
+    expect((await knows()).replaced).toEqual([]);
+  });
+
+  // From the Claude review: a newer line about one friend replaces only a fact about them alone. Break: "Priya and
+  // Noah are vegetarian" struck for Priya too when only Noah quit, so it drops off her page and out of what the AI gets.
+  it("keeps a fact about two friends when the newer line is about one of them", async () => {
+    const both = line("Priya and Noah are vegetarian");
+    const noahQuit = line("Noah quit vegetarianism, back on burgers");
+    await save(a, [both]);
+    answerFor = (sent) => [{ ref: ref(sent, both.text), lasting: true }];
+    await read(a);
+    await save(a, [both, noahQuit]);
+    answerFor = (sent) => [{ ref: ref(sent, noahQuit.text), lasting: true, replaces: sent.known.map((k) => k.ref) }];
+    await read(a);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([both.id]);
+  });
+
+  // Spec: "deleting the newer line brings the old fact back". Break: the old fact lost with the newer line.
+  it("brings a replaced fact back when the newer line goes", async () => {
+    const veg = line("Priya's vegetarian, has been for years");
+    const burgers = line("Priya quit vegetarianism, back on burgers");
+    await save(a, [veg]);
+    answerFor = (sent) => [{ ref: ref(sent, veg.text), lasting: true, fact: "Priya is vegetarian" }];
+    await read(a);
+    await save(a, [veg, burgers]);
+    answerFor = (sent) => [{ ref: ref(sent, burgers.text), lasting: true, replaces: sent.known.map((k) => k.ref) }];
+    await read(a);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([burgers.id]);
+    await save(a, [veg]);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id]);
+  });
+
+  // From /code-review: a line's replacements are read afresh with its words, either way round: new words in the newer
+  // line bring the old fact back, and new words in a struck line make it current, free to replace from them. Break: the
+  // old fact still struck after the newer line stopped contradicting it, an edited struck line struck for good, or two
+  // facts striking each other so neither is current.
+  it("takes a replacement back when either line changes", async () => {
+    const veg = line("Priya's vegetarian, has been for years");
+    const fish = line("Priya quit vegetarianism, she eats fish now");
+    await save(a, [veg]);
+    answerFor = (sent) => [{ ref: ref(sent, veg.text), lasting: true }];
+    await read(a);
+    await save(a, [veg, fish]);
+    answerFor = (sent) => [{ ref: ref(sent, fish.text), lasting: true, replaces: sent.known.map((k) => k.ref) }];
+    await read(a);
+    const vegAgain = "Priya's vegetarian again, has been for years";
+    await save(a, [{ id: veg.id, text: vegAgain }, fish]);
+    answerFor = (sent) => [{ ref: ref(sent, vegAgain), lasting: true, replaces: sent.known.map((k) => k.ref) }];
+    await read(a);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id]);
+    const tried = "Priya tried quitting vegetarianism, lasted a day";
+    await save(a, [{ id: veg.id, text: vegAgain }, { id: fish.id, text: tried }]);
+    answerFor = (sent) => [{ ref: ref(sent, tried), lasting: true }];
+    await read(a);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id, fish.id]);
+  });
+
+  // From /code-review on #751: the old fact comes back as soon as the newer line's words change, even when the new
+  // words are never read. Break: "Priya is vegetarian" left struck by a line that now says "Had lunch with Priya".
+  it("brings a replaced fact back when the newer line changes and its read is refused", async () => {
+    const veg = line("Priya's vegetarian, has been for years");
+    const burgers = line("Priya quit vegetarianism, back on burgers");
+    await save(a, [veg]);
+    answerFor = (sent) => [{ ref: ref(sent, veg.text), lasting: true }];
+    await read(a);
+    await save(a, [veg, burgers]);
+    answerFor = (sent) => [{ ref: ref(sent, burgers.text), lasting: true, replaces: sent.known.map((k) => k.ref) }];
+    await read(a);
+    await save(a, [veg, { id: burgers.id, text: "Had lunch with Priya" }]);
+    stopReason = "refusal";
+    await read(a);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id]);
   });
 
   // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.

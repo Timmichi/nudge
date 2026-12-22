@@ -18299,7 +18299,7 @@ internal enum Operations {
     }
     /// Change one line's tags, Me tag, date or place in What Nudge knows
     ///
-    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or removed from it for good. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
+    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or removed from it for good; replaced false (Not replaced) makes a struck-through fact current again. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
     ///
     /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
@@ -18450,6 +18450,8 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/known`.
                     internal var known: Operations.changeNoteLine.Input.Body.jsonPayload.knownPayload?
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/replaced`.
+                    internal var replaced: Swift.Bool?
                     /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date`.
                     internal struct datePayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/place`.
@@ -18596,18 +18598,21 @@ internal enum Operations {
                     ///   - who:
                     ///   - me:
                     ///   - known:
+                    ///   - replaced:
                     ///   - date:
                     internal init(
                         tags: Operations.changeNoteLine.Input.Body.jsonPayload.tagsPayload? = nil,
                         who: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload? = nil,
                         me: Operations.changeNoteLine.Input.Body.jsonPayload.mePayload? = nil,
                         known: Operations.changeNoteLine.Input.Body.jsonPayload.knownPayload? = nil,
+                        replaced: Swift.Bool? = nil,
                         date: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload? = nil
                     ) {
                         self.tags = tags
                         self.who = who
                         self.me = me
                         self.known = known
+                        self.replaced = replaced
                         self.date = date
                     }
                     internal enum CodingKeys: String, CodingKey {
@@ -18615,6 +18620,7 @@ internal enum Operations {
                         case who
                         case me
                         case known
+                        case replaced
                         case date
                     }
                 }
@@ -19946,21 +19952,64 @@ internal enum Operations {
                             internal typealias patternsPayload = [Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.patternsPayloadPayload]
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/patterns`.
                             internal var patterns: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.patternsPayload
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/replacedPayload`.
+                            internal struct replacedPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/replacedPayload/lineId`.
+                                internal var lineId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/replacedPayload/text`.
+                                internal var text: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/replacedPayload/until`.
+                                internal var until: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/replacedPayload/byLineId`.
+                                internal var byLineId: Swift.String
+                                /// Creates a new `replacedPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - lineId:
+                                ///   - text:
+                                ///   - until:
+                                ///   - byLineId:
+                                internal init(
+                                    lineId: Swift.String,
+                                    text: Swift.String,
+                                    until: Swift.String,
+                                    byLineId: Swift.String
+                                ) {
+                                    self.lineId = lineId
+                                    self.text = text
+                                    self.until = until
+                                    self.byLineId = byLineId
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case lineId
+                                    case text
+                                    case until
+                                    case byLineId
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/replaced`.
+                            internal typealias replacedPayload = [Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.replacedPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/replaced`.
+                            internal var replaced: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.replacedPayload
                             /// Creates a new `knowsPayload`.
                             ///
                             /// - Parameters:
                             ///   - facts:
                             ///   - patterns:
+                            ///   - replaced:
                             internal init(
                                 facts: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.factsPayload,
-                                patterns: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.patternsPayload
+                                patterns: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.patternsPayload,
+                                replaced: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.replacedPayload
                             ) {
                                 self.facts = facts
                                 self.patterns = patterns
+                                self.replaced = replaced
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case facts
                                 case patterns
+                                case replaced
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows`.

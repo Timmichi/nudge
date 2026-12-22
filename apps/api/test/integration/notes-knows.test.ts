@@ -76,7 +76,7 @@ describe("What Nudge knows about a friend", () => {
     const lines = (await call(a, "GET", `/v1/friends/${priya}/notes`)).json<{ lines: { id: string }[] }>().lines;
     expect(lines.map((l) => l.id)).toEqual([nuts.id, veg.id]);
     // Later pages of their lines don't repeat it.
-    expect(await knows(a, priya, "?before=2026-12-20")).toEqual({ facts: [], patterns: [] });
+    expect(await knows(a, priya, "?before=2026-12-20")).toEqual({ facts: [], patterns: [], replaced: [] });
   });
 
   // Break: a fact on a page in Recently deleted still listed.

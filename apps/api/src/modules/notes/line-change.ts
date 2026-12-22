@@ -1,5 +1,6 @@
 // One line changed from anywhere (specs/015-notes, plan "Routes": PATCH /notes/lines/:id): tags added or removed by
-// hand, a "Sam?" or "Who?" answered, the Me tag, a date confirmed, fixed or removed, and What Nudge knows. A removed
+// hand, a "Sam?" or "Who?" answered, the Me tag, a date confirmed, fixed or removed, and What Nudge knows (Not
+// replaced included). A removed
 // tag stays removed: code's tags never bring it back (save-page.ts). The page's version doesn't change, so a tap on a
 // tag doesn't make the editor's next save fail.
 import type pg from "pg";
@@ -16,6 +17,8 @@ export interface LineChange {
   me?: "you" | "removed" | undefined;
   // What Nudge knows: added by you, or removed for good.
   known?: "you" | "removed" | undefined;
+  // Not replaced: the fact is current again, undoing a replacement by the reading call.
+  replaced?: false | undefined;
   // The date at place 1 or 2: That's right, another day, or No date.
   date?: { place: 1 | 2; to: "confirm" | { on: string } | null } | undefined;
 }
@@ -143,9 +146,12 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
           await db.query("update note_lines set about_me = $3 where id = $1 and user_id = $2", [lineId, userId, change.me]);
         }
         if (change.known !== undefined) {
-          // Yours shows your line's own words, so Nudge's shorter wording goes. Removed stays, and the reading call
-          // only adds to a line that has never been in it.
+          // Yours shows your line's own words, so Nudge's shorter wording goes. Removed stays: the reading call never
+          // adds it back.
           await db.query("update note_lines set known = $3, known_text = null where id = $1 and user_id = $2", [lineId, userId, change.known]);
+        }
+        if (change.replaced === false) {
+          await db.query("update note_lines set replaced_by = null where id = $1 and user_id = $2", [lineId, userId]);
         }
         const date = change.date;
         if (date !== undefined) {

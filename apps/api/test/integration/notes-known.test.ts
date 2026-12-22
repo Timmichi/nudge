@@ -26,7 +26,7 @@ const ai: Ai = {
   ask: (request: MessageCreateParamsNonStreaming) => {
     const sent = JSON.parse(request.messages[0]?.content as string) as Sent;
     const priyaRef = sent.friends.find((f) => f.name === "Priya")?.ref ?? "missing";
-    const lines = sent.lines.map((l) => ({ ref: l.ref, who: [priyaRef], unsure: [], dateWords: [], lasting: true, fact, share: "open" }));
+    const lines = sent.lines.map((l) => ({ ref: l.ref, who: [priyaRef], unsure: [], dateWords: [], lasting: true, fact, share: "open", replaces: [] }));
     return Promise.resolve({
       content: [{ type: "text", text: JSON.stringify({ lines }), citations: null }],
       stop_reason: "end_turn",

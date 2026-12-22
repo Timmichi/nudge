@@ -5542,7 +5542,7 @@ internal struct Client: APIProtocol {
     }
     /// Change one line's tags, Me tag, date or place in What Nudge knows
     ///
-    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or removed from it for good. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
+    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or removed from it for good; replaced false (Not replaced) makes a struck-through fact current again. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
     ///
     /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
