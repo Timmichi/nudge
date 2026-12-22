@@ -80,7 +80,7 @@ enum ReminderWords {
 }
 
 extension ReminderItem {
-    /// Its next ping still to come, not yet sent: ticking it asks "Keep your reminder for Fri 9 AM?" (spec 4).
+    /// Its next ping still to come, not yet sent: ticking it asks "It still pings you Fri at 9 AM" (spec 4).
     func pingToCome(now: Date = .now) -> Ping? {
         pings.first { !$0.sent && (ReminderWords.moment($0).map { $0 > now } ?? false) }
     }

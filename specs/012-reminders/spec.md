@@ -22,9 +22,10 @@ reminders tray and Nudge's own notifications.
 4. **See today's reminders in the tray.** The reminders button beside the action bar shows how many are left; tap it
    or swipe up for the tray. A reminder is there from its first ping's day until you tick it or delete it, soonest
    first, each with its friend's face (none for Just me), its words, a quiet line under them with its time and who
-   it's for ("6 PM · Sam", "Sun 9 AM · Mom"), and a box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "Keep your reminder for
-   Sat 9 AM?" (Keep it: it isn't done after all, it stays in the tray and that ping still comes; Mark it done: it
-   leaves the tray and no more pings come) (Tim, 2026-12-16). The tray
+   it's for ("6 PM · Sam", "Sun 9 AM · Mom"), and a box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
+   Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
+   done after all, it stays in the tray and that ping still comes; Mark it done: it leaves the tray and the ping
+   won't come) (Tim, 2026-12-16; the title says why the question came up, Tim, 2026-12-22). The tray
    is on Today only, and reminders never count toward stars, the streak or Today's count.
 5. **"Still need it?"** A reminder still unticked 3 days after its day changes its row in the tray to "Send Sam the
    photos · 3 days late" with "Still need it? New day · Done · Delete" (Tim, 2026-12-16). No notification: Nudge
@@ -46,7 +47,7 @@ reminders tray and Nudge's own notifications.
    switched on"). Example: "Dinner with Noah, Fri 7 PM" pings Fri 6 PM,
    and its bubble shows "7 PM" and a small bell; "Gym, Fri" pings only if you turn it on. Moving it (its day or its time) moves its
    pings by as much, and a quiet line under Remind me says so with a way back: "Reminder moved to Sat 6 PM · Keep
-   the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). Keeping it early with a ping still to come asks "Keep your reminder for Sat 9 AM?" (Keep it, Mark it done too);
+   the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). Keeping it early with a ping still to come asks "It still pings you Sat at 9 AM" (Keep the ping, Mark it done too);
    calling it off removes its pings.
 8. **Turn something into a reminder.** "Make it a reminder instead" on a promise before its day; "Remind me instead"
    on a just-in-time or birthday nudge opens the reminder card filled in (the friend, the nudge's words, the nudge's
