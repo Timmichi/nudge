@@ -20,19 +20,23 @@ export interface Looked {
 // The most lines above one reply.
 export const LOOKED_MAX = 3;
 
-// One line for each friend whose notes or What Nudge knows went with the message, then one for the day of the first
-// promise card with a day: what's already on it, and when you last caught up with its first friend. At most 3 lines,
-// the day's kept.
+// The friends whose notes or What Nudge knows went with the message.
+export const notedFriends = (sent: AboutFriend[]): string[] =>
+  sent.filter((friend) => friend.notes.length + friend.patterns.length > 0).map((friend) => friend.id);
+
+// One line for each friend in `noted`, then one for the day of the first promise card with a day: what's already on it,
+// and when you last caught up with its first friend. At most 3 lines, the day's kept.
 export async function lookedAt(
   pool: pg.Pool,
   userId: string,
-  { told, sent, friends, today }: { told: Told; sent: AboutFriend[]; friends: StoredFriend[]; today: string },
+  { told, noted, friends, today }: { told: Told; noted: string[]; friends: StoredFriend[]; today: string },
 ): Promise<Looked[]> {
   if (told.outcome !== "answered") return [];
   const day = await checkedDay(pool, userId, told, friends, today);
-  const notes = sent
-    .filter((friend) => friend.notes.length + friend.patterns.length > 0)
-    .map((friend): Looked => ({ text: `Looked at your notes about ${friend.shortName}`, details: [], friendId: friend.id }));
+  const notes = noted.flatMap((id): Looked[] => {
+    const friend = friends.find((f) => f.id === id);
+    return friend === undefined ? [] : [{ text: `Looked at your notes about ${friend.shortName}`, details: [], friendId: id }];
+  });
   return [...notes.slice(0, LOOKED_MAX - (day === null ? 0 : 1)), ...(day === null ? [] : [day])];
 }
 

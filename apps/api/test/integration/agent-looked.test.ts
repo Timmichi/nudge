@@ -81,10 +81,27 @@ describe("what Nudge looked at", () => {
       { text: "Checked your Wednesday", details: ["Wed, Sep 17: Haircut", "Nothing with Noah since Sep 5"], friendId: null },
     ];
     expect((await tell(a, "Dinner with Noah Wednesday at 7", actionId)).looked).toEqual(looked);
-    // A resend (Try again after a lost answer) shows what that answer looked at, not what's there now (from
-    // /code-review: it said it looked at notes added since).
+    // A resend (Try again after a lost answer) never says it looked at notes added since (from /code-review).
     expect((await tell(a, "Dinner with Noah Wednesday at 7", actionId)).looked).toEqual(looked);
-    expect((await tell(a, "Dinner with Noah Wednesday at 7", first)).looked).toEqual(before);
+    expect((await tell(a, "Dinner with Noah Wednesday at 7", first)).looked).toEqual(looked.slice(1));
+  });
+
+  // Break: the lines kept with the answer, which put a promise's phone number and a friend's name into the log that
+  // holds masked words only (from review of #815).
+  it("keeps no words of the lines in the answer's log", async () => {
+    fake.answer = "card";
+    fake.day = "2031-09-17";
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    await noteAbout(a, noah, "Noah loves ramen");
+    expect((await make(a, { friendIds: [], day: "2031-09-17", text: "Call Sam 555-123-4567" })).statusCode).toBe(201);
+    const actionId = randomUUID();
+    const { looked } = await tell(a, "Dinner with Noah Wednesday at 7", actionId);
+    expect(looked).toContainEqual({ text: "Checked your Wednesday", details: ["Wed, Sep 17: Call Sam 555-123-4567"], friendId: null });
+    const kept = await pool.query<{ output_text: string }>("select output_text from ai_calls where purpose = 'tell' and action_id = $1", [actionId]);
+    expect(kept.rows).toHaveLength(1);
+    expect(kept.rows[0]?.output_text).not.toContain("555-123-4567");
+    expect(kept.rows[0]?.output_text).not.toContain("Looked at");
   });
 
   // Break: "Checked your Saturday" for a day over a week away, where "Saturday" would read as this one.

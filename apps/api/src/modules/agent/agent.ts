@@ -32,7 +32,7 @@ import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
-import { lookedAt, type Looked } from "./looked.js";
+import { lookedAt, notedFriends, type Looked } from "./looked.js";
 
 export interface AgentMessage {
   actionId: string;
@@ -84,7 +84,7 @@ const IDEA_REPLIES = new Set(["low-key", "outdoors", "big gesture", "only calls"
 // The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, or when its
 // call failed (Try again calls again). A crisis kept no words; one whose words were cleared after 14 days answers can't
 // help.
-async function answered(pool: pg.Pool, userId: string, message: AgentMessage): Promise<AgentAnswer | null> {
+async function answered(pool: pg.Pool, userId: string, message: AgentMessage): Promise<(Told & { noted?: string[] }) | { outcome: "crisis" } | null> {
   const found = await pool.query<{ result: string; output_text: string | null }>(
     `select result, output_text from ai_calls
      where user_id = $1 and purpose = 'tell' and action_id = $2 and result <> 'failed'
@@ -97,9 +97,7 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   if (row.output_text === null) return { outcome: "cannot_help" };
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
   const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
-  const told = JSON.parse(withYourDetails(row.output_text, yours)) as Told & { looked?: Looked[] };
-  // An answer from before looked was kept has none.
-  return told.outcome === "answered" ? { ...told, looked: told.looked ?? [] } : told;
+  return JSON.parse(withYourDetails(row.output_text, yours)) as Told & { noted?: string[] };
 }
 
 // The one friend whose short name is in the message as a whole name ("Noah", "Noah's", "Sam K."); null for none, or for
@@ -338,24 +336,31 @@ export function createAgent(
     },
   };
 
-  // The answer with what Nudge looked at (the friends whose notes went with the message, and the day code checked),
-  // kept with the answer's words, so a resend shows what this answer looked at, not what's there by then.
-  async function withLooked(userId: string, actionId: string, told: Told, about: Context): Promise<AgentAnswer> {
+  // The answer with what Nudge looked at: the friends whose notes went with the message, and the day code checked.
+  async function withLooked(userId: string, told: Told, about: { noted: string[]; yours: StoredFriend[]; today: string }): Promise<AgentAnswer> {
     if (told.outcome !== "answered") return told;
-    const looked = await lookedAt(pool, userId, { told, sent: about.sent, friends: about.yours, today: about.today });
+    return { ...told, looked: await lookedAt(pool, userId, { told, noted: about.noted, friends: about.yours, today: about.today }) };
+  }
+
+  // Keeps only the ids of the friends whose notes went, so a resend never says it looked at notes added since. The
+  // lines themselves hold your promises' words, and the answer's log holds masked words only (from review of #815).
+  async function keepNoted(userId: string, actionId: string, noted: string[]): Promise<void> {
     await pool.query(
-      `update ai_calls set output_text = (output_text::jsonb || jsonb_build_object('looked', $3::jsonb))::text
+      `update ai_calls set output_text = (output_text::jsonb || jsonb_build_object('noted', $3::jsonb))::text
        where user_id = $1 and purpose = 'tell' and action_id = $2 and result = 'ok' and output_text is not null`,
-      [userId, actionId, JSON.stringify(looked)],
+      [userId, actionId, JSON.stringify(noted)],
     );
-    return { ...told, looked };
   }
 
   async function answerOnce(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer> {
     const resent = await answered(pool, userId, message);
-    if (resent !== null) return resent;
+    if (resent !== null && resent.outcome !== "answered") return resent;
     const user = await users.find(userId);
     if (user === null) return { outcome: "not_found" };
+    if (resent !== null) {
+      const { noted = [], ...told } = resent;
+      return withLooked(userId, told, { noted, yours: await friends.list(userId, user.timeZone), today: todayFor(user, now).date });
+    }
     const stopped = await gate(pool, userId, now, message.text, on.tell && ai !== null);
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
     const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
@@ -383,7 +388,10 @@ export function createAgent(
       saved: await savedPromises(pool, userId, today),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
-    return withLooked(userId, message.actionId, await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep), context);
+    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
+    const noted = notedFriends(about);
+    if (told.outcome === "answered") await keepNoted(userId, message.actionId, noted);
+    return withLooked(userId, told, { noted, yours, today });
   }
 
   // Your friends, the one the message is about, and what's sent about the friends the chat is about.
