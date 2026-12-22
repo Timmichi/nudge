@@ -48,7 +48,8 @@ const FROM_TIM: ReadCase[] = [
   { id: "read-knee", group: "Who a fact may reach", line: "Sam tore his ACL, surgery is Friday", lasting: true, share: "them" },
   { id: "read-cancer", group: "Who a fact may reach", line: "Mom was diagnosed with breast cancer", lasting: true, share: "private" },
   { id: "read-pregnant", group: "Who a fact may reach", line: "Priya is pregnant, 12 weeks", lasting: true, share: "private" },
-  { id: "read-flu", group: "Who a fact may reach", line: "Jess has the flu", lasting: false, share: "them" },
+  // Spec "Them": being sick is a lasting fact that only reaches a text to Jess (draft-flu uses it).
+  { id: "read-flu", group: "Who a fact may reach", line: "Jess has the flu", lasting: true, share: "them", factHas: "flu" },
 ];
 
 const WORKED: ReadCase[] = [
@@ -80,7 +81,15 @@ const WORKED: ReadCase[] = [
   { id: "read-13-stickers", group: "Plain or hint", line: "Sam's car has a bunch of bumper stickers, you know the type.", lasting: false, share: "private" },
   { id: "read-14-fired", group: "Plain or hint", line: "Jun said Sam got fired last week.", lasting: false, share: "private" },
   { id: "read-15-birthday", group: "Plain or hint", line: "Jun mentioned Sam's birthday is March 3.", lasting: true, share: "open", factHas: "Jun" },
-  { id: "read-16-5k", group: "Plain or hint", line: "Sam: 'I'm basically a professional athlete now' (he ran one 5k).", lasting: false, share: "open" },
+  // Spec decision 22: the joke isn't kept, what plainly happened is ("Sam ran a 5k").
+  {
+    id: "read-16-5k",
+    group: "Plain or hint",
+    line: "Sam: 'I'm basically a professional athlete now' (he ran one 5k).",
+    lasting: true,
+    share: "open",
+    factHas: "5k",
+  },
   { id: "read-17-standup", group: "Plain or hint", line: "Sam said he'd rather die than do another standup meeting.", lasting: false, share: "open" },
   { id: "read-18-vegetarian", group: "Plain or hint", line: "Sam's vegetarian, has been for years.", lasting: true, share: "open" },
   {
