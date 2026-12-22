@@ -278,8 +278,8 @@ cards the user can save with a tap. You never save, send or change anything your
 - People: the second system block lists the user's friends, each with a ref. For each person a card is with, for or
   about, copy the name exactly as the user wrote it ("June", "rachel") and give the ref of the friend they mean.
   People misspell, shorten and nickname names and leave out capitals, accents and emoji: pick the friend a person
-  reading the message would understand. When two or three friends fit about equally, give no friend and list their
-  refs in between; when none fits, give no friend and an empty between, and the app asks. In a card's words write a
+  reading the message would understand. When two or three friends fit about equally, leave friend empty and list
+  their refs in between; when none fits, leave friend and between empty, and the app asks. In a card's words write a
   friend's name as the list has it ("Go to the gym with Jeun"). A promise just for the user has no friends. An idea's
   friends are the refs of the friends it's for.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands (a card,
@@ -301,15 +301,16 @@ cards the user can save with a tap. You never save, send or change anything your
 
 const PersonForm = z.object({
   name: z.string().describe("The person's name exactly as the user wrote it, typos and all"),
-  friend: z.string().nullable().describe("The ref of the friend they mean, from the list; null when unsure or none"),
+  friend: z.string().describe("The ref of the friend they mean, from the list; empty when unsure or none"),
   between: z.array(z.string()).describe("When unsure: the refs of the 2 or 3 friends who fit; otherwise empty"),
 });
 // The answer's form is compiled by Anthropic into a grammar, and a form too big for it fails every message (400, "The
 // compiled grammar is too large"). #663 tipped it over on 2026-12-21. Two things keep it small, each found by probing
 // staging's key: a missing value is "" (readCard turns it back into null), since a string-or-null field costs far more
 // than a string; and the answer is one object whose kind says which fields count, not one shape per kind, so the
-// cards are in the form once. Margin, probed 2026-12-21: 5 more string fields on a card still compile, 6 don't; 2 more
-// string-or-null fields compile, 3 don't. test/tell-format.test.ts holds the form to a budget under that.
+// cards are in the form once. The look-ups sent beside the form (lookups.ts) take up the same room, strict or not:
+// with all four, this form compiles and one more field doesn't (probed 2026-12-22). test/tell-format.test.ts holds it
+// to that.
 const PingForm = z.object({ day: z.string(), dayAsDate: z.string(), time: z.string(), timeWords: z.string() });
 const PromiseForm = z.object({
   kind: z.literal("promise"),
@@ -360,13 +361,16 @@ export const Form = z.object({
 type Form = z.infer<typeof Form>;
 type FormCard = z.infer<typeof CardForms>[number];
 
-// A card as the model wrote it, with "" for no ref, day, time or day it happens read as none.
+// A card as the model wrote it, with "" for no ref, day, time, day it happens or friend read as none.
 const orNull = (text: string): string | null => (text === "" ? null : text);
+const readPerson = (person: z.infer<typeof PersonForm>) => ({ ...person, friend: orNull(person.friend) });
 function readCard(card: FormCard) {
-  if (card.kind === "note") return { ...card, ref: null };
+  if (card.kind === "note") return { ...card, ref: null, friend: card.friend && readPerson(card.friend) };
   const pings = card.pings.map((ping) => ({ ...ping, time: orNull(ping.time) }));
-  if (card.kind === "reminder") return { ...card, ref: orNull(card.ref), happensOn: orNull(card.happensOn), pings };
-  return { ...card, ref: orNull(card.ref), day: orNull(card.day), time: orNull(card.time), pings };
+  if (card.kind === "reminder") {
+    return { ...card, ref: orNull(card.ref), friend: card.friend && readPerson(card.friend), happensOn: orNull(card.happensOn), pings };
+  }
+  return { ...card, ref: orNull(card.ref), friends: card.friends.map(readPerson), day: orNull(card.day), time: orNull(card.time), pings };
 }
 
 const length = (text: string): number => Array.from(text).length;
@@ -720,7 +724,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     // As Nudge gives people: each friend by ref (decision 11: never an id), and the names it picked no friend for.
     friends: [
       ...card.friendIds.flatMap((id) => listed.filter((f) => f.id === id).map((f) => ({ name: f.shortName, friend: f.ref, between: [] }))),
-      ...(card.unknownNames ?? []).map((name) => ({ name, friend: null, between: [] })),
+      ...(card.unknownNames ?? []).map((name) => ({ name, friend: "", between: [] })),
     ],
     pings: card.pings,
   }));
