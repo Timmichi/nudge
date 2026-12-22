@@ -13,7 +13,7 @@ const Asked = z
     for: z.enum(["promise", "reminder"]),
     // A promise's day (required for one), or the day picked on the reminder card (today if left out).
     day: z.iso.date().optional(),
-    // The promise's time, or the time picked on the reminder card.
+    // The promise's time, or the time of a ping on the reminder card.
     time: Clock.optional(),
     // WHEN IT HAPPENS, on the reminder card.
     happensOn: z.iso.date().optional(),
@@ -37,9 +37,10 @@ export function defaultPingsRoute(users: UserStore, clock: () => Date) {
             "(the row starts off then, and these are its pings once switched on); " +
             "more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if " +
             "earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row " +
-            "starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when " +
-            "sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each " +
-            "ping is a calendar date and clock time in your time zone.",
+            "starts off) when that has passed too. for reminder: a reminder pings only when it has a time, so happensOn " +
+            "alone is [] (it waits in the tray on that day); with a time, day (else happensOn, else today) at time; day " +
+            "alone, or nothing, 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock " +
+            "time in your time zone.",
           security: [{ bearerAuth: [] }],
           querystring: Asked,
           response: { 200: Pings, 400: BadRequest, 401: Unauthorized, 404: NotFound },

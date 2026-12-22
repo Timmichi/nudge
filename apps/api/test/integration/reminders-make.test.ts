@@ -51,20 +51,23 @@ describe("POST /v1/reminders", () => {
     expect(photos).toMatchObject({ friendId: sam, happensOn: "2026-12-20", day: "2026-12-20" });
   });
 
-  // F11a: with WHEN IT HAPPENS (Noah leaves Mar 28) and no ping picked, a week before at 9 AM. Break: the route not
-  // using the server's default.
-  it("uses the default pings when none are sent", async () => {
+  // Spec 1 (Tim, 2026-12-22): "A reminder pings only when it has a time"; no ping is added by itself, never a week
+  // before. With no pings sent: a day alone gets none, and nothing at all is one-tap Remind me's today at the default
+  // time (an hour from now at 10 AM). Break: the old week-before default (Mar 21 at 9 AM) still made.
+  it("adds no ping for a day alone when none are sent", async () => {
     const a = await signedUp("America/New_York");
     const noah = await made(a, { what: "Noah leaves for Indonesia", happensOn: "2027-03-28" });
-    expect(noah.pings).toEqual([{ day: "2027-03-21", time: "09:00", sent: false }]);
+    expect(noah).toMatchObject({ happensOn: "2027-03-28", day: "2027-03-28", pings: [] });
+    expect((await made(a, {})).pings).toEqual([{ day: "2026-12-14", time: "11:00", sent: false }]);
   });
 
-  // Spec 5 and F11a: No day yet has no ping and no day. Acceptance: "one with a day has at least one ping in the
-  // future". Break: an empty ping list saved with a day (it would sit in the tray and never ping).
-  it("makes No day yet with no pings, and refuses a day with none", async () => {
+  // Spec 5 and F11a: No day yet has no ping and no day. Acceptance: "one with a day and no ping never pings and is in
+  // the tray from its day". Break: a day with no ping refused (no_ping), or saved as No day yet.
+  it("makes No day yet with no pings, and a day with none", async () => {
     const a = await signedUp("America/New_York");
     expect(await made(a, { pings: [] })).toMatchObject({ day: null, pings: [] });
-    expect((await make(a, { pings: [], happensOn: "2026-12-20" })).json()).toEqual({ error: "no_ping" });
+    const jersey = await make(a, { pings: [], happensOn: "2026-12-17" });
+    expect([jersey.statusCode, jersey.json()]).toMatchObject([201, { happensOn: "2026-12-17", day: "2026-12-17", pings: [] }]);
   });
 
   // Acceptance: "A reminder can't be made without WHAT"; tasks: "a ping in the past refused". 9 AM today has passed at
@@ -115,10 +118,10 @@ describe("PATCH /v1/reminders/:id", () => {
     expect(changed.json()).toMatchObject({ what: "Send the photos", friendId: null, happensOn: null, day: "2026-12-18" });
   });
 
-  // Acceptance: "one with a day has at least one ping in the future"; spec 5: No day yet is never asked again. Break:
-  // the ping checks run only when pings are sent, or the day worked out again from sent pings on any change, which
-  // brings a No day yet reminder back to the tray days late.
-  it("keeps a day only with a ping to come, and No day yet through other changes", async () => {
+  // Spec 5: No day yet is never asked again, so it stays No day yet through other changes; "The day and its pings":
+  // a day needs no ping. Break: the day worked out again from sent pings on any change, which brings a No day yet
+  // reminder back to the tray days late, or a day with no ping to come refused (no_ping).
+  it("keeps No day yet through other changes, and takes a day with no ping to come", async () => {
     const a = await signedUp("America/New_York");
     const r = await made(a, { pings: [{ day: "2026-12-15", time: "09:00" }] });
     await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [r.id]);
@@ -126,7 +129,11 @@ describe("PATCH /v1/reminders/:id", () => {
     expect(noDay.json()).toMatchObject({ day: null, pings: [{ day: "2026-12-15", time: "09:00", sent: true }] });
     expect((await call(a, "PATCH", `/v1/reminders/${r.id}`, { what: "Send the photos" })).json()).toMatchObject({ day: null });
     const dayNoPing = await call(a, "PATCH", `/v1/reminders/${r.id}`, { happensOn: "2026-12-20" });
-    expect([dayNoPing.statusCode, dayNoPing.json()]).toEqual([400, { error: "no_ping" }]);
+    expect([dayNoPing.statusCode, dayNoPing.json()]).toMatchObject([200, { happensOn: "2026-12-20", day: "2026-12-20" }]);
+    // Its only ping to come taken off, it keeps its day.
+    const dated = await made(a, { happensOn: "2026-12-17", pings: [{ day: "2026-12-17", time: "18:00" }] });
+    const noPing = await call(a, "PATCH", `/v1/reminders/${dated.id}`, { pings: [] });
+    expect([noPing.statusCode, noPing.json()]).toMatchObject([200, { day: "2026-12-17", pings: [] }]);
   });
 });
 

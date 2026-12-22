@@ -4,8 +4,8 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { dayAt } from "../../rules/day.js";
 import { UNDO_SECONDS } from "../../rules/promises.js";
-import { allToCome, newDayPing, type Ping } from "../../rules/reminders.js";
-import { addPings, read, shown, type Db, type Reminder } from "./store.js";
+import { movedPings, type Ping } from "../../rules/reminders.js";
+import { addPings, read, shown, unique, type Db, type Reminder } from "./store.js";
 
 // What an answer replaced: the reminder's done, day and WHEN IT HAPPENS, and its pings not sent yet.
 interface Undo {
@@ -32,8 +32,8 @@ export interface ReminderAnswers {
   // Un-ticks it, any time (a swipe on a done one in the tray): back with the others, and its pings still to come ring.
   // One whose time came while it was done isn't sent late. Not done: stays not done.
   notDone(userId: string, now: Date, id: string, actionId: string): Promise<Answered>;
-  // Moves it to `day` with one ping that day at 9 AM (WHEN IT HAPPENS moves with it); null is No day yet: no pings,
-  // no day.
+  // Moves it to `day`, as its WHEN IT HAPPENS, and its pings with it, each as early as before (those that would be in
+  // the past are left off; with none it waits in the tray on that day); null is No day yet: no pings, no day.
   newDay(userId: string, timeZone: string, now: Date, id: string, actionId: string, day: string | null): Promise<NewDayAnswered>;
   // Gives back the answer made with `actionId`, within 10 seconds, if it's the reminder's latest.
   undo(userId: string, now: Date, id: string, actionId: string): Promise<Undone>;
@@ -122,14 +122,14 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
         const found = await locked(db, userId, id);
         if (found === null) return { status: "not_found" };
         if (found.undo?.actionId === actionId) return { status: "answered", reminder: found.reminder };
-        const pings = day === null ? [] : [newDayPing(day)];
         if (day !== null && day < dayAt(timeZone, now).date) return { status: "past_day" };
-        if (!allToCome(timeZone, pings, now)) return { status: "past_ping" };
+        const from = found.reminder.day;
+        const all = found.reminder.pings.map(({ day: on, time }) => ({ day: on, time }));
+        const pings = day === null || from === null ? [] : unique(movedPings(timeZone, now, all, from, day));
         const undo = undoOf(found, actionId, now);
         await replacePings(db, id, pings);
         await db.query(
-          `update reminders set day = $2, happens_on = case when $2::date is null or happens_on is null then null else $2::date end,
-             undo = $3
+          `update reminders set day = $2, happens_on = $2, undo = $3
            where id = $1`,
           [id, day, undo],
         );

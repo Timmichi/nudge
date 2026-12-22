@@ -25,7 +25,7 @@ const NewReminder = z.object({
   what: What,
   details: Details.optional(),
   happensOn: z.iso.date().optional(),
-  // Left out: the default. [] with no happensOn: No day yet.
+  // Left out: the default. [] with no happensOn: No day yet; [] with happensOn: that day, no ping.
   pings: Pings.optional(),
   // "Remind me instead": the just-in-time or birthday nudge it answers, Skipped with it.
   fromBubbleId: z.uuid().optional(),
@@ -42,7 +42,7 @@ const ChangeReminder = z.object({
   // Fields to empty: friend (Just me), happensOn (no WHEN IT HAPPENS).
   remove: z.array(z.enum(["friend", "happensOn"])).max(2).optional(),
 });
-// past_ping: a ping not in the future; no_ping: WHEN IT HAPPENS with no ping.
+// past_ping: a ping not in the future; no_ping: a promise's Remind me row switched on with no ping to come.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_ping", "no_ping"]) });
 // The nudge it answers can't be Skipped: answered already or not on today's board (not_open), or a rhythm nudge or a
 // promise (not_skippable).
@@ -63,10 +63,11 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
           operationId: "makeReminder",
           summary: "Make a reminder, for a friend or Just me",
           description:
-            "pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn " +
-            "is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId " +
-            "answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for " +
-            "happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId " +
+            "pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). " +
+            "pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in " +
+            "the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same " +
+            "actionId answers the reminder already made (200). 400 past_ping for a ping not in the future; 404 when the " +
+            "friend isn't yours, or for a resend of one since deleted. fromBubbleId " +
             "(Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't " +
             "yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.",
           security: [{ bearerAuth: [] }],
@@ -106,7 +107,7 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
           description:
             "Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or " +
             "happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its " +
-            "last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or " +
+            "last ping's day; a day needs no ping. 400 past_ping as when making one; 404 when it or the friend isn't yours, or " +
             "it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is " +
             "sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.",
           security: [{ bearerAuth: [] }],

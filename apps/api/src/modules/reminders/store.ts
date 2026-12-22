@@ -68,7 +68,7 @@ export interface ReminderChange {
   on?: boolean | undefined;
 }
 
-// past_ping: a ping not in the future; no_ping: a day (WHEN IT HAPPENS) but no ping.
+// past_ping: a ping not in the future; no_ping: a promise's Remind me row switched on with no ping to come.
 type Refused = { status: "not_found" | "past_ping" | "no_ping" };
 // not_open, not_skippable: the nudge it answers can't be Skipped (answered already, not on today's board, a rhythm
 // nudge or a promise); bad_request: its actionId was used for something else.
@@ -216,8 +216,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           return reminder === null || reminder.deleted ? { status: "not_found" } : { status: "resent", reminder: shown(reminder) };
         }
         if (!(await allYourFriends(db, userId, made.friendId === null ? [] : [made.friendId]))) return { status: "not_found" };
+        // A day with no time has no ping (Tim, 2026-12-22): it waits in the tray on its day.
         const pings = unique(made.pings ?? defaultReminderPings(timeZone, now, { happensOn: made.happensOn ?? undefined }));
-        if (pings.length === 0 && made.happensOn !== null) return { status: "no_ping" };
         if (!allToCome(timeZone, pings, now)) return { status: "past_ping" };
         if (made.fromBubble !== null) {
           const skipped = await skipIn(db, userId, made.fromBubble.today, now, made.fromBubble.id, made.actionId);
@@ -263,14 +263,12 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         // A change ends the last answer's Undo (reminders/answers.ts), so Undo never puts back what it replaced; its
         // actionId stays, so a resend of that answer is still seen as one.
         // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
-        // IT HAPPENS: No day yet), and a day needs a ping to come. Any other change keeps the day, so No day yet stays.
-        // WHEN IT HAPPENS alone, on one that has a day, counts its sent pings too and needs none to come (spec 2: "Send
-        // Sam the photos" is in the tray after Friday's ping, and gets Sunday there; Tim, 2026-12-22). No day yet still
-        // needs one, so it never comes back to the tray days late.
+        // IT HAPPENS: No day yet). Any other change keeps the day, so No day yet stays. WHEN IT HAPPENS alone, on one
+        // that has a day, counts its sent pings too (spec 2: "Send Sam the photos" is in the tray after Friday's ping,
+        // and gets Sunday there). A day needs no ping: with none it waits in the tray on its day (Tim, 2026-12-22).
         const timing = change.pings !== undefined || change.happensOn !== undefined;
         const dayPings = change.pings === undefined && before.day !== null ? before.pings : toCome;
         if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
-        if (timing && dayPings.length === 0 && happensOn !== null) return { status: "no_ping" };
         // A promise's Remind me row on with nothing still to come would show on and never ping.
         if (change.on === true && !toCome.some((ping) => allToCome(timeZone, [ping], now))) return { status: "no_ping" };
         if (change.pings !== undefined) {
