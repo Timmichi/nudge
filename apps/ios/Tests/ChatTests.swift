@@ -78,10 +78,27 @@ struct ChatTests {
     @Test func aCardIsWordedAsTheFramesShow() {
         var card = promise()
         card.unknownNames = ["Lily"]
-        let words = ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-16")
+        let words = ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15")
         #expect(words.eyebrow == "New promise · Noah & Lily")
         #expect(words.day == "Fri, Dec 18")
         #expect(words.saved == "Promised · Dinner with Noah · Fri 18, 7 PM")
         #expect(!card.ready)
+    }
+
+    /// Design A (Tim, 2026-12-22): the chat's reminder card reads like the reminder card, its day and then each ping
+    /// as a sentence from that day; a day with no time has no ping. Break: the old "Happens" and "Remind me" rows, or a
+    /// ping made up for a day alone.
+    @Test func aReminderCardShowsItsDayAndPingSentences() {
+        var card = promise()
+        card.kind = .reminder
+        card.day = "2026-12-18"
+        card.time = nil
+        card.pings = [.init(day: "2026-12-17", time: "18:00"), .init(day: "2026-12-18", time: "09:00")]
+        let words = ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15")
+        #expect(words.reminderDay == "Fri, Dec 18")
+        #expect(
+            words.pings == ["Pings you the day before · Thu, Dec 17 at 6 PM", "Pings you that day at 9 AM"])
+        card.pings = []
+        #expect(ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-16").pings.isEmpty)
     }
 }
