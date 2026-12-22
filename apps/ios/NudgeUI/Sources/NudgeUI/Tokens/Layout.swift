@@ -313,6 +313,11 @@ public enum NudgeMotion {
         public static let pull: CGFloat = 0.35
         /// The colour behind the row is full strength this far out.
         public static let revealFull: CGFloat = 40
+        /// How much green fills the row at the tick line, and its words and icons turn white past `whiteAt`.
+        public static let fill: Double = 0.9
+        public static let whiteAt: Double = 0.6
+        /// A deleted row slides this far past the tray's edge.
+        public static let outPast: CGFloat = 40
         /// A short swipe springs back; the icon behind pops as the row crosses the line.
         public static let back = Animation.spring(response: 0.3, dampingFraction: 0.7)
         public static let pop = Animation.spring(response: 0.25, dampingFraction: 0.6)

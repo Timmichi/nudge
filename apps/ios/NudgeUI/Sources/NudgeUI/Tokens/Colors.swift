@@ -50,6 +50,10 @@ public enum NudgeColor {
     public static let trayRow = Color(light: 0xFFFFFF, lightAlpha: 0.6, dark: 0xFFFFFF, darkAlpha: 0.06)
     /// A promise card's row whose wheel is open under it ("6 PM · Done ⌃"): a faint maroon wash.
     public static let openRow = Color(light: 0xA3304F, lightAlpha: 0.06, dark: 0xFF5C8A, darkAlpha: 0.10)
+    /// A reminder's swipe, the motion prototype's colours (Tim, 2026-12-22: brighter than `sage` and `dangerFill`): the
+    /// green the row fills with as it's swiped right to tick it, and the red uncovered as it's swiped left to delete it.
+    public static let swipeDone = Color(red: 0.24, green: 0.68, blue: 0.42)
+    public static let swipeDelete = Color(red: 0.88, green: 0.27, blue: 0.27)
     /// Done and kept.
     public static let sage = Color(light: 0x5E9A72, dark: 0x5CC98A)
     /// Words for something just done ("✓ You talked with Noah" on Anything to remember): a deeper green than `sage`,

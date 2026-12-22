@@ -27,6 +27,9 @@ public enum ReminderNewDay: CaseIterable, Sendable {
 /// height. The tray's screen adds the swipes, the details bubble (`ReminderDetailsPeek`) and the menu
 /// (`ReminderRowMenu`). Ticking acts at once; the screen shows the Undo toast.
 ///
+/// As it's swiped right, the row fills with green, its words and icons turn white, and past the line it reads as done
+/// (struck through, a filled check), as in the motion prototype (Tim, 2026-12-22); `Swiping` says how far.
+///
 /// 3 days after its day, still unticked, the row asks "Still need it?" with New day (its four choices), Done and
 /// Delete, each acting at once (spec F11a; no frame yet, so this is a proposal in the tray's own language).
 public struct ReminderRow: View {
@@ -59,6 +62,24 @@ public struct ReminderRow: View {
     }
 
     /// The words being changed in the row, and what saves them (Done, Return, or the keyboard going).
+    /// How far a swipe to tick it has gone: `fill` is how much green fills the row (0 to 1, all of it once ticked),
+    /// `flips` that it's past the line and reads as the other way (done, or not done for a done one).
+    public struct Swiping: Equatable, Sendable {
+        let fill: Double
+        let flips: Bool
+
+        public init(fill: Double, flips: Bool) {
+            self.fill = fill
+            self.flips = flips
+        }
+
+        public static let none = Swiping(fill: 0, flips: false)
+    }
+
+    /// A pill, as in the motion prototype; at least its 54 points tall.
+    public static let shape = RoundedRectangle(cornerRadius: 27, style: .continuous)
+    static let height: CGFloat = 54
+
     public struct Changing {
         let words: Binding<String>
         let done: () -> Void
@@ -79,6 +100,7 @@ public struct ReminderRow: View {
     let peek: (() -> Void)?
     let open: ((Part) -> Void)?
     let changing: Changing?
+    let swiping: Swiping
     /// New day was tapped: its four choices show in the row in place of the answers.
     @State private var choosingDay: Bool
     @FocusState private var typing: Bool
@@ -92,10 +114,11 @@ public struct ReminderRow: View {
     ///   - peek: it has details: the note mark shows, and tapping it runs this; nil for none.
     ///   - open: the words, the time, or the name or face was tapped; nil takes no taps there.
     ///   - changing: the words are being changed; the field gets the keyboard as it shows.
+    ///   - swiping: how far a swipe to tick it has gone.
     public init(
         what: String, time: String, who: String?, person: Bubble.Person?, late: Late? = nil, done: Bool = false,
         tick: @escaping () -> Void, peek: (() -> Void)? = nil, open: ((Part) -> Void)? = nil,
-        changing: Changing? = nil
+        changing: Changing? = nil, swiping: Swiping = .none
     ) {
         self.what = what
         self.time = time
@@ -107,6 +130,7 @@ public struct ReminderRow: View {
         self.peek = peek
         self.open = open
         self.changing = changing
+        self.swiping = swiping
         _choosingDay = State(initialValue: false)
     }
 
@@ -117,6 +141,12 @@ public struct ReminderRow: View {
             tick: {})
         _choosingDay = State(initialValue: true)
     }
+
+    /// Ticked, or swiped past the line (a done one, past it, reads as not done).
+    private var looksDone: Bool { done != swiping.flips }
+    /// Its words and icons are white on the green.
+    private var onGreen: Bool { swiping.fill > NudgeMotion.Swipe.whiteAt }
+    private var soft: Color { onGreen ? NudgeColor.onFill.opacity(0.85) : NudgeColor.inkSoft }
 
     /// Late enough to ask, and not ticked (a ticked row is on its way out).
     private var asking: Late? {
@@ -154,24 +184,24 @@ public struct ReminderRow: View {
                                 .anchorPreference(key: NoteMarkKey.self, value: .bounds) { $0 }
                         }
                     }
-                    .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
+                    .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(soft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let asking { stillNeedIt(asking) }
         }
-        .padding(.vertical, NudgeSpace.s).padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            changing == nil ? NudgeColor.trayRow : NudgeColor.paper,
-            in: RoundedRectangle(cornerRadius: NudgeRadius.field)
-        )
+        .padding(.vertical, NudgeSpace.s).padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
+        .background {
+            Self.shape.fill(changing == nil ? NudgeColor.trayRow : NudgeColor.paper)
+            Self.shape.fill(NudgeColor.swipeDone.opacity(swiping.fill))
+        }
         .overlay {
             if changing != nil {
-                RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.quiet, lineWidth: 1)
+                Self.shape.strokeBorder(NudgeColor.quiet, lineWidth: 1)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .contentShape(Self.shape)
         // Ticked with the choices open: close them, so Undo brings back "Still need it?".
         .onChange(of: done) { _, ticked in
             if ticked { choosingDay = false }
@@ -180,10 +210,12 @@ public struct ReminderRow: View {
 
     /// What it is, and when it's late "· 3 days late" after it in ink soft.
     private var title: some View {
-        let words = Text(what).foregroundStyle(done ? NudgeColor.inkSoft : NudgeColor.ink)
-        let lateWords = Text(asking.map { " · \($0.days) days late" } ?? "").foregroundStyle(NudgeColor.inkSoft)
+        let ink = onGreen ? NudgeColor.onFill : done ? NudgeColor.inkSoft : NudgeColor.ink
+        let words = Text(what).foregroundStyle(ink)
+        let lateWords = Text(asking.map { " · \($0.days) days late" } ?? "").foregroundStyle(soft)
         return Text("\(words)\(lateWords)")
-            .font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).strikethrough(done, color: NudgeColor.inkSoft)
+            .font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+            .strikethrough(looksDone, color: onGreen ? NudgeColor.onFill : NudgeColor.inkSoft)
     }
 
     /// The words in a field at the title's size, with the cursor in it.
@@ -224,24 +256,21 @@ public struct ReminderRow: View {
         }
     }
 
-    /// The round box: empty, or ticked in sage.
+    /// The round box (the prototype's): an empty circle, or a filled check, white on the green, green once done.
     private var tickBox: some View {
         Button {
             // Ticked, it waits to leave; a second tap mustn't tick it again (Undo is on the toast). Not `.disabled`,
-            // which would fade the sage tick.
+            // which would fade the tick.
             if !done { tick() }
         } label: {
-            Group {
-                if done {
-                    Image(systemName: "checkmark").font(NudgeFont.body(11, .heavy, relativeTo: .caption2))
-                        .foregroundStyle(NudgeColor.onFill)
-                        .frame(width: 22, height: 22).background(NudgeColor.sage, in: Circle())
-                } else {
-                    Circle().strokeBorder(NudgeColor.quiet, lineWidth: 1.5).frame(width: 22, height: 22)
-                }
-            }
-            // Drawn 22 pt; the tap area is the full 44.
-            .frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: looksDone ? "checkmark.circle.fill" : "circle")
+                .font(NudgeFont.body(22, .regular, relativeTo: .title3))
+                .foregroundStyle(
+                    onGreen || swiping.flips ? NudgeColor.onFill : done ? NudgeColor.swipeDone : NudgeColor.inkSoft
+                )
+                .contentTransition(.symbolEffect(.replace))
+                // Drawn 22 pt; the tap area is the full 44.
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(-11)
@@ -531,6 +560,10 @@ public struct ReminderTrayStates: View {
                 jersey
                 ReminderDetailsPeek(details: "Size M, number 23. The shop on Elm St closes at 7 PM.")
             }
+            // Swiped right: past the line, and filling with green.
+            ReminderRow(
+                what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {},
+                swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true))
             ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
         }
     }
