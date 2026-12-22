@@ -3,6 +3,7 @@
 // query filters by it, in a transaction that can only read.
 import type pg from "pg";
 import { readOnly } from "../../db.js";
+import { daysLookup } from "./days-lookup.js";
 import { findNotes } from "./find-notes.js";
 import { findPromises } from "./find-promises.js";
 import type { Lookup } from "./lookups.js";
@@ -15,13 +16,15 @@ export interface LookupResult {
   found: number;
 }
 
-export function runLookup(pool: pg.Pool, userId: string, today: string, lookup: Extract<Lookup, { name: "find_notes" | "find_promises" }>, sent: SentSoFar): Promise<LookupResult> {
+export function runLookup(pool: pg.Pool, userId: string, today: string, lookup: Exclude<Lookup, { name: "friend_numbers" }>, sent: SentSoFar): Promise<LookupResult> {
   return readOnly(pool, (db) => {
     switch (lookup.name) {
       case "find_notes":
         return findNotes(db, userId, today, lookup, sent);
       case "find_promises":
         return findPromises(db, userId, lookup, sent);
+      case "days":
+        return daysLookup(db, userId, today, lookup, sent);
     }
   });
 }

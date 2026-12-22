@@ -9,7 +9,7 @@ import { allToCome, daysLate, defaultReminderPings, inTray, reminderDay, type Pi
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
-import { reminderColumns, shown, type StoredName } from "./shape.js";
+import { reminderColumns, savedNames, shown, type StoredName } from "./shape.js";
 import type { CountsAs } from "../../rules/stars.js";
 
 export type Db = Pick<pg.PoolClient, "query">;
@@ -160,6 +160,19 @@ const listed = (done = "r.done_at is null") => `reminders r left join friends f 
       and not exists (select 1 from bubble_members m
                       where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'open')))`;
 const listedReminders = listed();
+
+// Your reminders on these days, done ones too, for the chat's days look-up, each with its own friend. Not one done with
+// its promise, which stands for it.
+export async function remindersBetween(db: Db, userId: string, from: string, to: string): Promise<(Reminder & { friend: { id: string; shortName: string } | null })[]> {
+  const found = await db.query<StoredReminder>(
+    `select ${reminderColumns} from ${listed("not coalesce((r.undo ->> 'withPromise')::boolean, false)")} and r.day between $2::date and $3::date`,
+    [userId, from, to],
+  );
+  return found.rows.map((row) => {
+    const [name] = savedNames(row.names);
+    return { ...shown(row), friend: row.friendId === null || name === undefined ? null : { id: row.friendId, shortName: name } };
+  });
+}
 
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
