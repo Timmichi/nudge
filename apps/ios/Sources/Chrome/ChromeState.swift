@@ -46,7 +46,7 @@ import SwiftUI
     /// Today's whole bottom: the row, the gap and the tabs.
     var bottomHeight: CGFloat { rowHeight + NudgeChrome.gap + tabsHeight }
 
-    /// The tab shown, as a binding for `TabBar`. Notes comes with its feature, so its tab doesn't move yet.
+    /// The tab shown, as a binding for `TabBar`.
     var tabBinding: Binding<TabBar.Tab> {
         Binding {
             self.tab
@@ -56,7 +56,7 @@ import SwiftUI
     }
 
     func select(_ next: TabBar.Tab) {
-        guard next != tab, next != .notes else { return }
+        guard next != tab else { return }
         closeSearch()
         boxOpen = false
         condensed = false

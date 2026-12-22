@@ -208,7 +208,10 @@ struct BottomChrome: View {
                 } action: {
                     chrome.barFrame = $0
                 }
-            SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
+            // Notes has no search yet (spec 015's search comes later), so its button would search friends.
+            if chrome.tab != .notes {
+                SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
+            }
         }
     }
 
