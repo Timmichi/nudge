@@ -44,6 +44,7 @@ describe("adding a friend", () => {
       contactId: null,
       rhythmDays: null,
       birthday: null,
+      pronouns: null,
       pips: 3,
       lastCaughtUpOn: null,
       onBreak: null,
@@ -63,6 +64,18 @@ describe("adding a friend", () => {
     const priya = res.json<{ id: string }>();
     expect(priya).toMatchObject({ firstName: "Priya", rhythmDays: 14, birthday: { month: 2, day: 29, year: null } });
     expect((await get(a.authorization, priya.id)).json()).toEqual(priya);
+  });
+
+  // Break: POST dropping the pronouns picked while adding (specs/003-friends, "Pronouns"), or GET not answering them.
+  it.each(["she", "he", "they"])("keeps the pronouns picked: %s", async (pronouns) => {
+    const a = await signedUp();
+    const res = await add(a.authorization, { firstName: "Noah", pronouns });
+    expect(res.statusCode).toBe(201);
+    const noah = res.json<{ id: string }>();
+    expect(noah).toMatchObject({ pronouns });
+    expect((await get(a.authorization, noah.id)).json()).toEqual(noah);
+    const list = await accounts.app.inject({ method: "GET", url: "/v1/friends", headers: { authorization: a.authorization } });
+    expect(list.json<{ groups: { friends: unknown[] }[] }>().groups.flatMap((g) => g.friends)).toEqual([noah]);
   });
 
   it("keeps the whole name and the contact link, trimmed", async () => {
@@ -145,6 +158,8 @@ describe("adding a friend", () => {
     ["a 61-character last name", { firstName: "Sam", lastName: "a".repeat(61) }, "bad_request"],
     ["a last name sent as null (left out means none)", { firstName: "Sam", lastName: null }, "bad_request"],
     ["an empty contact id", { firstName: "Sam", contactId: "" }, "bad_request"],
+    ["pronouns that aren't one of the three", { firstName: "Sam", pronouns: "her" }, "bad_request"],
+    ["pronouns sent as null (left out means none)", { firstName: "Sam", pronouns: null }, "bad_request"],
     ["a rhythm sent as null (left out means None)", { firstName: "Sam", rhythmDays: null }, "bad_request"],
     ["a rhythm of 0 days", { firstName: "Sam", rhythmDays: 0 }, "bad_request"],
     ["a rhythm over a year", { firstName: "Sam", rhythmDays: 366 }, "bad_request"],

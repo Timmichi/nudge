@@ -95,6 +95,8 @@ model Friend {
   birthdayDay    Int?           @map("birthday_day")
   // Optional, only to say how old they turn.
   birthdayYear   Int?           @map("birthday_year")
+  // she, he or they, only for counting and filtering (specs/003-friends, "Pronouns"). Empty when not set.
+  pronouns       String?        @map("pronouns")
   // The latest break (specs/003-friends, "Taking a break"), as local dates. breakUntil is the day they're back; empty
   // with breakStartedOn set is "Until I'm ready". Kept after the break: the rhythm counts again from breakUntil.
   breakStartedOn DateTime?      @map("break_started_on") @db.Date

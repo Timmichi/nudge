@@ -13,6 +13,10 @@ export interface Birthday {
   year: number | null;
 }
 
+// A friend's pronouns (specs/003-friends, "Pronouns"): She/her, He/him or They/them on screen, only for counting.
+export const pronounChoices = ["she", "he", "they"] as const;
+export type Pronouns = (typeof pronounChoices)[number];
+
 // A friend's name in parts (specs/003-friends, "Names and contact photo"): only the first name is needed.
 export interface Names {
   firstName: string;
@@ -29,6 +33,8 @@ export interface Friend extends Names {
   // null is rhythm None: never overdue.
   rhythmDays: number | null;
   birthday: Birthday | null;
+  // null when not set, which is fine: nothing guesses it.
+  pronouns: Pronouns | null;
   pips: number;
   // Your local date (YYYY-MM-DD), or null before the first catch-up (F4).
   lastCaughtUpOn: string | null;
@@ -56,6 +62,7 @@ export interface NewFriend extends Names {
   contactId: string | null;
   rhythmDays: number | null;
   birthday: Birthday | null;
+  pronouns: Pronouns | null;
 }
 
 // A friend in Recently deleted, with the local day they were deleted.
@@ -65,7 +72,7 @@ export interface DeletedFriend {
   deletedOn: string;
 }
 
-// A change to a friend: only the fields given change. middleName, lastName, contactId or birthday null removes it;
+// A change to a friend: only the fields given change. middleName, lastName, contactId, birthday or pronouns null removes it;
 // rhythmDays null is rhythm None.
 // onBreak starts a break until that day (null: until you're ready), or ends one today when null.
 export type FriendChanges = Partial<NewFriend> & {
@@ -123,6 +130,7 @@ interface Row {
   birthday_day: number | null;
   birthday_year: number | null;
   birthday_nudges: boolean;
+  pronouns: Pronouns | null;
   nudges_a_day: number;
   pips: number;
   last_caught_up_on: string | null;
@@ -144,7 +152,7 @@ export function cancelledOnSql(row: string): string {
 // Recently deleted is hidden everywhere.
 const columns = `id, deleted_at, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
   rhythm_days, rhythm_due_on::text as rhythm_due_on, next_rhythm_days, ${cancelledOnSql("f")} as cancelled_on,
-  birthday_month, birthday_day, birthday_year, birthday_nudges, nudges_a_day, pips,
+  birthday_month, birthday_day, birthday_year, birthday_nudges, pronouns, nudges_a_day, pips,
   last_caught_up_on::text as last_caught_up_on, ${daySql("created_at", "$2")}::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
 
@@ -189,6 +197,7 @@ export function friendFrom(row: Row): StoredFriend {
       row.birthday_month === null || row.birthday_day === null
         ? null
         : { month: row.birthday_month, day: row.birthday_day, year: row.birthday_year },
+    pronouns: row.pronouns,
     pips: row.pips,
     lastCaughtUpOn: row.last_caught_up_on,
     nudgesADay: row.nudges_a_day,
@@ -247,8 +256,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         const result = await db.query<Row>(
           `with friend as (
              insert into friends (user_id, name, first_name, middle_name, last_name, contact_id, rhythm_days,
-                                  birthday_month, birthday_day, birthday_year)
-             select id, $11, $3, $4, $5, $6, $7, $8, $9, $10 from users where id = $1
+                                  birthday_month, birthday_day, birthday_year, pronouns)
+             select id, $11, $3, $4, $5, $6, $7, $8, $9, $10, $12 from users where id = $1
              returning *
            ), first_pips as (
              insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
@@ -267,6 +276,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
             friend.birthday?.day ?? null,
             friend.birthday?.year ?? null,
             joinedName(friend),
+            friend.pronouns,
           ],
         );
         const row = result.rows[0];
@@ -348,6 +358,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           set("name", joinedName(names));
         }
         if (changes.contactId !== undefined) set("contact_id", changes.contactId);
+        if (changes.pronouns !== undefined) set("pronouns", changes.pronouns);
         if (changes.nudgesADay !== undefined) set("nudges_a_day", changes.nudgesADay);
         if (changes.birthdayNudges !== undefined) set("birthday_nudges", changes.birthdayNudges);
         if (changes.birthday !== undefined) {

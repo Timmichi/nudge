@@ -113,7 +113,29 @@ describe("changing a friend", () => {
     expect((await change(a.authorization, a.sam.id, { removeBirthday: true })).json()).toMatchObject({ birthday: null });
   });
 
+  // Break: PATCH ignoring pronouns or its remove, so a pick can't be changed or cleared; changing the name with it; or
+  // logging it, when a pronouns fix is a correction like a name (specs/003-friends, "Pronouns").
+  it("sets, changes and clears the pronouns, leaving the rest, with nothing in their history", async () => {
+    const a = await signedUpWithSam();
+    expect(a.sam).toMatchObject({ pronouns: null });
+    for (const pronouns of ["he", "they"]) {
+      const res = await change(a.authorization, a.sam.id, { pronouns });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ ...a.sam, pronouns });
+    }
+    await change(a.authorization, a.sam.id, { firstName: "Samuel" });
+    expect((await get(a.authorization, a.sam.id)).json()).toMatchObject({ firstName: "Samuel", pronouns: "they" });
+    const cleared = await change(a.authorization, a.sam.id, { remove: ["pronouns"] });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toMatchObject({ firstName: "Samuel", lastName: "Kim", pronouns: null });
+    expect((await get(a.authorization, a.sam.id)).json()).toMatchObject({ pronouns: null });
+    expect(await rhythmHistory(a.sam.id)).toEqual([]);
+  });
+
   it.each([
+    ["pronouns that aren't one of the three", { pronouns: "her" }, "bad_request"],
+    ["pronouns sent as null (remove clears them)", { pronouns: null }, "bad_request"],
+    ["pronouns set and removed at once", { pronouns: "she", remove: ["pronouns"] }, "bad_request"],
     ["a blank first name", { firstName: " " }, "bad_request"],
     ["a 61-character last name", { lastName: "a".repeat(61) }, "bad_request"],
     ["a last name sent as null (remove clears it)", { lastName: null }, "bad_request"],
@@ -137,6 +159,7 @@ describe("changing a friend", () => {
     const b = await signedUpWithSam();
     expect((await change(b.authorization, a.sam.id, { firstName: "Mallory" })).statusCode).toBe(404);
     expect((await change(b.authorization, a.sam.id, { remove: ["lastName", "contactId"] })).statusCode).toBe(404);
+    expect((await change(b.authorization, a.sam.id, { pronouns: "he" })).statusCode).toBe(404);
     expect((await remove(b.authorization, a.sam.id)).statusCode).toBe(404);
     expect((await get(a.authorization, a.sam.id)).json()).toEqual(a.sam);
   });
