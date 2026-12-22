@@ -146,12 +146,12 @@ extension TodayStore {
         showDone(reminder.id, true)
         await save(
             "Reminder done", hiding: nil, bubble: reminder.id,
-            ifFailed: { [weak self] in self?.showDone(reminder.id, false) }
-        ) { [api] in
-            await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
-        } then: { [weak self] _ in
-            self?.show(.note("Done", detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
-        }
+            ifFailed: { [weak self] in self?.showDone(reminder.id, false) },
+            { [api] in await ReminderCalls.done(api, id: reminder.id, actionId: actionId) },
+            then: { [weak self] _ in
+                self?.show(.note("Done", detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
+            }
+        )
     }
 
     /// A done one swiped right (spec 012, point 4): back with the others at once, its pings still to come ringing again.
@@ -162,11 +162,10 @@ extension TodayStore {
         showDone(reminder.id, false)
         await save(
             "Reminder not done", hiding: nil, bubble: reminder.id,
-            ifFailed: { [weak self] in self?.showDone(reminder.id, true) }
-        ) { [api] in
-            await ReminderCalls.notDone(api, id: reminder.id, actionId: actionId)
-        } then: { _ in
-        }
+            ifFailed: { [weak self] in self?.showDone(reminder.id, true) },
+            { [api] in await ReminderCalls.notDone(api, id: reminder.id, actionId: actionId) },
+            then: { _ in }
+        )
     }
 
     /// New day on "Still need it?" (spec 5): one ping that day at 9 AM, or No day yet, out of the tray to Coming up.
