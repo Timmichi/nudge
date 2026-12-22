@@ -110,6 +110,8 @@ import UIKit
         engine?.inputNode.removeTap(onBus: 0)
         input?.finish()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // Back to the app's resting category, so the reminder tray's sounds follow the silent switch and mix with music.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient)
     }
 
     private func forget() {
