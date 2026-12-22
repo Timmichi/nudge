@@ -50,7 +50,8 @@ struct SettingsView: View {
                 if let aiConsent, aiConsent.allowed != nil || aiConsent.loadFailed { privacy(aiConsent) }
                 if recentlyDeleted != nil {
                     SettingsGroup {
-                        SettingsRow("Recently deleted", subtitle: "Friends and promises, for 30 days") {
+                        SettingsRow("Recently deleted", subtitle: "Friends, promises, reminders and notes, for 30 days")
+                        {
                             recentlyDeletedShown = true
                         }
                     }

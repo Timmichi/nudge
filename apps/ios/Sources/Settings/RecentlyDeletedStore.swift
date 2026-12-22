@@ -4,16 +4,16 @@ import Observation
 import OpenAPIRuntime
 import os
 
-/// A promise, a friend or a reminder in Recently deleted, waiting 30 days to be deleted for good.
+/// A promise, a friend, a reminder or a day's note in Recently deleted, waiting 30 days to be deleted for good.
 struct DeletedThing: Identifiable, Equatable {
     enum Kind: Equatable {
-        case promise, friend, reminder
+        case promise, friend, reminder, note
     }
 
     let kind: Kind
-    /// The promise's, the friend's or the reminder's id.
+    /// The promise's, the friend's or the reminder's id, or the note's day (YYYY-MM-DD).
     let thingId: String
-    /// "Dinner with Noah", the friend's whole name, or the reminder's words.
+    /// "Dinner with Noah", the friend's whole name, the reminder's words, or the note's name or day.
     let title: String
     let deletedAt: Date
     /// The day it's deleted for good, "YYYY-MM-DD".
@@ -47,7 +47,7 @@ struct DeletedThing: Identifiable, Equatable {
 @MainActor @Observable final class RecentlyDeletedStore {
     enum State: Equatable {
         case loading
-        case loaded(promises: [DeletedThing], friends: [DeletedThing], reminders: [DeletedThing])
+        case loaded(promises: [DeletedThing], friends: [DeletedThing], reminders: [DeletedThing], notes: [DeletedThing])
         case failed
     }
 
@@ -95,6 +95,11 @@ struct DeletedThing: Identifiable, Equatable {
                     DeletedThing(
                         kind: .reminder, thingId: reminder.id, title: reminder.what, deletedAt: reminder.deletedAt,
                         wipedOn: reminder.wipedOn)
+                },
+                notes: body.notes.map { note in
+                    DeletedThing(
+                        kind: .note, thingId: note.day, title: Self.noteTitle(note.title, day: note.day),
+                        deletedAt: note.deletedAt, wipedOn: note.wipedOn)
                 })
         } catch {
             guard !Task.isCancelled, read == readsStarted else { return }
@@ -114,6 +119,8 @@ struct DeletedThing: Identifiable, Equatable {
                 if case .ok = try await api.restoreFriend(path: .init(id: thing.thingId)) { return true }
             case .reminder:
                 if case .ok = try await api.restoreReminder(path: .init(id: thing.thingId)) { return true }
+            case .note:
+                if case .ok = try await api.restoreNote(path: .init(day: thing.thingId)) { return true }
             }
             return false
         }
@@ -129,9 +136,16 @@ struct DeletedThing: Identifiable, Equatable {
                 if case .noContent = try await api.deleteFriendNow(path: .init(id: thing.thingId)) { return true }
             case .reminder:
                 if case .noContent = try await api.deleteReminderNow(path: .init(id: thing.thingId)) { return true }
+            case .note:
+                if case .noContent = try await api.deleteNoteNow(path: .init(day: thing.thingId)) { return true }
             }
             return false
         }
+    }
+
+    /// A note's name ("Camping plan"), or its day ("Monday, Dec 21") when it has none.
+    static func noteTitle(_ title: String, day: String) -> String {
+        title.isEmpty ? NotePage.Line.LineDate.format(day, "EEEE, MMM d") : title
     }
 
     /// Runs one change, logging only what failed (never the name), then reads the list again, also after a refusal:
@@ -140,10 +154,10 @@ struct DeletedThing: Identifiable, Equatable {
         do {
             if try await run() {
                 // Gone from here whatever the read after says, so a failed read can't leave it to be tapped again.
-                if case .loaded(let promises, let friends, let reminders) = state {
+                if case .loaded(let promises, let friends, let reminders, let notes) = state {
                     state = .loaded(
                         promises: promises.filter { $0.id != thing.id }, friends: friends.filter { $0.id != thing.id },
-                        reminders: reminders.filter { $0.id != thing.id })
+                        reminders: reminders.filter { $0.id != thing.id }, notes: notes.filter { $0.id != thing.id })
                     // A read already on its way may still hold it: only reads started from now on may show.
                     readShown = readsStarted
                 }

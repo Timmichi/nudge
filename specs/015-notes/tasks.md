@@ -40,15 +40,15 @@ Server
 - [ ] **S9. The words around it**: consent sheet, "I don't know much about Jeun yet…", "Set Noah's birthday?".
 
 iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
-- [ ] **I1. NudgeUI: a note line with its tags** and the empty tag spot (frame `Notes/today · tags appear`).
-- [ ] **I2. NudgeUI: "Sam?"** (frame `which Sam`).
-- [ ] **I3. NudgeUI: the date chip** and its tray: That's right, another day, No date (frame `the date chip`); up to
+- [x] **I1. NudgeUI: a note line with its tags** and the empty tag spot (frame `Notes/today · tags appear`).
+- [x] **I2. NudgeUI: "Sam?"** (frame `which Sam`).
+- [x] **I3. NudgeUI: the date chip** and its tray: That's right, another day, No date (frame `the date chip`); up to
   2 chips a line, guessed and exact alike apart from the "?".
-- [ ] **I3a. NudgeUI: "Who?"** dotted chip and its menu ('Who is "she"?', likely friends, Someone else…, Not a
+- [x] **I3a. NudgeUI: "Who?"** dotted chip and its menu ('Who is "she"?', likely friends, Someone else…, Not a
   friend); "Sam?" uses Not a friend too.
-- [ ] **I3b. NudgeUI: Split into lines** button and Undo (frames OK'd 2026-12-21).
-- [ ] **I4. NudgeUI: What Nudge knows** and removing one (frames `Friend/about · What Nudge knows`, `removed one`).
-- [ ] **I5. The Notes tab**: the list, today's page, saving as you type, Nudge's tags arriving, "Who?" answered,
+- [x] **I3b. NudgeUI: Split into lines** button and Undo (frames OK'd 2026-12-21).
+- [x] **I4. NudgeUI: What Nudge knows** and removing one (frames `Friend/about · What Nudge knows`, `removed one`).
+- [x] **I5. The Notes tab**: the list, today's page, saving as you type, Nudge's tags arriving, "Who?" answered,
   Split into lines with Undo.
 - [ ] **I6. A friend's page**: What Nudge knows, their lines by day with Open, search.
 - [ ] **I7. Search all notes; Recently deleted notes; the mic and Tidy on Notes** (Tidy returns one line per

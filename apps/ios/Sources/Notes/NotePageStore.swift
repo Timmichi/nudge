@@ -29,6 +29,8 @@ import os
         case couldntChange(line: String, NoteLineChange)
         case full
         case inRecentlyDeleted
+        /// Delete note didn't get through: the page stays, and Try again sends it again.
+        case couldntDelete
     }
 
     let day: String
@@ -79,6 +81,10 @@ import os
     private var rereading: Task<Void, Never>?
     /// Restore is out.
     private var restoring = false
+    /// Delete note went through: the page is in Recently deleted, and leaving it saves nothing.
+    private(set) var deleted = false
+    /// Delete note is out.
+    private(set) var deleting = false
     /// Every line id the server has sent, so a line saved elsewhere is told apart from one deleted here.
     private var seen: Set<String> = []
     /// The menu change out, so the next one waits for its answer and the page never shows older tags over newer.
@@ -172,6 +178,8 @@ import os
     /// Leaving the page: what's typed is saved, after any menu change still out, so a change that fails stays on the
     /// list.
     func finish() async {
+        // A delete that didn't get through is said on the page only: the list has nothing to try again.
+        if problem == .couldntDelete { problem = nil }
         await changing?.value
         await flush()
     }
@@ -234,7 +242,7 @@ import os
     /// Saves the page as typed, after any save still out.
     func save() async {
         while let out = saving { await out.value }
-        guard edited, state == .loaded else { return }
+        guard edited, state == .loaded, !deleted else { return }
         // The task clears `saving` itself, so whichever waiter wakes first sees the save as done.
         let task = Task {
             await send(tries: 2)
@@ -243,6 +251,32 @@ import os
         saving = task
         await task.value
     }
+
+    /// Delete note (spec 015, item 9): what's typed is saved first, so it waits in Recently deleted with the rest, then
+    /// the page goes there for 30 days. Answers whether it did; words that couldn't be saved stop it.
+    func delete() async -> Bool {
+        deleting = true
+        defer { deleting = false }
+        await finish()
+        // Words that couldn't be saved would be lost for good: the page keeps them, with its Try again.
+        guard !edited else { return false }
+        rereading?.cancel()
+        do {
+            guard case .noContent = try await api.deleteNote(path: .init(day: day)) else { throw Refused() }
+            deleted = true
+            edited = false
+            waiting?.cancel()
+            problem = nil
+            return true
+        } catch {
+            Self.log.error(
+                "DELETE /v1/notes/:day failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            problem = .couldntDelete
+            return false
+        }
+    }
+
+    private struct Refused: Error {}
 
     /// Restore on "Today's note is in Recently deleted": its lines come back, with what was typed since.
     func restore() async {
