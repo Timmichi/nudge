@@ -438,6 +438,42 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 10), "\(name) should be in the list")
     }
 
+    /// Tim, 2026-12-22: with a long tray, Undo closed it. The tray grew over the pill under the day strip, its close
+    /// button right over Undo. Now it shows four rows and scrolls the rest, and the whole pill stays clear of it.
+    /// Break: the tray growing over the pill again.
+    @MainActor
+    func testALongTrayLeavesUndoInSight() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        for (index, what) in [
+            "Call the dentist", "Buy milk", "Water the plants", "Pay rent", "Book a haircut",
+            "Return the library books", "Order a cake",
+        ].enumerated() {
+            plus.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+            app.typeText("\(what)\n")
+            XCTAssertTrue(app.buttons["Reminders, \(index + 1) left"].waitForExistence(timeout: 10))
+        }
+        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        app.buttons["Reminders, 7 left"].tap()
+        let row = app.buttons["Buy milk"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The tray should list it")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: -0.6, dy: 0.5)))
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Deleting it should show the Undo pill")
+        attachScreenshot(named: "8-long-tray")
+        let tray = app.descendants(matching: .any)["reminders-tray"]
+        XCTAssertLessThan(undo.frame.maxY, tray.frame.minY, "The tray should stay below the Undo pill")
+        undo.tap()
+        XCTAssertTrue(app.buttons["Reminders, 7 left"].waitForExistence(timeout: 10), "Undo should bring it back")
+        XCTAssertTrue(app.buttons["Close reminders"].exists, "Undo shouldn't close the tray")
+    }
+
     /// Settings' "Fill Today with samples" (Debug and Staging builds), then back to Today.
     @MainActor
     private func fillTodayWithSamples(_ app: XCUIApplication) {

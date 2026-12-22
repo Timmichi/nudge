@@ -86,7 +86,10 @@ public enum NudgeMotion {
     /// A gentle default for things appearing and settling.
     public static let settle = Animation.smooth(duration: 0.3)
     /// The pill under the day strip springs in and eases out (the motion prototype's).
-    public static let pillIn = Animation.spring(response: 0.35, dampingFraction: 0.8)
+    public static let pillIn = Animation.spring(pillInSpring)
+    /// How long the pill takes to come to rest as it springs in.
+    public static let pillInTime = pillInSpring.settlingDuration
+    private static let pillInSpring = Spring(response: 0.35, dampingRatio: 0.8)
     public static let pillOut = Animation.easeOut(duration: 0.3)
     /// How long Today's one-time hint holds the line under the bubbles before it fades (Tim, 2026-12-13; tune it
     /// after trying it on a phone).

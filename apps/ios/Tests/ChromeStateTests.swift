@@ -57,4 +57,29 @@ struct ChromeStateTests {
         let both = TapOutsideArea(toasts: [undoPill, next], origin: .zero).path(in: page)
         #expect(!both.contains(CGPoint(x: 300, y: 197), eoFill: true), "Undo should get the tap mid-handover")
     }
+
+    /// Tim, 2026-12-22: Undo still closed the tray when tapped quickly. The pill slides down into place, and while it
+    /// does it is higher than where it comes to rest. Until it has settled, the pill's part of the page reaches up as
+    /// far as it slides (its own height and the room above it), so a tap on it mid-slide is a tap on the pill; the
+    /// day strip above that is still outside, and once settled, only the pill is. Break: the part staying at the
+    /// pill's resting place while it slides in, or reaching up over the strip and the header.
+    @Test func aTapOnAPillStillSlidingInIsNotOutside() {
+        let page = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let resting = CGRect(x: 60, y: 180, width: 280, height: 34)
+        // Half way down its slide: 20 pt above where it comes to rest.
+        let midSlide = CGPoint(x: 300, y: 177)
+        let strip = CGPoint(x: 300, y: 130)
+        let arriving = TapOutsideArea(
+            toasts: [TapOutsideArea.pill(resting, above: 4, arriving: true)], origin: .zero
+        ).path(in: page)
+        #expect(!arriving.contains(midSlide, eoFill: true), "Undo mid-slide should get the tap")
+        #expect(arriving.contains(strip, eoFill: true), "The day strip above should still close the tray")
+        #expect(arriving.contains(CGPoint(x: 200, y: 400), eoFill: true), "Below the pill is still outside")
+
+        let settled = TapOutsideArea(
+            toasts: [TapOutsideArea.pill(resting, above: 4, arriving: false)], origin: .zero
+        ).path(in: page)
+        #expect(settled.contains(midSlide, eoFill: true), "Once it has settled, above it is outside again")
+        #expect(!settled.contains(CGPoint(x: 300, y: 197), eoFill: true))
+    }
 }

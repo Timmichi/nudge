@@ -241,7 +241,8 @@ struct TodayView: View {
                             if let pill {
                                 // A tap on it reaches it with the tray open; not while another tab hides Today.
                                 pill.view.toastFrame(
-                                    "board \(pill.id)", in: chrome, shown: !holding && chrome?.tab == .today
+                                    "board \(pill.id)", in: chrome, shown: !holding && chrome?.tab == .today,
+                                    above: NudgeSpace.xs
                                 )
                                 .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
                                 .transition(.move(edge: .top).combined(with: .opacity))
