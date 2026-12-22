@@ -41,6 +41,9 @@ struct BottomChrome: View {
     /// The top of the small tray that changes a tray row's time or who, in the keyboard's place; below the screen
     /// when there's none.
     @State private var pickerTop: CGFloat = .infinity
+    /// How far a row's details bubble hangs below the tray (0 with none), and the tray's bottom it's measured from.
+    @State private var peekBottom: CGFloat = 0
+    @State private var trayBottom: CGFloat = 0
     /// Today's row and the tabs, measured: the tray sits on them when it isn't riding on the keyboard.
     @State private var lowerHeight: CGFloat = 0
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
@@ -76,6 +79,13 @@ struct BottomChrome: View {
                     let wide = min(ReminderDetailsPeek.widest, bottom.size.width)
                     ReminderDetailsPeek(words: peek.words, tailAt: place.tailAt)
                         .frame(width: wide, alignment: .leading)
+                        // Inside the offset, so it's where the bubble is drawn.
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.frame(in: .global).maxY
+                        } action: { bottom in
+                            withAnimation(NudgeMotion.keyboard()) { peekBottom = bottom }
+                        }
+                        .onDisappear { peekBottom = 0 }
                         .offset(x: place.origin.x, y: place.origin.y)
                         // Grows out of its tail.
                         .transition(
@@ -215,6 +225,11 @@ struct BottomChrome: View {
             if onToday && chrome.trayOpen {
                 tray
                     .glassEffectID("reminders", in: glass)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .global).maxY
+                    } action: {
+                        trayBottom = $0
+                    }
                     .padding(.bottom, trayLift)
                     // Rises from above the button and sinks back down as it fades, as in the motion prototype. Scaled
                     // into the button's corner, the glass slid sideways off the screen as it closed (Tim, 2026-12-21).
@@ -234,7 +249,9 @@ struct BottomChrome: View {
     private var trayLift: CGFloat {
         let onRow = lowerHeight + NudgeChrome.gap
         guard riding else { return onRow }
-        return max(onRow, bottomEdge - min(keyboardTop, pickerTop) + NudgeChrome.keyboardInset)
+        // A details bubble being typed in, hanging below the tray, stays above the keyboard too.
+        let peek = chrome.trayTyping ? max(peekBottom - trayBottom, 0) : 0
+        return max(onRow, bottomEdge - min(keyboardTop, pickerTop) + NudgeChrome.keyboardInset + peek)
     }
 
     /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.
