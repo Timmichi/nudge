@@ -1,15 +1,8 @@
 // Nudge's own notifications (specs/012-reminders, spec 9): when each is due and what it says. Plain values: no database
 // and no clock. The words follow docs/copy.md: what happened and what to do, a title of a few words.
-import { plainName } from "./friend-names.js";
 import { pingNudgeDay, type Ping } from "./reminders.js";
 import { addDays } from "./today.js";
 import { clockWord, onDay } from "./words.js";
-
-// One thing a notification names: a promise or nudge's title, and the first friend still on it (null: just you).
-export interface Named {
-  text: string;
-  friend: string | null;
-}
 
 // Nudge's own notifications go quiet 3 days after the app last opened, until the next open (spec 9).
 export const QUIET_AFTER_HOURS = 72;
@@ -33,12 +26,15 @@ export function dueDay(at: string, now: Ping): string | null {
   return pingNudgeDay({ day: dueOn, time: at });
 }
 
-// "Basketball with Sam", or "Basketball" for just you. The plain name ("Sam", for "Sam 🏀"; docs/copy.md).
-const named = (thing: Named): string => (thing.friend === null ? thing.text : `${thing.text} with ${plainName(thing.friend)}`);
+// What a notification names: each promise or nudge's one-line line ("Basketball with Sam", "Gym"; docs/copy.md, "Names
+// in sentences").
+type Lines = [string, ...string[]];
 
-// "Basketball with Sam and 2 more".
-const andMore = (things: [Named, ...Named[]]): string =>
-  things.length > 1 ? `${named(things[0])} and ${String(things.length - 1)} more` : named(things[0]);
+// "Basketball with Sam, and 2 more plans": the count says it's plans, not people (docs/copy.md).
+const andMore = (lines: Lines): string => {
+  const more = lines.length - 1;
+  return more === 0 ? lines[0] : `${lines[0]}, and ${String(more)} more ${more === 1 ? "plan" : "plans"}`;
+};
 
 export interface OwnNote {
   title: string;
@@ -47,21 +43,21 @@ export interface OwnNote {
 }
 
 // The evening before: tomorrow's promises, while moving or calling one off still won't count against you.
-export const reviewNote = (tomorrow: [Named, ...Named[]]): OwnNote => ({
+export const reviewNote = (tomorrow: Lines): OwnNote => ({
   title: `Tomorrow: ${andMore(tomorrow)}`,
   body: "Moving or calling one off tonight won't count against you.",
   open: "tomorrow",
 });
 
 // 6 PM, with something on Today still open: the first, and how many more, to answer before the day ends at 3 AM.
-export const stillOpenNote = (open: [Named, ...Named[]]): OwnNote => ({
-  title: `${named(open[0])} is still open`,
+export const stillOpenNote = (open: Lines): OwnNote => ({
+  title: `${open[0]} is still open`,
   body: open.length > 1 ? `And ${String(open.length - 1)} more · answer by 3 AM` : "Answer by 3 AM",
   open: "today",
 });
 
 // About an hour before a check-in closes (`closesAt` HH:MM on your clock): what's left from that day.
-export const checkInNote = (closesAt: string, day: string, left: [Named, ...Named[]]): OwnNote => ({
+export const checkInNote = (closesAt: string, day: string, left: Lines): OwnNote => ({
   title: `Check-in closes at ${clockWord(closesAt)}`,
   body: `${andMore(left)} from ${onDay(day, { weekday: "long" })}`,
   open: "check_in",

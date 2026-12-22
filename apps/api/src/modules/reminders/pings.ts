@@ -4,11 +4,12 @@
 // ping's moment is its day and time in the owner's current time zone. Over an hour late (the server was down), it
 // isn't sent: it's already in the tray.
 import type pg from "pg";
-import { plainName } from "../../rules/friend-names.js";
 import { pingNudgeDay } from "../../rules/reminders.js";
+import { sentenceOf } from "../../rules/sentences.js";
+import type { CountsAs } from "../../rules/stars.js";
 import { clockWord, dayWord } from "../../rules/words.js";
-import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import type { Apns, Environment, Note } from "./apns.js";
+import { namesSql, savedNames, type StoredName } from "./shape.js";
 
 const CLAIM_MINUTES = 5;
 const LATE_MINUTES = 60;
@@ -21,25 +22,20 @@ export interface Due {
   time: string;
   what: string;
   details: string;
-  // The friend it's for, or a promise's first friend; null for Just me or a promise to yourself.
-  firstName: string | null;
-  lastName: string | null;
-  shared: boolean | null;
-  // A promise's other friends, for "and 2 more".
-  others: number;
+  // The friend it's for, or a promise's friends; [] for Just me or a promise to yourself.
+  names: StoredName[];
+  // A promise's Counts as, for "Flowers for Rachel"; null for a reminder made by hand.
+  countsAs: CountsAs | null;
   // A promise's reminder: the promise's day and time.
   promiseDay: string | null;
   promiseTime: string | null;
 }
 
-// What a ping shows (spec, "Wording" and decision 8): the friend's name leads the title, then the thing. A reminder's
-// body is its details; a promise's says when it is ("Today at 7 PM").
+// What a ping shows (spec, "Wording" and decision 8): the title is its one-line line, the thing and then the friend
+// ("Read bible with Rachel", "Dinner with Noah +2"; docs/copy.md, "Names in sentences"). A reminder's body is its
+// details; a promise's says when it is ("Today at 7 PM").
 export function pingNote(due: Due): Note {
-  // The plain name ("Rachel", for "Rachel ❤️"; docs/copy.md, "Names in sentences").
-  const name =
-    due.firstName === null ? null : plainName(shortNameOf({ firstName: due.firstName, lastName: due.lastName }, due.shared === true));
-  const who = name === null ? null : due.others > 0 ? `${name} and ${String(due.others)} more` : name;
-  const title = who === null ? due.what : `${who} · ${due.what}`;
+  const title = sentenceOf(due.what, savedNames(due.names), due.countsAs).shortSentence;
   if (due.promiseDay === null) return { title, body: due.details, open: "tray" };
   const when = dayWord(due.promiseDay, pingNudgeDay({ day: due.day, time: due.time }));
   const at = due.promiseTime === null ? "" : ` at ${clockWord(due.promiseTime)}`;
@@ -72,18 +68,10 @@ async function claim(pool: pg.Pool, now: Date): Promise<string[]> {
 async function dueOf(pool: pg.Pool, ids: string[]): Promise<Due[]> {
   const found = await pool.query<Due>(
     `select p.id, r.user_id as "userId", p.day::text as day, to_char(p.time, 'HH24:MI') as time, r.what, r.details,
-            f.first_name as "firstName", f.last_name as "lastName", ${firstNameShared("f")} as shared,
-            greatest(coalesce(m.count, 0) - 1, 0)::int as others,
+            ${namesSql("r")} as names, b.counts_as as "countsAs",
             b.day::text as "promiseDay", to_char(b.time, 'HH24:MI') as "promiseTime"
      from reminder_pings p join reminders r on r.id = p.reminder_id
      left join bubbles b on b.id = r.promise_id
-     -- A promise's friends: the first one added, and how many. Not those in Recently deleted, hidden everywhere.
-     left join lateral (
-       select (array_agg(m.friend_id order by m.created_at, m.friend_id))[1] as first_id, count(*) as count
-       from bubble_members m join friends mf on mf.id = m.friend_id and mf.deleted_at is null
-       where m.bubble_id = b.id and m.user_id = r.user_id
-     ) m on true
-     left join friends f on f.user_id = r.user_id and f.id = coalesce(r.friend_id, m.first_id) and f.deleted_at is null
      where p.id = any($1::uuid[])`,
     [ids],
   );

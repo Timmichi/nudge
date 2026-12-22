@@ -17,35 +17,38 @@ describe("inTheHourAfter", () => {
 });
 
 describe("the words", () => {
-  // Spec 9 and docs/copy.md: "Tomorrow: Dinner with Noah and 2 more", and the reason to look tonight. Break: the count
-  // counting the first one too, or the friend left out.
+  // Spec 9 and docs/copy.md: "Tomorrow: Dinner with Noah, and 2 more plans", and the reason to look tonight. Break: the
+  // count counting the first one too, or "and 1 more" next to a name, which reads as another person.
   it("lists tomorrow's promises in the review", () => {
-    const dinner = { text: "Dinner", friend: "Noah" };
-    const gym = { text: "Gym", friend: null };
+    const dinner = "Dinner with Noah";
+    const gym = "Gym";
     expect(reviewNote([dinner, gym, gym])).toEqual({
-      title: "Tomorrow: Dinner with Noah and 2 more",
+      title: "Tomorrow: Dinner with Noah, and 2 more plans",
       body: "Moving or calling one off tonight won't count against you.",
       open: "tomorrow",
     });
-    expect(reviewNote([gym]).title).toBe("Tomorrow: Gym");
+    expect([reviewNote([gym]).title, reviewNote(["Hotpot with Rachel", gym]).title]).toEqual([
+      "Tomorrow: Gym",
+      "Tomorrow: Hotpot with Rachel, and 1 more plan",
+    ]);
   });
 
   // Spec 9: "Basketball with Sam is still open", and how many more, by 3 AM when the day ends. Break: "and 0 more".
   it("names what's still open", () => {
-    const basketball = { text: "Basketball", friend: "Sam" };
+    const basketball = "Basketball with Sam";
     expect([stillOpenNote([basketball]), stillOpenNote([basketball, basketball]).body]).toEqual([
       { title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" },
       "And 1 more · answer by 3 AM",
     ]);
   });
 
-  // Spec 9: "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam and 2 more from Monday"). Break: the
-  // time in 24 hours, or the day as a date.
+  // Spec 9: "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam, and 2 more plans from Monday"). Break:
+  // the time in 24 hours, or the day as a date.
   it("says when the check-in closes and what's left", () => {
-    const basketball = { text: "Basketball", friend: "Sam" };
+    const basketball = "Basketball with Sam";
     expect(checkInNote("20:40", "2026-12-14", [basketball, basketball, basketball])).toEqual({
       title: "Check-in closes at 8:40 PM",
-      body: "Basketball with Sam and 2 more from Monday",
+      body: "Basketball with Sam, and 2 more plans from Monday",
       open: "check_in",
     });
   });
