@@ -23,6 +23,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let title: String?
     let editableTitle: Binding<String>?
     let titlePrompt: String
+    let titleLimit: SheetTitleLimit
     let titleNames: [String]
     let titleButtons: AnyView?
     let saveLine: SheetSaveLine?
@@ -90,6 +91,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     ///     `title`: the words with the round glass pencil after them, and a tap on either types in them (Tim,
     ///     2026-12-16). One line of words: Return puts the keyboard away.
     ///   - titlePrompt: what the title says while it's empty.
+    ///   - titleLimit: how long the title's words can be: a promise's, or a reminder's.
     ///   - titleNames: the first names of the friends on it: typed into the title, "Remove the name" offers to take
     ///     them out (spec F4, What).
     ///   - titleButtons: after the pencil, the same height (a rhythm nudge's dice).
@@ -103,8 +105,8 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     public init(
         eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
         title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
-        titleNames: [String] = [], titleButtons: AnyView? = nil, saveLine: SheetSaveLine? = nil,
-        back: SheetBack? = nil, message: String? = nil,
+        titleLimit: SheetTitleLimit = .promise, titleNames: [String] = [], titleButtons: AnyView? = nil,
+        saveLine: SheetSaveLine? = nil, back: SheetBack? = nil, message: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder more: () -> More, @ViewBuilder footer: () -> Footer
     ) {
         self.titleNames = titleNames
@@ -117,6 +119,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         self.title = title
         self.editableTitle = editableTitle
         self.titlePrompt = titlePrompt
+        self.titleLimit = titleLimit
         self.message = message
         self.content = content()
         self.more = more()
@@ -304,8 +307,11 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                     .animation(NudgeMotion.settle, value: saveLine)
                 }
                 if let editableTitle {
-                    SheetTitleField(text: editableTitle, prompt: titlePrompt, names: titleNames, buttons: titleButtons)
-                        .padding(.top, eyebrow == nil && back == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
+                    SheetTitleField(
+                        text: editableTitle, prompt: titlePrompt, limit: titleLimit, names: titleNames,
+                        buttons: titleButtons
+                    )
+                    .padding(.top, eyebrow == nil && back == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
                 } else if let title {
                     Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -346,14 +352,15 @@ extension NudgeSheet where More == EmptyView {
     public init(
         eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
         title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
-        titleNames: [String] = [], titleButtons: AnyView? = nil, saveLine: SheetSaveLine? = nil,
-        back: SheetBack? = nil, message: String? = nil,
+        titleLimit: SheetTitleLimit = .promise, titleNames: [String] = [], titleButtons: AnyView? = nil,
+        saveLine: SheetSaveLine? = nil, back: SheetBack? = nil, message: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
     ) {
         self.init(
             eyebrow: eyebrow, eyebrowEnd: eyebrowEnd, eyebrowTint: eyebrowTint, title: title,
-            editableTitle: editableTitle, titlePrompt: titlePrompt, titleNames: titleNames, titleButtons: titleButtons,
-            saveLine: saveLine, back: back, message: message, content: content, more: { EmptyView() }, footer: footer)
+            editableTitle: editableTitle, titlePrompt: titlePrompt, titleLimit: titleLimit, titleNames: titleNames,
+            titleButtons: titleButtons, saveLine: saveLine, back: back, message: message, content: content,
+            more: { EmptyView() }, footer: footer)
     }
 }
 
@@ -369,12 +376,21 @@ extension NudgeSheet where Content == EmptyView, More == EmptyView {
     }
 }
 
+/// How long a sheet's editable title can be.
+public enum SheetTitleLimit: Sendable {
+    /// A promise's words: 40 characters, with "9 left" from 30 on (`WhatField`).
+    case promise
+    /// A reminder's words: 140 code points, as the server counts them (`reminderWhatLimit`), with no counter.
+    case reminder
+}
+
 /// The bubble's words as a sheet's title, changed in place: the words with the pencil after them until tapped, then
 /// the field in their place. They're one line of words, so Return puts the keyboard away rather than adding a line, or
 /// does what the sheet asks with `sheetTitleReturn`; the words still wrap when they're long.
 private struct SheetTitleField: View {
     @Binding var text: String
     let prompt: String
+    let limit: SheetTitleLimit
     let names: [String]
     let buttons: AnyView?
     @FocusState private var typing: Bool
@@ -402,8 +418,8 @@ private struct SheetTitleField: View {
                     }
                 }
             }
-            // "9 left" from 30 characters on, as on What.
-            if let counter = WhatField.counter(for: text) {
+            // A promise's "9 left" from 30 characters on, as on What.
+            if limit == .promise, let counter = WhatField.counter(for: text) {
                 Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
                     .accessibilityLabel("\(max(0, WhatField.limit - text.count)) characters left")
             }
@@ -433,6 +449,7 @@ private struct SheetTitleField: View {
     /// on several lines (their first is kept), which only a sheet that walks the keyboard tells apart (from /code-review
     /// on #506).
     private func typed(_ new: String) {
+        if limit == .reminder { return typedReminder(new) }
         if !new.contains("\n") {
             text = WhatField.fitted(new)
         } else if let onReturn, ReturnKey.pressed(old: text, new: new) {
@@ -443,6 +460,15 @@ private struct SheetTitleField: View {
             text = WhatField.fitted(new.replacingOccurrences(of: "\n", with: ""))
             SheetKeyboard.putAway()
         }
+    }
+
+    /// A reminder's words, as its What field had them (#746): Return wherever the cursor is, or as autocorrect swaps the
+    /// last word, runs the sheet's Return; any other line break becomes a space; at most 140 code points.
+    private func typedReminder(_ new: String) {
+        let returned = ReminderTextField.returned(old: text, typed: new)
+        text = ReminderTextField.fitted(returned ? new.filter { !$0.isNewline } : new, limit: reminderWhatLimit)
+        guard returned else { return }
+        if let onReturn { onReturn.action() } else { SheetKeyboard.putAway() }
     }
 
     private var field: some View {

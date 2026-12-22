@@ -3,52 +3,35 @@ import SwiftUI
 /// The most characters a reminder's What can have, as the server checks it (`specs/012-reminders/plan.md`).
 public let reminderWhatLimit = 140
 
-extension ReminderFields where What == ReminderTextField, Details == ReminderTextField {
+extension ReminderFields where Details == ReminderTextField {
     /// - Parameters:
     ///   - time: the time chip's words ("10:41 AM", "Fri · 9 AM +1", "No day yet").
     ///   - happens: WHEN IT HAPPENS ("Sat, Mar 28"), or nil when it isn't set: "+ When it happens" shows.
     ///   - showsDetails: Details is open; otherwise "+ Details" shows, and `addDetails` opens it.
-    ///   - whatTyping, detailsTyping: give a field the keyboard, and say when it has it.
-    ///   - onReturn: Return was pressed in What (the card saves once What has words, Tim 2026-12-21).
+    ///   - detailsTyping: give Details the keyboard, and say when it has it.
     public init(
-        what: Binding<String>, details: Binding<String>, time: String, happens: String?, who: ReminderFor,
-        showsDetails: Bool, whatTyping: FocusState<Bool>.Binding, detailsTyping: FocusState<Bool>.Binding,
-        onReturn: @escaping () -> Void, changeTime: @escaping () -> Void, changeHappens: @escaping () -> Void,
-        changeWho: @escaping () -> Void, addDetails: @escaping () -> Void
+        details: Binding<String>, time: String, happens: String?, who: ReminderFor, showsDetails: Bool,
+        detailsTyping: FocusState<Bool>.Binding, changeTime: @escaping () -> Void,
+        changeHappens: @escaping () -> Void, changeWho: @escaping () -> Void, addDetails: @escaping () -> Void
     ) {
         self.init(
             time: time, happens: happens, who: who, showsDetails: showsDetails, changeTime: changeTime,
             changeHappens: changeHappens, changeWho: changeWho, addDetails: addDetails,
-            what: ReminderTextField(
-                text: what, prompt: "What do you want to remember?", limit: reminderWhatLimit, typing: whatTyping,
-                onReturn: onReturn),
-            details: ReminderTextField(text: details, prompt: "Optional", limit: nil, typing: detailsTyping))
+            details: ReminderTextField(text: details, prompt: "Optional", typing: detailsTyping))
     }
 }
 
-/// What or Details typed on the reminder card. What (with a limit) is one line of words, as a promise's title: Return
-/// runs `onReturn` (the card saves) rather than adding a line, and typing or pasting stops at the limit; a paste on
-/// several lines becomes one. Details takes any length and Return adds a line. Both wrap when long.
+/// Details typed on the reminder card: any length, Return adds a line, and it wraps when long. The rules for What, one
+/// line of at most 140 code points where Return saves, are here too: the card's title and a tray row's words use them.
 public struct ReminderTextField: View {
     @Binding var text: String
     let prompt: String
-    let limit: Int?
     let typing: FocusState<Bool>.Binding
-    var onReturn: () -> Void = {}
 
     public var body: some View {
         TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical)
-            .submitLabel(limit == nil ? .return : .done)
+            .submitLabel(.return)
             .focused(typing)
-            // Corrected after the change lands, not in the binding, so the field redraws with what's kept.
-            .onChange(of: text) { old, typed in
-                guard let limit else { return }
-                let returned = Self.returned(old: old, typed: typed)
-                // Return's own line break goes; any other becomes a space.
-                let fitted = Self.fitted(returned ? typed.filter { !$0.isNewline } : typed, limit: limit)
-                if fitted != typed { text = fitted }
-                if returned { onReturn() }
-            }
     }
 
     /// Return in What: one line break where there was none, wherever the cursor is, with at most a few letters more.

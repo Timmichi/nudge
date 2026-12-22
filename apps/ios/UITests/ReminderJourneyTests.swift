@@ -9,7 +9,8 @@ final class ReminderJourneyTests: XCTestCase {
     /// "+ Details", which opens without the card growing; saved, it's in the tray with the button's count at 1. Its ping is still to come (an hour from now), so ticking it asks
     /// "It still pings you …"; Mark it done takes it out, with the Undo pill, and the count goes to 0. Undo brings
     /// it back into the tray, which stays up, and ＋ Reminder made with the tray up comes back to it (Tim, 2026-12-21).
-    /// Break: the card opening without the keyboard, the card growing when Details opens, the tray not reading Today's reminders, the tick
+    /// Break: the card opening without the keyboard, the words back in a WHAT box under a small title (Tim,
+    /// 2026-12-22), the card growing when Details opens, the tray not reading Today's reminders, the tick
     /// marking it done without asking, the row staying after Mark it done, or Undo or the card closing the tray.
     @MainActor
     func testMakeAReminderSeeItInTheTrayAndTickIt() throws {
@@ -28,6 +29,11 @@ final class ReminderJourneyTests: XCTestCase {
             app.staticTexts["NEW REMINDER · JUST ME"].waitForExistence(timeout: 5)
                 || app.staticTexts["New reminder · Just me"].exists, "The card should open for Just me")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        // Tim, 2026-12-22: the words are the card's big title, as on a new promise, with the cursor in it.
+        let title = app.descendants(matching: .any)["sheet-title-field"].firstMatch
+        XCTAssertTrue(title.exists, "The words should be the card's title")
+        XCTAssertEqual(title.value(forKey: "hasKeyboardFocus") as? Bool, true, "The cursor should be in the title")
+        XCTAssertFalse(app.staticTexts["WHAT"].exists, "No WHAT box under the title")
         XCTAssertFalse(app.buttons["Save reminder"].isEnabled, "Save should wait for WHAT to have words")
         XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
         app.typeText("Call the dentist")
@@ -416,9 +422,11 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(
             instead.waitForExistence(timeout: 5), "A just-in-time nudge's sheet should offer Remind me instead")
         instead.tap()
+        // The words are the card's title, drawn as words until tapped (Tim, 2026-12-22).
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", "Ask how the offer went"))
-                .firstMatch.waitForExistence(timeout: 5), "The card should have the nudge's words")
+            app.descendants(matching: .any)["title-words"].firstMatch.waitForExistence(timeout: 5)
+                && app.descendants(matching: .any)["title-words"].firstMatch.label == "Ask how the offer went",
+            "The card should have the nudge's words")
         attachScreenshot(named: "12-remind-me-instead")
         app.buttons["Save reminder"].tap()
         XCTAssertTrue(offer.waitForNonExistence(timeout: 10), "Saving should answer the nudge, so it leaves Today")

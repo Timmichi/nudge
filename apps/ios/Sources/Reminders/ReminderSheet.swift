@@ -10,12 +10,13 @@ enum ReminderPage: Equatable {
 }
 
 /// The reminder card made by hand (spec F11a; board "Exploring · quick reminders", Tim 2026-12-21), from ＋ Reminder or
-/// a friend's menu: WHAT, the time and who chips, "+ Details" and "+ When it happens", then Save reminder. A blank card
-/// opens with the keyboard up in WHAT, and Return saves once WHAT has words. It opens on the day ＋ Promise would and
-/// shows the server's default ping before saving; changing WHEN IT HAPPENS asks for the default again until a ping is
-/// picked by hand. Each chip's picker slides in over the card, as on the promise card. Saved, the card closes and the
-/// pill says so; if it can't be saved it stays as you left it, with the reason. Opened on a reminder in the tray, the
-/// same card changes it: Save reminder sends only what you changed.
+/// a friend's menu: the words as the card's big title, as a promise card has them (Tim, 2026-12-22), the time and who
+/// chips, "+ Details" and "+ When it happens", then Save reminder. A blank card opens as a new promise does, straight to
+/// full height, then the keyboard in the title; Return saves once the title has words. It opens on the day ＋ Promise
+/// would and shows the server's default ping before saving; changing WHEN IT HAPPENS asks for the default again until a
+/// ping is picked by hand. Each chip's picker slides in over the card, as on the promise card. Saved, the card closes
+/// and the pill says so; if it can't be saved it stays as you left it, with the reason. Opened on a reminder in the
+/// tray, the same card changes it: Save reminder sends only what you changed.
 struct ReminderSheet: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -33,10 +34,9 @@ struct ReminderSheet: View {
     @State private var reading: Bool
     @State private var page: ReminderPage?
     @State private var showsDetails: Bool
-    @FocusState private var whatTyping: Bool
+    /// The title has the keyboard (`sheetTitleReturn`).
+    @State private var whatTyping = false
     @FocusState private var detailsTyping: Bool
-    /// The blank card gave What the keyboard once; coming back from a picker doesn't again.
-    @State private var gaveKeyboard = false
     @State private var saving = false
     @State private var problem: String?
     /// A resend keeps the same id, so a retry never makes a second reminder; it changes once what's sent changes.
@@ -121,15 +121,22 @@ struct ReminderSheet: View {
         .task { if friends.all.isEmpty { await friends.load() } }
         // Opened on a picker: full height, as `open` makes it.
         .onAppear { if page != nil { expanded?.wrappedValue = true } }
+        // ＋ Reminder opens ready to type (Tim, 2026-12-21), with the new promise's motion (Tim, 2026-12-22).
+        // Not if a picker opened meanwhile, or Details has the keyboard (from /code-review).
+        .opensReadyToType(editing == nil && opened.what.isEmpty, typing: $whatTyping) {
+            page == nil && !detailsTyping
+        }
     }
 
     private var card: some View {
         let who = self.who
-        return NudgeSheet(eyebrow: editing == nil ? who.eyebrow : eyebrow) {
+        return NudgeSheet(
+            eyebrow: editing == nil ? who.eyebrow : eyebrow, editableTitle: $draft.what,
+            titlePrompt: reminderWhatPrompt, titleLimit: .reminder
+        ) {
             ReminderFields(
-                what: $draft.what, details: $draft.details, time: time,
-                happens: draft.happensOn.map(ReminderWords.happens), who: who, showsDetails: showsDetails,
-                whatTyping: $whatTyping, detailsTyping: $detailsTyping, onReturn: returned,
+                details: $draft.details, time: time, happens: draft.happensOn.map(ReminderWords.happens), who: who,
+                showsDetails: showsDetails, detailsTyping: $detailsTyping,
                 changeTime: { if !reading { open(.times) } }, changeHappens: { open(.happens) },
                 changeWho: { open(.who) },
                 addDetails: {
@@ -146,27 +153,18 @@ struct ReminderSheet: View {
                 close()
             }
         }
+        // Return in the title saves, once it has words.
+        .sheetTitleReturn(.done, typing: $whatTyping, action: returned)
         // Saving, the card can't be closed: a failure would go unseen, or a late success close another sheet.
         .disabled(saving)
         .nudgeSheetStaysOpen(saving || draft != opened)
-        // ＋ Reminder opens ready to type (Tim, 2026-12-21). Asked while the sheet still slides up, the keyboard may not
-        // come, so it asks once more.
-        .task {
-            guard editing == nil, opened.what.isEmpty, !gaveKeyboard else { return }
-            gaveKeyboard = true
-            whatTyping = true
-            try? await Task.sleep(for: .milliseconds(500))
-            // Not if a picker opened meanwhile, or Details has the keyboard (from /code-review).
-            guard !Task.isCancelled, !detailsTyping else { return }
-            if !whatTyping, draft.what.isEmpty { whatTyping = true }
-        }
     }
 
     /// On a new card, before the default is read, the server picks it, so a quick Return still saves. A reminder already
     /// made waits for it: a day given to a No day yet reminder needs the default the card shows (from /code-review).
     private var canSave: Bool { draft.canSave && !saving && !(reading && editing != nil) }
 
-    /// Return in What saves, once What has words (Tim, 2026-12-21); before, it does nothing and the keyboard stays.
+    /// Return in the title saves, once it has words (Tim, 2026-12-21); before, it does nothing and the keyboard stays.
     private func returned() {
         if canSave { Task { await save() } }
     }
@@ -236,6 +234,8 @@ struct ReminderSheet: View {
 
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.
     private func open(_ next: ReminderPage) {
+        // Back from the picker, the title doesn't take the keyboard again.
+        whatTyping = false
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
             expanded?.wrappedValue = true
             page = next
