@@ -12,6 +12,20 @@ struct FriendItem: Identifiable, Equatable {
         let year: Int?
     }
 
+    /// Optional, and only for counting ("What's my ratio of girls to guys?"): Nudge's words use names, and nothing
+    /// guesses it from a name (specs/003-friends, "Pronouns"). The raw values are the API's.
+    enum Pronouns: String, CaseIterable {
+        case she, he, they
+
+        var words: String {
+            switch self {
+            case .she: "She/her"
+            case .he: "He/him"
+            case .they: "They/them"
+            }
+        }
+    }
+
     let id: String
     /// The name shown nearly everywhere: the server's short name, "Sam" or "Sam K." when two friends are called Sam.
     let name: String
@@ -32,6 +46,7 @@ struct FriendItem: Identifiable, Equatable {
     /// The last catch-up's day ("YYYY-MM-DD"); nil before the first.
     var lastCaughtUpOn: String? = nil
     let birthday: Birthday?
+    var pronouns: Pronouns? = nil
     let pips: Int
     /// On a break today: the day they're back ("YYYY-MM-DD"), or nil for "Until I'm ready". nil when not on a break.
     let onBreak: Break?
@@ -136,6 +151,7 @@ struct FriendGroup: Identifiable, Equatable {
         var contactId: String?
         var rhythmDays: Int?
         var birthday: FriendItem.Birthday?
+        var pronouns: FriendItem.Pronouns?
     }
 
     /// What adding a friend came to.
@@ -154,7 +170,7 @@ struct FriendGroup: Identifiable, Equatable {
             firstName: friend.firstName, middleName: Self.sent(friend.middleName), lastName: Self.sent(friend.lastName),
             contactId: friend.contactId, rhythmDays: friend.rhythmDays,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
-            startFresh: startFresh ? true : nil)
+            pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) }, startFresh: startFresh ? true : nil)
         var added = Added.failed
         _ = await answered("POST /v1/friends") {
             switch try await api.addFriend(body: .json(body)) {
@@ -194,7 +210,7 @@ struct FriendGroup: Identifiable, Equatable {
     }
 
     /// What can change about a friend with PATCH /v1/friends/:id. Only what's set is sent; the rest stays as it is.
-    struct Change {
+    struct Change: Equatable {
         var firstName: String?
         /// For each: `.some("")` clears it.
         var middleName: String?
@@ -205,22 +221,45 @@ struct FriendGroup: Identifiable, Equatable {
         var rhythmDays: Int??
         /// `.some(nil)` removes the birthday.
         var birthday: FriendItem.Birthday??
+        /// `.some(nil)` clears them.
+        var pronouns: FriendItem.Pronouns??
         var nudgesADay: Int?
         var birthdayNudges: Bool?
+
+        /// What Save on Edit friend sends: only what's different from `friend`, or nil when nothing is. An emptied middle
+        /// or last name is cleared.
+        static func editing(
+            _ friend: FriendItem, firstName: String, middleName: String, lastName: String, contactId: String?,
+            birthday: FriendItem.Birthday?, pronouns: FriendItem.Pronouns?
+        ) -> Change? {
+            var change = Change()
+            let first = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if first != friend.firstName { change.firstName = first }
+            let middle = middleName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if middle != (friend.middleName ?? "") { change.middleName = middle }
+            let last = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if last != (friend.lastName ?? "") { change.lastName = last }
+            if contactId != friend.contactId { change.contactId = .some(contactId) }
+            if birthday != friend.birthday { change.birthday = .some(birthday) }
+            if pronouns != friend.pronouns { change.pronouns = .some(pronouns) }
+            return change == Change() ? nil : change
+        }
     }
 
     func change(_ id: String, _ change: Change) async -> Bool {
-        // An emptied name part and an unlinked contact are cleared with `remove`, since requests never send null.
+        // An emptied name part, an unlinked contact and unpicked pronouns are cleared with `remove`, since requests never send null.
         var removed: [Operations.changeFriend.Input.Body.jsonPayload.removePayloadPayload] = []
         if let middle = change.middleName, Self.sent(middle) == nil { removed.append(.middleName) }
         if let last = change.lastName, Self.sent(last) == nil { removed.append(.lastName) }
         if case .some(nil) = change.contactId { removed.append(.contactId) }
+        if case .some(nil) = change.pronouns { removed.append(.pronouns) }
         let body = Operations.changeFriend.Input.Body.jsonPayload(
             firstName: change.firstName, middleName: change.middleName.flatMap(Self.sent),
             lastName: change.lastName.flatMap(Self.sent), contactId: change.contactId.flatMap { $0 },
             rhythm: change.rhythmDays.map { .init(days: $0) },
             birthday: change.birthday.flatMap { $0 }.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             removeBirthday: change.birthday.map { $0 == nil ? true : nil } ?? nil,
+            pronouns: change.pronouns.flatMap { $0 }.flatMap { .init(rawValue: $0.rawValue) },
             remove: removed.isEmpty ? nil : removed, nudgesADay: change.nudgesADay,
             birthdayNudges: change.birthdayNudges)
         return await answered("PATCH /v1/friends/:id") {
@@ -383,7 +422,8 @@ struct FriendGroup: Identifiable, Equatable {
             lastName: friend.lastName, contactId: friend.contactId, rhythmDays: friend.rhythmDays,
             rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm, nudgesADay: friend.nudgesADay,
             birthdayNudges: friend.birthdayNudges, lastCaughtUpOn: friend.lastCaughtUpOn,
-            birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
+            birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
+            pronouns: friend.pronouns.flatMap { .init(rawValue: $0.rawValue) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }
 }

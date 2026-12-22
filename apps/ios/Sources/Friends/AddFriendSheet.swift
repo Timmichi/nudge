@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Adding a friend (spec F2, flow 1; board "Exploring · adding a friend: names and contact photo"): from Contacts or
 /// by typing a first and last name, then "How close are you?", which fills in a rhythm you can change, then an
-/// optional birthday. The answer to "How close" isn't kept; only the rhythm is (specs/003-friends). Someone with the same
+/// optional birthday and pronouns. The answer to "How close" isn't kept; only the rhythm is (specs/003-friends). Someone with the same
 /// contact or whole name in Recently deleted is asked about first: "Bring back your history with Sam?"
 struct AddFriendSheet: View {
     let photos: ContactPhotos
@@ -28,6 +28,7 @@ struct AddFriendSheet: View {
     @State private var rhythmDays: Int?
     @State private var choosingRhythm = false
     @State private var birthday: FriendItem.Birthday?
+    @State private var pronouns: FriendItem.Pronouns?
     @State private var isAdding = false
     @State private var failed = false
     /// The friend in Recently deleted this one matches, while asking whether to bring them back.
@@ -180,6 +181,8 @@ struct AddFriendSheet: View {
         showsMiddle = !contact.middleName.isEmpty
         lastName = contact.lastName
         birthday = contact.birthday
+        // Picked for the person before; Contacts never fills it in (specs/003-friends, "Pronouns").
+        pronouns = nil
     }
 
     private var closenessStep: some View {
@@ -205,6 +208,7 @@ struct AddFriendSheet: View {
                     Text("Closeness only suggests a rhythm. Change it here or any time.")
                         .font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
                     BirthdayField(birthday: $birthday)
+                    PronounsField(pronouns: $pronouns)
                 }
             }
             .disabled(isAdding)
@@ -234,7 +238,7 @@ struct AddFriendSheet: View {
     private var newFriend: FriendsStore.NewFriend {
         FriendsStore.NewFriend(
             firstName: first, middleName: middleName, lastName: lastName, contactId: picked?.id, rhythmDays: rhythmDays,
-            birthday: birthday)
+            birthday: birthday, pronouns: pronouns)
     }
 
     /// The same contact or whole name is in Recently deleted (no frame drawn; built like the other sheets): bring
@@ -306,6 +310,35 @@ struct RhythmPicker: View {
             }
             ChoicePill("No rhythm", selected: days == nil) { days = nil }
         }
+    }
+}
+
+/// Optional pronouns, the last row on Add a friend and Edit friend (specs/003-friends, "Pronouns"; board "Exploring ·
+/// pronouns on a friend"): three pills, none picked to start. Tapping the picked one again clears it.
+/// At the accessibility text sizes they stack, so every choice stays on one line.
+struct PronounsField: View {
+    @Binding var pronouns: FriendItem.Pronouns?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        NudgeField("Pronouns") {
+            let layout =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: NudgeSpace.s)) : AnyLayout(HStackLayout(spacing: NudgeSpace.s))
+            layout {
+                ForEach(FriendItem.Pronouns.allCases, id: \.self) { choice in
+                    ChoicePill(choice.words, selected: pronouns == choice) {
+                        pronouns = Self.tapping(choice, picked: pronouns)
+                    }
+                }
+            }
+            .padding(.top, NudgeSpace.xs)
+        }
+    }
+
+    /// What's picked after tapping `choice`: that one, or nothing when it was already picked.
+    static func tapping(_ choice: FriendItem.Pronouns, picked: FriendItem.Pronouns?) -> FriendItem.Pronouns? {
+        picked == choice ? nil : choice
     }
 }
 

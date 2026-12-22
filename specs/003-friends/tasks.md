@@ -11,7 +11,7 @@ Status: approved by Tim 2026-12-22. One small PR each, stacked with `gh stack`. 
   `"she"`; left out reads back `null`; `PATCH` with `pronouns: "they"` changes it and with `remove: ["pronouns"]`
   empties it; both at once is 400; `"her"` is 400; a friend saved before the migration reads `null`; B can't set A's
   friend's pronouns (404). The generated Swift client has the three values.
-- [ ] **P2. The Pronouns row on Add a friend and Edit friend** (iOS). Shows: picking He/him and adding Noah saves
+- [x] **P2. The Pronouns row on Add a friend and Edit friend** (iOS). Shows: picking He/him and adding Noah saves
   `he`; tapping He/him again clears it; on Edit, picking They/them and Save sends only `pronouns`, clearing sends
   `remove: ["pronouns"]`, and Save with no change sends nothing. Screenshots of every board frame: empty, each choice
   picked, and a long name, on both sheets.

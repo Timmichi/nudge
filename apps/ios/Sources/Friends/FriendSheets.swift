@@ -135,6 +135,7 @@ struct EditFriendSheet: View {
     @State private var photoTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
     @State private var birthday: FriendItem.Birthday?
+    @State private var pronouns: FriendItem.Pronouns?
 
     init(friend: FriendItem, store: FriendsStore, photos: ContactPhotos, close: @escaping () -> Void) {
         self.friend = friend
@@ -146,6 +147,7 @@ struct EditFriendSheet: View {
         _lastName = State(initialValue: friend.lastName ?? "")
         _contactId = State(initialValue: friend.contactId)
         _birthday = State(initialValue: friend.birthday)
+        _pronouns = State(initialValue: friend.pronouns)
     }
 
     private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -179,6 +181,7 @@ struct EditFriendSheet: View {
                 }
             }
             BirthdayField(birthday: $birthday)
+            PronounsField(pronouns: $pronouns)
         }
         .task { await checkLink() }
         .onDisappear { photoTask?.cancel() }
@@ -215,20 +218,12 @@ struct EditFriendSheet: View {
         }
     }
 
-    /// Sends only what changed; an emptied middle or last name is cleared.
+    /// Sends only what changed; with nothing changed, the sheet closes and nothing is sent.
     private func save() async -> Bool {
-        var change = FriendsStore.Change()
-        if first != friend.firstName { change.firstName = first }
-        let middle = middleName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if middle != (friend.middleName ?? "") { change.middleName = middle }
-        let last = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if last != (friend.lastName ?? "") { change.lastName = last }
-        if contactId != friend.contactId { change.contactId = .some(contactId) }
-        if birthday != friend.birthday { change.birthday = .some(birthday) }
-        let nothing =
-            change.firstName == nil && change.middleName == nil && change.lastName == nil
-            && change.contactId == nil && change.birthday == nil
-        if nothing { return true }
+        let edited = FriendsStore.Change.editing(
+            friend, firstName: firstName, middleName: middleName, lastName: lastName, contactId: contactId,
+            birthday: birthday, pronouns: pronouns)
+        guard let change = edited else { return true }
         return await store.change(friend.id, change)
     }
 }
