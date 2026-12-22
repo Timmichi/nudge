@@ -7,6 +7,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { learnedName } from "../../rules/note-tags.js";
 import { allYourFriends } from "../promises/store.js";
+import { endLineNudges } from "./line-nudges.js";
 import { type Db, type Page, readPage } from "./pages.js";
 import { yourFriends } from "./save-page.js";
 
@@ -135,12 +136,15 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         }
         await tagAsYours(db, userId, noteId, lineId, [...new Set(change.tags?.add ?? [])]);
         for (const friendId of new Set(change.tags?.add ?? [])) await learnName(db, userId, text, friendId);
-        if ((change.tags?.remove ?? []).length > 0) {
+        const removed = change.tags?.remove ?? [];
+        if (removed.length > 0) {
           await db.query("update note_tags set state = 'removed' where line_id = $1 and user_id = $2 and friend_id = any($3::uuid[])", [
             lineId,
             userId,
-            change.tags?.remove,
+            removed,
           ]);
+          // The nudge the line made for them ends with their tag.
+          await endLineNudges(db, userId, [lineId], { friendIds: removed });
         }
         if (change.me !== undefined) {
           await db.query("update note_lines set about_me = $3 where id = $1 and user_id = $2", [lineId, userId, change.me]);
@@ -157,6 +161,11 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         if (date !== undefined) {
           const where = "where line_id = $1 and user_id = $2 and place = $3";
           const at = [lineId, userId, date.place];
+          // Fixed or removed, the date's nudge ends; That's right keeps it.
+          if (date.to !== "confirm") {
+            const was = await db.query<{ starts_on: string }>(`select starts_on::text from note_line_dates ${where}`, at);
+            for (const row of was.rows) await endLineNudges(db, userId, [lineId], { on: row.starts_on });
+          }
           // No date keeps it as removed, never shown, so the same words don't bring it back (Tim, 2026-12-21).
           if (date.to === null) await db.query(`update note_line_dates set state = 'removed' ${where}`, at);
           else if (date.to === "confirm") await db.query(`update note_line_dates set state = 'confirmed' ${where}`, at);

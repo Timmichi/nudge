@@ -4,6 +4,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
+import { endLineNudges } from "./line-nudges.js";
 import { FIRST_WORDS, type Page, readPage } from "./pages.js";
 
 // A page in Recently deleted: its day, title and first words, when it was deleted and that day (your local date).
@@ -34,12 +35,16 @@ export function createNoteBin(pool: pg.Pool): NoteBin {
         // Under the note lock, as every save takes it, so a line saved at the same moment lands before the page goes
         // (and goes with it) or is refused after (from /code-review).
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
-        const deleted = await db.query("update notes set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and day = $2", [
-          userId,
-          day,
-          now,
-        ]);
-        return deleted.rowCount !== 0;
+        const deleted = await db.query<{ id: string }>(
+          "update notes set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and day = $2 returning id",
+          [userId, day, now],
+        );
+        const note = deleted.rows[0];
+        if (note === undefined) return false;
+        // Its open nudges end at once and stay ended after Restore (spec item 9).
+        const lines = await db.query<{ id: string }>("select id from note_lines where note_id = $1 and user_id = $2", [note.id, userId]);
+        await endLineNudges(db, userId, lines.rows.map((l) => l.id));
+        return true;
       });
     },
     async deleteNoteNow(userId, day) {
