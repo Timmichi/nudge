@@ -262,8 +262,9 @@ final class ReminderJourneyTests: XCTestCase {
         let mark = app.buttons["Details"].firstMatch
         XCTAssertTrue(mark.waitForExistence(timeout: 10), "Saved, the row should show its note mark")
         mark.tap()
+        let details = "The shop on Elm St, next to the bakery, open until 6 PM on weekdays"
         XCTAssertTrue(
-            app.textFields.matching(NSPredicate(format: "value == %@", "The shop on Elm St, next to the bakery, open until 6 PM on weekdays")).firstMatch
+            app.textFields.matching(NSPredicate(format: "value == %@", details)).firstMatch
                 .waitForExistence(timeout: 5), "The bubble should hold the new details")
     }
 
