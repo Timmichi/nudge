@@ -115,8 +115,9 @@ and details he can see at a glance.
 7. **iOS asks to send notifications right after the first save that will ping** (a reminder, or a promise with
    Remind me on). If they're off, the tray and the Remind me row show one quiet line, "Notifications are off · Turn
    on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
-8. **The friend's face on a notification comes later;** the friend's name leads the title for now. *Why:* the face
-   needs an extra iOS extension and Apple's messaging-notification setup; the name already says who.
+8. **The friend's face on a notification comes later;** for now the title's line names them ("Read bible with Rachel";
+   Tim, 2026-12-21, was "Rachel · Read bible"). *Why:* the face needs an extra iOS extension and Apple's
+   messaging-notification setup; the name already says who.
 
 ## Smaller rules, approved with the spec
 
@@ -144,7 +145,7 @@ and details he can see at a glance.
   opens the check-in. The evening review is not sent when nothing is on tomorrow.
 - A ping more than an hour late (the server was down) isn't sent: it's already in the tray.
 - Deleting a friend takes their reminders to Recently deleted with them; a friend on a break still gets your pings.
-- Starting copy, to tune: the evening review "Tomorrow: Dinner with Noah and 2 more" / "Moving or calling one off
+- Starting copy, to tune: the evening review "Tomorrow: Dinner with Noah, and 2 more plans" / "Moving or calling one off
   tonight won't count against you."; the 6 PM one "Basketball with Sam is still open" / "and 1 more · answer by 3 AM".
 
 ## Not in F11
