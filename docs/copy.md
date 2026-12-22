@@ -23,8 +23,10 @@ People save friends with emoji ("Rachel ❤️"), often from their phone's conta
 - **Inside a sentence, use the plain name:** the name with emoji and decorative symbols taken out ("Rachel"). That covers body text, headers, row titles, buttons, possessives ("Rachel's birthday"), notifications, Nudge's chat lines, the titles Nudge writes, and what is sent to the AI.
 - **A name that is only emoji** ("🐶") stays as saved, since nothing would be left.
 - **Only the name is cleaned.** Emoji you type into a title or details stay.
+- **A promise or reminder's line names the thing, then the friend:** "Read bible with Rachel", "Dinner with Noah", "Text Jeun". A title that already names them stays as typed ("Call June"); them, him and her become the name ("Text them" is "Text Jeun", "Ask her mom" is "Ask Jeun's mom"); a verb like Text, Call or Ask takes the name straight after it ("Ask Jeun how the offer went"); anything else gets "with" the name, or "for" when it counts as Give or Help ("Flowers for Rachel"). Several friends read "Rachel & Jeun" or "Rachel, Jeun & Noah", and "Rachel +2" where one line must fit. Tim asked on 2026-12-21, after "Text them with Jeun" in Coming up and "Rachel · Read bible" in a ping. Coming up, the check-in, pings and Nudge's own notifications show this same line. The check-in asks "Still want to text Jeun?", or "Still want hotpot with Rachel?" when the line doesn't start with a verb.
+- **"And 1 more" names what it counts** when a name is next to it: "Tomorrow: Hotpot with Rachel, and 1 more plan", never "Hotpot with Rachel and 1 more", which reads as another person. Where nudges are counted too, say what to do with them: "Basketball with Sam, and 2 more to answer from Monday".
 
-In code: `plainName` (`apps/api/src/rules/friend-names.ts`, and the app's own of the same name).
+In code: `plainName` (`apps/api/src/rules/friend-names.ts`, and the app's own of the same name), and the line, `sentenceOf` (`apps/api/src/rules/sentences.ts`), which the API sends as `sentence` and `shortSentence`.
 
 ## Never sound like AI
 
