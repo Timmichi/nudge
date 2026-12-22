@@ -257,6 +257,9 @@ struct HomeView: View {
                     // goes back from each of them.
                     .swipeBack()
                 }
+                // A friend's page reads What Nudge knows and their lines, and opens a day's note, through Notes.
+                .environment(notes)
+                .environment(chrome)
                 .nudgeSheet(
                     isPresented: Binding {
                         today.sheet != nil

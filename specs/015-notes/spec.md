@@ -462,6 +462,10 @@ everything".
   could be dropped).
 - After **Not replaced**, editing the newer line can replace the old fact again.
 
+- A friend's page shows replaced facts struck through with **Not replaced**: the server sends them (`knows.replaced`),
+  and the What Nudge knows component needs a struck-through row first (a NudgeUI change for Tim to approve).
+- The mic and Tidy on the Notes tab (I7): speaking a note, and Tidy turning a long paragraph into one line per
+  thought.
 - A day-before nudge for a dated line ("Noah's interview is tomorrow").
 - Notes written by other people or imported (calendar titles, contact cards): re-test injection first (spec 010).
 - Addresses and other personal details masked like phone numbers.
