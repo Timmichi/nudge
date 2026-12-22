@@ -59,7 +59,9 @@ change nothing the chat does until L6 offers the tools.
   matching friend with its count and 2 quotes, 20 with one friend, the 100-line limit and `leftOut`; no untagged, Me, crisis, removed-fact, replaced-fact or Recently deleted
   line; facts come as `fact`; numbers carry on from the notes sent.
 - [ ] **L4. `friend_numbers`** (`rules/friend-numbers.ts` pure, then its query). Shows: the `rhythmKept` worked
-  examples; sort and ties; a friend on a break; rhythm None gives null.
+  examples; sort and ties; a friend on a break; rhythm None gives null; with 9 she, 7 he, 2 they and 5 not set,
+  `count_by: "pronouns"` gives those four numbers and `pronouns: ["he"]` lists only the 7; no friend row has a
+  `pronouns` field. Needs `friends.pronouns` (specs/003-friends, tasks P1).
 - [ ] **L5. `find_promises` and `days`**, with "since …" and "before …" added to `lineDate`. Shows: the state
   mapping against `rules/promises.ts`; `count_by` groups; "last month" on Dec 22 is Nov 1 to Nov 30; 20 listed, counts
   for the whole range; 30 things and 92 days for `days`; no birthdays; Recently deleted never counts.

@@ -60,7 +60,7 @@ your tap on a card; no tool writes.
 | Table | What it holds | Read by | Written by (after your tap) | Never reachable |
 |---|---|---|---|---|
 | users | Your account: time zone, consent, the pause, notification settings, what the streak sheet showed | Every tool, for your time zone only (code works out today; Claude never sees the row) | No tool | Consent, the pause, settings, sign-in: never |
-| friends | Each friend: names, rhythm, last catch-up, pips, break, birthday, nudges a day | find_notes, find_promises, friend_numbers, days, find_reminders, find_nudges, find_done (labels and plain short names); friend_numbers (rhythm, pips, break) | propose_rhythm, propose_break (Later) | Contact id, birthday, other names, hidden patterns, last names beyond the list sent |
+| friends | Each friend: names, rhythm, last catch-up, pips, break, birthday, pronouns, nudges a day | find_notes, find_promises, friend_numbers, days, find_reminders, find_nudges, find_done (labels and plain short names); friend_numbers (rhythm, pips, break; pronouns only to filter or count) | propose_rhythm, propose_break (Later) | Contact id, birthday, other names, hidden patterns, last names beyond the list sent |
 | friend_changes | History of what you changed by hand on a friend (rhythm now) | friend_numbers, to replay past rhythms (Later) | No tool (routes write it) |  |
 | pip_changes | History of each friend's pips and why they moved | No tool for now (friend_numbers reads today's pips from friends) | No tool (the check-in writes it) | Reasons and history, for now |
 | bubbles | Every promise, nudge and "We caught up": what, day, time, kind, place, moves, drafts | find_promises, days, friend_numbers, find_nudges, find_done | propose_promise (Now, today's cards), propose_change, propose_call_off, propose_done, propose_delete (Next), propose_restore, propose_new_day (Later) | Text drafts, the reroll count, place and details (only the promise's line goes) |
@@ -88,7 +88,7 @@ phrasings are what you might type; Claude picks the tool and fills in the filter
 |---|---|---|---|---|---|---|
 | `find_notes` | read | words: 0 to 5 words Claude picks (the thing and close words); friends: labels, empty for all; when: your words for when it was written, or empty | Every friend with a match: name, how many lines matched, and up to 2 as quotes (up to 20 when one friend is named), each with written day, date, who it may reach; facts from What Nudge knows. A safety limit of 100 quoted lines; past it every friend is still listed by name and count, and the result says how many friends and lines were left unquoted | note_lines, note_tags, note_line_dates, notes, friends | "Which of my friends would be down to grab sushi?"; "What did I note about Sam's job?"; "Did Mom have an operation?"; "Who's into hiking?"; "What did I write about Priya last week?" | Now |
 | `find_promises` | read | friends: labels, "me", or empty for all; when: day words or empty for all time; states: open, kept, called_off, broken, they_cancelled, moved; kinds: Counts as kinds; words: in the title, or empty; count_by: none, friend, month, state or kind | Counts (made, kept, called off, broken, they cancelled, open), grouped by count_by, and up to 20 promises newest first, each with a ref for a proposal | bubbles, bubble_members, friends | "How many promises have I made with Noah since September?"; "Who do I make the most plans with?"; "How many promises did I break last month?"; "What did I promise Priya?"; "Do I keep my promises to myself?" | Now |
-| `friend_numbers` | read | friends: labels, empty for all; days: 7 to 365 (default 90); sort: most_done, most_met_up, rhythm_kept, longest_since; most: 1 to 20 | Per friend: rhythm, days kept on rhythm, last time you did something, last meet-up, how many of each, promises counted, pips, on a break | friends, bubbles, bubble_members, friend_changes (Later) | "Who are my closest friends?"; "Who do I keep the rhythm with the most?"; "Who haven't I seen in a while?"; "How am I doing with Leo?"; "Who do I meet up with most?" | Now |
+| `friend_numbers` | read | friends: labels, empty for all; pronouns: she, he, they, not_set, empty for all; days: 7 to 365 (default 90); sort: most_done, most_met_up, rhythm_kept, longest_since; most: 1 to 20; count_by: none or pronouns | Per friend: rhythm, days kept on rhythm, last time you did something, last meet-up, how many of each, promises counted, pips, on a break; with count_by pronouns, how many friends have each | friends, bubbles, bubble_members, friend_changes (Later) | "Who are my closest friends?"; "Who do I keep the rhythm with the most?"; "Who haven't I seen in a while?"; "How am I doing with Leo?"; "What's my ratio of girls to guys?"; "Which of my guy friends haven't I seen in a while?" | Now |
 | `days` | read | when: day words ("this weekend", "last Saturday"), at most 92 days; empty for the next 14 | Each day's promises, reminders and (for today) nudges, at most 30, each with a ref | bubbles, bubble_members, reminders, friends | "What do I have this weekend?"; "Am I free Friday night?"; "What's on next week?"; "What did I do last Saturday?" | Now |
 | propose_promise, propose_reminder, propose_note | write (proposal) | Today's card fields (what, day words, time words, friends, Counts as, ping) | A filled card; the tap saves it through POST /v1/bubbles, POST /v1/reminders, POST /v1/notes/today/lines | bubbles, bubble_members, reminders, reminder_pings, notes, note_lines | "Dinner with Noah Friday at 7"; "Remind me to call Mom Sunday"; "Add to my notes: Priya's vegetarian"; "Noah is going to Indonesia in 4 months" | Now (built: the answer form's cards) |
 | `find_reminders` | read | friends; when; state: open, done, no_day; words | Up to 20 reminders with day, next ping and a ref | reminders, reminder_pings, friends | "What are my reminders for Mom?"; "When will it remind me about Ana's birthday?"; "Which reminders have no day?"; "Did I get Priya the card?" | Next |
@@ -161,12 +161,16 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
 - Never: details, places, Text drafts, the notes behind a promise.
 
 **`friend_numbers`: what code counts about friends.**
-- Input: `{ "friends": [], "days": 90, "sort": "most_done", "most": 10 }`. `friends`: labels, or [] for all. `days`:
-  7 to 365. `sort`: `most_done`, `most_met_up`, `rhythm_kept` or `longest_since`. `most`: 1 to 20.
+- Input: `{ "friends": [], "pronouns": [], "days": 90, "sort": "most_done", "most": 10, "count_by": "none" }`.
+  `friends`: labels, or [] for all. `pronouns`: any of `she`, `he`, `they`, `not_set`, or [] for all (see
+  "Pronouns" below). `days`: 7 to 365. `sort`: `most_done`, `most_met_up`, `rhythm_kept` or `longest_since`. `most`:
+  1 to 20. `count_by`: `none`, or `pronouns`.
 - Gives back: `{ "since": "2026-09-23", "of": 23, "friends": [{ "friend": "f2", "name": "Priya", "rhythm": "every 2
   weeks", "rhythmKept": { "days": 84, "of": 90 }, "lastDid": "2026-12-19", "lastMetUp": "2026-12-12", "done": 11,
   "metUp": 9, "promises": { "made": 6, "kept": 5, "calledOff": 1, "broken": 0, "theyCancelled": 0, "open": 1 },
-  "pips": 5, "onBreak": false }] }`, sorted by code, ties by first name.
+  "pips": 5, "onBreak": false }] }`, sorted by code, ties by first name. With `count_by: "pronouns"` it also gives
+  back `"byPronouns": { "she": 9, "he": 7, "they": 2, "notSet": 5 }`, counted over every friend the filters match
+  (friends on a break included), not only the `most` listed. Friend rows never carry a `pronouns` field.
 - How code counts (pure functions in `rules/`, beside `rules/patterns.ts`, which counts What Nudge knows' patterns the
   same way):
   - `done`: days in the window you did something for them (any bubble with them done, as a catch-up counts), and
@@ -176,7 +180,21 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
     catch-ups and "Sam cancelled" days up to that day. With rhythm None, `null`. Today's rhythm stands for every day
     (Later: replay changes from `friend_changes`).
   - `promises`: as `find_promises` counts them, in the window.
-- Never: birthdays, contact details, stars, pip history.
+- Never: birthdays, contact details, stars, pip history, a friend's pronouns on their own row.
+
+**Pronouns** (specs/003-friends, "Pronouns"; decision 2026-12-22). Each friend can have She/her, He/him or
+They/them, set by you on Add a friend or Edit friend, or nothing.
+- "What's my ratio of girls to guys?" is `friend_numbers { pronouns: [], count_by: "pronouns", … }`. Nudge counts
+  She/her against He/him and always says the rest: "Of your 23 friends, 9 are she/her and 7 are he/him, so 9 to 7.
+  2 are they/them and 5 aren't set." With none set: "None of your friends have pronouns set yet. Add them when you edit a
+  friend."
+- "Which of my guy friends haven't I seen in a while?" is `friend_numbers { pronouns: ["he"], sort:
+  "longest_since", … }`: the filter picks the friends, and the answer names them as usual.
+- Code does the counting. Nudge never guesses pronouns from a name, a photo or the words in a note, and a friend
+  without pronouns stays in "not set", never in a guess.
+- The field reaches the AI only this way: as `byPronouns` counts, or as the friends a `pronouns` filter matched. It is
+  never in the friends list sent with every message, and no other tool returns it.
+- Nudge's own words still use names, never he or she (`docs/copy.md`, rule 3).
 
 **`days`: what's on some days.**
 - Input: `{ "when": "this weekend" }`, read by code as above, past or ahead, at most 92 days; "" for the next 14 days
@@ -219,8 +237,8 @@ short name, and counts as sent for the rest of that answer.
 ## What Nudge can't answer
 
 Some questions need data Nudge doesn't keep. Then Nudge says it doesn't know, plainly, and never guesses:
-- **Gender.** "What's my ratio of girls to guys?" Friends have no gender field, and Nudge never guesses gender from a
-  name, a photo or the words in a note: "Nudge doesn't know your friends' genders, so it can't count that."
+- **Gender beyond pronouns.** Nudge knows only the pronouns you set (see "Pronouns" above), and never guesses from a
+  name, a photo or the words in a note. Friends without pronouns are counted as "not set".
 - **What happens outside Nudge.** "How often do I text Priya?" Nudge doesn't see your messages or calls; it knows only
   what you marked done ("You've marked 6 texts to Priya done since September").
 - **Things not in your notes.** Ages, where friends live, how they know each other: only if a note says so, found by
