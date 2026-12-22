@@ -151,8 +151,8 @@ enum PromiseCalls {
 
     /// POST /bubbles with the app's id, so a resend answers with the promise already made. Answers whether this call
     /// made it (201), or found it made by an earlier try (200), maybe with that try's fields.
-    /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (on, at the default
-    ///   pings), `.off` switches it off, `.pings` replaces the default.
+    /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (the chat's card,
+    ///   which has no row), `.on` is on at the default pings, `.off` switches it off, `.pings` replaces the default.
     static func make(_ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil) async
         -> Saving.Answer<Bool>
     {
@@ -280,14 +280,39 @@ extension PromiseCalls.Fields {
     }
 }
 
-/// A new promise's Remind me row, when changed on the card (specs/012-reminders, spec 7).
+/// A new promise's Remind me row (specs/012-reminders, spec 7).
 enum NewReminder: Equatable, Sendable {
+    /// On at the server's default pings.
+    case on
     case off
     case pings([ReminderItem.Ping])
 
-    /// What the New promise card's row sends: nothing while it's the default; `.off` when it shows off.
-    static func from(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> NewReminder? {
-        shownOn(on: on, picked: picked, defaults: defaults) ? picked.map { .pings($0) } : .off
+    /// The switch before it's touched (Tim, 2026-12-21): on with a time, or with a time picked by hand; off with
+    /// neither.
+    static func startsOn(time: String?, picked: [ReminderItem.Ping]?) -> Bool { time != nil || picked != nil }
+
+    /// The times picked by hand, and whether the default ones go with them.
+    struct Kept: Equatable {
+        var picked: [ReminderItem.Ping]?
+        var joinsDefaults: Bool
+    }
+
+    /// The row's times once the day or time changes (Tim, 2026-12-21: code never changes a time picked by hand): the
+    /// default ones taken out, as the new default takes their place; nil picked when only default ones were there.
+    static func handPicked(_ picked: [ReminderItem.Ping], defaults: [ReminderItem.Ping]?) -> Kept {
+        let hand = picked.filter { !(defaults ?? []).contains($0) }
+        return .init(picked: hand.isEmpty ? nil : hand, joinsDefaults: hand.count < picked.count)
+    }
+
+    /// Times picked by hand with the default ones, each once, soonest first.
+    static func joined(_ picked: [ReminderItem.Ping], defaults: [ReminderItem.Ping]?) -> [ReminderItem.Ping] {
+        Array(Set(picked + (defaults ?? []))).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
+    }
+
+    /// What the New promise card's row sends: what it shows, since on with no time differs from the server's default.
+    static func from(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> NewReminder {
+        guard shownOn(on: on, picked: picked, defaults: defaults) else { return .off }
+        return picked.map { .pings($0) } ?? .on
     }
 
     /// The row's switch: off when switched off, or when the default is known to be none (every default time has
@@ -298,6 +323,7 @@ enum NewReminder: Equatable, Sendable {
 
     fileprivate var sent: Operations.makePromise.Input.Body.jsonPayload.reminderPayload {
         switch self {
+        case .on: .init(on: true)
         case .off: .init(on: false)
         case .pings(let pings): .init(pings: pings.map { .init(day: $0.day, time: $0.time) })
         }

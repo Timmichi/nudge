@@ -42,14 +42,18 @@ struct PromiseCallsTests {
         #expect(sent["place"] == nil)
     }
 
-    // specs/012-reminders, spec 7 and plan.md "Changed": a new promise's Remind me row left as it is sends no
-    // `reminder` (the server's default, on); switched off sends `on: false`; times picked replace the default. Break:
+    // specs/012-reminders, spec 7 and plan.md "Changed": a promise made with no Remind me row (the chat's card) sends
+    // no `reminder` (the server's default); on sends `on: true`, as the server starts one with no time off; switched
+    // off sends `on: false`; times picked replace the default. Break: a promise with no time switched on but saved off,
     // the row switched off but the promise still pinging, or picked times dropped for the default.
-    @Test func aNewPromiseSendsItsRemindMeRowOnlyWhenChanged() async throws {
+    @Test func aNewPromiseSendsItsRemindMeRow() async throws {
         let id = "11111111-1111-4111-8111-111111111111"
         let left = StubTransport(status: .created, json: "{}")
         _ = await PromiseCalls.make(api(left), id: id, Self.basketball)
         #expect(try body(left)["reminder"] == nil)
+        let on = StubTransport(status: .created, json: "{}")
+        _ = await PromiseCalls.make(api(on), id: id, Self.basketball, reminder: .on)
+        #expect(try body(on)["reminder"] as? [String: Bool] == ["on": true])
         let off = StubTransport(status: .created, json: "{}")
         _ = await PromiseCalls.make(api(off), id: id, Self.basketball, reminder: .off)
         #expect(try body(off)["reminder"] as? [String: Bool] == ["on": false])
@@ -62,15 +66,39 @@ struct PromiseCallsTests {
     }
 
     // Spec 7 ("with no ping still to come it starts off"): when every default time has passed and none was picked,
-    // the New promise card's switch shows off, as the server will make it; a default not read yet leaves it to the
-    // server. Break: the row showing on while the promise is made with its reminder off.
+    // the New promise card's switch shows off, as the server will make it; on with a default not read yet, the server
+    // picks the pings. Break: the row showing on while the promise is made with its reminder off.
     @Test func aNewPromiseWithNoTimeLeftShowsRemindMeOff() {
         let five = ReminderItem.Ping(day: "2026-12-12", time: "17:00")
         #expect(!NewReminder.shownOn(on: true, picked: nil, defaults: []))
         #expect(NewReminder.from(on: true, picked: nil, defaults: []) == .off)
-        #expect(NewReminder.from(on: true, picked: nil, defaults: nil) == nil)
+        #expect(NewReminder.from(on: true, picked: nil, defaults: nil) == .on)
+        #expect(NewReminder.from(on: true, picked: nil, defaults: [five]) == .on)
         #expect(NewReminder.from(on: true, picked: [five], defaults: []) == .pings([five]))
         #expect(NewReminder.from(on: false, picked: [five], defaults: [five]) == .off)
+    }
+
+    // Spec 7 (Tim, 2026-12-21): the New promise card's Remind me starts on with a time and off without, and a time
+    // picked by hand keeps it on with the promise's time taken away. Break: "Gym, Fri" with no time pinging at 9 AM
+    // unasked, "Dinner, Fri 7 PM" starting off, or a ping picked by hand switched off by removing the time.
+    @Test func aNewPromiseStartsRemindMeOnOnlyWithATime() {
+        let five = ReminderItem.Ping(day: "2026-12-12", time: "17:00")
+        #expect(NewReminder.startsOn(time: "19:00", picked: nil))
+        #expect(!NewReminder.startsOn(time: nil, picked: nil))
+        #expect(NewReminder.startsOn(time: nil, picked: [five]))
+    }
+
+    // Tim, 2026-12-21: code never changes a time picked by hand, so a change of day or time keeps the picked ones and
+    // takes out only the default ones, which the new default replaces (from /code-review). Break: Thu 9 AM, picked
+    // beside the default 6 PM for "Dinner 7 PM", dropped when the time moves, or 6 PM kept for a 9 PM dinner.
+    @Test func aNewPromiseKeepsTimesPickedByHand() {
+        let thu = ReminderItem.Ping(day: "2026-12-17", time: "09:00")
+        let six = ReminderItem.Ping(day: "2026-12-18", time: "18:00")
+        #expect(NewReminder.handPicked([thu, six], defaults: [six]) == .init(picked: [thu], joinsDefaults: true))
+        #expect(NewReminder.handPicked([thu], defaults: [six]) == .init(picked: [thu], joinsDefaults: false))
+        #expect(NewReminder.handPicked([six], defaults: [six]) == .init(picked: nil, joinsDefaults: true))
+        let eight = ReminderItem.Ping(day: "2026-12-18", time: "20:00")
+        #expect(NewReminder.joined([thu], defaults: [eight]) == [thu, eight])
     }
 
     // Spec "Moving": a new day goes with an action id (the server's change, which Undo takes back); a change sends only

@@ -321,6 +321,47 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(quiet.waitForExistence(timeout: 10), "Switched off and saved, the bell should go")
     }
 
+    /// Spec 7 (Tim, 2026-12-21): on the New promise card, Remind me starts off with no time; adding a time turns it on
+    /// an hour before, and removing the time turns it back off. Break: "Gym" with no time pinging at 9 AM unasked, or
+    /// the switch not following the time.
+    @MainActor
+    func testANewPromiseRemindsYouOnlyWithATime() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).allElementsBoundByIndex
+            .first { $0.isHittable }?.tap()
+        let plus = app.buttons["New promise"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10), "＋ Promise should be on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("noa\n")
+        app.typeText("Gym\n")
+        XCTAssertTrue(app.textFields["Day"].waitForExistence(timeout: 3))
+        app.typeText("tom\n")
+        XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3))
+        app.typeText("no\n")
+        let remindMe = app.switches.matching(NSPredicate(format: "label CONTAINS 'Remind me'")).firstMatch
+        let ping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminder at'")).firstMatch
+        XCTAssertTrue(remindMe.waitForExistence(timeout: 5), "The New promise card should show Remind me")
+        XCTAssertEqual(remindMe.value as? String, "0", "With no time, Remind me should start off")
+        XCTAssertFalse(ping.exists, "Off, no ping should show")
+        attachScreenshot(named: "22-no-time-off")
+
+        // The wheel opens on a time and sets it: Remind me turns on, an hour before it.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add a time'")).firstMatch.tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        XCTAssertTrue(ping.waitForExistence(timeout: 5), "With a time, Remind me should turn on with its ping")
+        XCTAssertEqual(remindMe.value as? String, "1")
+        attachScreenshot(named: "23-time-on")
+
+        app.buttons["Remove the time"].tap()
+        XCTAssertTrue(ping.waitForNonExistence(timeout: 5), "Without the time, Remind me should turn back off")
+        XCTAssertEqual(remindMe.value as? String, "0")
+    }
+
     /// Spec "Smaller rules": Remind me on "Still want to?", right after calling off today's Basketball with Noah, saves a
     /// reminder for today at once: the pill says when it pings, and the tray lists it. Break: the old "Reminders are
     /// coming soon" pill, or a reminder that isn't in the tray.

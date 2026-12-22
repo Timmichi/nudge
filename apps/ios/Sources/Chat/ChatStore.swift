@@ -488,8 +488,8 @@ import Observation
         }
     }
 
-    /// A promise is made as by hand (its "remind me at 6" waits for spec 012's promise reminders, which link it to the
-    /// promise and show it as the bell); a reminder and a note line go to their own routes.
+    /// A promise is made as by hand, with the pings Nudge read from what was said ("remind me at 6") still to come, or
+    /// else the server's default; a reminder and a note line go to their own routes.
     private nonisolated static func saveOnce(_ api: Client, _ card: ProposedCard, id: String) async
         -> Saving.Answer<Saving.Saved>
     {
@@ -503,7 +503,11 @@ import Observation
             let fields = PromiseCalls.Fields(
                 text: card.what, details: card.details, countsAs: card.kindOfPromise, day: day, time: card.time,
                 place: "", friendIds: card.friendIds)
-            return await PromiseCalls.make(api, id: id, fields).map { _ in Saving.Saved() }
+            // A ping passed since Nudge answered is left out: the server refuses a ping in the past.
+            let pings = card.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
+                .filter { ping in ReminderWords.moment(ping).map { $0 > .now } ?? false }
+            return await PromiseCalls.make(api, id: id, fields, reminder: pings.isEmpty ? nil : .pings(pings))
+                .map { _ in Saving.Saved() }
         }
     }
 

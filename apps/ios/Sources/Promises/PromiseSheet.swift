@@ -47,10 +47,12 @@ struct PromiseSheet: View {
     /// Its reminder's pings still to come before a move this card made, and the day and time moved from: "Reminder
     /// moved to Sat 6 PM · Keep the old time" (spec 7) until the card closes.
     @State private var movedFrom: (pings: [ReminderItem.Ping], when: String)?
-    /// A new promise's Remind me row: on by default; its pings once picked by hand (nil: the server's default, read
-    /// into `defaultPings` for the day and time on the card).
-    @State private var newRemindOn = true
+    /// A new promise's Remind me row: its switch once touched (nil: NewReminder.startsOn); its pings once picked by
+    /// hand (nil: the server's default, read into `defaultPings` for the day and time on the card).
+    @State private var newRemindOn: Bool?
     @State private var newPings: [ReminderItem.Ping]?
+    /// The default pings show beside `newPings`: a default one was among them when the day or time changed.
+    @State private var newDefaultsJoin = false
     @State private var defaultPings: [ReminderItem.Ping]?
     @Environment(\.nudgeSheetExpanded) private var expanded
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -105,8 +107,13 @@ struct PromiseSheet: View {
         let fields: PromiseCalls.Fields
         let people: [PromiseItem.Friend]
         switch mode {
-        case .new(let friends, let text, let day, _):
+        case .new(let friends, let text, let day, let reminder):
             people = friends
+            // From a reminder's "Make it a promise": its times still to come, as picked by hand.
+            let toCome = reminder.map(PromiseRemindMe.toCome)?.filter { ping in
+                ReminderWords.moment(ping).map { $0 > .now } ?? false
+            }
+            _newPings = State(initialValue: toCome?.isEmpty == false ? toCome : nil)
             _whoPick = State(initialValue: WhoPick(picked: friends.map(\.id)))
             fields = .init(
                 text: text, details: "", countsAs: .meetUp, day: day.flatMap { $0 > today ? $0 : nil } ?? today,
@@ -215,17 +222,25 @@ struct PromiseSheet: View {
             // A failed read answers empty: it never replaces one already read, nor does a read a newer move replaced.
             if !Task.isCancelled, !read.isEmpty || comingUp.isEmpty { comingUp = read }
         }
-        // A new promise's Remind me default follows its day and time; times picked by hand go with a change of either,
-        // so a reminder never lands after the promise. On the sheet, not the card, so a page over the card doesn't
-        // cancel the read; a read cancelled or failed keeps the last one.
+        // A new promise's Remind me default follows its day and time; times picked by hand stay, as code never changes
+        // them (Tim, 2026-12-21). On the sheet, not the card, so a page over the card doesn't cancel the read; a read
+        // cancelled or failed keeps the last one.
         .task(id: promise == nil ? "\(draft.day) \(draft.time ?? "")" : nil) {
             guard promise == nil else { return }
             let read = await ReminderCalls.promiseDefaults(store.api, day: draft.day, time: draft.time)
             if !Task.isCancelled, let read { defaultPings = read }
         }
+        // Adding a time turns a new promise's Remind me on, removing it turns it off, unless a time was picked by hand.
+        // Once sent, the row stays as it was sent.
+        .onChange(of: draft.time == nil) { if promise == nil, sent == nil, newPings == nil { newRemindOn = nil } }
         .onChange(of: "\(draft.day) \(draft.time ?? "")") { before, now in
             guard promise != nil else {
-                newPings = nil
+                // Times picked by hand stay; a default one among them gives way to the new default.
+                if sent == nil, !newDefaultsJoin, let picked = newPings {
+                    let kept = NewReminder.handPicked(picked, defaults: defaultPings)
+                    newPings = kept.picked
+                    newDefaultsJoin = kept.picked != nil && kept.joinsDefaults
+                }
                 return
             }
             // A made promise's move: what its reminder had before, for "Keep the old time"; moved back, nothing to say.
@@ -684,12 +699,17 @@ struct PromiseSheet: View {
             onToday: onToday, saved: promise.flatMap { store.promiseReminders[$0.id] }, opened: promise)
     }
 
-    /// What a new promise's Remind me row sends: nothing while it's the default.
-    private var newReminder: NewReminder? { .from(on: newRemindOn, picked: newPings, defaults: defaultPings) }
-    private var newShownOn: Bool { NewReminder.shownOn(on: newRemindOn, picked: newPings, defaults: defaultPings) }
+    /// What a new promise's Remind me row sends, and its switch as shown.
+    private var newReminder: NewReminder { .from(on: newOn, picked: newPicked, defaults: defaultPings) }
+    private var newShownOn: Bool { NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings) }
+    private var newOn: Bool { newRemindOn ?? NewReminder.startsOn(time: draft.time, picked: newPings) }
 
-    /// A new promise's pings as its row shows them: picked by hand, or the server's default.
-    private var newToCome: [ReminderItem.Ping] { newPings ?? defaultPings ?? [] }
+    /// A new promise's pings as its row shows them: picked by hand (with the default ones when they join), or the
+    /// server's default.
+    private var newToCome: [ReminderItem.Ping] { newPicked ?? defaultPings ?? [] }
+    private var newPicked: [ReminderItem.Ping]? {
+        newPings.map { newDefaultsJoin ? NewReminder.joined($0, defaults: defaultPings) : $0 }
+    }
 
     private func openPingPage(_ pick: PromiseRemindMe.Pick) {
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingPing = pick }
@@ -711,6 +731,7 @@ struct PromiseSheet: View {
                 guard pings != toCome else { return }
                 guard let promise = made else {
                     newPings = pings
+                    newDefaultsJoin = false
                     if pick.turnsOn { newRemindOn = true }
                     return
                 }
@@ -811,7 +832,13 @@ struct PromiseSheet: View {
         saving = true
         problem = nil
         if let sent, sent != draft { actionId = UUID().uuidString }
-        if sent == nil { sent = draft }
+        if sent == nil {
+            sent = draft
+            // The row as sent: a resend can't change it, so it stops following the time.
+            newRemindOn = newOn
+            newPings = newPicked
+            newDefaultsJoin = false
+        }
         let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
             [api = store.api, newId, draft, reminder = newReminder] in
             await PromiseCalls.make(api, id: newId, draft, reminder: reminder)
