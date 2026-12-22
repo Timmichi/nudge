@@ -57,6 +57,18 @@ import Testing
         #expect(knows.items.isEmpty)
     }
 
+    // Break: a fact removed for good coming back on the card, with no word why, when the read after it fails.
+    @Test func aRemovedFactStaysGoneWhenTheNextReadFails() async throws {
+        let server = FakeServer([
+            Self.knows(), .json(.ok, #"{"day":"2026-11-24","title":"","version":"v1","lines":[]}"#), .offline,
+        ])
+        let knows = store(server)
+        await knows.load()
+        await knows.remove(try #require(knows.items.first).id)
+        #expect(knows.items.map(\.text) == ["You mostly text Noah"])
+        #expect(knows.problem == nil)
+    }
+
     // Break: a removal that didn't get through left off the card, so it looks gone but Nudge still uses it.
     @Test func aRemovalThatFailsComesBackWithALine() async throws {
         let knows = store(FakeServer([Self.knows(), .offline]))

@@ -89,6 +89,12 @@ import os
                     throw Refused()
                 }
             }
+            // Gone from the card here too, so a read after it that fails can't show it again.
+            if case .loaded(let facts, let patterns, let lines, let more) = state {
+                state = .loaded(
+                    facts: facts.filter { Self.factId($0.lineId) != id },
+                    patterns: patterns.filter { Self.patternId($0.key) != id }, lines: lines, more: more)
+            }
             await load()
         } catch {
             Self.log.error(

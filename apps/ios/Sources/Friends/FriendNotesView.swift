@@ -78,7 +78,11 @@ struct FriendNotesView: View {
             await found.show(notes.search(search, of: friend.id))
         }
         // Back from a page: a line changed or untagged there shows as it is now.
-        .onChange(of: opened) { _, now in if now == nil { Task { await lines.load() } } }
+        .onChange(of: opened) { _, now in
+            guard now == nil else { return }
+            Task { await lines.load() }
+            Task { await found.reloadShown() }
+        }
         .navigationDestination(item: $opened) { open in
             NotePageView(store: notes.page(open.day), friends: friends, photos: photos, at: open.line) { page in
                 await notes.left(page)

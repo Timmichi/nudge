@@ -464,6 +464,9 @@ everything".
 
 - A friend's page shows replaced facts struck through with **Not replaced**: the server sends them (`knows.replaced`),
   and the What Nudge knows component needs a struck-through row first (a NudgeUI change for Tim to approve).
+- "N lines about Noah" counts the lines on the first page (up to 50); an exact count from the server waits on Tim.
+- Delete note from a page opened on a friend's page shows "Deleted · Undo" on the Notes tab only; and leaving a page
+  before its delete answers shows no Undo (the note is still in Recently deleted).
 - The mic and Tidy on the Notes tab (I7): speaking a note, and Tidy turning a long paragraph into one line per
   thought.
 - A day-before nudge for a dated line ("Noah's interview is tomorrow").

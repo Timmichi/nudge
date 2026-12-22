@@ -154,9 +154,10 @@ struct FriendPage: View {
     /// What Nudge knows about them, and the way to their lines. Nothing shows until it's read, then the card comes in
     /// under the settings.
     @ViewBuilder private func whatNudgeKnows(_ friend: FriendItem, _ knows: FriendKnowsStore) -> some View {
-        if case .loaded(_, _, let lines, let more) = knows.state {
+        // The lines on the first page (up to 50) until the server sends an exact count (spec 015, Later).
+        if case .loaded(_, _, let lines, _) = knows.state {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                NudgeKnows(name: plainName(friend.name), items: knows.items, lineCount: more ? lines : lines) {
+                NudgeKnows(name: plainName(friend.name), items: knows.items, lineCount: lines) {
                     action in
                     act(action, friend: friend, knows: knows)
                 }
