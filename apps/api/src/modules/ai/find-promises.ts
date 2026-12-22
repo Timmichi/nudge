@@ -85,8 +85,10 @@ export async function findPromises(db: Db, userId: string, lookup: Asked, sent: 
 const newest = (b: YourBubble): string => `${b.day ?? ""} ${b.time ?? ""} ${b.id}`;
 
 // A promise as Claude reads it: the line Coming up shows, and never its details or place.
-export const promiseSent = (bubble: YourBubble, sent: SentSoFar) => ({
-  ref: refOf(sent, "p", bubble.id),
+export const promiseSent = (bubble: YourBubble, sent: SentSoFar) => ({ ref: refOf(sent, "p", bubble.id), ...bubbleSent(bubble, sent) });
+
+// Any bubble so: a nudge has no label, or it would use up a promise's.
+export const bubbleSent = (bubble: YourBubble, sent: SentSoFar) => ({
   day: bubble.day,
   time: bubble.time ?? "",
   line: sent.masked(bubbleSentences(bubble).sentence),
