@@ -23,15 +23,20 @@ export const pricesFor = (inputTokens: number): { input: string; output: string;
   inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
 
 // 40 calls per account a Nudge day (nightly nudges, rerolls and Text drafts together, back at 3 AM), 100 chat messages
-// of its own (Tidy counted in them; talk first, spec 010 "Decided", 2026-12-20), and 20,000 a month for the whole app
-// (a calendar month in UTC, as Anthropic's own spend limit counts it).
+// of its own (Tidy counted in them; talk first, spec 010 "Decided", 2026-12-20), 100 of Notes' reading call of its own
+// (spec 015, "Limits"), and 20,000 a month for the whole app (a calendar month in UTC, as Anthropic's own spend limit
+// counts it).
 export const DAILY_CAP = 40;
 export const CHAT_DAILY_CAP = 100;
+export const READ_DAILY_CAP = 100;
 export const MONTHLY_CAP = 20_000;
 
-export type Purpose = "nightly_nudges" | "reroll" | "text_draft" | "tell" | "tidy" | "screen";
-// The chat's own calls, with their own day's count.
-const CHAT: Purpose[] = ["tell", "tidy"];
+export type Purpose = "nightly_nudges" | "reroll" | "text_draft" | "tell" | "tidy" | "screen" | "read_lines";
+// The calls with a day's count of their own: the chat's (tell and Tidy) and Notes' reading call. The rest share the 40.
+const OWN_DAY: { purposes: Purpose[]; cap: number }[] = [
+  { purposes: ["tell", "tidy"], cap: CHAT_DAILY_CAP },
+  { purposes: ["read_lines"], cap: READ_DAILY_CAP },
+];
 // off_topic, cannot_help and crisis are the agent's answers (specs/010-nudge-agent); blocked is a safety check that
 // found the message harmful, one strike toward the pause.
 export type CallResult =
@@ -55,12 +60,14 @@ export interface AiUser {
   timeZone: string;
 }
 
-// The cap a call of this purpose for this user now would go over: the user's day for its kind (the chat's 100 or the
+// The cap a call of this purpose for this user now would go over: the user's day for its kind (the chat's 100, the reading call's 100 or the
 // other 40, back at 3 AM) or the app's month; null for none. Two calls at once can both pass at 39; at most a call or two over is fine for a cost guard, and the Anthropic
 // Console's monthly spend limit is the hard stop behind it.
 export type Cap = "day" | "month";
 export async function capHit(db: Db, user: AiUser, now: Date, purpose: Purpose): Promise<Cap | null> {
-  const chat = CHAT.includes(purpose);
+  const own = OWN_DAY.find((group) => group.purposes.includes(purpose));
+  // Counted with this call: its own group's purposes, or every purpose outside the groups.
+  const [purposes, inGroup] = own === undefined ? [OWN_DAY.flatMap((group) => group.purposes), false] : [own.purposes, true];
   const counts = await db.query<{ today: number; month: number }>(
     // Each count has its own window, since a Nudge day can start in the month before. The day's looks back two days at
     // most (a Nudge day is never longer), so it reads one user's recent rows.
@@ -75,11 +82,11 @@ export async function capHit(db: Db, user: AiUser, now: Date, purpose: Purpose):
        count(*) filter (where created_at >= since.month)::int as month
      from ai_calls, since
      where ${COUNTED} and created_at >= least(since.day, since.month)`,
-    [user.id, user.timeZone, now, todayFor(user, now).date, CHAT, chat],
+    [user.id, user.timeZone, now, todayFor(user, now).date, purposes, inGroup],
   );
   const row = counts.rows[0];
   if (row === undefined) throw new Error("A count always returns one row.");
-  return row.month >= MONTHLY_CAP ? "month" : row.today >= (chat ? CHAT_DAILY_CAP : DAILY_CAP) ? "day" : null;
+  return row.month >= MONTHLY_CAP ? "month" : row.today >= (own?.cap ?? DAILY_CAP) ? "day" : null;
 }
 
 export interface Call {
