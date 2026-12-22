@@ -1,5 +1,5 @@
-// Answering a reminder from the tray (specs/012-reminders, spec 4 and 5): done, New day and Undo. Each acts at once and
-// keeps what it replaced in reminders.undo, so Undo within 10 seconds puts the reminder back as it was.
+// Answering a reminder from the tray (specs/012-reminders, spec 4 and 5): done, not done, New day and Undo. Each acts at
+// once and keeps what it replaced in reminders.undo, so Undo within 10 seconds puts the reminder back as it was.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { dayAt } from "../../rules/day.js";
@@ -26,6 +26,9 @@ export type Undone = Answered | { status: "nothing_to_undo" | "too_late" };
 export interface ReminderAnswers {
   // Ticks it: done, out of the tray, no more pings. Already done: stays done.
   done(userId: string, now: Date, id: string, actionId: string): Promise<Answered>;
+  // Un-ticks it, any time (a swipe on a done one in the tray): back with the others, and its pings still to come ring.
+  // Not done: stays not done.
+  notDone(userId: string, now: Date, id: string, actionId: string): Promise<Answered>;
   // Moves it to `day` with one ping that day at 9 AM (WHEN IT HAPPENS moves with it); null is No day yet: no pings,
   // no day.
   newDay(userId: string, timeZone: string, now: Date, id: string, actionId: string, day: string | null): Promise<NewDayAnswered>;
@@ -85,6 +88,16 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
           now,
           { ...undo, old: { ...undo.old, doneAt: null } },
         ]);
+        return answered(db, userId, id);
+      });
+    },
+
+    notDone(userId, now, id, actionId) {
+      return inTransaction(pool, async (db) => {
+        const found = await locked(db, userId, id);
+        if (found === null) return { status: "not_found" };
+        if (found.undo?.actionId === actionId) return { status: "answered", reminder: found.reminder };
+        await db.query("update reminders set done_at = null, undo = $2 where id = $1", [id, undoOf(found, actionId, now)]);
         return answered(db, userId, id);
       });
     },

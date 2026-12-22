@@ -51,6 +51,31 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
     );
 
     routes.post(
+      "/v1/reminders/:id/not-done",
+      {
+        schema: {
+          operationId: "reminderNotDone",
+          summary: "Un-tick a reminder: back with the ones still to do",
+          description:
+            "A swipe right on a done reminder in the tray's Done section. Any time, not only within Undo's 10 seconds; " +
+            "its pings still to come ring again. Undo within 10 seconds with the same actionId ticks it again. A " +
+            "resend: answered as it is. Not done: stays not done.",
+          security: [{ bearerAuth: [] }],
+          params: ReminderId,
+          body: Action,
+          response: { 200: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const result = await answersFor(request.userId, users, (account) =>
+          answers.notDone(account.id, clock(), request.params.id, request.body.actionId),
+        );
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        return present(result.reminder);
+      },
+    );
+
+    routes.post(
       "/v1/reminders/:id/new-day",
       {
         schema: {
@@ -82,7 +107,7 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
       {
         schema: {
           operationId: "undoReminderAnswer",
-          summary: "Undo a reminder's done or New day, from the toast",
+          summary: "Undo a reminder's done, not done or New day, from the toast",
           description:
             "Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds " +
             "(409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already " +

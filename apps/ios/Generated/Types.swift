@@ -356,6 +356,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.
     func reminderDone(_ input: Operations.reminderDone.Input) async throws -> Operations.reminderDone.Output
+    /// Un-tick a reminder: back with the ones still to do
+    ///
+    /// A swipe right on a done reminder in the tray's Done section. Any time, not only within Undo's 10 seconds; its pings still to come ring again. Undo within 10 seconds with the same actionId ticks it again. A resend: answered as it is. Not done: stays not done.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/not-done`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/not-done/post(reminderNotDone)`.
+    func reminderNotDone(_ input: Operations.reminderNotDone.Input) async throws -> Operations.reminderNotDone.Output
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
     /// With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today, past_ping when that day's 9 AM has passed.
@@ -363,7 +370,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.
     func reminderNewDay(_ input: Operations.reminderNewDay.Input) async throws -> Operations.reminderNewDay.Output
-    /// Undo a reminder's done or New day, from the toast
+    /// Undo a reminder's done, not done or New day, from the toast
     ///
     /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
     ///
@@ -1299,6 +1306,23 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Un-tick a reminder: back with the ones still to do
+    ///
+    /// A swipe right on a done reminder in the tray's Done section. Any time, not only within Undo's 10 seconds; its pings still to come ring again. Undo within 10 seconds with the same actionId ticks it again. A resend: answered as it is. Not done: stays not done.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/not-done`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/not-done/post(reminderNotDone)`.
+    internal func reminderNotDone(
+        path: Operations.reminderNotDone.Input.Path,
+        headers: Operations.reminderNotDone.Input.Headers = .init(),
+        body: Operations.reminderNotDone.Input.Body
+    ) async throws -> Operations.reminderNotDone.Output {
+        try await reminderNotDone(Operations.reminderNotDone.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
     /// With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today, past_ping when that day's 9 AM has passed.
@@ -1316,7 +1340,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Undo a reminder's done or New day, from the toast
+    /// Undo a reminder's done, not done or New day, from the toast
     ///
     /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
     ///

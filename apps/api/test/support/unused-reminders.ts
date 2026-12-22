@@ -14,6 +14,7 @@ export const unusedReminders: ReminderStore & ReminderAnswers & DeviceStore = {
   deleteNow: unused,
   recentlyDeleted: unused,
   done: unused,
+  notDone: unused,
   newDay: unused,
   undo: unused,
   saveDevice: unused,

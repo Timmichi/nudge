@@ -47,7 +47,7 @@ async function photos(who: Signed): Promise<Read> {
   });
   return made.json<Read>();
 }
-const answer = (who: Signed, r: Read, what: "done" | "new-day" | "undo", body: Record<string, unknown>) =>
+const answer = (who: Signed, r: Read, what: "done" | "new-day" | "undo" | "not-done", body: Record<string, unknown>) =>
   call(who, "POST", `/v1/reminders/${r.id}/${what}`, body);
 
 describe("done and its Undo", () => {
@@ -68,6 +68,25 @@ describe("done and its Undo", () => {
     later(20);
     expect((await answer(a, r, "undo", { actionId: again })).json()).toEqual({ error: "too_late" });
     expect((await answer(a, r, "undo", { actionId: randomUUID() })).json()).toEqual({ error: "nothing_to_undo" });
+  });
+});
+
+describe("not done", () => {
+  // Spec 4, the done section (Tim, 2026-12-22): swiping right on a done reminder un-ticks it, any time that day, not
+  // only within Undo's 10 seconds; its pings still to come are still there. A resend answers it as it is, and one not
+  // done stays not done. Break: un-ticking refused after 10 seconds, the pings lost, or a resend failing.
+  it("un-ticks a done reminder any time, with its pings still to come", async () => {
+    const a = await signedUp("America/New_York");
+    const r = await photos(a);
+    await answer(a, r, "done", { actionId: randomUUID() });
+    later(3600);
+    const actionId = randomUUID();
+    const back = await answer(a, r, "not-done", { actionId });
+    expect(back.statusCode).toBe(200);
+    expect(back.json()).toMatchObject({ done: false, pings: r.pings });
+    expect((await answer(a, r, "not-done", { actionId })).json()).toMatchObject({ done: false });
+    expect((await answer(a, r, "not-done", { actionId: randomUUID() })).json()).toMatchObject({ done: false });
+    expect((await call(a, "POST", `/v1/reminders/${randomUUID()}/not-done`, { actionId: randomUUID() })).statusCode).toBe(404);
   });
 });
 

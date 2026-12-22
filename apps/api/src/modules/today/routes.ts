@@ -6,7 +6,7 @@ import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
 import { backLine, birthdayWords, type Now, type PromiseChange } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { nudgeHidden } from "../../rules/nudges.js";
-import { todayFor } from "../../rules/day.js";
+import { dayAt, todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
 import { BubbleShape, FriendOnShape, present } from "../promises/shape.js";
@@ -104,7 +104,8 @@ const Today = z.object({
     .nullable()
     .optional(),
   // Today's reminders tray, soonest first (specs/012-reminders): each from its first ping's day until ticked or
-  // deleted. Never on the board or in its counts. Always sent, but optional here so the app's existing Today fixtures
+  // deleted; then those ticked today, done, soonest first, until the day ends at 3 AM. Never on the board or in its
+  // counts. Always sent, but optional here so the app's existing Today fixtures
   // keep building until the tray reads it (I4).
   reminders: z.array(TrayReminder).optional(),
 });
@@ -278,7 +279,8 @@ export function todayRoutes(
           bubbles.starsToday(request.userId, now.date),
           // On Today's day, pretend days included, as the board is: on staging, Next day is how a reminder is let go
           // 3 days late to try "Still need it?" (tasks.md, step 9). Production has no pretend days.
-          reminders.tray(request.userId, now.date),
+          // Those ticked today by your real clock: Next day's pretend days move the tray's day, not when you ticked.
+          reminders.tray(request.userId, now.date, { timeZone: account.timeZone, today: dayAt(account.timeZone, moment).date }),
         ]);
         // Done today, "I went anyway" included: a day it was done, and nobody's answer still open.
         const doneToday = boardOrder(

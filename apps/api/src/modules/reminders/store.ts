@@ -93,9 +93,10 @@ export interface TrayReminder extends Reminder {
 
 export interface ReminderStore {
   // Today's reminders tray on `today` (a Nudge day), soonest first: from its first ping's day until it's ticked or
-  // deleted, never with No day yet. A promise's own reminder shows only as the promise's bell until the promise is kept
-  // and you chose Keep it (spec, decision 2).
-  tray(userId: string, today: string): Promise<TrayReminder[]>;
+  // deleted, never with No day yet. Then those ticked during `ticked.today` (your real Nudge day in `ticked.timeZone`),
+  // done, soonest first, until that day ends. A promise's own reminder shows only as the promise's bell until the
+  // promise is kept and you chose Keep it (spec, decision 2).
+  tray(userId: string, today: string, ticked: { timeZone: string; today: string }): Promise<TrayReminder[]>;
   // Coming up's reminders (spec 6): those after `today` (a Nudge day) by their next ping still to come, and those with
   // No day yet, newest first. Never done or deleted; a promise's own reminder as in the tray.
   comingUp(userId: string, today: string): Promise<{ ahead: Reminder[]; noDayYet: Reminder[] }>;
@@ -146,11 +147,11 @@ const soonest = (a: Reminder, b: Reminder): number => {
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 
-// The reminders a list shows (the tray, Coming up), from `reminders r` with your id as $1: not done or deleted, its
-// friend not deleted, and a promise's own reminder only once the promise is kept and you chose Keep it (spec, decision
-// 2): nothing of it open, some of it done, and the reminder not ticked.
-const listedReminders = `reminders r left join friends f on f.id = r.friend_id
-  where r.user_id = $1 and r.done_at is null and r.deleted_at is null
+// The reminders a list shows (the tray, Coming up), from `reminders r` with your id as $1: not deleted and, by
+// default, not done; its friend not deleted, and a promise's own reminder only once the promise is kept and you chose
+// Keep it (spec, decision 2): nothing of it open, some of it done.
+const listed = (done = "r.done_at is null") => `reminders r left join friends f on f.id = r.friend_id
+  where r.user_id = $1 and ${done} and r.deleted_at is null
     and (r.friend_id is null or f.deleted_at is null)
     and (r.promise_id is null or (
       r.switched_off_at is null
@@ -158,21 +159,25 @@ const listedReminders = `reminders r left join friends f on f.id = r.friend_id
       and exists (select 1 from bubble_members m where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'done')
       and not exists (select 1 from bubble_members m
                       where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'open')))`;
+const listedReminders = listed();
 
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
-    async tray(userId, today) {
+    async tray(userId, today, ticked) {
       const found = await pool.query<StoredReminder>(
         // A promise's reminder joins the tray only once the promise is kept and you chose Keep it (spec, decision 2):
-        // nothing of it open, some of it done, and the reminder not ticked.
-        `select ${reminderColumns} from ${listedReminders} and r.day is not null`,
-        [userId],
+        // nothing of it open, some of it done. Ticked today, it stays, under the others; not one its promise marked
+        // done when kept (`doneWithPromise` ends its Undo), which was never in the tray.
+        `select ${reminderColumns}
+         from ${listed(`(r.done_at is null or (${daySql("r.done_at", "$2")} = $3::date
+                         and not coalesce((r.undo ->> 'ended')::boolean, false)))`)}`,
+        [userId, ticked.timeZone, ticked.today],
       );
-      return found.rows
-        .map(shown)
-        .filter((r) => inTray(r, today))
-        .sort(soonest)
-        .map((r) => ({ ...r, daysLate: daysLate(r.day, today) }));
+      const rows = found.rows.map(shown);
+      const open = rows.filter((r) => !r.done && inTray(r, today)).sort(soonest);
+      // Only what the tray held: not one for a later day ticked from Coming up.
+      const done = rows.filter((r) => r.done && inTray(r, today)).sort(soonest);
+      return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));
     },
 
     async comingUp(userId, today) {
