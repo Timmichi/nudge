@@ -194,5 +194,5 @@ const asQuoted = (text: string): string =>
 // are in the line, at least 3 letters of them.
 export function quoteIn(line: string, quote: string): boolean {
   const words = asQuoted(quote);
-  return Array.from(words).length >= 3 && asQuoted(line).includes(words);
+  return (words.match(/\p{L}/gu) ?? []).length >= 3 && asQuoted(line).includes(words);
 }

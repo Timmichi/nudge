@@ -204,6 +204,10 @@ describe("the quote check on a nudge from a note", () => {
     expect(quoteIn("Noah is sick", "Noah has the flu")).toBe(false);
     expect(quoteIn("Noah is sick", "is")).toBe(false);
     expect(quoteIn("Noah is sick", "")).toBe(false);
+    // Letters are what count, not spaces or punctuation.
+    expect(quoteIn("Really?!? No way", "?!?")).toBe(false);
+    expect(quoteIn("Lunch a b c", "a b")).toBe(false);
+    expect(quoteIn("Dinner Thu night", "Thu")).toBe(true);
   });
 });
 
