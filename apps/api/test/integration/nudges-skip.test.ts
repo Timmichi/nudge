@@ -91,15 +91,16 @@ describe("POST /v1/bubbles/:id/skip", () => {
 });
 
 describe("POST /v1/bubbles/:id/not-today", () => {
-  // Spec: "`day` = tomorrow; it shows on tomorrow's board and nowhere in the strip"; "Not today never touches
-  // `due_on`". Break: it staying on Today, missing from Friday's board, counted in Friday's pill, or its due day moved.
-  it("puts a rhythm nudge on tomorrow's board, out of the strip, its due day kept", async () => {
+  // Spec: "`day` = tomorrow; it shows on tomorrow's board and, with its friend's photo, on tomorrow in the strip";
+  // "Not today never touches `due_on`". Break: it staying on Today, missing from Friday's board or Friday's pill, or
+  // its due day moved.
+  it("puts a rhythm nudge on tomorrow's board and in its pill, its due day kept", async () => {
     const rhythm = await nudge("rhythm", "Text Sam", "2026-12-10", "2026-12-12");
     const sent = await notToday(a, rhythm);
     expect(sent.json()).toMatchObject({ bubble: { id: rhythm, state: "open", day: "2026-12-11" } });
     const [today, friday] = await boards(a);
     expect(today?.ids).not.toContain(rhythm);
-    expect(friday).toEqual({ ids: [rhythm], total: 0 });
+    expect(friday).toEqual({ ids: [rhythm], total: 1 });
     expect(await dueOn(rhythm)).toBe("2026-12-12");
     // Friday comes: it's on Today.
     accounts.clock.now = la("2026-12-11T03:00:00");

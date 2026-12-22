@@ -255,7 +255,7 @@ export function todayRoutes(
           description:
             "Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's " +
             "other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds " +
-            "its promises and any rhythm nudge sent there with Not today, which its friends and total leave out. Today also lists what you did today, after its open bubbles.",
+            "its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.",
           security: [{ bearerAuth: [] }],
           response: { 200: Today, 401: Unauthorized, 404: NotFound },
         },
@@ -300,9 +300,10 @@ export function todayRoutes(
             date,
           );
           const done = i === 0 ? doneToday : [];
-          // A later day's pill counts its promises only (specs/006-nudges): a rhythm nudge sent there with Not today
-          // is on that day's board but not in the strip.
-          const counted = i === 0 ? [...open, ...done] : open.filter((b) => b.kind === "promise");
+          // A later day's pill counts everything on its board: its promises, and a rhythm nudge you sent there with
+          // Not today, the only nudge a later day's board holds (forBoards). You picked that day, so its friend's
+          // photo shows there (specs/006-nudges, Tim 2026-12-22).
+          const counted = i === 0 ? [...open, ...done] : open;
           return {
             date,
             name: dayName(date),

@@ -145,7 +145,14 @@ public struct DayStrip: View {
                             ? "Today, nothing today"
                             : "Today, \(done) of \(total) done, \(Self.friends(todayFaces.count))"
                     ) { on in
-                        if on { todayCard.transition(.opacity) } else { todayPill.transition(.opacity) }
+                        // Both stay drawn, one faded out: the slot's width moves from one to the other in the same
+                        // spring as the fade, so the days after it slide along with it. Swapped with a fade, the
+                        // slot kept the card's width until the fade ended, then jumped (Tim, 2026-12-22).
+                        CardOrPill(card: on ? 1 : 0) {
+                            todayCard.opacity(on ? 1 : 0).accessibilityHidden(!on)
+                            todayPill.opacity(on ? 0 : 1).accessibilityHidden(on)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: NudgeRadius.card))
                     }
                     ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                         self.day(index + 1, label: "\(day.name), \(Self.friends(day.faces.count))") { on in
@@ -265,6 +272,34 @@ public struct DayStrip: View {
 
     private static func friends(_ count: Int) -> String {
         count == 1 ? "1 friend" : "\(count) friends"
+    }
+}
+
+/// Today's card and today's pill in one slot of the strip: the card left-aligned, the pill centred, and the slot as
+/// wide as the one showing. `card` is 1 for the card and 0 for the pill; animated, the width passes smoothly between
+/// the two, so the days after it move with it.
+private struct CardOrPill: Layout {
+    var card: CGFloat
+
+    var animatableData: CGFloat {
+        get { card }
+        set { card = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return subviews.first?.sizeThatFits(proposal) ?? .zero }
+        let wide = subviews[0].sizeThatFits(proposal)
+        let narrow = subviews[1].sizeThatFits(proposal)
+        return CGSize(
+            width: narrow.width + (wide.width - narrow.width) * card, height: max(wide.height, narrow.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(proposal)
+            let at = index == 0 ? CGPoint(x: bounds.minX, y: bounds.midY) : CGPoint(x: bounds.midX, y: bounds.midY)
+            subview.place(at: at, anchor: index == 0 ? .leading : .center, proposal: ProposedViewSize(size))
+        }
     }
 }
 

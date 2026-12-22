@@ -77,6 +77,27 @@ struct TodayBoard: Equatable, Sendable {
         let done: Int
         let total: Int
 
+        /// The day with `item` added after its bubbles, counted in its total and its friends' faces.
+        func adding(_ item: Item) -> Day {
+            var faces = faces
+            for friend in item.friends {
+                if let at = faces.firstIndex(where: { $0.friendID == friend.id }) {
+                    let face = faces[at]
+                    faces[at] = Face(
+                        friendID: face.friendID, name: face.name, contactId: face.contactId, count: face.count + 1)
+                } else {
+                    faces.append(
+                        Face(friendID: friend.id, name: friend.shortName, contactId: friend.contactId, count: 1))
+                }
+            }
+            return Day(date: date, name: name, open: open + [item], faces: faces, done: done, total: total + 1)
+        }
+
+        /// The day without the bubble `id` on its board; its counts wait for the next read.
+        func without(_ id: String) -> Day {
+            Day(date: date, name: name, open: open.filter { $0.id != id }, faces: faces, done: done, total: total)
+        }
+
         /// How many of the day's open bubbles are for `friendID`: 0 once everything for them is answered.
         func left(for friendID: String) -> Int {
             open.filter { $0.friends.contains { $0.id == friendID } }.count

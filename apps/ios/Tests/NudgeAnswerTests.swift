@@ -111,6 +111,92 @@ import Testing
         #expect(store.board?.days.first?.open.isEmpty == true)
     }
 
+    /// Today with the nudge on it, and tomorrow with Sam's promise; or, as the server has it after Not today, both on
+    /// tomorrow, with Sam and Noah in its pill.
+    private static func twoDays(sent: Bool) -> FakeServer.Answer {
+        let promise =
+            #"{"id":"w1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","countsAs":"meet_up","#
+            + #""stars":80,"day":"2026-12-14","time":null,"state":"open","label":"Promise","line":null,"place":null,"#
+            + #""firstDay":null,"keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"#
+            + #""friends":[{"id":"sam","shortName":"Sam","state":"open","doneOn":null}]}"#
+        let sam = #"{"id":"sam","name":"Sam","count":1}"#
+        let noah = #"{"id":"noah","name":"Noah","count":1}"#
+        return .json(
+            .ok,
+            #"{"hasFriends":true,"rerollsPaused":false,"days":["#
+                + #"{"date":"2026-12-13","name":"Sun","bubbles":[\#(sent ? "" : nudge)],"#
+                + #""friends":[\#(sent ? "" : noah)],"done":0,"total":\#(sent ? 0 : 1)},"#
+                + #"{"date":"2026-12-14","name":"Mon","bubbles":[\#(promise)\#(sent ? "," + nudge : "")],"#
+                + #""friends":[\#(sam)\#(sent ? "," + noah : "")],"done":0,"total":\#(sent ? 2 : 1)}]}"#)
+    }
+
+    // Tim, 2026-12-22: after Not today the nudge is on tomorrow's board and Noah's photo in tomorrow's pill at once,
+    // not only once Today is read again; and the read's own copy doesn't add it twice. Break: the sent nudge hidden
+    // from every day while it saves (tomorrow's board and pill without it), or added on top of the server's.
+    @Test func notTodayIsOnTomorrowWithItsFriendAtOnce() async throws {
+        let answered = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble("open")),"changeId":"change-2"}"#)
+        let held = FakeServer.Held(answered)
+        let (store, _) = await store(first: Self.twoDays(sent: false), then: [.held(held), Self.twoDays(sent: true)])
+        let sending = Task { await store.notToday(try nudge(store)) }
+        await held.sent()
+
+        let tomorrow = { () -> (open: [String], faces: [String], total: Int)? in
+            store.board?.days.last.map { day in
+                (day.open.map(\.id), day.faces.map { "\($0.name) \($0.count)" }, day.total)
+            }
+        }
+        #expect(store.board?.days.first?.open.isEmpty == true)
+        #expect(tomorrow()?.open == ["w1", "n1"])
+        #expect(tomorrow()?.faces == ["Sam 1", "Noah 1"])
+        #expect(tomorrow()?.total == 2)
+
+        held.release()
+        try await sending.value
+        #expect(tomorrow()?.open == ["w1", "n1"])
+        #expect(tomorrow()?.faces == ["Sam 1", "Noah 1"])
+    }
+
+    // Break: a Not today the server refuses left on tomorrow's board (or in its pill) instead of back on today.
+    @Test func aRefusedNotTodayStaysOnToday() async throws {
+        let refused = FakeServer.Answer.json(.conflict, #"{"error":"due_today"}"#)
+        let (store, _) = await store(first: Self.twoDays(sent: false), then: [refused, Self.twoDays(sent: false)])
+        await store.notToday(try nudge(store))
+        #expect(store.board?.days.first?.open.map(\.id) == ["n1"])
+        #expect(store.board?.days.last?.open.map(\.id) == ["w1"])
+        #expect(store.board?.days.last?.faces.map(\.name) == ["Sam"])
+    }
+
+    // /code-review: a Not today that couldn't get through, then Did it on the same nudge. Break: the failed send
+    // remembered, so the nudge jumps onto tomorrow's board (and Noah into its pill) while Did it saves.
+    @Test func aNotTodayThatFailedSendsNothingToTomorrowLater() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble("done")),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"#
+                + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
+        let held = FakeServer.Held(kept)
+        let clock = ManualClock()
+        let transport = FakeServer([Self.twoDays(sent: false), .offline, .offline, .offline, .held(held)])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
+            clock: clock, retryPause: .seconds(1))
+        await store.load()
+        let sending = Task { await store.notToday(try nudge(store)) }
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            clock.advance(by: .seconds(1))
+        }
+        try await sending.value
+        #expect(store.board?.days.first?.open.map(\.id) == ["n1"])
+
+        let keeping = Task { await store.keep(try nudge(store)) }
+        await held.sent()
+        #expect(store.board?.days.last?.open.map(\.id) == ["w1"])
+        #expect(store.board?.days.last?.faces.map(\.name) == ["Sam"])
+        transport.then(Self.twoDays(sent: false))
+        held.release()
+        try await keeping.value
+    }
+
     // Break (Claude on #777): answering a nudge drops the server's line, so "I can't make it" on a rhythm nudge for
     // Noah says "Called off · Ask how the week went", with no name, and so do the sheets' eyebrows.
     @Test func callingOffANudgeShowsTheServersLine() async throws {

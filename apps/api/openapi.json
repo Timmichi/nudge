@@ -2953,7 +2953,7 @@
       "get": {
         "operationId": "getToday",
         "summary": "Today and the next 6 days, in your time zone",
-        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, which its friends and total leave out. Today also lists what you did today, after its open bubbles.",
+        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.",
         "security": [
           {
             "bearerAuth": []

@@ -145,8 +145,10 @@ struct TodayView: View {
             }
             // The menu sits where it does on the other tabs' bars.
             .padding(.top, 2)
+            // The day being gone to from the moment the change starts, so the strip moves with the board sliding out
+            // rather than after it (Tim, 2026-12-22).
             DayStrip(
-                todayFaces: todayFaces, done: done, total: total, days: days, selected: selected,
+                todayFaces: todayFaces, done: done, total: total, days: days, selected: going ?? selected,
                 onSelect: nextDays.isEmpty ? nil : { go(to: $0) }
             )
             .opacity(holding ? NudgeMotion.Hold.stripDim : 1)

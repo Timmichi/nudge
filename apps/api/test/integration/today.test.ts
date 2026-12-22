@@ -175,9 +175,10 @@ describe("GET /v1/today", () => {
     expect(open(days[1])).toEqual([]);
   });
 
-  // specs/006-nudges: Not today "shows on tomorrow's board and nowhere in the strip (the strip counts promises only)";
-  // the nightly job's nudges for tomorrow, made in the hour before 3 AM, wait for their day. Break: the sent nudge
-  // left on Today or missing from tomorrow, counted in tomorrow's pill, or the job's early nudge shown ahead of time.
+  // specs/006-nudges: Not today "shows on tomorrow's board and, with its friend's photo, on tomorrow in the strip" (Tim,
+  // 2026-12-22); the nightly job's nudges for tomorrow, made in the hour before 3 AM, wait for their day. Break: the
+  // sent nudge left on Today or missing from tomorrow, its friend missing from tomorrow's pill, or the job's early
+  // nudge shown ahead of time, on the board or in the pill.
   it("puts a rhythm nudge sent with Not today on tomorrow's board only, and keeps the job's early ones back", async () => {
     // 2:30 AM on Wednesday in Paris: still Tuesday's board.
     accounts.clock.now = new Date("2026-12-09T01:30:00Z");
@@ -195,8 +196,8 @@ describe("GET /v1/today", () => {
     expect(open(days[0])).toEqual([]);
     expect(days[1] && { open: open(days[1]), friends: days[1].friends, total: days[1].total }).toEqual({
       open: ["Text Sam"],
-      friends: [],
-      total: 0,
+      friends: [{ id: sam, name: "Sam", count: 1 }],
+      total: 1,
     });
   });
 
