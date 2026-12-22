@@ -205,7 +205,8 @@ struct NudgeUISnapshotTests {
     /// hand"): one with everything filled and its day lit after a change; one with no time or details, its words being
     /// changed. Break: the AI tag leaving a card, a needed part losing
     /// "Needed", an empty time or details row leaving the card (it would change size), "Add a time" in strong ink, long
-    /// words wrapping to a second line, or the part being changed losing its pink.
+    /// words or pings wrapping to a second line, a Change link on Remind me (the chat can't change it), or the part
+    /// being changed losing its pink.
     @Test(arguments: [ColorScheme.light, .dark])
     func chatCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -214,7 +215,8 @@ struct NudgeUISnapshotTests {
 
     /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
     /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
-    /// waiting day losing "Needed" or its pink, or the note losing "Goes in today's note".
+    /// waiting day losing "Needed" or its pink, a card with no pings losing its quiet "Add a reminder" row (the card would
+    /// change size when pings come), or the note losing "Goes in today's note".
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -248,7 +250,8 @@ struct NudgeUISnapshotTests {
     }
 
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
-    /// …", the Change links go and an empty part says "No time" or "No details"; and sent feedback as one line. Break:
+    /// …", the Change links go and an empty part says "No time", "No reminder" or "No details"; and sent feedback as one
+    /// line. Break:
     /// the saved card shrinking to one line again (everything under it would jump), the button still showing, or a
     /// Change link left on a saved card.
     @Test(arguments: [ColorScheme.light, .dark])

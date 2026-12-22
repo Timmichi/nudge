@@ -317,12 +317,12 @@ struct ChatSheet: View {
         return ChatCard(eyebrow: words.eyebrow, saved: saved) {
             switch card.kind {
             case .promise:
-                // No Remind me row yet: a promise's reminder comes with spec 012's I6, linked to the promise.
+                // Remind me shows the card's pings; the chat can't change them yet.
                 ChatPromiseFields(
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
                     whoNeeded: !card.unknownNames.isEmpty || card.needed.contains("friends"), day: words.day,
                     time: card.time.map(PromiseItem.clock),
-                    countsAs: card.shownCountsAs, reminder: nil, changed: store.lit[id] ?? [], editing: open,
+                    countsAs: card.shownCountsAs, reminder: words.reminder, changed: store.lit[id] ?? [], editing: open,
                     guessed: card.guessedParts, pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
                 ) { part in startEdit(id, part) }
             case .reminder:
