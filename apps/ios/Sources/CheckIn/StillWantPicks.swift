@@ -14,7 +14,7 @@ struct StillWantPicks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            Text("Still want to \(Self.lowered(row.title))?").font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
+            Text(Self.question(row)).font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
             HStack(spacing: 6) {
                 pill("Pick a new day", isOn: isPickNewDay, .pickNewDay(nil))
                 pill("Remind me", isOn: picked == .remindMe, .remindMe)
@@ -69,5 +69,8 @@ struct StillWantPicks: View {
     }
 
     /// "Call Priya" → "call Priya".
-    static func lowered(_ title: String) -> String { title.prefix(1).lowercased() + title.dropFirst() }
+    /// The server's question, or one from the title when it sent none.
+    static func question(_ row: CheckInRow) -> String {
+        row.stillWant ?? "Still want to \(row.title.prefix(1).lowercased() + row.title.dropFirst())?"
+    }
 }

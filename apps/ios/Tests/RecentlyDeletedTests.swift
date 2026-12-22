@@ -14,7 +14,8 @@ import Testing
     }
 
     private static let list =
-        #"{"promises":[{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner","details":"","#
+        #"{"promises":[{"id":"p1","kind":"promise","nudgeType":null,"text":"Text them","details":"","#
+        + #""sentence":"Text Noah","shortSentence":"Text Noah","#
         + #""countsAs":"meet_up","stars":80,"day":"2026-12-20","time":null,"state":"open","label":"Promise","#
         + #""line":null,"place":null,"firstDay":"2026-12-20","keptYourWord":true,"bonusStars":40,"#
         + #""makesUpForBubbleId":null,"friends":[{"id":"f2","shortName":"Noah","state":"open","doneOn":null}],"#
@@ -32,7 +33,8 @@ import Testing
         + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
         + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}],"notes":[]}"#
 
-    // Break: a list that hides who a deleted promise was with, or the day it goes for good; or a deleted reminder
+    // Break: a list that hides who a deleted promise was with, or names them apart from the server's line ("Text them
+    // with Noah"; docs/copy.md, "Names in sentences"), or the day it goes for good; or a deleted reminder
     // missing, so it can't be brought back (spec 11: "A deleted reminder waits 30 days in Settings › Recently deleted").
     // A reminder deleted with its friend comes back with them, so it isn't listed alone (restored alone it would show
     // nowhere); one deleted on its own the day before stays listed, as restoring the friend wouldn't bring it back.
@@ -43,7 +45,7 @@ import Testing
             Issue.record("expected the list, got \(deleted.state)")
             return
         }
-        #expect(promises.map(\.title) == ["Dinner with Noah"])
+        #expect(promises.map(\.title) == ["Text Noah"])
         #expect(friends.map(\.title) == ["Sam Lee"])
         #expect(friends.first?.line.hasSuffix("gone for good Jan 7") == true)
         #expect(reminders.map(\.title) == ["Call the dentist", "Book Sam's train"])

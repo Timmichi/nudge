@@ -72,8 +72,9 @@ struct DeletedThing: Identifiable, Equatable {
                 promises: body.promises.map { promise in
                     let item = ComingUpItem(
                         id: promise.id, text: promise.text, details: promise.details, countsAs: nil,
-                        label: promise.label, friends: promise.friends.map { .init(name: $0.shortName, contactId: nil) }
-                    )
+                        label: promise.label,
+                        friends: promise.friends.map { .init(name: $0.shortName, contactId: nil) },
+                        shortSentence: promise.shortSentence)
                     return DeletedThing(
                         kind: .promise, thingId: promise.id, title: item.title, deletedAt: promise.deletedAt,
                         wipedOn: promise.wipedOn)

@@ -22,16 +22,12 @@ struct ComingUpItem: Identifiable, Equatable {
     let friends: [Friend]
     /// Everything its card shows, to open it.
     var promise: PromiseItem? = nil
+    /// The server's one-line line: "Dinner with Noah", "Text Jeun", "Ski trip with Sam +2" (docs/copy.md, "Names in
+    /// sentences").
+    var shortSentence: String? = nil
 
-    /// "Dinner with Noah", "Basketball with Sam & Priya", "Ski trip with Sam +2"; a promise to yourself is its words.
-    var title: String {
-        guard let first = friends.first.map({ plainName($0.name) }) else { return text }
-        switch friends.count {
-        case 1: return "\(text) with \(first)"
-        case 2: return "\(text) with \(first) & \(plainName(friends[1].name))"
-        default: return "\(text) with \(first) +\(friends.count - 1)"
-        }
-    }
+    /// The row's words: the server's line, or the words alone when it sent none.
+    var title: String { shortSentence ?? text }
 
     /// The line under it: the kind, then the time in the server's words ("Meet up · 7 PM").
     var detail: String {
@@ -39,9 +35,9 @@ struct ComingUpItem: Identifiable, Equatable {
         return ([countsAs?.title ?? "Promise"] + time).joined(separator: " · ")
     }
 
-    /// Search: friends' names, what and details (spec F4, "Coming up").
+    /// Search: friends' names, what and details (spec F4, "Coming up"), and the words the row shows.
     func matches(_ typed: String) -> Bool {
-        ([text, details] + friends.map(\.name)).contains { $0.localizedStandardContains(typed) }
+        ([text, title, details] + friends.map(\.name)).contains { $0.localizedStandardContains(typed) }
     }
 }
 
@@ -165,6 +161,6 @@ struct ComingUpMonth: Identifiable, Equatable {
             id: promise.id, text: promise.text, details: promise.details,
             countsAs: CountsAs(rawValue: promise.countsAs.rawValue), label: promise.label,
             friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) },
-            promise: PromiseItem(promise))
+            promise: PromiseItem(promise), shortSentence: promise.shortSentence)
     }
 }

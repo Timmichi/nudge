@@ -11,7 +11,8 @@ import Testing
 
     /// One rhythm nudge for Noah, "Ask how the week went", counting as a call, worth 40 stars.
     private static let nudge =
-        #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask how the week went","details":"","#
+        #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask how the week went","#
+        + #""shortSentence":"Ask Noah how the week went","details":"","#
         + #""countsAs":"call","stars":40,"day":null,"time":null,"state":"open","label":"Rhythm · due today","#
         + #""line":null,"place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
         + #""makesUpForBubbleId":null,"friends":[{"id":"noah","shortName":"Noah","state":"open","doneOn":null}]}"#
@@ -108,6 +109,15 @@ import Testing
         #expect(store.pill?.kind == .note("Not today · back tomorrow", detail: "Ask how the week went"))
         #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "n1", changeId: "change-2"))
         #expect(store.board?.days.first?.open.isEmpty == true)
+    }
+
+    // Break (Claude on #777): answering a nudge drops the server's line, so "I can't make it" on a rhythm nudge for
+    // Noah says "Called off · Ask how the week went", with no name, and so do the sheets' eyebrows.
+    @Test func callingOffANudgeShowsTheServersLine() async throws {
+        let calledOff = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble("cancelled")),"changeId":"change-3"}"#)
+        let (store, _) = await store(then: [calledOff, Self.today(false)])
+        #expect(await store.callOff(try nudge(store), onItsDay: true))
+        #expect(store.pill?.kind == .note("Called off", detail: "Ask Noah how the week went"))
     }
 
     // specs/006-nudges: Not today is refused on the nudge's due day. Break: the refusal leaves the nudge off the board,

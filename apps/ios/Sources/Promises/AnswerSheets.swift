@@ -65,7 +65,7 @@ struct CantMakeItSheet: View {
 
     var body: some View {
         NudgeSheet(
-            eyebrow: promise.text, eyebrowEnd: promise.eyebrowEnd("Today"), title: "Call off this promise?",
+            eyebrow: promise.line, eyebrowEnd: "· Today", title: "Call off this promise?",
             message: Self.message(friends: promise.openFriends.map { plainName($0.shortName) })
         ) {
             NudgeButton("Keep the promise") { store.sheet = nil }
@@ -105,7 +105,7 @@ struct StillWantSheet: View {
 
     var body: some View {
         NudgeSheet(
-            eyebrow: promise.text, eyebrowEnd: promise.eyebrowEnd("Called off"), title: "Still want to?",
+            eyebrow: promise.line, eyebrowEnd: "· Called off", title: "Still want to?",
             message: "Not today, but maybe another day this week?"
         ) {
             NudgeButton("Pick a new day") { store.sheet = .newDay(promise, cancelled: nil) }
@@ -143,8 +143,8 @@ struct NewDaySheet: View {
 
     var body: some View {
         NudgeSheet(
-            eyebrow: promise.text,
-            eyebrowEnd: promise.eyebrowEnd(cancelled.map { "\(plainName($0.shortName)) cancelled" } ?? "Called off"),
+            eyebrow: promise.line,
+            eyebrowEnd: "· " + (cancelled.map { "\(plainName($0.shortName)) cancelled" } ?? "Called off"),
             title: cancelled.map { "\(plainName($0.shortName)) can't make it. Another day?" } ?? "Pick a new day",
             message: cancelled == nil ? nil : "Plans change. Pick one that works for you both."
         ) {

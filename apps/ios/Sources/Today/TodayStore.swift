@@ -439,7 +439,7 @@ import SwiftUI
         } then: { [weak self] changeId in
             guard let self else { return }
             self.show(
-                .note("Called off", detail: promise.withWhom), undo: Self.undo(promise.id, changeId, since: started))
+                .note("Called off", detail: promise.line), undo: Self.undo(promise.id, changeId, since: started))
             // Saved, even on a later Try again: "Still want to?".
             // Only if nothing else has opened since: a slow save never replaces a card being edited.
             if self.sheet == nil { self.sheet = .stillWant(promise) }

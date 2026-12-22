@@ -40,6 +40,12 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     var bonusStars = 0
     /// Its Remind me row's reminder (specs/012-reminders, spec 7); nil when the server didn't send one.
     var reminder: ReminderItem?
+    /// The server's one-line line ("Text Jeun", "Hotpot with Rachel +2"; docs/copy.md, "Names in sentences"); nil on
+    /// one made on the phone the server hasn't answered for yet.
+    var shortSentence: String? = nil
+
+    /// What a one-line spot shows (a sheet's eyebrow, the Called off pill): the server's line, or the words alone.
+    var line: String { shortSentence ?? text }
 
     /// Remind me is on: the bubble shows a small bell.
     var reminds: Bool { reminder?.on == true }
@@ -47,18 +53,6 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     var isForYourself: Bool { friends.isEmpty }
     /// Friends whose part is still open: the ones it can be kept or called off for.
     var openFriends: [Friend] { friends.filter { $0.state == "open" } }
-
-    /// "Basketball with Sam", "Dinner with Sam & Priya", "Go for a run": a sheet's small line.
-    var withWhom: String { withNames.map { "\(text) \($0)" } ?? text }
-
-    /// "with Sam", "with Sam & Priya"; nil for a promise to yourself.
-    var withNames: String? {
-        let names = (openFriends.isEmpty ? friends : openFriends).map { plainName($0.shortName) }
-        return names.isEmpty ? nil : "with \(Self.joined(names))"
-    }
-
-    /// The end of a sheet's one-line eyebrow, after the promise's words, which give way first: "with Sam · Today".
-    func eyebrowEnd(_ last: String) -> String { (withNames.map { "\($0) " } ?? "") + "· \(last)" }
 
     /// "Sam", "Sam & Priya", "Sam, Priya & Leo".
     static func joined(_ names: [String]) -> String {
@@ -84,12 +78,13 @@ extension PromiseItem {
     init?(
         id: String, isPromise: Bool, text: String, details: String, countsAs: String, day: String?, time: String?,
         place: String?, keptYourWord: Bool, state: String, friends: [Friend], firstDay: String? = nil,
-        bonusStars: Int = 0
+        bonusStars: Int = 0, shortSentence: String? = nil
     ) {
         guard isPromise, let day, let kind = CountsAs(rawValue: countsAs) else { return nil }
         self.init(
             id: id, text: text, details: details, countsAs: kind, day: day, time: time, place: place,
-            keptYourWord: keptYourWord, state: state, friends: friends, firstDay: firstDay, bonusStars: bonusStars)
+            keptYourWord: keptYourWord, state: state, friends: friends, firstDay: firstDay, bonusStars: bonusStars,
+            shortSentence: shortSentence)
     }
 
     /// From an answer's `Bubble` (Coming up, a change, a keep).
@@ -100,7 +95,7 @@ extension PromiseItem {
             keptYourWord: bubble.keptYourWord, state: bubble.state.rawValue,
             friends: bubble.friends.map {
                 Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: $0.state.rawValue)
-            }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars)
+            }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars, shortSentence: bubble.shortSentence)
         reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
     }
 }
