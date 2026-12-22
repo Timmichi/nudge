@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto";
+import type { Message } from "@anthropic-ai/sdk/resources/messages";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Ai } from "../../src/modules/ai/nudges.js";
+import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { allowAi } from "../support/consent.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+import { formAnswer } from "../support/tell-form.js";
+
+// The answer's `looked` lines (specs/010-nudge-agent, "The chat feels like an agent", "What Nudge looked at"; task A1),
+// with Anthropic faked and the real database. Fri Sep 12 2031, 3 PM in New York: a month only this test's calls use.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let accounts: TestAccounts;
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
+const message = (json: unknown): Message =>
+  ({ content: [{ type: "text", text: JSON.stringify(json), citations: null }], stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 200 } }) as Message;
+// What the fake answers: a promise with Noah (f1) on `day`, or Nudge talking with no card.
+const fake: { answer: "card" | "talk"; day: string } = { answer: "card", day: "2031-09-17" };
+const ai: Ai = {
+  ask: (request) => {
+    if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(message({ harmful: false, self_harm: false }));
+    if (fake.answer === "talk") return Promise.resolve(message(formAnswer({ kind: "talk", talk: "That's big news. How long is he away?" })));
+    const card = {
+      kind: "promise", ref: "", what: "Dinner with Noah", details: "", day: fake.day, dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "",
+      friends: [{ name: "Noah", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [],
+    };
+    return Promise.resolve(message(formAnswer({ kind: "cards", cards: [card] })));
+  },
+  report: () => undefined,
+};
+
+const clearMonth = () => pool.query("delete from ai_calls where created_at >= '2031-09-01' and created_at < '2031-10-01'");
+beforeAll(async () => {
+  await clearMonth();
+  accounts = await testAccounts(pool, { ai });
+  accounts.clock.now = new Date("2031-09-12T19:00:00Z");
+});
+afterAll(async () => {
+  await clearMonth();
+  await accounts.app.close();
+  await pool.end();
+});
+
+const consented = async (): Promise<Signed> => {
+  const who = await signedUp("America/New_York");
+  await allowAi(pool, who.id);
+  return who;
+};
+const tell = async (who: Signed, text: string, actionId = randomUUID()) =>
+  (await call(who, "POST", "/v1/agent/messages", { actionId, text, spoken: false, turns: [] })).json<{ looked?: unknown[] }>();
+// One line on Sep 1's page, tagged to the friend.
+const noteAbout = async (who: Signed, friendId: string, text: string) => {
+  const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-09-01', 'Notes') returning id", [who.id]);
+  const line = randomUUID();
+  await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, 0, $4, '2031-09-01')", [line, note.rows[0]?.id, who.id, text]);
+  await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [note.rows[0]?.id, who.id, line, friendId]);
+};
+
+describe("what Nudge looked at", () => {
+  // Break: a notes line for a friend none of whose notes went to the AI (the line would claim a step that didn't
+  // happen), or the day line missing what's already on that day.
+  it("says it looked at Noah's notes only when they went, and what's on the card's day", async () => {
+    fake.answer = "card";
+    fake.day = "2031-09-17";
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    // Noah has no notes yet: no notes line; the day is empty, and you've never caught up with him.
+    const before = [{ text: "Checked your Wednesday", details: ["Wed, Sep 17: nothing else planned"], friendId: null }];
+    const first = randomUUID();
+    expect((await tell(a, "Dinner with Noah Wednesday at 7", first)).looked).toEqual(before);
+
+    await noteAbout(a, noah, "Noah's leaving for Lisbon in March");
+    await pool.query("update friends set last_caught_up_on = '2031-09-05' where id = $1", [noah]);
+    // A plan for just you, so Noah stays the only friend (f1).
+    expect((await make(a, { friendIds: [], day: "2031-09-17", text: "Haircut" })).statusCode).toBe(201);
+    const actionId = randomUUID();
+    const looked = [
+      { text: "Looked at your notes about Noah", details: [], friendId: noah },
+      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Haircut", "Nothing with Noah since Sep 5"], friendId: null },
+    ];
+    expect((await tell(a, "Dinner with Noah Wednesday at 7", actionId)).looked).toEqual(looked);
+    // A resend (Try again after a lost answer) shows what that answer looked at, not what's there now (from
+    // /code-review: it said it looked at notes added since).
+    expect((await tell(a, "Dinner with Noah Wednesday at 7", actionId)).looked).toEqual(looked);
+    expect((await tell(a, "Dinner with Noah Wednesday at 7", first)).looked).toEqual(before);
+  });
+
+  // Break: "Checked your Saturday" for a day over a week away, where "Saturday" would read as this one.
+  it("names a day over a week away by its date", async () => {
+    fake.answer = "card";
+    fake.day = "2031-09-27";
+    const a = await consented();
+    await friend(a, "Noah");
+    expect((await tell(a, "Dinner with Noah on the 27th")).looked).toEqual([
+      { text: "Checked Sat, Sep 27", details: ["Sat, Sep 27: nothing else planned"], friendId: null },
+    ]);
+  });
+
+  // Break: a day line under an answer with no card, where code checked no day.
+  it("has no day line for a talk answer with no card", async () => {
+    fake.answer = "talk";
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([]);
+    await noteAbout(a, noah, "Noah loves ramen");
+    expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([{ text: "Looked at your notes about Noah", details: [], friendId: noah }]);
+  });
+});

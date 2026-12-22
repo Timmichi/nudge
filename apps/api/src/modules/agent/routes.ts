@@ -8,6 +8,7 @@ import { NotFound } from "../promises/routes.js";
 import type { Card } from "../ai/tell-cards.js";
 import type { UserStore } from "../me/users.js";
 import { EDITABLE, type Agent, type AgentAnswer, type AgentTraces } from "./agent.js";
+import { LOOKED_MAX } from "./looked.js";
 
 // The most characters in a message (decision 9), as a person counts them: about 2 minutes of talking.
 export const MESSAGE_MAX = 2000;
@@ -79,6 +80,20 @@ const AnswerShape = z
           "screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).",
       ),
     line: z.string().optional(),
+    looked: z
+      .array(
+        z.object({
+          text: z.string(),
+          details: z.array(z.string()).describe('What code found, shown when the line is opened ("Sat, Dec 26: nothing else planned")'),
+          friendId: z.string().nullable().describe("The friend whose notes went, whose page the line opens; null for a day"),
+        }),
+      )
+      .max(LOOKED_MAX)
+      .optional()
+      .describe(
+        'answered: what Nudge looked at, written by the server, never the model ("Looked at your notes about Noah", ' +
+          '"Checked your Saturday"), shown above the reply; empty for none.',
+      ),
     answer: z
       .object({
         kind: z.enum(["cards", "ideas", "feedback", "talk"]),
@@ -150,7 +165,7 @@ function present(answer: AgentAnswer): z.infer<typeof AnswerShape> {
   if (answer.outcome !== "answered") return { outcome: answer.outcome };
   const told = answer.answer;
   const shown = told.kind === "cards" || told.kind === "talk" ? { ...told, cards: told.cards.map(cardShape) } : told;
-  return { outcome: "answered", line: answer.line, answer: shown };
+  return { outcome: "answered", line: answer.line, looked: answer.looked, answer: shown };
 }
 
 // The chat's routes (specs/010-nudge-agent, plan.md "Proposed routes"), 5 a minute per account.

@@ -26,12 +26,13 @@ import {
 } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
-import type { UserStore } from "../me/users.js";
+import type { Account, UserStore } from "../me/users.js";
 import { type AiLine, chatLinesAbout, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
 import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
+import { lookedAt, type Looked } from "./looked.js";
 
 export interface AgentMessage {
   actionId: string;
@@ -44,7 +45,12 @@ export interface AgentMessage {
   cards?: OpenCard[] | undefined;
 }
 
-export type AgentAnswer = Told | { outcome: GateAnswer } | { outcome: "not_found" };
+// An answer carries what Nudge looked at (looked.ts), written by the server; every other outcome is fixed words.
+export type AgentAnswer =
+  | (Extract<Told, { outcome: "answered" }> & { looked: Looked[] })
+  | Exclude<Told, { outcome: "answered" }>
+  | { outcome: GateAnswer }
+  | { outcome: "not_found" };
 
 export interface Agent {
   message(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer>;
@@ -91,7 +97,9 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   if (row.output_text === null) return { outcome: "cannot_help" };
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
   const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
-  return JSON.parse(withYourDetails(row.output_text, yours)) as Told;
+  const told = JSON.parse(withYourDetails(row.output_text, yours)) as Told & { looked?: Looked[] };
+  // An answer from before looked was kept has none.
+  return told.outcome === "answered" ? { ...told, looked: told.looked ?? [] } : told;
 }
 
 // The one friend whose short name is in the message as a whole name ("Noah", "Noah's", "Sam K."); null for none, or for
@@ -330,6 +338,19 @@ export function createAgent(
     },
   };
 
+  // The answer with what Nudge looked at (the friends whose notes went with the message, and the day code checked),
+  // kept with the answer's words, so a resend shows what this answer looked at, not what's there by then.
+  async function withLooked(userId: string, actionId: string, told: Told, about: Context): Promise<AgentAnswer> {
+    if (told.outcome !== "answered") return told;
+    const looked = await lookedAt(pool, userId, { told, sent: about.sent, friends: about.yours, today: about.today });
+    await pool.query(
+      `update ai_calls set output_text = (output_text::jsonb || jsonb_build_object('looked', $3::jsonb))::text
+       where user_id = $1 and purpose = 'tell' and action_id = $2 and result = 'ok' and output_text is not null`,
+      [userId, actionId, JSON.stringify(looked)],
+    );
+    return { ...told, looked };
+  }
+
   async function answerOnce(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer> {
     const resent = await answered(pool, userId, message);
     if (resent !== null) return resent;
@@ -339,24 +360,11 @@ export function createAgent(
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
     const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
     if (message.pinnedId !== undefined && pinned === null) return { outcome: "not_found" };
-    const today = todayFor(user, now).date;
-    const yours = mostDueFirst(await friends.list(userId, user.timeZone), today);
-    // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
-    // "ideas for myself" or "Priya and Sam" (from /code-review).
-    const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
-    const carried = carries ? ideasFriend(yours, message.turns) : null;
-    const friend = named(yours, message.text) ?? carried;
-    // Ideas for the friend the message is about: asked for, or a quick reply after them ("Only texts"). Anything else
-    // after ideas ("when is her interview?") reads the lines for talk and cards (from /code-review).
-    const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
-    const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
+    const context = await contextFor(userId, user, now, message);
+    const { today, yours, friend, sent: about } = context;
     // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
     // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
     const clock = clockFor(user, now);
-    // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
-    const about = await Promise.all(
-      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text)),
-    );
     const ask = {
       text: message.text,
       spoken: message.spoken,
@@ -375,6 +383,35 @@ export function createAgent(
       saved: await savedPromises(pool, userId, today),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
-    return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
+    return withLooked(userId, message.actionId, await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep), context);
   }
+
+  // Your friends, the one the message is about, and what's sent about the friends the chat is about.
+  async function contextFor(userId: string, user: Account, now: Date, message: AgentMessage): Promise<Context> {
+    const today = todayFor(user, now).date;
+    const yours = mostDueFirst(await friends.list(userId, user.timeZone), today);
+    // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
+    // "ideas for myself" or "Priya and Sam" (from /code-review).
+    const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
+    const carried = carries ? ideasFriend(yours, message.turns) : null;
+    const friend = named(yours, message.text) ?? carried;
+    // Ideas for the friend the message is about: asked for, or a quick reply after them ("Only texts"). Anything else
+    // after ideas ("when is her interview?") reads the lines for talk and cards (from /code-review).
+    const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
+    const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
+    // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
+    const sent = await Promise.all(
+      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text)),
+    );
+    return { today, yours, friend, sent };
+  }
+}
+
+interface Context {
+  today: string;
+  yours: StoredFriend[];
+  // The friend the message is about; null for none.
+  friend: StoredFriend | null;
+  // What's sent about each friend the chat is about, `friend` first.
+  sent: AboutFriend[];
 }
