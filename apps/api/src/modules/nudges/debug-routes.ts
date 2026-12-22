@@ -16,7 +16,7 @@ import type { CheckInStore } from "../checkin/store.js";
 const Made = z.object({
   bubbleId: z.string(),
   friendId: z.string(),
-  nudgeType: z.enum(["rhythm", "birthday"]),
+  nudgeType: z.enum(["rhythm", "birthday", "just_in_time"]),
   text: z.string(),
   countsAs: z.enum(countsAsKinds),
   day: z.iso.date(),

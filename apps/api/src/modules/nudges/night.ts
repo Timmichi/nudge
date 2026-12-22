@@ -23,7 +23,7 @@ export interface Person {
 export interface MadeNudge {
   bubbleId: string;
   friendId: string;
-  nudgeType: "rhythm" | "birthday";
+  nudgeType: "rhythm" | "birthday" | "just_in_time";
   text: string;
   countsAs: CountsAs;
   day: string;

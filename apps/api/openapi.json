@@ -13050,7 +13050,8 @@
                             "type": "string",
                             "enum": [
                               "rhythm",
-                              "birthday"
+                              "birthday",
+                              "just_in_time"
                             ]
                           },
                           "text": {
