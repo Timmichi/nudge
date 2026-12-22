@@ -326,8 +326,9 @@ async function askWho(db: Pick<pg.PoolClient, "query">, userId: string, line: Un
 }
 
 // The older facts the line replaces (spec decision 22), checked by code: only while the line is in What Nudge knows,
-// only a fact of a friend the line is tagged to, never the line itself, nor the fact that replaced it (two facts
-// would strike each other), and never a fact from a later line.
+// only a fact whose friends are all tagged on the line ("Noah quit" leaves "Priya and Noah are vegetarian" current),
+// never the line itself, nor the fact that replaced it (two facts would strike each other), and never a fact from a
+// later line.
 async function replaceFacts(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, refs: string[], known: Known[]) {
   if (refs.length === 0) return;
   const now = await db.query<{ known: string | null; replacedBy: string | null; friendIds: string[] }>(
@@ -339,7 +340,8 @@ async function replaceFacts(db: Pick<pg.PoolClient, "query">, userId: string, li
   const self = now.rows[0];
   if (self === undefined || (self.known !== "you" && self.known !== "nudge")) return;
   for (const fact of known.filter((k) => refs.includes(k.ref))) {
-    if (fact.lineId === line.id || fact.lineId === self.replacedBy || fact.writtenOn > line.writtenOn || !fact.friendIds.some((id) => self.friendIds.includes(id))) continue;
+    const covered = fact.friendIds.length > 0 && fact.friendIds.every((id) => self.friendIds.includes(id));
+    if (fact.lineId === line.id || fact.lineId === self.replacedBy || fact.writtenOn > line.writtenOn || !covered) continue;
     await db.query("update note_lines set replaced_by = $3 where id = $1 and user_id = $2", [fact.lineId, userId, line.id]);
   }
 }

@@ -290,6 +290,20 @@ describe("readLines", () => {
     expect((await knows()).replaced).toEqual([]);
   });
 
+  // From the Claude review: a newer line about one friend replaces only a fact about them alone. Break: "Priya and
+  // Noah are vegetarian" struck for Priya too when only Noah quit, so it drops off her page and out of what the AI gets.
+  it("keeps a fact about two friends when the newer line is about one of them", async () => {
+    const both = line("Priya and Noah are vegetarian");
+    const noahQuit = line("Noah quit vegetarianism, back on burgers");
+    await save(a, [both]);
+    answerFor = (sent) => [{ ref: ref(sent, both.text), lasting: true }];
+    await read(a);
+    await save(a, [both, noahQuit]);
+    answerFor = (sent) => [{ ref: ref(sent, noahQuit.text), lasting: true, replaces: sent.known.map((k) => k.ref) }];
+    await read(a);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([both.id]);
+  });
+
   // Spec: "deleting the newer line brings the old fact back". Break: the old fact lost with the newer line.
   it("brings a replaced fact back when the newer line goes", async () => {
     const veg = line("Priya's vegetarian, has been for years");
