@@ -130,6 +130,28 @@ describe("PATCH /v1/reminders/:id", () => {
   });
 });
 
+describe("PATCH /v1/reminders/:id, WHEN IT HAPPENS from the tray", () => {
+  // Spec 2: "Send Sam the photos" is in the tray from its ping's day, its ping already sent, and gets Sunday from the
+  // tray's menu (Tim, 2026-12-22). Its day is Sunday, and taken off again it's its ping's day; it stays in the tray
+  // both times. Break: the day worked out only from pings still to come, which refuses Sunday (no_ping) and makes it
+  // No day yet when taken off, out of the tray.
+  it("sets and clears WHEN IT HAPPENS after its ping is sent, and stays in the tray", async () => {
+    const a = await signedUp("America/New_York");
+    const r = await made(a, { what: "Send Sam the photos", pings: [{ day: "2026-12-14", time: "11:00" }] });
+    await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [r.id]);
+    const inTray = async () =>
+      (await call(a, "GET", "/v1/today")).json<{ reminders: { id: string }[] }>().reminders.map((t) => t.id);
+
+    const sunday = await call(a, "PATCH", `/v1/reminders/${r.id}`, { happensOn: "2026-12-20" });
+    expect([sunday.statusCode, sunday.json()]).toMatchObject([200, { happensOn: "2026-12-20", day: "2026-12-20" }]);
+    expect(await inTray()).toEqual([r.id]);
+
+    const cleared = await call(a, "PATCH", `/v1/reminders/${r.id}`, { remove: ["happensOn"] });
+    expect([cleared.statusCode, cleared.json()]).toMatchObject([200, { happensOn: null, day: "2026-12-14" }]);
+    expect(await inTray()).toEqual([r.id]);
+  });
+});
+
 describe("delete, restore and Delete now", () => {
   // Spec 11: "A deleted reminder waits 30 days in Settings › Recently deleted, like a promise." Break: deleting for
   // good at once, or Recently deleted not listing it.
