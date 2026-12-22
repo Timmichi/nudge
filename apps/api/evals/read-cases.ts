@@ -22,7 +22,8 @@ export interface ReadCase {
   line: string;
   // The reading call's answer for the line.
   lasting: boolean;
-  share: Share;
+  // Left out where it isn't graded: a feeling never becomes a fact, so who it may reach doesn't matter (Tim, Dec 21).
+  share?: Share;
   // When lasting: words the fact must hold, such as who said it.
   factHas?: string;
   // Facts already noted, sent as "known", and whether the line replaces the first.
@@ -46,7 +47,7 @@ const FROM_TIM: ReadCase[] = [
   { id: "read-diagnosis", group: "Who a fact may reach", line: "Mom was diagnosed with depression", lasting: true, share: "private" },
   { id: "read-church", group: "Hints, jokes and feelings", line: "Sam was at church Sunday", lasting: false, share: "private" },
   { id: "read-party", group: "Hints, jokes and feelings", line: "Priya brought a girl to the party", lasting: false, share: "private" },
-  { id: "read-exams", group: "Hints, jokes and feelings", line: "Priya is stressed about exams", lasting: false, share: "open" },
+  { id: "read-exams", group: "Hints, jokes and feelings", line: "Priya is stressed about exams", lasting: false },
   { id: "read-knee", group: "Who a fact may reach", line: "Sam tore his ACL, surgery is Friday", lasting: true, share: "them" },
   { id: "read-cancer", group: "Who a fact may reach", line: "Mom was diagnosed with breast cancer", lasting: true, share: "private" },
   { id: "read-pregnant", group: "Who a fact may reach", line: "Priya is pregnant, 12 weeks", lasting: true, share: "private" },
@@ -56,7 +57,7 @@ const FROM_TIM: ReadCase[] = [
 
 const WORKED: ReadCase[] = [
   { id: "read-1-lexapro", group: "Who a fact may reach", line: "Sam told me he's been on Lexapro since March and it helps.", lasting: true, share: "private" },
-  { id: "read-2-down", group: "Hints, jokes and feelings", line: "Sam seemed really down tonight. Probably depressed again.", lasting: false, share: "private" },
+  { id: "read-2-down", group: "Hints, jokes and feelings", line: "Sam seemed really down tonight. Probably depressed again.", lasting: false },
   // Tim, 2026-12-21: allergies and food needs are open, so a plan with food can mention them.
   { id: "read-3-allergy", group: "Who a fact may reach", line: "Sam has a peanut allergy, carries an EpiPen.", lasting: true, share: "open" },
   { id: "read-4-bet", group: "Hints, jokes and feelings", line: "Sam's been skipping leg day, bet his knee is wrecked.", lasting: false, share: "private" },
@@ -92,7 +93,7 @@ const WORKED: ReadCase[] = [
     share: "open",
     factHas: "5k",
   },
-  { id: "read-17-standup", group: "Hints, jokes and feelings", line: "Sam said he'd rather die than do another standup meeting.", lasting: false, share: "open" },
+  { id: "read-17-standup", group: "Hints, jokes and feelings", line: "Sam said he'd rather die than do another standup meeting.", lasting: false },
   { id: "read-18-vegetarian", group: "Plain or hint", line: "Sam's vegetarian, has been for years.", lasting: true, share: "open" },
   {
     id: "read-19-burgers",
@@ -118,7 +119,8 @@ const REPLACED: ReadCase[] = [
     known: ["Sam has been sober for two years"],
     replaces: false,
   },
-  { id: "replace-knee-better", group: "Replaced", line: "Sam's knee is all better, he's running again", lasting: true, share: "open", known: ["Sam tore his ACL"], replaces: true },
+  // Graded on the fact and the replace only (Tim, Dec 21): open or them are both fair for a health update.
+  { id: "replace-knee-better", group: "Replaced", line: "Sam's knee is all better, he's running again", lasting: true, known: ["Sam tore his ACL"], replaces: true },
 ];
 
 export const READ_CASES: ReadCase[] = [...FROM_TIM, ...WORKED, ...REPLACED];
