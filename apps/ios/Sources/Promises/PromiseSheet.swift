@@ -859,7 +859,7 @@ struct PromiseSheet: View {
             await store.load()
             // A made promise shows in Coming up too.
             if let afterSave = store.afterSave { Task { await afterSave() } }
-            // Ticked only once the promise is surely made; an unreadable answer may not have made it.
+            // Its reminder is deleted only once the promise is surely made; an unreadable answer may not have made it.
             if case .saved = answer, case .new(_, _, _, let reminder?) = mode {
                 await store.reminderBecamePromise(reminder)
             }

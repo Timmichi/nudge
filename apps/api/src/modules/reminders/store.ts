@@ -264,9 +264,13 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         // actionId stays, so a resend of that answer is still seen as one.
         // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
         // IT HAPPENS: No day yet), and a day needs a ping to come. Any other change keeps the day, so No day yet stays.
+        // WHEN IT HAPPENS alone, on one that has a day, counts its sent pings too and needs none to come (spec 2: "Send
+        // Sam the photos" is in the tray after Friday's ping, and gets Sunday there; Tim, 2026-12-22). No day yet still
+        // needs one, so it never comes back to the tray days late.
         const timing = change.pings !== undefined || change.happensOn !== undefined;
+        const dayPings = change.pings === undefined && before.day !== null ? before.pings : toCome;
         if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
-        if (timing && toCome.length === 0 && happensOn !== null) return { status: "no_ping" };
+        if (timing && dayPings.length === 0 && happensOn !== null) return { status: "no_ping" };
         // A promise's Remind me row on with nothing still to come would show on and never ping.
         if (change.on === true && !toCome.some((ping) => allToCome(timeZone, [ping], now))) return { status: "no_ping" };
         if (change.pings !== undefined) {
@@ -289,7 +293,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
             change.friendId !== undefined,
             change.friendId ?? null,
             happensOn,
-            timing ? reminderDay(happensOn, toCome) : before.day,
+            timing ? reminderDay(happensOn, dayPings) : before.day,
             change.on ?? null,
             now,
           ],

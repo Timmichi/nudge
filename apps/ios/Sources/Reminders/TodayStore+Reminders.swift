@@ -49,7 +49,7 @@ extension TodayStore {
     }
 
     /// "Make it a promise" in a reminder's menu: the promise card with its words, its friend and its day; saving the
-    /// promise marks the reminder done (specs/012-reminders, "Smaller rules").
+    /// promise deletes the reminder (specs/012-reminders, "Smaller rules").
     func makePromise(from reminder: ReminderItem, friend: FriendItem?) {
         // Their friend not loaded yet: never a promise to yourself in their place.
         if reminder.friendId != nil, friend == nil {
@@ -62,11 +62,12 @@ extension TodayStore {
         sheet = .card(.new(with ?? [], text: WhatField.fitted(reminder.what), day: reminder.day, from: reminder))
     }
 
-    /// The promise made from it is saved: the reminder is done, quietly (the promise is what you'll see now).
+    /// The promise made from it is saved: the reminder is deleted, quietly, so the plan shows once, as the promise (Tim,
+    /// 2026-12-22: done, it sat under Done with a green tick as if the plan had already happened). It waits in
+    /// Settings → Recently deleted for 30 days like any deleted reminder.
     func reminderBecamePromise(_ reminder: ReminderItem) async {
-        let actionId = UUID().uuidString
         await save("Reminder made a promise", hiding: reminder.id) { [api] in
-            await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
+            await ReminderCalls.delete(api, id: reminder.id)
         } then: { _ in
         }
     }
