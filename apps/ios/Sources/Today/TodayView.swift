@@ -60,7 +60,7 @@ struct TodayView: View {
     /// A tap or a scroll on the board: the chips after the check-in go.
     var onTouch: () -> Void = {}
     /// Whether a bubble was sent to another day (Not today), by its id (`TodayStore.isSentAway`): it floats into
-    /// tomorrow's pill as it leaves.
+    /// tomorrow's pill as it leaves (`flies`).
     var sentAway: (String) -> Bool = { _ in false }
 
     /// Today's own space: where the done moment's stars burst and fly.
@@ -217,7 +217,7 @@ struct TodayView: View {
                     },
                     onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay,
                     // Not today sends a bubble to tomorrow, so from today it floats into tomorrow's pill.
-                    sentAway: sentAway, onSentAway: other == nil ? { floats($0) } : nil)
+                    sentAway: { other == nil && flies($0) }, onSentAway: { floats($0) })
                 floating
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
                     .id([selected, boardCount])
@@ -390,11 +390,17 @@ struct TodayView: View {
         }
     }
 
-    /// A bubble left the board for tomorrow (Not today): it floats into tomorrow's pill. With Reduce Motion it has faded
-    /// where it was, and the pill has its friends at once; so has it when the pill or the bubble on tomorrow isn't
-    /// known.
+    /// Bubble `id` is leaving Today for tomorrow (Not today), and can float into tomorrow's pill: not with Reduce Motion,
+    /// nor before the pill or the bubble on tomorrow is known. Otherwise it leaves as an answered one does, and the
+    /// pill has its friends at once.
+    private func flies(_ id: String) -> Bool {
+        guard !reduceMotion, sentAway(id), let day = days.first?.id, pills[day] != nil else { return false }
+        return nextDays.first { $0.date == day }?.bubbles.contains { $0.id == id } == true
+    }
+
+    /// A bubble left the board for tomorrow (Not today): it floats into tomorrow's pill.
     private func floats(_ sent: SentBubble) {
-        guard !reduceMotion, let day = days.first?.id, let pill = pills[day],
+        guard let day = days.first?.id, let pill = pills[day],
             let bubble = nextDays.first(where: { $0.date == day })?.bubbles.first(where: { $0.id == sent.id })
         else { return }
         flight = Flight(bubble: bubble, from: sent, day: day, to: CGPoint(x: pill.midX, y: pill.midY))

@@ -70,8 +70,8 @@ struct FloatingBubbles: View {
     @State private var paging = false
     /// Where the finger was when this drag turned from scrolling into changing day: the day swipe counts from there.
     @State private var pageBase: CGFloat = 0
-    /// The last bubble dropped on an action: where, in this view's points, and how big on screen. Sent to another day,
-    /// it floats away from there rather than from its spot.
+    /// The bubble just dropped on Not today: where, in this view's points, and how big on screen, so it floats to
+    /// tomorrow from there rather than from its spot. Gone once it has left, and at the next drop.
     @State private var dropped: (id: String, at: CGPoint, scale: CGFloat)?
     /// The bubbles as last drawn: in the redraw that takes some away, those leaving are these less `bubbles`.
     @State private var shownIds: [String] = []
@@ -225,6 +225,7 @@ struct FloatingBubbles: View {
             // Before `arrange` lets the board forget where it was.
             for id in old where !ids.contains(id) && sentAway(id) {
                 if let sent = sent(id) { onSentAway?(sent) }
+                if dropped?.id == id { dropped = nil }
             }
             let fresh = old.isEmpty || ids.count > old.count + 1
             // A fresh strip mid-swipe (the board read again): the old scroll ends, and the finger's next move starts a
@@ -433,7 +434,8 @@ struct FloatingBubbles: View {
     private func letGo(_ id: String, dropping: Bool) {
         guard hold.id == id else { return }
         let action = dropping ? hold.over : nil
-        if action != nil, let point = hold.point, let radius = motion.physics.body(id)?.radius, radius > 0 {
+        dropped = nil
+        if action == .notToday, let point = hold.point, let radius = motion.physics.body(id)?.radius, radius > 0 {
             let lift = NudgeMotion.Hold.liftScale * NudgeMotion.Hold.overAction
             dropped = (id, point, NudgeMotion.Hold.heldSize / (2 * radius) * lift)
         }
