@@ -188,14 +188,15 @@ struct RemindersTray: View {
             }
             endPicking()
             let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
+            // Moved to another day, it leaves today's tray: once saved, the pill says where it went.
+            let moved =
+                ping.day != shown.day && ping.day != today
+                ? TodayStore.Pill.Kind.note(
+                    "Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what)
+                : nil
             Task {
-                await store.changeInRow(picking.reminder) { fields in
+                await store.changeInRow(picking.reminder, saved: moved) { fields in
                     fields.pings = picking.pings(with: ping)
-                }
-                // Moved to another day, it leaves today's tray: the pill says where it went.
-                if ping.day != shown.day, ping.day != today {
-                    store.show(
-                        .note("Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what))
                 }
             }
         case .who(let friendId):

@@ -96,8 +96,11 @@ extension TodayStore {
     }
 
     /// The time, who it's for or the details changed right in the row (Tim, 2026-12-22: no full card from the tray):
-    /// only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is sent.
-    func changeInRow(_ reminder: ReminderItem, _ change: (inout ReminderDraft) -> Void) async {
+    /// only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is sent. `saved`
+    /// is the pill once it's saved ("Moved to Thu 9 AM"); one that isn't saved shows why instead.
+    func changeInRow(
+        _ reminder: ReminderItem, saved: Pill.Kind? = nil, _ change: (inout ReminderDraft) -> Void
+    ) async {
         let before = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId,
             happensOn: reminder.happensOn, pings: reminder.pings)
@@ -107,7 +110,8 @@ extension TodayStore {
         let fields = changed
         await save("Change reminder", hiding: nil) { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
-        } then: { _ in
+        } then: { [weak self] _ in
+            if let saved { self?.show(saved) }
         }
     }
 

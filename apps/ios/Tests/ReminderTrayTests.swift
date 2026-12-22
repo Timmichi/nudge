@@ -92,6 +92,26 @@ import Testing
         #expect(when("2026-12-19", "01:00") == "Fri at 1 AM")
     }
 
+    // From /code-review: a time moved to another day in the row says "Moved to Thu 9 AM" only once it's saved; one that
+    // couldn't be saved says so, and nothing about moving. Break: the Moved to pill shown over "Couldn't save".
+    @Test func movedToShowsOnlyOnceSaved() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        let moved = TodayStore.Pill.Kind.note("Moved to Thu 9 AM", detail: "Gym")
+        let thursday = [ReminderItem.Ping(day: "2026-12-17", time: "09:00")]
+        let (offline, _) = await store(with: [gym], then: [.offline, .offline, .offline])
+        let changing = Task { await offline.changeInRow(gym, saved: moved) { $0.pings = thursday } }
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            clock.advance(by: .seconds(1))
+        }
+        await changing.value
+        #expect(offline.pill?.kind == .couldntSave)
+
+        let (online, _) = await store(with: [gym], then: [Self.answer(done: false), Self.today([])])
+        await online.changeInRow(gym, saved: moved) { $0.pings = thursday }
+        #expect(online.pill?.kind == moved)
+    }
+
     // Spec 4 and 5: a tick with nothing still to come leaves the tray at once with the Undo pill; Undo sends the same
     // action id back and it returns. Break: Undo going to the bubbles' route, or the row staying while it saves.
     @Test func tickThenUndo() async throws {
