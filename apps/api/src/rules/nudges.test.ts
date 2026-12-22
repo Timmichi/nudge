@@ -8,6 +8,7 @@ import { titleFits } from "./title.js";
 // Priya's birthday Sat Dec 19. Every expected value below is worked out from the spec's rules by hand.
 const friend = (changes: Partial<NightFriend>): NightFriend => ({
   id: "noah",
+  firstName: "Noah",
   rhythmDays: null,
   rhythmDueOn: null,
   nextRhythmDays: null,
@@ -139,12 +140,13 @@ describe("nudges a day", () => {
 describe("nudges from notes", () => {
   // specs/015-notes "Caps": "Over it: dated today first, then birthday, then note nudges, then rhythm", and "At most 3
   // nudges from notes a morning across all friends".
-  const note = (friendId: string, line: string, dated: boolean, day = "2026-12-12"): NoteWanted => ({
+  const note = (friendId: string, line: string, dated: boolean, day = "2026-12-12", written = "2026-12-12"): NoteWanted => ({
     nudgeType: "just_in_time",
     key: noteKey(friendId, line, dated ? day : null),
     day,
     lineId: line,
     dated,
+    written,
   });
 
   // Break: a note's key that a second night wouldn't match, so a skipped one comes back.
@@ -192,6 +194,47 @@ describe("nudges from notes", () => {
       ["rhythm:c"],
       ["note:d:line-d:2026-12-12"],
     ]);
+  });
+});
+
+describe("which 3 note nudges win a tie", () => {
+  const note = (id: string, written: string, dated = false): NoteWanted => ({
+    nudgeType: "just_in_time",
+    key: noteKey(id, `line-${id}`, dated ? "2026-12-12" : null),
+    day: "2026-12-12",
+    lineId: `line-${id}`,
+    dated,
+    written,
+  });
+  const input = (id: string, firstName: string, written: string, dated = false) => ({
+    friend: friend({ id, firstName }),
+    made: none,
+    onBoard: [],
+    notes: [note(id, written, dated)],
+  });
+  const winners = (all: ReturnType<typeof input>[]): string[] =>
+    nightNudges(all, "2026-12-12")
+      .flatMap(keysOf)
+      .filter((k) => k.startsWith("note:"))
+      .sort();
+
+  // Break: a cap that keeps whichever 3 come first in the input, so the winners change with the order.
+  it("keeps the same 3 whatever order the friends come in: dated first, then written earliest, then first name, then id", () => {
+    const all = [
+      input("f1", "Zed", "2026-12-11"),
+      input("f2", "Amy", "2026-12-11"),
+      input("f3", "Bo", "2026-12-12"),
+      input("f4", "Cy", "2026-12-12", true),
+      input("f5", "Amy", "2026-12-11"),
+      input("f9", "Amy", "2026-12-11"),
+    ];
+    // Cy is dated. Then three Amys and Zed were written earliest: Amys beat Zed on name, and f9 loses to f2 and f5 on id.
+    // Bo, written later, loses.
+    const want = ["note:f2:line-f2:undated", "note:f4:line-f4:2026-12-12", "note:f5:line-f5:undated"];
+    for (let i = 0; i < 50; i++) {
+      const shuffled = all.toSorted(() => Math.random() - 0.5);
+      expect(winners(shuffled)).toEqual(want);
+    }
   });
 });
 

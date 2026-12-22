@@ -14,6 +14,7 @@ export interface Birthday {
 
 export interface NightFriend extends RhythmFriend {
   id: string;
+  firstName: string;
   birthday: Birthday | null;
   birthdayNudges: boolean;
   nudgesADay: number;
@@ -46,6 +47,8 @@ export interface NoteWanted {
   day: string;
   lineId: string;
   dated: boolean;
+  // The day the line was written.
+  written: string;
 }
 
 // At most 3 nudges from notes a morning, across all friends (specs/015-notes, decision 5).
@@ -151,12 +154,21 @@ export interface NightInput {
 }
 
 // What tonight makes for each friend, in the order given, with at most NOTES_A_MORNING note nudges in all: those dated
-// today first, then the friends' order. A friend whose note nudge loses out is asked again without it, so the room it
+// today first, then the line written earliest, then the friend's first name, then the friend's id, so the same ones win
+// whatever order the friends come in. A friend whose note nudge loses out is asked again without it, so the room it
 // would have taken can go to their other nudges.
 export function nightNudges(friends: NightInput[], day: string): Wanted[][] {
   const first = friends.map((f) => nudgesFor(f.friend, day, f.made, f.onBoard, f.notes));
   const notes = first.flat().filter((w): w is NoteWanted => w.nudgeType === "just_in_time");
-  const kept = new Set(notes.toSorted((a, b) => Number(b.dated) - Number(a.dated)).slice(0, NOTES_A_MORNING).map((w) => w.key));
+  const owner = new Map(friends.flatMap((f) => f.notes.map((n) => [n.key, f.friend] as const)));
+  const same = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  const byPriority = (a: NoteWanted, b: NoteWanted): number =>
+    Number(b.dated) - Number(a.dated) ||
+    same(a.written, b.written) ||
+    same(owner.get(a.key)?.firstName ?? "", owner.get(b.key)?.firstName ?? "") ||
+    same(owner.get(a.key)?.id ?? "", owner.get(b.key)?.id ?? "") ||
+    same(a.key, b.key);
+  const kept = new Set(notes.toSorted(byPriority).slice(0, NOTES_A_MORNING).map((w) => w.key));
   return friends.map((f, i) =>
     notes.length <= NOTES_A_MORNING ? (first[i] ?? []) : nudgesFor(f.friend, day, f.made, f.onBoard, f.notes.filter((n) => kept.has(n.key))),
   );

@@ -111,6 +111,7 @@ export const RECENT = `
 
 const nightFriend = (row: FriendRow): NightFriend => ({
   id: row.id,
+  firstName: row.first_name,
   rhythmDays: row.rhythm_days,
   rhythmDueOn: row.rhythm_due_on,
   nextRhythmDays: row.next_rhythm_days,
@@ -142,6 +143,7 @@ const noteWanted = (note: WrittenNote, day: string): NoteWanted => ({
   day,
   lineId: note.lineId,
   dated: note.dated,
+  written: note.written,
 });
 
 // The nudges `day` should bring this person's friends, by the rules, from the database as it stands, with the note

@@ -295,7 +295,7 @@ becomes a nudge the next morning at the earliest.
   tonight's call would send notes.
 - **Caps:** each friend's nudges a day (1 by default) counts these. Over it: dated today first, then birthday, then
   note nudges, then rhythm (F5's order with notes added). At most 3 nudges from notes a morning across all friends
-  (decision 5); undated ones wait at most 3 days, then they're dropped.
+  (decision 5), picked dated first, then the line written earliest, then the friend's first name, then their id; undated ones wait at most 3 days, then they're dropped.
 - **One line, one nudge per friend:** key `note:<friend id>:<line id>:<date or undated>` on `bubble_member` (like
   006's `rhythm:<friend id>` and `birthday:<friend id>:…`), unique among all rows. Skip means that line never brings that nudge back.
 - **On Today:** a just-in-time nudge, "TODAY ONLY" (F5), labelled from the line ("NUDGE · HE'S SICK"), with Why this
