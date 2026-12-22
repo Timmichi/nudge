@@ -50,7 +50,10 @@ iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
 - [x] **I4. NudgeUI: What Nudge knows** and removing one (frames `Friend/about · What Nudge knows`, `removed one`).
 - [x] **I5. The Notes tab**: the list, today's page, saving as you type, Nudge's tags arriving, "Who?" answered,
   Split into lines with Undo.
-- [ ] **I6. A friend's page**: What Nudge knows, their lines by day with Open, search.
+- [x] **I6. A friend's page**: What Nudge knows, their lines by day with Open, search. The "N lines about Noah" count
+  waits on Tim's answer about an exact count from the server.
 - [ ] **I7. Search all notes; Recently deleted notes; the mic and Tidy on Notes** (Tidy returns one line per
-  thought).
-- [ ] **I8. Why this nudge and Nudge noticed** open the line.
+  thought). Search, Delete note with Undo, and Recently deleted with Restore are done; the mic and Tidy are under
+  Later.
+- [ ] **I8. Why this nudge and Nudge noticed** open the line. S8 is on main, but Today's bubbles don't
+  send the phone the line a nudge came from yet: that's an API change to agree first.

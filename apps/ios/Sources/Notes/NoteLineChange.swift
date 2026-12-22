@@ -41,6 +41,8 @@ struct NoteLineChange: Encodable, Equatable {
     /// "you" or "removed".
     var me: String?
     var date: LineDate?
+    /// What Nudge knows: "you" adds the line, "removed" takes it out for good.
+    var known: String?
 
     var body: Operations.changeNoteLine.Input.Body.jsonPayload {
         get throws {

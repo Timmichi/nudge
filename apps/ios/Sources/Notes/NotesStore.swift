@@ -56,6 +56,19 @@ struct NoteDay: Identifiable, Equatable {
         found = NoteLinesStore("GET /v1/notes/search", read: NoteLinesStore.search(api, words: ""))
     }
 
+    /// What Nudge knows about a friend, for their page.
+    func knows(_ friendId: String) -> FriendKnowsStore { FriendKnowsStore(api: api, friendId: friendId) }
+
+    /// The lines tagged to a friend, newest day first.
+    func lines(of friendId: String) -> NoteLinesStore {
+        NoteLinesStore("GET /v1/friends/:id/notes", read: NoteLinesStore.friend(api, id: friendId))
+    }
+
+    /// Search within a friend's lines.
+    func search(_ words: String, of friendId: String) -> NoteLinesStore.Read {
+        NoteLinesStore.search(api, words: words, friendId: friendId)
+    }
+
     /// Searches all notes for the words typed.
     func search(_ words: String) async { await found.show(NoteLinesStore.search(api, words: words)) }
 

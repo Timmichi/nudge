@@ -3,8 +3,9 @@ import SwiftUI
 
 /// A friend's page (spec "Screens" 2, board "Exploring · F5 nudges about a friend", DECIDED 2026-12-12): for now their
 /// face, name, pips and status line, then "Nudges about Noah": what a nudge is, then Rhythm, Nudges a day, Birthday
-/// nudges and Take a break, each with one plain sentence. The rest of the board's page (the avatar, stars together,
-/// the Now and About tabs) comes with the features that fill it.
+/// nudges and Take a break, each with one plain sentence. Under them, What Nudge knows about them (spec 015; frames
+/// `Friend/about · What Nudge knows`), with the lines tagged to them. The rest of the board's page (the avatar, stars
+/// together, the Now and About tabs) comes with the features that fill it.
 struct FriendPage: View {
     let id: String
     let store: FriendsStore
@@ -20,6 +21,16 @@ struct FriendPage: View {
     @State private var taps = 0
     /// The last change sent. Each waits for the one before, so quick taps reach the server in the order tapped.
     @State private var saving: Task<Void, Never>?
+    /// Notes, for What Nudge knows and the friend's lines; set once on the NavigationStack.
+    @Environment(NotesStore.self) private var notes: NotesStore?
+    /// The bottom's box, for "Tell Nudge something about Noah".
+    @Environment(ChromeState.self) private var chrome: ChromeState?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var knows: FriendKnowsStore?
+    /// The line a fact came from, opened from ↗.
+    @State private var opened: OpenNote?
+    /// "Notes about Noah".
+    @State private var linesShown = false
 
     var body: some View {
         ScrollView {
@@ -27,6 +38,8 @@ struct FriendPage: View {
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
                     header(friend)
                     nudgesAbout(friend)
+                    // Last, so the card arriving after the page opens never pushes the settings above it down.
+                    if let knows { whatNudgeKnows(friend, knows) }
                 }
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
@@ -35,6 +48,24 @@ struct FriendPage: View {
         .toolbar(.hidden, for: .navigationBar)
         // Gone from the list (removed here or elsewhere): back to Friends.
         .onChange(of: store.all.contains { $0.id == id }) { _, here in if !here { dismiss() } }
+        .task {
+            if knows == nil { knows = notes?.knows(id) }
+            await knows?.load()
+        }
+        // Back from a note or the friend's lines: a fact added, changed or removed there shows here.
+        .onChange(of: opened == nil && !linesShown) { _, back in if back { Task { await knows?.load() } } }
+        .navigationDestination(item: $opened) { open in
+            if let notes {
+                NotePageView(store: notes.page(open.day), friends: store, photos: photos, at: open.line) { page in
+                    await notes.left(page)
+                }
+            }
+        }
+        .navigationDestination(isPresented: $linesShown) {
+            if let notes, let friend = store.all.first(where: { $0.id == id }) {
+                FriendNotesView(friend: friend, notes: notes, friends: store, photos: photos)
+            }
+        }
         .nudgeSheet(
             isPresented: Binding {
                 sheet != nil
@@ -117,6 +148,45 @@ struct FriendPage: View {
                 }
             }
             if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
+        }
+    }
+
+    /// What Nudge knows about them, and the way to their lines. Nothing shows until it's read, then the card comes in
+    /// under the settings.
+    @ViewBuilder private func whatNudgeKnows(_ friend: FriendItem, _ knows: FriendKnowsStore) -> some View {
+        // The lines on the first page (up to 50) until the server sends an exact count (spec 015, Later).
+        if case .loaded(_, _, let lines, _) = knows.state {
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                NudgeKnows(name: plainName(friend.name), items: knows.items, lineCount: lines) {
+                    action in
+                    act(action, friend: friend, knows: knows)
+                }
+                if let problem = knows.problem {
+                    Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+                }
+            }
+            .padding(.top, NudgeSpace.s)
+        }
+    }
+
+    private func act(_ action: NudgeKnowsAction, friend: FriendItem, knows: FriendKnowsStore) {
+        switch action {
+        case .openLine(let id):
+            guard let fact = knows.fact(id) else { return }
+            opened = OpenNote(day: fact.day, line: fact.lineId)
+        case .remove(let id):
+            Task { await knows.remove(id) }
+        case .openLines:
+            linesShown = true
+        case .tellMore:
+            // Back to the list, with the box open and the name typed, ready for the rest.
+            dismiss()
+            guard let chrome else { return }
+            chrome.draft = "\(plainName(friend.name)) "
+            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
+                chrome.trayOpen = false
+                chrome.boxOpen = true
+            }
         }
     }
 
