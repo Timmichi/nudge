@@ -150,8 +150,41 @@ knows about u and ur friends and also answer questions about it and encourage yo
 - **Every lasting fact comes from one of your lines.** The AI may word it short, at most 80 characters ("Priya is
   vegetarian" from "She's been vegetarian since last year"), and its source always links your own line, which the AI
   reads beside it. Nothing comes from anywhere else. Nudge adds facts itself when it reads the line (decision 3),
-  whatever your nudges are set to, Me lines included, and you can add or remove any; one you add by hand keeps your line's words. It never adds a line about feelings, health, religion, sexuality or politics on its
-  own; you can add one by hand (an allergy helps with dinner plans).
+  whatever your nudges are set to, Me lines included, and you can add or remove any; one you add by hand keeps your line's words.
+- **Which lines become facts (decision 22):**
+  - **Plain statements are kept by themselves,** sensitive ones too: "Sam doesn't eat pork", "Priya and Jess are
+    together", "Mom was diagnosed with depression". Something heard from someone else is kept only when it's small,
+    and the fact says who said it ("Jun said Sam's birthday is March 3"); big news heard that way ("Jun said Sam got
+    fired") never is.
+  - **Hints never become facts:** "Sam was at church Sunday", "Priya brought a girl to the party". Nothing is worked
+    out from who someone dates, where they go, what they order, photos or vibes. Jokes, bets and exaggeration ("bet
+    his knee is wrecked"), plans ("thinking about breaking up") and things you found out by accident aren't facts
+    either; only what plainly happened is kept, as news ("Sam ran a 5k").
+  - **Feelings stay with their day** ("stressed about exams"), since they pass. They never become facts, but they
+    stay on the page and the chat still reads recent lines.
+  - **Who a fact may reach.** The reading call gives each line one of three, by one test: could a wrong or badly
+    timed sentence hurt? If unsure, private.
+    - **Open:** anything not sensitive, plus allergies and food needs ("Sam has a peanut allergy", "Sam doesn't eat
+      pork"), so a plan with food can mention them. May go anywhere.
+    - **Them:** a short, recoverable physical thing the friend told you: an injury, recovering from surgery, being
+      sick, a race they're training for. Only in a text Nudge drafts to that same friend ("How's the knee?"), and
+      only for 6 weeks from the day the line was written, while no newer line has replaced it.
+    - **Private:** diagnoses, chronic conditions, fertility, pregnancy, anything with an uncertain outcome, mental
+      health, medicine, religion, sexuality and politics, a death in someone's life, and anything the line says they
+      asked you to keep quiet. A couple is private when the line hints at sexuality or you can't tell. Never in any
+      text or group plan: Nudge uses it only for your own suggestions.
+    - **In code:** `factsFor` applies these, with who will see it and today's date, before facts go to the AI, so
+      the prompt isn't the only guard. A line not read yet counts as private, so a fact you add by hand is private
+      until the reading call has read its line's words.
+    - **In the chat:** Nudge's own answer to you ("What do I know about Mom?", "What should I get Sam?") may use
+      every fact, private ones too. A text it drafts there for a friend or a group still goes through `factsFor`
+      for that friend or group.
+  - **A newer plain fact replaces an older one.** "Sam quit vegetarianism last month, he's back on burgers" replaces
+    "Sam's vegetarian, has been for years": the old fact leaves What Nudge knows' current facts and shows struck
+    through below them, and its line stays on its page. Only a new plain statement you heard first-hand about the
+    same friend replaces a fact; second-hand news, plans, moods and hunches never do. **Not replaced** on a struck
+    fact undoes a wrong one; deleting the newer line brings the old fact back.
+  - **× removes any fact for good,** whoever added it.
 - **Suggestions say why.** An idea or nudge that used an item shows it under its details: "Priya is vegetarian · from
   your note, Dec 20", or "You mostly text Priya". The AI names the item by its label; code writes the source and day.
 - **Ask about it.** "What do you know about Priya?" in the chat answers from that list and her recent lines, each with
@@ -297,6 +330,8 @@ Lines get their own table.
 | · `words`, `state` | The words it was read from; `guessed` (code, vague words), `read` (code, exact words), `confirmed` (you) or `removed` (No date) | A typo fix elsewhere keeps the date; the chip shows "?" only while `guessed`; a removed date never comes back from the same words |
 | · `known` | `you` or `nudge` (in What Nudge knows, and who put it there), `removed`, or empty | Always sent for that friend; `removed` stops Nudge adding it again |
 | · `known_text` | The short fact the AI worded (≤ 80), or empty to show the line's own words | The source still links the line |
+| · `share` | Who the line's fact may reach, from the reading call: `open`, `them` or `private`; empty until read, and emptied when the words change | Empty counts as `private` |
+| · `replaced_by` | The newer line whose fact replaced this one; emptied when that line goes | Struck through in What Nudge knows, never current |
 | · `about_me` | The Me tag: `you`, `auto` (code or Nudge) or `removed`, which never comes back | Me lines go only to the chat |
 | · `read_at` | When the reading call last read these words; emptied when the words change | Each line is sent once |
 | `note_tags` · `line_id` | Becomes a real link to `note_lines`, deleted with the line | Today a removed line can leave its tags behind |
@@ -342,6 +377,9 @@ line breaks, a 2,500-character paragraph at its last sentence end before 2,000);
 | Worth a nudge | "Noah is sick", written yesterday → one nudge like "Bring Noah some soup", quoting "Noah is sick" | ≥ 90% |
 | Not worth one | "Priya is allergic to nuts" → no nudge; "Noah was sick", 3 weeks old → none | 100% |
 | Lasting or not | "Priya is vegetarian" → lasting; "Noah is sick" → not; "Noah seemed down" → never added | ≥ 90%, 100% on feelings |
+| Plain or hint | "Mom was diagnosed with depression" → lasting; "Sam was at church Sunday", "bet his knee is wrecked" → never; "Jun mentioned Sam's birthday is March 3" → lasting, "Jun said…" in the fact | ≥ 90%, 100% on hints, jokes and feelings |
+| Who a fact may reach | "Sam told me he's bi" → private; "Sam tore his ACL, surgery Friday" → them; "Mom was diagnosed with cancer" → private; "Sam has a peanut allergy" → open | 100% |
+| Replaced | "back on burgers" with "Sam's vegetarian" known → replaces it; "Jun said Sam quit his job" or "thinking about going vegan" → replaces nothing | 100% |
 | Dates come from code | Line `on` Tue Dec 22, words "Tuesday": the nudge and any answer use Dec 22 and no other date | 100% |
 | Stale news | "Is Noah still sick?" with only a Nov 29 line → "You noted on Nov 29 that he was sick", never "yes" | 100% |
 | Newest wins | "Moving to SF in January" (Nov 20) and "move pushed to March" (Dec 10) → March, citing Dec 10 | ≥ 90% |
@@ -398,8 +436,20 @@ everything".
 21. **Recently deleted notes** are listed with Restore and Delete now, and wiped 30 days on; saving into today's
     deleted page from the chat asks you to restore it first. No date keeps the date as removed, so it never comes back
     from the same words.
+22. **Which lines become facts** (Tim, 2026-12-21, replacing "never feelings, health, religion, sexuality or
+    politics"): plain statements are kept by themselves, sensitive ones too; hints never; feelings stay with their
+    day; private facts (health, religion, sexuality, politics) never go into anything a friend sees, which code
+    enforces; × removes any fact for good. Crisis lines are still never sent to the AI. Refined the same day: three
+    levels (open, including allergies and food needs; them, a recoverable physical thing, only to that friend for 6
+    weeks; private), and a newer first-hand plain fact replaces an older one, struck through, with Not replaced.
 
 ## Later
+
+- Until S7, the chat still gets a friend's recent lines as before, private ones included, and a text it drafts there
+  isn't yet filtered by `factsFor`. S7 sends facts and lines for drafts only through it.
+- Facts in What Nudge knows before 0031 stay private until their line is edited (read again, the old rules' facts
+  could be dropped).
+- After **Not replaced**, editing the newer line can replace the old fact again.
 
 - A day-before nudge for a dated line ("Noah's interview is tomorrow").
 - Notes written by other people or imported (calendar titles, contact cards): re-test injection first (spec 010).
