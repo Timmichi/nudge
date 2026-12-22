@@ -18454,6 +18454,7 @@ internal enum Operations {
                             /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to/value1`.
                             internal enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case confirm = "confirm"
+                                case remove = "remove"
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/to/value1`.
                             internal var value1: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload.toPayload.Value1Payload?

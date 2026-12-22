@@ -53,6 +53,14 @@ afterAll(async () => {
 });
 
 describe("PUT /v1/notes/:day", () => {
+  // The app's generated client leaves a nil title and version out instead of sending null. Break: a 400 for the app's
+  // first save, or a left-out version taken as a stale one.
+  it("takes a left-out title and version as null", async () => {
+    const first = await call(a, "PUT", "/v1/notes/2026-12-21", { lines: [line("Priya got the Figma job")] });
+    expect(first.statusCode).toBe(200);
+    expect(first.json<Page>()).toMatchObject({ title: "Monday, Dec 21", lines: [{ text: "Priya got the Figma job" }] });
+  });
+
   // Spec: "Write 'Priya got the Figma job' and Priya's tag appears"; each line carries the day it was written. Break:
   // code's tag missing, the page saved under another day, or the written day not today.
   it("saves today's page, tagging names code knows, each line written today", async () => {

@@ -202,6 +202,14 @@ describe("PATCH /v1/notes/lines/:id", () => {
     expect((await patch(a, interview.id, { date: { place: 1, to: "confirm" } })).statusCode).toBe(400);
   });
 
+  // The app's generated client never sends null, so No date goes as "remove". Break: "remove" refused, or kept as a
+  // date.
+  it("removes a date sent as remove, as the app sends No date", async () => {
+    const interview = line("Noah has an interview next week, then moves sometime next month");
+    await save(a, null, [interview]);
+    expect((await changed(a, interview.id, { date: { place: 2, to: "remove" } })).lines[0]?.dates.map((d) => d.place)).toEqual([1]);
+  });
+
   // Tasks S3: "B can't patch A's line"; a deleted page's lines can't be changed; a friend of another account or in
   // Recently deleted can't be tagged. Break: B changing A's line, a hidden line changed, or someone else's friend tagged.
   it("changes only your own lines, with your own friends", async () => {

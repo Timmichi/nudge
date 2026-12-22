@@ -7615,8 +7615,6 @@
                   }
                 },
                 "required": [
-                  "title",
-                  "version",
                   "lines"
                 ]
               }
@@ -8254,7 +8252,8 @@
                           {
                             "type": "string",
                             "enum": [
-                              "confirm"
+                              "confirm",
+                              "remove"
                             ]
                           },
                           {
