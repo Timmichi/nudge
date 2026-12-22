@@ -306,7 +306,8 @@ model AiCall {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Empty once the account is deleted: the call still counts towards the month (question G).
   userId       String?  @map("user_id") @db.Uuid
-  // nightly_nudges, reroll, text_draft, tell, tidy or screen (the safety check beside tell and a draft).
+  // nightly_nudges, reroll, text_draft, tell, tidy, screen (the safety check beside tell and a draft), read_lines, or
+  // look_up (a chat call that asked for look-ups; the one that answers is a tell).
   purpose      String
   model        String
   inputTokens  Int      @map("input_tokens")
@@ -317,7 +318,7 @@ model AiCall {
   // crisis, or blocked (a screen that found the message harmful: a strike toward the pause, F9).
   result       String
   // A text_draft call's bubble (emptied if it's ever wiped) and the app's actionId, so drafts count per bubble and a
-  // resend is recognised. The bubble only on text_draft; the actionId also on tell (required) and screen.
+  // resend is recognised. The bubble only on text_draft; the actionId also on tell and look_up (required) and screen.
   bubbleId     String?  @map("bubble_id") @db.Uuid
   actionId     String?  @map("action_id") @db.Uuid
   // A text_draft change given back by Undo (F6 E): the draft count skips it; it still counts toward the caps.
@@ -334,6 +335,8 @@ model AiCall {
   // A tell call's cards you saved, each { card, kind, edited }: the fields you changed by hand first (F9). Kept past
   // the 14-day wipe: it holds no words.
   savedCards   Json?    @map("saved_cards")
+  // A look_up call's look-ups, each its tool, sizes, time and ok (F9). Kept past the 14-day wipe: it holds no words.
+  lookups      Json?
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
