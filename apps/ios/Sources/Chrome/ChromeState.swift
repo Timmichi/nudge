@@ -100,7 +100,7 @@ struct TapOutsideArea: Shape {
 
 extension View {
     /// A pill on the page: kept in `chrome.toasts` while it shows, so a tap on it reaches it with the reminders tray or
-    /// empty search open. `shown`: false while it takes no taps (faded out on another tab, or under a held bubble).
+    /// empty search open. `shown`: false while it takes no taps (hidden on another tab, or under a held bubble).
     func toastFrame(_ id: String, in chrome: ChromeState?, shown: Bool = true) -> some View {
         modifier(ToastFrame(id: id, chrome: chrome, shown: shown))
     }
@@ -155,7 +155,7 @@ struct CondenseRule {
 }
 
 extension EnvironmentValues {
-    /// The small line of the list tab showing, for Today's header to roll to while it fades out (spec 009). Nil
+    /// The small line of the list tab showing, for Today's header to roll to while it hides (spec 009). Nil
     /// outside the tabs (previews).
     @Entry var listLine: String?
 }
