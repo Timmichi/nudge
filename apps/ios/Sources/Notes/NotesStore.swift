@@ -81,9 +81,6 @@ struct NoteDay: Identifiable, Equatable {
         NoteDay(day: day.day, title: day.title, firstWords: day.firstWords, faces: day.faces)
     }
 
-    /// Today on this phone, YYYY-MM-DD.
-    static func today(_ now: Date = .now) -> String {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: now)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-    }
+    /// Today on this phone as Nudge counts it, YYYY-MM-DD: the day starts at 3 AM, so at 1 AM it's still yesterday.
+    static func today(_ now: Date = .now) -> String { NudgeDay.of(now) }
 }

@@ -93,9 +93,7 @@ struct NotePageView: View {
         if line.me != nil { tags.append(NoteTag(id: "me", .me)) }
         for unsure in line.unsure {
             let choices = unsure.friendIds.compactMap { id in friends.all.first { $0.id == id }.map(person) }
-            // Two friends whose names start with the word ("Sam" for Sam Kim and Sam Ortiz) is "Sam?"; any other word
-            // ("she", "her sister") is "Who?".
-            let named = choices.allSatisfy { $0.name.lowercased().hasPrefix(unsure.said.lowercased()) }
+            let named = Self.isName(unsure.said, of: choices.map(\.name))
             tags.append(
                 NoteTag(
                     id: "unsure:\(unsure.said)",
@@ -103,6 +101,18 @@ struct NotePageView: View {
         }
         return tags
     }
+
+    /// Two friends whose names start with the word ("Sam" for Sam Kim and Sam Ortiz) is "Sam?"; any other word ("she",
+    /// "her sister"), even one a name starts with ("he" for Henry), is "Who?".
+    static func isName(_ said: String, of names: [String]) -> Bool {
+        let word = said.lowercased()
+        guard !names.isEmpty, let first = word.split(separator: " ").first, !pronouns.contains(String(first)) else {
+            return false
+        }
+        return names.allSatisfy { $0.lowercased().hasPrefix(word) }
+    }
+
+    private static let pronouns: Set<String> = ["he", "she", "they", "him", "her", "them", "his", "hers", "their"]
 
     private func dates(_ line: NotePage.Line) -> [NoteDate] {
         line.dates.sorted { $0.place < $1.place }.map {

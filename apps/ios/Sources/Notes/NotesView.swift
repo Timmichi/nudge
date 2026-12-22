@@ -37,7 +37,8 @@ struct NotesView: View {
             let weekAgo = Self.day(daysBefore: 6, today)
             let thisWeek = written.filter { $0.day >= weekAgo }
             let earlier = written.filter { $0.day < weekAgo }
-            VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            // Lazy, so the spinner at the end reads older days only once it scrolls into view.
+            LazyVStack(alignment: .leading, spacing: NudgeSpace.s) {
                 ListHeader("This week")
                 SettingsGroup { ForEach(thisWeek) { row($0, today: today) } }
                 if !earlier.isEmpty {

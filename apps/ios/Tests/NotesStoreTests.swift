@@ -54,3 +54,24 @@ import Testing
         #expect(shown(notes) == ["2026-12-21", "2026-12-20", "2026-11-30"])
     }
 }
+
+/// What a day means on the Notes screens.
+@MainActor struct NotesDayTests {
+    // Break: the list taking the phone's calendar date, so at 1 AM it shows an empty "Today" for a day the server
+    // hasn't started (spec: a Nudge day starts at 3 AM).
+    @Test func todayStartsAt3AM() throws {
+        let night = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 1)))
+        let morning = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 3)))
+        #expect(NotesStore.today(night) == "2026-12-21")
+        #expect(NotesStore.today(morning) == "2026-12-22")
+    }
+
+    // Break: "he" read as a name because Henry and Hector start with it ("Which he?"), or a word with no friends to
+    // show read as a name. Spec 015: "Sam?" when two friends share the name, "Who?" for any other word.
+    @Test func whoIsForAnyWordThatIsntAName() {
+        #expect(NotePageView.isName("Sam", of: ["Sam Kim", "Sam Ortiz"]))
+        #expect(!NotePageView.isName("he", of: ["Henry Park", "Hector Ruiz"]))
+        #expect(!NotePageView.isName("She", of: ["Shelly Tran", "Sheila Moss"]))
+        #expect(!NotePageView.isName("she", of: []))
+    }
+}
