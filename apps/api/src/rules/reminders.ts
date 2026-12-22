@@ -188,9 +188,10 @@ export function shiftPings(
   });
 }
 
-// A reminder's day changed (its card, the tray's Change the day, New day): every ping, sent or not, moves with it, as
+// A reminder's day changed by New day: every ping, sent or not, moves with it, as
 // many days before the new day as before the old one, at the same clock time (Tim, 2026-12-22: "a week before" stays a
-// week before). One that would then be in the past is left off.
+// week before). One that would then be in the past is left off. The card and the tray's Change the day do the same in
+// the app (ReminderCardPings.moved) and send the pings with the day.
 export function movedPings(timeZone: string, now: Date, pings: Ping[], from: string, to: string): Ping[] {
   const moved = shiftPings(pings, { day: from, time: null }, { day: to, time: null });
   return moved.filter((ping) => isAfter(timeZone, ping, now));

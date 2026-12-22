@@ -3,7 +3,7 @@
 import type pg from "pg";
 import { skipIn } from "../nudges/answers.js";
 import { inTransaction } from "../../db.js";
-import { daySql } from "../../rules/day.js";
+import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { allToCome, daysLate, defaultReminderPings, inTray, reminderDay, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
@@ -71,13 +71,18 @@ export interface ReminderChange {
 // past_ping: a ping not in the future; no_ping: a promise's Remind me row switched on with no ping to come.
 type Refused = { status: "not_found" | "past_ping" | "no_ping" };
 // not_open, not_skippable: the nudge it answers can't be Skipped (answered already, not on today's board, a rhythm
-// nudge or a promise); bad_request: its actionId was used for something else.
+// nudge or a promise); bad_request: its actionId was used for something else, or its WHEN IT HAPPENS is before today.
 export type Made =
   | { status: "made" | "resent"; reminder: Reminder }
   | Refused
   | { status: "not_open" | "not_skippable" | "bad_request" };
-// not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row.
-export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" };
+// not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row; past_day: WHEN IT HAPPENS sent for a
+// day before today.
+export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" | "past_day" };
+
+// A day before today (your Nudge day): with no ping needed, it would land in the tray days late as it's made.
+const beforeToday = (timeZone: string, now: Date, day: string | null | undefined): boolean =>
+  day != null && day < dayAt(timeZone, now).date;
 
 export interface DeletedReminder {
   reminder: Reminder;
@@ -215,6 +220,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           // A resend of one since deleted is not found, as a promise's is.
           return reminder === null || reminder.deleted ? { status: "not_found" } : { status: "resent", reminder: shown(reminder) };
         }
+        if (beforeToday(timeZone, now, made.happensOn)) return { status: "bad_request" };
         if (!(await allYourFriends(db, userId, made.friendId === null ? [] : [made.friendId]))) return { status: "not_found" };
         // A day with no time has no ping (Tim, 2026-12-22): it waits in the tray on its day.
         const pings = unique(made.pings ?? defaultReminderPings(timeZone, now, { happensOn: made.happensOn ?? undefined }));
@@ -252,6 +258,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         if (before === null || before.deleted) return { status: "not_found" };
         if (sent.friendId != null && !(await allYourFriends(db, userId, [sent.friendId]))) return { status: "not_found" };
         if (sent.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
+        if (beforeToday(timeZone, now, sent.happensOn)) return { status: "past_day" };
         // A promise's row switched on with its default passed gets the default for now, as new pings.
         const fresh =
           sent.on === true && sent.pings === undefined && before.promiseId !== null

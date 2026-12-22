@@ -70,6 +70,17 @@ describe("POST /v1/reminders", () => {
     expect([jersey.statusCode, jersey.json()]).toMatchObject([201, { happensOn: "2026-12-17", day: "2026-12-17", pings: [] }]);
   });
 
+  // A day needs no ping now, so a day gone by would land in the tray days late as it's made (from /code-review). Break:
+  // a day before today saved, on making or changing.
+  it("refuses a day before today", async () => {
+    const a = await signedUp("America/New_York");
+    expect((await make(a, { happensOn: "2026-12-13", pings: [] })).json()).toEqual({ error: "bad_request" });
+    const r = await made(a, { happensOn: "2026-12-17", pings: [] });
+    const back = await call(a, "PATCH", `/v1/reminders/${r.id}`, { happensOn: "2026-12-13" });
+    expect([back.statusCode, back.json()]).toEqual([400, { error: "bad_request" }]);
+    expect((await make(a, { happensOn: "2026-12-14", pings: [] })).statusCode).toBe(201);
+  });
+
   // Acceptance: "A reminder can't be made without WHAT"; tasks: "a ping in the past refused". 9 AM today has passed at
   // 10 AM. Break: the check missing, so a reminder that can never ping is saved.
   it("refuses no WHAT, and a ping in the past", async () => {
