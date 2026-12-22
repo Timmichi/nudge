@@ -11,8 +11,8 @@ import { firstNameShared, shortNameOf } from "../friends/friends.js";
 export type Share = "open" | "them" | "private";
 
 // A lasting fact: `text` is Nudge's short wording, or your line's own words; `day` is the line's page, for Open.
-// `share`, `writtenOn`, `friendIds` (who the line is tagged to) and `replacedBy` are for factsFor; the app isn't sent
-// them.
+// `share`, `writtenOn`, `friendIds` (who the line is tagged to, friends in Recently deleted too, so a fact about two
+// is never one friend's alone) and `replacedBy` are for factsFor; the app isn't sent them.
 export interface Fact {
   lineId: string;
   day: string;
@@ -69,7 +69,7 @@ export function createKnowsStore(pool: pg.Pool): KnowsStore {
       const facts = await pool.query<Fact>(
         `select l.id::text as "lineId", n.day::text as day, coalesce(l.known_text, l.text) as text, l.share,
                 l.written_on::text as "writtenOn", l.replaced_by::text as "replacedBy",
-                array(select t.friend_id::text from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
+                array(select t.friend_id::text from note_tags t
                       where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto') order by t.friend_id) as "friendIds"
          from note_lines l join notes n on n.id = l.note_id
          where l.user_id = $1 and n.user_id = $1 and n.deleted_at is null and l.known in ('you', 'nudge')

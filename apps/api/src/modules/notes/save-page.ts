@@ -131,9 +131,11 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
             // Nudge's tags stay; an old "Sam?" goes either way, for code to ask again.
             const retag = !soundsLikeCrisis(line.text);
             // A date whose words are gone goes with them, in dateByCode. Until the new words are read they count as
-            // private, and a fact shows them instead of Nudge's wording of the old ones (spec decision 22).
+            // private, and Nudge's fact goes with the old words (spec decision 22): the reading call adds it back when
+            // the new words are lasting. A fact you added stays, in the new words.
             await db.query(
               `update note_lines set position = $2, text = $3, read_at = null, share = null, known_text = null,
+               known = nullif(known, 'nudge'),
                about_me = case when $5 then nullif(about_me, 'auto') else about_me end
                where id = $1 and user_id = $4`,
               [line.id, position, line.text, userId, retag],

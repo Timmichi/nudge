@@ -215,6 +215,32 @@ describe("readLines", () => {
     expect(await factsAbout(a, priya)).toEqual([]);
   });
 
+  // From /code-review: a fact about two friends stays about both when one goes to Recently deleted. Break: "Priya and
+  // Noah both have the flu" counted as Priya's alone, so a text to Priya could talk about Noah's health.
+  it("keeps a them fact about two friends from either, after one is deleted", async () => {
+    const flu = line("Priya and Noah both have the flu");
+    await save(a, [flu]);
+    answerFor = (sent) => [{ ref: ref(sent, flu.text), lasting: true, share: "them" }];
+    await read(a);
+    const noah = (await page(a)).lines[0]?.tags.find((t) => t.friendId !== priya)?.friendId ?? "missing";
+    expect((await call(a, "DELETE", `/v1/friends/${noah}`)).statusCode).toBe(204);
+    expect(await factsAbout(a, priya, { to: "friend", friendId: priya })).toEqual([]);
+  });
+
+  // From /code-review: Nudge's fact goes with the old words, so words Nudge never judged (a crisis line, or one read
+  // while reading is off) never show as its fact. Break: "Priya doesn't eat pork or beef" listed as Nudge's before a read.
+  it("takes Nudge's fact off an edited line until its new words are read", async () => {
+    const pork = line("Priya doesn't eat pork");
+    await save(a, [pork]);
+    answerFor = (sent) => [{ ref: ref(sent, pork.text), lasting: true }];
+    await read(a);
+    await save(a, [{ id: pork.id, text: "Priya doesn't eat pork or beef" }]);
+    expect(await factsAbout(a, priya, { to: "you" })).toEqual([]);
+    answerFor = (sent) => [{ ref: ref(sent, "Priya doesn't eat pork or beef"), lasting: true }];
+    await read(a);
+    expect(await factsAbout(a, priya, { to: "you" })).toEqual([[pork.id, "Priya doesn't eat pork or beef"]]);
+  });
+
   // Brief (Tim, 2026-12-21): a fact you add by hand is private until the reading call says its line isn't. Break: a
   // hand-added fact on an unread line passed on, or a hint you added (read as private) passed on.
   it("keeps a fact you add by hand private until a read says it isn't", async () => {
