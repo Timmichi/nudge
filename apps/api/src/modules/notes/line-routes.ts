@@ -14,6 +14,8 @@ const LineChange = z.object({
   // A "Sam?" or "Who?" on the line, by the words in its `unsure`: the friend picked, or not_a_friend.
   who: z.object({ said: z.string().min(1).max(40), answer: z.union([z.uuid(), z.literal(NOT_A_FRIEND)]) }).optional(),
   me: z.enum(["you", "removed"]).optional(),
+  // Add the line to What Nudge knows (in your words), or remove it: Nudge never adds it again.
+  known: z.enum(["you", "removed"]).optional(),
   // The date at `place`: confirm (That's right), { on } (another day), or remove (No date). null also means No date,
   // but the app's generated client never sends null, so it says remove.
   date: z
@@ -32,11 +34,12 @@ export function lineRoutes(notes: LineChanger, users: UserStore) {
       {
         schema: {
           operationId: "changeNoteLine",
-          summary: "Change one line's tags, Me tag or date",
+          summary: "Change one line's tags, Me tag, date or place in What Nudge knows",
           description:
             "Any of: tags added (yours) or removed (a removed tag never comes back on that line); a \"Sam?\" or " +
             "\"Who?\" answered, which answers it on every line of the page about the same person; Me set or removed; " +
-            "the date at a place confirmed, moved to one day, or removed. Answers the line's page as GET does; its " +
+            "the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or " +
+            "removed from it for good. Answers the line's page as GET does; its " +
             "version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a " +
             "friend who isn't yours, no \"Who?\" with those words, or no date at that place.",
           security: [{ bearerAuth: [] }],

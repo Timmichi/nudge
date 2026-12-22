@@ -20,6 +20,8 @@ export const PageLine = z.object({
   // "Sam?" or "Who?": the words, and the friends it could be, for a tap.
   unsure: z.array(z.object({ said: z.string(), friendIds: z.array(z.string()) })),
   me: z.enum(["you", "auto"]).nullable(),
+  // In What Nudge knows: you or Nudge put it there (a fact you removed reads null).
+  known: z.enum(["you", "nudge"]).nullable(),
   // Up to 2, in the line's order. `sure` is false only for a guess from vague words ("Week of Dec 28?").
   dates: z.array(
     z.object({ place: z.number().int(), on: z.string(), until: z.string().nullable(), span: z.enum(["day", "days", "week", "month"]), sure: z.boolean() }),

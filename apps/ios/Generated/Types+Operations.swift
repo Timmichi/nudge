@@ -16510,6 +16510,13 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/me`.
                             internal var me: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -16571,6 +16578,7 @@ internal enum Operations {
                             ///   - tags:
                             ///   - unsure:
                             ///   - me:
+                            ///   - known:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -16579,6 +16587,7 @@ internal enum Operations {
                                 tags: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
                                 unsure: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
                                 dates: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -16587,6 +16596,7 @@ internal enum Operations {
                                 self.tags = tags
                                 self.unsure = unsure
                                 self.me = me
+                                self.known = known
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -16596,6 +16606,7 @@ internal enum Operations {
                                 case tags
                                 case unsure
                                 case me
+                                case known
                                 case dates
                             }
                         }
@@ -17043,6 +17054,13 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/me`.
                             internal var me: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -17104,6 +17122,7 @@ internal enum Operations {
                             ///   - tags:
                             ///   - unsure:
                             ///   - me:
+                            ///   - known:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -17112,6 +17131,7 @@ internal enum Operations {
                                 tags: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
                                 unsure: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
                                 dates: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -17120,6 +17140,7 @@ internal enum Operations {
                                 self.tags = tags
                                 self.unsure = unsure
                                 self.me = me
+                                self.known = known
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -17129,6 +17150,7 @@ internal enum Operations {
                                 case tags
                                 case unsure
                                 case me
+                                case known
                                 case dates
                             }
                         }
@@ -17915,6 +17937,13 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/me`.
                             internal var me: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -17976,6 +18005,7 @@ internal enum Operations {
                             ///   - tags:
                             ///   - unsure:
                             ///   - me:
+                            ///   - known:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -17984,6 +18014,7 @@ internal enum Operations {
                                 tags: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
                                 unsure: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
                                 dates: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -17992,6 +18023,7 @@ internal enum Operations {
                                 self.tags = tags
                                 self.unsure = unsure
                                 self.me = me
+                                self.known = known
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -18001,6 +18033,7 @@ internal enum Operations {
                                 case tags
                                 case unsure
                                 case me
+                                case known
                                 case dates
                             }
                         }
@@ -18252,9 +18285,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change one line's tags, Me tag or date
+    /// Change one line's tags, Me tag, date or place in What Nudge knows
     ///
-    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
+    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or removed from it for good. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
     ///
     /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
@@ -18398,6 +18431,13 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/me`.
                     internal var me: Operations.changeNoteLine.Input.Body.jsonPayload.mePayload?
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/known`.
+                    internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case you = "you"
+                        case removed = "removed"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/known`.
+                    internal var known: Operations.changeNoteLine.Input.Body.jsonPayload.knownPayload?
                     /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date`.
                     internal struct datePayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date/place`.
@@ -18543,22 +18583,26 @@ internal enum Operations {
                     ///   - tags:
                     ///   - who:
                     ///   - me:
+                    ///   - known:
                     ///   - date:
                     internal init(
                         tags: Operations.changeNoteLine.Input.Body.jsonPayload.tagsPayload? = nil,
                         who: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload? = nil,
                         me: Operations.changeNoteLine.Input.Body.jsonPayload.mePayload? = nil,
+                        known: Operations.changeNoteLine.Input.Body.jsonPayload.knownPayload? = nil,
                         date: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload? = nil
                     ) {
                         self.tags = tags
                         self.who = who
                         self.me = me
+                        self.known = known
                         self.date = date
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case tags
                         case who
                         case me
+                        case known
                         case date
                     }
                 }
@@ -18668,6 +18712,13 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/me`.
                             internal var me: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
                             /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -18729,6 +18780,7 @@ internal enum Operations {
                             ///   - tags:
                             ///   - unsure:
                             ///   - me:
+                            ///   - known:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -18737,6 +18789,7 @@ internal enum Operations {
                                 tags: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
                                 unsure: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
                                 dates: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -18745,6 +18798,7 @@ internal enum Operations {
                                 self.tags = tags
                                 self.unsure = unsure
                                 self.me = me
+                                self.known = known
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -18754,6 +18808,7 @@ internal enum Operations {
                                 case tags
                                 case unsure
                                 case me
+                                case known
                                 case dates
                             }
                         }
@@ -19214,6 +19269,13 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/me`.
                             internal var me: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
                             /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -19277,6 +19339,7 @@ internal enum Operations {
                             ///   - tags:
                             ///   - unsure:
                             ///   - me:
+                            ///   - known:
                             ///   - dates:
                             ///   - day:
                             internal init(
@@ -19286,6 +19349,7 @@ internal enum Operations {
                                 tags: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
                                 unsure: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
                                 dates: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload,
                                 day: Swift.String
                             ) {
@@ -19295,6 +19359,7 @@ internal enum Operations {
                                 self.tags = tags
                                 self.unsure = unsure
                                 self.me = me
+                                self.known = known
                                 self.dates = dates
                                 self.day = day
                             }
@@ -19305,6 +19370,7 @@ internal enum Operations {
                                 case tags
                                 case unsure
                                 case me
+                                case known
                                 case dates
                                 case day
                             }
@@ -19694,6 +19760,13 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/me`.
                             internal var me: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -19757,6 +19830,7 @@ internal enum Operations {
                             ///   - tags:
                             ///   - unsure:
                             ///   - me:
+                            ///   - known:
                             ///   - dates:
                             ///   - day:
                             internal init(
@@ -19766,6 +19840,7 @@ internal enum Operations {
                                 tags: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
                                 unsure: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
                                 dates: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload,
                                 day: Swift.String
                             ) {
@@ -19775,6 +19850,7 @@ internal enum Operations {
                                 self.tags = tags
                                 self.unsure = unsure
                                 self.me = me
+                                self.known = known
                                 self.dates = dates
                                 self.day = day
                             }
@@ -19785,6 +19861,7 @@ internal enum Operations {
                                 case tags
                                 case unsure
                                 case me
+                                case known
                                 case dates
                                 case day
                             }
