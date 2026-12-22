@@ -32,7 +32,9 @@ promise note or reminder and they explicitly say it obviously then we shouldnt n
 info"). When the message clearly asks for a promise, a note or a reminder ("remind me to call Noah Sunday", "add to my
 notes: Priya's vegetarian", "dinner with Noah Fri 7", "call Noah Sunday"), Nudge shows the filled card straight away,
 with no "Want me to…?" first. It asks only when something it needs is missing or unclear, and asks for only that
-("Which Sam do you mean?", "Which day do you want to call Noah?"), as today.
+("Which Sam do you mean?", "Which day do you want to call Noah?"), as today. Code checks the model's list of what a card
+still needs against the card: a title, day or ping the card has is never "Needed" (Tim, staging 2026-12-22: 3 of 4
+cards came with a filled title or ping marked Needed, so their buttons stayed grey and none could be saved).
 
 **Talk first when it isn't a clear ask:** news, thinking out loud, brainstorming, a wish with no plan in it ("I should
 call Noah sometime"). Nudge talks, and offers to save when it fits. The model decides which kind a message is; evals
