@@ -295,10 +295,7 @@ struct HomeView: View {
                 }
                 // The chat grows out of the box it was sent from, or the action bar's pill or orb, and shrinks back into
                 // the pill or orb (spec 010, "Opening and closing").
-                .nudgeGrowingPage(
-                    isPresented: $chatShown,
-                    from: chatShown && chrome.boxOpen ? chrome.boxFrame : chrome.barFrame
-                ) {
+                .chatGrowing(chrome: chrome, isPresented: $chatShown) {
                     ChatSheet(
                         store: chat, speaking: speaking, friends: friends, photos: photos,
                         loadPlans: { [api, today] in
@@ -593,6 +590,29 @@ struct HomeView: View {
         case .timeZoneRefused: "Nudge doesn't know your phone's time zone yet. We've been told; try again later."
         default: "Couldn't reach Nudge."
         }
+    }
+}
+
+extension View {
+    /// The chat, growing out of the box it was sent from or the action bar's pill or orb (`nudgeGrowingPage`).
+    func chatGrowing<Page: View>(
+        chrome: ChromeState, isPresented: Binding<Bool>, @ViewBuilder page: @escaping () -> Page
+    ) -> some View {
+        modifier(ChatGrowing(chrome: chrome, isPresented: isPresented, page: page))
+    }
+}
+
+/// Reads where the box and the action bar are on screen here, not in `HomeView.body`: they change on every frame while
+/// the bar moves (a back swipe slides it in with the page), and each change read there rebuilt every tab's page.
+private struct ChatGrowing<Page: View>: ViewModifier {
+    let chrome: ChromeState
+    @Binding var isPresented: Bool
+    let page: () -> Page
+
+    func body(content: Content) -> some View {
+        content.nudgeGrowingPage(
+            isPresented: $isPresented, from: isPresented && chrome.boxOpen ? chrome.boxFrame : chrome.barFrame,
+            page: page)
     }
 }
 
