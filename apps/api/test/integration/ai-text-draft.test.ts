@@ -60,7 +60,7 @@ const answer = (text: string, stop: Message["stop_reason"] = "end_turn"): Messag
     usage: { input_tokens: 300, output_tokens: 60 },
   }) as Message;
 
-const ask: DraftAsk = { shortName: "Noah", what: "Ask about the interview", details: "It was on Tuesday.", countsAs: "text" };
+const ask: DraftAsk = { shortName: "Noah", what: "Ask about the interview", details: "It was on Tuesday.", countsAs: "text", notes: [] };
 const userContent = (sent: { request: MessageCreateParamsNonStreaming }[]): unknown => {
   const content = sent[0]?.request.messages[0]?.content;
   return typeof content === "string" ? JSON.parse(content) : content;
