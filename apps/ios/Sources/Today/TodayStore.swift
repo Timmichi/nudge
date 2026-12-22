@@ -77,6 +77,9 @@ import SwiftUI
     /// The day Today's strip shows, the server's date; nil for today.
     var shownDay: String?
     private(set) var moment: Moment?
+    /// Bubbles sent to another day with Not today, by id, and the day ("2026-12-23"): shown there from the moment
+    /// they're sent until Today is read again after the save.
+    private var sentTo: [String: String] = [:]
     /// Your stars, the header's chip: from Today, and from each answer that pays some; nil until one has said.
     private(set) var starTotal: Int?
     /// This week's stars (Monday 3 AM to Monday 3 AM), from Today; nil until it has said.
@@ -288,8 +291,9 @@ import SwiftUI
             result = loaded
             return
         }
-        // Saved before this read began, so this board already has them answered.
+        // Saved before this read began, so this board already has them answered, and those sent on in their new place.
         saved.subtract(settled)
+        sentTo = sentTo.filter { saving.contains($0.key) || saved.contains($0.key) }
         // The stars as the server counts them, unless they've moved here since this read began, or a save that moves
         // them is still on its way: that one's own total comes with its answer, and the next read has it.
         if let stars = board.stars, moves == starMoves, unanswered == 0 {
@@ -341,9 +345,13 @@ import SwiftUI
         redraw()
     }
 
-    /// Shows the server's board less the bubbles answered since.
+    /// Shows the server's board less the bubbles answered since, and those sent to another day (Not today) already on
+    /// it. A send that wasn't saved is neither saving nor saved, so it's back where it was.
     private func redraw() {
-        if let serverBoard { result = .loaded(serverBoard.hiding(saving.union(saved))) }
+        guard let serverBoard else { return }
+        let answered = saving.union(saved)
+        let sent = sentTo.filter { answered.contains($0.key) }
+        result = .loaded(serverBoard.moving(sent).hiding(answered.subtracting(sent.keys)))
     }
 
     /// Forgets the board, so the screen shows it loading again (Try again).
@@ -551,11 +559,12 @@ import SwiftUI
         }
     }
 
-    /// Not today: a rhythm nudge goes to tomorrow's board. Undo brings it back to today's.
+    /// Not today: a rhythm nudge goes to tomorrow's board, and is there, with its friend in tomorrow's pill, at once.
+    /// Undo brings it back to today's.
     func notToday(_ nudge: PromiseItem) async {
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
-        await save("Not today", hiding: nudge.id) { [api] in
+        await save("Not today", hiding: nudge.id, toTomorrow: true) { [api] in
             await NudgeCalls.notToday(api, id: nudge.id, actionId: actionId)
         } then: { [weak self] changeId in
             self?.show(
@@ -746,13 +755,18 @@ import SwiftUI
     /// `stars` moves the header's total at once, by this save's own amount, and back if it's refused or can't be
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
     /// `ifFailed` puts back what the caller showed at once, for a save that got no answer; a refused one shows Today as
-    /// read again.
+    /// read again. `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it
+    /// saves.
     @discardableResult
     func save<Value: Sendable>(
-        _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0, ifFailed: (() -> Void)? = nil,
+        _ name: String, hiding: String?, toTomorrow: Bool = false, bubble: String? = nil, stars: Int = 0,
+        ifFailed: (() -> Void)? = nil,
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
+        // Sent to tomorrow (Not today), it shows there while it saves; tomorrow as the board has it now, also on Try
+        // again after 3 AM.
+        if toTomorrow, let hiding, let tomorrow = board?.days.dropFirst().first?.date { sentTo[hiding] = tomorrow }
         if let hiding {
             let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
             saving.insert(hiding)
@@ -769,7 +783,11 @@ import SwiftUI
         unanswered += 1
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
         unanswered -= 1
-        if let hiding { saving.remove(hiding) }
+        if let hiding {
+            saving.remove(hiding)
+            // Not saved: back where it was, and a later answer to it doesn't send it to tomorrow.
+            if case .saved = answer {} else { sentTo[hiding] = nil }
+        }
         // In the same turn as `then` below, which sets the answer's pill and moments.
         if unanswered == 0 { clearing = false }
         switch answer {
@@ -804,7 +822,8 @@ import SwiftUI
                     bubble ?? hiding, nil,
                     { [weak self] in
                         await self?.save(
-                            name, hiding: hiding, bubble: bubble, stars: stars, ifFailed: ifFailed, attempt, then: then)
+                            name, hiding: hiding, toTomorrow: toTomorrow, bubble: bubble, stars: stars,
+                            ifFailed: ifFailed, attempt, then: then)
                     }
                 ))
             show(.couldntSave)
@@ -934,6 +953,24 @@ enum TodaySheet {
 }
 
 extension TodayBoard {
+    /// The board with bubbles sent to another day (Not today), by id and that day's date, already there: off the day
+    /// they were on, after what's on their new day (a later day's board is its promises, then these), and their friends
+    /// in its pill and total, as the server counts them there. One the server already has there stays as it is; the
+    /// day it left keeps its counts until the next read, as with any answer.
+    func moving(_ sent: [String: String]) -> TodayBoard {
+        var board = self
+        for (id, date) in sent {
+            guard let to = board.days.firstIndex(where: { $0.date == date }),
+                !board.days[to].open.contains(where: { $0.id == id }),
+                let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id })
+            else { continue }
+            board.days = board.days.map { day in
+                day.date == date ? day.adding(item) : day.without(id)
+            }
+        }
+        return board
+    }
+
     /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read.
     func hiding(_ ids: Set<String>) -> TodayBoard {
         var board = self

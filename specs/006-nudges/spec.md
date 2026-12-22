@@ -152,7 +152,8 @@ Priya's birthday Sat Dec 19):
   start (a break's end, a "Sam cancelled") moves nothing, but still starts a waiting less-often rhythm (5a), closing the
   nudge if that puts its window after today. Undo of that catch-up reopens it.
 - **Not today:** only on a rhythm nudge, never on its due day; from the day after, again every day. `day` =
-  tomorrow; it shows on tomorrow's board and nowhere in the strip (the strip counts promises only).
+  tomorrow; it shows on tomorrow's board and, with its friend's photo, on tomorrow in the strip (Tim, 2026-12-22; a
+  later day's strip pill counts its promises and these nudges, the only nudges a later day's board holds).
 - **Promise from a rhythm nudge:** a day up to the due day; overdue, today to 7 days ahead.
 - **Skip:** just-in-time and birthday only. No repeat check on the server (5b): the AI sees the last 10 bubbles with
   that friend, whatever happened to them (done, skipped, expired, not needed, still open), and is told not to repeat
