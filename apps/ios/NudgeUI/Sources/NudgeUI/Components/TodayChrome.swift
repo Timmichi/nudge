@@ -305,8 +305,9 @@ public struct ReminderTray<Rows: View>: View {
     let onClose: () -> Void
     let rows: Rows?
     let rowsShown: Int?
-    /// A one-line row's height (50 pt, and 1 to spare so five whole rows fit), growing with the text size.
-    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 51
+    /// A one-line row's height (`ReminderRow.height`, and 1 to spare so the last row shows whole), growing with the
+    /// text size.
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = ReminderRow.height + 1
 
     /// - Parameters:
     ///   - count: how many rows it shows, ticked ones included until they leave; 0 shows the empty tray.
