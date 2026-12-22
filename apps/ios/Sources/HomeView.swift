@@ -153,7 +153,8 @@ struct HomeView: View {
                     // A pill shows only on the tab it was raised on (Tim, 2026-12-16). Today's board draws Today's
                     // under its own strip. This draws the rest: what a card opened on Coming up or Friends did
                     // (Deleted, Moved to Sat · Undo, Couldn't save · Try again), and the bottom's "coming soon" over an
-                    // empty or failed Today (from CodeRabbit). It shows and hides with its tab and never slides in again.
+                    // empty or failed Today (from CodeRabbit). It shows and hides with its tab and never slides in
+                    // again.
                     .overlay(alignment: .top) {
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
                             let here = pill.tab == chrome.tab
@@ -512,8 +513,8 @@ struct HomeView: View {
     }
 
     /// One tab's page, mounted whether it shows or not. A hidden one is see-through, takes no taps, is hidden from
-    /// VoiceOver, and pauses its own work (`tabShown`). It shows and hides in one frame, as in iOS's own tabs, even though
-    /// the tab bar changes tabs on the frame's spring (Tim, 2026-12-22: a fade felt slow and flashed the backdrop).
+    /// VoiceOver, and pauses its own work (`tabShown`). It shows and hides in one frame, as in iOS's own tabs, while the
+    /// tab bar changes tabs on the frame's spring (Tim, 2026-12-22: a fade felt slow and flashed the backdrop).
     private func tabPage(_ tab: TabBar.Tab, @ViewBuilder _ page: () -> some View) -> some View {
         let shown = chrome.tab == tab
         return page()
