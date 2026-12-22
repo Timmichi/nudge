@@ -447,14 +447,14 @@ import Testing
     }
 
     /// Tim on staging, 2026-12-22: the chat showed the promise he'd just saved as a new card, and Promise it made a
-    /// second copy he could break. Promise it on the same promise saved earlier in the chat makes nothing and says why.
-    /// Break: a second POST /v1/bubbles for it.
+    /// second copy he could break. Promise it on the same promise saved earlier in the chat makes nothing and says why;
+    /// tapped again, it's made, as the first may be called off by then (from review of #832).
+    /// Break: a second POST /v1/bubbles on the first tap, or none on the second.
     @Test func promiseItOnTheSamePromiseAgainMakesNoCopy() async throws {
         let (store, server) = store([
             Self.dinner(on: "2099-12-18"), .json(.created, Self.bubble), .json(.noContent, "{}"),
             Self.dinner(on: "2099-12-18", line: "Here's the updated plan."),
-            // Only taken if the copy is made, so the test fails instead of waiting for an answer.
-            .json(.created, Self.bubble),
+            .json(.created, Self.bubble), .json(.noContent, "{}"),
         ])
         await store.send("Dinner with Noah Fri 7")
         let first = try #require(store.items.first { if case .card = $0.body { true } else { false } })
@@ -468,6 +468,11 @@ import Testing
         #expect(server.requests.filter { $0.path == "/v1/bubbles" }.count == 1)
         #expect(store.problems[second.id] == ChatWords.alreadyPromised)
         #expect(cards(store).map(\.1) == ["Promised", nil])
+
+        await store.save(second.id, savedWords: "Promised")
+        #expect(server.requests.filter { $0.path == "/v1/bubbles" }.count == 2)
+        #expect(store.problems[second.id] == nil)
+        #expect(cards(store).map(\.1) == ["Promised", "Promised"])
     }
 
     /// Tim on staging, 2026-12-22: several cards in one answer, and he couldn't save them. Each card that has what it

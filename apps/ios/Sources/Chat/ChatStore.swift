@@ -464,7 +464,8 @@ import Observation
         guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body,
             card.ready, !saving.contains(id), edit == nil
         else { return }
-        if card.kind == .promise, promisedHere(card, besides: id) {
+        // Warned once: Promise it again makes it, as the first may be called off or moved since.
+        if card.kind == .promise, problems[id] != ChatWords.alreadyPromised, promisedHere(card, besides: id) {
             problems[id] = ChatWords.alreadyPromised
             return
         }
