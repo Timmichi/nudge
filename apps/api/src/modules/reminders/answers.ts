@@ -4,7 +4,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { dayAt } from "../../rules/day.js";
 import { UNDO_SECONDS } from "../../rules/promises.js";
-import { movedPings, type Ping } from "../../rules/reminders.js";
+import { movedLater, movedPings, type Ping } from "../../rules/reminders.js";
 import { addPings, read, shown, unique, type Db, type Reminder } from "./store.js";
 
 // What an answer replaced: the reminder's done, day and WHEN IT HAPPENS, and its pings not sent yet.
@@ -18,7 +18,10 @@ interface Undo {
   ended?: true;
   // Done with its promise (kept, or "Mark it done too" from older app builds): never in the tray, so not under Done.
   withPromise?: true;
-  old: { doneAt: string | null; day: string | null; happensOn: string | null; pings: Ping[] };
+  // When it last moved to a later day (ISO), by New day or by a change (store.ts); every answer keeps it. The tray
+  // leaves out the pings from before it (rules/reminders.ts sinceMove).
+  movedAt?: string | undefined;
+  old: { doneAt: string | null; day: string | null; happensOn: string | null; pings: Ping[]; movedAt?: string | undefined };
 }
 
 export type Answered = { status: "answered"; reminder: Reminder } | { status: "not_found" };
@@ -66,8 +69,15 @@ const toCome = (reminder: Reminder): Ping[] => reminder.pings.filter((p) => !p.s
 
 function undoOf(found: Locked, actionId: string, now: Date): Undo {
   const { reminder, doneAt } = found;
-  const old = { doneAt: doneAt?.toISOString() ?? null, day: reminder.day, happensOn: reminder.happensOn, pings: toCome(reminder) };
-  return { actionId, at: now.toISOString(), undoneAt: null, old };
+  const movedAt = found.undo?.movedAt;
+  const old = {
+    doneAt: doneAt?.toISOString() ?? null,
+    day: reminder.day,
+    happensOn: reminder.happensOn,
+    pings: toCome(reminder),
+    movedAt,
+  };
+  return { actionId, at: now.toISOString(), undoneAt: null, movedAt, old };
 }
 
 // Replaces the pings not sent yet with `pings`.
@@ -131,7 +141,7 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
         await db.query(
           `update reminders set day = $2, happens_on = $2, undo = $3
            where id = $1`,
-          [id, day, undo],
+          [id, day, movedLater(from, day) ? { ...undo, movedAt: now.toISOString() } : undo],
         );
         return answered(db, userId, id);
       });
@@ -152,7 +162,7 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
           undo.old.doneAt,
           undo.old.day,
           undo.old.happensOn,
-          { ...undo, undoneAt: now.toISOString() },
+          { ...undo, undoneAt: now.toISOString(), movedAt: undo.old.movedAt },
         ]);
         return answered(db, userId, id);
       });

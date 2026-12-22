@@ -5,7 +5,7 @@ import { skipIn } from "../nudges/answers.js";
 import { inTransaction } from "../../db.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
-import { allToCome, daysLate, defaultReminderPings, inTray, reminderDay, type Ping } from "../../rules/reminders.js";
+import { allToCome, daysLate, defaultReminderPings, inTray, movedLater, reminderDay, sinceMove, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
@@ -165,18 +165,20 @@ const listedReminders = listed();
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
     async tray(userId, today, ticked) {
-      const found = await pool.query<StoredReminder>(
+      const found = await pool.query<StoredReminder & { movedAt: Date | null }>(
         // Ticked today, it stays, under the others; not one done with its promise (`withPromise`), which was never in
         // the tray (a promise's own pings never list, above).
-        `select ${reminderColumns}
+        `select ${reminderColumns}, (r.undo ->> 'movedAt')::timestamptz as "movedAt"
          from ${listed(`(r.done_at is null or (${daySql("r.done_at", "$2")} = $3::date
                          and not coalesce((r.undo ->> 'withPromise')::boolean, false)))`)}`,
         [userId, ticked.timeZone, ticked.today],
       );
-      const rows = found.rows.map(shown);
-      const open = rows.filter((r) => !r.done && inTray(r, today)).sort(soonest);
-      // Only what the tray held: not one for a later day ticked from Coming up.
-      const done = rows.filter((r) => r.done && inTray(r, today)).sort(soonest);
+      // Only what the tray holds: not one for a later day ticked from Coming up.
+      const rows = found.rows
+        .filter((r) => inTray({ day: r.day, pings: sinceMove(ticked.timeZone, r.pings, r.movedAt) }, today))
+        .map(shown);
+      const open = rows.filter((r) => !r.done).sort(soonest);
+      const done = rows.filter((r) => r.done).sort(soonest);
       return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));
     },
 
@@ -276,8 +278,14 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [id]);
           await addPings(db, id, toCome);
         }
+        const day = timing ? reminderDay(happensOn, dayPings) : before.day;
+        // A first WHEN IT HAPPENS on its own, on one with a day, isn't a move: it stays in the tray after its first ping.
+        const firstDay = before.day !== null && before.happensOn === null && change.pings === undefined;
+        const moved = change.happensOn != null && !firstDay && movedLater(before.day, day);
         await db.query(
-          `update reminders set what = coalesce($3, what), details = coalesce($4, details), undo = undo || '{"ended": true}',
+          `update reminders set what = coalesce($3, what), details = coalesce($4, details),
+             undo = case when $11::text is null then undo || '{"ended": true}'
+                         else coalesce(undo, '{}') || jsonb_build_object('ended', true, 'movedAt', $11::text) end,
              friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8,
              switched_off_at = case when $9::boolean is null then switched_off_at when $9 then null
                                     else coalesce(switched_off_at, $10) end,
@@ -292,9 +300,10 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
             change.friendId !== undefined,
             change.friendId ?? null,
             happensOn,
-            timing ? reminderDay(happensOn, dayPings) : before.day,
+            day,
             change.on ?? null,
             now,
+            moved ? now.toISOString() : null,
           ],
         );
         const reminder = await read(db, userId, id);
