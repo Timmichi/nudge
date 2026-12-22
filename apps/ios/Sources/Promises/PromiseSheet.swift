@@ -383,12 +383,24 @@ struct PromiseSheet: View {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } more: {
+            // Each stops at the server's limit, with "9 left" as it gets close: past it, Promise it failed with no reason.
             FieldGroup {
                 NudgeField("Details") {
-                    TextField("Details", text: fields.details, prompt: Text("Optional"), axis: .vertical)
+                    VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                        TextField("Details", text: fields.details, prompt: Text("Optional"), axis: .vertical)
+                            .limited(fields.details, to: .details)
+                        LimitCounter(text: draft.details, limit: .details)
+                    }
                 }
                 if [.help, .meetUp].contains(draft.countsAs) && !friends.isEmpty {
-                    NudgeField("Place") { TextField("Place", text: fields.place, prompt: Text("Optional")) }
+                    NudgeField("Place") {
+                        // Beside the words, as on a friend's name: under them it would be behind the keyboard.
+                        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.xs) {
+                            TextField("Place", text: fields.place, prompt: Text("Optional"))
+                                .limited(fields.place, to: .place)
+                            LimitCounter(text: draft.place, limit: .place).fixedSize()
+                        }
+                    }
                 }
             }
             // A new promise's who is the faces under its title.
@@ -400,6 +412,9 @@ struct PromiseSheet: View {
             WalkedByReturn(
                 on: promise == nil, typing: $titleTyping, findsNames: whoPick.choosing, action: titleReturn)
         )
+        // A new promise's title is typed as it opens: room for two lines, so the faces and the card under it never
+        // move as the words wrap (40 characters is two lines).
+        .sheetTitleLines(promise == nil ? 2 : 1)
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
         .keyboardStrip(step != nil) { picks }
         .disabled(saving)
