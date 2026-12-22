@@ -69,7 +69,7 @@ describe("the chat inspector's traces", () => {
   it.each(["production", "unset"])("are never kept or answered with APP_ENV %s", async (env) => {
     const { who, answer, trace } = await told(env);
     expect(await trace(who)).toBe(404);
-    expect(Object.keys(answer).sort()).toEqual(["answer", "line", "outcome"]);
+    expect(Object.keys(answer).sort()).toEqual(["answer", "line", "looked", "outcome"]);
   });
 
   // Break: the trace missing what was sent or what the model wrote, so the inspector can't show them; the chat's own
@@ -77,7 +77,7 @@ describe("the chat inspector's traces", () => {
   it.each(["local", "staging"])("with APP_ENV %s, answer what was sent, what the model wrote and what the app got, to the account that sent it", async (env) => {
     const { who, actionId, answer } = await told(env);
     const { call, signedUp } = promiseHelpers(() => built[env] as TestAccounts);
-    expect(Object.keys(answer).sort()).toEqual(["answer", "line", "outcome"]);
+    expect(Object.keys(answer).sort()).toEqual(["answer", "line", "looked", "outcome"]);
     const got = await call(who, "GET", `/v1/debug/agent-trace/${actionId}`);
     expect(got.statusCode).toBe(200);
     const trace = got.json<{ sent: { system: { text: string }[]; messages: { content: { text: string }[] }[] }; answer: { text: string; model: string }; told: unknown }>();
@@ -85,7 +85,10 @@ describe("the chat inspector's traces", () => {
     expect(trace.sent.system[1]?.text).toContain('{"ref":"f1","name":"Noah"}');
     expect(JSON.parse(trace.sent.messages[0]?.content[0]?.text ?? "{}")).toMatchObject({ message: "Dinner with Noa friday at 7" });
     expect(JSON.parse(trace.answer.text)).toEqual(formAnswer({ kind: "cards", cards: [card] }));
-    expect(trace.told).toEqual(answer);
+    // The app's answer is the model's, checked, plus what Nudge looked at, which the server adds after (looked.ts).
+    const { looked, ...checked } = answer;
+    expect(looked).toHaveLength(1);
+    expect(trace.told).toEqual(checked);
     const other = await signedUp("America/New_York");
     expect((await call(other, "GET", `/v1/debug/agent-trace/${actionId}`)).statusCode).toBe(404);
   });

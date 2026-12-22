@@ -495,6 +495,36 @@
           "line": {
             "type": "string"
           },
+          "looked": {
+            "description": "answered: what Nudge looked at, written by the server, never the model (\"Looked at your notes about Noah\", \"Checked your Saturday\"), shown above the reply; empty for none.",
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "What code found, shown when the line is opened (\"Sat, Dec 26: nothing else planned\")"
+                },
+                "friendId": {
+                  "nullable": true,
+                  "description": "The friend whose notes went, whose page the line opens; null for a day",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "details",
+                "friendId"
+              ]
+            }
+          },
           "answer": {
             "type": "object",
             "properties": {
@@ -1162,6 +1192,36 @@
           },
           "line": {
             "type": "string"
+          },
+          "looked": {
+            "description": "answered: what Nudge looked at, written by the server, never the model (\"Looked at your notes about Noah\", \"Checked your Saturday\"), shown above the reply; empty for none.",
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "What code found, shown when the line is opened (\"Sat, Dec 26: nothing else planned\")"
+                },
+                "friendId": {
+                  "nullable": true,
+                  "description": "The friend whose notes went, whose page the line opens; null for a day",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "details",
+                "friendId"
+              ]
+            }
           },
           "answer": {
             "type": "object",

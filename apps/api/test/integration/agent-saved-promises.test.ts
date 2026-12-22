@@ -103,7 +103,7 @@ describe("a promise card repeating a saved promise", () => {
     next.cards = [promiseCard("Call Rachel about Bible reading")];
     const answer = await tell(who, TIMS_MESSAGE);
     expect(answer.statusCode).toBe(200);
-    expect(answer.json()).toEqual({ outcome: "answered", line: ALREADY, answer: { kind: "talk", cards: [], notes: [] } });
+    expect(answer.json()).toEqual({ outcome: "answered", line: ALREADY, answer: { kind: "talk", cards: [], notes: [] }, looked: [] });
   });
 
   // Break: titles compared letter for letter, so a changed last word lets a second copy through.

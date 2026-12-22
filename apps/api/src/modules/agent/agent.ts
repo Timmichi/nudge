@@ -26,12 +26,13 @@ import {
 } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
-import type { UserStore } from "../me/users.js";
+import type { Account, UserStore } from "../me/users.js";
 import { type AiLine, chatLinesAbout, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
 import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
+import { lookedAt, notedFriends, type Looked } from "./looked.js";
 
 export interface AgentMessage {
   actionId: string;
@@ -44,7 +45,12 @@ export interface AgentMessage {
   cards?: OpenCard[] | undefined;
 }
 
-export type AgentAnswer = Told | { outcome: GateAnswer } | { outcome: "not_found" };
+// An answer carries what Nudge looked at (looked.ts), written by the server; every other outcome is fixed words.
+export type AgentAnswer =
+  | (Extract<Told, { outcome: "answered" }> & { looked: Looked[] })
+  | Exclude<Told, { outcome: "answered" }>
+  | { outcome: GateAnswer }
+  | { outcome: "not_found" };
 
 export interface Agent {
   message(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer>;
@@ -78,7 +84,7 @@ const IDEA_REPLIES = new Set(["low-key", "outdoors", "big gesture", "only calls"
 // The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, or when its
 // call failed (Try again calls again). A crisis kept no words; one whose words were cleared after 14 days answers can't
 // help.
-async function answered(pool: pg.Pool, userId: string, message: AgentMessage): Promise<AgentAnswer | null> {
+async function answered(pool: pg.Pool, userId: string, message: AgentMessage): Promise<(Told & { noted?: string[] }) | { outcome: "crisis" } | null> {
   const found = await pool.query<{ result: string; output_text: string | null }>(
     `select result, output_text from ai_calls
      where user_id = $1 and purpose = 'tell' and action_id = $2 and result <> 'failed'
@@ -91,7 +97,7 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   if (row.output_text === null) return { outcome: "cannot_help" };
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
   const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
-  return JSON.parse(withYourDetails(row.output_text, yours)) as Told;
+  return JSON.parse(withYourDetails(row.output_text, yours)) as Told & { noted?: string[] };
 }
 
 // The one friend whose short name is in the message as a whole name ("Noah", "Noah's", "Sam K."); null for none, or for
@@ -326,33 +332,53 @@ export function createAgent(
     },
   };
 
+  // The answer with what Nudge looked at: the friends whose notes went with the message, and the day code checked. A new
+  // answer's `keep` saves whose notes went. The lines are extra: a problem with them never loses the answer itself.
+  async function withLooked(
+    userId: string,
+    told: Told,
+    about: { noted: string[]; yours: StoredFriend[]; today: string },
+    keep?: () => Promise<void>,
+  ): Promise<AgentAnswer> {
+    if (told.outcome !== "answered") return told;
+    try {
+      await keep?.();
+      return { ...told, looked: await lookedAt(pool, userId, { told, noted: about.noted, friends: about.yours, today: about.today }) };
+    } catch (error) {
+      // The error's name only: its message can hold the answer's words.
+      ai?.report("The looked lines failed", error instanceof Error ? error.name : "unknown");
+      return { ...told, looked: [] };
+    }
+  }
+
+  // Keeps only the ids of the friends whose notes went, so a resend never says it looked at notes added since. The
+  // lines themselves hold your promises' words, and the answer's log holds masked words only (from review of #815).
+  async function keepNoted(userId: string, actionId: string, noted: string[]): Promise<void> {
+    await pool.query(
+      `update ai_calls set output_text = (output_text::jsonb || jsonb_build_object('noted', $3::jsonb))::text
+       where user_id = $1 and purpose = 'tell' and action_id = $2 and result = 'ok' and output_text is not null`,
+      [userId, actionId, JSON.stringify(noted)],
+    );
+  }
+
   async function answerOnce(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer> {
     const resent = await answered(pool, userId, message);
-    if (resent !== null) return resent;
+    if (resent !== null && resent.outcome !== "answered") return resent;
     const user = await users.find(userId);
     if (user === null) return { outcome: "not_found" };
+    if (resent !== null) {
+      const { noted = [], ...told } = resent;
+      return withLooked(userId, told, { noted, yours: await friends.list(userId, user.timeZone), today: todayFor(user, now).date });
+    }
     const stopped = await gate(pool, userId, now, message.text, on.tell && ai !== null);
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
     const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
     if (message.pinnedId !== undefined && pinned === null) return { outcome: "not_found" };
-    const today = todayFor(user, now).date;
-    const yours = mostDueFirst(await friends.list(userId, user.timeZone), today);
-    // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
-    // "ideas for myself" or "Priya and Sam" (from /code-review).
-    const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
-    const carried = carries ? ideasFriend(yours, message.turns) : null;
-    const friend = named(yours, message.text) ?? carried;
-    // Ideas for the friend the message is about: asked for, or a quick reply after them ("Only texts"). Anything else
-    // after ideas ("when is her interview?") reads the lines for talk and cards (from /code-review).
-    const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
-    const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
+    const context = await contextFor(userId, user, now, message);
+    const { today, yours, friend, sent: about } = context;
     // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
     // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
     const clock = clockFor(user, now);
-    // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
-    const about = await Promise.all(
-      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text)),
-    );
     const ask = {
       text: message.text,
       spoken: message.spoken,
@@ -371,6 +397,37 @@ export function createAgent(
       saved: await savedPromises(pool, userId, today),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
-    return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
+    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
+    const noted = notedFriends(about);
+    return withLooked(userId, told, { noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
   }
+
+  // Your friends, the one the message is about, and what's sent about the friends the chat is about.
+  async function contextFor(userId: string, user: Account, now: Date, message: AgentMessage): Promise<Context> {
+    const today = todayFor(user, now).date;
+    const yours = mostDueFirst(await friends.list(userId, user.timeZone), today);
+    // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
+    // "ideas for myself" or "Priya and Sam" (from /code-review).
+    const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
+    const carried = carries ? ideasFriend(yours, message.turns) : null;
+    const friend = named(yours, message.text) ?? carried;
+    // Ideas for the friend the message is about: asked for, or a quick reply after them ("Only texts"). Anything else
+    // after ideas ("when is her interview?") reads the lines for talk and cards (from /code-review).
+    const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
+    const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
+    // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
+    const sent = await Promise.all(
+      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text)),
+    );
+    return { today, yours, friend, sent };
+  }
+}
+
+interface Context {
+  today: string;
+  yours: StoredFriend[];
+  // The friend the message is about; null for none.
+  friend: StoredFriend | null;
+  // What's sent about each friend the chat is about, `friend` first.
+  sent: AboutFriend[];
 }
