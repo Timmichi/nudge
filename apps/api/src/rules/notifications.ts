@@ -30,10 +30,11 @@ export function dueDay(at: string, now: Ping): string | null {
 // in sentences").
 type Lines = [string, ...string[]];
 
-// "Basketball with Sam, and 2 more plans": the count says it's plans, not people (docs/copy.md).
-const andMore = (lines: Lines): string => {
+// "Basketball with Sam, and 2 more plans": the count says what it counts, not people (docs/copy.md). `counted` is
+// "plan" or "plans" for the review; the check-in's nudges aren't plans, so it says "to answer".
+const andMore = (lines: Lines, counted: (more: number) => string): string => {
   const more = lines.length - 1;
-  return more === 0 ? lines[0] : `${lines[0]}, and ${String(more)} more ${more === 1 ? "plan" : "plans"}`;
+  return more === 0 ? lines[0] : `${lines[0]}, and ${String(more)} more ${counted(more)}`;
 };
 
 export interface OwnNote {
@@ -44,7 +45,7 @@ export interface OwnNote {
 
 // The evening before: tomorrow's promises, while moving or calling one off still won't count against you.
 export const reviewNote = (tomorrow: Lines): OwnNote => ({
-  title: `Tomorrow: ${andMore(tomorrow)}`,
+  title: `Tomorrow: ${andMore(tomorrow, (more) => (more === 1 ? "plan" : "plans"))}`,
   body: "Moving or calling one off tonight won't count against you.",
   open: "tomorrow",
 });
@@ -59,6 +60,6 @@ export const stillOpenNote = (open: Lines): OwnNote => ({
 // About an hour before a check-in closes (`closesAt` HH:MM on your clock): what's left from that day.
 export const checkInNote = (closesAt: string, day: string, left: Lines): OwnNote => ({
   title: `Check-in closes at ${clockWord(closesAt)}`,
-  body: `${andMore(left)} from ${onDay(day, { weekday: "long" })}`,
+  body: `${andMore(left, () => "to answer")} from ${onDay(day, { weekday: "long" })}`,
   open: "check_in",
 });

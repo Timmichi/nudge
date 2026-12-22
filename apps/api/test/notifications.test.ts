@@ -42,13 +42,13 @@ describe("the words", () => {
     ]);
   });
 
-  // Spec 9: "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam, and 2 more plans from Monday"). Break:
-  // the time in 24 hours, or the day as a date.
+  // Spec 9: "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam, and 2 more to answer from Monday": nudges
+  // wait there too, and aren't plans). Break: the time in 24 hours, the day as a date, or "2 more plans".
   it("says when the check-in closes and what's left", () => {
     const basketball = "Basketball with Sam";
     expect(checkInNote("20:40", "2026-12-14", [basketball, basketball, basketball])).toEqual({
       title: "Check-in closes at 8:40 PM",
-      body: "Basketball with Sam, and 2 more plans from Monday",
+      body: "Basketball with Sam, and 2 more to answer from Monday",
       open: "check_in",
     });
   });
