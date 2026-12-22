@@ -53,6 +53,8 @@ interface Shared {
   group: string;
   // The account's friends, when not FRIENDS.
   friends?: NewFriend[];
+  // The account's time zone, when not New York's (TIME_ZONE).
+  timeZone?: string;
   // Note lines tagged to a friend, saved before the message: [friend, line].
   notes?: [string, string][];
   // What the tone judge looks for, beyond the shared rubric (judge.ts). Judged only when the model wrote words.
@@ -70,6 +72,8 @@ export interface ChatCase extends Shared {
   noOpenCards?: true;
   // The follow-up adds a card; any other follow-up changes the card the first message made (apps/ios AgentAnswerTests).
   adds?: true;
+  // The first message's promise cards are saved (Promise it) before the follow-up, so they're no longer open cards.
+  savesBefore?: true;
   check: (reply: Reply, c: Context) => Problem[];
 }
 

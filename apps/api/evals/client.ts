@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { timedMessage } from "./speed.js";
+import { CONSENT_VERSION } from "../src/modules/me/users.js";
 
 export interface Card {
   kind: "promise" | "reminder" | "note";
@@ -125,6 +126,17 @@ export class Account {
     return id;
   }
 
+  // The promise cards of an answer saved as Promise it saves them (ChatStore.saveOnce): POST /v1/bubbles, no place, and
+  // only cards ready to save (ProposedCard.ready: nothing needed, no stranger on it, a day).
+  async promise(cards: Card[]): Promise<void> {
+    const ready = (c: Card) => c.kind === "promise" && c.day !== undefined && (c.needed ?? []).length === 0 && c.unknownNames.length === 0;
+    for (const card of cards.filter(ready)) {
+      const time = card.time === undefined ? {} : { time: card.time };
+      const fields = { text: card.what, details: card.details ?? "", countsAs: card.countsAs ?? "meet_up", day: card.day, friendIds: card.friendIds };
+      await this.must("POST", "/v1/bubbles", { id: randomUUID(), ...fields, ...time });
+    }
+  }
+
   // A note line tagged to a friend, as Add to notes saves it.
   async note(friend: string, text: string): Promise<void> {
     await this.must("POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds: [this.friend(friend)], text });
@@ -210,11 +222,12 @@ export async function signUp(
   friends: NewFriend[] = FRIENDS.map((firstName) => ({ firstName })),
   // Each chat message's time is added here (Account.tell).
   chatMs: number[] = [],
+  timeZone: string = TIME_ZONE,
 ): Promise<Account> {
   const { id, token } = await signIn();
   const day = evalDay(new Date());
   const account = new Account(api, token, id, pool, day.daysAhead, chatMs);
-  await account.must("PUT", "/v1/me", { timeZone: TIME_ZONE });
+  await account.must("PUT", "/v1/me", { timeZone });
   // Pretend days, as staging's Next day sets them: the Mac's API reads them (APP_ENV=local), so its today is the same.
   const set = await pool.query("update users set days_ahead = $1 where id = $2", [day.daysAhead, id]);
   if (set.rowCount !== 1) throw new Error(`No user ${id} to set days ahead on.`);
@@ -225,7 +238,8 @@ export async function signUp(
     account.friendIds.set(shortName, friendId);
     account.names.set(friendId, shortName);
   }
-  await account.call("POST", "/v1/agent/consent", { allow: true });
+  // Allow on the current consent sheet's words: an older version answers no_consent (since #702).
+  await account.must("POST", "/v1/agent/consent", { allow: true, version: CONSENT_VERSION });
   return account;
 }
 

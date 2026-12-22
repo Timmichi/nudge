@@ -83,6 +83,15 @@ describe("a talk reply that claims a save", () => {
   it.each(talk)("lets through %s", (reply) => {
     expect(claimsSave(reply)).toBe(false);
   });
+
+  // From /code-review. Break: a true answer about a saved promise thrown away, or "Your reminder is set" let through
+  // when the promise has none.
+  it("lets through what a saved promise already has, and nothing else", () => {
+    const reminder = "Your reminder is set for 4 PM.";
+    expect(claimsSave(reminder, { promise: true, reminder: true })).toBe(false);
+    expect(claimsSave(reminder, { promise: true, reminder: false })).toBe(true);
+    expect(claimsSave("I've added your reminder.", { promise: true, reminder: true })).toBe(true);
+  });
 });
 
 describe("a talk reply over 400 characters", () => {

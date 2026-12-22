@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Message } from "@anthropic-ai/sdk/resources/messages";
+import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
@@ -22,11 +22,19 @@ const reply = (json: unknown): Message =>
   ({ content: [{ type: "text", text: JSON.stringify(json), citations: null }], stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 200 } }) as Message;
 // The answer the model gives next: the cards it writes, as Tim's staging answer had them ("Here's the updated plan.").
 const next = { cards: [] as unknown[] };
+// The chat requests sent, newest last (not the safety checks).
+const sent: MessageCreateParamsNonStreaming[] = [];
 const ai: Ai = {
-  ask: (request) =>
-    Promise.resolve(request.max_tokens === SCREEN_MAX_TOKENS ? reply({ harmful: false, self_harm: false }) : reply(formAnswer({ kind: "cards", cards: next.cards }))),
+  ask: (request) => {
+    if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(reply({ harmful: false, self_harm: false }));
+    sent.push(request);
+    return Promise.resolve(reply(formAnswer({ kind: "cards", cards: next.cards })));
+  },
   report: () => undefined,
 };
+// What the last chat request told Nudge, besides the notes.
+const lastSent = (): Record<string, unknown> =>
+  JSON.parse((sent.at(-1)?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as Record<string, unknown>;
 // A promise card as the model writes one: Rachel is the account's first friend (f1).
 const promiseCard = (what: string, day = TODAY) => ({
   kind: "promise",
@@ -141,5 +149,30 @@ describe("a promise card repeating a saved promise", () => {
     expect(await ask()).toMatchObject({ answer: { kind: "talk", cards: [] } });
     expect((await call(who, "DELETE", `/v1/bubbles/${deletedOne}`)).statusCode).toBe(204);
     expect(await ask()).toMatchObject({ answer: { kind: "cards", cards: [{ what: "Call Rachel about Bible reading" }] } });
+  });
+});
+
+// Tim's whole message on staging, 2026-12-22.
+const TIMS_WHOLE_MESSAGE =
+  "Hey, Nudge, can I also get a reminder for this like 4 hours before we call? Um, I'm thinking we need a call before 12 AM. So anytime before that is good. Also, note that she's in Philly right now. So I don't want it to be too late for her. So it should be like 12 AM for her. I'm in California obviously, as you know.";
+
+describe("what Nudge is told about saved promises", () => {
+  // Spec 010, "No second copy of a saved promise". Break: the saved promise left out, so Nudge thinks the card it showed
+  // is still open.
+  it("sends the chat's friends' saved promises with their pings", async () => {
+    const { who } = await timWithRachel();
+    next.cards = [];
+    await tell(who, TIMS_WHOLE_MESSAGE);
+    expect(lastSent()).toMatchObject({
+      saved: [{ what: "Call Rachel about Bible reading", day: TODAY, time: null, friends: ["f1"], pings: [] }],
+    });
+  });
+
+  // Break: another friend's promises sent with a chat that isn't about them.
+  it("sends no saved promise of a friend the chat isn't about", async () => {
+    const { who } = await timWithRachel();
+    await friend(who, "Noah");
+    await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "what should I do with Noah?", spoken: false, turns: [] });
+    expect(lastSent().saved).toBeUndefined();
   });
 });
