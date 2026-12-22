@@ -55,4 +55,5 @@ iOS (NudgeUI first; each needs Tim's OK before a screen uses it)
 - [ ] **I7. Search all notes; Recently deleted notes; the mic and Tidy on Notes** (Tidy returns one line per
   thought). Search, Delete note with Undo, and Recently deleted with Restore are done; the mic and Tidy are under
   Later.
-- [ ] **I8. Why this nudge and Nudge noticed** open the line. Waits on S8: neither shows a note's line on main yet.
+- [ ] **I8. Why this nudge and Nudge noticed** open the line. S8 is on main, but Today's bubbles don't
+  send the phone the line a nudge came from yet: that's an API change to agree first.
