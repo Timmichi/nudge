@@ -233,7 +233,9 @@ struct RemindersTray: View {
                     "Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what)
                 : nil
             save(picking.reminder) {
-                await store.changeInRow(picking.reminder, saved: moved) { fields in
+                await store.changeInRow(
+                    picking.reminder, saved: moved, askPush: { await push?.askAfterSave() }
+                ) { fields in
                     fields.pings = picking.pings(with: ping)
                 }
             }

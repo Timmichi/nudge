@@ -52,10 +52,14 @@ enum ReminderWords {
     /// When, on a tray row's quiet line before who it's for (design A, frame A6, Tim 2026-12-22), with a bell when it
     /// has a ping: its next ping still to come, "Pings 6 PM", or else its last, "Pinged 9 AM"; "Sat" before the time
     /// for a ping on another day, and " · for Sun" when the reminder's day isn't today. With no ping, just its day
-    /// ("Today", "Sun"), no bell.
+    /// ("Today", "Sun", "No day"), no bell. Ticked, a ping still to come won't ring, so it isn't named (from
+    /// /code-review).
     static func rowLine(_ reminder: ReminderItem, today: String, now: Date = .now) -> (time: String, bell: Bool) {
-        let next = reminder.pingToCome(now: now)
-        guard let ping = next ?? reminder.pings.last else { return (when(reminder, today: today, now: now), false) }
+        let next = reminder.done ? nil : reminder.pingToCome(now: now)
+        let gone = reminder.done ? reminder.pings.last(where: \.sent) : reminder.pings.last
+        guard let ping = next ?? gone else {
+            return (reminder.day.map { $0 == today ? "Today" : shortDay($0, today: today) } ?? "No day", false)
+        }
         let pingDay = NudgeDay.of(ping: ping)
         let clock = PromiseItem.clock(ping.time)
         let at = pingDay == today ? clock : "\(shortDay(pingDay, today: today)) \(clock)"
