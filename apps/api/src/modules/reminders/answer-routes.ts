@@ -11,6 +11,11 @@ import { ReminderShape } from "./shape.js";
 const ReminderId = z.object({ id: z.string() });
 // The app's id for this answer: a resend answers it as it is, and Undo names it.
 const Action = z.object({ actionId: z.uuid() });
+const Done = Action.extend({
+  // "Mark it done too" on a promise just kept: done with its promise, so it isn't listed under the tray's Done, where
+  // it never was (spec 4).
+  withPromise: z.boolean().optional(),
+});
 const NewDay = Action.extend({
   // A date (Tomorrow, This weekend, Next week, worked out on the phone from the day Today shows), or left out (or null)
   // for No day yet.
@@ -37,13 +42,39 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
             "the same actionId. A resend: answered as it is. Already done: stays done, with its Undo.",
           security: [{ bearerAuth: [] }],
           params: ReminderId,
+          body: Done,
+          response: { 200: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const { actionId, withPromise = false } = request.body;
+        const result = await answersFor(request.userId, users, (account) =>
+          answers.done(account.id, clock(), request.params.id, actionId, withPromise),
+        );
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        return present(result.reminder);
+      },
+    );
+
+    routes.post(
+      "/v1/reminders/:id/not-done",
+      {
+        schema: {
+          operationId: "reminderNotDone",
+          summary: "Un-tick a reminder: back with the ones still to do",
+          description:
+            "A swipe right on a done reminder in the tray's Done section. Any time, not only within Undo's 10 seconds; " +
+            "its pings still to come ring again. Undo within 10 seconds with the same actionId ticks it again. A " +
+            "resend: answered as it is. Not done: stays not done.",
+          security: [{ bearerAuth: [] }],
+          params: ReminderId,
           body: Action,
           response: { 200: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
         },
       },
       async (request, reply) => {
         const result = await answersFor(request.userId, users, (account) =>
-          answers.done(account.id, clock(), request.params.id, request.body.actionId),
+          answers.notDone(account.id, clock(), request.params.id, request.body.actionId),
         );
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         return present(result.reminder);
@@ -82,7 +113,7 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
       {
         schema: {
           operationId: "undoReminderAnswer",
-          summary: "Undo a reminder's done or New day, from the toast",
+          summary: "Undo a reminder's done, not done or New day, from the toast",
           description:
             "Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds " +
             "(409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already " +

@@ -6931,6 +6931,145 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// Un-tick a reminder: back with the ones still to do
+    ///
+    /// A swipe right on a done reminder in the tray's Done section. Any time, not only within Undo's 10 seconds; its pings still to come ring again. Undo within 10 seconds with the same actionId ticks it again. A resend: answered as it is. Not done: stays not done.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/not-done`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/not-done/post(reminderNotDone)`.
+    internal func reminderNotDone(_ input: Operations.reminderNotDone.Input) async throws -> Operations.reminderNotDone.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.reminderNotDone.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/reminders/{}/not-done",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.reminderNotDone.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Components.Schemas.Reminder.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.reminderNotDone.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.reminderNotDone.Output.BadRequest.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.reminderNotDone.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.reminderNotDone.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.reminderNotDone.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.reminderNotDone.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
     /// With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today, past_ping when that day's 9 AM has passed.
@@ -7070,7 +7209,7 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Undo a reminder's done or New day, from the toast
+    /// Undo a reminder's done, not done or New day, from the toast
     ///
     /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
     ///

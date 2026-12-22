@@ -8,7 +8,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 // database. Expected answers from the spec, on Mon Dec 14 2026 at 10 AM in New York.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
-const { call, signedUp, friend } = promiseHelpers(() => accounts);
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const MON_10AM = new Date("2026-12-14T15:00:00Z");
 const day = (n: number) => new Date(MON_10AM.getTime() + n * 86_400_000);
 
@@ -28,6 +28,7 @@ interface Row {
   what: string;
   friendId: string | null;
   daysLate: number | null;
+  done: boolean;
 }
 interface Today {
   days: { bubbles: unknown[]; total: number }[];
@@ -76,20 +77,81 @@ describe("the tray", () => {
     expect(whats(await today(a))).not.toContain("Find a new dentist");
   });
 
-  // Spec 4 and 11: ticked or deleted, it leaves the tray; Undo of the tick or a restore brings it back. Break: the
-  // tray reading done_at or deleted_at wrong.
-  it("leaves out a ticked or deleted reminder, and has it back after Undo or a restore", async () => {
+  // Spec 4 and 11: deleted, it leaves the tray; ticked, it moves under the others, done. Undo of the tick or a restore
+  // brings it back as it was. Break: the tray reading done_at or deleted_at wrong.
+  it("leaves out a deleted reminder, keeps a ticked one under the others, and has both back after Undo or a restore", async () => {
     const a = await signedUp("America/New_York");
     const gym = await remind(a, { what: "Gym", pings: [{ day: "2026-12-14", time: "19:00" }] });
     const card = await remind(a, { what: "Buy a card for Mom", pings: [{ day: "2026-12-14", time: "17:00" }] });
     const actionId = randomUUID();
     expect((await call(a, "POST", `/v1/reminders/${gym}/done`, { actionId })).statusCode).toBe(200);
     expect((await call(a, "DELETE", `/v1/reminders/${card}`)).statusCode).toBe(204);
-    expect(whats(await today(a))).toEqual([]);
+    expect((await today(a)).reminders).toMatchObject([{ what: "Gym", done: true }]);
 
     await call(a, "POST", `/v1/reminders/${gym}/undo`, { actionId });
     await call(a, "POST", `/v1/reminders/${card}/restore`);
-    expect(whats(await today(a))).toEqual(["Buy a card for Mom", "Gym"]);
+    expect((await today(a)).reminders).toMatchObject([
+      { what: "Buy a card for Mom", done: false },
+      { what: "Gym", done: false },
+    ]);
+  });
+
+  // Spec 4, the done section (Tim, 2026-12-22): a reminder ticked today stays in the tray, done, under the ones still to
+  // do, until the day ends at 3 AM; one ticked on an earlier day isn't there. Break: done ones left out, mixed in with
+  // the others, or kept past the day they were ticked.
+  it("keeps today's ticked reminders under the others until the day ends", async () => {
+    const a = await signedUp("America/New_York");
+    // Ticked on Sunday: not in Monday's tray.
+    accounts.clock.now = day(-1);
+    const old = await remind(a, { what: "Pay rent", pings: [{ day: "2026-12-13", time: "11:00" }] });
+    await call(a, "POST", `/v1/reminders/${old}/done`, { actionId: randomUUID() });
+    accounts.clock.now = MON_10AM;
+    const gym = await remind(a, { what: "Gym", pings: [{ day: "2026-12-14", time: "11:00" }] });
+    await remind(a, { what: "Call the dentist", pings: [{ day: "2026-12-14", time: "16:00" }] });
+    await call(a, "POST", `/v1/reminders/${gym}/done`, { actionId: randomUUID() });
+
+    expect((await today(a)).reminders).toMatchObject([
+      { what: "Call the dentist", done: false },
+      { what: "Gym", done: true },
+    ]);
+    // 2:30 AM Tuesday is still Monday; 3 AM is Tuesday, and Gym has gone.
+    accounts.clock.now = new Date("2026-12-15T07:30:00Z");
+    expect(whats(await today(a))).toEqual(["Call the dentist", "Gym"]);
+    accounts.clock.now = new Date("2026-12-15T08:00:00Z");
+    expect(whats(await today(a))).toEqual(["Call the dentist"]);
+  });
+
+  // Spec 4 (from /code-review): Done holds only what the tray held. One for a later day ticked today (from Coming up),
+  // or a promise's reminder done when its promise was kept, was never in the tray. Break: either under Done.
+  it("leaves under Done only the ticked ones the tray had", async () => {
+    const a = await signedUp("America/New_York");
+    const later = await remind(a, { what: "Book flights", pings: [{ day: "2026-12-18", time: "09:00" }] });
+    await call(a, "POST", `/v1/reminders/${later}/done`, { actionId: randomUUID() });
+    // Kept early, "Mark it done too" (the app says it's done with its promise).
+    const sam = await friend(a, "Sam");
+    const ball = await make(a, { text: "Bring the ball", day: "2026-12-14", time: "19:00", friendIds: [sam] });
+    const promiseId = ball.json<{ id: string }>().id;
+    expect((await call(a, "POST", `/v1/bubbles/${promiseId}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
+    const kept = await pool.query<{ id: string }>("select id from reminders where promise_id = $1", [promiseId]);
+    const keptId = kept.rows[0]?.id ?? "none";
+    const done = { actionId: randomUUID(), withPromise: true };
+    expect((await call(a, "POST", `/v1/reminders/${keptId}/done`, done)).statusCode).toBe(200);
+    // Kept at 6:30 PM, after its 6 PM ping: done quietly with it (`doneWithPromise`).
+    const jog = await make(a, { text: "Jog", day: "2026-12-14", time: "19:00", friendIds: [sam] });
+    accounts.clock.now = new Date("2026-12-14T23:30:00Z");
+    const jogged = await call(a, "POST", `/v1/bubbles/${jog.json<{ id: string }>().id}/done`, { actionId: randomUUID() });
+    expect(jogged.statusCode).toBe(200);
+    expect(whats(await today(a))).toEqual([]);
+  });
+
+  // Spec 4 (from /code-review): a done one whose details change (in its bubble) stays under Done. Break: a change
+  // ending its Undo taking it out of the tray, as if done with its promise.
+  it("keeps a done one under Done after a change", async () => {
+    const a = await signedUp("America/New_York");
+    const gym = await remind(a, { what: "Gym", pings: [{ day: "2026-12-14", time: "11:00" }] });
+    await call(a, "POST", `/v1/reminders/${gym}/done`, { actionId: randomUUID() });
+    expect((await call(a, "PATCH", `/v1/reminders/${gym}`, { details: "Leg day" })).statusCode).toBe(200);
+    expect((await today(a)).reminders).toMatchObject([{ what: "Gym", done: true }]);
   });
 
   // Spec 5: "Still need it?" on the 3rd day after its day, not before, with how late it is. Break: daysLate from the
