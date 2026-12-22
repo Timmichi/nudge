@@ -7,10 +7,46 @@ import { type Answered, PATTERN_DAYS, type Pattern, patternsFor } from "../../ru
 import { addDays } from "../../rules/today.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 
+// Who a fact may reach (spec decision 22), from the reading call; null until its line's words are read.
+export type Share = "open" | "them" | "private";
+
+// A lasting fact: `text` is Nudge's short wording, or your line's own words; `day` is the line's page, for Open.
+// `share`, `writtenOn`, `friendIds` (who the line is tagged to, friends in Recently deleted too, so a fact about two
+// is never one friend's alone) and `replacedBy` are for factsFor; the app isn't sent them.
+export interface Fact {
+  lineId: string;
+  day: string;
+  text: string;
+  share: Share | null;
+  writtenOn: string;
+  friendIds: string[];
+  replacedBy: string | null;
+}
+
 export interface Knows {
-  // Every one, newest day first, so each can be removed; `text` is Nudge's short wording, or your line's own words; `day` is the line's page, for Open.
-  facts: { lineId: string; day: string; text: string }[];
+  // Every one, newest day first, so each can be removed.
+  facts: Fact[];
   patterns: Pattern[];
+}
+
+// Who will see what the AI writes with the facts: you (Nudge's own answer or suggestion), one friend (a text drafted
+// to them), or a group (a group plan).
+export type Audience = { to: "you" } | { to: "friend"; friendId: string } | { to: "group" };
+
+// A `them` fact reaches its friend up to 42 days after its line was written (6 weeks), and not on day 43.
+export const THEM_DAYS = 42;
+
+// The facts the AI may use for that audience, on your `today` (spec decision 22). Every caller sending facts to the
+// AI goes through here, so the prompt isn't the only guard. A replaced fact is never current. You get every other
+// fact; a friend gets open ones and their own `them` ones while fresh (a line about them alone); a group gets open
+// ones. A line not read yet (share null) counts as private.
+export function factsFor<T extends Pick<Fact, "share" | "writtenOn" | "friendIds" | "replacedBy">>(audience: Audience, facts: T[], today: string): T[] {
+  return facts.filter((fact) => {
+    if (fact.replacedBy !== null) return false;
+    if (audience.to === "you" || fact.share === "open") return true;
+    if (fact.share !== "them" || audience.to !== "friend") return false;
+    return fact.friendIds.length === 1 && fact.friendIds[0] === audience.friendId && today <= addDays(fact.writtenOn, THEM_DAYS);
+  });
 }
 
 export interface KnowsStore {
@@ -30,8 +66,11 @@ export function createKnowsStore(pool: pg.Pool): KnowsStore {
       );
       const row = friend.rows[0];
       if (row === undefined) return null;
-      const facts = await pool.query<Knows["facts"][number]>(
-        `select l.id::text as "lineId", n.day::text as day, coalesce(l.known_text, l.text) as text
+      const facts = await pool.query<Fact>(
+        `select l.id::text as "lineId", n.day::text as day, coalesce(l.known_text, l.text) as text, l.share,
+                l.written_on::text as "writtenOn", l.replaced_by::text as "replacedBy",
+                array(select t.friend_id::text from note_tags t
+                      where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto') order by t.friend_id) as "friendIds"
          from note_lines l join notes n on n.id = l.note_id
          where l.user_id = $1 and n.user_id = $1 and n.deleted_at is null and l.known in ('you', 'nudge')
            and exists (select 1 from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.friend_id = $2
