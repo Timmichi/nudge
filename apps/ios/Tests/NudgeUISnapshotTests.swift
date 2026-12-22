@@ -163,6 +163,18 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ReplyTextStates(), named: "reply-text-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Nudge's replies (spec 010, "The chat feels like an agent"; board frames 2 and 3): plain text across the sheet with
+    /// a short list whose bold leads sit on their own lines, "Looked at your notes about Noah" above, the AI tag, Copy
+    /// and Retry under it; your long message in its soft bubble; a reply being typed out with "Checked your Saturday"
+    /// open. Break: the reply back in a bubble or beside a mark, the list marks showing as "**" or "-", the unseen
+    /// words of a typed-out reply showing or taking no room, or Copy and Retry showing before the words are done.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatReplies(_ scheme: ColorScheme) async throws {
+        let mode = scheme == .dark ? "dark" : "light"
+        try await assertSnapshot(ChatReplyStates([.reply]), named: "chat-replies-\(mode)", scheme)
+        try await assertSnapshot(ChatReplyStates([.typing]), named: "chat-replies-typing-\(mode)", scheme)
+    }
+
     /// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
     /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
     /// soft page, the sky gone from behind it, or the white thinned so ink soft drops under 4.5:1. Dark mode draws

@@ -49,12 +49,8 @@ public struct ChatIdeas: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            HStack(alignment: .top, spacing: NudgeSpace.s) {
-                ChatMark()
-                message
-            }
-            .padding(.trailing, NudgeSpace.s)
-            replies.padding(.leading, ChatMark.width + NudgeSpace.s)
+            message.padding(.trailing, NudgeSpace.s)
+            replies
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -173,7 +169,6 @@ public struct ChatWhoChips: View {
             .buttonStyle(.plain)
             .accessibilityHint("Ideas just for you")
         }
-        .padding(.leading, ChatMark.width + NudgeSpace.s)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
