@@ -1,16 +1,21 @@
 // The nightly job (specs/006-nudges "The nightly job and the AI"): for one person, the nudges a day brings,
-// picked by rules/nudges.ts, a rhythm nudge's words from Claude (modules/ai, only with Allow) or the hand-written list. Every query
-// starts from one person's own rows, so nothing of one account reaches another's.
+// picked by rules/nudges.ts, a rhythm nudge's words from Claude (modules/ai, only with Allow) or the hand-written list,
+// and nudges from notes (specs/015-notes), only Claude's and only with Allow. Every query starts from one person's own
+// rows, so nothing of one account reaches another's.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { daySql, todayFor } from "../../rules/day.js";
-import { nudgesFor, type NightFriend, type OnBoard, type Wanted } from "../../rules/nudges.js";
+import { nightNudges, type NightFriend, type NoteWanted, type OnBoard, type Wanted } from "../../rules/nudges.js";
+import { onBreakOn } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Db } from "../ai/calls.js";
+import { writeNoteNudges, type FriendNotesToWrite, type WrittenNote } from "../ai/note-nudges.js";
 import { writeNudges, type Ai, type FriendToWrite, type RecentBubble } from "../ai/nudges.js";
+import { createKnowsStore, factsFor } from "../notes/knows.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { CONSENTED_SQL } from "../me/users.js";
 import { insertNudge } from "./birthday-nudges.js";
+import { noteCandidates } from "./note-lines.js";
 
 // Someone whose day to prepare. daysAhead is Next day's (0 in production).
 export interface Person {
@@ -130,14 +135,53 @@ interface ToMake {
   countsAs: CountsAs;
 }
 
-// The nudges `day` should bring this person's friends, by the rules, from the database as it stands. `db` is the
-// pool, or the transaction that saves.
-async function wantedOn(db: Db, userId: string, day: string): Promise<{ row: FriendRow; wanted: Wanted }[]> {
+// A note nudge written tonight as the rules read it.
+const noteWanted = (note: WrittenNote, day: string): NoteWanted => ({
+  nudgeType: "just_in_time",
+  key: note.key,
+  day,
+  lineId: note.lineId,
+  dated: note.dated,
+});
+
+// The nudges `day` should bring this person's friends, by the rules, from the database as it stands, with the note
+// nudges written tonight whose lines could still be one (specs/015-notes). `db` is the pool, or the transaction that
+// saves.
+async function wantedOn(db: Db, userId: string, day: string, notes: WrittenNote[]): Promise<{ row: FriendRow; wanted: Wanted }[]> {
   const friends = (await db.query<FriendRow>(FRIENDS, [userId, day])).rows;
-  return friends.flatMap((row) => {
-    const made = { rhythmOpen: row.rhythm_open, birthdayKeys: new Set(row.birthday_keys) };
-    return nudgesFor(nightFriend(row), day, made, row.on_board).map((wanted) => ({ row, wanted }));
+  const still = notes.length === 0 ? new Set<string>() : new Set((await noteCandidates(db, userId, day)).map((c) => c.key));
+  const input = friends.map((row) => ({
+    friend: nightFriend(row),
+    made: { rhythmOpen: row.rhythm_open, birthdayKeys: new Set(row.birthday_keys) },
+    onBoard: row.on_board,
+    notes: notes.filter((n) => n.friendId === row.id && still.has(n.key)).map((n) => noteWanted(n, day)),
+  }));
+  return nightNudges(input, day).flatMap((wanted, i) => {
+    const row = friends[i];
+    return row === undefined ? [] : wanted.map((w) => ({ row, wanted: w }));
   });
+}
+
+// Tonight's lines that could be a nudge, for each friend not on a break, with What Nudge knows about them (every fact:
+// a nudge is the user's own suggestion, factsFor's "you"), and the nudges the AI wrote from them.
+async function writeFromNotes(pool: pg.Pool, ai: Ai, person: Person, day: string, now: Date) {
+  const friends = (await pool.query<FriendRow>(FRIENDS, [person.id, day])).rows;
+  const candidates = await noteCandidates(pool, person.id, day);
+  const knows = createKnowsStore(pool);
+  const toWrite: FriendNotesToWrite[] = [];
+  for (const row of friends) {
+    const lines = candidates.filter((c) => c.friendId === row.id);
+    if (lines.length === 0 || onBreakOn(nightFriend(row), day)) continue;
+    const known = await knows.knows(person.id, row.id, day);
+    toWrite.push({
+      friendId: row.id,
+      shortName: shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.first_name_shared),
+      lines: lines.map((c) => ({ key: c.key, lineId: c.lineId, dated: c.on !== null, written: c.writtenOn, text: c.text, on: c.on })),
+      facts: factsFor({ to: "you" }, known?.facts ?? [], day).map((f) => f.text),
+      patterns: (known?.patterns ?? []).map((p) => p.text),
+    });
+  }
+  return writeNoteNudges(ai, pool, { id: person.id, timeZone: person.timeZone }, day, toWrite, now);
 }
 
 // Saves the nudges in one transaction holding the person's advisory 'keep:' lock, which every change to their
@@ -147,17 +191,28 @@ async function wantedOn(db: Db, userId: string, day: string): Promise<{ row: Fri
 // catch-up, a break or a Start over while Claude was writing wins. With pretend days, a Next day or Start over since
 // the run began means `day` is no longer theirs: nothing is made. Moves nudges_made_for on to `day`. Nothing when the
 // account is gone.
-async function save(pool: pg.Pool, person: Person, day: string, toMake: ToMake[], pretendDays: boolean): Promise<MadeNudge[]> {
+async function save(
+  pool: pg.Pool,
+  person: Person,
+  day: string,
+  toMake: ToMake[],
+  notes: WrittenNote[],
+  pretendDays: boolean,
+): Promise<MadeNudge[]> {
   return inTransaction(pool, async (db) => {
     await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [person.id]);
+    // And the note lock, which every change to a note line takes (a save, a tag, a date, Delete), so a line deleted,
+    // untagged or redated now either lands first, and its nudge isn't made, or waits for this one and ends it. Nothing
+    // that holds the note lock takes 'keep:', so the two can't wait on each other.
+    if (notes.length > 0) await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [person.id]);
     const you = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1", [person.id]);
     const daysAhead = you.rows[0]?.days_ahead;
     if (daysAhead === undefined || (pretendDays && daysAhead !== person.daysAhead)) return [];
-    const still = new Map((await wantedOn(db, person.id, day)).map(({ wanted }) => [wanted.key, wanted]));
+    const words = new Map(toMake.map((m) => [m.wanted.key, m]));
     const made: MadeNudge[] = [];
-    for (const m of toMake) {
-      const wanted = still.get(m.wanted.key);
-      if (wanted === undefined) continue;
+    for (const { wanted } of await wantedOn(db, person.id, day, notes)) {
+      const m = words.get(wanted.key);
+      if (m === undefined) continue;
       const dueOn = wanted.nudgeType === "rhythm" ? wanted.dueOn : null;
       const bubbleId = await insertNudge(db, person.id, m.friendId, wanted, m, made.length);
       made.push({ bubbleId, friendId: m.friendId, nudgeType: wanted.nudgeType, text: m.text, countsAs: m.countsAs, day, dueOn });
@@ -175,7 +230,8 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
   // What `day` should bring this person, with Claude's words; "failed" when the call failed and holdIfFailed asks to
   // try again later rather than take the list now.
   async function prepareDay(person: Person, day: string, now: Date, holdIfFailed: boolean): Promise<MadeNudge[] | "failed"> {
-    const wanted = await wantedOn(pool, person.id, day);
+    // Without notes: every rhythm nudge that may be made tonight. A note nudge can only take one's place.
+    const wanted = await wantedOn(pool, person.id, day, []);
     const rhythm = wanted.filter((w) => w.wanted.nudgeType === "rhythm");
     const recent = (
       await pool.query<{ friend_id: string; title: string; counts_as: CountsAs; outcome: string }>(RECENT, [
@@ -196,20 +252,28 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
     // Claude writes the words only with Allow on the consent sheet (specs/010-nudge-agent, "What Allow covers"); without
     // it nothing is sent and the words come from the hand-written list. The caps count real days: Claude is told who,
     // never the pretend days.
-    const allowed = await pool.query<{ consent: boolean }>(
-      `select ${CONSENTED_SQL} as consent from users where id = $1`,
-      [person.id],
+    const allowed = await pool.query<{ consent: boolean; paused: boolean }>(
+      `select ${CONSENTED_SQL} as consent, coalesce(agent_paused_until > $2, false) as paused from users where id = $1`,
+      [person.id, now],
     );
     const writer = allowed.rows[0]?.consent === true ? ai : null;
+    // Nudges from notes send notes, so only with Allow, and never while Nudge is paused for you (specs/015-notes).
+    const fromNotes =
+      writer === null || allowed.rows[0]?.paused !== false
+        ? { result: null, nudges: [] }
+        : await writeFromNotes(pool, writer, person, day, now);
+    if (holdIfFailed && fromNotes.result === "failed") return "failed";
     const written = await writeNudges(writer, pool, { id: person.id, timeZone: person.timeZone }, toWrite, now);
     if (holdIfFailed && written.result === "failed") return "failed";
     const toMake = wanted.map(({ row, wanted: w }): ToMake => {
       if (w.nudgeType === "birthday") return { friendId: row.id, wanted: w, text: w.text, details: "", countsAs: w.countsAs };
+      if (w.nudgeType === "just_in_time") throw new Error("a note nudge without notes");
       const words = written.nudges[rhythm.findIndex((r) => r.wanted === w)];
       if (words === undefined) throw new Error("no words for a rhythm nudge");
       return { friendId: row.id, wanted: w, ...words };
     });
-    return save(pool, person, day, toMake, pretendDays);
+    const notes = fromNotes.nudges.map((n): ToMake => ({ friendId: n.friendId, wanted: noteWanted(n, day), text: n.text, details: n.details, countsAs: n.countsAs }));
+    return save(pool, person, day, [...toMake, ...notes], fromNotes.nudges, pretendDays);
   }
 
   return {

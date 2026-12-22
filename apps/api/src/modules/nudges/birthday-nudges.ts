@@ -37,7 +37,7 @@ export async function endPassedBirthdayNudges(
   ]);
 }
 
-// Saves one nudge Nudge made, in Nudge's words, keyed so it's never made twice. `order` puts nudges saved in one
+// Saves one nudge Nudge made, in Nudge's words, keyed so it's never made twice, with the note line it came from. `order` puts nudges saved in one
 // transaction a millisecond apart, in the pick order: one transaction has one now(), and Today breaks ties by arrival.
 export async function insertNudge(
   db: Db,
@@ -50,9 +50,9 @@ export async function insertNudge(
   const row = await db.query<{ bubble_id: string }>(
     `with bubble as (
        insert into bubbles (kind, nudge_type, text, details, counts_as, day, due_on, rerolls_left, written_by,
-                            created_at)
+                            created_at, from_line)
        values ('nudge', $1, $2, $3, $4, $5, $6, case when $1 = 'rhythm' then 3 end, 'nudge',
-               now() + make_interval(secs => $10::int / 1000.0))
+               now() + make_interval(secs => $10::int / 1000.0), $11)
        returning id)
      insert into bubble_members (bubble_id, user_id, friend_id, nudge_key)
      select id, $7, $8, $9 from bubble returning bubble_id`,
@@ -67,6 +67,7 @@ export async function insertNudge(
       friendId,
       wanted.key,
       order,
+      wanted.nudgeType === "just_in_time" ? wanted.lineId : null,
     ],
   );
   const bubbleId = row.rows[0]?.bubble_id;

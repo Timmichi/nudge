@@ -282,8 +282,9 @@ you're away Jan 3 to 10".
 Same job, hour and caps as F5's nudges (`specs/006-nudges`, "The nightly job and the AI"). A note written at 2 PM
 becomes a nudge the next morning at the earliest.
 
-- **Lines looked at tonight, per friend:** undated lines tagged to them first written in the last 2 days, and
-  lines dated the coming day (a week-only date on that week's first day, decision 11). A month date never makes a nudge; the reminder card
+- **Lines looked at tonight, per friend:** undated lines tagged to them first written in the 3 days before the coming
+  day (so an undated line is looked at on at most 3 nights, never on the day it was written), and lines dated the
+  coming day (a week-only date on that week's first day, decision 11). A month date never makes a nudge; the reminder card
   is for that. Lasting facts and Me lines never make one.
 - **The AI decides if a line is worth a nudge** and, if so, writes it (what ≤ 40 characters, details, counts as) and
   quotes the words it relied on. Worth one: news to react to ("Noah is sick" → "Bring Noah some soup"), an event
