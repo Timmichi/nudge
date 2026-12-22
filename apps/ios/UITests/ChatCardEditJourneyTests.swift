@@ -64,6 +64,63 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Saving shouldn't change the card's height")
     }
 
+    /// Typed with the on-screen keys, as a person does (typeText hides the simulator's keyboard): the words stop at 40,
+    /// as the card's do; Details grows upward to 5 lines with its whole first line under the bar. Break: the box
+    /// showing more words than the card keeps, or Details staying 2 lines tall with its top line cut in half (QA text
+    /// sweep, 2026-12-22, bugs 4 and 7).
+    @MainActor
+    func testTheWordsStopAt40AndDetailsGrows() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-sample-chat"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let bar = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
+        bar.tap()
+
+        let words = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dinner with Noah'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "The chat should open on the sample card")
+        words.tap()
+        XCTAssertTrue(app.staticTexts["Changing the words"].waitForExistence(timeout: 3), "The box should edit them")
+        tapKeys(" and Sam at the new ramen place on Main", in: app)
+        let box = focused(app)
+        XCTAssertEqual((box.value as? String)?.count, 40, "The box should stop at 40, as the card does")
+        attachScreenshot(named: "words-at-40")
+        tapKeys("\n", in: app)
+
+        detailsRow(app).tap()
+        let title = app.staticTexts["Adding details"]
+        XCTAssertTrue(title.waitForExistence(timeout: 3), "The box should edit Details")
+        let oneLine = focused(app).frame.height
+        tapKeys("Ask about the new job and bring the book he lent me back before we leave for the game", in: app)
+        let details = focused(app)
+        XCTAssertGreaterThan(details.frame.height, oneLine * 2.5, "Details should grow to more than 2 lines")
+        XCTAssertGreaterThanOrEqual(details.frame.minY, title.frame.maxY, "Its first line should sit under the bar")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up")
+        attachScreenshot(named: "details-grown")
+    }
+
+    /// Taps each letter on the on-screen keyboard; "\n" is Return.
+    @MainActor
+    private func tapKeys(_ text: String, in app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "The on-screen keyboard should be up")
+        for letter in text {
+            let name = letter == " " ? "space" : letter == "\n" ? "Return" : String(letter)
+            var key = keyboard.keys[name]
+            if !key.exists { key = keyboard.keys[name.lowercased()] }
+            if !key.exists { key = keyboard.buttons[name] }
+            if !key.exists && letter == "\n" { key = keyboard.buttons["Done"] }
+            XCTAssertTrue(key.exists, "No key \(name)")
+            key.tap()
+        }
+    }
+
+    @MainActor
+    private func focused(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+    }
+
     /// From the words' top to the Details row's bottom: the card's rows, which keep one height.
     @MainActor
     private func cardHeight(_ app: XCUIApplication) -> CGFloat {

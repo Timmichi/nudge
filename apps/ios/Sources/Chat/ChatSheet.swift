@@ -150,6 +150,8 @@ struct ChatSheet: View {
                 typing = true
             }
         }
+        // The words stop at 40, as the card's do: the box is cut to match once each change lands.
+        .onChange(of: store.editWords) { store.fitBox() }
         .onChange(of: store.edit == nil) { _, closed in
             guard closed else { return }
             heldKeyboard = nil
@@ -192,7 +194,11 @@ struct ChatSheet: View {
             } action: {
                 boxHeight = $0
             }
-            .overlay(alignment: .bottom) { editor.padding(NudgeChrome.keyboardInset) }
+            // The editor grows upward past the chips as its words wrap, up to its 5 lines (spec 010, "Changing a card
+            // by hand"), rather than squeezing into the chips' and box's height, which cut its top line in half.
+            .overlay(alignment: .bottom) {
+                editor.padding(NudgeChrome.keyboardInset).fixedSize(horizontal: false, vertical: true)
+            }
             // The keyboard's space, kept while a tray is in its place.
             Color.clear.frame(height: max(0, (heldKeyboard ?? 0) - bottomInset))
         }
