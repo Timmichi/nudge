@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Observation
 import os
 
@@ -39,6 +40,15 @@ import os
     /// The title as typed: the day's own ("Monday, Dec 21") until renamed.
     private(set) var title = ""
     private(set) var problem: Problem?
+    /// The last Split into lines, while its Undo shows.
+    private(set) var split: Split?
+
+    /// A line split into lines: the line as it was, and the ids of the lines it became (the first keeps its id).
+    struct Split: Equatable {
+        let id = UUID()
+        let was: Typed
+        let pieces: [String]
+    }
     /// A save answered that a new or changed line has words about suicide or self-harm: the crisis screen shows once
     /// for a line, not again at each pause while it's typed.
     var crisisShown = false
@@ -104,6 +114,8 @@ import os
     /// the line that should take the keyboard, or nil when it stays.
     @discardableResult func type(_ text: String, into id: String) -> String? {
         guard let at = lines.firstIndex(where: { $0.id == id }), lines[at].text != text else { return nil }
+        // Typing into a piece ends the split's Undo, which would throw the new words away.
+        if split?.pieces.contains(id) == true { split = nil }
         let pieces = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         lines[at].text = pieces[0]
         var added = pieces.dropFirst().map { Typed(id: UUID().uuidString.lowercased(), text: $0) }
@@ -164,6 +176,55 @@ import os
         await flush()
     }
 
+    /// Split into lines (spec 015, item 8): the line cut at its sentence ends by code, the first piece keeping its id,
+    /// saved at once so each piece is read on its own. "Split into 5 lines · Undo" shows for 6 s.
+    func splitLine(_ id: String) async {
+        guard let at = lines.firstIndex(where: { $0.id == id }) else { return }
+        let pieces = Self.sentences(lines[at].text)
+        guard pieces.count > 1 else { return }
+        let typed = [Typed(id: id, text: pieces[0])] + pieces.dropFirst().map { Typed(id: Typed.empty().id, text: $0) }
+        let shown = Split(was: lines[at], pieces: typed.map(\.id))
+        // Crisis words in the line showed the crisis screen once already: its pieces don't show it again.
+        if crisisLines.contains(id) { crisisLines.formUnion(typed.map(\.id)) }
+        lines.replaceSubrange(at...at, with: typed)
+        split = shown
+        edited = true
+        Task { [clock] in
+            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            if self.split == shown { self.split = nil }
+        }
+        await flush()
+        // Not saved: the toast says so in place of Undo. A menu change that failed earlier isn't this save's.
+        if problem != nil, !changeFailed, split == shown { split = nil }
+    }
+
+    /// Undo on the split: the line back as it was, the pieces after its first gone.
+    func undoSplit() async {
+        guard let split else { return }
+        self.split = nil
+        guard let at = lines.firstIndex(where: { $0.id == split.was.id }) else { return }
+        lines.removeAll { split.pieces.dropFirst().contains($0.id) }
+        lines[at] = split.was
+        edited = true
+        await flush()
+    }
+
+    /// A line's sentences: cut after ".", "!" or "?" followed by a space, as the server cuts a long paste.
+    static func sentences(_ text: String) -> [String] {
+        var pieces: [String] = []
+        var current = ""
+        for char in text {
+            if char.isWhitespace, let last = current.last, ".!?".contains(last) {
+                pieces.append(current)
+                current = ""
+            } else if !(char.isWhitespace && current.isEmpty && !pieces.isEmpty) {
+                current.append(char)
+            }
+        }
+        if !current.isEmpty { pieces.append(current) }
+        return pieces
+    }
+
     /// Saves now what's waiting for the pause: leaving the page, or before changing a line on the server.
     func flush() async {
         waiting?.cancel()
@@ -207,6 +268,8 @@ import os
     // MARK: Saving
 
     private func send(_ line: String, _ change: NoteLineChange) async {
+        // A change on a piece ends the split's Undo, which would delete the piece with its change.
+        if split?.pieces.contains(line) == true { split = nil }
         await flush()
         // A read out now would land with the tags from before this change.
         sends += 1
@@ -223,7 +286,8 @@ import os
         }
     }
 
-    private var changeFailed: Bool {
+    /// A menu change didn't get through, and waits for Try again.
+    var changeFailed: Bool {
         if case .couldntChange = problem { true } else { false }
     }
 
@@ -292,6 +356,14 @@ import os
         seen.formUnion(read.lines.map(\.id))
         let theirs = read.lines.map { Typed(id: $0.id, text: $0.text) }
         guard words, theirs != lines.filter({ !$0.isBlank }) else { return }
+        // Words saved elsewhere into a piece end the split's Undo, which would put the old line back over them.
+        if let split,
+            theirs.contains(where: { line in
+                split.pieces.contains(line.id) && lines.first { $0.id == line.id }.map { $0.text != line.text } == true
+            })
+        {
+            self.split = nil
+        }
         moved = Self.lastPiece(of: lines, in: theirs)
         lines = theirs + [lines.last.flatMap { $0.text.isEmpty ? $0 : nil } ?? .empty()]
     }

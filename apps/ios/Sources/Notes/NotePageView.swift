@@ -85,10 +85,11 @@ struct NotePageView: View {
             if !typed.isBlank {
                 let saved = savedLine(typed.id)
                 let offered = offered(saved)
+                let tags = tags(saved, offered: offered)
                 // A line the server doesn't have yet has no menus: a change to it would find no line.
                 let known = store.page?.lines.contains { $0.id == typed.id } == true
                 NoteLine(
-                    tags: tags(saved, offered: offered), dates: dates(saved),
+                    tags: tags, dates: dates(saved), offersSplit: offersSplit(typed, tags),
                     act: known ? acting(on: saved, offered: offered.mapValues { $0.map(\.id) }) : nil
                 ) { EmptyView() }
             }
@@ -107,6 +108,11 @@ struct NotePageView: View {
 
     /// A tap in a line's menu: sent at once, or a tray to pick from first.
     private func act(_ action: NoteLineAction, on line: NotePage.Line, offered: [String: [String]]) {
+        if action == .split {
+            typing = nil
+            Task { await store.splitLine(line.id) }
+            return
+        }
         switch line.ask(action, offered: offered) {
         case .send(let change): Task { await store.change(line.id, change) }
         case .pickWho(let replacing):
@@ -152,28 +158,42 @@ struct NotePageView: View {
         return "Write anything. Type a friend's name to tag that line to them."
     }
 
-    /// Why the page isn't saved, over the bottom of the page.
+    /// Split into lines shows on a line of more than one sentence with a "Who?" or more than 2 people (spec 015, item
+    /// 8).
+    private func offersSplit(_ typed: NotePageStore.Typed, _ tags: [NoteTag]) -> Bool {
+        let who = tags.contains { if case .who = $0.kind { true } else { false } }
+        let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
+        return (who || people > 2) && NotePageStore.sentences(typed.text).count > 1
+    }
+
+    /// The split's Undo, or why the page isn't saved, over the bottom of the page.
     @ViewBuilder private var problem: some View {
         let note = store.isToday ? "Today's note" : "This note"
-        switch store.problem {
-        case .couldntSave, .couldntChange:
-            Button {
-                Task { await store.tryAgain() }
-            } label: {
+        // A save that failed says so over Undo. Undo shows over a menu change that failed earlier, which comes back
+        // once Undo goes.
+        if let split = store.split, store.problem == nil || store.changeFailed {
+            Toast("Split into \(split.pieces.count) lines", undo: { Task { await store.undoSplit() } }).id(split.id)
+        } else {
+            switch store.problem {
+            case .couldntSave, .couldntChange:
+                Button {
+                    Task { await store.tryAgain() }
+                } label: {
+                    Toast(
+                        store.problem == .couldntSave
+                            ? "Couldn't save · Try again" : "Couldn't save your change · Try again",
+                        systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
+            case .full:
+                Toast("\(note) is full", detail: "Delete some lines to add more.")
+            case .inRecentlyDeleted:
                 Toast(
-                    store.problem == .couldntSave
-                        ? "Couldn't save · Try again" : "Couldn't save your change · Try again",
-                    systemImage: "arrow.clockwise")
+                    "\(note) is in Recently deleted", detail: "Restore it to add to it.",
+                    next: .init("Restore") { Task { await store.restore() } })
+            case nil:
+                EmptyView()
             }
-            .buttonStyle(.plain)
-        case .full:
-            Toast("\(note) is full", detail: "Delete some lines to add more.")
-        case .inRecentlyDeleted:
-            Toast(
-                "\(note) is in Recently deleted", detail: "Restore it to add to it.",
-                next: .init("Restore") { Task { await store.restore() } })
-        case nil:
-            EmptyView()
         }
     }
 
