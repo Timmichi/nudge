@@ -382,8 +382,7 @@ private struct TrayRow: View {
     private func tick() {
         // Ticked already: its done is on its way, so a second tap or swipe sends nothing.
         guard !ticked, store.tick(reminder, pause: .milliseconds(450)) else { return }
-        // The prototype's light tap: a reminder earns no stars, so never the star's haptic.
-        DoneHaptics.shared.play(.tick)
+        ReminderFeedback.shared.ticked()
         withAnimation(Swipe.ticked) { ticked = true }
     }
 
@@ -406,7 +405,7 @@ private struct TrayRow: View {
                 let past = move.width > 0 ? move.width >= Swipe.completeAt : !ticked && -move.width >= deleteAt
                 if past != armed {
                     armed = past
-                    if past { DoneHaptics.shared.play(.click) }
+                    if past { ReminderFeedback.shared.crossedLine() }
                 }
             }
             .onEnded { _ in
@@ -435,7 +434,7 @@ private struct TrayRow: View {
     /// Slides out of its place, then is deleted.
     private func leave() {
         leaving = true
-        DoneHaptics.shared.play(.setAside)
+        ReminderFeedback.shared.deleted()
         withAnimation(Swipe.out) { offset = -width - Swipe.outPast }
         Task {
             try? await Task.sleep(for: Swipe.outTime)
