@@ -160,6 +160,8 @@ describe("nudges from notes overnight", () => {
         state: "open",
       },
     ]);
+    // A note nudge has no due date; only a rhythm nudge does.
+    expect((await pool.query("select due_on from bubbles where from_line = $1", [sick])).rows).toEqual([{ due_on: null }]);
     expect(blocksOf(sent[0] as MessageCreateParamsNonStreaming)).toEqual([
       { friend: "Noah", entries: [{ ref: "n1", written: "2026-12-12", text: "Noah is sick, staying home" }] },
     ]);
