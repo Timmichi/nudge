@@ -14,15 +14,15 @@ public enum ReminderFor: Sendable {
     }
 }
 
-/// The reminder card's fields (spec F11a; board "Exploring · quick reminders", approved by Tim on 2026-12-21): WHAT,
-/// then one line of chips, the time (every ping, "+ Add another time" and No day yet are on its page) and who it's for.
+/// The reminder card's fields (spec F11a; board "Exploring · quick reminders", approved by Tim on 2026-12-21): under
+/// the card's title, which holds its words as a promise card's does (Tim, 2026-12-22), one line of chips, the time (every ping, "+ Add another time" and No day yet are on its page) and who it's for.
 /// Details and When it happens wait behind "+ Details" and "+ When it happens" until used (shown from the start when
 /// they have something). The card keeps one height from the start, with room for Details, so nothing jumps when it
 /// opens. Repeats comes with regular promises (spec 016), on the time chip's page. Made by hand it sits in a
-/// `NudgeSheet` with `ReminderCardButtons` as its footer. The chips are drawn only: each tap goes to its closure, and
+/// `NudgeSheet`, its words the sheet's `editableTitle` (`titleLimit: .reminder`), with `ReminderCardButtons` as its
+/// footer. The chips are drawn only: each tap goes to its closure, and
 /// the screen opens the picker.
-public struct ReminderFields<What: View, Details: View>: View {
-    let what: What
+public struct ReminderFields<Details: View>: View {
     let details: Details
     let time: String
     let happens: String?
@@ -36,9 +36,8 @@ public struct ReminderFields<What: View, Details: View>: View {
     init(
         time: String, happens: String?, who: ReminderFor, showsDetails: Bool, changeTime: @escaping () -> Void,
         changeHappens: @escaping () -> Void, changeWho: @escaping () -> Void, addDetails: @escaping () -> Void,
-        what: What, details: Details
+        details: Details
     ) {
-        self.what = what
         self.details = details
         self.time = time
         self.happens = happens
@@ -53,15 +52,14 @@ public struct ReminderFields<What: View, Details: View>: View {
     public var body: some View {
         // Underneath, hidden: the card with Details open, which sets the height from the start (Tim, 2026-12-21).
         ZStack(alignment: .top) {
-            fields(what: Text(" "), details: Text(" \n "), showsDetails: true, happens: nil)
+            fields(details: Text(" \n "), showsDetails: true, happens: nil)
                 .hidden().accessibilityHidden(true)
-            fields(what: what, details: details, showsDetails: showsDetails, happens: happens)
+            fields(details: details, showsDetails: showsDetails, happens: happens)
         }
     }
 
-    private func fields(what: some View, details: some View, showsDetails: Bool, happens: String?) -> some View {
+    private func fields(details: some View, showsDetails: Bool, happens: String?) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            NudgeField("What") { what }
             FlowLine(spacing: NudgeSpace.s) {
                 CardChip(time, hint: "Change when it reminds you", action: changeTime) {
                     Image(systemName: "calendar").foregroundStyle(NudgeColor.inkSoft)
@@ -88,6 +86,8 @@ public struct ReminderFields<What: View, Details: View>: View {
                 .padding(.horizontal, NudgeSheetSpace.insideField)
             }
         }
+        // The full width, chips from the left, as What's box made it before the words moved to the title.
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The friend's face and name, or Just me.
@@ -155,16 +155,18 @@ private struct CardChip<Lead: View>: View {
     }
 }
 
-extension ReminderFields where What == Text, Details == Text {
-    /// The words drawn as they are, for the snapshot tests, which can't draw a text field.
-    init(what: String, details: String, time: String, happens: String?, who: ReminderFor, showsDetails: Bool) {
+extension ReminderFields where Details == Text {
+    /// The details drawn as they are, for the snapshot tests, which can't draw a text field.
+    init(details: String, time: String, happens: String?, who: ReminderFor, showsDetails: Bool) {
         self.init(
             time: time, happens: happens, who: who, showsDetails: showsDetails, changeTime: {}, changeHappens: {},
-            changeWho: {}, addDetails: {},
-            what: what.isEmpty ? Text("What do you want to remember?").foregroundStyle(NudgeColor.quiet) : Text(what),
-            details: Text(details))
+            changeWho: {}, addDetails: {}, details: Text(details))
     }
 }
+
+/// What the reminder card's title says while it's empty: short, so it fits on one line in the title's big type, as
+/// "What will you do?" does on a promise (the field's prompt doesn't wrap).
+public let reminderWhatPrompt = "What to remember?"
 
 /// The time chip's page (Tim, 2026-12-21): one pill per ping, the one being changed lit, then "+ Add another time".
 /// With one ping, only "+ Add another time".
@@ -325,13 +327,17 @@ public struct ReminderCardStates: View {
         }
     }
 
+    /// As `NudgeSheet` lays it out: the eyebrow, the words as the title with its pencil (as when the keyboard is
+    /// away: the snapshot can't draw the field), then the fields.
     private func card(_ who: ReminderFor, what: String, details: String, time: String, happens: String?)
         -> some View
     {
-        VStack(alignment: .leading, spacing: NudgeSheetSpace.eyebrowToTitle) {
-            Text(who.eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-            ReminderFields(
-                what: what, details: details, time: time, happens: happens, who: who, showsDetails: !details.isEmpty)
+        VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
+            VStack(alignment: .leading, spacing: NudgeSheetSpace.eyebrowToTitle) {
+                Text(who.eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                TitleWithButtons(what, prompt: reminderWhatPrompt, edit: {}) { PencilButton {} }
+            }
+            ReminderFields(details: details, time: time, happens: happens, who: who, showsDetails: !details.isEmpty)
         }
     }
 }

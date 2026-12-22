@@ -256,17 +256,14 @@ struct PromiseSheet: View {
             typing = up
             edits?.typing = up
         }
-        // A new promise opens at full height with the keyboard on its title (spec 014), unless who and what are known
-        // already (a friend's page with words), when it's ready for Promise it. Asked for once the sheet is up.
         .task {
             guard promise == nil else { return }
             // As the friend picker does: a list that failed or hasn't come yet would leave only Me.
             if friendList.all.isEmpty { Task { await friendList.load() } }
-            guard whoPick.choosing || !hasWords else { return }
-            expanded?.wrappedValue = true
-            try? await Task.sleep(for: .milliseconds(450))
-            titleTyping = true
         }
+        // A new promise opens at full height with the keyboard on its title (spec 014), unless who and what are known
+        // already (a friend's page with words), when it's ready for Promise it.
+        .opensReadyToType(promise == nil && (whoPick.choosing || !hasWords), typing: $titleTyping)
         .onChange(of: dayTyping) { _, now in if !now, step == .day { step = nil } }
         .onChange(of: timeTyping) { _, now in if !now, step == .time { step = nil } }
         // Who is it with? opens the sheet to full height first, so going there and back never changes its height under

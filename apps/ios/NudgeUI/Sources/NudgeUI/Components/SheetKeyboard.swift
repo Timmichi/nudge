@@ -214,3 +214,28 @@ extension View {
             SheetTitleReturn(label: label, typing: typing, findsNames: findsNames, action: action))
     }
 }
+
+extension View {
+    /// A new card that opens ready to type (a new promise, spec 014; a new reminder, Tim 2026-12-22): the sheet rises
+    /// straight to full height in one motion, and the title gets the keyboard once the sheet is up. Asked for while the
+    /// sheet still rises, the keyboard may not come, and when it does it opens a fitted sheet to full height in a second
+    /// motion. Put it on the sheet's own view, which appears once, and pass the title's `sheetTitleReturn` Bool.
+    public func opensReadyToType(_ on: Bool, typing: Binding<Bool>) -> some View {
+        modifier(OpensReadyToType(on: on, typing: typing))
+    }
+}
+
+private struct OpensReadyToType: ViewModifier {
+    let on: Bool
+    let typing: Binding<Bool>
+    @Environment(\.nudgeSheetExpanded) private var expanded
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard on else { return }
+            expanded?.wrappedValue = true
+            try? await Task.sleep(for: .milliseconds(450))
+            typing.wrappedValue = true
+        }
+    }
+}

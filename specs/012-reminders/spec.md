@@ -102,6 +102,9 @@ and details he can see at a glance.
 
 - **＋ Reminder opens ready to type:** the cursor in WHAT and the keyboard up. Save reminder stays faint until WHAT has
   words; from then the Return key saves too. The keyboard still covers the buttons (the sheet rule of 2026-12-15).
+- **WHAT is the card's big title, as on a promise card** (Tim, 2026-12-22): no box, "What to remember?" in quiet ink
+  until typed, the pencil after the words once the keyboard is away. A blank card opens as a new promise does: the
+  sheet rises to full height in one motion, then the keyboard comes.
 - **Two chips under WHAT:** the time and who it's for. The time chip's page holds the day, the time and every ping,
   with "+ Add another time"; Remind me is no longer a row of its own. Repeats will go on this page (spec 016).
 - **Details and When it happens wait** behind "+ Details" and "+ When it happens" until tapped. The card keeps one
