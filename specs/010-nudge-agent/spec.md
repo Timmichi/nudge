@@ -584,7 +584,7 @@ is reported to Sentry by name.
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are
   that day with no time; "this weekend" is Saturday; a day with no time stays without one. A reminder with a day and
-  no time pings as one made by hand (9 AM that day). Dates are copied as said too ("Jan 3", "the 3rd", "1/3", "Friday Dec
+  no time has no ping, as one made by hand: it waits in the tray on its day (Tim, 2026-12-22). Dates are copied as said too ("Jan 3", "the 3rd", "1/3", "Friday Dec
   18", "Jan 3, 2027"): without a year the next one to come, and a weekday that isn't the date's makes it no day. A day word with a typo the model copied ("tomorow", "wensday") is read as the one day word
   it's a letter or two off. Words the server can't read leave the day empty, and the card asks which day.
   The written rules for the cases that could go either way: a weekday that is today ("call June Sunday" typed on a

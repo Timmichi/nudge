@@ -48,7 +48,7 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | Promise to yourself | Go for a run Saturday | Promise, no friends, Sat |
 | Promise, two friends | Dinner with Noah and Sam Saturday at 7 | One promise, Noah and Sam, Sat, 7 PM |
 | Reminder with a time | Remind me tomorrow at 9am to buy flowers for Mom | Reminder, Mom, pings tomorrow 9 AM |
-| Reminder with a day only | Remind me Sunday to send Sam the photos | Reminder, Sam, a ping Sunday 9 AM (rule 6) |
+| Reminder with a day only | Remind me Sunday to send Sam the photos | Reminder, Sam, on Sunday, no ping (rule 6) |
 | Reminder, no day | Remind me to call Sam | Reminder, Sam, no ping made up, ping Needed |
 | Note | Noah just got a puppy named Biscuit | Note for Noah |
 | News | Noah's moving to Lisbon in March | Note for Noah and a reminder before he goes |
@@ -111,8 +111,9 @@ Tim agreed these on 2026-12-17. Each one is what the tests expect.
    "Friday" and "this Friday" mean the coming one, 2 days away.
 5. **What the chat can change on a card**: day, time, friends, title, details, counts as and the reminder. The place
    is changed by hand for now: the chat's card has no place yet.
-6. **A reminder with a day and no time** ("remind me Sunday to…"): a ping at 9 AM that day, the same as by hand. The
-   server fills it in, so the model never picks one.
+6. **A reminder with a day and no time** ("remind me Sunday to…"): that day, with no ping, the same as by hand: it waits
+   in the tray on Sunday (Tim, 2026-12-22: a reminder pings only when it has a time). News with a day ("Noah is going
+   to Indonesia in 4 months") is a reminder on that day with no ping; a week before is one tap on the card.
 7. **Two friends with the same first name** ("dinner with Sam" with Sam Kim and Sam Lee): the card asks "Which Sam?"
    with both to pick from.
 8. **The chat doesn't call off or delete a saved promise**, as spec.md says for F9. It answers "You can call it off

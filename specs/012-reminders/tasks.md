@@ -48,6 +48,19 @@ iOS
   taps opening the tray, tomorrow or the check-in, and Settings › Notifications linked from iOS Settings. Shows: a
   screenshot of each.
 
+Design A, "The day and its pings" (Tim, 2026-12-22)
+- [ ] **A1. Spec** (this): one day on the card, pings as sentences, a reminder pings only when it has a time.
+- [ ] **A2. API: a reminder pings only when it has a time.** No `no_ping` for a day with no ping; the tray from its day
+  or first ping; no default ping for a day alone; a moved day moves its pings; Make it a reminder instead with no
+  pings to come. Shows: rule and integration tests.
+- [ ] **A3. API: the chat's day-only reminder has no ping** (tell-cards, the news case). Shows: unit tests; the chat
+  evals run by hand by Tim.
+- [ ] **A4. NudgeUI: the day and ping rows, the ping picker, the tray row's bell.** Own PR, every state, Tim's OK.
+- [ ] **A5. The card: the day and its pings,** saved as WHEN IT HAPPENS, the picker tray, the move rule. Shows:
+  screenshots by A1 to A4, the journey with a day-only and a timed reminder.
+- [ ] **A6. The tray: the bell line, Change the day, a time for a day-only reminder.** Shows: screenshots by A6.
+- [ ] **A7. The chat's reminder card:** the day row and ping sentences. Shows: a screenshot.
+
 - [ ] **8. F: the setup in `plan.md`** (the APNs key into Railway, Push Notifications on the app id).
 - [ ] **9. F: on your iPhone** (Nudge Staging against staging, after S6 and 8): make a reminder for two minutes from
   now and lock the phone; it pings once. Make "Dinner with Noah" for tonight, see the bell, move it and see its reminder move;
