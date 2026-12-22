@@ -303,14 +303,16 @@ extension ChatItem {
 }
 
 extension ChatWords {
-    /// A card from a day before, as its one line: saved, its saved line split at its first " · " ("Promised", "Dinner
-    /// with Priya · Sat 7:00 PM"); not saved, its kind and words ("Not saved", "Reminder · Get Priya a card").
+    /// A card from a day before, as its one line: saved, its saved line's status, its words and when ("Promised",
+    /// "Dinner with Priya", "Sat 26, 7 PM"); not saved, its kind and words ("Not saved", "Reminder · Get Priya a card").
     /// Its day is worded from `today`, as the line kept with it may say "Today" for a day that's gone.
-    static func historyLine(_ card: ProposedCard, saved: String?, today: String) -> (status: String, words: String) {
+    static func historyLine(_ card: ProposedCard, saved: String?, today: String) -> (
+        status: String, words: String, when: String
+    ) {
         if let saved {
             let status = saved.range(of: " · ").map { String(saved[..<$0.lowerBound]) } ?? saved
             let when = card.kind == .promise ? ChatCardWords.when(card, today: today) : ""
-            return (status, when.isEmpty ? card.what : "\(card.what) · \(when)")
+            return (status, card.what, when)
         }
         let kind =
             switch card.kind {
@@ -318,7 +320,7 @@ extension ChatWords {
             case .reminder: "Reminder"
             case .note: "Note"
             }
-        return ("Not saved", "\(kind) · \(card.what)")
+        return ("Not saved", "\(kind) · \(card.what)", "")
     }
 
     /// A divider's words: "Today", "Yesterday", then "Mon, Dec 21" (spec 010, "History"). `today` is the Nudge day.

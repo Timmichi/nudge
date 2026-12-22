@@ -698,6 +698,10 @@ import Observation
                 ChatItem(
                     body: .card(
                         card(.promise, "Dinner with Priya"), saved: "Promised · Dinner with Priya · Sat 7:00 PM")),
+                ChatItem(
+                    body: .card(
+                        card(.promise, "Dinner at the new ramen place on 24th with Noah and Sam"),
+                        saved: "Promised · Dinner at the new ramen place on 24th with Noah and Sam · Today, 7 PM")),
                 ChatItem(body: .you(text: "Remind me to get Priya a card", answered: true, change: nil)),
                 ChatItem(body: .nudge(line: "Here's a reminder.", fromAI: true, turn: "Here's a reminder.")),
                 ChatItem(body: .card(card(.reminder, "Get Priya a card"), saved: nil)),

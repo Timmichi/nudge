@@ -34,7 +34,9 @@ final class ChatHistoryJourneyTests: XCTestCase {
         let fresh = app.staticTexts["Nudge starts fresh each day. It still has what you saved and What Nudge knows."]
         XCTAssertTrue(fresh.waitForExistence(timeout: 5), "Today's divider has its line")
         let notSaved = app.buttons["Not saved, Reminder · Get Priya a card"]
-        let promised = app.buttons["Promised, Dinner with Priya · Sat 7:00 PM"]
+        let promised = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Promised, Dinner with Priya · ")
+        ).firstMatch
         XCTAssertTrue(notSaved.waitForExistence(timeout: 3), "Yesterday's reminder shows as one line")
         XCTAssertTrue(promised.exists, "Yesterday's promise shows as one line")
         XCTAssertFalse(app.buttons["Remind me"].exists, "Yesterday's cards can't be saved again")

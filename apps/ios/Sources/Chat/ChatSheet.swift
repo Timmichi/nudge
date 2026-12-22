@@ -392,14 +392,16 @@ struct ChatSheet: View {
             // From a day before: one line (spec 010, "History"). Saved, it opens the card in place; not saved, its words
             // go back in the box, to ask again.
             let line = ChatWords.historyLine(card, saved: saved, today: store.today())
-            ChatCardLine(saved: saved != nil, status: line.status, words: line.words) {
+            ChatCardLine(saved: saved != nil, status: line.status, words: line.words, when: line.when) {
                 if saved != nil { opened.insert(item.id) } else { fill(card.what) }
             }
         case .card(let card, let saved):
             // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).
             // One from a day before has its day worded for today.
             let line = ChatWords.historyLine(card, saved: saved, today: store.today())
-            let past = saved != nil && earlier.contains(item.id) ? "\(line.status) · \(line.words)" : saved
+            let past =
+                saved != nil && earlier.contains(item.id)
+                ? [line.status, line.words, line.when].filter { !$0.isEmpty }.joined(separator: " · ") : saved
             cardView(card, id: item.id, saved: past).reportable(
                 ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
         case .suggestions(let list):
