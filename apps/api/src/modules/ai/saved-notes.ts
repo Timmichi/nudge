@@ -14,14 +14,12 @@ export function onWords(date: Pick<LineDate, "startsOn" | "endsOn" | "span">): s
   return date.endsOn === null ? date.startsOn : `${date.startsOn} to ${date.endsOn}`;
 }
 
+// A line's date as sent: none, or "on" with "sure" when the words were exact or you confirmed it.
+export const dateSent = (on: LineDate | null): object => (on === null ? {} : { on: onWords(on), ...(on.sure ? { sure: true } : {}) });
+
 // One line as sent: its ref, written day and words, and its date when it has one.
 export function lineSent(ref: string, line: { written: string; text: string; on: LineDate | null }): object {
-  return {
-    ref,
-    written: line.written,
-    text: line.text,
-    ...(line.on === null ? {} : { on: onWords(line.on), ...(line.on.sure ? { sure: true } : {}) }),
-  };
+  return { ref, written: line.written, text: line.text, ...dateSent(line.on) };
 }
 
 // JSON with < and > written as \u003c and \u003e, so a line saying "</saved_notes>" can't close its block early.

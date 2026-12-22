@@ -174,17 +174,18 @@ describe("a talk answer", () => {
       rhythm: null,
       recent: [],
       notes: [
-        { written: "2032-03-02", text: "Priya is vegetarian", reach: { to: "you" as const } },
-        { written: "2032-03-09", text: "She loved the Thai place on Valencia", reach: { to: "you" as const } },
-        { written: "2032-03-09", text: "Wants to try climbing", reach: { to: "you" as const } },
+        { written: "2032-03-02", text: "Priya is vegetarian", on: null, fact: false, reach: { to: "you" as const } },
+        { written: "2032-03-09", text: "She loved the Thai place on Valencia", on: null, fact: false, reach: { to: "you" as const } },
+        { written: "2032-03-09", text: "Wants to try climbing", on: null, fact: false, reach: { to: "you" as const } },
       ],
+      patterns: [],
     };
     const words = "She's vegetarian, and she loved the Thai place on Valencia.";
     const told = await tell(talking(words, [], [2, 3, 1, 9]).ai, pool, await newUser(), { ...ask("anything food-wise for Priya?"), about }, randomUUID(), NOW);
     expect(told).toEqual({ outcome: "answered", line: words, answer: { kind: "talk", cards: [], notes: ["2032-03-09", "2032-03-02"] } });
     // At most 2 days, as the board shows them: more would squeeze the chips beside the AI tag to "M…" (from
     // /code-review). The first ones Nudge gave.
-    const more = { ...about, notes: [...about.notes, { written: "2032-03-12", text: "Moved to SF in March", reach: { to: "you" as const } }] };
+    const more = { ...about, notes: [...about.notes, { written: "2032-03-12", text: "Moved to SF in March", on: null, fact: false, reach: { to: "you" as const } }] };
     const three = await tell(talking(words, [], [4, 1, 2]).ai, pool, await newUser(), { ...ask("what do I know about Priya?"), about: more }, randomUUID(), NOW);
     expect(three).toMatchObject({ answer: { kind: "talk", notes: ["2032-03-12", "2032-03-02"] } });
     // With no friend's notes sent, no days, whatever numbers come back.

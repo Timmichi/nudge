@@ -5,7 +5,7 @@
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import type { DateSpan, LineDate } from "../../rules/line-dates.js";
 import type { Db } from "./pages.js";
-import { type Audience, createKnowsStore, factsFor, type Share } from "./knows.js";
+import { type Audience, createKnowsStore, type Fact, factsFor, type Share } from "./knows.js";
 import type pg from "pg";
 
 export interface AiLine {
@@ -19,6 +19,8 @@ export interface AiLine {
   writtenOn: string;
   friendIds: string[];
   replacedBy: string | null;
+  // Its place on its page, so lines written the same day go in page order.
+  position: number;
 }
 
 // What goes about one friend: lines oldest first, and What Nudge knows (facts as worded, patterns as sentences).
@@ -36,6 +38,7 @@ interface Row {
   text: string;
   share: Share | null;
   replaced_by: string | null;
+  position: number;
   friend_ids: string[];
   starts_on: string | null;
   ends_on: string | null;
@@ -46,7 +49,7 @@ interface Row {
 // $1 the user, $2 the friend, $3 the first written day, $4 lines to read a page at a time, $5 the offset, $6 one line
 // only, or null.
 const LINES = `
-  select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text,
+  select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, l.position,
          array(select x.friend_id::text from note_tags x where x.line_id = l.id and x.user_id = l.user_id
                and x.state in ('you', 'auto') order by x.friend_id) as friend_ids,
          d.starts_on::text, d.ends_on::text, d.span, d.state
@@ -62,21 +65,67 @@ const LINES = `
 
 // The friend's newest `most` lines written on or after `from` (only `lineId` when given), that `audience` may reach on
 // `today`, oldest first.
-// The crisis words are code, not SQL, so lines are read a page at a time until there are enough or none are left.
 export async function linesAbout(
   db: Db,
   userId: string,
   friendId: string,
   { from, most, audience, today, lineId = null }: { from: string; most: number; audience: Audience; today: string; lineId?: string | null },
 ): Promise<AiLine[]> {
+  const rows = await firstRows((limit, offset) => db.query<Row>(LINES, [userId, friendId, from, limit, offset, lineId]), most, (lines) => factsFor(audience, lines.map(lineOf), today));
+  return rows.reverse();
+}
+
+// $1 the user, $2 the friend, $3 and $4 the first and last day a date of the line's may touch to come first, $5 the
+// message's words ('' for none), $6 the first written day of the rest (null for any), $7 lines a page, $8 the offset.
+// Dated lines first, then those sharing a word with the message (Postgres's English words, so "pottery?" finds "got
+// into pottery" and "the" finds nothing), then the newest.
+const CHAT_LINES = `
+  select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, l.position,
+         array(select x.friend_id::text from note_tags x where x.line_id = l.id and x.user_id = l.user_id
+               and x.state in ('you', 'auto') order by x.friend_id) as friend_ids,
+         d.starts_on::text, d.ends_on::text, d.span, d.state
+  from note_lines l
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.friend_id = $2 and t.state in ('you', 'auto')
+  left join lateral (
+    select starts_on, ends_on, span, state from note_line_dates x
+    where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed' order by x.place limit 1) d on true
+  cross join lateral (select
+    exists (select 1 from note_line_dates x
+            where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed'
+              and coalesce(x.ends_on, x.starts_on) >= $3::date and x.starts_on <= $4::date) as dated,
+    tsvector_to_array(to_tsvector('english', l.text)) && tsvector_to_array(to_tsvector('english', $5)) as matches) r
+  where l.user_id = $1 and l.known is null and (r.dated or $6::date is null or l.written_on >= $6::date)
+  order by r.dated desc, r.matches desc, l.written_on desc, l.position desc limit $7 offset $8`;
+
+// What the chat picks from a friend's lines (specs/015-notes, "What the AI reads, job by job"): lines with a date
+// within `dated`, then lines sharing a word with `words`, then the newest written on or after `writtenFrom` (any day
+// when null), at most `most`, oldest first. The chat's own answer is for you, so every share goes, each line with what
+// reachOf needs to say who a text drafted with it may reach.
+export async function chatLinesAbout(
+  db: Db,
+  userId: string,
+  friendId: string,
+  { dated, words, writtenFrom, most, today }: { dated: { from: string; to: string }; words: string; writtenFrom: string | null; most: number; today: string },
+): Promise<AiLine[]> {
+  const rows = await firstRows(
+    (limit, offset) => db.query<Row>(CHAT_LINES, [userId, friendId, dated.from, dated.to, words, writtenFrom, limit, offset]),
+    most,
+    (lines) => factsFor({ to: "you" }, lines.map(lineOf), today),
+  );
+  return rows.sort((a, b) => a.writtenOn.localeCompare(b.writtenOn) || a.position - b.position);
+}
+
+// The first `most` rows `read` gives (a page of `most` at a time, from an offset) that aren't crisis lines and that
+// `keep` keeps. The crisis words are code, not SQL, so pages are read until there are enough or none are left.
+async function firstRows(read: (limit: number, offset: number) => Promise<{ rows: Row[] }>, most: number, keep: (rows: Row[]) => AiLine[]): Promise<AiLine[]> {
   const kept: AiLine[] = [];
   for (let offset = 0; kept.length < most; offset += most) {
-    const rows = (await db.query<Row>(LINES, [userId, friendId, from, most, offset, lineId])).rows;
-    const lines = rows.filter((r) => !soundsLikeCrisis(r.text)).map(lineOf);
-    kept.push(...factsFor(audience, lines, today).slice(0, most - kept.length));
+    const { rows } = await read(most, offset);
+    kept.push(...keep(rows.filter((r) => !soundsLikeCrisis(r.text))).slice(0, most - kept.length));
     if (rows.length < most) break;
   }
-  return kept.reverse();
+  return kept;
 }
 
 const lineOf = (row: Row): AiLine => ({
@@ -88,14 +137,26 @@ const lineOf = (row: Row): AiLine => ({
   writtenOn: row.written_on,
   friendIds: row.friend_ids,
   replacedBy: row.replaced_by,
+  position: row.position,
 });
 
 // What Nudge knows about the friend that `audience` may reach on `today`: facts through factsFor, and patterns (counted
 // from your own history, so only for you). Empty for a friend who isn't yours or is in Recently deleted.
 export async function knownAbout(pool: pg.Pool, userId: string, friendId: string, audience: Audience, today: string): Promise<Pick<FriendNotes, "facts" | "patterns">> {
+  const known = await currentKnown(pool, userId, friendId, today);
+  return {
+    facts: factsFor(audience, known.facts, today).map((f) => f.text),
+    patterns: audience.to === "you" ? known.patterns : [],
+  };
+}
+
+// What Nudge knows about the friend on `today`, for any audience: every current fact, each with what factsFor and
+// reachOf need, and the patterns as sentences. A fact whose words or line have crisis words never goes, as a line with
+// them never does.
+export async function currentKnown(pool: pg.Pool, userId: string, friendId: string, today: string): Promise<{ facts: Fact[]; patterns: string[] }> {
   const known = await createKnowsStore(pool).knows(userId, friendId, today);
   return {
-    facts: factsFor(audience, known?.facts ?? [], today).map((f) => f.text),
-    patterns: audience.to === "you" ? (known?.patterns ?? []).map((p) => p.text) : [],
+    facts: (known?.facts ?? []).filter((f) => !soundsLikeCrisis(f.lineText) && !soundsLikeCrisis(f.text)),
+    patterns: (known?.patterns ?? []).map((p) => p.text),
   };
 }

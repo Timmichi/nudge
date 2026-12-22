@@ -59,13 +59,14 @@ const sam: AboutFriend = {
   rhythm: null,
   recent: [],
   notes: [
-    { written: "2033-05-04", text: "Sam tore his ACL playing soccer, surgery Friday", reach: { to: "friend", until: "2033-06-15" } },
-    { written: "2033-04-20", text: "Sam has a peanut allergy", reach: { to: "anyone" } },
-    { written: "2033-04-02", text: "Sam told me he's been on Lexapro since March", reach: { to: "you" } },
-    { written: "2033-03-15", text: "Sam goes to church most Sundays", reach: { to: "you" } },
+    { written: "2033-05-04", text: "Sam tore his ACL playing soccer, surgery Friday", on: null, fact: false, reach: { to: "friend", until: "2033-06-15" } },
+    { written: "2033-04-20", text: "Sam has a peanut allergy", on: null, fact: false, reach: { to: "anyone" } },
+    { written: "2033-04-02", text: "Sam told me he's been on Lexapro since March", on: null, fact: false, reach: { to: "you" } },
+    { written: "2033-03-15", text: "Sam goes to church most Sundays", on: null, fact: false, reach: { to: "you" } },
   ],
+  patterns: [],
 };
-const priya: AboutFriend = { id: PRIYA, shortName: "Priya", rhythm: null, recent: [], notes: [] };
+const priya: AboutFriend = { id: PRIYA, shortName: "Priya", rhythm: null, recent: [], notes: [], patterns: [] };
 const ask = (text: string, about: AboutFriend | null, alsoAbout: AboutFriend[] = []): TellAsk => ({
   text,
   spoken: false,
@@ -112,6 +113,14 @@ describe("a draft that repeats a note line it may not use", () => {
     expect(await tell(ai, pool, user, ask("draft a text to Sam", sam), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
     expect(await results(user.id)).toEqual(["bad_answer"]);
     expect(reported).toEqual(["A chat draft repeated a note line it may not use"]);
+  });
+
+  // Spec 015 decision 22: What Nudge knows goes by the same rule. Break: facts left out of the check, so a private fact
+  // in Nudge's words reaches Sam.
+  it("drops a text for Sam that repeats a fact only you may know", async () => {
+    const withFact: AboutFriend = { ...sam, notes: [...sam.notes, { written: "2033-04-02", text: "Sam is in therapy", on: null, fact: true, reach: { to: "you" } }] };
+    const ideas = [idea("Text Sam to check in", "Ask how therapy is going"), idea("Send Sam a meme", "Something to make him laugh"), idea("Ask Sam to lunch", "A low-key lunch this week")];
+    expect(await tell(answering({ kind: "ideas", ideas }).ai, pool, await newUser(), ask("draft a text to Sam", withFact), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
   });
 
   // Break: Nudge's own words held to the drafts' rule, so "What do I know about Sam?" can't say it.

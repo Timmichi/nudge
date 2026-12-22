@@ -356,7 +356,8 @@ way past, and each has a test.
     Nudge knows, chosen as `specs/015-notes` says. Which friends: the one your message names (or the one the ideas
     just before were for), then the friends your message names in the order you wrote them, then those named in the
     turns sent, Nudge's lines included, newest first; two friends saved under the same name count as neither. The
-    first gets their newest 20 note lines, the others their newest 5 each, so at most 30 go. Ideas and "Who's it
+    first gets up to 40 note lines, or 20 for ideas, picked as `specs/015-notes` says ("What the AI reads, job by job"),
+    the others their newest 5 each, and each one What Nudge knows about them. Ideas and "Who's it
     for?" still go by the one friend your message names; the others are background for talk and cards
     (`docs/decisions/2026-12-21-three-friends-per-chat.md`). With no friend named, only
     your Me lines (spec 015). Never other surnames, birthdays, contact details, the notes of a friend the chat isn't
