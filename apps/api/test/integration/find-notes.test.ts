@@ -43,7 +43,7 @@ async function save(who: Signed, day: string, ...lines: string[]): Promise<strin
   accounts.clock.now = NOW;
   return sent.map((l) => l.id);
 }
-const nothingSent = (): SentSoFar => ({ friends: [], notes: [], masked: (text) => mask([text], 0).texts[0] ?? "" });
+const nothingSent = (): SentSoFar => ({ friends: [], notes: [], refs: new Map(), masked: (text) => mask([text], 0).texts[0] ?? "" });
 // The look-up as Claude would ask for it, for the signed-in account.
 async function find(who: Signed, words: string[], { friends = [], when = "", sent = nothingSent() }: { friends?: string[]; when?: string; sent?: SentSoFar } = {}) {
   const listed = [...sent.friends];
