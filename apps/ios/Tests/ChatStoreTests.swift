@@ -446,6 +446,68 @@ import Testing
         #expect(server.requests.filter { $0.path == "/v1/bubbles" }.count == 1)
     }
 
+    /// Tim on staging, 2026-12-22: the chat showed the promise he'd just saved as a new card, and Promise it made a
+    /// second copy he could break. Promise it on the same promise saved earlier in the chat makes nothing and says why.
+    /// Break: a second POST /v1/bubbles for it.
+    @Test func promiseItOnTheSamePromiseAgainMakesNoCopy() async throws {
+        let (store, server) = store([
+            Self.dinner(on: "2099-12-18"), .json(.created, Self.bubble), .json(.noContent, "{}"),
+            Self.dinner(on: "2099-12-18", line: "Here's the updated plan."),
+            // Only taken if the copy is made, so the test fails instead of waiting for an answer.
+            .json(.created, Self.bubble),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        let first = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        await store.save(first.id, savedWords: "Promised")
+        // The save's POST /v1/agent/saved goes on its own; it takes its answer before the next message.
+        for _ in 0..<2000 where server.requests.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
+        await store.send("can I get a reminder for this?")
+        let second = try #require(store.items.last { if case .card(_, nil) = $0.body { true } else { false } })
+        await store.save(second.id, savedWords: "Promised")
+
+        #expect(server.requests.filter { $0.path == "/v1/bubbles" }.count == 1)
+        #expect(store.problems[second.id] == ChatWords.alreadyPromised)
+        #expect(cards(store).map(\.1) == ["Promised", nil])
+    }
+
+    /// Tim on staging, 2026-12-22: several cards in one answer, and he couldn't save them. Each card that has what it
+    /// needs saves on its own, a promise and a reminder from the same answer both. Break: one card's save, or the
+    /// answer, holding the other card back.
+    @Test func bothCardsOfOneAnswerSave() async throws {
+        let twoCards = FakeServer.Answer.json(
+            .ok,
+            """
+            {"outcome":"answered","line":"Here's a plan and a reminder for Noah.","answer":{"kind":"cards","cards":[
+            {"kind":"promise","what":"Dinner with Noah","day":"2099-12-18","time":"19:00","countsAs":"meet_up",
+            "friendIds":["n1"],"unknownNames":[],"pings":[],"needed":[]},
+            {"kind":"reminder","what":"Book the table","happensOn":"2099-12-18","friendIds":["n1"],"unknownNames":[],
+            "pings":[{"day":"2099-12-17","time":"09:00"}],"needed":[]}]}}
+            """)
+        let reminder = FakeServer.Answer.json(
+            .created,
+            #"{"id":"r1","friendId":"n1","what":"Book the table","details":"","happensOn":null,"day":"2099-12-17","#
+                + #""pings":[{"day":"2099-12-17","time":"09:00","sent":false}],"promiseId":null,"on":true,"#
+                + #""done":false}"#)
+        let (store, server) = store([
+            twoCards, .json(.created, Self.bubble), .json(.noContent, "{}"), reminder, .json(.noContent, "{}"),
+        ])
+        await store.send("Dinner with Noah Fri 7, and remind me Thursday to book the table")
+        let shown = store.items.filter { if case .card = $0.body { true } else { false } }
+        #expect(shown.count == 2)
+        #expect(cards(store).allSatisfy { $0.0.ready })
+        // Each save's POST /v1/agent/saved goes on its own; it takes its answer before the next save.
+        for (sent, card) in zip([3, 5], shown) {
+            await store.save(card.id, savedWords: "Saved")
+            for _ in 0..<2000 where server.requests.count < sent { try? await Task.sleep(for: .milliseconds(1)) }
+        }
+
+        #expect(
+            server.requests.map(\.path).filter { $0 != "/v1/agent/saved" } == [
+                "/v1/agent/messages", "/v1/bubbles", "/v1/reminders",
+            ])
+        #expect(cards(store).map(\.1) == ["Saved", "Saved"])
+    }
+
     /// "Remind me at 6" on a chat's promise card is saved as its Remind me (Tim, 2026-12-21: a promise with no time
     /// otherwise starts off, so it would never ping). Break: the card's pings dropped on Promise it.
     @Test func promiseItSendsTheCardsPings() async throws {
