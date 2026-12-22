@@ -20,12 +20,14 @@ afterAll(async () => {
 });
 
 interface Line {
+  id: string;
   text?: string;
   what?: string;
   sentence: string;
   shortSentence: string;
+  reminder?: Line | null;
 }
-type Item = { type: string; promise?: Line & { reminder: Line | null }; reminder?: Line };
+type Item = { type: string; promise?: Line; reminder?: Line };
 
 describe("sentence and shortSentence", () => {
   // Break: Coming up's old join ("Text them with Jeun", "Hotpot with Rachel ❤️ +2"), a reminder without its friend, or
@@ -44,7 +46,7 @@ describe("sentence and shortSentence", () => {
       expect(made.statusCode).toBe(201);
     }
 
-    expect(flowers.json<Line & { reminder: Line }>().reminder).toMatchObject({ sentence: "Flowers for Rachel" });
+    expect(flowers.json<Line>().reminder).toMatchObject({ sentence: "Flowers for Rachel" });
     const read = await call(a, "GET", "/v1/coming-up");
     const items = read.json<{ days: { items: Item[] }[] }>().days.flatMap((d) => d.items);
     const lines = items.map((i) => {
@@ -60,5 +62,19 @@ describe("sentence and shortSentence", () => {
         ["Book flights", "Book flights", "Book flights"],
       ]),
     );
+  });
+
+  // From /code-review: a ping reads as the promise's card does. Break: "Dinner with Noah & Mia" on the reminder after
+  // Mia's part was called off, while the promise reads "Dinner with Noah".
+  it("names on a promise's reminder only those still on the promise", async () => {
+    const a = await signedUp("America/Los_Angeles");
+    const noah = await friend(a, "Noah");
+    const mia = await friend(a, "Mia");
+    const dinner = (await make(a, { text: "Dinner", day: "2026-12-12", time: "19:00", friendIds: [noah, mia] })).json<Line>();
+    expect(dinner.reminder?.sentence).toBe("Dinner with Noah & Mia");
+    const off = await call(a, "POST", `/v1/bubbles/${dinner.id}/call-off`, { actionId: randomUUID(), friendIds: [mia] });
+    expect(off.statusCode).toBe(200);
+    const bubble = off.json<{ bubble: Line }>().bubble;
+    expect([bubble.sentence, bubble.reminder?.sentence]).toEqual(["Dinner with Noah", "Dinner with Noah"]);
   });
 });

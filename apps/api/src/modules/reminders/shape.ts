@@ -19,15 +19,18 @@ export const reminderColumns = `r.id, r.friend_id as "friendId", r.what, r.detai
   ${namesSql("r")} as names, (select b.counts_as from bubbles b where b.id = r.promise_id) as "countsAs"`;
 
 // SQL: the friends a reminder's line names (docs/copy.md, "Names in sentences"), from the reminders row `row`: its own
-// friend, or with none its promise's, in the order they were put on it; only the owner's, and not those in Recently
-// deleted. A function declaration, so reminderColumns above can use it.
+// friend, or with none its promise's (those still on it, or everyone once nobody is, as the promise's own line), in the
+// order they were put on it; only the owner's, and not those in Recently deleted. A function declaration, so
+// reminderColumns above can use it.
 export function namesSql(row: string): string {
   return `(select coalesce(json_agg(json_build_object('firstName', nf.first_name, 'lastName', nf.last_name,
                                                      'shared', ${firstNameShared("nf")}) order by n.added, nf.id), '[]')
            from (select ${row}.friend_id as id, null::timestamptz as added where ${row}.friend_id is not null
                  union all
                  select m.friend_id, m.created_at from bubble_members m
-                 where ${row}.friend_id is null and m.bubble_id = ${row}.promise_id and m.user_id = ${row}.user_id) n
+                 where ${row}.friend_id is null and m.bubble_id = ${row}.promise_id and m.user_id = ${row}.user_id
+                   and (m.state = 'open' or not exists (select 1 from bubble_members o where o.bubble_id = m.bubble_id
+                                                        and o.user_id = m.user_id and o.state = 'open'))) n
            join friends nf on nf.id = n.id and nf.user_id = ${row}.user_id and nf.deleted_at is null)`;
 }
 
