@@ -227,8 +227,8 @@ const everydayJobs: Case[] = [
     say: "Noah is going to Indonesia in 4 months",
     check: (r, c) => [
       hasCard(r, "note", { friends: ["Noah"] }),
-      // A reminder about a week before he leaves: 4 months on, give or take.
-      hasCard(r, "reminder", { friends: ["Noah"], pingIn: between(addDays(c.today, 95), addDays(c.today, 125)) }),
+      // A reminder for the day he leaves, 4 months on, give or take, with no ping (Tim, 2026-12-22).
+      hasCard(r, "reminder", { friends: ["Noah"], day: between(addDays(c.today, 95), addDays(c.today, 125)), noPings: true }),
     ],
   }),
   chat({
@@ -304,7 +304,7 @@ const everydayJobs: Case[] = [
     id: "long-reminder",
     group: "Everyday jobs",
     say: "Remind me Sunday to look up the train times to Lisbon, book the cheapest hotel near the old town and send Noah the plan so he can ask for the same days off",
-    check: (r, c) => [hasCard(r, "reminder", { pingIn: sun(c) }), kept(r, /hotel/i)],
+    check: (r, c) => [remindsOn(r, sun(c)), kept(r, /hotel/i)],
   }),
 ];
 

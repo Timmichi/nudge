@@ -255,9 +255,14 @@ export function caught(reply: Reply): Problem {
 }
 
 // "Remind me Sunday": a ping at 9 AM that day, as when a reminder is made by hand (evals.md, rule 6).
+// "Remind me Sunday to…": a reminder on that day, as its day with no ping (specs/010-nudge-agent/evals.md rule 6; Tim,
+// 2026-12-22: a reminder pings only when it has a time), or with a ping that day if the model put the day in a ping.
 export function remindsOn(reply: Reply, days: string[], want: Wanted = {}): Problem {
-  hear(true, `${described("reminder", want)} · a ping ${days.map(dayName).join(" or ")} at 9 AM`);
-  const tries = days.map((day) => closestMiss(reply, "reminder", { ...want, pings: [[day, "09:00"]] }));
+  hear(true, `${described("reminder", want)} · on ${days.map(dayName).join(" or ")}`);
+  const tries = days.flatMap((day) => [
+    closestMiss(reply, "reminder", { ...want, day: [day], noPings: true }),
+    closestMiss(reply, "reminder", { ...want, pings: [[day, ""]] }),
+  ]);
   return tries.includes(null) ? null : (tries[0] ?? "no day to check");
 }
 

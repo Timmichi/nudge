@@ -395,14 +395,12 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   // A day already past ("in December" read as Dec 1 on Dec 17), or words it can't read, is dropped: the reminder keeps
   // its pings to come.
   const happensOn = day !== null && day >= context.today ? day : null;
-  // A reminder with a day and no ping ("Remind me Sunday to…", the day put in happensOn) pings at 9 AM that day, as a
-  // reminder made by hand (Tim's answer 6, 2026-12-17).
-  if (card.pings.length === 0 && happensOn !== null) pings.push(...defaultReminderPings(context.timeZone, now, { day: happensOn }));
-  // No ping left, when it had one or a day ("Remind me Sunday" read two ways): the card asks when (from /code-review).
+  // A reminder with a day and no ping ("Remind me Sunday to…", the day put in happensOn) has no ping, as one made by
+  // hand: it waits in the tray on Sunday (Tim, 2026-12-22: a reminder pings only when it has a time).
+  // No day and no ping left, when it had one or a day ("Remind me Sunday" read two ways): the card asks when (from
+  // /code-review).
   const lost = card.pings.length > 0 || (given(card.happensOn) !== null && happensOn === null);
-  const needed = pings.length === 0 && lost && !asked.includes("pings") ? [...asked, "pings" as const] : asked.filter((field) => field !== "pings" || pings.length === 0);
-  // A reminder with WHEN IT HAPPENS pings at least once (POST /v1/reminders, no_ping), unless the card asks for one.
-  if (happensOn !== null && pings.length === 0 && !needed.includes("pings")) return null;
+  const needed = pings.length === 0 && happensOn === null && lost && !asked.includes("pings") ? [...asked, "pings" as const] : asked.filter((field) => field !== "pings" || pings.length === 0);
   return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };
 }
 

@@ -224,7 +224,7 @@ cards the user can save with a tap. You never save, send or change anything your
     hospital, I want to bring him dinner this week").
   - A note is one line to remember about a friend or the day.
   - News about a friend with a time ("Noah's moving to Lisbon in March", "Noah is going to Indonesia in 4 months") is
-    two cards: a note with the news, and a reminder for that friend that pings "a week before". News with something
+    two cards: a note with the news, and a reminder for that friend on that day (happensOn), with no pings. News with something
     to do ("Sam got the job, remind me Friday to send a card") is the note and a card for the thing to do.
   - Several things in one message are one card each ("Call Ana on Sunday and remind me Saturday to buy her a gift" is
     a promise on Sunday and a reminder that pings Saturday). A reminder to do another thing, whatever the day
@@ -476,7 +476,7 @@ function need(card: Card, { friends }: TellAsk): string | null {
     const what = friends.some((f) => f.shortName === first) ? card.what : card.what.charAt(0).toLowerCase() + card.what.slice(1);
     return what === "" ? "Which day do you want to do it?" : fit(`Which day do you want to ${what}?`, "Which day do you want to do it?");
   }
-  if (card.kind === "reminder" && card.pings.length === 0) return "When do you want the reminder?";
+  if (card.kind === "reminder" && card.pings.length === 0 && card.happensOn === null) return "When do you want the reminder?";
   return null;
 }
 
