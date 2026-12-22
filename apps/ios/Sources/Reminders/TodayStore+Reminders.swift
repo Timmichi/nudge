@@ -127,6 +127,8 @@ extension TodayStore {
     /// `pause` before it leaves.
     @discardableResult
     func tick(_ reminder: ReminderItem, now: Date = .now, pause: Duration = .zero) -> Bool {
+        // Its un-tick is still being saved: this tick waits until it's in.
+        guard !answeringReminders.contains(reminder.id) else { return false }
         if let ping = reminder.pingToCome(now: now) {
             sheet = .keepReminder(reminder, ping)
             return false
@@ -143,6 +145,8 @@ extension TodayStore {
     func markDone(_ reminder: ReminderItem) async {
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
+        answeringReminders.insert(reminder.id)
+        defer { answeringReminders.remove(reminder.id) }
         showDone(reminder.id, true)
         await save(
             "Reminder done", hiding: nil, bubble: reminder.id,
@@ -155,12 +159,17 @@ extension TodayStore {
     }
 
     /// A done one swiped right (spec 012, point 4): back with the others at once, its pings still to come ringing again.
-    /// No pill, as in the motion prototype: swiping it right again ticks it again. The tick's Undo goes with it.
-    func notDone(_ reminder: ReminderItem) async {
+    /// No pill, as in the motion prototype: swiping it right again ticks it again. The tick's Undo goes with it. While
+    /// its tick is still being saved, nothing is sent (the tick's Done pill comes after). Answers whether it's back.
+    @discardableResult
+    func notDone(_ reminder: ReminderItem) async -> Bool {
+        guard !answeringReminders.contains(reminder.id) else { return false }
+        answeringReminders.insert(reminder.id)
+        defer { answeringReminders.remove(reminder.id) }
         let actionId = UUID().uuidString
         dropUndo(for: reminder.id)
         showDone(reminder.id, false)
-        await save(
+        return await save(
             "Reminder not done", hiding: nil, bubble: reminder.id,
             ifFailed: { [weak self] in self?.showDone(reminder.id, true) },
             { [api] in await ReminderCalls.notDone(api, id: reminder.id, actionId: actionId) },

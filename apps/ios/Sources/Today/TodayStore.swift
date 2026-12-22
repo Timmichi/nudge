@@ -111,6 +111,9 @@ import SwiftUI
     }
     /// Asked once the open sheet closes.
     private var nextSheet: TodaySheet?
+    /// Reminders whose done or not done is being saved: another for the same one waits until it's in, so the server
+    /// never gets them in the wrong order.
+    var answeringReminders: Set<String> = []
     /// A promise's reminder marked done by "Mark it done too", by promise, from when it's sent: undoing the promise
     /// undoes it too, also when the Undo comes before the done is saved.
     private var remindersDoneWith: [String: ReminderDoneWith] = [:]

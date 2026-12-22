@@ -175,6 +175,40 @@ import Testing
         #expect(offline.board?.reminders.map(\.done) == [false])
     }
 
+    // From /code-review: brought back while its tick is still being saved, nothing is sent, so the server never gets
+    // the un-tick first; once the tick is in, it's done with its Done pill. Break: the not-done sent alongside the
+    // done (done on the server, not done on the phone), or the Done pill showing after the un-tick.
+    @Test func bringingOneBackWaitsForItsTick() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        var done = gym
+        done.done = true
+        // The last two are for a not-done sent too soon, so the test fails rather than waits for an answer.
+        let (store, server) = await store(
+            with: [gym],
+            then: [.offline, Self.answer(done: true), Self.today([done]), Self.answer(done: false), Self.today([gym])])
+        let ticking = Task { await store.markDone(gym) }
+        await clock.waitForSleepers()
+        #expect(await store.notDone(done) == false)
+        clock.advance(by: .seconds(1))
+        await ticking.value
+        #expect(!server.requests.contains { $0.path == "/v1/reminders/r1/not-done" })
+        #expect(store.board?.reminders.map(\.done) == [true])
+        #expect(store.pill?.kind == .note("Done", detail: "Gym"))
+    }
+
+    // From /code-review: typing in a done one's details bubble, Today read again with it still under Done keeps the
+    // bubble; it closes when the reminder goes, or moves under Done or back. Break: any read of Today closing a done
+    // one's bubble, losing what was typed.
+    @Test func aDoneOnesBubbleStaysWhenTodayReadsAgain() {
+        var done = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        done.done = true
+        var back = done
+        back.done = false
+        #expect(!RemindersTray.moved("r1", from: [done], to: [done]))
+        #expect(RemindersTray.moved("r1", from: [done], to: [back]))
+        #expect(RemindersTray.moved("r1", from: [done], to: []))
+    }
+
     // From /code-review: a ticked one brought back takes the tick's Undo with it, which the server would now refuse
     // ("Couldn't save that" for something that went fine). Break: the Done pill and its Undo staying.
     @Test func bringingOneBackTakesTheTicksUndo() async throws {

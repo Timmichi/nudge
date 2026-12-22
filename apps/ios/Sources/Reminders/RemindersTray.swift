@@ -65,10 +65,9 @@ struct RemindersTray: View {
         .accessibilityIdentifier("reminders-tray")
         // A ticked one moves under Done, and a done one swiped right moves back, in the same spring.
         .animation(NudgeMotion.Swipe.leave, value: reminders.map { "\($0.id) \($0.done)" })
-        // Its reminder gone (deleted elsewhere) or done: no bubble, and no catcher left.
-        .onChange(of: reminders) { _, now in
+        .onChange(of: reminders) { old, now in
             let left = now.filter { !$0.done }
-            if let peeking, !left.contains(where: { $0.id == peeking }) {
+            if let peeking, Self.moved(peeking, from: old, to: now) {
                 self.peeking = nil
                 detailsTyping = false
             }
@@ -111,6 +110,13 @@ struct RemindersTray: View {
             } set: {
                 changing?.words = $0
             }, done: finishChanging)
+    }
+
+    /// Whether reminder `id` has gone (deleted elsewhere), or moved under Done or back: its details bubble closes, with
+    /// no catcher left. Today read again with it where it was keeps the bubble and what's being typed in it.
+    static func moved(_ id: String, from old: [ReminderItem], to now: [ReminderItem]) -> Bool {
+        guard let after = now.first(where: { $0.id == id }) else { return true }
+        return old.first { $0.id == id }?.done != after.done
     }
 
     private func row(_ reminder: ReminderItem, today: String) -> some View {
@@ -416,7 +422,9 @@ private struct TrayRow: View {
         }
         Task {
             try? await Task.sleep(for: .milliseconds(200))
-            await store.notDone(reminder)
+            // Back, it's with the others in a row of its own. Not saved, or its tick still being saved, it stays here
+            // under Done, and no longer green.
+            if !(await store.notDone(reminder)) { withAnimation(Swipe.back) { unticking = false } }
         }
     }
 
