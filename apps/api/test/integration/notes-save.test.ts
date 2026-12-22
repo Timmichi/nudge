@@ -142,6 +142,43 @@ describe("PUT /v1/notes/:day", () => {
     expect([refused.statusCode, refused.json()]).toEqual([409, { error: "in_recently_deleted" }]);
   });
 
+  // From the Notes tab's review: Split into lines saves the first piece under the paragraph's id, so it kept every tag
+  // Nudge had put on the paragraph. Changed words drop Nudge's own tags (code tags the words again here, the reading
+  // call reads the line again); tags you set stay. Break: "Had coffee with Noah." still tagged Priya, or your June
+  // tag gone.
+  it("drops Nudge's tags from changed words, and keeps the ones you set", async () => {
+    const june = await friend(a, "June");
+    const coffee = line("Had coffee with Noah. His sister is moving to Denver.");
+    await save(a, "2026-12-21", null, [coffee]);
+    // As the reading call would: Priya is "his sister", and the line is about you too.
+    await pool.query(
+      "insert into note_tags (note_id, user_id, line_id, friend_id, state) select note_id, user_id, id, $2, 'auto' from note_lines where id = $1",
+      [coffee.id, priya],
+    );
+    await pool.query("update note_lines set about_me = 'auto', read_at = now() where id = $1", [coffee.id]);
+    await call(a, "PATCH", `/v1/notes/lines/${coffee.id}`, { tags: { add: [june] } });
+    const version = (await page(a, "2026-12-21")).version;
+    const pieces = [{ id: coffee.id, text: "Had coffee with Noah." }, line("His sister is moving to Denver.")];
+    const split = (await save(a, "2026-12-21", version, pieces)).json<Page & { lines: (Line & { me: string | null })[] }>();
+    const names = new Map([[june, "June"], [priya, "Priya"]]);
+    const tags = split.lines[0]?.tags.map((t) => `${names.get(t.friendId) ?? "Noah"} ${t.state}`).sort();
+    expect([tags, split.lines[0]?.me, split.lines[1]?.tags]).toEqual([["June you", "Noah auto"], null, []]);
+  });
+
+  // From /code-review: the reading call never reads a line with crisis words, so Nudge's tags on it would never come
+  // back. Break: the Priya tag gone from the line once it has crisis words, and with it from Priya's notes.
+  it("keeps Nudge's tags on a line whose new words have crisis words", async () => {
+    const hard = line("She's been struggling");
+    await save(a, "2026-12-21", null, [hard]);
+    await pool.query(
+      "insert into note_tags (note_id, user_id, line_id, friend_id, state) select note_id, user_id, id, $2, 'auto' from note_lines where id = $1",
+      [hard.id, priya],
+    );
+    const version = (await page(a, "2026-12-21")).version;
+    const edited = (await save(a, "2026-12-21", version, [{ id: hard.id, text: "She's been struggling, some days I want to end it all" }])).json<Page>();
+    expect(edited.lines[0]?.tags).toEqual([{ friendId: priya, state: "auto" }]);
+  });
+
   // Tasks S4: "next week" written Mon Dec 21 is "Week of Dec 28?"; a typo fix keeps the date; changed date words are
   // read against the line's written day, not today. Break: no date written on save, an edit re-reading a confirmed
   // date, or "Wednesday" counted from the day of the edit.
