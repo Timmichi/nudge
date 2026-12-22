@@ -36,7 +36,7 @@ struct HomeView: View {
     @State private var notificationsWaitForSettings = false
     /// The check-in (F7): opens by itself on the first open with days waiting.
     @State private var checkIn: CheckInStore
-    /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
+    /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until Clear chat.
     @State private var chat: ChatStore
     @State private var chatShown = false
     /// The chat opened from the action bar, or sent from the box on the keyboard: its box gets the keyboard. Opened by
@@ -417,7 +417,7 @@ struct HomeView: View {
 
     /// Signing out clears the chat, so the next account never sees it.
     private func signOutClearingChat() async {
-        chat.newChat()
+        chat.clear()
         await signOut()
     }
 

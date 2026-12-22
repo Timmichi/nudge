@@ -96,7 +96,7 @@ struct ProposedCard: Codable, Equatable, Sendable {
     }
 }
 
-/// One thing in the chat, kept on the phone until New chat or 3 AM (spec 010, "One running chat").
+/// One thing in the chat, kept on the phone until Clear chat (spec 010, "History").
 struct ChatItem: Codable, Equatable, Identifiable, Sendable {
     /// What a message changed on a card already in the chat, so Undo can put it back.
     struct Change: Codable, Equatable, Sendable {
@@ -129,6 +129,8 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
         case ideas(heading: String, ideas: [ProposedCard], picked: [Int], turn: String)
         /// The chips under "Who's it for?": these friends, then Just me.
         case who(friendIds: [String])
+        /// Where a Nudge day starts (YYYY-MM-DD), before its first message: a divider (spec 010, "History").
+        case day(String)
     }
 
     /// A card as Nudge filled it in: the message's id and the card's place in that answer, so a save can say which
@@ -290,5 +292,41 @@ extension StringProtocol {
             end = self.index(after: index)
         }
         return self[..<end]
+    }
+}
+
+extension ChatItem {
+    /// A day's divider.
+    var isDay: Bool { if case .day = body { true } else { false } }
+}
+
+extension ChatWords {
+    /// A card from a day before, as its one line: saved, its saved line split at its first " · " ("Promised", "Dinner
+    /// with Priya · Sat 7:00 PM"); not saved, its kind and words ("Not saved", "Reminder · Get Priya a card").
+    static func historyLine(_ card: ProposedCard, saved: String?) -> (status: String, words: String) {
+        if let saved, let dot = saved.range(of: " · ") {
+            return (String(saved[..<dot.lowerBound]), String(saved[dot.upperBound...]))
+        }
+        if let saved { return (saved, card.what) }
+        let kind =
+            switch card.kind {
+            case .promise: "Promise"
+            case .reminder: "Reminder"
+            case .note: "Note"
+            }
+        return ("Not saved", "\(kind) · \(card.what)")
+    }
+
+    /// A divider's words: "Today", "Yesterday", then "Mon, Dec 21" (spec 010, "History"). `today` is the Nudge day.
+    static func dayTitle(_ day: String, today: String) -> String {
+        guard day != today else { return "Today" }
+        // Both are calendar days, read and shown in UTC so no time zone moves them.
+        let format = Date.ISO8601FormatStyle().year().month().day()
+        guard let date = try? Date(day, strategy: format), let now = try? Date(today, strategy: format) else {
+            return day
+        }
+        if now.timeIntervalSince(date) == 24 * 3600 { return "Yesterday" }
+        return date.formatted(
+            Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated).month(.abbreviated).day())
     }
 }

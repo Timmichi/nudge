@@ -45,6 +45,10 @@ struct ChatSheet: View {
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
+    /// Clear chat's confirm is up.
+    @State private var clearing = false
+    /// The cards from days before that were tapped open, from their one line.
+    @State private var opened: Set<UUID> = []
     /// The chat's visible height between the header and the box.
     @State private var height: CGFloat = 0
     /// The height the newest exchange fills: `height`, but smaller only once the chat has made room for the keyboard.
@@ -118,12 +122,14 @@ struct ChatSheet: View {
     }
 
     private var messages: some View {
-        ScrollViewReader { scroll in
+        // Worked out once per change, not once per row.
+        let earlier = store.earlier
+        return ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: NudgeSpace.m) {
                     if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
-                    ForEach(store.items[..<exchangeStart]) { item in row(item).id(item.id) }
-                    exchange(scroll)
+                    ForEach(store.items[..<exchangeStart]) { item in row(item, earlier: earlier).id(item.id) }
+                    exchange(scroll, earlier: earlier)
                 }
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.vertical, NudgeSpace.m)
             }
@@ -207,7 +213,7 @@ struct ChatSheet: View {
 
     /// Your newest message and what answered it, at least a screen tall, so after you send it shows alone with
     /// "Earlier" over it; scrolling up shows the history.
-    private func exchange(_ scroll: ScrollViewProxy) -> some View {
+    private func exchange(_ scroll: ScrollViewProxy, earlier: Set<UUID>) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             if exchangeStart > 0 {
                 let before = store.items[exchangeStart - 1].id
@@ -216,7 +222,7 @@ struct ChatSheet: View {
                     withAnimation(NudgeMotion.settle) { scroll.scrollTo(before, anchor: .bottom) }
                 }
             }
-            ForEach(store.items[exchangeStart...]) { item in row(item).id(item.id) }
+            ForEach(store.items[exchangeStart...]) { item in row(item, earlier: earlier).id(item.id) }
             if store.cooking { NudgeCooking().id("cooking") }
             if store.waitingOnConsent != nil { consent.id("consent") }
             Color.clear.frame(height: 1).id(Self.end)
@@ -311,23 +317,52 @@ struct ChatSheet: View {
             NudgeMark(size: 18)
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
             Spacer(minLength: 0)
-            // Hidden while the consent card waits: a new chat would drop your waiting message (from /code-review).
-            if !store.items.isEmpty, store.waitingOnConsent == nil {
-                Button("New chat") {
-                    store.leave()
-                    store.newChat()
-                    suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
-                }
-                .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
-            }
+            // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
+            if !store.items.isEmpty, store.waitingOnConsent == nil { menu }
             Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
                 .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
         }
         .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
     }
 
-    @ViewBuilder private func row(_ item: ChatItem) -> some View {
+    /// ⋯ beside Done (spec 010, "The menu"): Clear chat, after iOS's confirm. No New chat: each day starts fresh.
+    private var menu: some View {
+        Menu {
+            Button("Clear chat", systemImage: "trash", role: .destructive) { clearing = true }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(NudgeColor.ink)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
+        .confirmationDialog("Clear chat?", isPresented: $clearing, titleVisibility: .visible) {
+            Button("Clear chat", role: .destructive) {
+                store.leave()
+                store.clear()
+                opened = []
+                suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Deletes every message on this phone. What you saved stays.")
+        }
+    }
+
+    /// A day's divider; under today's, once there are days before it, the line that Nudge starts fresh. With only one
+    /// day in the chat there's nothing to divide, and it hides.
+    @ViewBuilder private func divider(_ day: String) -> some View {
+        let days = store.items.lazy.filter(\.isDay).count
+        if days > 1 {
+            ChatDayDivider(
+                ChatWords.dayTitle(day, today: store.day), fresh: day == store.day)
+        }
+    }
+
+    /// One item of the chat; `earlier` are the items from days before today.
+    @ViewBuilder private func row(_ item: ChatItem, earlier: Set<UUID>) -> some View {
         switch item.body {
+        case .day(let day):
+            divider(day)
         case .you(let text, _, let change):
             YouSaid(
                 text,
@@ -344,6 +379,13 @@ struct ChatSheet: View {
                 NudgeSaid(line, fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item))
                     .reportable(
                         line, id: fromAI ? item.actionId : nil, report: report)
+            }
+        case .card(let card, let saved) where earlier.contains(item.id) && !opened.contains(item.id):
+            // From a day before: one line (spec 010, "History"). Saved, it opens the card in place; not saved, its words
+            // go back in the box, to ask again.
+            let line = ChatWords.historyLine(card, saved: saved)
+            ChatCardLine(saved: saved != nil, status: line.status, words: line.words) {
+                if saved != nil { opened.insert(item.id) } else { fill(card.what) }
             }
         case .card(let card, let saved):
             // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).
