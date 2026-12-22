@@ -294,8 +294,8 @@ private struct DayGlass<S: InsettableShape>: ViewModifier {
 
 /// Today's reminders tray (spec 009, F11; frame "ReminderTray · open", 2026-12-14): it rises from the reminders
 /// button beside the action bar and folds back into it, with the chevron or a drag down on its top. A bell and
-/// "Reminders · 3", the hint, today's `ReminderRow`s soonest first, then "Add reminder". With none, "Reminders" and
-/// one quiet line. With iOS's notifications off for Nudge, "Notifications are off · Turn on" (spec F11, decision 7).
+/// "Reminders · 3", the hint, today's `ReminderRow`s soonest first (then `ReminderDoneSection`), then "Add reminder".
+/// With only done ones, "All done"; with none, "Reminders" and one quiet line. With iOS's notifications off for Nudge, "Notifications are off · Turn on" (spec F11, decision 7).
 public struct ReminderTray<Rows: View>: View {
     let title: String
     let detail: String?
@@ -304,28 +304,33 @@ public struct ReminderTray<Rows: View>: View {
     let add: (() -> Void)?
     let onClose: () -> Void
     let rows: Rows?
+    /// "Tap the words to change them · swipe right when done", while some are left to do.
+    let hint: Bool
     let rowsShown: Int?
     /// A one-line row's height (`ReminderRow.height`, and 1 to spare so the last row shows whole), growing with the
     /// text size.
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = ReminderRow.height + 1
 
     /// - Parameters:
-    ///   - count: how many rows it shows, ticked ones included until they leave; 0 shows the empty tray.
+    ///   - count: how many are left to do, ticked ones included until they move under Done.
+    ///   - done: how many are done today; with none left to do either, it's the empty tray.
     ///   - add: "Add reminder" was tapped: open the reminder card.
     ///   - turnOn: "Turn on" was tapped: open iOS Settings.
     ///   - rowsShown: how many one-line rows show before the rest scroll; nil shows them all (until they fill the
     ///     space it's given).
     public init(
-        count: Int, notificationsOff: Bool = false, turnOn: @escaping () -> Void = {}, add: @escaping () -> Void,
+        count: Int, done: Int = 0, notificationsOff: Bool = false, turnOn: @escaping () -> Void = {},
+        add: @escaping () -> Void,
         onClose: @escaping () -> Void, rowsShown: Int? = nil, @ViewBuilder rows: () -> Rows
     ) {
-        self.title = count > 0 ? "Reminders · \(count)" : "Reminders"
-        self.detail = count > 0 ? nil : "Nothing to remember today."
+        self.title = count > 0 ? "Reminders · \(count)" : done > 0 ? "All done" : "Reminders"
+        self.detail = count + done > 0 ? nil : "Nothing to remember today."
+        self.hint = count > 0
         self.notificationsOff = notificationsOff
         self.turnOn = turnOn
         self.add = add
         self.onClose = onClose
-        self.rows = count > 0 ? rows() : nil
+        self.rows = count + done > 0 ? rows() : nil
         self.rowsShown = rowsShown
     }
 
@@ -335,8 +340,10 @@ public struct ReminderTray<Rows: View>: View {
             if let detail { Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
             if notificationsOff { NotificationsOffLine(turnOn: turnOn) }
             if let rows {
-                Text("Tap the words to change them · swipe right when done")
-                    .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
+                if hint {
+                    Text("Tap the words to change them · swipe right when done")
+                        .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
+                }
                 // The rows scroll when there are more than `rowsShown`, or than the space above the action bar holds.
                 ViewThatFits(in: .vertical) {
                     VStack(spacing: NudgeSpace.s) { rows }
@@ -405,7 +412,44 @@ extension ReminderTray where Rows == EmptyView {
         self.add = nil
         self.onClose = onClose
         self.rows = nil
+        self.hint = false
         self.rowsShown = nil
+    }
+}
+
+/// A reminders tray's done ones (spec 012, point 4; the motion prototype's): under a line, "Done · 2" with a chevron,
+/// folded until it's tapped, then the ticked rows, faded and struck through. They stay until the day ends.
+public struct ReminderDoneSection<Rows: View>: View {
+    let count: Int
+    @Binding var open: Bool
+    let rows: Rows
+
+    public init(count: Int, open: Binding<Bool>, @ViewBuilder rows: () -> Rows) {
+        self.count = count
+        _open = open
+        self.rows = rows()
+    }
+
+    public var body: some View {
+        VStack(spacing: NudgeSpace.s) {
+            Rectangle().fill(NudgeColor.quiet.opacity(0.5)).frame(height: 1).accessibilityHidden(true)
+            Button {
+                withAnimation(NudgeMotion.Swipe.leave) { open.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("Done · \(count)").font(NudgeFont.body(13, .bold, relativeTo: .footnote))
+                    Image(systemName: open ? "chevron.up" : "chevron.down")
+                        .font(NudgeFont.body(11, .bold, relativeTo: .caption2))
+                    Spacer()
+                }
+                .foregroundStyle(NudgeColor.inkSoft)
+                .padding(.horizontal, NudgeSpace.s).frame(minHeight: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Done, \(count)")
+            .accessibilityHint(open ? "Hides the ones you've done" : "Shows the ones you've done")
+            if open { rows }
+        }
     }
 }
 

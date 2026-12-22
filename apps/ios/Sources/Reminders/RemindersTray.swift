@@ -28,12 +28,17 @@ struct RemindersTray: View {
     @State private var detailsTyping = false
     /// Words saved from the tray, on their row until Today reads them back.
     @State private var sent: [String: String] = [:]
+    /// The done ones show under "Done · N"; folded until it's tapped.
+    @State private var showDone = false
 
     var body: some View {
         let reminders = store.board?.reminders ?? []
+        let left = reminders.filter { !$0.done }
+        let done = reminders.filter(\.done)
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         ReminderTray(
-            count: reminders.count, notificationsOff: push?.allowed == false, turnOn: { push?.openSettings() },
+            count: left.count, done: done.count, notificationsOff: push?.allowed == false,
+            turnOn: { push?.openSettings() },
             add: {
                 finishChanging()
                 store.newReminder(onToday: true)
@@ -43,16 +48,11 @@ struct RemindersTray: View {
             // here five still hide half of Undo on an iPhone 18 Pro.
             rowsShown: 4
         ) {
-            ForEach(reminders) { reminder in
-                TrayRow(
-                    reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
-                    friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
-                    peeking: peeking == reminder.id ? peekWords : nil,
-                    changing: changing?.reminder.id == reminder.id ? words : nil,
-                    beforeCard: finishChanging, peek: { peek(reminder) }, addDetails: { addDetails(reminder) },
-                    open: { open(reminder, $0) }
-                )
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            ForEach(left) { row($0, today: today) }
+            if !done.isEmpty {
+                ReminderDoneSection(count: done.count, open: $showDone) {
+                    ForEach(done) { row($0, today: today) }
+                }
             }
         }
         .overlay {
@@ -63,16 +63,17 @@ struct RemindersTray: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reminders-tray")
-        .animation(NudgeMotion.Swipe.leave, value: reminders.map(\.id))
-        // Its reminder gone (ticked or deleted elsewhere), or its details emptied: no bubble, and no catcher left.
-        .onChange(of: reminders) { _, now in
-            if let peeking, !now.contains(where: { $0.id == peeking }) {
+        // A ticked one moves under Done, and a done one swiped right moves back, in the same spring.
+        .animation(NudgeMotion.Swipe.leave, value: reminders.map { "\($0.id) \($0.done)" })
+        .onChange(of: reminders) { old, now in
+            let left = now.filter { !$0.done }
+            if let peeking, Self.moved(peeking, from: old, to: now) {
                 self.peeking = nil
                 detailsTyping = false
             }
-            if let id = picking?.reminder.id, !now.contains(where: { $0.id == id }) { picking = nil }
-            // The row whose words were changing left (ticked or deleted): nothing to save, and the bar comes back.
-            if let id = changing?.reminder.id, !now.contains(where: { $0.id == id }) { changing = nil }
+            if let id = picking?.reminder.id, !left.contains(where: { $0.id == id }) { picking = nil }
+            // The row whose words were changing is done or deleted: nothing to save, and the bar comes back.
+            if let id = changing?.reminder.id, !left.contains(where: { $0.id == id }) { changing = nil }
         }
         .toolbar {
             if changing != nil || detailsTyping {
@@ -109,6 +110,25 @@ struct RemindersTray: View {
             } set: {
                 changing?.words = $0
             }, done: finishChanging)
+    }
+
+    /// Whether reminder `id` has gone (deleted elsewhere), or moved under Done or back: its details bubble closes, with
+    /// no catcher left. Today read again with it where it was keeps the bubble and what's being typed in it.
+    static func moved(_ id: String, from old: [ReminderItem], to now: [ReminderItem]) -> Bool {
+        guard let after = now.first(where: { $0.id == id }) else { return true }
+        return old.first { $0.id == id }?.done != after.done
+    }
+
+    private func row(_ reminder: ReminderItem, today: String) -> some View {
+        TrayRow(
+            reminder: reminder, what: sent[reminder.id] ?? reminder.what, today: today,
+            friend: reminder.friendId.flatMap(friend), photos: photos, store: store,
+            peeking: peeking == reminder.id ? peekWords : nil,
+            changing: changing?.reminder.id == reminder.id ? words : nil,
+            beforeCard: finishChanging, peek: { peek(reminder) }, addDetails: { addDetails(reminder) },
+            open: { open(reminder, $0) }
+        )
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
 
     /// A friend by id, for the row's face and "For Sam".
@@ -268,6 +288,8 @@ private struct TrayRow: View {
     /// Its words, time, or name or face were tapped.
     let open: (ReminderRow.Part) -> Void
     @State private var ticked = false
+    /// A done one swiped back: green for a moment before it moves up with the others.
+    @State private var unticking = false
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 320
     /// Whether this drag is sideways (a swipe) or up and down (a scroll), decided once as it starts.
@@ -296,9 +318,10 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: ticked, tick: { if taps.take() { tick() } },
+            }, done: reminder.done || ticked, tick: { if taps.take() { tick() } },
             peek: hasMark ? { if taps.take() { peek() } } : nil,
-            open: { part in if taps.take() { open(part) } }, changing: changing, swiping: swiping
+            // A done one doesn't change; a swipe right brings it back first.
+            open: reminder.done ? nil : { part in if taps.take() { open(part) } }, changing: changing, swiping: swiping
         )
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
@@ -320,14 +343,16 @@ private struct TrayRow: View {
             width = $0
         }
         .contentShape(.rect)
-        .onTapGesture { if taps.take() && changing == nil { edit() } }
+        .onTapGesture { if taps.take() && changing == nil && !reminder.done { edit() } }
         .contextMenu {
-            ReminderRowMenu(
-                makePromise: {
-                    beforeCard()
-                    store.makePromise(from: reminder, friend: friend)
-                }, done: tick, edit: edit, addDetails: reminder.details.isEmpty ? addDetails : nil,
-                delete: { Task { await store.delete(reminder) } })
+            if !reminder.done {
+                ReminderRowMenu(
+                    makePromise: {
+                        beforeCard()
+                        store.makePromise(from: reminder, friend: friend)
+                    }, done: tick, edit: edit, addDetails: reminder.details.isEmpty ? addDetails : nil,
+                    delete: { Task { await store.delete(reminder) } })
+            }
         }
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
         .simultaneousGesture(swipe, including: changing == nil ? .all : .subviews)
@@ -335,7 +360,7 @@ private struct TrayRow: View {
             // Cancelled: `onEnded` never came, so the drag's state is still set.
             if !now && sideways != nil { settle() }
         }
-        .accessibilityAction(named: "Edit", edit)
+        .accessibilityAction(named: reminder.done ? "Not done" : "Edit") { reminder.done ? untick() : edit() }
         .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
     }
 
@@ -344,16 +369,17 @@ private struct TrayRow: View {
 
     /// How far it's swiped right: green fills it up to the line, and all of it once ticked.
     private var swiping: ReminderRow.Swiping {
-        if ticked { return .init(fill: 1, flips: false) }
+        if ticked || unticking { return .init(fill: 1, flips: unticking) }
         let progress = offset > 0 ? min(offset / Swipe.completeAt, 1) : 0
-        return .init(fill: progress * Swipe.fill, flips: armed && offset > 0)
+        return .init(fill: progress * (reminder.done ? Swipe.fillBack : Swipe.fill), flips: armed && offset > 0)
     }
 
     /// What the row uncovers as it slides: green with a check to the right, red with a bin to the left. The icon pops
     /// once the row is past the line.
     private var behind: some View {
         HStack {
-            Image(systemName: "checkmark").font(NudgeFont.body(17, .heavy, relativeTo: .body))
+            Image(systemName: reminder.done ? "arrow.uturn.backward" : "checkmark")
+                .font(NudgeFont.body(17, .heavy, relativeTo: .body))
                 .scaleEffect(offset > 0 && armed ? 1.25 : 0.9).opacity(offset > 0 ? 1 : 0)
             Spacer()
             Image(systemName: "trash.fill").font(NudgeFont.body(16, .bold, relativeTo: .callout))
@@ -384,6 +410,22 @@ private struct TrayRow: View {
         guard !ticked, store.tick(reminder, pause: .milliseconds(450)) else { return }
         ReminderFeedback.shared.ticked()
         withAnimation(Swipe.ticked) { ticked = true }
+    }
+
+    /// A done one swiped right: it flashes green, then is back with the others (the prototype's 0.2 s).
+    private func untick() {
+        guard reminder.done, !unticking else { return }
+        DoneHaptics.shared.play(.tick)
+        withAnimation(Swipe.ticked) {
+            unticking = true
+            offset = 0
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            // Back, it's with the others in a row of its own. Not saved, or its tick still being saved, it stays here
+            // under Done, and no longer green.
+            if !(await store.notDone(reminder)) { withAnimation(Swipe.back) { unticking = false } }
+        }
     }
 
     /// Right past the line ticks it, left past the line deletes it; short of it the row springs back. Only a sideways
@@ -420,7 +462,9 @@ private struct TrayRow: View {
                     try? await Task.sleep(for: .milliseconds(300))
                     taps.noTap(after: swipe)
                 }
-                if wasArmed && offset > 0 {
+                if wasArmed && offset > 0 && reminder.done {
+                    untick()
+                } else if wasArmed && offset > 0 {
                     withAnimation(Swipe.ticked) { offset = 0 }
                     tick()
                 } else if wasArmed && offset < 0 {

@@ -26,6 +26,8 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     var daysLate: Int?
     /// A promise's reminder with its Remind me row switched off keeps its pings but sends none.
     var on = true
+    /// Ticked today: under Done in the tray until the day ends (spec 012, point 4).
+    var done = false
 }
 
 extension ReminderItem {
@@ -191,6 +193,20 @@ enum ReminderCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// POST /v1/reminders/:id/not-done: a done one, swiped right in the tray's Done section, is back to do, with its
+    /// pings still to come. Undo with the same `actionId` ticks it again.
+    static func notDone(_ api: Client, id: String, actionId: String) async -> Saving.Answer<ReminderItem> {
+        do {
+            switch try await api.reminderNotDone(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            case .ok(let ok): return .saved(item(try ok.body.json))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
     /// POST /v1/reminders/:id/new-day: one ping on `day` at 9 AM, or No day yet (nil). Undo with the same `actionId`.
     static func newDay(_ api: Client, id: String, actionId: String, day: String?) async -> Saving.Answer<ReminderItem> {
         do {
@@ -264,7 +280,7 @@ enum ReminderCalls {
             id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day,
             pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) },
-            on: reminder.on)
+            on: reminder.on, done: reminder.done)
     }
 
     /// Why a reminder couldn't be saved, in words for the card.

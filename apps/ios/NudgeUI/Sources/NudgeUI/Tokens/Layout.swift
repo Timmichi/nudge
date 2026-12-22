@@ -315,6 +315,8 @@ public enum NudgeMotion {
         public static let revealFull: CGFloat = 40
         /// How much green fills the row at the tick line, and its words and icons turn white past `whiteAt`.
         public static let fill: Double = 0.9
+        /// A done one, swiped right to bring it back, fills only this much.
+        public static let fillBack: Double = 0.35
         public static let whiteAt: Double = 0.6
         /// A deleted row slides this far past the tray's edge.
         public static let outPast: CGFloat = 40
