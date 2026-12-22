@@ -44,7 +44,13 @@ struct NotesView: View {
                     ListHeader("Earlier")
                     SettingsGroup { ForEach(earlier) { row($0, today: today) } }
                 }
-                if more {
+                if more, store.moreFailed {
+                    VStack(spacing: NudgeSpace.m) {
+                        Text("Couldn't load older notes.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                        NudgeButton("Try again", kind: .outlined) { Task { await store.loadMore() } }.fixedSize()
+                    }
+                    .frame(maxWidth: .infinity).padding(.top, NudgeSpace.m)
+                } else if more {
                     // At the end of the list: the next 30 days back.
                     ProgressView().frame(maxWidth: .infinity).padding(.top, NudgeSpace.m)
                         .task(id: days.last?.day) { await store.loadMore() }

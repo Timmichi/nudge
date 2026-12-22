@@ -25,6 +25,8 @@ struct NoteDay: Identifiable, Equatable {
     }
 
     private(set) var state = State.loading
+    /// The last read of older days failed: the end of the list shows Try again in place of the spinner.
+    private(set) var moreFailed = false
     private let api: Client
     /// Reads started, and the latest one showing, so an older read that finishes late never replaces a newer one.
     private var readsStarted = 0
@@ -46,6 +48,7 @@ struct NoteDay: Identifiable, Equatable {
             let body = try await api.listNotes().ok.body.json
             guard read > readShown else { return }
             readShown = read
+            moreFailed = false
             state = .loaded(body.days.map(Self.day), more: body.more)
         } catch {
             guard !Task.isCancelled, read == readsStarted else { return }
@@ -55,18 +58,22 @@ struct NoteDay: Identifiable, Equatable {
         }
     }
 
-    /// The next 30 days back, after the last one showing. A failed read leaves the list as it is; scrolling to its end
-    /// again tries again.
+    /// The next 30 days back, after the last one showing. A failed read leaves the list as it is, with Try again at its
+    /// end.
     func loadMore() async {
         guard case .loaded(let days, more: true) = state, let last = days.last else { return }
-        let read = readsStarted
+        moreFailed = false
         do {
             let body = try await api.listNotes(query: .init(before: last.day)).ok.body.json
-            // A full read started meanwhile has the newest list; this older page would be stale beside it.
-            guard read == readsStarted, case .loaded(let now, _) = state, now.last == last else { return }
+            // A full read that landed meanwhile and ends on another day shows its own end, which reads again from
+            // there.
+            guard case .loaded(let now, _) = state, now.last == last else { return }
             state = .loaded(now + body.days.map(Self.day), more: body.more)
         } catch {
+            // Cancelled: the spinner left the screen, or the list now ends on another day and that read is out.
+            guard !Task.isCancelled else { return }
             Self.log.error("GET /v1/notes?before failed: \(String(describing: type(of: error)), privacy: .public)")
+            moreFailed = true
         }
     }
 
