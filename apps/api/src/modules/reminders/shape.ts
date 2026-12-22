@@ -19,8 +19,8 @@ export const reminderColumns = `r.id, r.friend_id as "friendId", r.what, r.detai
   ${namesSql("r")} as names, (select b.counts_as from bubbles b where b.id = r.promise_id) as "countsAs"`;
 
 // SQL: the friends a reminder's line names (docs/copy.md, "Names in sentences"), from the reminders row `row`: its own
-// friend, or with none its promise's, in the order they were put on it, not those in Recently deleted. A function
-// declaration, so reminderColumns above can use it.
+// friend, or with none its promise's, in the order they were put on it; only the owner's, and not those in Recently
+// deleted. A function declaration, so reminderColumns above can use it.
 export function namesSql(row: string): string {
   return `(select coalesce(json_agg(json_build_object('firstName', nf.first_name, 'lastName', nf.last_name,
                                                      'shared', ${firstNameShared("nf")}) order by n.added, nf.id), '[]')
@@ -28,7 +28,7 @@ export function namesSql(row: string): string {
                  union all
                  select m.friend_id, m.created_at from bubble_members m
                  where ${row}.friend_id is null and m.bubble_id = ${row}.promise_id and m.user_id = ${row}.user_id) n
-           join friends nf on nf.id = n.id and nf.deleted_at is null)`;
+           join friends nf on nf.id = n.id and nf.user_id = ${row}.user_id and nf.deleted_at is null)`;
 }
 
 // A friend as the names column has them.
