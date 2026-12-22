@@ -7,6 +7,7 @@ import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
 import { mentionedAt, mentionedIn, plainName } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
+import type { SavedPromise } from "../../rules/same-promise.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
 import {
@@ -204,6 +205,22 @@ const myNote = (line: MeLine, today: string): ChatNote => ({
   reach: factsFor({ to: "group" }, [line], today).length > 0 ? { to: "anyone" } : { to: "you" },
 });
 
+// Your open promises from today on (at most 200, soonest first), for the guard that keeps the chat from offering one of
+// them again (spec 010, "No second copy of a saved promise"). Only your friends who still have it open count: a
+// promise called off, kept or in Recently deleted is no copy.
+const SAVED_MOST = 200;
+async function savedPromises(pool: pg.Pool, userId: string, today: string): Promise<SavedPromise[]> {
+  const found = await pool.query<{ id: string; what: string; day: string; time: string | null; friend_ids: string[] }>(
+    `select b.id, b.text as what, b.day::text as day, to_char(b.time, 'HH24:MI') as time,
+            coalesce(array_agg(p.friend_id) filter (where p.friend_id is not null), '{}') as friend_ids
+     from bubbles b join bubble_members p on p.bubble_id = b.id
+     where p.user_id = $1 and b.kind = 'promise' and b.deleted_at is null and b.day >= $2::date and p.state = 'open'
+     group by b.id order by b.day, b.time nulls last limit $3`,
+    [userId, today, SAVED_MOST],
+  );
+  return found.rows.map((r) => ({ id: r.id, what: r.what, day: r.day, time: r.time, friendIds: r.friend_ids }));
+}
+
 // The pinned bubble as Nudge reads it; null when it isn't one of yours.
 async function pinnedBubble(pool: pg.Pool, userId: string, id: string): Promise<string | null> {
   const found = await pool.query<{ kind: string; what: string; details: string; day: string | null }>(
@@ -355,6 +372,7 @@ export function createAgent(
       about: friend === null ? null : (about[0] ?? null),
       alsoAbout: friend === null ? about : about.slice(1),
       me: (await meLines(pool, userId, today)).map((line) => myNote(line, today)),
+      saved: await savedPromises(pool, userId, today),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
     return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);

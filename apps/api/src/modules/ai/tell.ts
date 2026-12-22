@@ -11,6 +11,7 @@ import { allToCome } from "../../rules/reminders.js";
 import { dayFor, timesIn } from "../../rules/day-words.js";
 import { claimsSave, fittedTalk } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
+import { savedTwin, type SavedPromise } from "../../rules/same-promise.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
@@ -53,6 +54,8 @@ export interface TellAsk {
   // Your Me lines (specs/015-notes: at most 10), for cards, ideas and questions about yourself; numbered after the
   // friends' notes.
   me: ChatNote[];
+  // Your open promises from today on (agent.ts): a promise card repeating one is never offered (withoutCopies).
+  saved: SavedPromise[];
 }
 
 export interface OpenCard {
@@ -124,6 +127,8 @@ const FEEDBACK_MAX = 2000;
 // The most note days under a talk reply: as many as fit beside the AI tag (board, Chat/talk).
 const NOTE_DAYS_MAX = 2;
 const CALL_OFF = "You can call it off from the promise itself.";
+// Where to change a saved promise, which the chat can't do yet (spec 010, "No second copy of a saved promise").
+const CHANGE_SAVED = "You can change its time or reminder from the promise itself.";
 const WHO = "Who's it for?";
 // The most friends "Who's it for?" offers; typing a name works for the rest.
 const WHO_MAX = 5;
@@ -809,6 +814,23 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
   }
 }
 
+// No second copy of a saved promise (spec 010; Tim's two "Call Rachel about Bible reading", staging 2026-12-22): a
+// promise card for a day where the same plan with the same friend is already saved and open (rules/same-promise.ts) is
+// taken out, whatever the model meant, and the answer talks instead, in the server's words: the chat can't change a
+// saved promise yet, so it says where to. Any other cards stay, offered under that line.
+function withoutCopies(told: Told, ask: TellAsk): Told {
+  if (told.outcome !== "answered" || (told.answer.kind !== "cards" && told.answer.kind !== "talk")) return told;
+  const { answer } = told;
+  const twins = answer.cards.map((card) => (card.kind === "promise" ? savedTwin(card, ask.saved) : null));
+  const twin = twins.find((t) => t !== null);
+  if (twin == null) return told;
+  const rest = answer.cards.filter((_, i) => twins[i] === null);
+  const day = dayWord(twin.day, ask.today);
+  const already = `You already have "${twin.what}" ${day === "today" ? "today" : `on ${day}`}. ${CHANGE_SAVED}`;
+  const line = rest.length === 0 ? already : `${already} ${lineFor({ kind: "cards", cards: rest, offerNote: false }, ask, new Map())}`;
+  return { outcome: "answered", line, answer: { kind: "talk", cards: rest, notes: answer.kind === "talk" ? answer.notes : [] } };
+}
+
 // Whether an idea, or a promise with friends on it, repeats a note line those friends may not get (S7; spec 015
 // decision 22, "In the chat"; rules/draft-repeats.ts). Nudge drafts texts to them from those words: one friend on it
 // is a text to them, two or more a group. Reminders and notes are yours alone, and so are Nudge's own words.
@@ -1026,7 +1048,7 @@ export async function tell(
   // bad_answer), and tells Tim in Sentry, with no words: the prompt didn't hold.
   const repeated = fine !== null && draftRepeatsHidden(fine, ask);
   if (repeated) ai.report("A chat draft repeated a note line it may not use", "draft_repeats_note");
-  const form = repeated ? null : fine;
+  const form = repeated ? null : fine === null ? null : withoutCopies(fine, ask);
   const [result, told] = outcome(answer, read?.result ?? null, form, safety);
 
   // A crisis keeps no words; a failed call keeps no answer, so a retry calls again. Your details are kept masked, as sent.
