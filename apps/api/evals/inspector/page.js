@@ -69,6 +69,11 @@ function friendNames(sent) {
   }
 }
 
+// Nudge's rules: the first system block since #656 (a plain string before it).
+function rulesOf(sent) {
+  return typeof sent.system === "string" ? sent.system : ((sent.system ?? [])[0]?.text ?? "");
+}
+
 function sentStep(trace) {
   if (trace === null) return [];
   const { sent } = trace;
@@ -85,8 +90,8 @@ function sentStep(trace) {
     asked.alsoAbout ? labelled("Other friends the chat is about", json(asked.alsoAbout)) : null,
     ...notes.map((block) => labelled("Saved notes", marked(block.text))),
     labelled(
-      `Nudge's instructions (${sent.system.split("\n").length} lines)`,
-      el("details", {}, el("summary", {}, "Show"), pre(sent.system)),
+      `Nudge's instructions (${rulesOf(sent).split("\n").length} lines)`,
+      el("details", {}, el("summary", {}, "Show"), pre(rulesOf(sent))),
     ),
     labelled("Settings", pre(`${sent.model}, effort ${sent.output_config?.effort ?? "-"}, at most ${sent.max_tokens} tokens out`)),
     labelled("The whole request", el("details", {}, el("summary", {}, "Show"), json(sent))),
