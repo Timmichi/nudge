@@ -41,7 +41,7 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         app.typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up")
         XCTAssertFalse(app.buttons["Done"].exists, "Return doesn't send")
-        XCTAssertTrue(suggestions.firstMatch.exists, "The suggestions stay over the box")
+        XCTAssertFalse(suggestions.firstMatch.exists, "A suggestion could replace your words")
         attachScreenshot(named: "light-open-long")
 
         // Pasted words near the limit: they all go in and the box stays open at its tallest.

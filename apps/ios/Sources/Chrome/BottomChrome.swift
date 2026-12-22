@@ -330,10 +330,12 @@ struct BottomChrome: View {
 
     private var box: some View {
         VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
-            // Tapping one fills the box; it doesn't send.
-            SuggestionRow(suggestions) { chrome.draft = $0 }
-                // Across the screen, to its edges, as it scrolls.
-                .padding(.horizontal, -NudgeChrome.keyboardInset)
+            // Tapping one fills the box; it doesn't send. They go once you type your own words, which a tap would replace.
+            SuggestionRow(chrome.draft.isEmpty || suggestions.contains(chrome.draft) ? suggestions : []) {
+                chrome.draft = $0
+            }
+            // Across the screen, to its edges, as it scrolls.
+            .padding(.horizontal, -NudgeChrome.keyboardInset)
             if let speaking, speaking.listeningIn == .today {
                 ListeningBar(
                     levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: !onToday,
