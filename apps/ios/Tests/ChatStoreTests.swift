@@ -668,12 +668,36 @@ import Testing
 
         #expect(store.items.contains { $0.id == earlier.id }, "the earlier line stays")
         #expect(store.timeOffer(after: earlier.id) == nil, "no offer moves onto the run")
+        #expect(!store.isUnder(earlier.id, card: dinner), "nor a used-up link left under the earlier line")
         let line = try #require(store.items.last { if case .nudge = $0.body { true } else { false } })
         #expect(store.timeOffer(after: line.id) == dinner)
         server.then(Self.outcome("cannot_help"))
         await store.send("thanks")
         let turns = try #require(try sent(server, 2)["turns"] as? [[String: String]])
         #expect(turns.contains { $0["text"]?.hasPrefix("Here are 2 plans for Noah.") == true })
+    }
+
+    /// The second card of an answer, said again with nothing changed, comes down under the new line and that line can
+    /// offer it a time (Claude on #847). Break: a card with no time right under Nudge's line and no "Add a time?".
+    @Test func aSecondCardSaidAgainIsOfferedATime() async throws {
+        let card = { (what: String) in
+            #"{"kind":"promise","what":"\#(what)","day":"2026-12-18","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}"#
+        }
+        let answer = { (line: String, cards: [String]) in
+            FakeServer.Answer.json(
+                .ok,
+                #"{"outcome":"answered","line":"\#(line)","answer":{"kind":"cards","cards":["#
+                    + cards.joined(separator: ",") + "]}}")
+        }
+        let (store, server) = store([
+            answer("Here are 2 plans for Noah.", [card("Dinner with Noah"), card("Run with Noah")])
+        ])
+        await store.send("Dinner and a run with Noah Fri")
+        server.then(answer("Here's the run again.", [card("Run with Noah")]))
+        await store.send("show me the run")
+        let line = try #require(store.items.last { if case .nudge = $0.body { true } else { false } })
+        let run = try #require(store.items.last)
+        #expect(store.timeOffer(after: line.id) == run.id)
     }
 
     /// Two cards for Noah in one answer are two cards. Break: the second card overwriting the first (from

@@ -152,16 +152,23 @@ extension ChatStore {
     /// The card whose missing time Nudge's line `lineId` offers to add ("Add a time?"), if any: the first card of the
     /// line's answer, right under it, while it's a promise not saved, with no time and nothing Nudge still needs. At
     /// most one offer, and none when every part is filled. Once that card has moved down under a later line, the next
-    /// card up here gets no offer of its own (from /code-review).
+    /// card up here gets no offer of its own; a card that moved down here does, whatever its place was in the answer it
+    /// came from (from /code-review).
     func timeOffer(after lineId: UUID) -> UUID? {
         guard let line = items.firstIndex(where: { $0.id == lineId }), case .nudge(_, true, _) = items[line].body,
-            items.indices.contains(line + 1), (items[line + 1].proposed?.place ?? 0) == 0,
-            case .card(let card, nil) = items[line + 1].body,
+            items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body,
+            items[line + 1].proposed.map({ $0.place == 0 || $0.actionId != items[line].actionId }) ?? true,
             card.kind == .promise, card.time == nil,
             // Nudge is already asking for a part it must have: that shows Needed, and no second question.
             card.needed.isEmpty, card.unknownNames.isEmpty
         else { return nil }
         return items[line + 1].id
+    }
+
+    /// Whether `card` is still right under Nudge's line `lineId`, not moved down under a later one.
+    func isUnder(_ lineId: UUID, card: UUID) -> Bool {
+        guard let line = items.firstIndex(where: { $0.id == lineId }) else { return false }
+        return items.indices.contains(line + 1) && items[line + 1].id == card
     }
 
     /// The card under "Here's a plan." while it has no day: the line offers "Which day works?" (spec 010, item 7).
