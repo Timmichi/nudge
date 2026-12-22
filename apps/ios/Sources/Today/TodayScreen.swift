@@ -66,7 +66,7 @@ struct TodayScreen: View {
                     pill: pill, moment: store.moment, clears: store.clears,
                     clearing: store.clearing, undos: store.undos, pips: pips,
                     streak: finish.streak(header: board.streak, waiting: board.finished), streakGlow: finish.glow,
-                    onTouch: { finish.end() })
+                    onTouch: { finish.end() }, sentAway: store.isSentAway)
             case .failed:
                 // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
                 // signing out, deleting or Friends.
@@ -255,7 +255,7 @@ extension TodayView {
         pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false,
         undos: Int = 0, pips: (String) -> Int?, streak: Int? = nil, streakGlow: Bool = false,
-        onTouch: @escaping () -> Void = {}
+        onTouch: @escaping () -> Void = {}, sentAway: @escaping (String) -> Bool = { _ in false }
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -301,6 +301,7 @@ extension TodayView {
         self.onStreak = onStreak
         self.streakGlow = streakGlow
         self.onTouch = onTouch
+        self.sentAway = sentAway
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title; `short`, "Tue 8".

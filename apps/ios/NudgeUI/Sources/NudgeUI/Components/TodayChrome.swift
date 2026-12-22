@@ -89,6 +89,15 @@ public struct StarsChipAnchor: PreferenceKey {
     }
 }
 
+/// Where each later day's pill is in the strip, by the day's id, so a screen can send a bubble floating into one (Not
+/// today). Changes nothing about how the strip looks.
+public struct StripDayAnchor: PreferenceKey {
+    public static var defaultValue: [String: Anchor<CGRect>] { [:] }
+    public static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
 /// One day in the strip.
 public struct StripDay: Identifiable, Sendable {
     public let id: String
@@ -114,6 +123,10 @@ public struct DayStrip: View {
     /// others, still saying "0 / 6", and the picked day's pill turns dark (spec F3, Q24).
     let selected: Int
     let onSelect: ((Int) -> Void)?
+    /// How many times something has landed in each later day's pill, by the day's id: each new one pops it once (Not
+    /// today, Tim 2026-12-22). Still with Reduce Motion.
+    let landed: [String: Int]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Every day in the strip is exactly this tall, today's wide card and the pills alike, picked or not and whoever is
     /// on them, so changing day never changes the strip's height (Tim, 2026-12-14; the motion prototype's 64 pt). It
     /// grows with larger text.
@@ -125,7 +138,7 @@ public struct DayStrip: View {
 
     public init(
         todayFaces: [StripFace], done: Int, total: Int, days: [StripDay], selected: Int = 0,
-        onSelect: ((Int) -> Void)? = nil
+        onSelect: ((Int) -> Void)? = nil, landed: [String: Int] = [:]
     ) {
         self.todayFaces = todayFaces
         self.done = done
@@ -133,6 +146,7 @@ public struct DayStrip: View {
         self.days = days
         self.selected = selected
         self.onSelect = onSelect
+        self.landed = landed
     }
 
     public var body: some View {
@@ -157,6 +171,14 @@ public struct DayStrip: View {
                     ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                         self.day(index + 1, label: "\(day.name), \(Self.friends(day.faces.count))") { on in
                             pill(day, on: on)
+                        }
+                        .anchorPreference(key: StripDayAnchor.self, value: .bounds) { [day.id: $0] }
+                        // A small pop as something lands in it, on the landing spring.
+                        .phaseAnimator([1, NudgeMotion.landedPop], trigger: reduceMotion ? 0 : landed[day.id] ?? 0) {
+                            pill, scale in
+                            pill.scaleEffect(scale)
+                        } animation: { _ in
+                            NudgeMotion.land
                         }
                     }
                 }

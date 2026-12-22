@@ -12,18 +12,7 @@ final class NotTodayJourneyTests: XCTestCase {
     @MainActor
     func testNotTodayMovesTheNudgeToTomorrowsPill() {
         let app = XCUIApplication()
-        app.launchArguments = [
-            "--reset-session", "-appearance", "light", "-today.heldOnce", "YES", "-today.pagedOnce", "YES",
-        ]
-        app.launch()
-        app.buttons["test-sign-in-button"].tap()
-        addFriends(app, ["Sam", "Priya", "Noah"])
-        fillTodayWithSamples(app)
-
-        let playlist = bubble(app, for: "Priya", "Send that playlist")
-        XCTAssertTrue(playlist.waitForExistence(timeout: 10), "Priya's rhythm nudge should be on Today")
-        let tomorrow = firstLaterDay(app)
-        XCTAssertEqual(tomorrow.label.split(separator: ",").last, " 0 friends", "Tomorrow should start empty")
+        let playlist = todayWithFourBubbles(app)
         playlist.tap()
         let notToday = app.buttons["Not today"]
         XCTAssertTrue(notToday.waitForExistence(timeout: 5), "The nudge's sheet should offer Not today")
@@ -42,6 +31,57 @@ final class NotTodayJourneyTests: XCTestCase {
         let arrived = stripFrames(app)
         sleep(2)
         XCTAssertEqual(arrived, stripFrames(app), "Nothing in the strip should move after the board has arrived")
+    }
+
+    /// Tim, 2026-12-22: held and dropped on Not today, the bubble floats from there into tomorrow's pill. Break: it
+    /// staying on Today, or tomorrow's pill without Priya's photo. (The float itself is in the PR's video.)
+    @MainActor
+    func testDroppingOnNotTodaySendsItToTomorrowsPill() {
+        let app = XCUIApplication()
+        let playlist = todayWithFourBubbles(app)
+        // Held, then dragged to the set-aside pill on the left edge, level with the friend's head (`HoldAction.spot`).
+        playlist.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.6, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.557)),
+            withVelocity: .slow, thenHoldForDuration: 0.4)
+        XCTAssertTrue(waitUntil(timeout: 3) { !playlist.exists }, "The nudge should leave Today")
+        XCTAssertTrue(
+            waitUntil(timeout: 3) { firstLaterDay(app).label.hasSuffix(", 1 friend") },
+            "Tomorrow's pill should show Priya")
+    }
+
+    /// Signs in with three friends and the samples, and answers Noah's two so four bubbles are left in a cluster in
+    /// view, as on a usual day, rather than scrolling; tomorrow has nobody on it. Returns Priya's rhythm nudge.
+    @MainActor
+    private func todayWithFourBubbles(_ app: XCUIApplication) -> XCUIElement {
+        app.launchArguments = [
+            "--reset-session", "-appearance", "light", "-today.heldOnce", "YES", "-today.pagedOnce", "YES",
+        ]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriends(app, ["Sam", "Priya", "Noah"])
+        fillTodayWithSamples(app)
+
+        let playlist = bubble(app, for: "Priya", "Send that playlist")
+        XCTAssertTrue(playlist.waitForExistence(timeout: 10), "Priya's rhythm nudge should be on Today")
+        answer(app, for: "Noah", "Wish a happy birthday", with: "Skip")
+        answer(app, for: "Noah", "Ask how the week went", with: "Did it")
+        XCTAssertEqual(firstLaterDay(app).label.split(separator: ",").last, " 0 friends", "Tomorrow should start empty")
+        return playlist
+    }
+
+    /// Opens a bubble's sheet and answers it with `button`, then waits for it to leave Today.
+    @MainActor
+    private func answer(_ app: XCUIApplication, for friend: String, _ words: String, with button: String) {
+        let bubble = bubble(app, for: friend, words)
+        XCTAssertTrue(bubble.waitForExistence(timeout: 5), "\(words) should be on Today")
+        // The bubbles drift in and settle.
+        sleep(1)
+        bubble.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let answer = app.buttons[button]
+        XCTAssertTrue(answer.waitForExistence(timeout: 5), "\(words) should open its sheet")
+        answer.tap()
+        XCTAssertTrue(waitUntil { !bubble.exists }, "\(words) should leave Today")
+        sleep(2)
     }
 
     /// The strip's first day after today, whatever weekday that is: its label is "Wed, 1 friend".

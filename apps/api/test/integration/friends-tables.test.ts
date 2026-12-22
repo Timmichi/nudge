@@ -70,6 +70,7 @@ describe("the friends tables", () => {
     ["a rhythm over a year", "rhythm_days", "366"],
     ["6 pips", "pips", "6"],
     ["a birthday month without a day", "birthday_month", "3"],
+    ["pronouns that aren't one of the three", "pronouns", "'her'"],
   ])("refuse %s", async (_case, column, value) => {
     const userId = randomUUID();
     await pool.query("insert into users (id, time_zone) values ($1, 'Europe/Paris')", [userId]);

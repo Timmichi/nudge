@@ -51,6 +51,14 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
             internal var birthday: Components.Schemas.FriendInput.birthdayPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/pronouns`.
+            internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case she = "she"
+                case he = "he"
+                case they = "they"
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/pronouns`.
+            internal var pronouns: Components.Schemas.FriendInput.pronounsPayload?
             /// - Remark: Generated from `#/components/schemas/FriendInput/pips`.
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/FriendInput/lastCaughtUpOn`.
@@ -101,6 +109,7 @@ extension Components {
             ///   - contactId:
             ///   - rhythmDays:
             ///   - birthday:
+            ///   - pronouns:
             ///   - pips:
             ///   - lastCaughtUpOn:
             ///   - onBreak:
@@ -118,6 +127,7 @@ extension Components {
                 contactId: Swift.String? = nil,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
+                pronouns: Components.Schemas.FriendInput.pronounsPayload? = nil,
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
                 onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
@@ -135,6 +145,7 @@ extension Components {
                 self.contactId = contactId
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
+                self.pronouns = pronouns
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
                 self.onBreak = onBreak
@@ -153,6 +164,7 @@ extension Components {
                 case contactId
                 case rhythmDays
                 case birthday
+                case pronouns
                 case pips
                 case lastCaughtUpOn
                 case onBreak
@@ -1016,6 +1028,14 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
             internal var birthday: Components.Schemas.Friend.birthdayPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/pronouns`.
+            internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case she = "she"
+                case he = "he"
+                case they = "they"
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/pronouns`.
+            internal var pronouns: Components.Schemas.Friend.pronounsPayload?
             /// - Remark: Generated from `#/components/schemas/Friend/pips`.
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Friend/lastCaughtUpOn`.
@@ -1066,6 +1086,7 @@ extension Components {
             ///   - contactId:
             ///   - rhythmDays:
             ///   - birthday:
+            ///   - pronouns:
             ///   - pips:
             ///   - lastCaughtUpOn:
             ///   - onBreak:
@@ -1083,6 +1104,7 @@ extension Components {
                 contactId: Swift.String? = nil,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.Friend.birthdayPayload? = nil,
+                pronouns: Components.Schemas.Friend.pronounsPayload? = nil,
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
                 onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
@@ -1100,6 +1122,7 @@ extension Components {
                 self.contactId = contactId
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
+                self.pronouns = pronouns
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
                 self.onBreak = onBreak
@@ -1118,6 +1141,7 @@ extension Components {
                 case contactId
                 case rhythmDays
                 case birthday
+                case pronouns
                 case pips
                 case lastCaughtUpOn
                 case onBreak

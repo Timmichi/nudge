@@ -4,13 +4,13 @@ F2 itself was built before this file existed (see `spec.md`). This file holds wh
 
 ## Pronouns (2026-12-22)
 
-Status: for Tim's OK. One small PR each, stacked with `gh stack`. **F** marks a step only Tim can do.
+Status: approved by Tim 2026-12-22. One small PR each, stacked with `gh stack`. **F** marks a step only Tim can do.
 
-- [ ] **0. F: OK the spec and the board** ("Exploring · pronouns on a friend").
-- [ ] **P1. Migration and API** (0034 `friends.pronouns`). Shows: `POST /friends` with `pronouns: "she"` reads back
+- [x] **0. F: OK the spec and the board** ("Exploring · pronouns on a friend").
+- [x] **P1. Migration and API** (0034 `friends.pronouns`). Shows: `POST /friends` with `pronouns: "she"` reads back
   `"she"`; left out reads back `null`; `PATCH` with `pronouns: "they"` changes it and with `remove: ["pronouns"]`
   empties it; both at once is 400; `"her"` is 400; a friend saved before the migration reads `null`; B can't set A's
-  friend's pronouns (404). The generated Swift client has the `Pronouns` enum.
+  friend's pronouns (404). The generated Swift client has the three values.
 - [ ] **P2. The Pronouns row on Add a friend and Edit friend** (iOS). Shows: picking He/him and adding Noah saves
   `he`; tapping He/him again clears it; on Edit, picking They/them and Save sends only `pronouns`, clearing sends
   `remove: ["pronouns"]`, and Save with no change sends nothing. Screenshots of every board frame: empty, each choice

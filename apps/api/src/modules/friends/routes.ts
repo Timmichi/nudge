@@ -5,6 +5,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import {
   onBreakOn,
+  pronounChoices,
   type Birthday,
   type FriendChanges,
   type FriendStore,
@@ -20,6 +21,8 @@ const BirthdayShape = z.object({
   day: z.int().min(1).max(31),
   year: z.int().min(1900).nullable(),
 });
+// A friend's pronouns, only for counting (specs/003-friends, "Pronouns").
+const Pronouns = z.enum(pronounChoices);
 // One shared "Friend" in openapi.json, so the app has one Friend type for every route.
 export const FriendShape = z.object({
   id: z.string(),
@@ -32,6 +35,8 @@ export const FriendShape = z.object({
   contactId: z.string().nullable(),
   rhythmDays: z.int().nullable(),
   birthday: BirthdayShape.nullable(),
+  // null when not set.
+  pronouns: Pronouns.nullable(),
   pips: z.int(),
   lastCaughtUpOn: z.string().nullable(),
   // A break going on today, or null. until is the day they're back; null is "Until I'm ready".
@@ -74,14 +79,16 @@ const AddFriend = z.object({
   // Left out is rhythm None. The app fills it in from "How close are you?" (7, 14, 30 or 90); any 1 to 365 is fine.
   rhythmDays: z.int().min(1).max(365).optional(),
   birthday: BirthdayIn.optional(),
+  // Left out is none.
+  pronouns: Pronouns.optional(),
   // true after "Bring back your history with Sam?" → No: added as someone new, the one deleted left as they are.
   // A boolean (false is the same as leaving it out), as the generated Swift client sends one.
   startFresh: z.boolean().optional(),
 });
 // Only the fields sent change. Clearing is said with a value, never null (the generated Swift client can't send
 // null): rhythm {} is rhythm None, rhythm { days } sets it; removeBirthday true removes the birthday; remove lists the
-// optional name parts and the contact link to clear.
-const Removable = z.enum(["middleName", "lastName", "contactId"]);
+// optional name parts, the contact link and the pronouns to clear.
+const Removable = z.enum(["middleName", "lastName", "contactId", "pronouns"]);
 const ChangeFriend = z.object({
   firstName: NamePart.optional(),
   middleName: NamePart.optional(),
@@ -90,6 +97,7 @@ const ChangeFriend = z.object({
   rhythm: z.object({ days: z.int().min(1).max(365).optional() }).optional(),
   birthday: BirthdayIn.optional(),
   removeBirthday: z.literal(true).optional(),
+  pronouns: Pronouns.optional(),
   remove: z.array(Removable).optional(),
   // 1, 2 or 3: no "Any", more is too much (specs/006-nudges 3a).
   nudgesADay: z.int().min(1).max(3).optional(),
@@ -139,14 +147,14 @@ function rhythmChoices(friend: StoredFriend, today: string): z.infer<typeof Rhyt
 
 // What the app sees of a friend: everything but the date added, plus the status line for today.
 export function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
-  const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pips } = friend;
+  const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pronouns, pips } = friend;
   const { lastCaughtUpOn, breakStartedOn, breakUntil, nudgesADay, birthdayNudges } = friend;
   const onBreak =
     breakStartedOn !== null && onBreakOn(friend, today.date) ? { since: breakStartedOn, until: breakUntil } : null;
   const status = standingOf(friend, today).status;
   return {
     id, firstName, middleName, lastName, shortName, contactId,
-    rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status, nudgesADay, birthdayNudges,
+    rhythmDays, birthday, pronouns, pips, lastCaughtUpOn, onBreak, status, nudgesADay, birthdayNudges,
     rhythmDueOn: stretchOf(friend, today.date)?.dueOn ?? null,
     nextRhythm: friend.nextRhythmDays,
   };
@@ -213,12 +221,13 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const lastName = request.body.lastName ?? null;
         const contactId = request.body.contactId ?? null;
         const rhythmDays = request.body.rhythmDays ?? null;
+        const pronouns = request.body.pronouns ?? null;
         const sent = request.body.birthday;
         const birthday = sent === undefined ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
         if (birthday !== null && !realBirthday(birthday, now())) return reply.code(400).send({ error: "bad_birthday" });
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const added: NewFriend = { firstName, middleName, lastName, contactId, rhythmDays, birthday };
+        const added: NewFriend = { firstName, middleName, lastName, contactId, rhythmDays, birthday, pronouns };
         const moment = now();
         const today = todayFor(account, moment);
         if (request.body.startFresh !== true) {
@@ -285,11 +294,11 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       {
         schema: {
           operationId: "changeFriend",
-          summary: "Change a friend's name, contact, rhythm, birthday or nudges",
+          summary: "Change a friend's name, contact, rhythm, birthday, pronouns or nudges",
           description:
             "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm " +
             "change is kept in the friend's history. removeBirthday true removes the birthday. remove clears " +
-            "middleName, lastName or contactId; sending one and removing it at once is 400. nudgesADay (1 to 3) " +
+            "middleName, lastName, contactId or pronouns; sending one and removing it at once is 400. nudgesADay (1 to 3) " +
             "counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing " +
             "no answer); true brings them back, ending any whose birthday has passed. A birthday change moves " +
             "that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its " +
@@ -309,11 +318,13 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         if (both || (sent !== undefined && removeBirthday === true)) return reply.code(400).send({ error: "bad_request" });
         const changes: FriendChanges = {};
         if (firstName !== undefined) changes.firstName = firstName;
-        for (const part of Removable.options) {
+        for (const part of ["middleName", "lastName", "contactId"] as const) {
           const value = request.body[part];
           if (remove.has(part)) changes[part] = null;
           else if (value !== undefined) changes[part] = value;
         }
+        if (remove.has("pronouns")) changes.pronouns = null;
+        else if (request.body.pronouns !== undefined) changes.pronouns = request.body.pronouns;
         if (rhythm !== undefined) changes.rhythmDays = rhythm.days ?? null;
         if (request.body.nudgesADay !== undefined) changes.nudgesADay = request.body.nudgesADay;
         if (request.body.birthdayNudges !== undefined) changes.birthdayNudges = request.body.birthdayNudges;

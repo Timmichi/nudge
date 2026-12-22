@@ -59,6 +59,9 @@ struct TodayView: View {
     var streakGlow = false
     /// A tap or a scroll on the board: the chips after the check-in go.
     var onTouch: () -> Void = {}
+    /// Whether a bubble was sent to another day (Not today), by its id (`TodayStore.isSentAway`): it floats into
+    /// tomorrow's pill as it leaves (`flies`).
+    var sentAway: (String) -> Bool = { _ in false }
 
     /// Today's own space: where the done moment's stars burst and fly.
     static let space = "today"
@@ -110,6 +113,19 @@ struct TodayView: View {
     /// One change of day by swiping, ever: the days hint has done its job.
     @AppStorage("today.pagedOnce") private var pagedOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Each later day's pill in the strip, by the day's id, in this view's space.
+    @State private var pills: [String: CGRect] = [:]
+    /// A bubble sent to another day floating into that day's pill: its friends' photos there wait until it lands.
+    @State private var flight: Flight?
+    /// Times something landed in each later day's pill, by the day's id: each pops it once.
+    @State private var landed: [String: Int] = [:]
+
+    private struct Flight {
+        let bubble: Bubble
+        let from: SentBubble
+        let day: String
+        let to: CGPoint
+    }
 
     /// Four or fewer: the board's spots, most important first, each bubble's centre on a 402 × 478 pt board: the first
     /// in the middle (spec F3: "a still cluster with the most important in the middle"; Tim, 2026-12-14: a lone bubble
@@ -148,8 +164,8 @@ struct TodayView: View {
             // The day being gone to from the moment the change starts, so the strip moves with the board sliding out
             // rather than after it (Tim, 2026-12-22).
             DayStrip(
-                todayFaces: todayFaces, done: done, total: total, days: days, selected: going ?? selected,
-                onSelect: nextDays.isEmpty ? nil : { go(to: $0) }
+                todayFaces: todayFaces, done: done, total: total, days: stripDays, selected: going ?? selected,
+                onSelect: nextDays.isEmpty ? nil : { go(to: $0) }, landed: landed
             )
             .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
             .allowsHitTesting(!holding)
@@ -199,7 +215,9 @@ struct TodayView: View {
                         hintOn = false
                         onTouch()
                     },
-                    onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay)
+                    onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay,
+                    // Not today sends a bubble to tomorrow, so from today it floats into tomorrow's pill.
+                    sentAway: { other == nil && flies($0) }, onSentAway: { floats($0) })
                 floating
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
                     .id([selected, boardCount])
@@ -286,6 +304,21 @@ struct TodayView: View {
         // is due; and when an empty board gets its first bubbles (another device added one).
         .task(id: [voiceOver, phase == .active, bubbles.isEmpty, shown]) { await showHint() }
         .coordinateSpace(.named(Self.space))
+        // Over the strip and the pill under it, which it passes on its way up.
+        .overlay(alignment: .topLeading) {
+            if let flight {
+                SentFlight(bubble: flight.bubble, from: flight.from, to: flight.to) { land(flight) }
+                    .id(flight.from.id)
+            }
+        }
+        // Where each later day's pill is, for a bubble floating into one.
+        .backgroundPreferenceValue(StripDayAnchor.self) { anchors in
+            GeometryReader { proxy in
+                Color.clear.onChange(of: anchors.mapValues { proxy[$0] }, initial: true) { _, frames in
+                    pills = frames
+                }
+            }
+        }
         .onChange(of: shown) { _, shown in if !shown { leave() } }
         // The header over the lists says Today's small line while Today shows, to roll from it on a tab change.
         .onChange(of: ownLine, initial: true) { _, line in chrome?.todayLine = line }
@@ -336,6 +369,50 @@ struct TodayView: View {
             }
         }
         .nudgeSky()
+    }
+
+    /// The strip's days, with the friends of a bubble still floating into one left out of its pill until it lands.
+    private var stripDays: [StripDay] {
+        guard let flight else { return days }
+        let names = flight.bubble.people.map(\.name)
+        return days.map { day in
+            day.id == flight.day
+                ? StripDay(id: day.id, name: day.name, faces: Self.faces(day.faces, without: names)) : day
+        }
+    }
+
+    /// `faces` less one bubble for each friend named: a friend with one fewer, or gone when it was their only one.
+    static func faces(_ faces: [StripFace], without names: [String]) -> [StripFace] {
+        faces.compactMap { face in
+            guard names.contains(face.name) else { return face }
+            return face.count > 1
+                ? StripFace(name: face.name, photo: face.photo, count: face.count - 1, left: face.left) : nil
+        }
+    }
+
+    /// Bubble `id` is leaving Today for tomorrow (Not today), and can float into tomorrow's pill: not with Reduce Motion,
+    /// nor before the pill or the bubble on tomorrow is known. Otherwise it leaves as an answered one does, and the
+    /// pill has its friends at once.
+    private func flies(_ id: String) -> Bool {
+        guard !reduceMotion, sentAway(id), let day = days.first?.id, pills[day] != nil else { return false }
+        return nextDays.first { $0.date == day }?.bubbles.contains { $0.id == id } == true
+    }
+
+    /// A bubble left the board for tomorrow (Not today): it floats into tomorrow's pill.
+    private func floats(_ sent: SentBubble) {
+        guard let day = days.first?.id, let pill = pills[day],
+            let bubble = nextDays.first(where: { $0.date == day })?.bubbles.first(where: { $0.id == sent.id })
+        else { return }
+        flight = Flight(bubble: bubble, from: sent, day: day, to: CGPoint(x: pill.midX, y: pill.midY))
+    }
+
+    /// The bubble is in its pill: the pill gains its friends and pops once.
+    private func land(_ arrived: Flight) {
+        guard flight?.from.id == arrived.from.id else { return }
+        withAnimation(NudgeMotion.land) {
+            flight = nil
+            landed[arrived.day, default: 0] += 1
+        }
     }
 
     /// The room under the board for the frame's bottom (the action bar, the reminders button and the tabs).
