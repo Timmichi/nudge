@@ -45,77 +45,84 @@ struct ChatSheet: View {
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
+    /// The chat's visible height between the header and the box.
+    @State private var viewport: CGFloat = 0
     @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollViewReader { scroll in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: NudgeSpace.m) {
-                        if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
-                        ForEach(store.items) { item in row(item).id(item.id) }
-                        if store.cooking { NudgeCooking().id("cooking") }
-                        if store.waitingOnConsent != nil { consent.id("consent") }
-                    }
-                    .padding(NudgeSheetSpace.side)
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: NudgeSpace.m) {
+                    if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
+                    ForEach(store.items[..<exchangeStart]) { item in row(item).id(item.id) }
+                    exchange(scroll)
                 }
-                .defaultScrollAnchor(.bottom)
-                .scrollDismissesKeyboard(.interactively)
-                .onScrollGeometryChange(for: [CGFloat].self) { geometry in
-                    [
-                        geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY,
-                        geometry.containerSize.height,
-                    ]
-                } action: { _, sizes in
-                    latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
-                }
-                // What came in, by id: a changed card moving down under a new line leaves the count as it was, or adds
-                // only the line before the card (from /code-review).
-                .onChange(of: store.items.map(\.id)) { before, _ in
-                    let old = Set(before)
-                    let new = store.items.filter { !old.contains($0.id) }
-                    if !new.isEmpty, latest.arrived(new) { scrollToEnd(scroll) }
-                    noteOffers()
-                }
-                // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
-                .onChange(of: store.cooking) { if store.cooking || !latest.shown { scrollToEnd(scroll) } }
-                // The one-time OK needs a tap, not typing: the keyboard goes, so your words and the card both show
-                // (from /code-review: it rose over the consent card).
-                .onChange(of: store.waitingOnConsent == nil) { _, answered in
-                    if !answered { typing = false }
+                .padding(.horizontal, NudgeSheetSpace.side).padding(.vertical, NudgeSpace.m)
+            }
+            .defaultScrollAnchor(.bottom)
+            // Messages soften into a gentle blur under the header and the box (spec 010, "Soft glass at the edges").
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
+            } action: { _, height in
+                viewport = height
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+                [
+                    geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY,
+                    geometry.containerSize.height,
+                ]
+            } action: { _, sizes in
+                latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
+            }
+            // What came in, by id: a changed card moving down under a new line leaves the count as it was, or adds
+            // only the line before the card (from /code-review).
+            .onChange(of: store.items.map(\.id)) { before, _ in
+                let old = Set(before)
+                let new = store.items.filter { !old.contains($0.id) }
+                if !new.isEmpty, latest.arrived(new) { scrollToExchange(scroll) }
+                noteOffers()
+            }
+            // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
+            .onChange(of: store.cooking) { if store.cooking || !latest.shown { scrollToExchange(scroll) } }
+            // The one-time OK needs a tap, not typing: the keyboard goes, so your words and the card both show
+            // (from /code-review: it rose over the consent card).
+            .onChange(of: store.waitingOnConsent == nil) { _, answered in
+                if !answered { typing = false }
+                scrollToEnd(scroll)
+            }
+            .onChange(of: toNewest) { scrollToEnd(scroll) }
+            .onChange(of: bottomInset) { before, now in
+                if let card = revealCard, now > Self.keyboardFloor {
+                    revealCard = nil
+                    withAnimation(NudgeMotion.settle) { scroll.scrollTo(card, anchor: .top) }
+                } else if now < before, !latest.shown, store.edit == nil {
+                    // The keyboard went down at the newest (the consent card's OK): the chat stays at the newest
+                    // rather than leaving a gap under it.
                     scrollToEnd(scroll)
                 }
-                .onChange(of: toNewest) { scrollToEnd(scroll) }
-                .onChange(of: bottomInset) { before, now in
-                    if let card = revealCard, now > Self.keyboardFloor {
-                        revealCard = nil
-                        withAnimation(NudgeMotion.settle) { scroll.scrollTo(card, anchor: .top) }
-                    } else if now < before, !latest.shown, store.edit == nil {
-                        // The keyboard went down at the newest (the consent card's OK): the chat stays at the newest
-                        // rather than leaving a gap under it.
-                        scrollToEnd(scroll)
-                    }
-                }
-                // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as
-                // the card needs to stay in sight (spec 010, "No jumping").
-                .onChange(of: heldKeyboard) {
-                    guard let card = revealCard, heldKeyboard != nil else { return }
-                    revealCard = nil
-                    withAnimation(NudgeMotion.settle) { scroll.scrollTo(card) }
-                }
-                // While a part is open, a tap or drag on the chat leaves it: the words are kept, a tray's pick goes
-                // back (spec 010, "Keep or put back").
-                .overlay {
-                    if store.edit != nil {
-                        Color.clear.contentShape(Rectangle())
-                            .onTapGesture { leaveEdit() }
-                            .gesture(DragGesture(minimumDistance: 8).onChanged { _ in leaveEdit() })
-                            .accessibilityHidden(true)
-                    }
+            }
+            // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as
+            // the card needs to stay in sight (spec 010, "No jumping").
+            .onChange(of: heldKeyboard) {
+                guard let card = revealCard, heldKeyboard != nil else { return }
+                revealCard = nil
+                withAnimation(NudgeMotion.settle) { scroll.scrollTo(card) }
+            }
+            // While a part is open, a tap or drag on the chat leaves it: the words are kept, a tray's pick goes
+            // back (spec 010, "Keep or put back").
+            .overlay {
+                if store.edit != nil {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { leaveEdit() }
+                        .gesture(DragGesture(minimumDistance: 8).onChanged { _ in leaveEdit() })
+                        .accessibilityHidden(true)
                 }
             }
-            bottom
+            // The header and the box sit over the chat, which scrolls under them.
+            .safeAreaBar(edge: .top) { header }
+            .safeAreaBar(edge: .bottom) { bottom }
         }
         // The tray rises over the chat from the bottom of the screen, so the chat never reflows under it.
         .overlay(alignment: .bottom) { tray }
@@ -167,6 +174,32 @@ struct ChatSheet: View {
 
     /// Anything under this is the home bar, not a keyboard.
     private static let keyboardFloor: CGFloat = 100
+
+    /// Where the newest exchange starts: your newest message (spec 010, "After you send"). Everything before it is
+    /// history, above.
+    private var exchangeStart: Int {
+        store.items.lastIndex(where: \.isYourLine) ?? 0
+    }
+
+    /// Your newest message and what answered it, at least a screen tall, so after you send it shows alone with
+    /// "Earlier" over it; scrolling up shows the history.
+    private func exchange(_ scroll: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            if exchangeStart > 0 {
+                let before = store.items[exchangeStart - 1].id
+                EarlierPill { withAnimation(NudgeMotion.settle) { scroll.scrollTo(before, anchor: .bottom) } }
+            }
+            ForEach(store.items[exchangeStart...]) { item in row(item).id(item.id) }
+            if store.cooking { NudgeCooking().id("cooking") }
+            if store.waitingOnConsent != nil { consent.id("consent") }
+            Color.clear.frame(height: 1).id(Self.end)
+        }
+        .frame(minHeight: max(0, viewport - 2 * NudgeSpace.m), alignment: .top)
+        .id(Self.exchangeTop)
+    }
+
+    private static let end = "end"
+    private static let exchangeTop = "exchange"
 
     /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
     /// while a tray is open they keep their place unseen, so nothing above moves.
@@ -521,14 +554,18 @@ struct ChatSheet: View {
 
     private func scrollToEnd(_ scroll: ScrollViewProxy) {
         latest.reset()
+        withAnimation(NudgeMotion.settle) { scroll.scrollTo(Self.end, anchor: .bottom) }
+    }
+
+    /// The newest exchange from its top: your message, then Nudge's answer under it, however long (spec 010, "After you
+    /// send").
+    private func scrollToExchange(_ scroll: ScrollViewProxy) {
+        latest.reset()
+        // On the way up from the older messages the chat is briefly far from its end; that's no reason for ⌄.
         withAnimation(NudgeMotion.settle) {
-            if store.cooking {
-                scroll.scrollTo("cooking", anchor: .bottom)
-            } else if store.waitingOnConsent != nil {
-                scroll.scrollTo("consent", anchor: .bottom)
-            } else if let last = store.items.last {
-                scroll.scrollTo(last.id, anchor: .bottom)
-            }
+            scroll.scrollTo(Self.exchangeTop, anchor: .top)
+        } completion: {
+            latest.reset()
         }
     }
 }

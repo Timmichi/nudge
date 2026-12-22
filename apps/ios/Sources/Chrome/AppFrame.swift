@@ -9,9 +9,11 @@ extension View {
     /// - Parameters:
     ///   - speaking: the mic's listening; nil in the samples, where the mic does nothing.
     ///   - reopenChat: tapping the action bar opens today's chat instead of the box when it answers true.
+    ///   - friendNames: your friends' first names, for the suggestions over the box.
     func appFrame(
         chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, tray: AnyView = AnyView(EmptyView()),
         question: AnyView? = nil,
+        friendNames: [String] = [],
         onPromise: @escaping () -> Void,
         onReminder: @escaping () -> Void = {}, onNote: @escaping () -> Void = {}, onSend: @escaping (String) -> Void,
         onSoon: @escaping (String) -> Void,
@@ -20,9 +22,8 @@ extension View {
         modifier(
             AppFrame(
                 chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, question: question,
-                onPromise: onPromise, onReminder: onReminder, onNote: onNote, onSend: onSend, onSoon: onSoon,
-                reopenChat: reopenChat,
-                drawer: drawer()))
+                friendNames: friendNames, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
+                onSend: onSend, onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
     }
 }
 
@@ -32,6 +33,7 @@ private struct AppFrame: ViewModifier {
     let remindersLeft: Int?
     let tray: AnyView
     let question: AnyView?
+    let friendNames: [String]
     let onPromise: () -> Void
     let onReminder: () -> Void
     let onNote: () -> Void
@@ -55,8 +57,8 @@ private struct AppFrame: ViewModifier {
             .overlay(alignment: .bottom) {
                 BottomChrome(
                     chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, question: question,
-                    onPromise: onPromise, onReminder: onReminder, onNote: onNote, onSend: onSend, onSoon: onSoon,
-                    reopenChat: reopenChat)
+                    friendNames: friendNames, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
+                    onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
             }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)

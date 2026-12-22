@@ -163,6 +163,7 @@ struct HomeView: View {
                         question: today.question.flatMap { asked in
                             asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
                         },
+                        friendNames: friends.all.map(\.firstName),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         // Notes, then today's page over it, so back goes to the list.

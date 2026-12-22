@@ -167,6 +167,7 @@ public struct SuggestionRow: View {
                 .buttonStyle(.plain)
                 .nudgeChromeGlass(in: Capsule(), onSoftPage: false)
                 .accessibilityHint("Puts these words in the box")
+                .accessibilityIdentifier("suggestion")
             }
         }
     }

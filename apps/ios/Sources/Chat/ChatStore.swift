@@ -56,6 +56,8 @@ import Observation
     private var day = ""
     /// Bumped by New chat, so an answer to a message sent before it is dropped.
     private var generation = 0
+    /// When you last sent Nudge a message: within the hour the action bar opens the whole chat.
+    private var lastSent: Date?
 
     init(
         api: Client, account: String = "", defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
@@ -76,6 +78,8 @@ import Observation
         let items: [ChatItem]
         /// The box, so words given back are still there after the app closes (from /code-review).
         var draft: String?
+        /// When you last sent a message. Optional, so chats kept before it still load.
+        var lastSent: Date?
     }
 
     /// The chat as it was, unless it's from before 3 AM today.
@@ -86,6 +90,7 @@ import Observation
         else { return }
         items = kept.items
         draft = kept.draft ?? ""
+        lastSent = kept.lastSent
     }
 
     func keep() {
@@ -94,7 +99,7 @@ import Observation
         if let edit, let index = kept.firstIndex(where: { $0.id == edit.cardId }) {
             kept[index].body = .card(edit.before, saved: nil)
         }
-        if let data = try? JSONEncoder().encode(Kept(day: day, items: kept, draft: draft)) {
+        if let data = try? JSONEncoder().encode(Kept(day: day, items: kept, draft: draft, lastSent: lastSent)) {
             defaults.set(data, forKey: key)
         }
     }
@@ -107,6 +112,7 @@ import Observation
         problems = [:]
         cooking = false
         waitingOnConsent = nil
+        lastSent = nil
         day = ChatDay.of(now())
         defaults.removeObject(forKey: key)
     }
@@ -117,14 +123,19 @@ import Observation
         if day != ChatDay.of(now()) { newChat() }
     }
 
-    /// Tapping the action bar opens today's chat where you left it when it has anything in it, and the bare box when
-    /// it doesn't (spec 010, "One running chat"; Tim, 2026-12-16: "when I try to open it, it just opens the text
-    /// bubble"). Past 3 AM it starts fresh first.
+    /// Tapping the action bar opens the whole chat where you left it within an hour of your last message, and the
+    /// light open (the box alone over Today) the first time, after an hour with no message, and on a new Nudge day
+    /// (spec 010, "Light or the whole chat"). Past 3 AM it starts fresh first.
     func reopens() -> Bool {
         startFreshIfNewDay()
-        // Words put back in the box ("Your words are still here.") count too, so the bar never hides them.
-        return !items.isEmpty || !draft.isEmpty
+        // Words put back in the box ("Your words are still here.") reopen it too, so the bar never hides them.
+        if !draft.isEmpty { return true }
+        guard let lastSent, !items.isEmpty else { return false }
+        return now().timeIntervalSince(lastSent) < Self.wholeChatFor
     }
+
+    /// How long after your last message the action bar still opens the whole chat.
+    static let wholeChatFor: TimeInterval = 3600
 
     // MARK: Sending
 
@@ -166,6 +177,7 @@ import Observation
             return
         }
         startFreshIfNewDay()
+        lastSent = now()
         await ask(Waiting(actionId: UUID().uuidString, text: words, spoken: spoken), shown: false)
     }
 
