@@ -155,7 +155,7 @@ extension ChatStore {
     /// card up here gets no offer of its own; a card that moved down here does, whatever its place was in the answer it
     /// came from (from /code-review).
     func timeOffer(after lineId: UUID) -> UUID? {
-        guard let line = items.firstIndex(where: { $0.id == lineId }), case .nudge(_, true, _) = items[line].body,
+        guard let line = todays.firstIndex(where: { $0.id == lineId }), case .nudge(_, true, _) = items[line].body,
             items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body,
             items[line + 1].proposed.map({ $0.place == 0 || $0.actionId != items[line].actionId }) ?? true,
             card.kind == .promise, card.time == nil,
@@ -173,7 +173,7 @@ extension ChatStore {
 
     /// The card under "Here's a plan." while it has no day: the line offers "Which day works?" (spec 010, item 7).
     func dayOffer(after lineId: UUID) -> UUID? {
-        guard let line = items.firstIndex(where: { $0.id == lineId }),
+        guard let line = todays.firstIndex(where: { $0.id == lineId }),
             case .nudge(ChatWords.plan, false, _) = items[line].body,
             items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body, card.day == nil
         else { return nil }

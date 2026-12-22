@@ -907,10 +907,38 @@ import Testing
         #expect(!store.earlier.contains(todays.id))
 
         guard case .card(let card, _) = yesterdays.body else { return }
-        #expect(ChatWords.historyLine(card, saved: nil) == ("Not saved", "Promise · \(card.what)"))
         #expect(
-            ChatWords.historyLine(card, saved: "Promised · Dinner with Noah · Fri 7:00 PM")
-                == ("Promised", "Dinner with Noah · Fri 7:00 PM"))
+            ChatWords.historyLine(card, saved: nil, today: "2026-12-19") == ("Not saved", "Promise · \(card.what)"))
+        // Kept as "Today" the day it was saved; the next day it can't still say so.
+        #expect(
+            ChatWords.historyLine(card, saved: "Promised · Dinner with Noah · Today, 7 PM", today: "2026-12-19")
+                == ("Promised", "Dinner with Noah · Fri, Dec 18, 7 PM"))
+    }
+
+    /// Past 3 AM, yesterday's lines have nothing left to tap: no "Add a time?" on a card Nudge no longer reads, and no
+    /// "Try again" for a message that's gone (from /code-review). Break: either one still there.
+    @Test func yesterdaysOffersAndTryAgainGo() async throws {
+        let now = Now(atNoon: true)
+        let noTime = FakeServer.Answer.json(
+            .ok,
+            """
+            {"outcome":"answered","line":"Here's a plan for Noah.","answer":{"kind":"cards","cards":[{"kind":"promise",
+            "what":"Dinner with Noah","day":"2026-12-18","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],
+            "pings":[]}]}}
+            """)
+        let server = FakeServer([noTime, .offline])
+        let store = ChatStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
+            now: { now.date }, clock: ManualClock())
+        await store.send("Dinner with Noah Friday")
+        let line = try #require(store.items.first(where: \.isNudgeLine))
+        #expect(store.timeOffer(after: line.id) != nil)
+        await store.send("Coffee with Sam")
+        #expect(store.items.contains(where: \.isAppLine))
+        now.date = now.date.addingTimeInterval(24 * 3600)
+        store.startFreshIfNewDay()
+        #expect(store.timeOffer(after: line.id) == nil)
+        #expect(!store.items.contains(where: \.isAppLine))
     }
 
     /// The dividers' words. Break: "Yesterday" on a day two days back, or a date moved a day by the time zone.

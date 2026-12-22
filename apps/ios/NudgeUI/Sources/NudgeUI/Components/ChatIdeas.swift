@@ -31,7 +31,7 @@ public struct ChatIdeas: View {
     let heading: String
     let ideas: [Idea]
     let pick: (Int) -> Void
-    let reply: (String) -> Void
+    let reply: ((String) -> Void)?
     /// Off only for the snapshot test, which can't draw a scroll view: the replies are cut at the edge instead.
     var scrolls = true
 
@@ -39,8 +39,8 @@ public struct ChatIdeas: View {
     ///   - heading: Nudge's line for them: "3 ideas for Noah", "3 texts for Noah", "3 ideas for you". It carries the AI
     ///     tag.
     ///   - pick: an idea's line was tapped.
-    ///   - reply: a quick reply was tapped: it's sent as your words.
-    public init(heading: String, ideas: [Idea], pick: @escaping (Int) -> Void, reply: @escaping (String) -> Void) {
+    ///   - reply: a quick reply was tapped: it's sent as your words. Nil hides them, for ideas from a day before.
+    public init(heading: String, ideas: [Idea], pick: @escaping (Int) -> Void, reply: ((String) -> Void)?) {
         self.heading = heading
         self.ideas = ideas
         self.pick = pick
@@ -50,7 +50,7 @@ public struct ChatIdeas: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             message.padding(.trailing, NudgeSpace.s)
-            replies
+            if let reply { replies(reply) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -102,7 +102,7 @@ public struct ChatIdeas: View {
     }
 
     /// Scrolls sideways: they never wrap, so every set of ideas ends the same height.
-    @ViewBuilder private var replies: some View {
+    @ViewBuilder private func replies(_ reply: @escaping (String) -> Void) -> some View {
         let row = HStack(spacing: NudgeSpace.s) {
             ForEach(Self.quickReplies, id: \.self) { words in
                 ChatReplyChip(words) { reply(words) }.accessibilityHint("Asks Nudge for 3 more")

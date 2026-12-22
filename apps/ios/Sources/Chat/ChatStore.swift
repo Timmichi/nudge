@@ -134,6 +134,8 @@ import Observation
     /// An answer on its way is dropped when it comes, and nothing waits to be sent.
     private func dropWaiting() {
         generation += 1
+        // Its "Try again" goes with it: tapped later it would do nothing.
+        if unanswered != nil { removeTryAgain() }
         unanswered = nil
         problems = [:]
         cooking = false
@@ -219,8 +221,12 @@ import Observation
     /// Try again on "Couldn't reach Nudge": the same message, with the same action id.
     func tryAgain() async {
         guard let unanswered, !cooking else { return }
-        items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
+        removeTryAgain()
         await ask(unanswered, shown: true)
+    }
+
+    private func removeTryAgain() {
+        items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
     }
 
     private func ask(_ message: Waiting, shown: Bool) async {

@@ -45,6 +45,9 @@ extension ChatItem {
         }
     }
 
+    /// One of the app's own lines ("Couldn't reach Nudge"), not Nudge's.
+    var isAppLine: Bool { if case .nudge(_, false, _) = body { true } else { false } }
+
     /// A message you sent.
     var isYourLine: Bool { if case .you = body { true } else { false } }
 }

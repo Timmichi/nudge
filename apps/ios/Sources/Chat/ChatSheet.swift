@@ -169,7 +169,10 @@ struct ChatSheet: View {
             .onChange(of: store.items.map(\.id)) { before, _ in
                 let old = Set(before)
                 let new = store.items.filter { !old.contains($0.id) }
-                if !new.isEmpty, latest.arrived(new) { scrollToExchange(scroll) }
+                if !new.isEmpty, latest.arrived(new) {
+                    // The app's own line lands at the end, which a long exchange's top would leave out of sight.
+                    if new.last?.isAppLine == true { scrollToEnd(scroll) } else { scrollToExchange(scroll) }
+                }
                 noteOffers()
             }
             // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
@@ -215,7 +218,8 @@ struct ChatSheet: View {
     /// "Earlier" over it; scrolling up shows the history.
     private func exchange(_ scroll: ScrollViewProxy, earlier: Set<UUID>) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            if exchangeStart > 0 {
+            // A lone day's divider hides, so it's nothing to go back to.
+            if store.items[..<exchangeStart].contains(where: { !$0.isDay }) {
                 let before = store.items[exchangeStart - 1].id
                 EarlierPill {
                     following = false
@@ -318,7 +322,11 @@ struct ChatSheet: View {
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
             Spacer(minLength: 0)
             // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
-            if !store.items.isEmpty, store.waitingOnConsent == nil { menu }
+            // Unseen rather than gone, so the confirm it holds up stays put.
+            let waiting = store.waitingOnConsent != nil
+            if !store.items.isEmpty {
+                menu.opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
+            }
             Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
                 .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
         }
@@ -330,7 +338,7 @@ struct ChatSheet: View {
         Menu {
             Button("Clear chat", systemImage: "trash", role: .destructive) { clearing = true }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(NudgeColor.ink)
+            Image(systemName: "ellipsis").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -383,13 +391,16 @@ struct ChatSheet: View {
         case .card(let card, let saved) where earlier.contains(item.id) && !opened.contains(item.id):
             // From a day before: one line (spec 010, "History"). Saved, it opens the card in place; not saved, its words
             // go back in the box, to ask again.
-            let line = ChatWords.historyLine(card, saved: saved)
+            let line = ChatWords.historyLine(card, saved: saved, today: store.today())
             ChatCardLine(saved: saved != nil, status: line.status, words: line.words) {
                 if saved != nil { opened.insert(item.id) } else { fill(card.what) }
             }
         case .card(let card, let saved):
             // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).
-            cardView(card, id: item.id, saved: saved).reportable(
+            // One from a day before has its day worded for today.
+            let line = ChatWords.historyLine(card, saved: saved, today: store.today())
+            let past = saved != nil && earlier.contains(item.id) ? "\(line.status) · \(line.words)" : saved
+            cardView(card, id: item.id, saved: past).reportable(
                 ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
         case .suggestions(let list):
             SuggestionChips(list, pick: fill)
@@ -401,13 +412,15 @@ struct ChatSheet: View {
                         id: index, text: idea.what,
                         systemImage: idea.kindOfPromise.systemImage,
                         picked: picked.contains(index))
-                }, pick: { store.pickIdea($0, in: item.id) }, reply: say
+                }, pick: { store.pickIdea($0, in: item.id) },
+                // Nudge no longer reads a past day's ideas, so "More like the first" would mean nothing to it.
+                reply: earlier.contains(item.id) ? nil : say
             )
             // While Nudge answers (its dots show), a tap would be lost or land in the box: they wait (from /code-review).
             .disabled(store.busy)
             .reportable(turn, id: item.actionId, report: report)
         case .who(let friendIds):
-            ChatWhoChips(friendIds.map(person), pick: say).disabled(store.busy)
+            if !earlier.contains(item.id) { ChatWhoChips(friendIds.map(person), pick: say).disabled(store.busy) }
         case .feedback(_, true):
             ChatCardSaved("Feedback sent")
         case .feedback(let words, false):
@@ -556,7 +569,7 @@ struct ChatSheet: View {
     }
 
     private func noteOffers() {
-        for item in store.items {
+        for item in store.todays {
             if let card = store.dayOffer(after: item.id) {
                 offered[item.id] = (ChatWords.whichDay, card)
             } else if let card = store.timeOffer(after: item.id) {
@@ -588,9 +601,11 @@ struct ChatSheet: View {
         }
     }
 
-    /// A suggestion fills the box (spec 010, item 11); nothing is sent until Send.
+    /// A suggestion fills the box (spec 010, item 11), after any words of yours already there; nothing is sent until
+    /// Send.
     private func fill(_ words: String) {
-        store.draft = words
+        let yours = store.draft.isEmpty || suggestions.contains(store.draft) ? "" : store.draft + "\n"
+        store.draft = yours + words
         typing = true
     }
 
@@ -668,8 +683,7 @@ struct ChatCardWords {
             return [line.sentence, line.when].compactMap { $0 }.joined(separator: " · ")
         }
         pingQuestion = card.needed.contains("pings") ? "When should it ping?" : nil
-        let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
-            .compactMap { $0 }.joined(separator: ", ")
+        let when = Self.when(card, today: today)
         switch card.kind {
         case .promise:
             eyebrow = "New promise" + with
@@ -692,5 +706,11 @@ struct ChatCardWords {
             let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"
             return pings.count > 1 ? "\(first) +\(pings.count - 1)" : first
         }
+    }
+
+    /// Its day and time: "Sat 28, 7 PM".
+    static func when(_ card: ProposedCard, today: String) -> String {
+        [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 }

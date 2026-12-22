@@ -247,7 +247,9 @@ enum ChatWords {
     /// "Today", "Sat 28" within the next week, "Sat, Dec 19" after, as the promise card words a day.
     static func dayWords(_ day: String, today: String) -> String {
         if day == today { return "Today" }
-        if day <= LocalDay.adding(6, to: today) { return LocalDay.words(day, .dateTime.weekday(.abbreviated).day()) }
+        if day > today, day <= LocalDay.adding(6, to: today) {
+            return LocalDay.words(day, .dateTime.weekday(.abbreviated).day())
+        }
         return LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
@@ -303,11 +305,13 @@ extension ChatItem {
 extension ChatWords {
     /// A card from a day before, as its one line: saved, its saved line split at its first " · " ("Promised", "Dinner
     /// with Priya · Sat 7:00 PM"); not saved, its kind and words ("Not saved", "Reminder · Get Priya a card").
-    static func historyLine(_ card: ProposedCard, saved: String?) -> (status: String, words: String) {
-        if let saved, let dot = saved.range(of: " · ") {
-            return (String(saved[..<dot.lowerBound]), String(saved[dot.upperBound...]))
+    /// Its day is worded from `today`, as the line kept with it may say "Today" for a day that's gone.
+    static func historyLine(_ card: ProposedCard, saved: String?, today: String) -> (status: String, words: String) {
+        if let saved {
+            let status = saved.range(of: " · ").map { String(saved[..<$0.lowerBound]) } ?? saved
+            let when = card.kind == .promise ? ChatCardWords.when(card, today: today) : ""
+            return (status, when.isEmpty ? card.what : "\(card.what) · \(when)")
         }
-        if let saved { return (saved, card.what) }
         let kind =
             switch card.kind {
             case .promise: "Promise"
