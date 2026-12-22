@@ -319,10 +319,11 @@ describe("readLines", () => {
     expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id]);
   });
 
-  // From /code-review: a newer line's replacements are read afresh with its words, and a replaced fact can't replace
-  // the line that replaced it. Break: the old fact still struck after the newer line stopped contradicting it, or two
+  // From /code-review: a line's replacements are read afresh with its words, either way round: new words in the newer
+  // line bring the old fact back, and new words in a struck line make it current, free to replace from them. Break: the
+  // old fact still struck after the newer line stopped contradicting it, an edited struck line struck for good, or two
   // facts striking each other so neither is current.
-  it("takes a replacement back when the newer line changes, and never replaces the other way", async () => {
+  it("takes a replacement back when either line changes", async () => {
     const veg = line("Priya's vegetarian, has been for years");
     const fish = line("Priya quit vegetarianism, she eats fish now");
     await save(a, [veg]);
@@ -335,12 +336,29 @@ describe("readLines", () => {
     await save(a, [{ id: veg.id, text: vegAgain }, fish]);
     answerFor = (sent) => [{ ref: ref(sent, vegAgain), lasting: true, replaces: sent.known.map((k) => k.ref) }];
     await read(a);
-    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([fish.id]);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id]);
     const tried = "Priya tried quitting vegetarianism, lasted a day";
     await save(a, [{ id: veg.id, text: vegAgain }, { id: fish.id, text: tried }]);
     answerFor = (sent) => [{ ref: ref(sent, tried), lasting: true }];
     await read(a);
     expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id, fish.id]);
+  });
+
+  // From /code-review on #751: the old fact comes back as soon as the newer line's words change, even when the new
+  // words are never read. Break: "Priya is vegetarian" left struck by a line that now says "Had lunch with Priya".
+  it("brings a replaced fact back when the newer line changes and its read is refused", async () => {
+    const veg = line("Priya's vegetarian, has been for years");
+    const burgers = line("Priya quit vegetarianism, back on burgers");
+    await save(a, [veg]);
+    answerFor = (sent) => [{ ref: ref(sent, veg.text), lasting: true }];
+    await read(a);
+    await save(a, [veg, burgers]);
+    answerFor = (sent) => [{ ref: ref(sent, burgers.text), lasting: true, replaces: sent.known.map((k) => k.ref) }];
+    await read(a);
+    await save(a, [veg, { id: burgers.id, text: "Had lunch with Priya" }]);
+    stopReason = "refusal";
+    await read(a);
+    expect((await factsAbout(a, priya, { to: "you" })).map(([id]) => id)).toEqual([veg.id]);
   });
 
   // From /code-review: a refused answer isn't paid for again on every save. Break: the same lines sent until the cap.

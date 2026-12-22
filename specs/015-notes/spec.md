@@ -183,8 +183,8 @@ knows about u and ur friends and also answer questions about it and encourage yo
     "Sam's vegetarian, has been for years": the old fact leaves What Nudge knows' current facts and shows struck
     through below them, and its line stays on its page. Only a new plain statement you heard first-hand about every
     friend on a fact replaces it ("Noah quit vegetarianism" leaves "Priya and Noah are vegetarian"); second-hand news,
-    plans, moods and hunches never do. **Not replaced** on a struck fact undoes a wrong one; deleting the newer line
-    brings the old fact back.
+    plans, moods and hunches never do. **Not replaced** on a struck fact undoes a wrong one; deleting the newer line,
+    or changing its words, brings the old fact back, and a struck line you edit is current again.
   - **× removes any fact for good,** whoever added it.
 - **Suggestions say why.** An idea or nudge that used an item shows it under its details: "Priya is vegetarian · from
   your note, Dec 20", or "You mostly text Priya". The AI names the item by its label; code writes the source and day.

@@ -132,9 +132,10 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
             const retag = !soundsLikeCrisis(line.text);
             // A date whose words are gone goes with them, in dateByCode. Until the new words are read they count as
             // private, and Nudge's fact goes with the old words (spec decision 22): the reading call adds it back when
-            // the new words are lasting. A fact you added stays, in the new words.
+            // the new words are lasting. A fact you added stays, in the new words. A line struck by a newer one is
+            // current again: what replaced it was its old words.
             await db.query(
-              `update note_lines set position = $2, text = $3, read_at = null, share = null, known_text = null,
+              `update note_lines set position = $2, text = $3, read_at = null, share = null, known_text = null, replaced_by = null,
                known = nullif(known, 'nudge'),
                about_me = case when $5 then nullif(about_me, 'auto') else about_me end
                where id = $1 and user_id = $4`,
@@ -142,6 +143,8 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
             );
             const gone = retag ? ["unsure", "auto"] : ["unsure"];
             await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = any($3::text[])", [line.id, userId, gone]);
+            // And facts the old words replaced are current again; the reading call may replace them from the new words.
+            await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [line.id, userId]);
           }
           crisis ||= soundsLikeCrisis(line.text);
           await tagByCode(db, userId, noteId, line.id, line.text, friends);

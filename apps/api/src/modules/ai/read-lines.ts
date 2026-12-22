@@ -280,8 +280,7 @@ async function saveAnswers(pool: pg.Pool, userId: string, lines: Unread[], answe
         // An edited line Nudge had added that's no longer lasting leaves What Nudge knows.
         await db.query("update note_lines set known = null, known_text = null where id = $1 and user_id = $2 and known = 'nudge'", [line.id, userId]);
       }
-      // What the line replaced is read afresh with its words (from /code-review).
-      await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [line.id, userId]);
+      // What the line's old words replaced is current again since the save (save-page.ts), and judged afresh here.
       if (said.lasting) await replaceFacts(db, userId, line, said.replaces, known);
     }
   });
