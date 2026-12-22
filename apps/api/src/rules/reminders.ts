@@ -142,10 +142,10 @@ export function reminderDay(happensOn: string | null, pings: Ping[]): string | n
 }
 
 // Whether a reminder is in the tray on `today` (a Nudge day): from its day, or its first ping's day if that is earlier,
-// ping or not (Tim, 2026-12-22), until it's ticked or deleted (the caller leaves those out; Keep it un-ticks it), and
-// never with No day yet.
+// ping or not (Tim, 2026-12-22), until it's ticked or deleted (the caller leaves those out; Keep it un-ticks it). One
+// with No day yet is in it every day until it's done or given a day (Tim, 2026-12-22).
 export function inTray(reminder: { day: string | null; pings: Ping[] }, today: string): boolean {
-  if (reminder.day === null) return false;
+  if (reminder.day === null) return true;
   const first = earliest([reminder.day, ...reminder.pings.map(pingNudgeDay)]);
   return first !== null && first <= today;
 }

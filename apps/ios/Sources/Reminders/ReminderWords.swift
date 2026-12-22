@@ -47,7 +47,8 @@ enum ReminderWords {
     /// today, the time of its next ping still to come today, or of its last one today ("6 PM"), or "Today" with none
     /// today (WHEN IT HAPPENS is today, its pings were earlier).
     static func when(_ reminder: ReminderItem, today: String, now: Date = .now) -> String {
-        guard let day = reminder.day else { return "" }
+        // In the tray every day with no day yet (Tim, 2026-12-22).
+        guard let day = reminder.day else { return "No day" }
         if day != today {
             let near = day >= LocalDay.adding(-6, to: today) && day <= LocalDay.adding(6, to: today)
             return LocalDay.words(day, near ? .dateTime.weekday(.abbreviated) : .dateTime.month(.abbreviated).day())

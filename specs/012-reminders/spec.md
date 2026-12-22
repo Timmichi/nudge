@@ -25,11 +25,13 @@ reminders tray and Nudge's own notifications.
 4. **See today's reminders in the tray.** The reminders button beside the action bar shows how many are left; tap it
    or swipe up for the tray. A reminder is there from its day, or its first ping's day if that is earlier, ping or
    not, until you tick it or delete it, soonest
-   first. Ticked, it moves below a line, under "Done · N" (folded until tapped), faded and struck through, until the
+   first. One with No day yet is there every day, after the dated ones and before the Done line, until you tick it or
+   give it a day; its grey line says "No day" (Tim, 2026-12-22: "a reminder with no day should still show up in the
+   Reminders tab"). It counts in the button's number like the others, and "Still need it?" never asks about it. Ticked, it moves below a line, under "Done · N" (folded until tapped), faded and struck through, until the
    day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
    2026-12-22), and a ping whose time came while it was done isn't sent late. Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
-   Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom" or "Just me"), and a
+   Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom", "Just me" or "No day · Just me"), and a
    box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping
@@ -40,8 +42,8 @@ reminders tray and Nudge's own notifications.
    doesn't nag. Each tap acts at once, with the Undo toast; there is no Submit, and it's not the check-in.
    - **New day:** Tomorrow, This weekend, Next week or No day yet. A day moves the reminder there, and its pings with it, each
      as early as before ("The day and its pings"); with no ping it waits in the tray on the new day; 3 days past that
-     day, it asks again. No day yet takes it out of the tray to Coming up's "No day
-     yet" list, and it never asks again.
+     day, it asks again. No day yet keeps it in the tray with "No day", and in Coming
+     up's "No day yet" list, and it never asks again.
    - **Done** is ticking it; **Delete** is deleting it.
    - **Ignored,** it stays in the tray with the question, at no cost: reminders never settle, and never touch stars
      or the streak.
@@ -81,8 +83,8 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 
 ## Acceptance criteria
 
-- A reminder can't be made without WHAT; one with No day yet has no ping; one with a day and no ping never pings and
-  is in the tray from its day; one friend or Just me.
+- A reminder can't be made without WHAT; one with No day yet has no ping and is in the tray every day until done or
+  given a day; one with a day and no ping never pings and is in the tray from its day; one friend or Just me.
 - Each ping arrives once, at its time in your current time zone, on a physical iPhone with Nudge closed (staging).
 - A done, deleted, switched-off or No day yet reminder never pings; a called-off promise's reminder never pings; Undo
   of the call-off brings its pings back.

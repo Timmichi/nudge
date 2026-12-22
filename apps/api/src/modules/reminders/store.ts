@@ -97,8 +97,8 @@ export interface TrayReminder extends Reminder {
 }
 
 export interface ReminderStore {
-  // Today's reminders tray on `today` (a Nudge day), soonest first: from its first ping's day until it's ticked or
-  // deleted, never with No day yet. Then those ticked during `ticked.today` (your real Nudge day in `ticked.timeZone`),
+  // Today's reminders tray on `today` (a Nudge day), soonest first: from its day (or first ping's day) until it's
+  // ticked or deleted, then those with No day yet, every day (Tim, 2026-12-22). Then those ticked during `ticked.today` (your real Nudge day in `ticked.timeZone`),
   // done, soonest first, until that day ends. A promise's own pings show only as the promise's bell, never here
   // (spec, decision 2).
   tray(userId: string, today: string, ticked: { timeZone: string; today: string }): Promise<TrayReminder[]>;
@@ -147,8 +147,10 @@ export async function addPings(db: Db, reminderId: string, pings: Ping[]): Promi
 }
 
 // Soonest first: by its day, then its first ping, then the words, so the order never shuffles between reads.
+// No day yet comes after every day.
 const soonest = (a: Reminder, b: Reminder): number => {
-  const key = (r: Reminder) => `${r.day ?? ""} ${r.pings[0]?.day ?? ""} ${r.pings[0]?.time ?? ""} ${r.what} ${r.id}`;
+  const key = (r: Reminder) =>
+    `${r.day ?? "9999-12-31"} ${r.pings[0]?.day ?? ""} ${r.pings[0]?.time ?? ""} ${r.what} ${r.id}`;
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 

@@ -67,14 +67,34 @@ describe("the tray", () => {
     await remind(a, { friendId: sam, what: "Pick up Sam's jersey", pings: [{ day: "2026-12-17", time: "09:00" }] });
     await remind(a, { what: "Find a new dentist", pings: [] });
 
+    // No day yet is in the tray every day, after the dated ones (Tim, 2026-12-22).
     const monday = await today(a);
-    expect(whats(monday)).toEqual(["Call the dentist", "Take the bins out", "Send Sam the photos"]);
+    expect(whats(monday)).toEqual(["Call the dentist", "Take the bins out", "Send Sam the photos", "Find a new dentist"]);
     expect(monday.reminders.find((r) => r.what === "Send Sam the photos")).toMatchObject({ friendId: sam, daysLate: null });
     expect(monday.days[0]).toMatchObject({ bubbles: [], total: 0 });
 
     accounts.clock.now = day(3);
     expect(whats(await today(a))).toContain("Pick up Sam's jersey");
-    expect(whats(await today(a))).not.toContain("Find a new dentist");
+    expect(whats(await today(a)).at(-1)).toBe("Find a new dentist");
+  });
+
+  // Tim, 2026-12-22: "a reminder with no day should still show up in the Reminders tab". Every day until it's done or
+  // given a day, never "Still need it?" (no day to pass); ticked, it moves under Done; given a day, it waits for it;
+  // still in Coming up's No day yet. Break: a no-day reminder only in Coming up, asked "Still need it?", or staying
+  // in today's tray after it gets a later day.
+  it("holds a reminder with no day every day until it's done or given a day", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await remind(a, { what: "Find a new dentist", pings: [] });
+    expect((await today(a)).reminders).toMatchObject([{ what: "Find a new dentist", daysLate: null, done: false }]);
+    accounts.clock.now = day(10);
+    expect((await today(a)).reminders).toMatchObject([{ what: "Find a new dentist", daysLate: null }]);
+    const ahead = (await call(a, "GET", "/v1/coming-up")).json<{ noDayYet: { id: string }[] }>();
+    expect(ahead.noDayYet.map((r) => r.id)).toEqual([id]);
+    await call(a, "PATCH", `/v1/reminders/${id}`, { happensOn: "2026-12-30" });
+    expect(whats(await today(a))).toEqual([]);
+    const other = await remind(a, { what: "Book a haircut", pings: [] });
+    await call(a, "POST", `/v1/reminders/${other}/done`, { actionId: randomUUID() });
+    expect((await today(a)).reminders).toMatchObject([{ what: "Book a haircut", done: true }]);
   });
 
   // Spec 1 and 4 (Tim, 2026-12-22): a reminder with a day and no ping "waits quietly in the tray on its day and shows
