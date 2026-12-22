@@ -24,8 +24,9 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 7. **New promise (＋ Promise)** keeps Promise it and Cancel, and saves nothing before Promise it. It gets the same title,
    pencil and keyboard handling. Since 2026-12-16 it opens on "Who's it for?" with the keyboard up
    (`specs/014-quick-promise`).
-8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm,
-   as a promise's sheet does: a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself.
+8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm:
+   a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself. A promise's sheet shows the same as
+   a ↻ badge on that friend's face (2026-12-21).
 
 ## Moving the day (Tim, 2026-12-16)
 
@@ -77,7 +78,8 @@ line says "Couldn't save · Try again"; your words stay; a tap sends them.
 
 ## Later
 
-- Who's on it (the friend picker) still swaps in without the Day page's slide; it gets it if Tim likes the motion.
+- Who's on it is the row of faces since 2026-12-21: Remove and Undo save like any change; Add opens the face picker in
+  place, with no page.
 - With several friends on a promise the bonus line has no number; a total would need Today's daily limits per friend.
 
 - A title changed on another device while the sheet is open shows only once the sheet is opened again.
