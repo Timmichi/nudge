@@ -53,9 +53,10 @@ final class ChatChangedCardJourneyTests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 20), "Nudge's line should show")
         // With the keyboard down, your words, Nudge's line and the whole card fit.
         hideKeyboard(in: app)
-        let changed = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS %@", part, words)
-        ).firstMatch
+        // The card's own row, the newest thing with the new time (Nudge's line says it too).
+        let rows = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label ENDSWITH %@ AND NOT label BEGINSWITH 'Here'", part))
+        let changed = rows.element(boundBy: max(0, rows.count - 1))
         let end = Date.now.addingTimeInterval(3)
         while !(changed.exists && changed.isHittable) && Date.now < end { usleep(100_000) }
         attachScreenshot(named: "\(name)-after")
@@ -68,9 +69,10 @@ final class ChatChangedCardJourneyTests: XCTestCase {
     private func hideKeyboard(in app: XCUIApplication) {
         let keyboard = app.keyboards.firstMatch
         guard keyboard.exists else { return }
+        // From the chat's own edge, above the pills and the box.
         let top = app.coordinate(withNormalizedOffset: .zero).withOffset(
-            CGVector(dx: 200, dy: keyboard.frame.minY - 120))
-        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 420)))
+            CGVector(dx: 8, dy: keyboard.frame.minY - 220))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 520)))
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "The keyboard should go")
         app.swipeUp()
     }
