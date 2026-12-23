@@ -144,9 +144,7 @@ import os
     }
 
     func rename(_ typed: String) {
-        // The server counts 100 UTF-16 units, so an emoji takes two or more.
-        var fitted = String(typed.prefix(100))
-        while fitted.utf16.count > 100 { fitted.removeLast() }
+        let fitted = TypedLimit.noteTitle.fitted(typed)
         guard fitted != title else { return }
         title = fitted
         changed()
@@ -379,8 +377,11 @@ import os
     /// The title sent: none (the day's own) when it's empty or the day's own words.
     private var sentTitle: String? {
         let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty || typed == NotePage.Line.LineDate.format(day, "EEEE, MMM d") ? nil : typed
+        return typed.isEmpty || typed == dayTitle ? nil : typed
     }
+
+    /// The day's own title, "Tuesday, Dec 22", which an untitled note shows.
+    var dayTitle: String { NotePage.Line.LineDate.format(day, "EEEE, MMM d") }
 
     /// The server's answer, and its words when nothing was typed since and they differ from what's here (a pasted
     /// line over 2,000 characters comes back in pieces, or another phone changed the page). Empty lines being typed

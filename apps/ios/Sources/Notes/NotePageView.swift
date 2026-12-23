@@ -85,18 +85,12 @@ struct NotePageView: View {
         case .loaded:
             VStack(alignment: .leading, spacing: NudgeSpace.xs) {
                 Text(TodayView.headerDate(store.day)).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-                TextField(
-                    "Title",
-                    text: Binding {
-                        store.title
-                    } set: {
-                        store.rename($0)
-                    }
-                )
-                .font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                .focused($typing, equals: Self.titleField)
-                .submitLabel(.next).onSubmit { typing = store.lines.first?.id }
-                .accessibilityAddTraits(.isHeader)
+                NoteTitleField(
+                    title: store.title, dayTitle: store.dayTitle, typing: $typing, id: Self.titleField,
+                    rename: store.rename
+                ) {
+                    typing = store.lines.first?.id
+                }
             }
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 ForEach(store.lines) { line in self.line(line) }
