@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { capHit, logCall, type AiUser } from "../../src/modules/ai/calls.js";
+import { numbersFor, VoyageError } from "../../src/modules/ai/voyage.js";
 
 // The AI's caps and its log (specs/006-nudges "The nightly job and the AI"), on the real ai_calls table. The calls
 // happen in February to April 2031, which only the AI tests use and each test clears first, so the app-wide monthly
@@ -91,6 +92,26 @@ describe("logCall for a message", () => {
   });
 });
 
+describe("numbersFor", () => {
+  // Spec 015: "Each request is one embed row in ai_calls: tokens, cost, time and result, never words." $0.02 per million
+  // tokens. Break: Claude's model or price on it, a failed request not logged, or the line's words kept.
+  it("logs a request to Voyage AI with its cost, whatever came of it, and no words", async () => {
+    const user = await newUser();
+    const ask = (voyage: Parameters<typeof numbersFor>[0]) => numbersFor(voyage, pool, user.id, ["Priya has knee surgery"], "document", 1000);
+    const numbers = [new Int8Array(512)];
+    expect(await ask(() => Promise.resolve({ vectors: numbers, tokens: 1500 }))).toBe(numbers);
+    await expect(ask(() => Promise.reject(new VoyageError("bad_answer", "no")))).rejects.toThrow("no");
+    await expect(ask(() => Promise.reject(new VoyageError("failed", "down")))).rejects.toThrow("down");
+    const rows = await pool.query(
+      `select purpose, model, input_tokens, output_tokens, cost_usd::text as cost, result, duration_ms >= 0 as timed, input_text, output_text
+       from ai_calls where user_id = $1 order by result desc`,
+      [user.id],
+    );
+    const row = { purpose: "embed", model: "voyage-4-lite", input_tokens: 0, output_tokens: 0, cost: "0", timed: true, input_text: null, output_text: null };
+    expect(rows.rows).toEqual([{ ...row, input_tokens: 1500, cost: "0.00003", result: "ok" }, { ...row, result: "failed" }, { ...row, result: "bad_answer" }]);
+  });
+});
+
 // Which cap a call now would go over: your day ("day", back at 3 AM) or the app's month ("month"); null for none.
 describe("capHit", () => {
   // Spec: 40 calls per account a Nudge day. A refusal and a bad answer were answered (and charged), so they count.
@@ -107,9 +128,11 @@ describe("capHit", () => {
     expect(await capHit(pool, await newUser(), NOW, "nightly_nudges")).toBeNull();
   });
 
-  // Break: counting failed and capped calls, so a night of outages uses up the day.
-  it("not count failed or capped calls", async () => {
+  // Break: counting failed and capped calls, so a night of outages uses up the day; or requests to Voyage AI (spec 015),
+  // so searching notes uses up tomorrow's nudges.
+  it("not count failed or capped calls, or Voyage AI's", async () => {
     const user = await newUser();
+    await made(user.id, 40, "ok", "2031-03-14T13:00:00Z", "embed");
     await made(user.id, 40, "failed", "2031-03-14T13:00:00Z");
     await made(user.id, 40, "capped", "2031-03-14T13:00:00Z");
     expect(await capHit(pool, user, NOW, "nightly_nudges")).toBeNull();

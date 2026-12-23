@@ -388,6 +388,8 @@ internal enum Operations {
                         internal var timeZone: Swift.String
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/agentConsent`.
                         internal var agentConsent: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/searchConsent`.
+                        internal var searchConsent: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/agentPausedUntil`.
                         internal var agentPausedUntil: Foundation.Date?
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications`.
@@ -439,18 +441,21 @@ internal enum Operations {
                         ///   - id:
                         ///   - timeZone:
                         ///   - agentConsent:
+                        ///   - searchConsent:
                         ///   - agentPausedUntil:
                         ///   - notifications:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
                             agentConsent: Swift.Bool,
+                            searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
                             notifications: Operations.getMe.Output.Ok.Body.jsonPayload.notificationsPayload
                         ) {
                             self.id = id
                             self.timeZone = timeZone
                             self.agentConsent = agentConsent
+                            self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
                             self.notifications = notifications
                         }
@@ -458,6 +463,7 @@ internal enum Operations {
                             case id
                             case timeZone
                             case agentConsent
+                            case searchConsent
                             case agentPausedUntil
                             case notifications
                         }
@@ -789,6 +795,8 @@ internal enum Operations {
                         internal var timeZone: Swift.String
                         /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/agentConsent`.
                         internal var agentConsent: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/searchConsent`.
+                        internal var searchConsent: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/agentPausedUntil`.
                         internal var agentPausedUntil: Foundation.Date?
                         /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications`.
@@ -840,18 +848,21 @@ internal enum Operations {
                         ///   - id:
                         ///   - timeZone:
                         ///   - agentConsent:
+                        ///   - searchConsent:
                         ///   - agentPausedUntil:
                         ///   - notifications:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
                             agentConsent: Swift.Bool,
+                            searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
                             notifications: Operations.patchMe.Output.Ok.Body.jsonPayload.notificationsPayload
                         ) {
                             self.id = id
                             self.timeZone = timeZone
                             self.agentConsent = agentConsent
+                            self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
                             self.notifications = notifications
                         }
@@ -859,6 +870,7 @@ internal enum Operations {
                             case id
                             case timeZone
                             case agentConsent
+                            case searchConsent
                             case agentPausedUntil
                             case notifications
                         }
@@ -1220,6 +1232,8 @@ internal enum Operations {
                         internal var timeZone: Swift.String
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/agentConsent`.
                         internal var agentConsent: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/searchConsent`.
+                        internal var searchConsent: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/agentPausedUntil`.
                         internal var agentPausedUntil: Foundation.Date?
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications`.
@@ -1271,18 +1285,21 @@ internal enum Operations {
                         ///   - id:
                         ///   - timeZone:
                         ///   - agentConsent:
+                        ///   - searchConsent:
                         ///   - agentPausedUntil:
                         ///   - notifications:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
                             agentConsent: Swift.Bool,
+                            searchConsent: Swift.Bool? = nil,
                             agentPausedUntil: Foundation.Date? = nil,
                             notifications: Operations.putMe.Output.Ok.Body.jsonPayload.notificationsPayload
                         ) {
                             self.id = id
                             self.timeZone = timeZone
                             self.agentConsent = agentConsent
+                            self.searchConsent = searchConsent
                             self.agentPausedUntil = agentPausedUntil
                             self.notifications = notifications
                         }
@@ -1290,6 +1307,7 @@ internal enum Operations {
                             case id
                             case timeZone
                             case agentConsent
+                            case searchConsent
                             case agentPausedUntil
                             case notifications
                         }

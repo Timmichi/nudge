@@ -1,9 +1,9 @@
-import { CONSENT_VERSION, DEFAULT_NOTIFICATIONS, type Account, type UserStore } from "../../src/modules/me/users.js";
+import { CONSENT_VERSION, DEFAULT_NOTIFICATIONS, SEARCH_CONSENT_VERSION, type Account, type UserStore } from "../../src/modules/me/users.js";
 
 // An account store in memory, for unit tests that build the app without a database. Integration tests use the
 // real one (createUserStore) against the _test database. A seed without daysAhead has none, as in production.
 export function memoryUsers(seed: { id: string; timeZone: string; daysAhead?: number }[] = []): UserStore {
-  const fresh = { daysAhead: 0, agentConsent: false, agentPausedUntil: null, notifications: DEFAULT_NOTIFICATIONS };
+  const fresh = { daysAhead: 0, agentConsent: false, searchConsent: false, agentPausedUntil: null, notifications: DEFAULT_NOTIFICATIONS };
   const rows = new Map<string, Account>(seed.map((account) => [account.id, { ...fresh, ...account }]));
   return {
     find: (id) => Promise.resolve(rows.get(id) ?? null),
@@ -26,7 +26,8 @@ export function memoryUsers(seed: { id: string; timeZone: string; daysAhead?: nu
     },
     saveConsent: (id, allowed) => {
       const account = rows.get(id);
-      if (account !== undefined) rows.set(id, { ...account, agentConsent: allowed !== null && allowed >= CONSENT_VERSION });
+      const covers = (version: number) => allowed !== null && allowed >= version;
+      if (account !== undefined) rows.set(id, { ...account, agentConsent: covers(CONSENT_VERSION), searchConsent: covers(SEARCH_CONSENT_VERSION) });
       return Promise.resolve(account !== undefined);
     },
   };

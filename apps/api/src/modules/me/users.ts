@@ -28,6 +28,11 @@ export const CONSENT_VERSION = 2;
 // no_consent and the app shows the sheet with the new words.
 export const CONSENTED_SQL = `coalesce(agent_consent_version >= ${String(CONSENT_VERSION)}, false)`;
 
+// Voyage AI (Notes search by meaning) needs the first words that name it. A check of its own, so everyone who allowed
+// version 2 keeps the rest of Nudge's AI (specs/015-notes, "Searching notes").
+export const SEARCH_CONSENT_VERSION = 3;
+export const SEARCH_CONSENTED_SQL = `coalesce(agent_consent_version >= ${String(SEARCH_CONSENT_VERSION)}, false)`;
+
 export interface Account {
   id: string;
   timeZone: string;
@@ -36,6 +41,8 @@ export interface Account {
   // Allow on the consent sheet's current words (specs/010-nudge-agent, decision 8): checked by the chat, tidying, Text
   // drafts, rerolls and the nightly nudge ideas ("What Allow covers").
   agentConsent: boolean;
+  // Allow on words that name Voyage AI, so a line about a friend may go to it.
+  searchConsent: boolean;
   // Nudge paused for you until then (3 harmful messages in a Nudge day, decision 9); null when it never was.
   agentPausedUntil: Date | null;
   notifications: Notifications;
@@ -61,7 +68,7 @@ export interface UserStore {
 // pretendDays: staging and the Mac read days_ahead; production never does, so a value there could never move its days.
 export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): UserStore {
   const columns = `id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead",
-    ${CONSENTED_SQL} as "agentConsent", agent_paused_until as "agentPausedUntil",
+    ${CONSENTED_SQL} as "agentConsent", ${SEARCH_CONSENTED_SQL} as "searchConsent", agent_paused_until as "agentPausedUntil",
     json_build_object('reviewOn', review_on, 'reviewAt', to_char(review_at, 'HH24:MI'), 'stillOpenOn', still_open_on,
       'stillOpenAt', to_char(still_open_at, 'HH24:MI'), 'checkInWarningOn', check_in_warning_on) as notifications`;
   return {

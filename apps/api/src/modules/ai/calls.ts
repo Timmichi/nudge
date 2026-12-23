@@ -53,8 +53,10 @@ export type CallResult =
 // The calls that count towards a cap: Anthropic answered (and charged for it), whatever the answer was. A failed
 // call (an outage, a timeout) and a capped one cost nothing and don't count. The safety check beside a message is
 // logged with its cost but never counts: one message is one call
-// (specs/010-nudge-agent, decision 4), and one more for each round of look-ups.
-const COUNTED = "result in ('ok', 'refused', 'bad_answer', 'off_topic', 'cannot_help', 'crisis') and purpose <> 'screen'";
+// (specs/010-nudge-agent, decision 4), and one more for each round of look-ups. Nor does a request to Voyage AI
+// (embed, voyage.ts), which isn't Anthropic's.
+const COUNTED =
+  "result in ('ok', 'refused', 'bad_answer', 'off_topic', 'cannot_help', 'crisis') and purpose not in ('screen', 'embed')";
 
 export interface AiUser {
   id: string;
