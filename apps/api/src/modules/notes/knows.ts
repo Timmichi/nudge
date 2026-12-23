@@ -32,6 +32,13 @@ export interface Knows {
   replaced: { lineId: string; text: string; until: string; byLineId: string }[];
 }
 
+// What Nudge knows, all of it: your own facts (lines about you and no friend), and how much it knows about each friend.
+// `day` is the line's page; `newest` is the friend's newest fact, or their first pattern when they have none.
+export interface KnowsAll {
+  you: { lineId: string; text: string; from: "notes"; day: string }[];
+  friends: { friendId: string; count: number; newest: string }[];
+}
+
 // The newest replaced facts shown.
 const REPLACED_SHOWN = 5;
 
@@ -59,6 +66,34 @@ export async function currentFacts(db: Pick<pg.Pool, "query">, userId: string, f
     [userId, friendId],
   );
   return facts.rows;
+}
+
+// Your current facts about you, newest day first. A line tagged to a friend too is in that friend's facts only, as the
+// chat reads it (meLines), so nothing is listed twice.
+async function factsAboutYou(db: Pick<pg.Pool, "query">, userId: string): Promise<KnowsAll["you"]> {
+  const facts = await db.query<KnowsAll["you"][number]>(
+    `select l.id::text as "lineId", coalesce(l.known_text, l.text) as text, 'notes' as "from", n.day::text as day
+     from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
+     where l.user_id = $1 and l.known in ('you', 'nudge') and l.about_me in ('you', 'auto') and ${REPLACER} is null
+       and not exists (select 1 from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto'))
+     order by n.day desc, l.position`,
+    [userId],
+  );
+  return facts.rows;
+}
+
+// What came of your bubbles with a friend, or with any friend with `friendId` null, in the last 90 days. Done counts by
+// its done day, skipped and expired by the bubble's day; bubbles in Recently deleted don't count.
+async function answeredWith(db: Pick<pg.Pool, "query">, userId: string, friendId: string | null, today: string): Promise<(Answered & { friendId: string })[]> {
+  const answered = await db.query<Answered & { friendId: string }>(
+    `select m.friend_id::text as "friendId", b.counts_as as "countsAs", m.state, on_day::text as on
+     from bubble_members m join bubbles b on b.id = m.bubble_id,
+          lateral (select case when m.state = 'done' then m.done_on else b.day end as on_day) d
+     where m.user_id = $1 and m.friend_id is not null and ($2::uuid is null or m.friend_id = $2::uuid)
+       and m.state in ('done', 'skipped', 'expired') and b.deleted_at is null and on_day between $3 and $4`,
+    [userId, friendId, addDays(today, -PATTERN_DAYS), today],
+  );
+  return answered.rows;
 }
 
 // Who will see what the AI writes with the facts: you (Nudge's own answer or suggestion), one friend (a text drafted
@@ -95,6 +130,8 @@ export function reachOf(line: Pick<Fact, "share" | "writtenOn" | "friendIds" | "
 export interface KnowsStore {
   // What Nudge knows about your friend, on your `today`; null when they aren't yours or are in Recently deleted.
   knows(userId: string, friendId: string, today: string): Promise<Knows | null>;
+  // Everything Nudge knows, on your `today`: friends with nothing are left out, the most known first.
+  knowsAll(userId: string, today: string): Promise<KnowsAll>;
   // Hides the pattern from then on; false when the friend isn't yours or is in Recently deleted.
   hidePattern(userId: string, friendId: string, key: string): Promise<boolean>;
 }
@@ -118,17 +155,30 @@ export function createKnowsStore(pool: pg.Pool): KnowsStore {
          order by until desc, n.day desc, l.position limit ${String(REPLACED_SHOWN)}`,
         [userId, friendId],
       );
-      // Done counts by its done day, skipped and expired by the bubble's day; bubbles in Recently deleted don't count.
-      const answered = await pool.query<Answered>(
-        `select b.counts_as as "countsAs", m.state, on_day::text as on
-         from bubble_members m join bubbles b on b.id = m.bubble_id,
-              lateral (select case when m.state = 'done' then m.done_on else b.day end as on_day) d
-         where m.user_id = $1 and m.friend_id = $2 and m.state in ('done', 'skipped', 'expired') and b.deleted_at is null
-           and on_day between $3 and $4`,
-        [userId, friendId, addDays(today, -PATTERN_DAYS), today],
-      );
+      const answered = await answeredWith(pool, userId, friendId, today);
       const name = plainName(shortNameOf({ firstName: row.first_name, lastName: row.last_name }, row.shared));
-      return { facts, patterns: patternsFor(answered.rows, name, row.hidden_patterns, today), replaced: replaced.rows };
+      return { facts, patterns: patternsFor(answered, name, row.hidden_patterns, today), replaced: replaced.rows };
+    },
+
+    async knowsAll(userId, today) {
+      const [you, facts, answered, friends] = await Promise.all([
+        factsAboutYou(pool, userId),
+        currentFacts(pool, userId, null),
+        answeredWith(pool, userId, null, today),
+        pool.query<{ id: string; first_name: string; last_name: string | null; shared: boolean; hidden_patterns: string[] }>(
+          `select f.id::text as id, coalesce(f.first_name, f.name) as first_name, f.last_name, ${firstNameShared("f")} as shared, f.hidden_patterns
+           from friends f where f.user_id = $1 and f.deleted_at is null order by f.id`,
+          [userId],
+        ),
+      ]);
+      const known = friends.rows.flatMap((f) => {
+        const name = plainName(shortNameOf({ firstName: f.first_name, lastName: f.last_name }, f.shared));
+        const patterns = patternsFor(answered.filter((x) => x.friendId === f.id), name, f.hidden_patterns, today);
+        const items = [...facts.filter((x) => x.friendIds.includes(f.id)), ...patterns];
+        const newest = items[0];
+        return newest === undefined ? [] : [{ friendId: f.id, count: items.length, newest: newest.text }];
+      });
+      return { you, friends: known.sort((a, b) => b.count - a.count) };
     },
 
     async hidePattern(userId, friendId, key) {

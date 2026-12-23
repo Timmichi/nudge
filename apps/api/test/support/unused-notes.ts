@@ -21,5 +21,6 @@ export const unusedNotes: NoteStore & PageStore & PageSaver & NoteBin & LineChan
   search: () => Promise.reject(new Error("notes are not used here")),
   friendLines: () => Promise.reject(new Error("notes are not used here")),
   knows: () => Promise.reject(new Error("notes are not used here")),
+  knowsAll: () => Promise.reject(new Error("notes are not used here")),
   hidePattern: () => Promise.reject(new Error("notes are not used here")),
 };
