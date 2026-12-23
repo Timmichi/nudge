@@ -8,7 +8,7 @@ against the real AI (tests paused 2026-12-20)".
 - [x] **0a. F: OK the tables and routes** in `plan.md` (Tim, 2026-12-23).
 
 Server
-- [ ] **S1. The date rules** (`rules/repeats.ts`, no database). Shows: Every day, Weekdays, Every Tue, Every 2 weeks
+- [x] **S1. The date rules** (`rules/repeats.ts`, no database). Shows: Every day, Weekdays, Every Tue, Every 2 weeks
   from Tue Dec 22, Mon/Wed/Fri, Every month on the 31st (Feb 28, Feb 29 in 2028), an end date, across a
   daylight-saving night and the 3 AM day end; words for each.
 - [ ] **S2. The migration** (`regulars`, `regular_friends`, and `regular_id` and `regular_day` on `bubbles` and

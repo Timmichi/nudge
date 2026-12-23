@@ -1,0 +1,77 @@
+// The dates a repeat names, and its words (specs/016-repeats, "Dates, time zones and daylight saving"). A repeat is a
+// rule that makes one promise or reminder for each date. Pure: days are Nudge days (YYYY-MM-DD, rules/day.ts), so a
+// clock change or a flight never moves a date; only the caller's "today" knows the time zone.
+import { weekdayOf } from "./day-words.js";
+import { addDays, dayNumber } from "./today.js";
+
+// `startsOn` is the first date asked for; the first one made is the first the repeat names on or after it. `endsOn` is
+// the last day it can fall on (null: never ends). Weekdays are 0 Sunday to 6 Saturday.
+export type Repeat = { startsOn: string; endsOn: string | null } & (
+  | { every: "day" }
+  | { every: "week"; interval: 1 | 2; weekdays: number[] }
+  | { every: "month"; monthDay: number }
+);
+
+// The Monday that starts a day's week, as the star week does.
+const mondayOf = (day: string): string => addDays(day, -((weekdayOf(day) + 6) % 7));
+
+// The first date it names, before any end date. Every 2 weeks counts from this one's week, not from `startsOn`'s: set
+// for Tuesdays on a Friday, it starts next Tuesday and then every second week from there.
+function firstNamed(repeat: Repeat): string {
+  let day = repeat.startsOn;
+  while (!fits(repeat, day)) day = addDays(day, 1);
+  return day;
+}
+
+// Whether a day is one of its weekdays or its day of the month, whichever week it is. The 31st is the last day of a
+// shorter month (Tim, 2026-12-23).
+function fits(repeat: Repeat, day: string): boolean {
+  if (repeat.every === "day") return true;
+  if (repeat.every === "week") return repeat.weekdays.includes(weekdayOf(day));
+  const lastOfMonth = addDays(day, 1).endsWith("-01");
+  const date = Number(day.slice(8));
+  return date === repeat.monthDay || (lastOfMonth && date < repeat.monthDay);
+}
+
+// Every date it names from one day to another, both included, in order.
+export function datesBetween(repeat: Repeat, from: string, to: string): string[] {
+  if (repeat.every === "week" && repeat.weekdays.length === 0) return [];
+  const first = firstNamed(repeat);
+  const last = repeat.endsOn !== null && repeat.endsOn < to ? repeat.endsOn : to;
+  const dates: string[] = [];
+  for (let day = from > first ? from : first; day <= last; day = addDays(day, 1)) {
+    if (!fits(repeat, day)) continue;
+    const weeks = (dayNumber(mondayOf(day)) - dayNumber(mondayOf(first))) / 7;
+    if (repeat.every === "week" && weeks % repeat.interval !== 0) continue;
+    dates.push(day);
+  }
+  return dates;
+}
+
+// The first date on or after a day, or null when it has ended. The longest gap between two dates is 31 days.
+export function nextDate(repeat: Repeat, onOrAfter: string): string | null {
+  const from = onOrAfter > repeat.startsOn ? onOrAfter : repeat.startsOn;
+  return datesBetween(repeat, from, addDays(from, 31))[0] ?? null;
+}
+
+const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// "22nd", "1st", "13th".
+function ordinal(n: number): string {
+  const teen = n >= 11 && n <= 13;
+  return `${String(n)}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+}
+
+// How it reads on a card or a row: "Every day", "Weekdays", "Every Tue", "Mon, Wed, Fri", "Every 2 weeks on Tue",
+// "Every month on the 22nd".
+export function repeatWords(repeat: Repeat): string {
+  if (repeat.every === "day") return "Every day";
+  if (repeat.every === "month") return `Every month on the ${ordinal(repeat.monthDay)}`;
+  // Monday first, Sunday last, each once.
+  const days = [1, 2, 3, 4, 5, 6, 0].filter((day) => repeat.weekdays.includes(day));
+  const names = days.map((day) => SHORT[day]).join(", ");
+  if (repeat.interval === 2) return `Every 2 weeks on ${names}`;
+  if (days.length === 7) return "Every day";
+  if (names === "Mon, Tue, Wed, Thu, Fri") return "Weekdays";
+  return days.length === 1 ? `Every ${names}` : names;
+}
