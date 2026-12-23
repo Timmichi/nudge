@@ -45,7 +45,7 @@ const inputs = {
     when: when.describe(`When the line was written, ${WHEN} ${PAST} "" for any time.`),
   }),
   find_promises: z.object({
-    friends: friends.describe(`${ALL_FRIENDS} "me" is the user's promises to themselves.`),
+    friends: friends.describe(ALL_FRIENDS),
     when: when.describe(`The promises' days, ${WHEN} ${PAST} "" for all time.`),
     states: z
       .array(z.enum(promiseStates))
@@ -78,7 +78,7 @@ answer may be in a note you weren't sent, such as who likes something or what th
 every friend with a match: how many lines matched, and up to 2 of them as quotes (20 when you name one friend), each with
 the day it was written. It matches words, not meaning, so add close words ("sushi", "omakase", "japanese"). It never has
 notes about nobody or notes in Recently deleted.`,
-  find_promises: `Counts and lists the user's promises: plans with friends and things they said they'd do. Use it for how
+  find_promises: `Counts and lists the user's promises: plans with friends and things they said they'd do for them. Use it for how
 many promises they made, kept, called off or broke, with whom, or what they promised someone. It gives back the counts for
 everything that matches and up to 20 promises, newest first. It doesn't have nudges, reminders, or a promise's place or
 details.`,
@@ -110,8 +110,7 @@ export type Lookup =
   | { name: "find_notes"; words: string[]; friendIds: string[]; when: DayRange | null }
   | {
       name: "find_promises";
-      // Whose promises: these friends', and yours to yourself with `me`; null for every promise.
-      who: { friendIds: string[]; me: boolean } | null;
+      friendIds: string[];
       when: DayRange | null;
       states: PromiseState[];
       kinds: CountsAs[];
@@ -152,9 +151,7 @@ function lookupFrom(name: string, input: unknown, listed: LabelledFriend[], toda
     }
     case "find_promises": {
       const { friends: labels, when: said, count_by: countBy, ...rest } = read(inputs.find_promises, input);
-      const friendIds = idsOf(labels.filter((label) => label !== "me"), listed);
-      const who = labels.length === 0 ? null : { friendIds, me: labels.includes("me") };
-      return { name, ...rest, who, when: daysNamed(said, today, "past"), countBy };
+      return { name, ...rest, friendIds: idsOf(labels, listed), when: daysNamed(said, today, "past"), countBy };
     }
     case "friend_numbers": {
       const { friends: labels, count_by: countBy, ...rest } = read(inputs.friend_numbers, input);

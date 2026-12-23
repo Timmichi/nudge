@@ -26,7 +26,6 @@ Each read tool takes filters, so a handful of tools answers most questions. `fin
 | "How many promises have I made with Noah since September?" | `find_promises { friends: ["f1"], when: "since September", count_by: "none" }` |
 | "Who do I make the most plans with?" | `find_promises { friends: [], when: "", count_by: "friend" }` |
 | "How many promises did I break last month?" | `find_promises { states: ["broken"], when: "last month" }` |
-| "Do I keep my promises to myself?" | `find_promises { friends: ["me"], count_by: "state" }` |
 | "How often did I move plans with Sam this year?" | `find_promises { friends: ["f3"], states: ["moved"], when: "this year", count_by: "month" }` |
 
 Code reads `when` with the chat's own day rules (`rules/line-dates.ts`), so Claude never works out a date.
@@ -87,7 +86,7 @@ phrasings are what you might type; Claude picks the tool and fills in the filter
 | Tool | Read or write | Inputs | Returns or proposes | Tables | What you'd say | When |
 |---|---|---|---|---|---|---|
 | `find_notes` | read | words: 0 to 5 words Claude picks (the thing and close words); friends: labels, empty for all; when: your words for when it was written, or empty | Every friend with a match: name, how many lines matched, and up to 2 as quotes (up to 20 when one friend is named), each with written day, date, who it may reach; facts from What Nudge knows. A safety limit of 100 quoted lines; past it every friend is still listed by name and count, and the result says how many friends and lines were left unquoted | note_lines, note_tags, note_line_dates, notes, friends | "Which of my friends would be down to grab sushi?"; "What did I note about Sam's job?"; "Did Mom have an operation?"; "Who's into hiking?"; "What did I write about Priya last week?" | Now |
-| `find_promises` | read | friends: labels, "me", or empty for all; when: day words or empty for all time; states: open, kept, called_off, broken, they_cancelled, moved; kinds: Counts as kinds; words: in the title, or empty; count_by: none, friend, month, state or kind | Counts (made, kept, called off, broken, they cancelled, open), grouped by count_by, and up to 20 promises newest first, each with a ref for a proposal | bubbles, bubble_members, friends | "How many promises have I made with Noah since September?"; "Who do I make the most plans with?"; "How many promises did I break last month?"; "What did I promise Priya?"; "Do I keep my promises to myself?" | Now |
+| `find_promises` | read | friends: labels, or empty for all; when: day words or empty for all time; states: open, kept, called_off, broken, they_cancelled, moved; kinds: Counts as kinds; words: in the title, or empty; count_by: none, friend, month, state or kind | Counts (made, kept, called off, broken, they cancelled, open), grouped by count_by, and up to 20 promises newest first, each with a ref for a proposal | bubbles, bubble_members, friends | "How many promises have I made with Noah since September?"; "Who do I make the most plans with?"; "How many promises did I break last month?"; "What did I promise Priya?" | Now |
 | `friend_numbers` | read | friends: labels, empty for all; pronouns: she, he, they, not_set, empty for all; days: 7 to 365 (default 90); sort: most_done, most_met_up, rhythm_kept, longest_since; most: 1 to 20; count_by: none or pronouns | Per friend: rhythm, days kept on rhythm, last time you did something, last meet-up, how many of each, promises counted, pips, on a break; with count_by pronouns, how many friends have each | friends, bubbles, bubble_members, friend_changes (Later) | "Who are my closest friends?"; "Who do I keep the rhythm with the most?"; "Who haven't I seen in a while?"; "How am I doing with Leo?"; "What's my ratio of girls to guys?"; "Which of my guy friends haven't I seen in a while?" | Now |
 | `days` | read | when: day words ("this weekend", "last Saturday"), at most 92 days; empty for the next 14 | Each day's promises, reminders and (for today) nudges, at most 30, each with a ref | bubbles, bubble_members, reminders, friends | "What do I have this weekend?"; "Am I free Friday night?"; "What's on next week?"; "What did I do last Saturday?" | Now |
 | propose_promise, propose_reminder, propose_note | write (proposal) | Today's card fields (what, day words, time words, friends, Counts as, ping) | A filled card; the tap saves it through POST /v1/bubbles, POST /v1/reminders, POST /v1/notes/today/lines | bubbles, bubble_members, reminders, reminder_pings, notes, note_lines | "Dinner with Noah Friday at 7"; "Remind me to call Mom Sunday"; "Add to my notes: Priya's vegetarian"; "Noah is going to Indonesia in 4 months" | Now (built: the answer form's cards) |
@@ -108,7 +107,7 @@ phrasings are what you might type; Claude picks the tool and fills in the filter
 
 Claude names a friend by the label it already has ("f2", spec decision 11), never an id; code turns the label into
 the friend, and an unknown label is an error, never another friend. Every input is required, "" or [] meaning none,
-so the tools stay small for the answer form's grammar (spec, "The loop"). Code checks every input with Zod before
+so the tools stay small beside the answer form (spec, "The loop": Anthropic compiles the two together). Code checks every input with Zod before
 running anything, and each result goes back as JSON inside the tool result. Items that a write tool could later act on
 carry a ref ("p3", "r2"), which the server maps to the item for this message only. Every query is filtered to you by code: notes and friends by
 their `user_id`; promises, which have no owner column, through `bubble_members` to your friends.
@@ -143,7 +142,7 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
 
 **`find_promises`: promises counted and listed.**
 - Input: `{ "friends": ["f1"], "when": "since September", "states": [], "kinds": [], "words": "", "count_by": "none" }`.
-  `friends`: labels, "me" for promises to yourself, or [] for all. `when`: your words for the days, or "" for all
+  `friends`: labels, or [] for all. `when`: your words for the days, or "" for all
   time. `states`: any of `open`, `kept`, `called_off`, `broken`, `they_cancelled`, `moved`, or [] for all. `kinds`:
   Counts as kinds, or []. `words`: words in the title, or "". `count_by`: `none`, `friend`, `month`, `state` or `kind`.
 - Days come from code: `when` is read against today by `askedDays` (`rules/asked-days.ts`), with "since …", "before …",

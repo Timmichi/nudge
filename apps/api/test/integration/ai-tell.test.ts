@@ -85,7 +85,7 @@ const ask = (text: string, about: TellAsk["about"] = null): TellAsk => ({
   saved: [],
 });
 // A person as Nudge gives them: the name as written, and the friend's ref or the refs it's between.
-const who = (name: string, friend: string | null = null, between: string[] = []) => ({ name, friend, between });
+const who = (name: string, friend = "", between: string[] = []) => ({ name, friend, between });
 const dinner = {
   kind: "promise",
   ref: "",
@@ -96,7 +96,7 @@ const dinner = {
   dayFromNote: 0,
   time: "19:00",
   timeWords: "",
-  friends: [who("noah", "f1"), who("Lily"), who("Sam", null, ["f2", "f3"])],
+  friends: [who("noah", "f1"), who("Lily"), who("Sam", "", ["f2", "f3"])],
   countsAs: "meet_up",
   pings: [{ day: "2031-07-18", time: "18:00", dayAsDate: "", timeWords: "" }],
   needed: [],
@@ -374,7 +374,7 @@ describe("tell", () => {
       (await tell(fakeAnthropic(message({ line, ...formAnswer(answer) })).ai, pool, user, { ...ask("Lunch with Lily, call Noah, dinner with Sam"), turns }, randomUUID(), NOW)) as { line?: string };
     const cardsOf = (...list: object[]) => ({ kind: "cards", cards: list });
     expect((await said("Here's lunch with Lily.", cardsOf(lunch))).line).toBe("Who is Lily?");
-    expect((await said("Dinner with Sam.", cardsOf({ ...dinner, what: "Dinner with Sam", friends: [who("sam", null, ["f2", "f3"])] }))).line).toBe(
+    expect((await said("Dinner with Sam.", cardsOf({ ...dinner, what: "Dinner with Sam", friends: [who("sam", "", ["f2", "f3"])] }))).line).toBe(
       "Which Sam do you mean, Sam K. or Sam L.?",
     );
     const asked = [{ from: "nudge" as const, text: 'Who is Lily?\npromise: "Lunch with Lily", with Lily' }];
@@ -864,6 +864,23 @@ describe("tell", () => {
     const ideas = formAnswer({ kind: "ideas", ideas: [idea, { ...idea, friends: ["f3"] }, { ...idea, friends: ["f2"] }] });
     const forNoah = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for Noah and sam lee", about), randomUUID(), NOW);
     expect(forNoah).toMatchObject({ answer: { ideas: [{ friendIds: [NOAH] }, { friendIds: [NOAH, SAM_L] }, { friendIds: [NOAH] }] } });
+  });
+
+  // The form says no friend as "" (tell.ts, PersonForm): a string-or-null there makes the form too big for Anthropic
+  // beside the look-ups. Break: "" or a ref not on the list taken as a friend, or a real ref no longer picking one.
+  it("reads an empty friend as no friend, on every kind of card", async () => {
+    const user = await newUser();
+    const people = async (name: string, ref: string) => {
+      const friend = who(name, ref);
+      const reminder = { kind: "reminder", ref: "", what: "Buy soup", details: "", friend, happensOn: "", happensOnAsDate: "", dayFromNote: 0, pings: [{ day: "Friday", time: "", dayAsDate: "", timeWords: "" }], needed: [] };
+      const three = message(cards({ ...dinner, what: "Dinner", friends: [friend] }, reminder, { kind: "note", line: "Starts at Acme", friend }));
+      const told = await tell(fakeAnthropic(three).ai, pool, user, ask(`${name} things friday`), randomUUID(), NOW);
+      const shown = (told as { answer: { cards: { friendIds?: string[]; friendId?: string | null; unknownNames: string[] }[] } }).answer.cards;
+      return shown.map((card) => [card.friendIds ?? card.friendId, card.unknownNames]);
+    };
+    expect(await people("Lily", "")).toEqual([[[], ["Lily"]], [null, ["Lily"]], [null, ["Lily"]]]);
+    expect(await people("Lily", "f9")).toEqual([[[], ["Lily"]], [null, ["Lily"]], [null, ["Lily"]]]);
+    expect(await people("Noah", "f1")).toEqual([[[NOAH], []], [NOAH, []], [NOAH, []]]);
   });
 
   // From /code-review. Break: a bare Sam never picked, "Lee" after "Which Sam?" not taken, "Call Jeum" left, a full
