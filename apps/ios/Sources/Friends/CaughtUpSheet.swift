@@ -16,6 +16,7 @@ struct CaughtUpSheet: View {
     @State private var id = UUID()
     @State private var kind: CountsAs?
     @State private var remember = ""
+    @FocusState private var rememberTyping: Bool
     /// The day it happened, "YYYY-MM-DD"; nil is today.
     @State private var day: String?
     /// The week as tiles, worked out when "Earlier?" opens; nil until then.
@@ -25,9 +26,6 @@ struct CaughtUpSheet: View {
     /// Save sends the same again.
     @State private var failed = false
 
-    /// The server keeps at most 2,000 UTF-16 units of details (a JavaScript string's length).
-    private static let rememberLimit = 2000
-
     var body: some View {
         NudgeSheet(eyebrow: "We caught up") {
             PersonChip(
@@ -35,8 +33,21 @@ struct CaughtUpSheet: View {
             Text("What did you do?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
             Group {
                 CountsAsChips(selection: $kind)
+                // A few lines as it wraps, then it scrolls, as Welcome back's note does (`RememberField`).
                 NudgeField("Anything to remember about \(plainName(friend.name))?") {
-                    TextField("Optional", text: $remember).submitLabel(.done)
+                    VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                        TextField("Optional", text: $remember, axis: .vertical).lineLimit(1...4)
+                            .submitLabel(.done).focused($rememberTyping)
+                            .accessibilityIdentifier("caught-up-remember")
+                            .limited($remember, to: .details)
+                            // Its ✓ key puts the keyboard away, as when it was one line; pasted lines stay.
+                            .onChange(of: remember) { old, typed in
+                                guard let kept = TypedChange.withoutReturn(from: old, to: typed) else { return }
+                                remember = TypedLimit.details.fitted(kept, from: old)
+                                rememberTyping = false
+                            }
+                        LimitCounter(text: remember, limit: .details)
+                    }
                 }
                 when
             }
@@ -61,12 +72,6 @@ struct CaughtUpSheet: View {
             let fresh = Self.days()
             week = fresh
             if !fresh.contains(where: { $0.sent == day }) { day = nil }
-        }
-        .onChange(of: remember) { _, typed in
-            guard typed.utf16.count > Self.rememberLimit else { return }
-            var cut = typed
-            while cut.utf16.count > Self.rememberLimit { cut.removeLast() }
-            remember = cut
         }
     }
 
