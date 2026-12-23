@@ -256,6 +256,17 @@ describe("nudges from notes overnight", () => {
     ]);
   });
 
+  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent. Break: a number saved in the
+  // friend's name sent as typed, above their lines.
+  it("hides a phone number saved in the friend's name", async () => {
+    const a = await person();
+    const noah = await friendOf(a.id, "Noah 415 555 0132");
+    await noteLine(a.id, "Noah is sick", "2026-12-12", [noah]);
+    const { ai, sent } = fakeAi(() => null);
+    await createNudgeMaker(pool, ai).prepare(a, DAY, NOW);
+    expect(blocksOf(sent[0] as MessageCreateParamsNonStreaming)[0]?.friend).toBe("Noah [phone 1]");
+  });
+
   // "The quote is in the line." Break: trusting the AI's quote, or saving words that fail the title checks.
   it("makes nothing when the quote isn't in the line, or the nudge breaks the rules", async () => {
     const a = await person();

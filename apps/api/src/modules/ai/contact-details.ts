@@ -58,8 +58,8 @@ function withoutPhones(run: string, swap: (phone: string) => string): string {
   return clear ? run.replace(KNOWN, (part: string, notPhone?: string) => notPhone ?? swap(part)) : swap(run);
 }
 
-// A marker, with the space before it, to take out.
-const MARKER = / ?\[(?:email|phone) \d+\]/g;
+// A marker, with the space before it, to take out ("[Phone 1]" too, as an answer may start a sentence with one).
+const MARKER = / ?\[(?:email|phone) \d+\]/gi;
 
 export interface Masked {
   // Each text as it is sent, with markers in place of the details.

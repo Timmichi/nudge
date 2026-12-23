@@ -9,6 +9,8 @@ import { MODEL, type AiUser, type Db } from "./calls.js";
 import {
   askCounted,
   formatOf,
+  friendHidden,
+  hiding,
   HOW_TO_WRITE,
   NOTES_RULE,
   parsed,
@@ -77,13 +79,16 @@ function requestFor(ask: RerollAsk): MessageCreateParamsNonStreaming {
   const kind = madeInto(ask);
   const words = wants(ask);
   const how = ask.how === "make_it" ? `Make it count as ${String(kind)}: every nudge is that kind.` : HOW[ask.how];
-  const sent = { friend: sentAbout(ask.friend), current: ask.current, how, ...(words === undefined ? {} : { wants: words }) };
+  const hide = hiding();
+  const friend = friendHidden(ask.friend, hide);
+  const current = { ...ask.current, text: hide(ask.current.text), details: hide(ask.current.details) };
+  const sent = { friend: sentAbout(friend), current, how, ...(words === undefined ? {} : { wants: hide(words) }) };
   return {
     model: MODEL,
     max_tokens: 1_500,
     output_config: { effort: "low", format: formatOf(Answer) },
     system: SYSTEM,
-    messages: [{ role: "user", content: withNotes(sent, [ask.friend]) }],
+    messages: [{ role: "user", content: withNotes(sent, [friend], hide) }],
   };
 }
 

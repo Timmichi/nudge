@@ -145,6 +145,46 @@ describe("draftText", () => {
     expect(await logged(user.id)).toMatchObject([{ result: "ok" }]);
   });
 
+  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent; the bubble's own come back letter
+  // for letter when the draft uses them. Break: the bubble's what, details or the friend's name sent as typed, the marker
+  // left in the text, or the number written another way.
+  it("masks the bubble's own phone numbers and emails, and puts back the ones the draft uses", async () => {
+    const { user, draft } = await newUser();
+    const bubble = { ...ask, shortName: "Noah 212 555 0177", what: "Send Noah my number, +1 (415) 555–0199", details: "Or my email, a$&b@example.com" };
+    const anthropic = fakeAnthropic(answer("Hey Noah, my new number is [phone 1]. Text me!"));
+    expect(await draftText(anthropic.ai, pool, user, bubble, draft, NOW)).toEqual({
+      status: "drafted",
+      text: "Hey Noah, my new number is +1 (415) 555–0199. Text me!",
+    });
+    expect(userContent(anthropic.sent)).toEqual({
+      friend: "Noah [phone 2]",
+      what: "Send Noah my number, [phone 1]",
+      details: "Or my email, [email 1]",
+      kind: "text",
+    });
+    const other = await draftText(fakeAnthropic(answer("Write to me at [email 1]")).ai, pool, user, bubble, draft, NOW);
+    expect(other).toEqual({ status: "drafted", text: "Write to me at a$&b@example.com" });
+    // The number in the friend's name isn't for the text: no draft, instead of one with a hole or a marker.
+    expect(await draftText(fakeAnthropic(answer("Hey Noah [phone 2]")).ai, pool, user, bubble, draft, NOW)).toEqual({ status: "nudge_unavailable" });
+  });
+
+  // A change must keep the details in your words now, and may use the bubble's. "A marker from change is never put
+  // back", even one the bubble has too. Break: a change refused for leaving out the bubble's number, your own words'
+  // number lost, or an address you said not to mention put in.
+  it("on a change, keeps your words' details, may use the bubble's, and never uses the change's", async () => {
+    const { user, draft } = await newUser();
+    const bubble = { ...ask, details: "Her number is 415-555-0199, or ana@x.com" };
+    const change = { asked: "don't mention ana@x.com", current: "Call me on 650-555-0111" };
+    const changed = async (text: string) => {
+      const drafted = await draftText(fakeAnthropic(answer(text)).ai, pool, user, { ...bubble, change }, draft, NOW);
+      return drafted.status === "drafted" ? drafted.text : drafted.status;
+    };
+    expect(await changed("Ring me on [phone 1]")).toBe("Ring me on 650-555-0111");
+    expect(await changed("Ring me on [phone 1], or Ana on [phone 2]")).toBe("Ring me on 650-555-0111, or Ana on 415-555-0199");
+    expect(await changed("Ring Ana on [phone 2]")).toBe(change.current);
+    expect(await changed("Ring me on [phone 1], or write to [email 1]")).toBe(change.current);
+  });
+
   // The answer is checked before it's used: 1 to 500 characters (bubbles.draft_text), and a refusal is no draft.
   // Break: an empty or over-long draft passed on (the save fails), or a refusal answered as words.
   it.each([

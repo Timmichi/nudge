@@ -142,6 +142,25 @@ describe("writeNudges", () => {
     });
   });
 
+  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent. One set of markers a call, so a
+  // number in a title and in a note is the same one. A nudge holding a marker is never used, however it's written.
+  // Break: a title, a name or a note sent as typed, or "[phone 1]" in a bubble.
+  it("hide phone numbers and emails in names, titles and notes, and never use a nudge with a marker", async () => {
+    const user = await newUser();
+    const ring = { text: "Ring [phone 1]", details: "", countsAs: "call" };
+    const write = { text: "Send a photo", details: "To [Email 1].", countsAs: "text" };
+    const anthropic = fakeAnthropic(message({ friends: [{ friend: 1, nudges: [ring, write, coffee] }, { friend: 2, nudges: [ring, write] }] }));
+    const title = "Call Noah on (415) 555-0132";
+    const about = { ...noah, recent: [{ title, countsAs: "call" as const, outcome: "done" }], notes: { ...NO_NOTES, facts: ["His mom is on (415) 555-0188, Noah on (415) 555-0132"] } };
+    const named = { ...sam, shortName: "Sam sam@example.com" };
+    expect((await writeNudges(anthropic.ai, pool, user, [about, named], NOW)).nudges).toEqual([coffee, fromList]);
+    const sent = JSON.stringify(anthropic.sent[0]?.messages);
+    expect(sent).toContain("Call Noah on [phone 1]");
+    expect(sent).toContain("His mom is on [phone 2], Noah on [phone 1]");
+    expect(sent).toContain("Sam [email 1]");
+    expect([sent.includes("555"), sent.includes("example.com")]).toEqual([false, false]);
+  });
+
   // Break: reading the answer without checking for a refusal, or retrying it.
   it("fall back to the list on a refusal, which is logged and charged", async () => {
     const user = await newUser();

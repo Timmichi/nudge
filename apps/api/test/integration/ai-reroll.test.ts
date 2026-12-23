@@ -90,6 +90,26 @@ describe("rerollNudge", () => {
     expect(await logged(user.id)).toEqual([{ purpose: "reroll", result: "ok" }]);
   });
 
+  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent, and a reroll never shows a
+  // marker. Break: the current nudge, your words, a title or the friend's name sent as typed; or "[phone 1]" in the new
+  // nudge, where with no other to use the roll isn't used.
+  it("hides phone numbers and emails, and never gives a nudge with a marker", async () => {
+    const user = await newUser();
+    const ring = { text: "Ring [phone 1]", details: "", countsAs: "call" };
+    const friend = { ...ask.friend, shortName: "Noah noah@example.com", recent: [{ title: "Text 415-555-0132", countsAs: "text" as const, outcome: "done" }] };
+    const current = { text: "Call 415-555-0132", details: "Or write to noah@example.com.", countsAs: "call" as const };
+    const tell = { friend, current, how: "tell" as const, words: "use his new number, 650 555 0199" };
+    const anthropic = fakeAnthropic(answer([ring, coffee]));
+    expect(await rerollNudge(anthropic.ai, pool, user, tell, NOW)).toEqual({ status: "rerolled", nudge: coffee });
+    expect(userContent(anthropic.sent)).toEqual({
+      friend: { name: "Noah [email 1]", rhythm: "every 7 days", due: "Sat Mar 15", recent: [{ title: "Text [phone 1]", countsAs: "text", outcome: "done" }] },
+      current: { text: "Call [phone 1]", details: "Or write to [email 1].", countsAs: "call" },
+      how: 'What the user wants, in "wants".',
+      wants: "use his new number, [phone 2]",
+    });
+    expect(await rerollNudge(fakeAnthropic(answer([ring])).ai, pool, user, tell, NOW)).toEqual({ status: "nudge_unavailable" });
+  });
+
   // Prompt injection. Break: trusting what comes back when your words ask for another format; it's checked like any
   // answer, and one with nothing that passes is a bad answer (it counts: Anthropic answered).
   it("checks the answer whatever your words asked for", async () => {
