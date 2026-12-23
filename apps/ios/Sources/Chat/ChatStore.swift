@@ -704,6 +704,8 @@ import Observation
         else { return }
         card.notNow = true
         items[index].body = .card(card, saved: nil)
+        // Turned down: why its save didn't go through no longer matters, and "Not saved" shows.
+        problems[id] = nil
         keep()
     }
 
@@ -781,7 +783,7 @@ import Observation
 
     /// Another promise card in this chat already saved as this same promise (same words, a friend in common or nobody
     /// on either, same day and time): saving this one would make a second copy you could break (Tim's two "Call Rachel
-    /// about Bible reading", staging 2026-12-22). The chat is kept until 3 AM, so this holds after the app restarts.
+    /// about Bible reading", staging 2026-12-22). Earlier days count too, and it holds after the app restarts.
     private func promisedHere(_ card: ProposedCard, besides id: UUID) -> Bool {
         items.contains { item in
             guard item.id != id, case .card(let saved, let words?) = item.body, saved.kind == .promise, !words.isEmpty
@@ -975,8 +977,10 @@ import Observation
         return fields
     }
 
-    /// Lights what changed, and puts it out a moment later.
+    /// Lights what changed, and puts it out a moment later. Why the card's last save didn't go through goes too: it was
+    /// about the card as it was.
     func light(_ card: UUID, _ parts: Set<ChatPromisePart>) {
+        problems[card] = nil
         lit[card] = parts
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1400))

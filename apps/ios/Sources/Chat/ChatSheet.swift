@@ -565,25 +565,27 @@ struct ChatSheet: View {
                 ChatNoteFields(line: card.what, friend: card.friendIds.first.map(store.name))
             }
         } footer: {
-            if card.offered == true {
-                // Talk first: Nudge offered it. Not now leaves it as "Not saved", with the save as a link.
-                ChatOfferButtons(
-                    words.button, notNow: card.notNow == true, canSave: card.ready && store.edit == nil,
-                    saving: store.saving.contains(id),
-                    onSave: { Task { await store.save(id, savedWords: words.saved) } },
-                    onNotNow: { store.leaveOffer(id) }
-                )
-                .disabled(store.edit != nil)
-            } else {
-                NudgeButton(words.button, systemImage: "checkmark", isLoading: store.saving.contains(id)) {
-                    Task { await store.save(id, savedWords: words.saved) }
+            let save = { _ = Task { await store.save(id, savedWords: words.saved) } }
+            let notNow = { store.leaveOffer(id) }
+            ChatSaveRow(
+                problem: store.problems[id], save: words.button, canSave: card.ready, onSave: save,
+                onNotNow: card.offered == true && card.notNow != true ? notNow : nil
+            ) {
+                if card.offered == true {
+                    // Talk first: Nudge offered it. Not now leaves it as "Not saved", with the save as a link.
+                    ChatOfferButtons(
+                        words.button, notNow: card.notNow == true, canSave: card.ready,
+                        saving: store.saving.contains(id), onSave: save, onNotNow: notNow
+                    )
+                } else {
+                    NudgeButton(
+                        words.button, systemImage: "checkmark", isLoading: store.saving.contains(id), action: save
+                    )
+                    .disabled(!card.ready)
                 }
-                // Waits while a part is open, until it's kept or put back.
-                .disabled(!card.ready || store.edit != nil)
             }
-            if let problem = store.problems[id] {
-                Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-            }
+            // Waits while a part is open, until it's kept or put back.
+            .disabled(store.edit != nil)
         }
     }
 

@@ -481,6 +481,29 @@ import Testing
         #expect(cards(store).map(\.1) == ["Promised", "Promised"])
     }
 
+    /// "You already promised this" takes the button's place on the card, so it goes once the card is another promise.
+    /// Break: it still showing after the day is changed by hand.
+    @Test func changingTheCardTakesAlreadyPromisedOff() async throws {
+        let (store, server) = store([
+            Self.dinner(on: "2099-12-18"), .json(.created, Self.bubble), .json(.noContent, "{}"),
+            Self.dinner(on: "2099-12-18"),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        let first = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        await store.save(first.id, savedWords: "Promised")
+        // The save's POST /v1/agent/saved goes on its own; it takes its answer before the next message.
+        for _ in 0..<2000 where server.requests.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
+        await store.send("again")
+        let second = try #require(store.items.last { if case .card(_, nil) = $0.body { true } else { false } })
+        await store.save(second.id, savedWords: "Promised")
+        #expect(store.problems[second.id] == ChatWords.alreadyPromised)
+
+        store.startEditing(second.id, .day)
+        store.pick(day: "2099-12-19")
+        store.keepEdit()
+        #expect(store.problems[second.id] == nil)
+    }
+
     /// Tim on staging, 2026-12-22: several cards in one answer, and he couldn't save them. Each card that has what it
     /// needs saves on its own, a promise and a reminder from the same answer both. Break: one card's save, or the
     /// answer, holding the other card back.

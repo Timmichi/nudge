@@ -50,6 +50,81 @@ public struct ChatOfferButtons: View {
     }
 }
 
+/// A card's buttons, and why its save didn't go through ("You already promised this. To make another, tap Promise it
+/// again."): the words take the buttons' place, with the save as a link beside them as after Not now, so the card keeps
+/// its size. A card Nudge offered keeps its Not now there too. The buttons stay laid out under the words.
+public struct ChatSaveRow<Buttons: View>: View {
+    let problem: String?
+    let save: String
+    let canSave: Bool
+    let onSave: () -> Void
+    let onNotNow: (() -> Void)?
+    let buttons: Buttons
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// - Parameters:
+    ///   - problem: why the save didn't go through, nil while there's nothing to say.
+    ///   - save: the card's save ("Promise it"), shown as the link.
+    ///   - canSave: false while the card needs something, or a part of it is open.
+    ///   - onNotNow: Not now, for a card Nudge offered that isn't turned down yet; nil shows no Not now.
+    public init(
+        problem: String?, save: String, canSave: Bool = true, onSave: @escaping () -> Void,
+        onNotNow: (() -> Void)? = nil, @ViewBuilder buttons: () -> Buttons
+    ) {
+        self.problem = problem
+        self.save = save
+        self.canSave = canSave
+        self.onSave = onSave
+        self.onNotNow = onNotNow
+        self.buttons = buttons()
+    }
+
+    public var body: some View {
+        // At the largest text sizes the words don't fit beside the links: they get their own lines, and the card grows.
+        if let problem, textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                words(problem)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NudgeSpace.m) { links }
+                    VStack(alignment: .leading, spacing: 0) { links }
+                }
+            }
+        } else {
+            buttons.opacity(problem == nil ? 1 : 0).allowsHitTesting(problem == nil).accessibilityHidden(problem != nil)
+                .overlay {
+                    if let problem {
+                        HStack(spacing: NudgeSpace.m) {
+                            // Fits at the usual text size; larger text shrinks a little rather than being cut.
+                            words(problem).minimumScaleFactor(0.7)
+                            links
+                        }
+                    }
+                }
+        }
+    }
+
+    private func words(_ problem: String) -> some View {
+        Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var links: some View {
+        if let onNotNow {
+            link("Not now", NudgeFont.body(14, .medium, relativeTo: .body), action: onNotNow)
+                .foregroundStyle(NudgeColor.inkSoft)
+        }
+        link(save, NudgeFont.body(14, .bold, relativeTo: .body), action: onSave)
+            .foregroundStyle(NudgeColor.maroon).disabled(!canSave)
+    }
+
+    private func link(_ words: String, _ font: Font, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(words).font(font).fixedSize().frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// The day of a note Nudge's reply used ("Mon, Dec 21"), as a small glass chip under the reply (talk first).
 struct NoteDayChip: View {
     let day: String
@@ -69,17 +144,18 @@ struct NoteDayChip: View {
 
 /// Every state of talking with Nudge, for previews, the gallery and the snapshot tests (board row "talk first, save when
 /// you're ready"): a reply from two notes, the offer, promised, and Not now; and a guessed day and time (board
-/// "Guessed day marker"), as offered and while its tray is open.
+/// "Guessed day marker"), as offered and while its tray is open; and a save that didn't go through, in two lines and one.
 public struct ChatTalkStates: View {
     /// The replies and the offer; or the card promised and after Not now: the snapshot takes them apart to keep each
     /// picture under the repo's 200 KB.
-    public enum Part: Sendable { case offer, after, guess }
+    public enum Part: Sendable { case offer, after, guess, problem }
     let parts: Set<Part>
 
-    public init(_ parts: Set<Part> = [.offer, .after, .guess]) { self.parts = parts }
+    public init(_ parts: Set<Part> = [.offer, .after, .guess, .problem]) { self.parts = parts }
 
     private func card(
-        saved: String? = nil, notNow: Bool = false, guessed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil
+        saved: String? = nil, notNow: Bool = false, guessed: Set<ChatPromisePart> = [],
+        editing: ChatPromisePart? = nil, problem: String? = nil
     ) -> some View {
         ChatCard(eyebrow: "New promise · Priya", saved: saved) {
             ChatPromiseFields(
@@ -88,7 +164,9 @@ public struct ChatTalkStates: View {
                 editing: editing, guessed: guessed, saved: saved != nil
             ) { _ in }
         } footer: {
-            ChatOfferButtons("Promise it", notNow: notNow, onSave: {}, onNotNow: {})
+            ChatSaveRow(problem: problem, save: "Promise it", onSave: {}, onNotNow: notNow ? nil : {}) {
+                ChatOfferButtons("Promise it", notNow: notNow, onSave: {}, onNotNow: {})
+            }
         }
     }
 
@@ -108,6 +186,10 @@ public struct ChatTalkStates: View {
             if parts.contains(.guess) {
                 card(guessed: [.day, .time])
                 card(guessed: [.day], editing: .day)
+            }
+            if parts.contains(.problem) {
+                card(problem: "You already promised this. To make another, tap Promise it again.")
+                card(problem: "Couldn't save · Try again")
             }
         }
     }
