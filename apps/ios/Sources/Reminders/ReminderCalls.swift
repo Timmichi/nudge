@@ -44,7 +44,8 @@ struct ReminderDraft: Equatable, Sendable {
     /// nil for Just me.
     var friendId: String?
     var happensOn: String?
-    /// The pings; nil leaves them to the server's default, [] with no `happensOn` is No day yet.
+    /// The pings; nil leaves them to the server's default (one-tap Remind me: today at 9 AM or an hour from now); []
+    /// with no `happensOn` is No day yet, and with one, that day with no ping.
     var pings: [ReminderItem.Ping]?
     /// Remind me instead: the just-in-time or birthday nudge it answers, Skipped as it's made.
     var fromBubbleId: String?
@@ -65,17 +66,6 @@ struct ReminderDraft: Equatable, Sendable {
 /// The reminder calls (specs/012-reminders, plan.md "Routes"), each read into `Saving.Answer`. The ids sent make each
 /// one safe to repeat.
 enum ReminderCalls {
-    /// GET /v1/reminders/default-pings for a reminder card: with `happensOn`, a week before it at 9 AM (today when
-    /// sooner); without, `day` at 9 AM, or an hour from now once that has passed. nil when it can't be read.
-    static func defaultPings(_ api: Client, day: String, happensOn: String?) async -> [ReminderItem.Ping]? {
-        guard
-            let output = try? await api.defaultPings(
-                query: .init(_for: .reminder, day: happensOn == nil ? day : nil, happensOn: happensOn)),
-            case .ok(let ok) = output, case .json(let body) = ok.body
-        else { return nil }
-        return body.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
-    }
-
     /// GET /v1/reminders/default-pings for a new promise's Remind me row: an hour before its time, 9 AM on its day with
     /// none, and 7 days before too for one more than a week ahead. nil when it can't be read.
     static func promiseDefaults(_ api: Client, day: String, time: String?) async -> [ReminderItem.Ping]? {
@@ -86,8 +76,7 @@ enum ReminderCalls {
     }
 
     /// POST /v1/reminders. A resend with the same `actionId` answers the reminder already made. Refused with
-    /// `past_ping` (a ping not in the future), `no_ping` (WHEN IT HAPPENS with no ping) or `not_found` (the friend is
-    /// gone).
+    /// `past_ping` (a ping not in the future), `bad_request` (a day before today) or `not_found` (the friend is gone).
     static func make(_ api: Client, actionId: String, _ fields: ReminderDraft) async -> Saving.Answer<ReminderItem> {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
