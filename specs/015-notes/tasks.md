@@ -82,7 +82,7 @@ Nothing goes to Voyage AI until there's a key and an Allow on version 3, so ever
   removed (any piece of a split too) are never sent; a phone number goes as "[phone]"; an Allow on version 2 sends
   nothing and keeps the chat; new words get new numbers and stale ones are never saved; deleting a line or the account
   deletes its numbers; no key, no request.
-- [ ] **M3. Close in meaning** (`/v1/notes/search/close`). Shows: no note in both lists; an unrelated note stays out; a
+- [x] **M3. Close in meaning** (`/v1/notes/search/close`). Shows: no note in both lists; an unrelated note stays out; a
   search with crisis words is never sent; Voyage AI slow, down or without a key is an empty list. Timed at 5,000 lines.
 - [ ] **M4. F: Voyage AI's setup** (spec, "Setup for Tim"), once M1 to M3 are live and the iPhone has the version 3 sheet.
 - [ ] **M5. F (or an agent): one live run by hand**, which sets the floor with real notes.

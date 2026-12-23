@@ -28,21 +28,24 @@ export interface LineFinder {
 const LINES = 50;
 
 // A word as an ilike pattern that matches it anywhere, so "100%" is the words "100%", not a wildcard.
-const anywhere = (word: string) => `%${word.replace(/[\\%_]/g, "\\$&")}%`;
+export const anywhere = (word: string) => `%${word.replace(/[\\%_]/g, "\\$&")}%`;
 
-// Your lines tagged to at least one of `friendIds` (or any line when it's empty) and holding every word, those about all
-// of them first, whole days until 50 lines. A friend who isn't yours or is in Recently deleted finds nothing, but still
-// counts toward "all", so deleting one between two pages skips no line. A row comparison puts true after false, so
-// `(about_all, day) < (…)` is everything that comes later in this order.
+// Your lines ($1) on pages outside Recently deleted, tagged to at least one of the friends in $4 (any line when it's
+// empty). A friend who isn't yours or is in Recently deleted finds nothing, but still counts toward "all", so deleting one
+// between two pages skips no line.
+export const LINES_IN_REACH = `
+  select l.id, l.text, l.position, n.id as note_id, n.created_at, n.day,
+    t.friends = cardinality($4::uuid[]) as about_all
+  from note_lines l join notes n on n.id = l.note_id
+  cross join lateral (select count(*) as friends from note_tags t join friends f on f.id = t.friend_id and f.user_id = t.user_id
+    where t.line_id = l.id and t.user_id = l.user_id and t.friend_id = any($4::uuid[]) and t.state in ('you', 'auto') and f.deleted_at is null) t
+  where l.user_id = $1 and n.user_id = $1 and n.deleted_at is null and (t.friends > 0 or cardinality($4::uuid[]) = 0)`;
+
+// Your lines in reach of `friendIds` holding every word, those about all of them first, whole days until 50 lines. A row
+// comparison puts true after false, so `(about_all, day) < (…)` is everything that comes later in this order.
 async function findLines(pool: pg.Pool, userId: string, words: string[], friendIds: string[], after: PageEnd | null): Promise<Found> {
   const found = await pool.query<FoundLine & { older: boolean }>(
-    `with hits as (
-       select l.id, l.position, n.id as note_id, n.created_at, n.day, t.friends = cardinality($4::uuid[]) as about_all
-       from note_lines l join notes n on n.id = l.note_id
-       cross join lateral (select count(*) as friends from note_tags t join friends f on f.id = t.friend_id and f.user_id = t.user_id
-         where t.line_id = l.id and t.user_id = l.user_id and t.friend_id = any($4::uuid[]) and t.state in ('you', 'auto') and f.deleted_at is null) t
-       where l.user_id = $1 and n.user_id = $1 and n.deleted_at is null and l.text ilike all($3::text[])
-         and (t.friends > 0 or cardinality($4::uuid[]) = 0)),
+    `with hits as (select * from (${LINES_IN_REACH}) l where l.text ilike all($3::text[])),
      later as (select * from hits where $5::date is null or (about_all, day) < ($6::boolean, $5::date)),
      days as (select about_all, day, sum(count(*)) over (order by about_all desc, day desc) - count(*) as earlier from later group by about_all, day)
      select ${LINE_COLUMNS}, h.note_id::text as "noteId", h.day::text as day, h.about_all as "aboutAll", exists (select 1 from days where earlier >= $2) as older
