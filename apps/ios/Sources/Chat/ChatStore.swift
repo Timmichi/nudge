@@ -134,6 +134,8 @@ import Observation
     /// An answer on its way is dropped when it comes, and nothing waits to be sent.
     private func dropWaiting() {
         generation += 1
+        // Its "Try again" goes with it: tapped later it would do nothing.
+        if unanswered != nil { removeTryAgain() }
         unanswered = nil
         problems = [:]
         cooking = false
@@ -219,8 +221,12 @@ import Observation
     /// Try again on "Couldn't reach Nudge": the same message, with the same action id.
     func tryAgain() async {
         guard let unanswered, !cooking else { return }
-        items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
+        removeTryAgain()
         await ask(unanswered, shown: true)
+    }
+
+    private func removeTryAgain() {
+        items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
     }
 
     private func ask(_ message: Waiting, shown: Bool) async {
@@ -654,6 +660,7 @@ import Observation
         /// `-sample-chat`: a chat with Nudge's "Dinner with Noah" card, two days from today, with no time, so the
         /// journey test can change a card without the AI (the local API has no AI key).
         func showSample() {
+            if CommandLine.arguments.contains("-sample-history") { return showSampleHistory() }
             // Sent just now, so the bar opens the whole chat.
             lastSent = now()
             if CommandLine.arguments.contains("-sample-ideas") { return showSampleIdeas() }
@@ -673,6 +680,33 @@ import Observation
                     ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
                     ChatItem(body: .card(card, saved: nil)),
                 ]
+        }
+
+        /// `-sample-history` too: yesterday's chat, with a saved promise and a reminder not saved, so the journey test
+        /// sees the days without waiting for 3 AM.
+        private func showSampleHistory() {
+            let yesterday = ChatDay.of(now().addingTimeInterval(-24 * 3600))
+            let card = { (kind: ProposedCard.Kind, what: String) in
+                ProposedCard(
+                    kind: kind, what: what, details: "", day: yesterday, time: "19:00", countsAs: "meet_up",
+                    friendIds: kind == .promise ? ["sample-priya"] : [], unknownNames: [], pings: [], needed: [])
+            }
+            items = [
+                ChatItem(body: .day(yesterday)),
+                ChatItem(body: .you(text: "Dinner with Priya Saturday at 7", answered: true, change: nil)),
+                ChatItem(body: .nudge(line: "Here's the plan.", fromAI: true, turn: "Here's the plan.")),
+                ChatItem(
+                    body: .card(
+                        card(.promise, "Dinner with Priya"), saved: "Promised · Dinner with Priya · Sat 7:00 PM")),
+                ChatItem(
+                    body: .card(
+                        card(.promise, "Dinner at the new ramen place on 24th with Noah and Sam"),
+                        saved: "Promised · Dinner at the new ramen place on 24th with Noah and Sam · Today, 7 PM")),
+                ChatItem(body: .you(text: "Remind me to get Priya a card", answered: true, change: nil)),
+                ChatItem(body: .nudge(line: "Here's a reminder.", fromAI: true, turn: "Here's a reminder.")),
+                ChatItem(body: .card(card(.reminder, "Get Priya a card"), saved: nil)),
+            ]
+            keep()
         }
 
         /// `-sample-ideas` too: "3 ideas for Noah" under a message, so the journey test can pick one without the AI. Noah

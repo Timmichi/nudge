@@ -247,7 +247,9 @@ enum ChatWords {
     /// "Today", "Sat 28" within the next week, "Sat, Dec 19" after, as the promise card words a day.
     static func dayWords(_ day: String, today: String) -> String {
         if day == today { return "Today" }
-        if day <= LocalDay.adding(6, to: today) { return LocalDay.words(day, .dateTime.weekday(.abbreviated).day()) }
+        if day > today, day <= LocalDay.adding(6, to: today) {
+            return LocalDay.words(day, .dateTime.weekday(.abbreviated).day())
+        }
         return LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
@@ -301,20 +303,27 @@ extension ChatItem {
 }
 
 extension ChatWords {
-    /// A card from a day before, as its one line: saved, its saved line split at its first " · " ("Promised", "Dinner
-    /// with Priya · Sat 7:00 PM"); not saved, its kind and words ("Not saved", "Reminder · Get Priya a card").
-    static func historyLine(_ card: ProposedCard, saved: String?) -> (status: String, words: String) {
-        if let saved, let dot = saved.range(of: " · ") {
-            return (String(saved[..<dot.lowerBound]), String(saved[dot.upperBound...]))
+    /// A card from a day before, as its one line: saved, its saved line's status, its words and when ("Promised",
+    /// "Dinner with Priya", "Sat 26, 7 PM"); not saved, its kind and words ("Not saved", "Reminder · Get Priya a card").
+    /// Its day is worded from `today`, as the line kept with it may say "Today" for a day that's gone.
+    static func historyLine(_ card: ProposedCard, saved: String?, today: String) -> (
+        status: String, words: String, when: String
+    ) {
+        if let saved {
+            let status = saved.range(of: " · ").map { String(saved[..<$0.lowerBound]) } ?? saved
+            guard card.kind == .promise else { return (status, card.what, "") }
+            // No month, so the words keep the room.
+            let day = card.day.map { $0 == today ? "Today" : LocalDay.words($0, .dateTime.weekday(.abbreviated).day()) }
+            let when = [day, card.time.map(PromiseItem.clock)].compactMap { $0 }.joined(separator: ", ")
+            return (status, card.what, when)
         }
-        if let saved { return (saved, card.what) }
         let kind =
             switch card.kind {
             case .promise: "Promise"
             case .reminder: "Reminder"
             case .note: "Note"
             }
-        return ("Not saved", "\(kind) · \(card.what)")
+        return ("Not saved", "\(kind) · \(card.what)", "")
     }
 
     /// A divider's words: "Today", "Yesterday", then "Mon, Dec 21" (spec 010, "History"). `today` is the Nudge day.
