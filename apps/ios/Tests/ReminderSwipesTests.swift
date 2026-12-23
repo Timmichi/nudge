@@ -40,6 +40,36 @@ import Testing
         #expect(server.done["r1"] == false)
     }
 
+    // There and back and there again before the first answer: one tick is all the server needs, with its Undo, which is
+    // instant and can be ticked straight over. Break: a request for every swipe, no Undo, an Undo the server refuses
+    // (another tick's id), or the row waiting for the server when Undo is tapped.
+    @Test func thereAndBackAndThereAgainIsOneTickWithItsUndo() async throws {
+        let (store, gym, _) = try await tray()
+        async let first: Void = store.markDone(gym)
+        await server.asked("POST r1/done")
+        async let second: Void = store.notDone(gym)
+        #expect(await eventually { done(store)["r1"] == false })
+        async let third: Void = store.markDone(gym)
+        #expect(await eventually { done(store)["r1"] == true })
+        server.answerAll()
+        _ = await (first, second, third)
+        #expect(server.log.filter { $0.hasPrefix("POST") } == ["POST r1/done"])
+        #expect(store.pill?.kind == .note("Done", detail: "Gym"))
+
+        let undo = try #require(store.pill?.undo)
+        server.holdAll()
+        async let undoing: Void = store.undo(undo)
+        #expect(await eventually { done(store)["r1"] == false && store.pill == nil })
+        await server.asked("POST r1/undo")
+        #expect(server.done["r1"] == false, "The server took the Undo")
+        async let again: Void = store.markDone(gym)
+        #expect(await eventually { done(store)["r1"] == true })
+        server.answerAll()
+        _ = await (undoing, again)
+        await server.quiet()
+        #expect(done(store)["r1"] == true && server.done["r1"] == true)
+    }
+
     // A read of Today that began before the swipe, landing while the tick is on its way, or once it's saved. Break:
     // either flipping the row back to do.
     @Test(arguments: [false, true])
@@ -61,6 +91,41 @@ import Testing
         #expect(done(store)["r1"] == true)
     }
 
+    // Offline, swiped to done and back: the row ends as the server has it, and Try again sends the last swipe only.
+    // Then a tick that can't be saved goes back to do, and Try again ticks it at once. Break: Try again sending the
+    // first swipe, so a reminder brought back is ticked, or the row left as if saved.
+    @Test func tryAgainSendsTheLastSwipe() async throws {
+        let (store, gym, _) = try await tray()
+        server.lost = ["r1"]
+        async let tick: Void = store.markDone(gym)
+        await clock.waitForSleepers(dueWithin: .seconds(1))
+        async let back: Void = store.notDone(gym)
+        #expect(await eventually { done(store)["r1"] == false })
+        await letRetriesRun(4)
+        _ = await (tick, back)
+        #expect(await eventually { store.pill?.kind == .couldntSave })
+        #expect(done(store)["r1"] == false)
+
+        server.lost = []
+        server.answerAll()
+        await store.tryAgain()
+        #expect(server.log.filter { $0.hasPrefix("POST") } == ["POST r1/not-done"])
+
+        server.lost = ["r1"]
+        async let tickAgain: Void = store.markDone(gym)
+        #expect(await eventually { done(store)["r1"] == true })
+        await letRetriesRun(2)
+        await tickAgain
+        #expect(done(store)["r1"] == false && store.pill?.kind == .couldntSave)
+        server.lost = []
+        server.holdAll()
+        async let trying: Void = store.tryAgain()
+        #expect(await eventually { done(store)["r1"] == true })
+        server.answerAll()
+        await trying
+        #expect(server.done["r1"] == true)
+    }
+
     // Two reminders swiped one after the other don't wait for each other. Break: the second swipe held up by the first.
     @Test func twoRemindersDontWaitForEachOther() async throws {
         let (store, gym, milk) = try await tray()
@@ -73,6 +138,71 @@ import Testing
         _ = await (first, second)
         #expect(done(store) == ["r1": true, "r2": true])
         #expect(server.done == ["r1": true, "r2": true])
+    }
+
+    // Brought back while its tick saves, then deleted or moved to a new day: gone at once, and sent after both swipes, so
+    // its Undo brings it back to do. Break: the delete getting there first, so a swipe is refused ("Couldn't save that")
+    // for something that went fine; the swipe back lost, so Undo brings it back done; New day's Undo refused.
+    @Test(arguments: [true, false])
+    func whatIsDoneNextGoesAfterTheSwipes(deletes: Bool) async throws {
+        let (store, gym, _) = try await tray()
+        async let tick: Void = store.markDone(gym)
+        await server.asked("POST r1/done")
+        async let back: Void = store.notDone(gym)
+        #expect(await eventually { done(store)["r1"] == false })
+        async let next: Void = leave(gym, in: store, deleted: deletes)
+        #expect(await eventually { done(store) == ["r2": false] })
+        server.answer("POST r1/done")
+        await server.asked("POST r1/not-done")
+        #expect(store.pill == nil)
+        server.answerAll()
+        _ = await (tick, back, next)
+        #expect(
+            server.log.filter { !$0.hasPrefix("GET") }
+                == ["POST r1/done", "POST r1/not-done", deletes ? "DELETE r1" : "POST r1/new-day"])
+        await store.undo(try #require(store.pill?.undo))
+        #expect(done(store) == ["r1": false, "r2": false])
+        #expect(store.pill == nil)
+    }
+
+    // Gym's tick can't be saved, but it was swiped back meanwhile. Break: "Couldn't save" for a swipe that no longer
+    // counts, taking the place of the Undo of what was deleted since.
+    @Test func anOldSwipeThatFailsSaysNothing() async throws {
+        let (store, gym, milk) = try await tray()
+        server.answerAll()
+        server.lost = ["r1"]
+        async let tick: Void = store.markDone(gym)
+        await clock.waitForSleepers(dueWithin: .seconds(1))
+        async let back: Void = store.notDone(gym)
+        #expect(await eventually { done(store)["r1"] == false })
+        await store.delete(milk)
+        #expect(store.pill?.undo?.reminder == .delete)
+        await letRetriesRun(2)
+        await clock.waitForSleepers(dueWithin: .seconds(1))
+        #expect(store.pill?.undo?.reminder == .delete)
+        server.lost = []
+        await letRetriesRun(1)
+        _ = await (tick, back)
+        await server.quiet()
+    }
+
+    // Offline, a tick that couldn't be saved, then a delete or a new day that couldn't either: Try again does what you
+    // did last, and only that. Break: the tick sent, and what came after it forgotten.
+    @Test(arguments: [true, false])
+    func tryAgainDoesWhatYouDidLast(deletes: Bool) async throws {
+        let (store, gym, _) = try await tray()
+        server.answerAll()
+        server.lost = ["r1"]
+        async let tick: Void = store.markDone(gym)
+        await letRetriesRun(2)
+        await tick
+        async let next: Void = leave(gym, in: store, deleted: deletes)
+        await letRetriesRun(2)
+        await next
+        #expect(store.pill?.kind == .couldntSave)
+        server.lost = []
+        await store.tryAgain()
+        #expect(server.log.filter { !$0.hasPrefix("GET") } == [deletes ? "DELETE r1" : "POST r1/new-day"])
     }
 
     // MARK: Helpers
@@ -95,6 +225,17 @@ import Testing
         Dictionary(uniqueKeysWithValues: (store.board?.reminders ?? []).map { ($0.id, $0.done) })
     }
 
+    private func leave(_ gym: ReminderItem, in store: TodayStore, deleted: Bool) async {
+        if deleted { await store.delete(gym) } else { await store.newDay(gym, .tomorrow) }
+    }
+
+    /// The quiet tries again after a save that got no answer, one second apart.
+    private func letRetriesRun(_ count: Int) async {
+        for _ in 0..<count {
+            await clock.waitForSleepers(dueWithin: .seconds(1))
+            clock.advance(by: .seconds(1))
+        }
+    }
 }
 
 /// The server's reminders, changed as each request arrives and answered when the test says so: done, not done, and an
@@ -106,11 +247,18 @@ private final class SlowReminders: ClientTransport, @unchecked Sendable {
     private var arrived: [String] = []
     private var waiting: [(name: String, wake: CheckedContinuation<Void, Never>)] = []
     private var holding = false
+    private var unreachable: Set<String> = []
+    private var deleted: [String: Bool] = [:]
 
     /// What each reminder is on the server.
     var done: [String: Bool] { lock.withLock { rows } }
     /// The requests that arrived, oldest first: "POST r1/done".
     var log: [String] { lock.withLock { arrived } }
+    /// Reminders whose requests never reach it.
+    var lost: Set<String> {
+        get { lock.withLock { unreachable } }
+        set { lock.withLock { unreachable = newValue } }
+    }
 
     func holdAll() { lock.withLock { holding = true } }
 
@@ -155,6 +303,7 @@ private final class SlowReminders: ClientTransport, @unchecked Sendable {
         let fields = try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: String]
         let path = (request.path ?? "").split(separator: "/").dropFirst(request.method == .get ? 1 : 2)
         let name = "\(request.method) \(path.joined(separator: "/"))"
+        guard !lost.contains(path.first.map(String.init) ?? "") else { throw URLError(.notConnectedToInternet) }
         let (status, json) = lock.withLock {
             arrived.append(name)
             return take(path.map(String.init), action: fields?["actionId"])
@@ -177,8 +326,14 @@ private final class SlowReminders: ClientTransport, @unchecked Sendable {
                     + rows.keys.sorted().map(row).joined(separator: ",") + "]}"
             )
         }
+        if path.last == "restore" { rows[id] = deleted[id] }
         guard rows[id] != nil else { return (.notFound, #"{"error":"not_found"}"#) }
         switch path.dropFirst().first {
+        case "restore": break
+        case nil:
+            deleted[id] = rows[id]
+            rows[id] = nil
+            return (.noContent, "")
         case "undo":
             guard lastAction[id] == action else { return (.conflict, #"{"error":"nothing_to_undo"}"#) }
             rows[id] = false
