@@ -70,7 +70,7 @@ final class StarsJourneyTests: XCTestCase {
         let any = app.descendants(matching: .any)
         XCTAssertTrue(any.matching(NSPredicate(format: "label ENDSWITH ', today'")).firstMatch.exists, "Today ringed")
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Never miss twice'")).firstMatch.exists)
-        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS '3 · in 3 days'")).firstMatch.exists)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label == 'Next milestone, 3 days'")).firstMatch.exists)
         attachScreenshot(named: "3-streak-sheet")
     }
 

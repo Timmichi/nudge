@@ -55,8 +55,12 @@ import Testing
         for words in ["I will call back", "Will it rain", "Buy milk. Will call later"] {
             #expect(only(words, [will]) == nil)
         }
-        for words in ["Call Will", "Will's birthday cake", "text will smith"] { #expect(only(words, [will]) == will.id) }
-        for words in ["Rent due May 5", "Trip in May", "Pay on 3 May", "I may go"] { #expect(only(words, [may]) == nil) }
+        for words in ["Call Will", "Will's birthday cake", "text will smith"] {
+            #expect(only(words, [will]) == will.id)
+        }
+        for words in ["Rent due May 5", "Trip in May", "Pay on 3 May", "I may go"] {
+            #expect(only(words, [may]) == nil)
+        }
         #expect(only("Call May in May", [may]) == may.id)
     }
 

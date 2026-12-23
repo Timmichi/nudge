@@ -71,7 +71,7 @@ final class TodayDaysJourneyTests: XCTestCase {
     }
 
     /// Where Already showed up's pill sits on the hold stage of an iPhone 18 Pro, as a share of the screen.
-    private static let alreadyShowedUp = CGVector(dx: 0.75, dy: 0.443)
+    private static let alreadyShowedUp = CGVector(dx: 0.75, dy: 0.409)
 
     @MainActor
     private func any(_ app: XCUIApplication, containing words: String) -> XCUIElement {
