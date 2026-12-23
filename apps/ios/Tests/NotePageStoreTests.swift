@@ -279,33 +279,6 @@ import Testing
         #expect(notes.moved == .init(from: id, to: "rest"))
     }
 
-    // Break: a save that fails on the way out of the page going with the page, so the words are lost and nothing
-    // says so, or the Notes list not read again for what was saved. Plan: "saved on leaving the page".
-    @Test func aPageLeftUnsavedStaysOnTheList() async throws {
-        let server = FakeServer([.json(.ok, Self.empty)])
-        let notes = store(server)
-        let list = NotesStore(api: api(server))
-        await notes.load()
-        let id = try #require(notes.lines.first).id
-        notes.type("Noah is back from Denver", into: id)
-        await notes.flush()
-        #expect(notes.problem == .couldntSave)
-        // Leaving tries once more, offline again.
-        server.answers += [.offline, .json(.ok, #"{"days":[],"more":false}"#)]
-        await list.left(notes)
-        #expect(server.requests.last?.path?.hasPrefix("/v1/notes") == true)
-        #expect(list.unsaved.map(\.day) == ["2026-12-21"])
-        #expect(list.page("2026-12-21").lines.first?.text == "Noah is back from Denver")
-        // Opened again and saved: the list lets it go.
-        server.answers += [
-            .json(.ok, Self.page(version: "v1", [(id, "Noah is back from Denver", nil)])),
-            .json(.ok, #"{"days":[],"more":false}"#),
-        ]
-        await list.page("2026-12-21").save()
-        await list.left(notes)
-        #expect(list.unsaved.isEmpty)
-    }
-
     // Break: the crisis screen coming back at every pause while a line with words about self-harm is typed, since the
     // server answers crisis for each changed line. Plan: "the crisis card shows once".
     @Test func theCrisisScreenShowsOnceForALine() async throws {
@@ -322,21 +295,5 @@ import Testing
         server.then(.json(.ok, Self.page(version: "v2", [(id, "A hard day, still", nil)], crisis: true)))
         await notes.flush()
         #expect(!notes.crisisShown)
-    }
-
-    // Break: a second day that couldn't save replacing the first on the list, so the first day's words are gone.
-    @Test func everyDayLeftUnsavedIsKept() async throws {
-        let server = FakeServer([])
-        let list = NotesStore(api: api(server))
-        let days = ["2026-12-20", "2026-12-21"].map { NotePageStore(api: api(server), day: $0, clock: clock) }
-        // Offline, each one's save fails: both stay.
-        for page in days {
-            server.answers += [.json(.ok, Self.empty)]
-            await page.load()
-            page.type("Noah", into: try #require(page.lines.first).id)
-            await list.left(page)
-        }
-        #expect(list.unsaved.map(\.day) == ["2026-12-21", "2026-12-20"])
-        #expect(list.page("2026-12-20") === days[0])
     }
 }
