@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, pingBefore, pingDayFor, timeGuessed } from "../src/rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, movedBy, pingBefore, pingDayFor, timeGuessed } from "../src/rules/day-words.js";
 
 // Wednesday Dec 16 2026, the day Tim's "on Friday" came back as Friday Dec 25.
 const WED = "2026-12-16";
@@ -273,6 +273,23 @@ describe("days on the edges", () => {
     expect(agreedTime("10 tonight", null)).toBe("22:00");
     // A number code can't read as a time takes the model's.
     expect(agreedTime("after 7", "19:00")).toBe("19:00");
+  });
+
+  // "Move it an hour later" (evals of 2026-12-23): code's sum against the model's. Break: a wrong sum shown as certain.
+  it("checks a time moved by a length", () => {
+    const agrees: [string, string, string][] = [
+      ["an hour later", "19:00", "20:00"], ["Half an hour  earlier", "19:00", "18:30"], ["30 minutes later", "19:00", "19:30"],
+      ["two hours earlier", "19:00", "17:00"], ["1hr later", "19:00", "20:00"], ["fifteen mins later", "19:00", "19:15"],
+      ["back an hour", "19:00", "20:00"], ["an hour", "19:00", "20:00"], ["up 30 min", "19:00", "18:30"],
+      ["1 hr later", "19:00", "20:00"], ["30min later", "19:00", "19:30"], ["2hrs earlier", "19:00", "17:00"], ["90 mins later", "19:00", "20:30"],
+    ];
+    for (const [words, from, to] of agrees) expect(movedBy(words, from, to), words).toBe(true);
+    const not: [string, string, string][] = [
+      ["an hour later", "19:00", "18:00"], ["an hour later", "19:00", "21:00"], ["an hour later", "23:30", "00:30"],
+      ["an hour and a quarter later", "19:00", "20:15"], ["a quarter of an hour later", "19:00", "20:00"], ["one or two hours later", "19:00", "21:00"],
+      ["an hour later than Sam", "19:00", "20:00"], ["later", "19:00", "20:00"], ["a while later", "19:00", "20:00"],
+    ];
+    for (const [words, from, to] of not) expect(movedBy(words, from, to), words).toBe(false);
   });
 
   // Dictation writes the time as words. Break: only digits read, so "Friday at seven" had no time (evals of 2026-12-22).

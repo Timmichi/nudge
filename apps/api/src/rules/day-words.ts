@@ -306,6 +306,27 @@ export function timesIn(said: string): string[] {
   return [at(hours), at(hours + 12)];
 }
 
+// Words that say how long, not when: "an hour later", "back 30 minutes".
+export function saysHowLong(said: string): boolean {
+  return /(?:\b|\d)(?:hours?|hrs?|minutes?|mins?)\b/i.test(said);
+}
+
+// Whether `to` is `from` moved by just what the words say, in one plain length ("an hour later", "30 minutes", "back half
+// an hour"). False for any other words, and past midnight, where the day may change too: a time moved by those is the
+// model's reading, Nudge's guess.
+export function movedBy(said: string, from: string, to: string): boolean {
+  // "1hr" and "30min" as "1 hr" and "30 min".
+  const words = said.trim().toLowerCase().replace(/\s+/g, " ").replace(/(\d)(?=[a-z])/g, "$1 ");
+  const found = /^(?:(?:back|up) )?(half an|\d{1,3}|[a-z]+) (hour|hr|minute|min)s?(?: (later|earlier))?$/.exec(words);
+  if (found === null) return false;
+  const [, count = "", unit = "", way] = found;
+  const number = count === "half an" ? 0.5 : /^\d/.test(count) ? Number(count) : Number(countOf(count) ?? MINUTES.get(count));
+  const inMinutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const moved = inMinutes(to) - inMinutes(from);
+  const length = number * (unit.startsWith("h") ? 60 : 1);
+  return way === undefined ? Math.abs(moved) === length : moved === (way === "later" ? length : -length);
+}
+
 // Words with a number that code can't read as a time ("after 7", "by 7"): the time is the model's reading, Nudge's guess,
 // and the card shows it with a "?" (spec 010, "A guessed day or time"). Not a bare clock time that can't exist ("25:00",
 // "13pm", "0 pm"), which is no time at all.

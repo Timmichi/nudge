@@ -209,6 +209,38 @@ describe("tell", () => {
     expect(card).not.toHaveProperty("guessed");
   });
 
+  // Evals of 2026-12-23: "Move it an hour later" took the card's time away. Break: the time lost, a sum code can't check
+  // shown without its "?", a time already moved taken for a guess, or (from /code-review on #958) the plan moved by a
+  // reminder's or another card's move.
+  it("moves a card's time when you say how far", async () => {
+    const user = await newUser();
+    const open = { ref: "card-1", kind: "promise" as const, what: "Dinner with Noah", day: "2031-07-19", time: "19:00", friendIds: [NOAH], pings: [] };
+    const back = { ...dinner, ref: "1", friends: [who("Noah", "f1")], details: "", day: "2031-07-19", dayAsDate: "2031-07-19", pings: [] };
+    const cases = [
+      { text: "Move it an hour later", card: { time: "20:00", timeWords: "an hour later" }, want: { time: "20:00" } },
+      { text: "Can we delay dinner an hour?", card: { time: "20:00", timeWords: "an hour" }, want: { time: "20:00" } },
+      { text: "Make it Friday, an hour later", card: { day: "Friday", dayAsDate: "2031-07-18", time: "20:00", timeWords: "an hour later" }, want: { day: "2031-07-18", time: "20:00" } },
+      // No sum code can check: the model's, with a "?".
+      { text: "push it back an hour and a quarter", card: { time: "20:15", timeWords: "an hour and a quarter" }, want: { time: "20:15", guessed: { time: "an hour and a quarter" } } },
+      { text: "Make dinner an hour later than Sam's 8 PM class", card: { time: "21:00", timeWords: "an hour later" }, want: { time: "21:00", guessed: { time: "an hour later" } } },
+      { text: "Move it 5 hours later", card: { time: "00:00", timeWords: "5 hours later" }, want: { time: "00:00", guessed: { time: "5 hours later" } } },
+      // The time left alone, or not given: the one it had.
+      { text: "Remind me an hour earlier", card: { time: "19:00", timeWords: "an hour earlier" }, want: { time: "19:00" } },
+      { text: "Move lunch an hour later", card: { time: "19:00", timeWords: "an hour later" }, want: { time: "19:00" } },
+      { text: "Move it an hour later", card: { time: "", timeWords: "an hour later" }, want: { time: "19:00" } },
+      // A guess moved is still a guess.
+      { text: "Move it an hour later", guessed: { time: "after 6" }, card: { time: "20:00", timeWords: "an hour later" }, want: { time: "20:00", guessed: { time: "after 6" } } },
+    ];
+    for (const { text, card, want, guessed } of cases) {
+      const sent = guessed === undefined ? open : { ...open, guessed };
+      const told = await tell(fakeAnthropic(message(cards({ ...back, ...card }))).ai, pool, user, { ...ask(text), cards: [sent] }, randomUUID(), NOW);
+      expect(told, text).toMatchObject({ answer: { cards: [{ ref: "card-1", ...want }] } });
+      const shown = told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards[0] : undefined;
+      if (!("guessed" in want)) expect(shown, text).not.toHaveProperty("guessed");
+      expect(shown, text).not.toHaveProperty("movedFrom");
+    }
+  });
+
   // From /code-review on #709: naming the day or time in the change makes it yours, even when it's the date Nudge
   // guessed ("make it Saturday" on a "this weekend" card for Sat). The model copying the old day back without you naming
   // it keeps the "?". Break: the "?" decided by comparing the new date with the old one, or by the model's words alone.
