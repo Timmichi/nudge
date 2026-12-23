@@ -36,8 +36,9 @@ struct TodayView: View {
     /// A day to go to from outside (a tapped notification; 1 is tomorrow); `onWentToDay` says it was taken.
     var goToDay: Int?
     var onWentToDay: () -> Void = {}
-    /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
-    var pill: (id: String, view: AnyView)?
+    /// The pill under the day strip, if one is showing. A new id of the same kind changes it in place; another kind is
+    /// another pill.
+    var pill: (id: String, kind: String, view: AnyView)?
     /// The done moment to play over the board (`TodayStore.moment`).
     var moment: TodayStore.Moment?
     /// Today's date, "2026-12-08": the all-clear moment plays once for it.
@@ -261,12 +262,14 @@ struct TodayView: View {
                             if let pill {
                                 // A tap on it reaches it with the tray open; not while another tab hides Today.
                                 pill.view.toastFrame(
-                                    "board \(pill.id)", in: chrome, shown: !holding && chrome?.tab == .today,
-                                    above: NudgeSpace.xs
+                                    in: chrome, shown: !holding && chrome?.tab == .today, above: NudgeSpace.xs
                                 )
                                 .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                                .id(pill.id)
+                                .id(pill.kind)
+                                // Only the gap under the strip: further up, the board's top edge cuts it off.
+                                .transition(
+                                    reduceMotion
+                                        ? .opacity : .offset(y: -NudgeSpace.s).combined(with: .opacity))
                             }
                         }
                         // Out of the way while a bubble is held, and back as it was (not sliding in again).

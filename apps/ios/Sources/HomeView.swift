@@ -145,8 +145,9 @@ struct HomeView: View {
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
                             let here = pill.tab == chrome.tab
                             TodayPill(pill: pill, store: today)
-                                .toastFrame("tab \(pill.id)", in: chrome, shown: here, above: NudgeSpace.xxl * 6)
-                                .id(pill.id)
+                                .toastFrame(in: chrome, shown: here, above: NudgeSpace.xxl * 6)
+                                // Another tab's message is another pill, which comes in there as its own.
+                                .id(pill.tab)
                                 .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(!here)

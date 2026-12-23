@@ -111,16 +111,17 @@ extension View {
     /// A pill on the page: kept in `chrome.toasts` while it shows, so a tap on it reaches it with the reminders tray or
     /// empty search open. `shown`: false while it takes no taps (hidden on another tab, or under a held bubble).
     /// `above`: the room above it in what it's drawn in, which it slides down through as it arrives.
-    func toastFrame(_ id: String, in chrome: ChromeState?, shown: Bool = true, above: CGFloat) -> some View {
-        modifier(ToastFrame(id: id, chrome: chrome, shown: shown, above: above))
+    func toastFrame(in chrome: ChromeState?, shown: Bool = true, above: CGFloat) -> some View {
+        modifier(ToastFrame(chrome: chrome, shown: shown, above: above))
     }
 }
 
 private struct ToastFrame: ViewModifier {
-    let id: String
     let chrome: ChromeState?
     let shown: Bool
     let above: CGFloat
+    /// This pill's own place in `toasts`: one still fading out never clears the next one's.
+    @State private var id = UUID().uuidString
     @State private var frame: CGRect?
     /// Still sliding in.
     @State private var arriving = true
