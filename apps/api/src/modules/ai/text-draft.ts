@@ -6,7 +6,7 @@ import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk
 import { z } from "zod";
 import { plainName } from "../../rules/friend-names.js";
 import { MODEL, type AiUser, type Db } from "./calls.js";
-import { hasOtherMarker, masker, putBack } from "./contact-details.js";
+import { asSent, hasOtherMarker, mask, masker, putBack, sameDetail } from "./contact-details.js";
 import { askCounted, formatOf, parsed, type Ai, type Read, type Wait } from "./nudges.js";
 import type { AiLine } from "../notes/for-ai.js";
 import { notesBlocks, notesTextsOf } from "./saved-notes.js";
@@ -75,7 +75,7 @@ function readerFor(yours: Map<string, string>, mustKeep: string[], current: stri
   return (message) => {
     const answer = parsed(message, Answer);
     if (answer.value === null) return answer;
-    const said = answer.value.text;
+    const said = asSent(answer.value.text);
     // A marker that isn't one of yours (a note's number or email, never put back) would leave a hole in the words.
     const whole = mustKeep.every((marker) => said.includes(marker)) && !hasOtherMarker(said, yours) ? putBack(said, yours) : null;
     const text = (whole ?? current ?? "").trim();
@@ -95,21 +95,24 @@ export async function draftText(
 ): Promise<Drafted> {
   if (ai === null) return { status: "nudge_unavailable" };
   // One set of markers for everything sent. Put back: the details in your current words, and the bubble's, unless the
-  // change has them too ("don't mention ana@x.com"). The change goes before the bubble for that, and the name and the
-  // notes last, as a detail belongs to the first text that has it.
+  // change has them too, however they're typed ("don't mention ana@x.com"). Those go first, as a detail belongs to the
+  // first text that has it.
   const { masked, kept: yours } = masker();
   const current = masked(ask.change?.current ?? "", true);
   const mustKeep = [...yours.keys()];
-  const words = masked(ask.change?.asked ?? "", false);
   const [what, details] = [masked(ask.what, true), masked(ask.details, true)];
+  const asked = ask.change?.asked ?? "";
+  const words = masked(asked, false);
+  const named = [...mask([asked], 1).kept.values()].map(sameDetail);
+  for (const [marker, value] of yours) if (!mustKeep.includes(marker) && named.includes(sameDetail(value))) yours.delete(marker);
   // The plain name: the text is a sentence to them (docs/copy.md, "Names in sentences").
   const friend = masked(plainName(ask.shortName), false);
   const notes = [{ name: friend, notes: { lines: ask.notes, facts: [], patterns: [] } }];
   const { blocks } = notesBlocks(notes, notesTextsOf(notes).map((text) => masked(text, false)));
-  const change = ask.change === undefined ? {} : { current, change: CHIPS.get(ask.change.asked) ?? words };
+  const change = ask.change === undefined ? {} : { current, change: CHIPS.get(asked) ?? words };
   const request = requestFor({ friend, what, details, kind: ask.countsAs, ...change }, blocks);
   const read = readerFor(yours, mustKeep, ask.change?.current);
-  const asked = await askCounted(ai, db, user, "text_draft", request, read, now, DRAFT_WAIT, draft);
-  if (asked.cap === "day") return { status: "daily_limit" };
-  return asked.value === null ? { status: "nudge_unavailable" } : { status: "drafted", text: asked.value };
+  const answer = await askCounted(ai, db, user, "text_draft", request, read, now, DRAFT_WAIT, draft);
+  if (answer.cap === "day") return { status: "daily_limit" };
+  return answer.value === null ? { status: "nudge_unavailable" } : { status: "drafted", text: answer.value };
 }

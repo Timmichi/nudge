@@ -162,27 +162,31 @@ describe("draftText", () => {
       details: "Or my email, [email 1]",
       kind: "text",
     });
-    const other = await draftText(fakeAnthropic(answer("Write to me at [email 1]")).ai, pool, user, bubble, draft, NOW);
-    expect(other).toEqual({ status: "drafted", text: "Write to me at a$&b@example.com" });
+    const other = await draftText(fakeAnthropic(answer("[Phone 1] is me! Or [email 1]")).ai, pool, user, bubble, draft, NOW);
+    expect(other).toEqual({ status: "drafted", text: "+1 (415) 555–0199 is me! Or a$&b@example.com" });
     // The number in the friend's name isn't for the text: no draft, instead of one with a hole or a marker.
     expect(await draftText(fakeAnthropic(answer("Hey Noah [phone 2]")).ai, pool, user, bubble, draft, NOW)).toEqual({ status: "nudge_unavailable" });
   });
 
   // A change must keep the details in your words now, and may use the bubble's. "A marker from change is never put
-  // back", even one the bubble has too. Break: a change refused for leaving out the bubble's number, your own words'
+  // back", even one the bubble has too, typed another way. Break: a change refused for leaving out the bubble's number, your own words'
   // number lost, or an address you said not to mention put in.
   it("on a change, keeps your words' details, may use the bubble's, and never uses the change's", async () => {
     const { user, draft } = await newUser();
     const bubble = { ...ask, details: "Her number is 415-555-0199, or ana@x.com" };
-    const change = { asked: "don't mention ana@x.com", current: "Call me on 650-555-0111" };
-    const changed = async (text: string) => {
-      const drafted = await draftText(fakeAnthropic(answer(text)).ai, pool, user, { ...bubble, change }, draft, NOW);
+    const change = { asked: "warmer", current: "Call me on 650-555-0111" };
+    const changed = async (text: string, asked = change.asked) => {
+      const drafted = await draftText(fakeAnthropic(answer(text)).ai, pool, user, { ...bubble, change: { ...change, asked } }, draft, NOW);
       return drafted.status === "drafted" ? drafted.text : drafted.status;
     };
-    expect(await changed("Ring me on [phone 1]")).toBe("Ring me on 650-555-0111");
-    expect(await changed("Ring me on [phone 1], or Ana on [phone 2]")).toBe("Ring me on 650-555-0111, or Ana on 415-555-0199");
+    expect(await changed("[Phone 1] is my number")).toBe("650-555-0111 is my number");
+    const both = "Ring me on [phone 1], or Ana on [phone 2]";
+    expect(await changed(both)).toBe("Ring me on 650-555-0111, or Ana on 415-555-0199");
     expect(await changed("Ring Ana on [phone 2]")).toBe(change.current);
-    expect(await changed("Ring me on [phone 1], or write to [email 1]")).toBe(change.current);
+    expect(await changed("Ring me on [phone 1], or write to [email 1]", "don't mention ana@x.com")).toBe(change.current);
+    // Typed another way it has its own marker: neither that one nor the bubble's is put back.
+    for (const email of ["[email 1]", "[email 2]"]) expect(await changed(`Ring me on [phone 1], or ${email}`, "don't mention Ana@X.com")).toBe(change.current);
+    for (const asked of ["leave out 4155550199", "leave out +1 (415) 555-0199"]) expect(await changed(both, asked)).toBe(change.current);
   });
 
   // The answer is checked before it's used: 1 to 500 characters (bubbles.draft_text), and a refusal is no draft.
