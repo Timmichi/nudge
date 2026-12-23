@@ -398,10 +398,7 @@ struct ChatSheet: View {
         case .card(let card, let saved):
             // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).
             // One from a day before has its day worded for today.
-            let line = ChatWords.historyLine(card, saved: saved, today: store.today())
-            let past =
-                saved != nil && earlier.contains(item.id)
-                ? [line.status, line.words, line.when].filter { !$0.isEmpty }.joined(separator: " · ") : saved
+            let past = earlier.contains(item.id) ? pastSaved(card, saved: saved) : saved
             cardView(card, id: item.id, saved: past).reportable(
                 ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
         case .suggestions(let list):
@@ -416,7 +413,7 @@ struct ChatSheet: View {
                         picked: picked.contains(index))
                 }, pick: { store.pickIdea($0, in: item.id) },
                 // Nudge no longer reads a past day's ideas, so "More like the first" would mean nothing to it.
-                reply: earlier.contains(item.id) ? nil : say
+                reply: earlier.contains(item.id) ? nil : { say($0) }
             )
             // While Nudge answers (its dots show), a tap would be lost or land in the box: they wait (from /code-review).
             .disabled(store.busy)
@@ -428,6 +425,13 @@ struct ChatSheet: View {
         case .feedback(let words, false):
             feedbackCard(words, id: item.id)
         }
+    }
+
+    /// A saved card's line from a day before, its day worded for today.
+    private func pastSaved(_ card: ProposedCard, saved: String?) -> String? {
+        guard saved != nil else { return nil }
+        let line = ChatWords.historyLine(card, saved: saved, today: store.today())
+        return [line.status, line.words, line.when].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func cardView(_ card: ProposedCard, id: UUID, saved: String?) -> some View {
