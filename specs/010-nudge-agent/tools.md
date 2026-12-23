@@ -165,16 +165,17 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
   `friends`: labels, or [] for all. `pronouns`: any of `she`, `he`, `they`, `not_set`, or [] for all (see
   "Pronouns" below). `days`: 7 to 365. `sort`: `most_done`, `most_met_up`, `rhythm_kept` or `longest_since`. `most`:
   1 to 20. `count_by`: `none`, or `pronouns`.
-- Gives back: `{ "since": "2026-09-23", "of": 23, "friends": [{ "friend": "f2", "name": "Priya", "rhythm": "every 2
-  weeks", "rhythmKept": { "days": 84, "of": 90 }, "lastDid": "2026-12-19", "lastMetUp": "2026-12-12", "done": 11,
-  "metUp": 9, "promises": { "made": 6, "kept": 5, "calledOff": 1, "broken": 0, "theyCancelled": 0, "open": 1 },
+- Gives back: `{ "since": "2026-09-24", "of": 23, "friends": [{ "friend": "f2", "name": "Priya", "rhythm": "every 2
+  weeks", "rhythmKept": { "days": 84, "of": 90 }, "lastDid": "2026-12-19", "lastDidDaysAgo": 4,
+  "lastMetUp": "2026-12-12", "lastMetUpDaysAgo": 11, "done": 11,
+  "metUp": 9, "promises": { "made": 7, "kept": 5, "calledOff": 1, "broken": 0, "theyCancelled": 0, "open": 1 },
   "pips": 5, "onBreak": false }] }`, sorted by code, ties by first name. With `count_by: "pronouns"` it also gives
   back `"byPronouns": { "she": 9, "he": 7, "they": 2, "notSet": 5 }`, counted over every friend the filters match
   (friends on a break included), not only the `most` listed. Friend rows never carry a `pronouns` field.
 - How code counts (pure functions in `rules/`, beside `rules/patterns.ts`, which counts What Nudge knows' patterns the
   same way):
   - `done`: days in the window you did something for them (any bubble with them done, as a catch-up counts), and
-    `lastDid` the latest. `metUp` and `lastMetUp`: the same for bubbles done as Meet up.
+    `lastDid` the latest, with how many days ago that was, so the chat never works it out. `metUp` and `lastMetUp`: the same for bubbles done as Meet up.
   - `rhythmKept`: of the window's days (fewer for a friend added since, and leaving out days on their latest break),
     the days their rhythm wasn't overdue, worked out day by day with `stretchOf` in `rules/rhythm.ts` from the
     catch-ups and "Sam cancelled" days up to that day. With rhythm None, `null`. Today's rhythm stands for every day
