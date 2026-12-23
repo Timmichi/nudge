@@ -75,6 +75,7 @@ final class CheckInJourneyTests: XCTestCase {
                 .firstMatch.waitForExistence(timeout: 5),
             "Back on Today after the check-in, the chip should say the day cleared")
         attachScreenshot(named: "6-finished")
+        theStreakChipOpensTheMonth(app)
 
         // Two days away: the check-in asks about both.
         staging(app, "Fill Today with samples", until: "Go back to Today")
@@ -180,5 +181,21 @@ final class CheckInJourneyTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Main spec F7: tapping the streak chip opens the streak sheet: the streak, this month with today ringed, never
+    /// miss twice, and the next milestone. Break: the chip opening nothing, or the sheet stuck on its spinner
+    /// (GET /v1/streak not read).
+    @MainActor
+    private func theStreakChipOpensTheMonth(_ app: XCUIApplication) {
+        app.buttons["streak-chip"].firstMatch.tap()
+        let any = app.descendants(matching: .any)
+        let milestone = any.matching(NSPredicate(format: "label == 'Next milestone, 3 days'")).firstMatch
+        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The streak chip should open the streak sheet")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label ENDSWITH ', today'")).firstMatch.exists, "Today ringed")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Never miss twice'")).firstMatch.exists)
+        attachScreenshot(named: "7-streak-sheet")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(milestone.waitForNonExistence(timeout: 5), "A swipe down should close the streak sheet")
     }
 }

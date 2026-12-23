@@ -25,6 +25,16 @@ struct ChipRoomTests {
         #expect(abs(width(streak, in: 40) - width(streak)) < 0.5)
     }
 
+    /// Tim, 2026-12-23: with no streak the header has no streak chip, so it's narrower by the chip and its gap. Break: a
+    /// "0" beside a faded flame.
+    @Test func noStreakNoChip() {
+        func header(_ streak: Int) -> CGFloat {
+            width(TodayHeader(title: "Today", streak: streak, stars: 45).fixedSize())
+        }
+        let chip = width(Chip(text: "1", label: "1 day streak", plain: true) { StreakFlame(days: 1) })
+        #expect(abs(header(1) - header(0) - chip - 2) < 0.5)
+    }
+
     // Break: today's date is written only on the strip's card, so a label without it means VoiceOver never reads it.
     @Test func voiceOverReadsTodaysDate() {
         let some = DayStrip.todayLabel(date: "Tue, Nov 24", done: 1, total: 7, friends: 5)

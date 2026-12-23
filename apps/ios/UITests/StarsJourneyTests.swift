@@ -50,11 +50,11 @@ final class StarsJourneyTests: XCTestCase {
         attachScreenshot(named: "2-stars-sheet")
     }
 
-    /// Main spec F7: tapping the streak chip opens the streak sheet: the streak, this month with today ringed, never
-    /// miss twice, and the best, days showed up and next milestone. A new account has nothing settled yet. Break: the
-    /// chip opening nothing, or the sheet stuck on its spinner (GET /v1/streak not read).
+    /// Main spec F7 (Tim, 2026-12-23): a new account has no streak, so there's no streak chip, on Today or in the
+    /// drawer; the stars stay. The chip and its sheet with a streak are in CheckInJourneyTests. Break: a "0" and its
+    /// faded flame showing.
     @MainActor
-    func testTheStreakChipOpensTheMonth() {
+    func testWithNoStreakThereIsNoChip() {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session"]
         app.launch()
@@ -62,16 +62,11 @@ final class StarsJourneyTests: XCTestCase {
         addFriend("Noah", app)
         fillTodayWithSamples(app)
 
-        let chip = app.buttons["streak-chip"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 10))
-        chip.tap()
-        let count = app.descendants(matching: .any)["0 day streak"]
-        XCTAssertTrue(count.waitForExistence(timeout: 10), "The streak chip should open the streak sheet")
-        let any = app.descendants(matching: .any)
-        XCTAssertTrue(any.matching(NSPredicate(format: "label ENDSWITH ', today'")).firstMatch.exists, "Today ringed")
-        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Never miss twice'")).firstMatch.exists)
-        XCTAssertTrue(any.matching(NSPredicate(format: "label == 'Next milestone, 3 days'")).firstMatch.exists)
-        attachScreenshot(named: "3-streak-sheet")
+        XCTAssertTrue(app.buttons["stars-chip"].firstMatch.waitForExistence(timeout: 10), "The stars should show")
+        XCTAssertFalse(
+            app.descendants(matching: .any)["0 day streak"].waitForExistence(timeout: 3),
+            "With no streak there should be no streak chip")
+        attachScreenshot(named: "3-no-streak")
     }
 
     /// Tim, 2026-12-16: after a done, the pill with Undo "keeps showing up on these other pages", sliding in again on
