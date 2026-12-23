@@ -54,6 +54,8 @@ import os
     var crisisShown = false
     /// The lines the crisis screen showed for.
     private var crisisLines: Set<String> = []
+    /// Lines sent in a save whose answer was lost, so nothing said yet whether they need the crisis screen.
+    private var unheard: Set<String> = []
     /// A pasted line came back from the server in pieces: the keyboard goes from the line to its last piece.
     private(set) var moved: Moved?
 
@@ -62,6 +64,8 @@ import os
         let to: String
     }
 
+    /// The most lines the server takes in one note (PUT /v1/notes/one/:id).
+    static let mostLines = 1000
     /// How long after the last keystroke the page saves.
     static let pause: Duration = .seconds(1)
     /// When to read the page again after a save: Nudge's reading call runs within seconds of the first save in a minute
@@ -349,9 +353,14 @@ import os
     }
 
     private func send(tries: Int) async {
+        let sent = lines.filter { !$0.isBlank }
+        guard sent.count <= Self.mostLines else {
+            problem = .full
+            edited = true
+            return
+        }
         edited = false
         sends += 1
-        let sent = lines.filter { !$0.isBlank }
         let new = Set(sent.filter { line in page.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
         let body = Operations.saveOneNote.Input.Body.jsonPayload(
             version: page.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
@@ -362,16 +371,14 @@ import os
                 adopt(try NotePage(answer), words: !edited)
                 // A menu change that didn't get through keeps its toast and Try again.
                 if !changeFailed { problem = nil }
-                if answer.crisis {
-                    if !new.isSubset(of: crisisLines) { crisisShown = true }
-                    crisisLines.formUnion(new)
-                }
+                unheard = []
+                if answer.crisis { sayCrisis(new) }
                 rereadSoon()
                 return
             case .conflict(let no):
                 switch try? no.body.json.error {
                 case .changed where tries > 1:
-                    catchUp(try await read())
+                    catchUp(try await heard(try await read()))
                     await send(tries: tries - 1)
                     return
                 case .note_full: problem = .full
@@ -383,10 +390,29 @@ import os
         } catch {
             Self.log.error(
                 "PUT /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            unheard.formUnion(new)
             problem = .couldntSave
         }
         // Not saved: the words wait for Try again or the next keystroke.
         edited = true
+    }
+
+    private func sayCrisis(_ lines: Set<String>) {
+        if !lines.isSubset(of: crisisLines) { crisisShown = true }
+        crisisLines.formUnion(lines)
+    }
+
+    /// The note was changed on the server, maybe by a save from here whose answer was lost: its own words are sent back
+    /// as they are, which changes nothing and says whether they need the crisis screen.
+    private func heard(_ there: NotePage) async throws -> NotePage {
+        let lost = unheard.intersection(there.lines.map(\.id))
+        guard !lost.isEmpty else { return there }
+        let body = Operations.saveOneNote.Input.Body.jsonPayload(
+            version: there.version, lines: there.lines.map { .init(id: $0.id, text: $0.text) })
+        let answer = try await api.saveOneNote(path: .init(id: id), body: .json(body)).ok.body.json
+        unheard = []
+        if answer.crisis { sayCrisis(lost) }
+        return try NotePage(answer)
     }
 
     /// The server's answer, and its words when nothing was typed since and they differ from what's here (a pasted
