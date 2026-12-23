@@ -18148,6 +18148,741 @@ internal enum Operations {
             }
         }
     }
+    /// Move a note to Recently deleted
+    ///
+    /// It waits there 30 days with its lines and tags, hidden everywhere until restored. 404 when it isn't yours.
+    ///
+    /// - Remark: HTTP `DELETE /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/delete(deleteOneNote)`.
+    internal enum deleteOneNote {
+        internal static let id: Swift.String = "deleteOneNote"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.deleteOneNote.Input.Path
+            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteOneNote.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteOneNote.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.deleteOneNote.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.deleteOneNote.Input.Path,
+                headers: Operations.deleteOneNote.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/delete(deleteOneNote)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.deleteOneNote.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/delete(deleteOneNote)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.deleteOneNote.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/401/content/json/error`.
+                        internal var error: Operations.deleteOneNote.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteOneNote.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/401/content/application\/json`.
+                    case json(Operations.deleteOneNote.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteOneNote.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteOneNote.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteOneNote.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/delete(deleteOneNote)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.deleteOneNote.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.deleteOneNote.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/404/content/json/error`.
+                        internal var error: Operations.deleteOneNote.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteOneNote.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/DELETE/responses/404/content/application\/json`.
+                    case json(Operations.deleteOneNote.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteOneNote.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteOneNote.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteOneNote.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/delete(deleteOneNote)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.deleteOneNote.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.deleteOneNote.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Bring a note back from Recently deleted
+    ///
+    /// Answers the note as it was. Not deleted: answered as it is. 404 when it isn't yours or its 30 days are up.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/one/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/restore/post(restoreOneNote)`.
+    internal enum restoreOneNote {
+        internal static let id: Swift.String = "restoreOneNote"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.restoreOneNote.Input.Path
+            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.restoreOneNote.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.restoreOneNote.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.restoreOneNote.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.restoreOneNote.Input.Path,
+                headers: Operations.restoreOneNote.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/id`.
+                        internal var id: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/day`.
+                        internal var day: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/version`.
+                        internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload`.
+                        internal struct linesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/text`.
+                            internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/writtenOn`.
+                            internal var writtenOn: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/tagsPayload`.
+                            internal struct tagsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/tagsPayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/tagsPayload/state`.
+                                internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case you = "you"
+                                    case auto = "auto"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/tagsPayload/state`.
+                                internal var state: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                /// Creates a new `tagsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - state:
+                                internal init(
+                                    friendId: Swift.String,
+                                    state: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                ) {
+                                    self.friendId = friendId
+                                    self.state = state
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case state
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/tags`.
+                            internal typealias tagsPayload = [Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/tags`.
+                            internal var tags: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/unsurePayload`.
+                            internal struct unsurePayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/unsurePayload/said`.
+                                internal var said: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/unsurePayload/friendIds`.
+                                internal var friendIds: [Swift.String]
+                                /// Creates a new `unsurePayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - said:
+                                ///   - friendIds:
+                                internal init(
+                                    said: Swift.String,
+                                    friendIds: [Swift.String]
+                                ) {
+                                    self.said = said
+                                    self.friendIds = friendIds
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case said
+                                    case friendIds
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/unsure`.
+                            internal typealias unsurePayload = [Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/unsure`.
+                            internal var unsure: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/me`.
+                            internal enum mePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case auto = "auto"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/me`.
+                            internal var me: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload`.
+                            internal struct datesPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload/place`.
+                                internal var place: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload/on`.
+                                internal var on: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload/until`.
+                                internal var until: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload/span`.
+                                internal enum spanPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case day = "day"
+                                    case days = "days"
+                                    case week = "week"
+                                    case month = "month"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload/span`.
+                                internal var span: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload.spanPayload
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload/sure`.
+                                internal var sure: Swift.Bool
+                                /// Creates a new `datesPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - place:
+                                ///   - on:
+                                ///   - until:
+                                ///   - span:
+                                ///   - sure:
+                                internal init(
+                                    place: Swift.Int,
+                                    on: Swift.String,
+                                    until: Swift.String? = nil,
+                                    span: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload.spanPayload,
+                                    sure: Swift.Bool
+                                ) {
+                                    self.place = place
+                                    self.on = on
+                                    self.until = until
+                                    self.span = span
+                                    self.sure = sure
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case place
+                                    case on
+                                    case until
+                                    case span
+                                    case sure
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/dates`.
+                            internal typealias datesPayload = [Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/dates`.
+                            internal var dates: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
+                            /// Creates a new `linesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - text:
+                            ///   - writtenOn:
+                            ///   - tags:
+                            ///   - unsure:
+                            ///   - me:
+                            ///   - known:
+                            ///   - dates:
+                            internal init(
+                                id: Swift.String,
+                                text: Swift.String,
+                                writtenOn: Swift.String,
+                                tags: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
+                                unsure: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
+                                me: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                dates: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
+                            ) {
+                                self.id = id
+                                self.text = text
+                                self.writtenOn = writtenOn
+                                self.tags = tags
+                                self.unsure = unsure
+                                self.me = me
+                                self.known = known
+                                self.dates = dates
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case text
+                                case writtenOn
+                                case tags
+                                case unsure
+                                case me
+                                case known
+                                case dates
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/lines`.
+                        internal typealias linesPayload = [Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/lines`.
+                        internal var lines: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - id:
+                        ///   - day:
+                        ///   - version:
+                        ///   - lines:
+                        internal init(
+                            id: Swift.String,
+                            day: Swift.String,
+                            version: Swift.String? = nil,
+                            lines: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayload
+                        ) {
+                            self.id = id
+                            self.day = day
+                            self.version = version
+                            self.lines = lines
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case id
+                            case day
+                            case version
+                            case lines
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/application\/json`.
+                    case json(Operations.restoreOneNote.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.restoreOneNote.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.restoreOneNote.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.restoreOneNote.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/restore/post(restoreOneNote)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.restoreOneNote.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.restoreOneNote.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/401/content/json/error`.
+                        internal var error: Operations.restoreOneNote.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.restoreOneNote.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/401/content/application\/json`.
+                    case json(Operations.restoreOneNote.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.restoreOneNote.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.restoreOneNote.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.restoreOneNote.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/restore/post(restoreOneNote)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.restoreOneNote.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.restoreOneNote.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/404/content/json/error`.
+                        internal var error: Operations.restoreOneNote.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.restoreOneNote.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/404/content/application\/json`.
+                    case json(Operations.restoreOneNote.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.restoreOneNote.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.restoreOneNote.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.restoreOneNote.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/restore/post(restoreOneNote)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.restoreOneNote.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.restoreOneNote.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// The Notes list: your pages, newest first
     ///
     /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
@@ -27948,6 +28683,8 @@ internal enum Operations {
                         internal var reminders: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayload
                         /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload`.
                         internal struct notesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/id`.
+                            internal var id: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/day`.
                             internal var day: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/title`.
@@ -27961,18 +28698,21 @@ internal enum Operations {
                             /// Creates a new `notesPayloadPayload`.
                             ///
                             /// - Parameters:
+                            ///   - id:
                             ///   - day:
                             ///   - title:
                             ///   - firstWords:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
+                                id: Swift.String,
                                 day: Swift.String,
                                 title: Swift.String? = nil,
                                 firstWords: Swift.String,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
+                                self.id = id
                                 self.day = day
                                 self.title = title
                                 self.firstWords = firstWords
@@ -27980,6 +28720,7 @@ internal enum Operations {
                                 self.wipedOn = wipedOn
                             }
                             internal enum CodingKeys: String, CodingKey {
+                                case id
                                 case day
                                 case title
                                 case firstWords
@@ -28700,6 +29441,260 @@ internal enum Operations {
             /// - Throws: An error if `self` is not `.notFound`.
             /// - SeeAlso: `.notFound`.
             internal var notFound: Operations.deleteFriendNow.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Delete now: a note in Recently deleted, gone for good with its lines
+    ///
+    /// 404 when it isn't yours or isn't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/one/{id}/delete(deleteOneNoteNow)`.
+    internal enum deleteOneNoteNow {
+        internal static let id: Swift.String = "deleteOneNoteNow"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.deleteOneNoteNow.Input.Path
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteOneNoteNow.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteOneNoteNow.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.deleteOneNoteNow.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.deleteOneNoteNow.Input.Path,
+                headers: Operations.deleteOneNoteNow.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/one/{id}/delete(deleteOneNoteNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.deleteOneNoteNow.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/one/{id}/delete(deleteOneNoteNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.deleteOneNoteNow.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/401/content/json/error`.
+                        internal var error: Operations.deleteOneNoteNow.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteOneNoteNow.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/401/content/application\/json`.
+                    case json(Operations.deleteOneNoteNow.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteOneNoteNow.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteOneNoteNow.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteOneNoteNow.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/one/{id}/delete(deleteOneNoteNow)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.deleteOneNoteNow.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.deleteOneNoteNow.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/404/content/json/error`.
+                        internal var error: Operations.deleteOneNoteNow.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteOneNoteNow.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/notes/one/{id}/DELETE/responses/404/content/application\/json`.
+                    case json(Operations.deleteOneNoteNow.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteOneNoteNow.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteOneNoteNow.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteOneNoteNow.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/one/{id}/delete(deleteOneNoteNow)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.deleteOneNoteNow.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.deleteOneNoteNow.Output.NotFound {
                 get throws {
                     switch self {
                     case let .notFound(response):

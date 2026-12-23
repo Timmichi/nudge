@@ -272,6 +272,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /v1/notes/one/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/one/{id}/put(saveOneNote)`.
     func saveOneNote(_ input: Operations.saveOneNote.Input) async throws -> Operations.saveOneNote.Output
+    /// Move a note to Recently deleted
+    ///
+    /// It waits there 30 days with its lines and tags, hidden everywhere until restored. 404 when it isn't yours.
+    ///
+    /// - Remark: HTTP `DELETE /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/delete(deleteOneNote)`.
+    func deleteOneNote(_ input: Operations.deleteOneNote.Input) async throws -> Operations.deleteOneNote.Output
+    /// Bring a note back from Recently deleted
+    ///
+    /// Answers the note as it was. Not deleted: answered as it is. 404 when it isn't yours or its 30 days are up.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/one/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/restore/post(restoreOneNote)`.
+    func restoreOneNote(_ input: Operations.restoreOneNote.Input) async throws -> Operations.restoreOneNote.Output
     /// The Notes list: your pages, newest first
     ///
     /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
@@ -447,6 +461,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
     func deleteFriendNow(_ input: Operations.deleteFriendNow.Input) async throws -> Operations.deleteFriendNow.Output
+    /// Delete now: a note in Recently deleted, gone for good with its lines
+    ///
+    /// 404 when it isn't yours or isn't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/one/{id}/delete(deleteOneNoteNow)`.
+    func deleteOneNoteNow(_ input: Operations.deleteOneNoteNow.Input) async throws -> Operations.deleteOneNoteNow.Output
     /// Delete now: a day's page in Recently deleted, gone for good with its lines
     ///
     /// 404 when you have no page that day in Recently deleted.
@@ -1153,6 +1174,36 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Move a note to Recently deleted
+    ///
+    /// It waits there 30 days with its lines and tags, hidden everywhere until restored. 404 when it isn't yours.
+    ///
+    /// - Remark: HTTP `DELETE /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/delete(deleteOneNote)`.
+    internal func deleteOneNote(
+        path: Operations.deleteOneNote.Input.Path,
+        headers: Operations.deleteOneNote.Input.Headers = .init()
+    ) async throws -> Operations.deleteOneNote.Output {
+        try await deleteOneNote(Operations.deleteOneNote.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Bring a note back from Recently deleted
+    ///
+    /// Answers the note as it was. Not deleted: answered as it is. 404 when it isn't yours or its 30 days are up.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/one/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/restore/post(restoreOneNote)`.
+    internal func restoreOneNote(
+        path: Operations.restoreOneNote.Input.Path,
+        headers: Operations.restoreOneNote.Input.Headers = .init()
+    ) async throws -> Operations.restoreOneNote.Output {
+        try await restoreOneNote(Operations.restoreOneNote.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// The Notes list: your pages, newest first
     ///
     /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
@@ -1528,6 +1579,21 @@ extension APIProtocol {
         headers: Operations.deleteFriendNow.Input.Headers = .init()
     ) async throws -> Operations.deleteFriendNow.Output {
         try await deleteFriendNow(Operations.deleteFriendNow.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Delete now: a note in Recently deleted, gone for good with its lines
+    ///
+    /// 404 when it isn't yours or isn't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/notes/one/{id}/delete(deleteOneNoteNow)`.
+    internal func deleteOneNoteNow(
+        path: Operations.deleteOneNoteNow.Input.Path,
+        headers: Operations.deleteOneNoteNow.Input.Headers = .init()
+    ) async throws -> Operations.deleteOneNoteNow.Output {
+        try await deleteOneNoteNow(Operations.deleteOneNoteNow.Input(
             path: path,
             headers: headers
         ))

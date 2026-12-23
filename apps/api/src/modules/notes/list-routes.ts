@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { todayFor } from "../../rules/day.js";
+import { dayAt, todayFor } from "../../rules/day.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
+import type { NoteBin } from "./deleted.js";
 import type { NoteList } from "./list.js";
 import { BadRequest, NewLines, NotSaved, PageLine } from "./page-routes.js";
 import type { PageSaver } from "./save-page.js";
@@ -19,7 +20,7 @@ const SavedNote = Note.extend({
 
 // The Notes tab as one running list (specs/015-notes, "One running list"): notes by their id, where page-routes.ts goes
 // by day for the app before it. Needs your account. `readSoon` asks for Notes' reading call after a save.
-export function noteListRoutes(notes: NoteList & PageSaver, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
+export function noteListRoutes(notes: NoteList & PageSaver & NoteBin, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -96,6 +97,48 @@ export function noteListRoutes(notes: NoteList & PageSaver, users: UserStore, cl
         if (result.status !== "saved") return reply.code(409).send({ error: result.status });
         readSoon(account.id);
         return reply.send({ ...result.page, id, crisis: result.crisis });
+      },
+    );
+
+    routes.delete(
+      "/v1/notes/one/:id",
+      {
+        schema: {
+          operationId: "deleteOneNote",
+          summary: "Move a note to Recently deleted",
+          description: "It waits there 30 days with its lines and tags, hidden everywhere until restored. 404 when it isn't yours.",
+          security: [{ bearerAuth: [] }],
+          params: NoteId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null || !(await notes.binNote(account.id, request.params.id, clock()))) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
+
+    routes.post(
+      "/v1/notes/one/:id/restore",
+      {
+        schema: {
+          operationId: "restoreOneNote",
+          summary: "Bring a note back from Recently deleted",
+          description: "Answers the note as it was. Not deleted: answered as it is. 404 when it isn't yours or its 30 days are up.",
+          security: [{ bearerAuth: [] }],
+          params: NoteId,
+          response: { 200: Note, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        // Real days, as the wipe counts them.
+        const real = dayAt(account.timeZone, clock()).date;
+        const note = await notes.unbinNote(account.id, account.timeZone, real, request.params.id);
+        if (note?.id == null) return reply.code(404).send({ error: "not_found" });
+        return reply.send({ ...note, id: note.id });
       },
     );
   };
