@@ -130,6 +130,16 @@ export async function read(db: Db, userId: string, id: string, lock = false): Pr
 
 export { shown };
 
+// Into Recently deleted; false when it isn't yours.
+export async function hideReminder(db: Db, userId: string, id: string, now: Date): Promise<boolean> {
+  const result = await db.query(
+    `update reminders set deleted_at = coalesce(deleted_at, $3), undo = undo || '{"ended": true}'
+     where user_id = $1 and id = $2`,
+    [userId, id, now],
+  );
+  return result.rowCount === 1;
+}
+
 // Each ping once, in order.
 export const unique = (pings: Ping[]): Ping[] =>
   [...new Map(pings.map((p) => [`${p.day} ${p.time}`, p])).values()].sort((a, b) =>
@@ -325,12 +335,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
 
     async remove(userId, id, now) {
       if (!isFriendId(id)) return false;
-      const result = await pool.query(
-        `update reminders set deleted_at = coalesce(deleted_at, $3), undo = undo || '{"ended": true}'
-         where user_id = $1 and id = $2`,
-        [userId, id, now],
-      );
-      return result.rowCount === 1;
+      return hideReminder(pool, userId, id, now);
     },
 
     async restore(userId, id) {

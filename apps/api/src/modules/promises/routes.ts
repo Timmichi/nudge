@@ -35,6 +35,8 @@ const MakePromise = z.object({
   // for=promise), on with a time and off without. on true: on at the default pings; on false: switched off. pings:
   // those, in place of the default, on unless on false.
   reminder: z.object({ on: z.boolean().optional(), pings: z.array(Ping).max(20).optional() }).optional(),
+  // The reminder it replaces ("Make this a promise instead?"): it goes to Recently deleted as the promise is made.
+  fromReminderId: z.uuid().optional(),
 });
 export const NotFound = z.object({ error: z.literal("not_found") });
 // past_day: a day before today in your time zone.
@@ -65,8 +67,10 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
             "is promised today. Sending the same id again answers the promise already made (200), so a resend after " +
             "a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, " +
             "on with a time and off without; on true is on at the default pings, on false switches it off, pings " +
-            "replaces the default; with no ping still to come it starts off. 400 " +
-            "past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or for " +
+            "replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved " +
+            "to Recently deleted in the same step. 400 " +
+            "past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or " +
+            "the reminder isn't yours or is deleted already (and then no promise is made), or for " +
             "a resend of a promise since deleted; 409 " +
             "id_taken when the id is someone else's.",
           security: [{ bearerAuth: [] }],
@@ -91,7 +95,7 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
           sent.on === undefined && sent.pings === undefined
             ? defaultChoice({ time })
             : { on: sent.on ?? true, pings: sent.pings ?? null };
-        const made = { id, text, details, countsAs, day, time, place, friendIds, reminder };
+        const made = { id, text, details, countsAs, day, time, place, friendIds, reminder, fromReminderId: request.body.fromReminderId ?? null };
         const result = await promises.make(request.userId, now.date, moment, made);
         if (result.made === "new" || result.made === "again") {
           return reply.code(result.made === "new" ? 201 : 200).send(present(result.bubble, now));
@@ -99,7 +103,7 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
         if (result.made === "past_day") return reply.code(400).send({ error: "past_day" });
         if (result.made === "past_ping") return reply.code(400).send({ error: "bad_request" });
         if (result.made === "id_taken") return reply.code(409).send({ error: "id_taken" });
-        // A friend who isn't yours, or a resend of a promise since deleted (in Recently deleted, hidden everywhere).
+        // A friend or reminder that isn't yours, or a resend of a promise since deleted (in Recently deleted, hidden everywhere).
         return reply.code(404).send({ error: "not_found" });
       },
     );

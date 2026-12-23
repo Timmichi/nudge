@@ -5957,7 +5957,7 @@ internal enum Operations {
     }
     /// Make a promise, for friends or for yourself
     ///
-    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time and off without; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
+    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time and off without; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
     ///
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
@@ -6056,6 +6056,8 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder`.
                     internal var reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/fromReminderId`.
+                    internal var fromReminderId: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -6068,6 +6070,7 @@ internal enum Operations {
                     ///   - place:
                     ///   - friendIds:
                     ///   - reminder:
+                    ///   - fromReminderId:
                     internal init(
                         id: Swift.String,
                         text: Swift.String,
@@ -6077,7 +6080,8 @@ internal enum Operations {
                         time: Swift.String? = nil,
                         place: Swift.String? = nil,
                         friendIds: [Swift.String],
-                        reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload? = nil
+                        reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload? = nil,
+                        fromReminderId: Swift.String? = nil
                     ) {
                         self.id = id
                         self.text = text
@@ -6088,6 +6092,7 @@ internal enum Operations {
                         self.place = place
                         self.friendIds = friendIds
                         self.reminder = reminder
+                        self.fromReminderId = fromReminderId
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case id
@@ -6099,6 +6104,7 @@ internal enum Operations {
                         case place
                         case friendIds
                         case reminder
+                        case fromReminderId
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/content/application\/json`.
