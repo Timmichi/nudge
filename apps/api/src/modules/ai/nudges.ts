@@ -12,7 +12,7 @@ import { firstPassing } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
 import type { FriendNotes } from "../notes/for-ai.js";
-import { hasOtherMarker, masker, withoutOthers } from "./contact-details.js";
+import { hasOtherMarker, masker, nameWithoutMarkers } from "./contact-details.js";
 import { notesBlocks, notesTextsOf } from "./saved-notes.js";
 import { capHit, logCall, MODEL, type AiUser, type Call, type CallResult, type Cap, type Db, type Purpose } from "./calls.js";
 
@@ -174,7 +174,7 @@ export function hiding(): Hide {
 // thrown away. A name that's only a number goes as its marker.
 export function nameSent(shortName: string, hide: Hide): string {
   const hidden = hide(plainName(shortName));
-  return withoutOthers(hidden, new Map()) || hidden;
+  return nameWithoutMarkers(hidden) || hidden;
 }
 export const friendHidden = (friend: FriendToWrite, hide: Hide): FriendToWrite => ({
   ...friend,
