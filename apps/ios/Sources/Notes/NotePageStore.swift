@@ -418,6 +418,11 @@ import os
     }
 
     private func send(tries: Int) async {
+        // Whoever signs in next would send it as theirs.
+        guard kept?.isForgotten != true else {
+            unsent = false
+            return
+        }
         let sent = lines.filter { !$0.isBlank }
         guard !sent.isEmpty else {
             // What couldn't be saved is gone too, so there's nothing to try again.
