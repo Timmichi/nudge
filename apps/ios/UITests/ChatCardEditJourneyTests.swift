@@ -117,11 +117,64 @@ final class ChatCardEditJourneyTests: XCTestCase {
         attachScreenshot(named: "details-grown")
 
         app.buttons["Keep it"].firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch.tap()
+        let who = app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch
+        // Scrolled to by hand: a tap that has to scroll first lands while the chat still moves. Held at the end, or the
+        // chat coasts on and leaves the row under the chips.
+        for _ in 0..<3 where who.frame.minY < app.buttons["Done"].firstMatch.frame.maxY {
+            let chat = app.scrollViews.firstMatch
+            chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
+                forDuration: 0.1, thenDragTo: chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        who.tap()
         XCTAssertTrue(app.staticTexts["Changing who it's for"].waitForExistence(timeout: 3), "The tray should open")
         app.buttons["Put it back"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard should stay down after a tray")
+    }
+
+    /// The ⋯ menu with a card's words open. Break: Clear chat leaving the keyboard up when it was down before, or "Tell
+    /// Nudge something" typing onto the card.
+    @MainActor
+    func testTheMenuLeavesTheWordsFirst() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-sample-chat"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let bar = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
+        bar.tap()
+        let words = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dinner with Noah'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "The chat should open on the sample card")
+        let title = app.staticTexts["Changing the words"]
+        let keys = app.keyboards.firstMatch
+
+        words.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 3), "The box should edit them")
+        app.buttons["More"].firstMatch.tap()
+        app.buttons["What Nudge knows"].firstMatch.tap()
+        let tell = app.buttons["Tell Nudge something about you"].firstMatch
+        XCTAssertTrue(tell.waitForExistence(timeout: 10), "What Nudge knows should open")
+        tell.tap()
+        XCTAssertTrue(keys.waitForExistence(timeout: 5), "The keyboard should come up")
+        XCTAssertFalse(title.exists, "For your message, not the card's words")
+        attachScreenshot(named: "tell-nudge")
+
+        let chat = app.scrollViews.firstMatch
+        chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(keys.waitForNonExistence(timeout: 3), "A drag should drop the keyboard")
+        scrollAboveChips(words, in: app)
+        words.tap()
+        XCTAssertTrue(keys.waitForExistence(timeout: 5), "The words bring it up")
+        app.buttons["More"].firstMatch.tap()
+        app.buttons["Clear chat"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Cancel"].exists || app.staticTexts["Clear chat?"].waitForExistence(timeout: 3))
+        let confirm = app.buttons.matching(identifier: "Clear chat")
+        confirm.element(boundBy: confirm.count - 1).tap()
+        XCTAssertTrue(app.staticTexts["Here's a plan."].waitForNonExistence(timeout: 3), "The chat should clear")
+        XCTAssertTrue(keys.waitForNonExistence(timeout: 3), "The keyboard should go back down")
+        attachScreenshot(named: "cleared")
     }
 
     /// The same promise twice in one chat: the second Promise it says you already promised this, in the buttons' place,

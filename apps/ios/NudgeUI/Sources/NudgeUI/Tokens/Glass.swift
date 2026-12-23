@@ -46,6 +46,11 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// Off while something covers the glass: it lights up under a finger even with another view in between.
+    @Entry public var nudgeGlassReacts = true
+}
+
 private struct ChromeGlassModifier<S: Shape>: ViewModifier {
     let shape: S
     let onSoftPage: Bool
@@ -53,11 +58,12 @@ private struct ChromeGlassModifier<S: Shape>: ViewModifier {
     let shown: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.nudgeGlassReacts) private var reacts
 
     func body(content: Content) -> some View {
         let dark = scheme == .dark
         let tinted = onSoftPage && !dark ? Glass.regular.tint(Color(white: 0.5).opacity(0.12)) : Glass.regular
-        let glass = interactive ? tinted.interactive() : tinted
+        let glass = interactive && reacts ? tinted.interactive() : tinted
         content
             .background(reduceTransparency && shown ? NudgeColor.paper : .clear, in: shape)
             .glassEffect(reduceTransparency || !shown ? .identity : glass, in: shape)

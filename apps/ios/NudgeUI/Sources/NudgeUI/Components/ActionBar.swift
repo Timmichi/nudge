@@ -140,6 +140,10 @@ public struct ActionBox: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    /// Return was typed on a one-line part: the field still holds its line break.
+    @State private var returned = false
+    /// The words' height before Return, as they wrap.
+    @State private var wordsHeight: CGFloat?
 
     /// Above and below the words.
     private static let inside: CGFloat = 16
@@ -198,6 +202,11 @@ public struct ActionBox: View {
             if let editing {
                 EditBar(title: editing.title, detail: Self.editingDetail, cancel: editing.cancel)
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
+                    // Seen only while the words are clear of it: they crossed as the box opened and closed.
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.1)),
+                            removal: .opacity.animation(.easeOut(duration: 0.06))))
             }
             HStack(alignment: .bottom, spacing: NudgeSpace.s) {
                 Group {
@@ -215,13 +224,15 @@ public struct ActionBox: View {
                 // Listening keeps the empty box's two lines, so the box doesn't jump.
                 .frame(minHeight: (editing == nil ? 2 : 1) * lineHeight)
                 .padding(.vertical, editing == nil ? Self.inside : 14)
-                Group {
+                // One place for both, which moves as one: without the group ✓ slid through the box's edge both ways.
+                ZStack {
                     if let editing {
                         KeepButton(enabled: editing.canKeep, action: editing.keep)
                     } else {
                         button
                     }
                 }
+                .geometryGroup()
                 .padding(.bottom, Self.corner)
             }
             .padding(.leading, editing == nil ? 18 : NudgeSpace.l).padding(.trailing, Self.corner)
@@ -249,16 +260,28 @@ public struct ActionBox: View {
         .lineLimit(editing == nil ? 2...mostLines : 1...5)
         .submitLabel(editing?.returnKeeps == true ? .done : .return)
         .focused(typing)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            if editing == nil || !returned { wordsHeight = $0 }
+        }
+        // The field holds Return's line break until the box closes. Not held at its height, the box got a line taller
+        // first.
+        .frame(maxHeight: returned && editing != nil ? wordsHeight : nil, alignment: .top)
+        .onChange(of: editing == nil) { returned = false }
     }
 
-    /// The words as typed; on a one-line part Return keeps them instead of adding a line.
+    /// The words as typed; on a one-line part Return keeps them instead of adding a line: a turn later, once the field
+    /// is held at its height. On empty words it does nothing, and the redraw takes its line break back out.
     private func editedText(_ editing: Editing) -> Binding<String> {
         Binding {
             text
         } set: { typed in
             let edited = Editing.typed(typed, returnKeeps: editing.returnKeeps, canKeep: editing.canKeep)
             text = edited.words
-            if edited.keeps { editing.keep() }
+            guard editing.returnKeeps, typed.hasSuffix("\n") else { return }
+            returned = true
+            Task { if edited.keeps { editing.keep() } else { returned = false } }
         }
     }
 

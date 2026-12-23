@@ -63,8 +63,57 @@ struct LatestRuleTests {
     /// A chat with earlier messages opens on your newest one, with "Earlier" over it. That exchange fills the screen, so
     /// it's the chat's end. Break: the chat opening on its oldest message.
     @Test func opensOnYourNewestMessage() async throws {
+        let (window, _) = try Self.open([])
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.chat(in: window).map { Self.end($0) > 100 } ?? false })
+        let chat = try #require(Self.chat(in: window))
+        #expect(
+            await eventually { abs(chat.contentOffset.y - Self.end(chat)) < 2 },
+            "At \(chat.contentOffset.y), its end is \(Self.end(chat))")
+    }
+
+    /// Words that grow the box while a card's tray is open (a spoken message, tidied) count once the tray closes. Break:
+    /// the chat jumping by the difference as the next part opens.
+    @Test func theBoxGrownUnderATrayIsReadAgain() async throws {
+        let (window, store) = try Self.open([])
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.chat(in: window).map { Self.end($0) > 100 } ?? false })
+        let chat = try #require(Self.chat(in: window))
+        let card = try #require(store.todays.last { if case .card(_, nil) = $0.body { true } else { false } }?.id)
+        let empty = chat.adjustedContentInset.bottom
+        store.startEditing(card, .day)
+        try await Task.sleep(for: .milliseconds(300))
+        store.draft = "Dinner\nwith\nNoah\nand Sam"
+        try await Task.sleep(for: .milliseconds(300))
+        store.leave()
+        #expect(await eventually { chat.adjustedContentInset.bottom > empty + 20 }, "The box has four lines now")
+        try await Task.sleep(for: .milliseconds(500))
+        let four = chat.adjustedContentInset.bottom
+        store.startEditing(card, .what)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(abs(chat.adjustedContentInset.bottom - four) < 1)
+    }
+
+    /// Asked for your OK, and after Allow, the chat shows only your message, with "Earlier" over it (spec 010, "After
+    /// you send"). Break: your message dropping to the box while Nudge thinks, the last answer back above it.
+    @Test func allowLeavesYourMessageAtTheTop() async throws {
+        let (window, store) = try Self.open([.json(.ok, #"{"outcome":"no_consent"}"#)])
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.chat(in: window).map { Self.end($0) > 100 } ?? false })
+        let chat = try #require(Self.chat(in: window))
+        await store.send("Dinner with Priya")
+        #expect(store.waitingOnConsent != nil)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(await eventually { abs(chat.contentOffset.y - Self.end(chat)) < 2 }, "Asked")
+        store.waitingOnConsent = nil
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(await eventually { abs(chat.contentOffset.y - Self.end(chat)) < 2 }, "Allowed")
+    }
+
+    /// The chat on the sample, on screen.
+    private static func open(_ answers: [FakeServer.Answer]) throws -> (UIWindow, ChatStore) {
         let api = APIClient.make(
-            config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer([]),
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer(answers),
             accessToken: { realToken })
         let store = ChatStore(api: api, defaults: UserDefaults(suiteName: "chat-opening-\(UUID().uuidString)")!)
         store.showSample()
@@ -76,13 +125,12 @@ struct LatestRuleTests {
                 friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] }, onPromise: {},
                 openFriend: { _ in }, close: {}))
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        try await Task.sleep(for: .milliseconds(500))
+        return (window, store)
+    }
 
-        let chat = try #require(Self.chat(in: window))
-        let end = chat.contentSize.height + chat.adjustedContentInset.bottom - chat.bounds.height
-        #expect(end > 100, "The sample should be longer than the screen")
-        #expect(abs(chat.contentOffset.y - end) < 2, "At \(chat.contentOffset.y), its end is \(end)")
+    /// How far down the chat scrolls.
+    private static func end(_ chat: UIScrollView) -> CGFloat {
+        chat.contentSize.height + chat.adjustedContentInset.bottom - chat.bounds.height
     }
 
     private static func chat(in view: UIView) -> UIScrollView? {
