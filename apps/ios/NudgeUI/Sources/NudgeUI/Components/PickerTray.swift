@@ -7,6 +7,7 @@ import SwiftUI
 public struct PickerTray<Picker: View>: View {
     let title: String
     let detail: String
+    let systemImage: String
     let height: CGFloat
     let cancel: () -> Void
     let keep: () -> Void
@@ -20,14 +21,16 @@ public struct PickerTray<Picker: View>: View {
     ///   - detail: what's picked and what it was ("Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM").
     ///   - height: the least the whole tray takes, bar included: the height of what it replaces (the chips, the box and
     ///     the keyboard), so its top sits where the chips were and the chat doesn't move (from /code-review).
+    ///   - systemImage: the bar's mark (`EditBar`).
     ///   - cancel: ×: the part goes back as it was.
     ///   - keep: ✓: keeps what's picked.
     public init(
-        title: String, detail: String, height: CGFloat, cancel: @escaping () -> Void, keep: @escaping () -> Void,
-        @ViewBuilder picker: () -> Picker
+        title: String, detail: String, systemImage: String = "pencil", height: CGFloat, cancel: @escaping () -> Void,
+        keep: @escaping () -> Void, @ViewBuilder picker: () -> Picker
     ) {
         self.title = title
         self.detail = detail
+        self.systemImage = systemImage
         self.height = height
         self.cancel = cancel
         self.keep = keep
@@ -37,7 +40,7 @@ public struct PickerTray<Picker: View>: View {
     public var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
         VStack(spacing: 0) {
-            EditBar(title: title, detail: detail, cancel: cancel, keep: keep)
+            EditBar(title: title, detail: detail, systemImage: systemImage, cancel: cancel, keep: keep)
             picker
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.m).padding(.bottom, NudgeSpace.xxl)
         }
