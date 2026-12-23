@@ -28,8 +28,9 @@ const LineChange = z.object({
     .optional(),
 });
 
-// One line, from anywhere (specs/015-notes, plan "Routes"). Needs your account.
-export function lineRoutes(notes: LineChanger, users: UserStore) {
+// One line, from anywhere (specs/015-notes, plan "Routes"). Needs your account. `readSoon` asks for the job that also gets
+// a newly tagged line its numbers for Notes search.
+export function lineRoutes(notes: LineChanger, users: UserStore, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().patch(
       "/v1/notes/lines/:id",
@@ -58,6 +59,7 @@ export function lineRoutes(notes: LineChanger, users: UserStore) {
         const result = await notes.changeLine(account.id, request.params.id.toLowerCase(), change);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        readSoon(account.id);
         return reply.send(result.page);
       },
     );

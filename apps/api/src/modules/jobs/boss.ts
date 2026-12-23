@@ -33,7 +33,8 @@ const READ_AT_ONCE = 5;
 // pg-boss runs in the same Postgres as the app (spec section 5), keeping its tables in its own "pgboss" schema. Its
 // jobs are the hourly wipe (`wipe`), the nightly nudges (`makeNudges`) and settling (`settle`); a run that fails is
 // tried again by the next hour's; each minute the pings (`sendPings`), a failed run caught up by the next minute's; and
-// Notes' reading call when asked (`readLines`, true when lines are left for another call, which it then asks for).
+// Notes' reading call and its lines' numbers when asked (`readLines`, true when lines are left for another run, which it
+// then asks for).
 export async function startJobs(
   connectionString: string,
   onError: (error: Error) => void,

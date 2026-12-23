@@ -161,8 +161,9 @@ export function present(friend: StoredFriend, today: Today): z.infer<typeof Frie
 }
 
 // Your friends (spec F2, specs/003-friends "The API"). Someone else's friend id is 404, never 403. Every route needs
-// your account (PUT /v1/me), for your time zone: without it, 404.
-export function friendsRoutes(friends: FriendStore, users: UserStore, now: () => Date) {
+// your account (PUT /v1/me), for your time zone: without it, 404. `readSoon` asks for Notes' job after a restore: lines
+// about a friend in Recently deleted get no numbers for Notes search until then.
+export function friendsRoutes(friends: FriendStore, users: UserStore, now: () => Date, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -449,6 +450,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const real = dayAt(account.timeZone, moment).date;
         const friend = await friends.restore(request.userId, account.timeZone, today.date, real, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
+        readSoon(account.id);
         return present(friend, today);
       },
     );
