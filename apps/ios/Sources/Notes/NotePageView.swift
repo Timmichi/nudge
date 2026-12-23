@@ -115,12 +115,11 @@ struct NotePageView: View {
                 .focused($typing)
                 .limited(words, to: limit)
             LimitCounter(text: store.text, limit: limit)
-            whole
+            about
             // The empty room under a short note: a tap goes on writing it.
             Color.clear.frame(height: 200).contentShape(Rectangle()).accessibilityHidden(true)
                 .onTapGesture { typing = true }
         }
-        .animation(NudgeMotion.settle, value: store.page.lines)
     }
 
     private var words: Binding<String> {
@@ -171,46 +170,53 @@ struct NotePageView: View {
 
     // MARK: Who it's about, and its dates
 
-    /// The lines still here, as the server last sent them. One not saved yet has no chips.
-    private var lines: [NotePage.Line] {
-        store.page.lines.filter { saved in store.lines.contains { $0.id == saved.id && !$0.isBlank } }
-    }
-
-    /// Every line's chips in one place, under the words.
-    @ViewBuilder private var whole: some View {
-        let lines = lines
-        if !lines.isEmpty {
-            NoteLine(
-                tags: chips.tags(lines, asksWho: true), dates: chips.dates(lines, most: .max),
-                offersSplit: toSplit != nil, addSpot: .always, act: act
-            ) { EmptyView() }
-        }
-    }
-
     private var chips: NoteChips { NoteChips(friends: friends, photos: photos) }
+
+    /// Every line's chips in one place, under the words, as they're typed.
+    private var about: some View {
+        let lines = store.typedLines
+        let tags = chips.tags(lines, asksWho: true)
+        let dates = chips.dates(lines, most: .max)
+        return VStack(alignment: .leading, spacing: 0) {
+            if !lines.isEmpty {
+                NoteLine(tags: tags, dates: dates, offersSplit: toSplit(lines) != nil, addSpot: .always, act: act) {
+                    EmptyView()
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(NudgeMotion.settle, value: tags.map(\.id) + dates.map(\.shown))
+    }
 
     /// Split into lines shows for a line of more than one sentence with a "Who?" or more than 2 people (spec 015, item
     /// 8).
-    private var toSplit: String? {
-        store.lines.first { typed in
-            let tags = chips.tags([store.saved(typed.id)], asksWho: true)
+    private func toSplit(_ lines: [NotePage.Line]) -> String? {
+        lines.first { line in
+            let tags = chips.tags([line], asksWho: true)
             let who = tags.contains { if case .who = $0.kind { true } else { false } }
             let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
-            return (who || people > 2) && NotePageStore.sentences(typed.text).count > 1
+            return (who || people > 2) && NotePageStore.sentences(line.text).count > 1
         }?.id
     }
 
-    /// A tap in a chip's menu: sent at once for every line it's about, or a tray to pick from first.
+    /// A tap in a chip's menu: sent for every line it's about, or a tray to pick from first. Tags are changed on the
+    /// server, so what's typed is saved before.
     private func act(_ action: NoteLineAction) {
+        let lines = store.typedLines
         if action == .split {
             typing = false
-            if let line = toSplit { Task { await store.splitLine(line) } }
+            if let line = toSplit(lines) { Task { await store.splitLine(line) } }
             return
         }
-        let lines = lines
-        let asked = NotePage.Line.ask(
-            action, of: lines, dates: chips.dates(lines, most: .max).map(\.shown),
-            offered: chips.offered(lines).mapValues { $0.map(\.id) })
+        let dates = chips.dates(lines, most: .max).map(\.shown)
+        let offered = chips.offered(lines).mapValues { $0.map(\.id) }
+        Task {
+            guard await store.saveAll() else { return }
+            ask(NotePage.Line.ask(action, of: store.typedLines, dates: dates, offered: offered))
+        }
+    }
+
+    private func ask(_ asked: [(line: String, ask: NotePage.Line.Ask)]) {
         switch asked.first?.ask {
         case .send:
             send(
@@ -222,7 +228,8 @@ struct NotePageView: View {
             tray = .who(lines: asked.map(\.line), replacing: replacing)
         case .pickDay(let place):
             typing = false
-            let from = lines.first { $0.id == asked[0].line }?.dates.first { $0.place == place }?.on ?? store.day
+            let from =
+                store.typedLines.first { $0.id == asked[0].line }?.dates.first { $0.place == place }?.on ?? store.day
             tray = .day(
                 asked.compactMap { line, ask in
                     if case .pickDay(let place) = ask { .init(line: line, place: place) } else { nil }

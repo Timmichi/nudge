@@ -83,6 +83,8 @@ import os
     private let clock: any Clock<Duration>
     /// Where the words wait on this phone until they're saved.
     private let kept: KeptNotes?
+    /// Your friends, for the names in words not saved yet.
+    private let friends: () -> [FriendItem]
     /// Typed since the last save was sent.
     private var edited = false
     private var saving: Task<Void, Never>?
@@ -107,11 +109,12 @@ import os
     ///   - isNew: opened as a blank page.
     init(
         api: Client, note: Note, isNew: Bool = false, kept: KeptNotes? = nil,
-        clock: any Clock<Duration> = ContinuousClock()
+        friends: @escaping () -> [FriendItem] = { [] }, clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.api = api
         self.clock = clock
         self.kept = kept
+        self.friends = friends
         self.isNew = isNew
         id = note.id
         if let typed = kept?.all[note.id] {
@@ -147,13 +150,11 @@ import os
     /// "Saved" by the day: words typed here are on the server, all of them.
     var isSaved: Bool { savedHere && !unsent && hasWords && problem == nil }
 
-    /// The lines with words, as typed, each with the tags and dates the server last sent for it.
+    /// The lines with words, as typed: each with the server's tags and dates while its words are the same, or the ones
+    /// found in it on the phone.
     var typedLines: [NotePage.Line] {
-        lines.filter { !$0.isBlank }.map { typed in
-            var line = saved(typed.id)
-            line.text = typed.text
-            return line
-        }
+        let friends = friends()
+        return lines.filter { !$0.isBlank }.map { saved($0.id).typed($0.text, friends: friends) }
     }
 
     /// The note as it stands here, with the words typed since the last save: what the list shows once it's left. An
@@ -285,6 +286,12 @@ import os
     func flush() async {
         waiting?.cancel()
         await save()
+    }
+
+    /// Saves until everything typed is on the server, also what's typed meanwhile. Answers whether it is.
+    func saveAll() async -> Bool {
+        repeat { await flush() } while unsent && hasWords && (problem == nil || changeFailed)
+        return !unsent
     }
 
     /// Saves the page as typed, after any save still out.

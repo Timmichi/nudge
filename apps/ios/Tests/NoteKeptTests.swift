@@ -15,7 +15,7 @@ import Testing
         let config = appConfig(apiBaseURL: "https://api.example.com")
         return NoteListStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }), account: account,
-            defaults: defaults, clock: clock)
+            friends: { [] }, defaults: defaults, clock: clock)
     }
 
     /// The page's note as the server has it, in one line of these words.

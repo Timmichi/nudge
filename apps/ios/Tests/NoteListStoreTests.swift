@@ -12,7 +12,7 @@ import Testing
         let config = appConfig(apiBaseURL: "https://api.example.com")
         return NoteListStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }),
-            account: UUID().uuidString, clock: clock)
+            account: UUID().uuidString, friends: { [] }, clock: clock)
     }
 
     /// A note of one line, "Words of <id>", with its friends tagged.
@@ -41,11 +41,12 @@ import Testing
 
     private func sent(_ server: FakeServer) -> [String] { server.requests.map { "\($0.method) \($0.path ?? "")" } }
 
-    /// Words written on a new page, which is then left.
-    private func write(_ store: NoteListStore, _ words: String) async {
+    /// Words written on a new page, which is then left. Answers the note's id, which the app makes.
+    @discardableResult private func write(_ store: NoteListStore, _ words: String) async -> String {
         let page = store.newPage()
         page.type(words)
         await store.left(page)
+        return page.id
     }
 
     // Break: older notes scrolled to dropped each time the tab shows, so the list jumps back to its first page.
