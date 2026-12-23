@@ -411,6 +411,18 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.textFields.matching(NSPredicate(format: "value == %@", details)).firstMatch
                 .waitForExistence(timeout: 5), "The bubble should hold the new details")
+
+        // Typed in again, a tap beside the bubble, on the tray's glass under its last button, saves and closes too.
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "A tap on the bubble should type in it")
+        app.typeText(".")
+        for _ in 0..<10 where field.frame.maxY > done.frame.minY { usleep(200_000) }
+        let screen = app.frame
+        let beside = field.frame.midX > screen.midX ? 30 : screen.width - 30
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: beside, dy: app.buttons["Add reminder"].frame.maxY + 24)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "A tap beside it should close it")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Its bubble should go")
     }
 
     /// Details hold up to 2,000 characters, short, wrapped or pasted (QA, 2026-12-22: more than that failed every save

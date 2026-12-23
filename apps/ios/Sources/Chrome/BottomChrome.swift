@@ -141,7 +141,7 @@ struct BottomChrome: View {
             bottomEdge = $0
         }
         // The box and search ride on the keyboard. The tray rides on it too while its words change, lifted by hand
-        // (`trayLift`), so the row and tabs stay where they are for the keyboard to cover.
+        // (`TrayRide`), so the row and tabs stay where they are for the keyboard to cover.
         .ignoresSafeArea(.keyboard, edges: docked ? [] : .bottom)
         // Fired as the keyboard comes, goes or changes size; gone, its frame is below the screen. The tray follows it
         // on the keyboard's own curve.
@@ -236,9 +236,10 @@ struct BottomChrome: View {
             .accessibilityHidden(riding)
             if onToday && chrome.trayOpen {
                 tray
+                    .environment(\.reminderTrayReach, ride.reach)
                     .glassEffectID("reminders", in: glass)
                     .transformAnchorPreference(key: TrayPeek.Key.self, value: .bounds) { $0?.tray = $1 }
-                    .padding(.bottom, trayLift)
+                    .padding(.bottom, ride.lift)
                     // Rises from above the button and sinks back down as it fades, as in the motion prototype. Scaled
                     // into the button's corner, the glass slid sideways off the screen as it closed (Tim, 2026-12-21).
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -250,16 +251,11 @@ struct BottomChrome: View {
     /// tray that picks its time or who.
     private var riding: Bool { onToday && (chrome.trayTyping || pickerTop.isFinite) }
 
-    /// The tray sits on Today's row. While a row changes it rides on the keyboard (whose frame counts the bar iOS
-    /// floats over it) or the small tray, in one move with it: the row and tabs stay put and the keyboard covers them, so
-    /// nothing is left floating on its own (Tim, 2026-12-22). A hardware keyboard covers less than the row, and the
-    /// tray stays on it.
-    private var trayLift: CGFloat {
-        let onRow = lowerHeight + NudgeChrome.gap
-        guard riding else { return onRow }
-        // A details bubble being typed in, hanging below the tray, stays above the keyboard too.
-        let peek = chrome.trayTyping ? peekHang : 0
-        return max(onRow, bottomEdge - min(keyboardTop, pickerTop) + NudgeChrome.keyboardInset + peek)
+    private var ride: TrayRide {
+        TrayRide(
+            onRow: lowerHeight + NudgeChrome.gap, covered: riding ? bottomEdge - min(keyboardTop, pickerTop) : nil,
+            // A details bubble being typed in, hanging below the tray, stays above the keyboard too.
+            hanging: chrome.trayTyping ? peekHang : 0)
     }
 
     /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.
@@ -395,5 +391,33 @@ struct BottomChrome: View {
                 onNote()
             }
         )
+    }
+}
+
+/// Where the reminders tray sits. On Today's row; while one of its rows changes, on the keyboard (whose frame counts the
+/// bar iOS floats over it) or the small tray, in one move with it: the row and tabs stay put and the keyboard covers
+/// them, so nothing is left floating on its own (Tim, 2026-12-22). A hardware keyboard covers less than the row, and the
+/// tray stays on it.
+struct TrayRide: Equatable {
+    /// The tray's bottom, above the bottom's lower edge.
+    let lift: CGFloat
+    /// How far its glass goes on below that, behind what it rides on, so no sky or bubble shows between the two: its foot
+    /// stays where it is on the row while its top rises. None while the row shows: it would cover it.
+    let reach: CGFloat
+
+    /// - Parameters:
+    ///   - onRow: how high Today's row holds it.
+    ///   - covered: how much of the bottom the keyboard or small tray covers; nil when neither is up for a row.
+    ///   - hanging: how far a details bubble being typed in hangs below the tray.
+    init(onRow: CGFloat, covered: CGFloat?, hanging: CGFloat) {
+        guard let covered else {
+            (lift, reach) = (onRow, 0)
+            return
+        }
+        let above = covered + NudgeChrome.keyboardInset
+        lift = max(onRow, above + hanging)
+        // Large text makes the row almost as tall as the keyboard: then the foot goes lower, so the round corners of
+        // both are behind it.
+        reach = above > onRow ? lift - min(onRow, covered - 2 * NudgeRadius.card) : 0
     }
 }
