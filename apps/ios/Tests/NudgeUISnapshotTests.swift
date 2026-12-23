@@ -528,6 +528,20 @@ struct NudgeUISnapshotTests {
     /// Seconds a picture may take to render. A normal one takes under 2.
     private static let renderLimit = 60
 
+    /// Tim, 2026-12-22: a swiped row is "cut off cleanly", one piece. The green and the white on it are the same in light
+    /// and dark, so the whole row is. Break: a mark on it keeping its own grey (the pencil and the note mark did, too
+    /// small for the tray's own picture to notice), which is a different grey in each.
+    @Test func everythingOnASwipedRowTurnsWhite() async throws {
+        let row = ReminderRow(
+            what: "Gym", time: "7 PM", bell: true, who: "Sam", person: nil, tick: {}, peek: {}, open: { _ in },
+            swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true)
+        )
+        .frame(width: 354).environment(\.dynamicTypeSize, .large)
+        let light = try #require(try await Self.draw(row.environment(\.colorScheme, .light)))
+        let dark = try #require(try await Self.draw(row.environment(\.colorScheme, .dark)))
+        #expect(Self.difference(light, dark) == 0)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
     /// Also used by the app's own snapshot tests (`MoveCostSnapshotTests`), which keep their pictures beside these.
@@ -547,9 +561,31 @@ struct NudgeUISnapshotTests {
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(limit), execute: stuck)
         defer { stuck.cancel() }
-        let renderer = ImageRenderer(
-            content: view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
+        let drawn = try await Self.draw(
+            view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
                 .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, typeSize))
+        let image = try #require(drawn, "\(name) didn't render (the off-screen renderer gave no picture)")
+        let url = URL(fileURLWithPath: filePath).deletingLastPathComponent()
+            .appendingPathComponent("Snapshots/\(name).png")
+        guard let approved = try? Data(contentsOf: url) else {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try image.write(to: url)
+            Issue.record("Recorded \(name).png: look at it, then run again")
+            return
+        }
+        let difference = Self.difference(image, approved)
+        if difference.map({ $0 > 0.001 }) ?? true {
+            let failed = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
+            try? image.write(to: failed)
+            let how = difference.map { "looks different (\($0 * 100)% of its pixels)" } ?? "changed size"
+            Issue.record("\(name) \(how); the new picture: \(failed.path)")
+        }
+    }
+
+    /// A view as a PNG at 2x, once its layout has settled; nil when the renderer gave no picture.
+    private static func draw(_ view: some View) async throws -> Data? {
+        let renderer = ImageRenderer(content: view)
         // Drawn straight into a bitmap on the CPU. `uiImage` hands back a picture drawn later on the GPU, and on CI's
         // simulator that drawing can time out ("image provider timed out while waiting for phase 6"), leaving
         // `pngData()` nil: a CI hiccup, not the component.
@@ -578,23 +614,7 @@ struct NudgeUISnapshotTests {
                 draw(bitmap.cgContext)
             }
         }
-        let image = try #require(drawn, "\(name) didn't render (the off-screen renderer gave no picture)")
-        let url = URL(fileURLWithPath: filePath).deletingLastPathComponent()
-            .appendingPathComponent("Snapshots/\(name).png")
-        guard let approved = try? Data(contentsOf: url) else {
-            try FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try image.write(to: url)
-            Issue.record("Recorded \(name).png: look at it, then run again")
-            return
-        }
-        let difference = Self.difference(image, approved)
-        if difference.map({ $0 > 0.001 }) ?? true {
-            let failed = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
-            try? image.write(to: failed)
-            let how = difference.map { "looks different (\($0 * 100)% of its pixels)" } ?? "changed size"
-            Issue.record("\(name) \(how); the new picture: \(failed.path)")
-        }
+        return drawn
     }
 
     /// The share of pixels that differ by more than a hair (edge smoothing), or nil when the sizes differ.
