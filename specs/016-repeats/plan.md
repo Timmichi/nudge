@@ -25,7 +25,8 @@ added NOT VALID then validated)
   `month_day` (1 to 31, only with `month`), `starts_on` (the first date; Every 2 weeks counts from it), `ends_on`
   (null = Never; not before `starts_on`).
 - **`regulars`** (the main spec's `regular`; promises and reminders): `id`, `user_id`, `makes` (`promise`,
-  `reminder`), the repeat, `text` (1 to 40), `details`, `counts_as` and `place` (promises only), `time` (null = any
+  `reminder`), the repeat, `text` (promises 40 characters,
+  reminders 140, as each has now; checked in the API, with a looser CHECK of 160 code points), `details`, `counts_as` and `place` (promises only), `time` (null = any
   time), `remind_on` (true), `pings` (jsonb, null = each date's default; else `[{ daysBefore: 0 to 7, time }]`),
   `made_through` (the last date made, for the job), `ended_at` (Stop repeating; Undo within 10 s), `action_id` (unique
   per user).

@@ -78,7 +78,8 @@ promises, the same rules and code, built once); this file holds only the current
 - A weekly promise kept, skipped and broken on three Tuesdays shows each date's own stars, streak day and pip change,
   the same as three promises made by hand.
 - Each date is made once, however often the job runs or a save is resent; no two dates of one rule on one day.
-- Stop repeating removes only dates after today, and Undo brings them back.
+- Stop repeating on a promise removes only dates after today. On a reminder it also removes today's if it's open, so
+  its ping doesn't ring. Undo brings back all of them.
 - Two accounts: B can't read, change, skip or stop A's repeats (404, per route).
 
 ## Smaller rules
