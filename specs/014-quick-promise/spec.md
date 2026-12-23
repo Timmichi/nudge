@@ -60,7 +60,6 @@ Return. Type "fri", Return (Fri 27, which already shows Noah and Leo). Type "7",
 ## Later
 
 - The reminder card (`specs/012-reminders`, built like this sheet) gets the same Who step if Tim likes it here.
-- The + on a promise's card (the friend picker) still lists friends A to Z; it can take this order too.
 - Typing a full date ("dec 3") into the Day field.
 - The reminders tray rises over the chips on Today, not straight out of its button (Claude review on #501).
 - Tab on a hardware keyboard walking Who, What, Day and Time as Return does. Until then Tab goes where iOS sends it.

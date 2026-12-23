@@ -134,6 +134,24 @@ struct NudgeUISnapshotTests {
             FaceRowStates(.full), named: "face-row-full-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Your closest four, then More (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 3): 41 friends,
+    /// two with a long name, and four. Break: a fifth face, a wrong count, More showing with four friends, two faces
+    /// spreading over the whole row, or a long name running into the next.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func closestFaces(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ClosestFacesStates(.four), named: "closest-faces-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The same row with five faces, as Notes search shows it (board "Exploring · mention a friend with @", phones 7 and
+    /// 8): two picked, five friends in all, and the narrowest phone. Break: only one ring at a time, a picked name not
+    /// bold, More showing with five friends, or the row wider than a 320 pt phone.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func closestFacesPicked(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ClosestFacesStates(.five), named: "closest-faces-picked-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A new promise's day and time picks on the keyboard's edge (`specs/014-quick-promise`, board frame 6): who's on
     /// each day, the lit one maroon. Break: the faces or the "+2" lost, or the lit chip not maroon.
     @Test(arguments: [ColorScheme.light, .dark])
