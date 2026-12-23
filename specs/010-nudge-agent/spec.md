@@ -422,7 +422,8 @@ dates from Claude. Write tools (Next) never change anything: they propose a card
   Code checks the reply: a number in Nudge's words that appears nowhere in what went to Claude or came back from a
   look-up drops the words, as a claimed save does (with cards offered, the server's line over them; with none, can't
   help, logged `bad_answer`). So "You've made 12 promises with Noah" stands when the look-up said 12, and "about 15"
-  never shows.
+  never shows. "3 days from now" is checked against today. A suggestion ("Invite 2 or 3 friends") isn't a count. A count
+  of friends in words is checked from six up; up to five, Nudge names each one, so you can count them.
 - **Nothing found is said plainly:** "I couldn't find sushi in your notes." Never a guess, never an invented friend
   or count. A question no look-up can answer gets "I can't look that up yet." and, if it helps, what it can do. "What's my
   ratio of girls to guys?" counts friends by the pronouns you set (She/her against He/him) and says how many are
