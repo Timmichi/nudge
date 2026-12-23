@@ -4,7 +4,7 @@
 // list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
-import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, isDay, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -326,23 +326,26 @@ function pingsFrom(
 }
 
 // A reminder pings only when it has a time (Tim, 2026-12-22), so a ping with no time that is only the reminder's day
-// ("remind me Sunday to…" written as a ping, or in both places) is taken off, and is the day when the card has none it
-// can use. With two ("Friday and Sunday") the last is the day. One asked for beside its day ("the day before", "that
-// morning") stays, at 9 AM.
+// ("remind me Sunday to…" written as a ping, or in both places) is taken off. With no day of its own, or one gone by,
+// the latest day said is its day. A ping asked for beside its day ("the day before", a second day) or for a morning
+// ("tomorrow morning") stays, at 9 AM.
 type ReminderForm = Extract<CardForm, { kind: "reminder" }>;
 function withoutDayPings(card: ReminderForm, from: string, today: string): ReminderForm {
   const untimed = card.pings.filter((p) => given(p.time) === null && given(p.timeWords) === null);
-  const read = (p: PingForm) => dayRead(p.day, p.dayAsDate, from, today);
-  const own = dayRead(given(card.happensOn), card.happensOnAsDate, from, today);
-  const last = own === null ? untimed.findLast((p) => read(p) !== null) : undefined;
-  const day = last === undefined ? own : read(last);
+  let day = dayRead(given(card.happensOn), card.happensOnAsDate, from, today);
+  let { happensOn, happensOnAsDate } = card;
+  // A day of its own that can't be read is never swapped for a ping's: the pings stay as they are.
+  const own = given(card.happensOnAsDate) ?? given(card.happensOn);
+  if (untimed.length > 0 && (own === null || (isDay(own) && own < today))) {
+    for (const ping of card.pings) {
+      const said = dayRead(ping.day, ping.dayAsDate, from, today);
+      if (said !== null && (day === null || said > day)) [day, happensOn, happensOnAsDate] = [said, ping.day, ping.dayAsDate];
+    }
+  }
   if (day === null) return card;
-  const onlyItsDay = (p: PingForm) => read(p) === day || (!/morning/i.test(p.day) && agreedDay(pingDayFor(p.day, from, day), given(p.dayAsDate)) === day);
-  return {
-    ...card,
-    ...(last === undefined ? {} : { happensOn: last.day, happensOnAsDate: last.dayAsDate ?? null }),
-    pings: card.pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)),
-  };
+  const onlyItsDay = (p: PingForm) =>
+    !/morning|before/i.test(p.day) && agreedDay(pingDayFor(p.day, from, day), given(p.dayAsDate), monthFirstIfThisMonth(p.day, from)) === day;
+  return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: card.pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)) };
 }
 
 function checkedCard(form: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {

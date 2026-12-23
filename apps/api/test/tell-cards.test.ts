@@ -252,10 +252,32 @@ describe("a reminder pings only when it has a time", () => {
   // dropped with no question.
   it("keeps every day and time you gave, or asks", () => {
     expect(check({ ...reminder, pings: [untimed("that morning")] })?.[0]).toMatchObject({ pings: [{ day: "2031-07-20", time: "09:00" }] });
-    expect(check({ ...reminder, happensOn: null, pings: [untimed("Friday"), untimed("Sunday")] })?.[0]).toMatchObject({
+    const twoDays = { happensOn: "2031-07-20", pings: [{ day: "2031-07-18", time: "09:00" }], needed: [] };
+    expect(check({ ...reminder, happensOn: null, pings: [untimed("Friday"), untimed("Sunday")] })?.[0]).toMatchObject(twoDays);
+    // From /code-review: the latest is the day, in whatever order they come and with a time or not.
+    expect(check({ ...reminder, happensOn: null, pings: [untimed("Sunday"), untimed("Friday")] })?.[0]).toMatchObject(twoDays);
+    const sundayAt5 = { day: "Sunday", dayAsDate: "", time: "17:00", timeWords: "5pm" };
+    expect(check({ ...reminder, happensOn: null, pings: [untimed("Friday"), sundayAt5] })?.[0]).toMatchObject({
       happensOn: "2031-07-20",
+      pings: [{ day: "2031-07-18", time: "09:00" }, { day: "2031-07-20", time: "17:00" }],
+    });
+    // A morning asked for is 9 AM, as "that morning" is (from /code-review).
+    for (const happensOn of [null, "tomorrow"]) {
+      expect(check({ ...reminder, happensOn, pings: [untimed("tomorrow morning")] })?.[0]).toMatchObject({
+        happensOn: "2031-07-17",
+        pings: [{ day: "2031-07-17", time: "09:00" }],
+      });
+    }
+    // Counted back past today is today, and still a ping that was asked for (from /code-review).
+    expect(check({ ...reminder, happensOn: "today", pings: [untimed("the day before")] })?.[0]).toMatchObject({
+      happensOn: "2031-07-16",
+      pings: [{ day: "2031-07-16" }],
+    });
+    // A day code can't read is never swapped for the ping's (from /code-review): the pings stay as they are.
+    const august = { happensOn: "the last Saturday of August", happensOnAsDate: "2031-08-30" };
+    expect(check({ ...reminder, ...august, pings: [untimed("the day before"), untimed("Friday")] })?.[0]).toMatchObject({
+      happensOn: null,
       pings: [{ day: "2031-07-18", time: "09:00" }],
-      needed: [],
     });
     expect(check({ ...reminder, happensOn: null, pings: [{ ...untimed("Friday"), timeWords: "after lunch" }] })?.[0]).toMatchObject({
       pings: [],
