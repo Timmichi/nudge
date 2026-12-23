@@ -5,7 +5,7 @@ import type pg from "pg";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
-import { mentionedAt, mentionedIn, plainName } from "../../rules/friend-names.js";
+import { mentionedAt, mentionedIn, plainName, withoutNames } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { SavedPromise } from "../../rules/same-promise.js";
 import type { CountsAs } from "../../rules/stars.js";
@@ -159,16 +159,7 @@ async function linesFor(pool: pg.Pool, userId: string, friend: StoredFriend, tod
     return chatLinesAbout(pool, userId, friend.id, { dated: { from: today, to: addDays(today, 30) }, words: "", writtenFrom: addDays(today, -30), most: IDEAS_LINES, today });
   }
   const dated = { from: addDays(today, -7), to: addDays(today, 90) };
-  return chatLinesAbout(pool, userId, friend.id, { dated, words: withoutNames(text, friend), writtenFrom: null, most: TELL_LINES, today });
-}
-
-// The message's words for finding lines, without the friend's own names, which most of their lines hold ("Noah's").
-function withoutNames(text: string, friend: StoredFriend): string {
-  const names = new Set(`${plainName(friend.shortName)} ${friend.firstName}`.toLowerCase().split(/\s+/));
-  return text
-    .split(/[^\p{L}\p{N}']+/u)
-    .filter((word) => !names.has(word.toLowerCase().replace(/'s$/, "")))
-    .join(" ");
+  return chatLinesAbout(pool, userId, friend.id, { dated, words: withoutNames(text, [friend.shortName, friend.firstName]), writtenFrom: null, most: TELL_LINES, today });
 }
 
 // The friend as the chat reads them: rhythm, last 10 bubbles, the lines `job` picks (crisis lines never), and What Nudge

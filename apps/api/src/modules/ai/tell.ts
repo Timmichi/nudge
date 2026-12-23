@@ -21,7 +21,7 @@ import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble, type 
 import { mentionedIn } from "../../rules/friend-names.js";
 import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
-import { dateSent, myNotes, savedNotes } from "./saved-notes.js";
+import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
 
 export interface TellAsk {
@@ -656,11 +656,6 @@ function spelled<T extends { what?: string; details?: string; line?: string }>(c
 }
 
 const IDEA_FRIENDS_MAX = 5; // as a card's friends (tell-cards.ts)
-
-// Who a text drafted with a line may go to, as the model reads it (S7, spec 015 decision 22).
-const YOU_ONLY = "you only";
-const shareWords = (reach: Reach, name: string): string =>
-  reach.to === "anyone" ? "ok anywhere" : reach.to === "friend" ? `ok to mention to ${name} until ${reach.until}` : YOU_ONLY;
 
 function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageCreateParamsNonStreaming {
   const [message = "", pinned = "", ...rest] = masked;

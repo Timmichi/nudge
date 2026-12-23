@@ -47,19 +47,23 @@ interface Row {
   state: string | null;
 }
 
+// Of line l: the friends it's tagged to, and its first date you haven't removed (d).
+const TAGGED_TO = `array(select x.friend_id::text from note_tags x where x.line_id = l.id and x.user_id = l.user_id
+               and x.state in ('you', 'auto') order by x.friend_id)`;
+const FIRST_DATE = `left join lateral (
+    select starts_on, ends_on, span, state from note_line_dates x
+    where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed' order by x.place limit 1) d on true`;
+
 // $1 the user, $2 the friend, $3 the first written day, $4 lines to read a page at a time, $5 the offset, $6 one line
 // only, or null.
 const LINES = `
   select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, l.position,
-         array(select x.friend_id::text from note_tags x where x.line_id = l.id and x.user_id = l.user_id
-               and x.state in ('you', 'auto') order by x.friend_id) as friend_ids,
+         ${TAGGED_TO} as friend_ids,
          d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
   join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
   join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.friend_id = $2 and t.state in ('you', 'auto')
-  left join lateral (
-    select starts_on, ends_on, span, state from note_line_dates x
-    where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed' order by x.place limit 1) d on true
+  ${FIRST_DATE}
   where l.user_id = $1 and l.written_on >= $3::date and ($6::uuid is null or l.id = $6::uuid)
     and l.known is null
   order by l.written_on desc, l.position desc limit $4 offset $5`;
@@ -82,15 +86,12 @@ export async function linesAbout(
 // into pottery" and "the" finds nothing), then the newest.
 const CHAT_LINES = `
   select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, l.position,
-         array(select x.friend_id::text from note_tags x where x.line_id = l.id and x.user_id = l.user_id
-               and x.state in ('you', 'auto') order by x.friend_id) as friend_ids,
+         ${TAGGED_TO} as friend_ids,
          d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
   join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
   join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.friend_id = $2 and t.state in ('you', 'auto')
-  left join lateral (
-    select starts_on, ends_on, span, state from note_line_dates x
-    where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed' order by x.place limit 1) d on true
+  ${FIRST_DATE}
   cross join lateral (select
     exists (select 1 from note_line_dates x
             where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed'
@@ -134,9 +135,7 @@ const ME_LINES = `
          '{}'::text[] as friend_ids, d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
   join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
-  left join lateral (
-    select starts_on, ends_on, span, state from note_line_dates x
-    where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed' order by x.place limit 1) d on true
+  ${FIRST_DATE}
   cross join lateral (select case
     when l.known in ('you', 'nudge') then 0
     when exists (select 1 from note_line_dates x where x.line_id = l.id and x.user_id = l.user_id and x.state <> 'removed'
