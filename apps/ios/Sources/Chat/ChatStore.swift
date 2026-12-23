@@ -49,7 +49,7 @@ import Observation
     /// The answer being asked for again: out of sight meanwhile, back if no new one comes.
     var retrying: String? { asking?.replacing }
 
-    private let api: Client
+    let api: Client
     private let defaults: UserDefaults
     private let now: () -> Date
     private let clock: any Clock<Duration>
