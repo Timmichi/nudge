@@ -55,12 +55,13 @@ describe("find_promises", () => {
 
   // Break: a promise with two friends counted twice, or Noah's part taken for Priya's.
   it("counts a promise with two friends once, and by the friend asked about", async () => {
+    const theo = await friend(a, "Theo");
     await promised(pool, a, "2026-12-01", "Lunch", [[noah, "done"], [priya, "friend_cancelled"]]);
-    await promised(pool, a, "2026-12-02", "Gym", [[null, "done"]]);
-    const sent = () => sentWith(["Noah", noah], ["Priya", priya]);
+    await promised(pool, a, "2026-12-02", "Gym", [[theo, "done"]]);
+    const sent = () => sentWith(["Noah", noah], ["Priya", priya], ["Theo", theo]);
     expect((await find(a)).counts).toEqual(counts({ made: 2, kept: 2 }));
     expect((await find(a, { friends: ["f2"] }, sent())).counts).toEqual(counts({ made: 1, theyCancelled: 1 }));
-    expect((await find(a, { friends: ["me"] })).promises.map((p) => [p.line, p.friends])).toEqual([["Gym", ["me"]]]);
+    expect((await find(a, { friends: ["f3"] }, sent())).promises.map((p) => [p.line, p.friends])).toEqual([["Gym with Theo", ["f3"]]]);
     // Break: "who cancelled" saying Priya did once, and 0 in all, because Noah's part was kept.
     const one = counts({ made: 1, theyCancelled: 1 });
     expect(await find(a, { count_by: "friend", states: ["they_cancelled"] }, sent())).toMatchObject({ counts: one, of: 1, by: [{ friend: "f2", name: "Priya", ...one }], promises: [{ state: "they_cancelled" }] });

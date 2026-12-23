@@ -55,11 +55,11 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
   // Break: a promise with no time pinging at 9 AM unasked, or on true ignored for one.
   it("starts off with no time, and on true turns it on at 9 AM or an hour from now", async () => {
     const a = await signedUp("America/New_York");
-    const gym = await make(a, { text: "Gym", friendIds: [], day: "2026-12-18" });
+    const gym = await make(a, { text: "Gym", day: "2026-12-18" });
     expect(gym.json<Bubble>().reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-18", time: "09:00" }] });
-    const on = await make(a, { text: "Gym", friendIds: [], day: "2026-12-18", reminder: { on: true } });
+    const on = await make(a, { text: "Gym", day: "2026-12-18", reminder: { on: true } });
     expect(on.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-18", time: "09:00" }] });
-    const today = await make(a, { text: "Gym", friendIds: [], day: "2026-12-14", reminder: { on: true } });
+    const today = await make(a, { text: "Gym", day: "2026-12-14", reminder: { on: true } });
     expect(today.json<Bubble>().reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-14", time: "11:00" }] });
   });
 
@@ -67,10 +67,10 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
   // off keeps its pings (plan.md "Tables"). Break: on false ignored (it pings), or sent pings replaced by the default.
   it("takes the row switched off, or the pings picked", async () => {
     const a = await signedUp("America/New_York");
-    const off = await make(a, { friendIds: [], day: "2026-12-18", reminder: { on: false } });
+    const off = await make(a, { day: "2026-12-18", reminder: { on: false } });
     expect(off.json<Bubble>().reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-18", time: "09:00" }] });
     const picked = [{ day: "2026-12-17", time: "20:00" }, { day: "2026-12-18", time: "08:15" }];
-    const two = await make(a, { friendIds: [], day: "2026-12-18", reminder: { pings: picked } });
+    const two = await make(a, { day: "2026-12-18", reminder: { pings: picked } });
     expect(two.json<Bubble>().reminder).toMatchObject({ on: true, pings: picked });
   });
 
@@ -78,9 +78,9 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
   // Acceptance: a ping in the past is refused. Break: a promise saved with a ping that can never come.
   it("starts off once its time has passed, and refuses a past ping", async () => {
     const a = await signedUp("America/New_York");
-    const passed = await make(a, { friendIds: [], day: "2026-12-14", time: "09:30" });
+    const passed = await make(a, { day: "2026-12-14", time: "09:30" });
     expect(passed.json<Bubble>().reminder).toEqual(expect.objectContaining({ on: false, pings: [] }));
-    const refused = await make(a, { friendIds: [], day: "2026-12-18", reminder: { pings: [{ day: "2026-12-14", time: "09:00" }] } });
+    const refused = await make(a, { day: "2026-12-18", reminder: { pings: [{ day: "2026-12-14", time: "09:00" }] } });
     expect(refused.json()).toEqual({ error: "bad_request" });
   });
 
@@ -89,7 +89,7 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
   it("keeps the promise when the row is off and a picked ping has passed", async () => {
     const a = await signedUp("America/New_York");
     const pings = [{ day: "2026-12-14", time: "09:00" }, { day: "2026-12-17", time: "18:00" }];
-    const off = await make(a, { friendIds: [], day: "2026-12-18", reminder: { on: false, pings } });
+    const off = await make(a, { day: "2026-12-18", reminder: { on: false, pings } });
     expect([off.statusCode, off.json<Bubble>().reminder]).toEqual([
       201,
       expect.objectContaining({ on: false, pings: [{ day: "2026-12-17", time: "18:00", sent: false }] }),
@@ -102,7 +102,7 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
   it("saves a promise whose title is longer than a reminder's", async () => {
     const a = await signedUp("America/New_York");
     const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
-    const made = await make(a, { text: family.repeat(30), friendIds: [], day: "2026-12-18", time: "19:00" });
+    const made = await make(a, { text: family.repeat(30), day: "2026-12-18", time: "19:00" });
     expect(made.statusCode).toBe(201);
     expect(made.json<Bubble>().reminder).toMatchObject({ on: true });
   });
@@ -112,8 +112,8 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
   it("makes one reminder for a resend", async () => {
     const a = await signedUp("America/New_York");
     const id = randomUUID();
-    await make(a, { id, friendIds: [], day: "2026-12-18", time: "19:00" });
-    const again = await make(a, { id, friendIds: [], day: "2026-12-18", time: "19:00" });
+    await make(a, { id, day: "2026-12-18", time: "19:00" });
+    const again = await make(a, { id, day: "2026-12-18", time: "19:00" });
     expect(again.statusCode).toBe(200);
     expect(again.json<Bubble>().reminder?.pings).toHaveLength(1);
     const count = await pool.query("select count(*)::int as n from reminders where promise_id = $1", [id]);
@@ -180,7 +180,7 @@ describe("PATCH /v1/reminders/:id switches a promise's Remind me row", () => {
   // (back on would have none), or a hand-made reminder accepted and then refused by the database (500).
   it("switches it off and back on, keeping its pings", async () => {
     const a = await signedUp("America/New_York");
-    const promise = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00" })).json<Bubble & { reminder: { id: string } }>();
+    const promise = (await make(a, { day: "2026-12-18", time: "19:00" })).json<Bubble & { reminder: { id: string } }>();
     const path = `/v1/reminders/${promise.reminder.id}`;
     const pings = [{ day: "2026-12-18", time: "18:00", sent: false }];
     expect((await call(a, "PATCH", path, { on: false })).json()).toMatchObject({ on: false, pings });
@@ -188,18 +188,18 @@ describe("PATCH /v1/reminders/:id switches a promise's Remind me row", () => {
     expect((await call(a, "PATCH", path, { on: true })).json()).toMatchObject({ on: true, pings });
     // Spec "Smaller rules": with its moment passed, the row starts off; switched on, nothing would ping. 9:30 AM has
     // passed at 10 AM. Break: on true accepted with no ping to come (the row shows on, no notification comes).
-    const passed = (await make(a, { friendIds: [], day: "2026-12-14", time: "09:30" })).json<Bubble & { reminder: { id: string } }>();
+    const passed = (await make(a, { day: "2026-12-14", time: "09:30" })).json<Bubble & { reminder: { id: string } }>();
     expect((await call(a, "PATCH", `/v1/reminders/${passed.reminder.id}`, { on: true })).json()).toEqual({ error: "no_ping" });
     // From the Claude review on #584: every ping already sent (the job marks it), switched off then on. Break: only
     // unsent pings in the past checked.
-    const sent = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00" })).json<Bubble & { reminder: { id: string } }>();
+    const sent = (await make(a, { day: "2026-12-18", time: "19:00" })).json<Bubble & { reminder: { id: string } }>();
     await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [sent.reminder.id]);
     await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: false });
     expect((await call(a, "PATCH", `/v1/reminders/${sent.reminder.id}`, { on: true })).json()).toEqual({ error: "no_ping" });
     // Tim, 2026-12-21: turning on a promise with no time suggests 9 AM, or an hour from now once that has passed. "Gym"
     // for today kept 11 AM when made at 10 AM; switched on at 2 PM it pings at 3 PM (from /code-review). Break: no_ping
     // for a row the user never touched, as its kept default has passed.
-    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-14" })).json<Bubble & { reminder: { id: string } }>();
+    const gym = (await make(a, { text: "Gym", day: "2026-12-14" })).json<Bubble & { reminder: { id: string } }>();
     accounts.clock.now = new Date("2026-12-14T19:00:00Z");
     try {
       expect((await call(a, "PATCH", `/v1/reminders/${gym.reminder.id}`, { on: true })).json()).toMatchObject({

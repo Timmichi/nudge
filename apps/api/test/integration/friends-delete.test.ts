@@ -120,19 +120,19 @@ describe("restoring a friend", () => {
     expect(await promiseNow(a, sameDay)).toMatchObject({ friends: [{ id: sam, state: "cancelled" }] });
   });
 
-  // Decided while building: a promise you answered with Leo, or made "Just you", while Sam was away stays so. Break:
-  // Sam's part reopening Lunch you called off (also when Priya's hidden part is open), or joining "Just you".
-  it("leaves a promise called off or made Just you while they were away as it is", async () => {
+  // Decided while building: a promise you answered with Leo, or left to Leo alone, while Sam was away stays so. Break:
+  // Sam's part reopening Lunch you called off (also when Priya's hidden part is open), or Run losing Leo.
+  it("leaves a promise called off while they were away as it is", async () => {
     const priya = await friend(a, "Priya");
     const lunch = (await make(a, { text: "Lunch", day: "2026-12-20", friendIds: [sam, leo, priya] })).json<{ id: string }>().id;
     const run = (await make(a, { text: "Run", day: "2026-12-21", friendIds: [sam, leo] })).json<{ id: string }>().id;
     await remove(a, sam);
-    await call(a, "PATCH", `/v1/bubbles/${run}`, { friendIds: [] });
+    await call(a, "PATCH", `/v1/bubbles/${run}`, { friendIds: [leo] });
     await remove(a, priya);
     await call(a, "POST", `/v1/bubbles/${lunch}/call-off`, { actionId: randomUUID() });
     await restore(a, sam);
     expect(await promiseNow(a, lunch)).toMatchObject({ state: "cancelled", friends: [{ state: "cancelled" }, { state: "cancelled" }] });
-    expect(await comingUp(a)).toEqual({ Run: [] });
+    expect(await comingUp(a)).toEqual({ Run: [sam, leo] });
   });
 
   // Kept 30 days: deleted Dec 10, restorable through Jan 9, gone on Jan 10 in Paris (before the wipe has run).
@@ -163,37 +163,6 @@ describe("another account", () => {
     await remove(a, sam);
     expect((await restore(b, sam)).statusCode).toBe(404);
     expect((await call(a, "GET", `/v1/friends/${sam}`)).statusCode).toBe(404);
-  });
-});
-
-describe("a promise made Just you while they were away", () => {
-  const madeJustYou = async () => {
-    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, leo] })).json<{ id: string }>().id;
-    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] }); // 80, early, so no bonus
-    await remove(a, sam);
-    await call(a, "PATCH", `/v1/bubbles/${lunch}`, { friendIds: [] });
-    await restore(a, sam);
-    return lunch;
-  };
-
-  // Break: your own part shown or paid at the friend rate because Sam's kept part came back next to it.
-  it("shows and pays your own part as a promise to yourself after they're restored", async () => {
-    const lunch = await madeJustYou();
-    expect(await promiseNow(a, lunch)).toMatchObject({ stars: 10 });
-    const kept = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() });
-    expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 0 }, starTotal: 90 });
-  });
-
-  // Same words pay once; Undo on the paid one passes the award on. Break: passing it on at the friend rate, or over
-  // Sam's 80.
-  it("passes an award on to your own part only", async () => {
-    const lunch = await madeJustYou();
-    const alone = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
-    const paid = (await call(a, "POST", `/v1/bubbles/${alone}/done`, { actionId: randomUUID() })).json<{ changeId: string }>();
-    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() }); // the same words: nothing more
-    await call(a, "POST", `/v1/bubbles/${alone}/undo`, { changeId: paid.changeId });
-    const text = await call(a, "POST", `/v1/friends/${leo}/caught-up`, { id: randomUUID(), countsAs: "text" });
-    expect(text.json()).toMatchObject({ starTotal: 80 + 10 + 10 });
   });
 });
 

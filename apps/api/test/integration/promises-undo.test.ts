@@ -80,14 +80,15 @@ describe("POST /v1/bubbles/:id/undo", () => {
     expect((await keep(a, basketball, actionId)).json()).toMatchObject({ bubble: { state: "open" }, changeId: kept });
   });
 
-  // "Undo on the paid one gives the next one kept its own award" (spec, Stars). Break: the second run left at 0.
-  it("passes a promise to yourself's award on to the next with the same words", async () => {
-    const run = (await make(a, { text: "Go for a run", countsAs: "play", day: "2026-12-11", friendIds: [] })).json<{ id: string }>().id;
-    const again = (await make(a, { text: "go for a run", countsAs: "play", day: "2026-12-10", friendIds: [] })).json<{ id: string }>().id;
-    const paid = changeOf(await keep(a, run));
-    // Run kept a day early: 10, no bonus.
+  // "Undo on the paid one gives the next one kept its own award" (spec, Stars). Break: the second text left at 0.
+  it("passes a friend's award on to the next one kept that day", async () => {
+    const priya = await friend(a, "Priya");
+    const first = (await make(a, { text: "Text about Friday", countsAs: "text", day: "2026-12-11", friendIds: [priya] })).json<{ id: string }>().id;
+    const again = (await make(a, { text: "Say hi", countsAs: "text", day: "2026-12-10", friendIds: [priya] })).json<{ id: string }>().id;
+    const paid = changeOf(await keep(a, first));
+    // Kept a day early: a Text's 10, no bonus. A second Text to Priya that day pays nothing.
     expect((await keep(a, again)).json()).toMatchObject({ stars: { kind: 0, keptYourWord: 0 }, starTotal: 10 });
-    await undo(a, run, paid);
+    await undo(a, first, paid);
     // The second was made on its day, so its own award is 10, no bonus; Basketball, early, 80.
     accounts.clock.now = later(20);
     expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 10 + 80 });
@@ -125,8 +126,9 @@ describe("POST /v1/bubbles/:id/undo", () => {
 
   // Break: the award lost when the promise it was passed on to is undone too (A paid, then B, then C).
   it("passes the award on again when the one it went to is undone", async () => {
-    const run = (day: string) => make(a, { text: "Run", countsAs: "play", day, friendIds: [] }).then((r) => r.json<{ id: string }>().id);
-    const [first, second, third] = [await run("2026-12-11"), await run("2026-12-10"), await run("2026-12-10")];
+    const priya = await friend(a, "Priya");
+    const text = (day: string) => make(a, { text: "Say hi", countsAs: "text", day, friendIds: [priya] }).then((r) => r.json<{ id: string }>().id);
+    const [first, second, third] = [await text("2026-12-11"), await text("2026-12-10"), await text("2026-12-10")];
     const paid = changeOf(await keep(a, first));
     accounts.clock.now = later(1);
     const secondKept = changeOf(await keep(a, second));

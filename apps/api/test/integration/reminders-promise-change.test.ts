@@ -27,7 +27,7 @@ const pingsOf = (bubble: Bubble) => bubble.reminder?.pings.map(({ day, time }) =
 
 // "Dinner with Noah, Fri 7 PM": its default ping is Fri 6 PM (spec 7).
 async function dinner(a: Signed): Promise<Bubble> {
-  return (await make(a, { text: "Dinner with Noah", friendIds: [], day: "2026-12-18", time: "19:00" })).json<Bubble>();
+  return (await make(a, { text: "Dinner with Noah", day: "2026-12-18", time: "19:00" })).json<Bubble>();
 }
 const change = async (a: Signed, id: string, body: object) =>
   (await call(a, "PATCH", `/v1/bubbles/${id}`, body)).json<{ bubble: Bubble; changeId?: string }>();
@@ -67,7 +67,7 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
   // the job would never send.
   it("drops a ping the move puts in the past", async () => {
     const a = await signedUp("America/New_York");
-    const p = (await make(a, { friendIds: [], day: "2026-12-14", time: "11:30" })).json<Bubble>();
+    const p = (await make(a, { day: "2026-12-14", time: "11:30" })).json<Bubble>();
     expect(pingsOf(p)).toEqual([{ day: "2026-12-14", time: "10:30" }]);
     const moved = (await change(a, p.id, { time: "10:45" })).bubble;
     // With no ping still to come its row is off, as a new promise's starts (spec "Smaller rules"). Break: a row left
@@ -80,7 +80,7 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
   // at 8 AM it pings Fri 7 AM. Break: a zero shift (it pings an hour after the gym started), or the row left off.
   it("turns on an hour before when it gains a time", async () => {
     const a = await signedUp("America/New_York");
-    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-18" })).json<Bubble>();
+    const gym = (await make(a, { text: "Gym", day: "2026-12-18" })).json<Bubble>();
     expect(gym.reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-18", time: "09:00" }] });
     expect((await change(a, gym.id, { time: "08:00" })).bubble.reminder).toMatchObject({
       on: true,
@@ -104,18 +104,18 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
   it("leaves a ping picked by hand when it gains or loses a time", async () => {
     const a = await signedUp("America/New_York");
     const picked = { pings: [{ day: "2026-12-17", time: "20:00" }] };
-    const timed = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: picked })).json<Bubble>();
+    const timed = (await make(a, { day: "2026-12-18", time: "19:00", reminder: picked })).json<Bubble>();
     const lost = (await change(a, timed.id, { remove: ["time"] })).bubble;
     expect(lost.reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-17", time: "20:00" }] });
-    const untimed = (await make(a, { friendIds: [], day: "2026-12-18", reminder: picked })).json<Bubble>();
+    const untimed = (await make(a, { day: "2026-12-18", reminder: picked })).json<Bubble>();
     const gained = (await change(a, untimed.id, { time: "19:00" })).bubble;
     expect(gained.reminder).toMatchObject({ on: true, pings: [{ day: "2026-12-17", time: "20:00" }] });
     // From /code-review: "the morning of" picked by hand for a promise 4 days off isn't its default (an hour before),
     // and a row switched off keeps its picks too.
     const morning = { pings: [{ day: "2026-12-18", time: "09:00" }] };
-    const dinner = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: morning })).json<Bubble>();
+    const dinner = (await make(a, { day: "2026-12-18", time: "19:00", reminder: morning })).json<Bubble>();
     expect((await change(a, dinner.id, { remove: ["time"] })).bubble.reminder).toMatchObject({ on: true, ...morning });
-    const off = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: { on: false, ...picked } })).json<Bubble>();
+    const off = (await make(a, { day: "2026-12-18", time: "19:00", reminder: { on: false, ...picked } })).json<Bubble>();
     expect((await change(a, off.id, { remove: ["time"] })).bubble.reminder).toMatchObject({ on: false, ...picked });
   });
 
@@ -125,14 +125,14 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
   it("keeps Remind me switched by hand as the time comes and goes", async () => {
     const a = await signedUp("America/New_York");
     type WithId = Bubble & { reminder: { id: string } };
-    const dinner = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00" })).json<WithId>();
+    const dinner = (await make(a, { day: "2026-12-18", time: "19:00" })).json<WithId>();
     await call(a, "PATCH", `/v1/reminders/${dinner.reminder.id}`, { on: false });
     await change(a, dinner.id, { remove: ["time"] });
     expect((await change(a, dinner.id, { time: "19:00" })).bubble.reminder).toMatchObject({
       on: false,
       pings: [{ day: "2026-12-18", time: "18:00" }],
     });
-    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-18" })).json<WithId>();
+    const gym = (await make(a, { text: "Gym", day: "2026-12-18" })).json<WithId>();
     await call(a, "PATCH", `/v1/reminders/${gym.reminder.id}`, { on: true });
     await change(a, gym.id, { time: "08:00" });
     expect((await change(a, gym.id, { remove: ["time"] })).bubble.reminder).toMatchObject({
@@ -140,11 +140,11 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
       pings: [{ day: "2026-12-18", time: "09:00" }],
     });
     // Switched off on the New promise card before saving: the card sends on false for a promise with a time.
-    const quiet = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: { on: false } })).json<Bubble>();
+    const quiet = (await make(a, { day: "2026-12-18", time: "19:00", reminder: { on: false } })).json<Bubble>();
     await change(a, quiet.id, { remove: ["time"] });
     expect((await change(a, quiet.id, { time: "19:00" })).bubble.reminder).toMatchObject({ on: false });
     // Left as the card starts it (on with a time), the switch still follows the time. Break: every on read as by hand.
-    const asStarted = (await make(a, { friendIds: [], day: "2026-12-18", time: "19:00", reminder: { on: true } })).json<Bubble>();
+    const asStarted = (await make(a, { day: "2026-12-18", time: "19:00", reminder: { on: true } })).json<Bubble>();
     expect((await change(a, asStarted.id, { remove: ["time"] })).bubble.reminder).toMatchObject({ on: false });
   });
 
@@ -152,7 +152,7 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
   // default, so a time at 6 PM turns it on at 5 PM (from /code-review). Break: 11 AM taken for a pick by hand.
   it("turns on when today's promise gains a time", async () => {
     const a = await signedUp("America/New_York");
-    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-14" })).json<Bubble>();
+    const gym = (await make(a, { text: "Gym", day: "2026-12-14" })).json<Bubble>();
     expect(gym.reminder).toMatchObject({ on: false, pings: [{ day: "2026-12-14", time: "11:00" }] });
     expect((await change(a, gym.id, { time: "18:00" })).bubble.reminder).toMatchObject({
       on: true,
@@ -168,7 +168,7 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
     accounts.clock.now = new Date("2026-12-14T15:29:55Z");
     try {
       const soon = { pings: [{ day: "2026-12-14", time: "10:30" }] };
-      const p = (await make(a, { friendIds: [], day: "2026-12-15", time: "11:30", reminder: soon })).json<Bubble>();
+      const p = (await make(a, { day: "2026-12-15", time: "11:30", reminder: soon })).json<Bubble>();
       const moved = await change(a, p.id, { day: "2026-12-16", reminder: "move", actionId: randomUUID() });
       expect(pingsOf(moved.bubble)).toEqual([{ day: "2026-12-15", time: "10:30" }]);
       accounts.clock.now = new Date("2026-12-14T15:30:03Z");
@@ -189,7 +189,7 @@ describe("keeping a promise and its reminder", () => {
   // not done (it would sit in the tray), or Undo leaving it done.
   it("is done with the promise when no ping is left, and Undo takes that back", async () => {
     const a = await signedUp("America/New_York");
-    const p = (await make(a, { friendIds: [], day: "2026-12-14", time: "10:30" })).json<Bubble>();
+    const p = (await make(a, { day: "2026-12-14", time: "10:30" })).json<Bubble>();
     accounts.clock.now = new Date("2026-12-14T15:45:00Z");
     try {
       const kept = await keep(a, p.id);
@@ -297,7 +297,7 @@ describe("the promise's reminder after other answers (from /code-review)", () =>
   // clearing done on a reminder the user has acted on since.
   it("Undo of a keep leaves a reminder deleted since", async () => {
     const a = await signedUp("America/New_York");
-    const p = (await make(a, { friendIds: [], day: "2026-12-14", time: "10:30" })).json<Bubble & { reminder: { id: string } }>();
+    const p = (await make(a, { day: "2026-12-14", time: "10:30" })).json<Bubble & { reminder: { id: string } }>();
     accounts.clock.now = new Date("2026-12-14T15:45:00Z");
     try {
       const kept = (await call(a, "POST", `/v1/bubbles/${p.id}/done`, { actionId: randomUUID() })).json<{ changeId: string }>();
@@ -329,7 +329,7 @@ describe("the tray and a promise's reminder", () => {
   // reminder left over from a promise already done).
   it("never has it, before or after the promise is kept", async () => {
     const a = await signedUp("America/New_York");
-    const p = (await make(a, { text: "Dinner with Noah", friendIds: [], day: "2026-12-14", time: "19:00" })).json<Bubble>();
+    const p = (await make(a, { text: "Dinner with Noah", day: "2026-12-14", time: "19:00" })).json<Bubble>();
     const tray = async () => (await call(a, "GET", "/v1/today")).json<{ reminders: { what: string }[] }>().reminders;
     expect(await tray()).toEqual([]);
     await call(a, "POST", `/v1/bubbles/${p.id}/done`, { actionId: randomUUID() });
@@ -341,7 +341,7 @@ describe("the tray and a promise's reminder", () => {
   // in the tray though it was turned off).
   it("doesn't have one switched off", async () => {
     const a = await signedUp("America/New_York");
-    const p = (await make(a, { text: "Lunch with Ava", friendIds: [], day: "2026-12-14", time: "19:00" })).json<
+    const p = (await make(a, { text: "Lunch with Ava", day: "2026-12-14", time: "19:00" })).json<
       Bubble & { reminder: { id: string } }
     >();
     await call(a, "PATCH", `/v1/reminders/${p.reminder.id}`, { on: false });

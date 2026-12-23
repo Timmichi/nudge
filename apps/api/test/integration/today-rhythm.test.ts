@@ -168,8 +168,8 @@ describe("a bubble on Today reads", () => {
   // Break: a field missing or wrong, Not today offered on its due day, or rerolls on a promise.
   it("whose words it is, its rerolls left, and whether Not today is on offer", async () => {
     const nudge = await rhythmNudge("2026-12-10", "2026-12-11");
-    // A promise to yourself, so it doesn't cover Sam's rhythm.
-    const run = (await make(a, { day: "2026-12-10", friendIds: [] })).json<{ id: string }>().id;
+    // A promise for someone else, so it doesn't cover Sam's rhythm.
+    const run = (await make(a, { day: "2026-12-10" })).json<{ id: string }>().id;
     const [first, second] = (await today()).bubbles;
     expect([first, second]).toEqual([
       expect.objectContaining({ id: run, writtenBy: "you" }),

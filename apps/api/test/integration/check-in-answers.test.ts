@@ -122,7 +122,6 @@ describe("one tap", () => {
   // nudge Yes or Skip"; what's under a No follows only a No. Break: any answer taken for any row.
   it("refuses an answer the row doesn't offer, or a pick under a No that doesn't fit", async () => {
     const id = await basketball();
-    const run = (await make(a, { day: SAT, friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
     const refused = [
       { bubbleId: id, friendId: sam, answer: "skip" },
       { bubbleId: id, friendId: sam, answer: "yes", after: "remind_me" },
@@ -132,8 +131,6 @@ describe("one tap", () => {
       // The next 7 days only.
       { bubbleId: id, friendId: sam, answer: "no", after: "new_day", newDay: "2026-12-13" },
       { bubbleId: id, friendId: sam, answer: "no", after: "new_day", newDay: "2026-12-21" },
-      // "Priya cancelled" and Did it another day are a friend's.
-      { bubbleId: run, friendId: null, answer: "no", after: "friend_cancelled" },
     ];
     for (const body of refused) expect((await tap(a, body)).statusCode, JSON.stringify(body)).toBe(400);
     expect(await stateOf(id, sam)).toMatchObject({ state: "open" });
@@ -370,23 +367,6 @@ describe("when a day settles", () => {
     accounts.clock.now = at("2026-12-13T09:00:11Z");
     await call(a, "GET", "/v1/today");
     expect(await settledBy()).toEqual([{ day: SAT, settled_by: "answered" }]);
-  });
-
-  // A promise to yourself left blank never holds the day up, but waits until the check-in closes (12 hours after it was
-  // first shown), then counts as broken. Break: the day marked answered while it waits, so its 12-hour close is lost.
-  it("keeps a day open for a promise to yourself left blank until its check-in closes", async () => {
-    const run = (await make(a, { day: SAT, friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
-    const id = await basketball();
-    await call(a, "GET", "/v1/check-in");
-    await tap(a, { bubbleId: id, friendId: sam, answer: "yes" });
-    accounts.clock.now = at("2026-12-13T09:00:11Z");
-    await call(a, "GET", "/v1/today");
-    expect(await settled(a.id)).toEqual([{ day: SAT, result: "showed_up" }]);
-    expect(await settledBy()).toEqual([{ day: SAT, settled_by: null }]);
-    accounts.clock.now = at("2026-12-13T21:01:00Z");
-    await call(a, "GET", "/v1/today");
-    expect(await settledBy()).toEqual([{ day: SAT, settled_by: "closed" }]);
-    expect(await stateOf(run, null)).toMatchObject({ state: "missed" });
   });
 
   // A kept promise on Sunday floats off Sam's Saturday rhythm nudge: Saturday waits out the guard too, so the answer

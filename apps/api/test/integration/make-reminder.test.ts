@@ -57,11 +57,11 @@ describe("POST /v1/bubbles/:id/make-reminder", () => {
   // the old 9 AM ping, or a ping the user switched off brought back.
   it("has no ping when Remind me was off", async () => {
     const a = await signedUp("America/New_York");
-    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-17", reminder: { on: false } })).json<{ id: string }>();
+    const gym = (await make(a, { text: "Gym", day: "2026-12-17", reminder: { on: false } })).json<{ id: string }>();
     const made = (await call(a, "POST", `/v1/bubbles/${gym.id}/make-reminder`, { actionId: randomUUID() })).json<Made>();
-    expect(made.reminder).toMatchObject({ friendId: null, day: "2026-12-17", pings: [] });
+    expect(made.reminder).toMatchObject({ day: "2026-12-17", pings: [] });
     const swim = (
-      await make(a, { text: "Swim", friendIds: [], day: "2026-12-17", time: "19:00", reminder: { on: false } })
+      await make(a, { text: "Swim", day: "2026-12-17", time: "19:00", reminder: { on: false } })
     ).json<{ id: string }>();
     const timed = (await call(a, "POST", `/v1/bubbles/${swim.id}/make-reminder`, { actionId: randomUUID() })).json<Made>();
     expect(timed.reminder).toMatchObject({ day: "2026-12-17", pings: [] });
@@ -72,9 +72,9 @@ describe("POST /v1/bubbles/:id/make-reminder", () => {
   it("is refused on its day, and for someone else's", async () => {
     const a = await signedUp("America/New_York");
     const b = await signedUp("America/New_York");
-    const today = (await make(a, { text: "Lunch", friendIds: [], day: "2026-12-14", time: "13:00" })).json<{ id: string }>();
+    const today = (await make(a, { text: "Lunch", day: "2026-12-14", time: "13:00" })).json<{ id: string }>();
     const onItsDay = await call(a, "POST", `/v1/bubbles/${today.id}/make-reminder`, { actionId: randomUUID() });
-    const later = (await make(a, { text: "Swim", friendIds: [], day: "2026-12-16" })).json<{ id: string }>();
+    const later = (await make(a, { text: "Swim", day: "2026-12-16" })).json<{ id: string }>();
     const notYours = await call(b, "POST", `/v1/bubbles/${later.id}/make-reminder`, { actionId: randomUUID() });
     const made = await pool.query("select count(*)::int as n from reminders where user_id in ($1, $2) and promise_id is null", [a.id, b.id]);
     expect([onItsDay.statusCode, onItsDay.json(), notYours.statusCode, made.rows]).toEqual([409, { error: "would_break" }, 404, [{ n: 0 }]]);
@@ -97,8 +97,8 @@ describe("POST /v1/bubbles/:id/make-reminder", () => {
   it("answers 404 for a bad id, and 400 for a resend on another promise", async () => {
     const a = await signedUp("America/New_York");
     const badId = await call(a, "POST", "/v1/bubbles/abc/make-reminder", { actionId: randomUUID() });
-    const swim = (await make(a, { text: "Swim", friendIds: [], day: "2026-12-16" })).json<{ id: string }>();
-    const run = (await make(a, { text: "Run", friendIds: [], day: "2026-12-17" })).json<{ id: string }>();
+    const swim = (await make(a, { text: "Swim", day: "2026-12-16" })).json<{ id: string }>();
+    const run = (await make(a, { text: "Run", day: "2026-12-17" })).json<{ id: string }>();
     const actionId = randomUUID();
     expect((await call(a, "POST", `/v1/bubbles/${swim.id}/make-reminder`, { actionId })).statusCode).toBe(200);
     const otherPromise = await call(a, "POST", `/v1/bubbles/${run.id}/make-reminder`, { actionId });
