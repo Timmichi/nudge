@@ -87,6 +87,27 @@ import Testing
         #expect(notes.lines.map(\.id) == ids)
     }
 
+    // Break: "Saved" shown before the server has the words, while newer ones wait, or on a note only opened to read.
+    // Spec: "Saved" shows by the day once the words are on the server, never before.
+    @Test func savedShowsOnlyOnceTheServerHasEveryWord() async throws {
+        let saving = FakeServer.Held(.json(.ok, Self.page(version: "v2", [("a", "Noah is sick, flu", nil)])))
+        let server = FakeServer([.held(saving)])
+        let notes = store(server, [("a", "Noah is sick")])
+        #expect(!notes.isSaved)
+        notes.type("Noah is sick, flu")
+        let flushing = Task { await notes.flush() }
+        await saving.sent()
+        #expect(!notes.isSaved)
+        saving.release()
+        await flushing.value
+        #expect(notes.isSaved)
+        notes.type("Noah is sick, flu. Call him")
+        #expect(!notes.isSaved)
+        await notes.flush()
+        #expect(notes.problem == .couldntSave)
+        #expect(!notes.isSaved)
+    }
+
     // Break: a line deleted here before its save's answer came back, read later as one another phone wrote, so it's
     // back on the page.
     @Test func aLineDeletedWhileItsSaveIsOutStaysDeleted() async throws {

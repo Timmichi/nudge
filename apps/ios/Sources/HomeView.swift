@@ -24,6 +24,7 @@ struct HomeView: View {
     @State private var notes: NoteListStore
     /// The note open on its own page, a new one or one from the list.
     @State private var notePage: NotePageStore?
+    @Namespace private var noteZoom
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
     @State private var aiConsent: AIConsentStore
@@ -170,7 +171,7 @@ struct HomeView: View {
                         friendNames: friends.all.map(\.firstName),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
-                        onNote: writeNote,
+                        onNote: { notePage = notes.newPage() },
                         onSend: { text in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
@@ -219,7 +220,9 @@ struct HomeView: View {
                         }
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(item: $notePage) { page in
-                        NotePageView(store: page, friends: friends, photos: photos) { await notes.left($0) }
+                        NotePageView(
+                            store: page, list: notes, friends: friends, photos: photos, speaking: speaking,
+                            chrome: chrome)
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
@@ -237,6 +240,7 @@ struct HomeView: View {
                     // goes back from each of them.
                     .swipeBack()
                 }
+                .environment(\.noteZoom, noteZoom)
                 .nudgeSheet(
                     isPresented: Binding {
                         today.sheet != nil
@@ -421,12 +425,6 @@ struct HomeView: View {
             NSTimeZone.resetSystemTimeZone()
             attempt += 1
         }
-    }
-
-    /// Notes, then a new note's page over it, so back goes to the list.
-    private func writeNote() {
-        chrome.select(.notes)
-        notePage = notes.newPage()
     }
 
     /// Words that never reached the server go first, so the list read after has them.

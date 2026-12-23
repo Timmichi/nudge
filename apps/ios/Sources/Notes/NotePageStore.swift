@@ -3,9 +3,9 @@ import NudgeUI
 import Observation
 import os
 
-/// One note on its own page, as you type it (spec 015, "One running list"; plan.md "Saving and tagging"): it opens
-/// with the words the list has, reads them again from GET /v1/notes/one/:id, saves with PUT a moment after typing stops,
-/// and is read again a few seconds later so Nudge's tags show.
+/// One note on its own page, as you type it (spec 015, "One running list"; plan.md "Saving and tagging"): a new one opens
+/// empty, and one from the list with the words the list has, read again from GET /v1/notes/one/:id. It saves with PUT a
+/// moment after typing stops, and is read again a few seconds later so Nudge's tags show.
 @MainActor @Observable final class NotePageStore {
     /// A line as typed: the server's id, or a new one the app made. An empty one is only shown, never sent.
     struct Typed: Codable, Equatable, Identifiable {
@@ -40,6 +40,8 @@ import os
     }
 
     let id: String
+    /// Opened as a blank page, and not left since: it has the keyboard, and no menu to delete it with yet.
+    var isNew: Bool
     /// The server's latest answer: each line's tags and dates by id, and the version the next save starts from.
     private(set) var page: NotePage
     /// The lines as typed: at least one, with the empty ones between them.
@@ -47,6 +49,8 @@ import os
     private(set) var problem: Problem?
     /// Words here aren't on the server yet: typed since the last save, or sent in one that hasn't answered.
     private(set) var unsent = false
+    /// A save from this page got through, so the page says when its words are saved.
+    private var savedHere = false
     /// The last Split into lines, while its Undo shows.
     private(set) var split: Split?
 
@@ -99,12 +103,16 @@ import os
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     /// - Parameters:
-    ///   - note: as the list has it, or one with no lines for a new note.
-    ///   - kept: the words this phone keeps until they're saved. Words kept for this note open with it.
-    init(api: Client, note: Note, kept: KeptNotes? = nil, clock: any Clock<Duration> = ContinuousClock()) {
+    ///   - note: as the list has it, or one with no lines for a new note. Words of it still waiting in `kept` come back.
+    ///   - isNew: opened as a blank page.
+    init(
+        api: Client, note: Note, isNew: Bool = false, kept: KeptNotes? = nil,
+        clock: any Clock<Duration> = ContinuousClock()
+    ) {
         self.api = api
         self.clock = clock
         self.kept = kept
+        self.isNew = isNew
         id = note.id
         if let typed = kept?.all[note.id] {
             page = NotePage(typed.note)
@@ -135,6 +143,9 @@ import os
 
     /// Some of it is on the server, or may be: a save's answer hasn't come.
     var isThere: Bool { page.version != nil || !unheard.isEmpty }
+
+    /// "Saved" by the day: words typed here are on the server, all of them.
+    var isSaved: Bool { savedHere && !unsent && hasWords && problem == nil }
 
     /// The lines with words, as typed, each with the tags and dates the server last sent for it.
     var typedLines: [NotePage.Line] {
@@ -420,6 +431,7 @@ import os
             case .ok(let ok):
                 let answer = try ok.body.json
                 adopt(try NotePage(answer), words: !edited)
+                savedHere = true
                 if !edited { unsent = false }
                 // A menu change that didn't get through keeps its toast and Try again.
                 if !changeFailed { problem = nil }

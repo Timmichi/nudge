@@ -19,6 +19,8 @@ import SwiftUI
     var boxFrame = CGRect.zero
     /// What's typed in the box; kept while it's closed.
     var draft = ""
+    /// New notes written here so far: with each, Notes goes back to its top, where the new one is.
+    var notesAdded = 0
     var searchOpen = false
     /// What's typed in search. It filters the tab that's showing and clears when you leave it.
     var searchText = ""

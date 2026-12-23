@@ -211,7 +211,8 @@ struct Note: Codable, Equatable, Identifiable {
 
     /// A blank page to write a new note on, or one that starts with an example's words.
     func newPage(_ words: String = "") -> NotePageStore {
-        let page = make(Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []))
+        let page = make(
+            Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []), isNew: true)
         page.type(words)
         showing = page
         return page
@@ -219,11 +220,14 @@ struct Note: Codable, Equatable, Identifiable {
 
     private func openPage(_ note: Note) -> NotePageStore { open.first { $0.id == note.id } ?? make(note) }
 
-    private func make(_ note: Note) -> NotePageStore { NotePageStore(api: api, note: note, kept: kept, clock: clock) }
+    private func make(_ note: Note, isNew: Bool = false) -> NotePageStore {
+        NotePageStore(api: api, note: note, isNew: isNew, kept: kept, clock: clock)
+    }
 
     /// Back from a note: the list shows its words at once, while the last of them are sent. One left with no words is
     /// deleted, as its words last were, with Undo; a new one with none leaves nothing.
     func left(_ page: NotePageStore) async {
+        page.isNew = false
         if showing === page { showing = nil }
         if page.deleted {
             open.removeAll { $0 === page }

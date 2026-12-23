@@ -2,7 +2,7 @@ import NudgeUI
 import SwiftUI
 
 /// The Notes tab as one running list (spec 015; board "Notes, every step", approved 2026-12-23): every note, newest first,
-/// under the day it was written.
+/// under the day it was written. "New note" in the bottom bar writes one.
 struct NoteListView: View {
     @Bindable var store: NoteListStore
     let friends: FriendsStore
@@ -11,6 +11,7 @@ struct NoteListView: View {
     let write: (String) -> Void
     let onOpen: (Note) -> Void
 
+    @Environment(ChromeState.self) private var chrome
     /// Notes is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
 
@@ -19,7 +20,7 @@ struct NoteListView: View {
     ]
 
     var body: some View {
-        ListPage(tab: .notes) { list }
+        ListPage(tab: .notes, toTop: chrome.notesAdded) { list }
             // Read whole, so a note changed or brought back elsewhere shows, however far down it is.
             .refreshable {
                 await store.sendUnsent()
@@ -66,6 +67,7 @@ struct NoteListView: View {
                             } delete: {
                                 await store.delete(note)
                             }
+                            .growsNote(note.id, edge: NudgeSpace.l, corner: NudgeRadius.row)
                             .transition(NudgeMotion.makingRoom)
                         }
                     }
