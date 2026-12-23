@@ -315,7 +315,7 @@ struct RhythmPicker: View {
 
 /// Optional pronouns, the last row on Add a friend and Edit friend (specs/003-friends, "Pronouns"; board "Exploring ·
 /// pronouns on a friend"): three pills, none picked to start. Tapping the picked one again clears it.
-/// At the accessibility text sizes they stack, so every choice stays on one line.
+/// From the second-largest ordinary text size up they stack, so every choice stays on one line.
 struct PronounsField: View {
     @Binding var pronouns: FriendItem.Pronouns?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -323,7 +323,7 @@ struct PronounsField: View {
     var body: some View {
         NudgeField("Pronouns") {
             let layout =
-                typeSize.isAccessibilitySize
+                typeSize >= .xxLarge
                 ? AnyLayout(VStackLayout(spacing: NudgeSpace.s)) : AnyLayout(HStackLayout(spacing: NudgeSpace.s))
             layout {
                 ForEach(FriendItem.Pronouns.allCases, id: \.self) { choice in
