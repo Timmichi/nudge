@@ -64,7 +64,7 @@ public struct CrisisScreen: View {
         VStack(alignment: .leading, spacing: NudgeSpace.xxl) {
             ViewThatFits(in: .vertical) {
                 words.frame(maxHeight: .infinity, alignment: .center)
-                ScrollView { words }
+                ScrollView { words }.dissolvingEdges()
             }
             NudgeButton("Close", kind: .soft, action: close)
         }

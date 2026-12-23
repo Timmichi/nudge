@@ -49,6 +49,31 @@ final class PromiseTextJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should save it")
     }
 
+    /// Break: long Details running on under the buttons, where nobody can see it, and taking a tap beside Cancel.
+    @MainActor
+    func testATapBesideCancelDoesNotReachDetails() throws {
+        let app = try newPromiseForJeun()
+        app.descendants(matching: .any)["sheet-title-field"].typeText("Call mom")
+        app.buttons["keyboard-strip-hide"].tap()
+        let details = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Optional'"))
+            .firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "A new promise shows Details")
+        details.tap()
+        details.typeText(String(repeating: "Bring the chairs. ", count: 60))
+        app.buttons["keyboard-strip-hide"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard should go away")
+        app.swipeDown(velocity: .slow)
+        sleep(1)
+        attachScreenshot(named: "details-under-the-buttons")
+        let cancel = app.buttons["Cancel"].frame
+        let beside = CGPoint(x: details.frame.minX + 40, y: cancel.midY)
+        // Its frame stops where it stops showing.
+        XCTAssertGreaterThan(
+            details.frame.maxY, app.buttons["Promise it"].frame.minY - 40, "Details should reach the buttons here")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: beside.x, dy: beside.y)).tap()
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 3), "The tap shouldn't open Details")
+    }
+
     /// Break: the faces and the card under the title moving down a line as the title wraps.
     @MainActor
     func testTheCardStaysPutAsTheTitleWraps() throws {

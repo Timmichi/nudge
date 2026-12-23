@@ -9,7 +9,8 @@ enum SheetKeyboard {
     }
 
     /// Scrolls the fields `field` is in so the line with its cursor shows above `visibleBottom` (on screen), with room
-    /// for the "9 left" under it, when it has grown below it. Only down, and no further than the fields go.
+    /// for the "9 left" under it clear of the fade, when it has grown below it. Only down, and no further than the
+    /// fields go.
     @MainActor
     static func showCaret(of field: UITextView, above visibleBottom: CGFloat) {
         guard field.isFirstResponder, let end = field.selectedTextRange?.end else { return }
@@ -18,7 +19,7 @@ enum SheetKeyboard {
         while let next = view, !(next is UIScrollView) { view = next.superview }
         guard let scroller = view as? UIScrollView else { return }
         let caret = field.convert(field.caretRect(for: end), to: nil)
-        let under = caret.maxY + NudgeSpace.xxl - visibleBottom
+        let under = caret.maxY + NudgeSpace.xxl + SoftEdge.depth - visibleBottom
         guard under > 0 else { return }
         let furthest = scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height
         let y = min(scroller.contentOffset.y + under, max(furthest, scroller.contentOffset.y))
@@ -34,19 +35,24 @@ enum SheetKeyboard {
     }
 }
 
-/// A thin strip along the keyboard's top edge, in the keyboard's own colour, with the hide-keyboard icon at its right:
+/// A thin strip along the keyboard's top edge, with the hide-keyboard icon at its right:
 /// how a field of several lines (Details), where Return only adds a line, lets the buttons under the keyboard be reached.
 struct KeyboardStrip: View {
     /// What the sheet shows on the strip in place of the icon (a new promise's day picks); nil for the icon.
     let content: AnyView?
+    @State private var shown = false
 
     var body: some View {
         Group {
             if let content { content } else { hide }
         }
         .frame(maxWidth: .infinity)
-        .background(.bar)
-        .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
+        // It's laid out where the keyboard will stop, so it fades in as the keyboard gets there. No backing to see: the
+        // fields dissolve above it. The clear one keeps its taps from a field under it.
+        .opacity(shown ? 1 : 0)
+        .animation(.easeOut(duration: 0.2).delay(0.15), value: shown)
+        .onAppear { shown = true }
+        .background { Color.clear.contentShape(Rectangle()).accessibilityHidden(true) }
     }
 
     private var hide: some View {

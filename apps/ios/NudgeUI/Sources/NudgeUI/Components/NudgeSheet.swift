@@ -139,7 +139,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                 ScrollView {
                     fields.onPreferenceChange(HeldHeight.self) { heldHeight = $0 }
                 }
-                // Scrolled, the fields go under the clear strip at the top, never under the grabber (frame G).
+                // Scrolled, the fields dissolve before the clear strip at the top, never under the grabber (frame G), and
+                // before the buttons or the keyboard's strip.
+                .dissolvingEdges(restingAt: heldHeight > 0 ? topHeight + NudgeSheetSpace.between : 0)
                 .padding(.top, NudgeSheetSpace.top)
                 // The strip with the hide-keyboard icon, or what the sheet shows there, on the keyboard's top edge while
                 // it's up.
@@ -166,16 +168,27 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                 // Room for the part of the buttons the keyboard doesn't cover: all of them with it away, none under
                 // the iPhone's keyboard, most of them under a hardware keyboard's short bar.
                 .safeAreaPadding(.bottom, min(max(keyboardTop - footerTop, 0), footerHeight))
+                // Never drawn behind the buttons, which have no backing: as the keyboard comes or goes, the fields' edge
+                // passes over them on its way.
+                .mask {
+                    GeometryReader { sheet in
+                        Rectangle().padding(.bottom, max(sheet.frame(in: .global).maxY - footerTop, 0))
+                    }
+                }
             }
-            // The buttons ignore the keyboard, so it covers them where they are instead of lifting them. When fields
-            // run under them, they get the sheet's own backing, so no words show through and no tap lands on a field
-            // hidden behind them; scrolling brings every field up above them. With nothing under them, no backing, so
-            // the sheet looks as it always has. The spacer above them lets taps through to the fields.
+            // The buttons ignore the keyboard, so it covers them where they are instead of lifting them. Fields that run
+            // under them have dissolved by then, and a clear backing takes the taps, so none lands on a field nobody can
+            // see; scrolling brings every field up above them. The spacer above them lets taps through to the fields.
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 buttons
                     // The fields' own bottom margin can sit under the buttons' top margin with nothing to hide.
-                    .background { if fieldsBottom > footerTop + NudgeSheetSpace.toButtons { SheetFooterBacking() } }
+                    .background {
+                        if fieldsBottom > footerTop + NudgeSheetSpace.toButtons {
+                            Color.clear.contentShape(Rectangle()).ignoresSafeArea(.container, edges: .bottom)
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
@@ -704,22 +717,6 @@ extension EnvironmentValues {
     /// Set to true to open a fitted sheet to full height, for something that needs the room and would otherwise
     /// make the sheet grow under the finger (Pick a new day's month calendar). Nil in a sheet that's already full.
     @Entry public var nudgeSheetExpanded: Binding<Bool>?
-}
-
-/// Behind a sheet's buttons when fields run under them, so it reads as the sheet itself, with a hairline on top where
-/// the fields go under: in light a frosting with no white over it, as clear as the system's glass sheet allows while
-/// hiding the words; in dark Obsidian's tint. Down to the sheet's bottom edge, never into the keyboard.
-private struct SheetFooterBacking: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Rectangle()
-            .fill(scheme == .dark ? NudgeGlass.sheetTint(dark: true).bottom : .clear)
-            .background(.regularMaterial)
-            .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
-            .ignoresSafeArea(.container, edges: .bottom)
-            .accessibilityHidden(true)
-    }
 }
 
 /// A field inside a sheet: a small label over its value, on white ("WHAT · Help Noah move"). Part of the Sheet card on

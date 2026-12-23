@@ -66,8 +66,9 @@ taken from that build, and what is left open. No server change: it is iOS only.
   (13.5 bold, letter spacing 1.1, a dark blue), and on Today the streak and stars chips (44 tall). Title 32 bold
   rounded. On the other tabs the title is the list's first line: over the first 50 pt of scroll it shrinks to 55%
   and slides 54 pt toward the menu, the small line fades over the first half, and the bar's one-line title (17
-  semibold) fades in over the last 45%, rising 6 pt. The bar frosts in with it (regular material, reaching 14 pt below
-  the bar and fading over its last 22 pt). With Reduce Motion the titles only crossfade.
+  semibold) fades in over the last 45%, rising 6 pt. The bar frosts in with it (regular material, black over it in
+  dark, reaching 14 pt below the bar and fading over its last 22 pt). A pushed page's Back sits on the same frost, and
+  a list's rows fade out behind the bottom tabs (2026-12-22). With Reduce Motion the titles only crossfade.
 - **Drawer:** 300 wide; the page slides 280 right with rounded corners (44), a shadow and a dim of black 22% at
   most. An edge swipe starts in the left 20 pt; it opens past 35% of the way or on a fling past 70%, and closes the
   same way back (30%, 60%). Your photo (72, glass), name (22 bold rounded), the streak and stars chips (34 tall),
