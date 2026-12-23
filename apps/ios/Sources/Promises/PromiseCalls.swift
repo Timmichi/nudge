@@ -130,6 +130,19 @@ enum PromiseCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// POST /bubbles/:id/take-back: a promise just made goes, and the reminder it replaced comes back, together.
+    static func takeBack(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
+        do {
+            switch try await api.takeBackPromise(path: .init(id: id)) {
+            case .ok: return .saved(.init())
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
     /// A promise as the card sends it.
     struct Fields: Equatable, Sendable {
         var text: String
@@ -153,9 +166,9 @@ enum PromiseCalls {
     /// made it (201), or found it made by an earlier try (200), maybe with that try's fields.
     /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (a chat card
     ///   with no pings of its own), `.on` is on at the default pings, `.off` switches it off, `.pings` replaces the default.
-    static func make(_ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil) async
-        -> Saving.Answer<Bool>
-    {
+    static func make(
+        _ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil, fromReminderId: String? = nil
+    ) async -> Saving.Answer<Bool> {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
         guard
@@ -168,7 +181,7 @@ enum PromiseCalls {
                         id: id, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
                         details: details.isEmpty ? nil : details, countsAs: kind,
                         day: fields.day, time: fields.time, place: fields.sentPlace, friendIds: fields.friendIds,
-                        reminder: reminder.map(\.sent))))
+                        reminder: reminder.map(\.sent), fromReminderId: fromReminderId)))
             {
             case .created: return .saved(true)
             case .ok: return .saved(false)

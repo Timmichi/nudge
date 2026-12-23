@@ -1,0 +1,93 @@
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// The one question after a new reminder about a friend (Tim, 2026-12-22), and the promise it would make.
+@MainActor struct PromiseAskTests {
+    private static let sam = FriendItem(
+        id: "sam", name: "Sam", firstName: "Sam", middleName: nil, lastName: "Kim", contactId: nil, rhythmDays: nil,
+        birthday: nil, pips: 0, onBreak: nil, status: "")
+
+    private func ask(_ what: String, details: String = "", day: String? = "2026-12-24") -> PromiseAsk? {
+        PromiseAsk(
+            about: ReminderItem(
+                id: "r", friendId: "sam", what: what, details: details, happensOn: day, day: day, pings: []),
+            friend: Self.sam)
+    }
+
+    // Break: a promise that says the errand ("Pick up Sam's jersey") and not what you do for Sam.
+    @Test(arguments: [
+        ("Pick up Sam's jersey", "Give Sam the jersey"),
+        ("pick up Sam’s jersey tomorrow", "Give Sam the jersey"),
+        ("Get Sam a birthday gift", "Give Sam the birthday gift"),
+        ("Order a cake for Sam", "Give Sam the cake"),
+        ("Buy flowers for Sam's birthday by Friday", "Give Sam the flowers"),
+        ("Remember to buy Sam some socks.", "Give Sam the socks"),
+        ("Don't forget to get my old bike for Sam", "Give Sam my old bike"),
+        ("Pick up the jersey", "Give Sam the jersey"),
+        ("Order it for Sam Kim", "Give it to Sam"),
+        ("Get Sam bread and milk", "Give it to Sam"),
+        ("Buy Sam the long book about the history of basketball", "Give it to Sam"),
+    ])
+    func gettingSomethingAsksToAlsoPromiseIt(_ what: String, _ promise: String) {
+        let ask = ask(what)
+        #expect(ask?.kind == .also)
+        #expect(ask?.text == promise)
+        #expect(ask?.countsAs == .give)
+        // "Give it to Sam" alone wouldn't say what.
+        #expect(ask?.details == (promise == "Give it to Sam" ? what : ""))
+    }
+
+    // Break: "Promise to give Sam the Sam".
+    @Test(arguments: [
+        "Pick up Sam", "Pick up Sam at 5", "Get Sam from the airport", "Get Sam home", "Get milk from Sam",
+        "Get back to Sam", "Get ready for Sam's party", "Get tickets to Sam's show", "Pick up the kids with Sam",
+        "Pick up Sam's kids from school", "Buy Sam's mom flowers",
+    ])
+    func gettingThatGivesSamNothingAsksNothing(_ what: String) {
+        #expect(ask(what) == nil)
+    }
+
+    // Break: the words, details or kind lost on the way to the promise.
+    @Test(arguments: [
+        ("Call Sam", "Call Sam", CountsAs.call), ("remember to text Sam", "Text Sam", .text),
+        ("Visit Sam", "Visit Sam", .meetUp), ("Meet up with Sam for lunch", "Meet up with Sam for lunch", .meetUp),
+        ("Call back Sam", "Call back Sam", .call), ("Visit Sam's on Friday", "Visit Sam's on Friday", .meetUp),
+        ("Call to wish Sam luck", "Call to wish Sam luck", .call),
+    ])
+    func seeingOrCallingThemAsksToPromiseInstead(_ what: String, _ promise: String, _ countsAs: CountsAs) {
+        let ask = ask(what, details: "About the trip")
+        #expect(ask?.kind == .instead)
+        #expect(ask?.text == promise)
+        #expect(ask?.countsAs == countsAs)
+        #expect(ask?.details == "About the trip")
+    }
+
+    // Break: a question after every reminder.
+    @Test(arguments: [
+        "Sam's birthday", "Water the plants", "Send Sam the photos", "Don't call Sam", "Calling Sam", "Remember Sam",
+        "Call Sam's mom", "Call mom before Sam lands", "Call the plumber while Sam is at work", "Text mom, then Sam",
+        "Call the plumber about Sam", "Call off lunch with Sam", "Callback", "Pick a gift for Sam", "🏀", "",
+    ])
+    func anythingElseAsksNothing(_ what: String) {
+        #expect(ask(what) == nil)
+    }
+
+    // A promise is made for a day; with none, "instead" would have to make one up.
+    @Test func insteadNeedsADay() {
+        #expect(ask("Call Sam", day: nil) == nil)
+        #expect(ask("Get Sam a gift", day: nil)?.kind == .also)
+    }
+
+    // A reminder's words can be longer than a promise's title. Break: words cut off for good, or cut inside one.
+    @Test func longWordsKeepTheirEndInTheDetails() {
+        let what = "Call Sam about the tickets for the basketball game on Saturday"
+        let long = ask(what, details: "Row 5")
+        #expect(long?.text == "Call Sam about the tickets for the")
+        #expect(long?.details == "\(what)\n\nRow 5")
+        #expect(ask(what, details: String(repeating: "a", count: 1990)) == nil)
+        let oneWord = ask("Call " + String(repeating: "a", count: 90))
+        #expect(oneWord?.text == "Call")
+    }
+}
