@@ -102,11 +102,9 @@ struct HomeView: View {
                                 refresh: refresh, reduceMotion: reduceMotion, onMenu: openDrawer, addFriend: addFriend
                             )
                             .equatable()
-                            // The list's small line, for Today's to roll to as it hides (spec 009).
-                            .environment(\.listLine, listLine(chrome.listTab))
                         }
-                        // The list tabs under their one header, so going between them it stays put and its small
-                        // line rolls to the next tab's (spec 009). Today keeps its own; its small line rolls too.
+                        // The list tabs under their one header, so going between them it stays put (spec 009).
+                        // Today keeps its own.
                         ZStack {
                             tabPage(.comingUp) {
                                 ComingUpTab(comingUp: comingUp, friends: friends, today: today, photos: photos)
@@ -125,7 +123,7 @@ struct HomeView: View {
                             }
                         }
                         .safeAreaBar(edge: .top) {
-                            ListTabsHeader(chrome: chrome, line: listLine, onMenu: openDrawer) { addFriend("") }
+                            ListTabsHeader(chrome: chrome, onMenu: openDrawer) { addFriend("") }
                         }
                     }
                     // One backdrop behind every tab's page (spec: one layer behind the whole screen): Today's sky or
@@ -144,11 +142,13 @@ struct HomeView: View {
                     .overlay(alignment: .top) {
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
                             let here = pill.tab == chrome.tab
+                            // Under Today's strip, or under a list's filters.
+                            let top = NudgeSpace.xxl * (pill.tab == .today ? 6 : 4)
                             TodayPill(pill: pill, store: today)
-                                .toastFrame(in: chrome, shown: here, above: NudgeSpace.xxl * 6)
+                                .toastFrame(in: chrome, shown: here, above: top)
                                 // Another tab's message is another pill, which comes in there as its own.
                                 .id(pill.tab)
-                                .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
+                                .padding(.top, top).padding(.horizontal, NudgeSpace.l)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(!here)
                                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -515,17 +515,6 @@ struct HomeView: View {
             .animation(nil) { $0.opacity(shown ? 1 : 0) }
             .allowsHitTesting(shown)
             .accessibilityHidden(!shown)
-    }
-
-    /// A list tab's small line, in the header over the lists.
-    private func listLine(_ tab: TabBar.Tab) -> String {
-        switch tab {
-        case .friends: friends.countLine
-        case .comingUp: comingUp.countLine
-        case .notes: notes.countLine
-        // Today has its own header.
-        case .today: ""
-        }
     }
 
     /// Today has its board, which draws Today's pill under its own strip.

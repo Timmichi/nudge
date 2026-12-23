@@ -305,7 +305,7 @@ extension TodayView {
         self.sentAway = sentAway
     }
 
-    /// "2026-12-08" → "Tue, Dec 8", the date line above the title; `short`, "Tue 8".
+    /// "2026-12-08" → "Tue, Dec 8", a day's name in the bar and on the strip's card; `short`, "Tue 8".
     static func headerDate(_ date: String, short: Bool = false) -> String {
         let parsed = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
         guard let day = try? parsed.parse(date) else { return date }

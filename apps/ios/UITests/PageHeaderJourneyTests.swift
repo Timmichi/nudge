@@ -1,9 +1,9 @@
 import XCTest
 
-/// The list tabs' headers line up (spec 009): switching between Coming up and Friends, the menu and the big title stay
+/// The list tabs' headers line up (spec 009): switching between Coming up and Friends, the menu and the page's name stay
 /// where they are. Run by hand with the "Nudge Journeys" scheme against `pnpm dev`, like the other journeys.
 final class PageHeaderJourneyTests: XCTestCase {
-    // Break: a tab building its own header (a different top padding, or no small line) moves its menu or title.
+    // Break: a tab building its own header (a different top padding) moves its menu or name.
     @MainActor
     func testTheMenuAndTitleSitInTheSamePlaceOnEveryListTab() {
         let app = XCUIApplication()
@@ -108,7 +108,7 @@ final class PageHeaderJourneyTests: XCTestCase {
         XCTAssertTrue(soon.waitForExistence(timeout: 2), "Coming up should still be on Reminders")
     }
 
-    /// The page's big title (the topmost element with that label; the tab bar has one too, at the bottom) and the menu.
+    /// The page's name (the topmost element with that label; the tab bar has one too, at the bottom) and the menu.
     @MainActor
     private func header(_ app: XCUIApplication, title: String) -> (title: CGRect, menu: CGRect) {
         let titles = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title))
@@ -120,7 +120,7 @@ final class PageHeaderJourneyTests: XCTestCase {
         return (top ?? .null, menu ?? .null)
     }
 
-    /// Taps a tab (the lowest button with its name), then waits for its page's small line under the menu to change.
+    /// Taps a tab (the lowest button with its name), then waits for its page's name beside the menu.
     @MainActor
     private func tab(_ app: XCUIApplication, _ name: String) {
         let button = app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex

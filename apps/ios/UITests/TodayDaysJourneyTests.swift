@@ -17,11 +17,11 @@ final class TodayDaysJourneyTests: XCTestCase {
         pick("Sat", in: app)
         // An empty day is a blank board (the motion prototype's): no bubble, no words.
         XCTAssertFalse(fridaysBubble(in: app).exists)
-        let empty = topFrames(app, day: "Sat", date: "Nov 28")
+        let empty = topFrames(app, day: "Sat, Nov 28")
         pick("Fri", in: app)
         XCTAssertTrue(fridaysBubble(in: app).waitForExistence(timeout: 2))
-        let full = topFrames(app, day: "Fri", date: "Nov 27")
-        XCTAssertEqual(empty.count, 10)
+        let full = topFrames(app, day: "Fri, Nov 27")
+        XCTAssertEqual(empty.count, 9)
         XCTAssertEqual(empty, full)
     }
 
@@ -67,7 +67,7 @@ final class TodayDaysJourneyTests: XCTestCase {
         XCTAssertTrue(count("2 of 8").waitForExistence(timeout: 3), "Done early should join today's count")
         XCTAssertFalse(jersey.exists, "The promise should leave Wed's board")
         // Still on Wed: the board doesn't jump back to today.
-        XCTAssertTrue(app.buttons["Wed"].exists)
+        XCTAssertTrue(app.staticTexts["Wed, Nov 25"].exists)
     }
 
     /// Where Already showed up's pill sits on the hold stage of an iPhone 18 Pro, as a share of the screen.
@@ -92,22 +92,20 @@ final class TodayDaysJourneyTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    /// The header's date line, title and three chips, and the strip's five days, top to bottom and left to right.
+    /// The header's name, streak, stars and menu, and the strip's five days, top to bottom and left to right.
     @MainActor
-    private func topFrames(_ app: XCUIApplication, day: String, date: String) -> [CGRect] {
-        let dateLine = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", date)).firstMatch
+    private func topFrames(_ app: XCUIApplication, day: String) -> [CGRect] {
         let header = [
-            dateLine, app.buttons[day], any(app, "41 day streak"), any(app, "45 stars"), any(app, "Menu"),
+            app.staticTexts[day], any(app, "41 day streak"), any(app, "45 stars"), any(app, "Menu"),
         ]
         let strip = ["Today", "Wed", "Thu", "Fri", "Sat"].map {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\($0), ")).firstMatch
         }
         return (header + strip).enumerated().map { index, element in
             XCTAssertTrue(element.exists, "\(element)")
-            // The date line and the title are only as wide as their words ("Sat" and "Fri"): where they start and how
-            // tall they are must match.
+            // The name is only as wide as its words ("Sat, Nov 28"): where it starts and how tall it is must match.
             var frame = element.frame
-            if index < 2 { frame.size.width = 0 }
+            if index == 0 { frame.size.width = 0 }
             return frame
         }
     }

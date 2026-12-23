@@ -34,10 +34,11 @@ struct ChipRoomTests {
     }
 
     // Break: chips that never shrink at the accessibility sizes, pushing the stars chip off the right edge of an iPhone
-    // 13 mini (375 pt) with a long streak and many stars, beside the menu and the date.
+    // 13 mini (375 pt) with a long streak and many stars, beside the menu and the day's name.
     @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5])
     func theChipsStayOnAMini(_ size: DynamicTypeSize) {
-        let header = TodayHeader(date: "SUN, NOV 29", streak: 365, stars: 2140).environment(\.dynamicTypeSize, size)
+        let header = TodayHeader(title: "Sun, Nov 29", shortTitle: "Sun 29", streak: 365, stars: 2140)
+            .environment(\.dynamicTypeSize, size)
         #expect(width(header, in: 375) <= 375.5)
     }
 }
