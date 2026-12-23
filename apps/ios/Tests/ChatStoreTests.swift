@@ -480,6 +480,28 @@ import Testing
         #expect(cards(store).first?.0.savedPings == usual)
     }
 
+    /// A usual ping that passes while the card waits is no longer shown as the one its save gets. Break: "6 PM" kept on
+    /// a card promised at 6:10.
+    @Test func aUsualPingThatPassedIsReadAgain() async throws {
+        let server = FakeServer([
+            Self.dinner(on: "2099-12-18", pings: "[]"),
+            .json(.ok, #"{"pings":[{"day":"2099-12-18","time":"18:00"}]}"#),
+            .json(.ok, #"{"pings":[{"day":"2099-12-18","time":"19:00"}]}"#),
+        ])
+        var now = try #require(ReminderWords.moment(.init(day: "2099-12-18", time: "17:50")))
+        let store = ChatStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
+            now: { now }, clock: ManualClock())
+        await store.send("Dinner with Noah today at 7")
+        let card = try #require(cards(store).first?.0)
+        await store.readUsualPings(card)
+        #expect(store.remindMe(card)?.map(\.time) == ["18:00"])
+        now += 20 * 60
+        #expect(store.remindMe(card) == nil)
+        await store.readUsualPings(card)
+        #expect(store.remindMe(card)?.map(\.time) == ["19:00"])
+    }
+
     /// A note card saved while today's page is in Recently deleted: the server's 409 `in_recently_deleted` shows what
     /// happened and what to do, not "Couldn't save · Try again" (a retry fails the same way). Break: the general line.
     @Test func aNoteCardSaysTodaysPageIsDeleted() async throws {

@@ -499,13 +499,17 @@ import Observation
     }
 
     /// When a promise card's reminder pings, as its save makes it: its own pings still to come, else the server's usual
-    /// ones, and none with no time. nil while the usual ones aren't read.
+    /// ones, and none with no time. nil while the usual ones aren't read, or once one of them has passed.
     func remindMe(_ card: ProposedCard) -> [ProposedCard.Ping]? {
         if let saved = card.savedPings { return saved }
         let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
         if !ahead.isEmpty { return ahead }
         guard let day = card.day, let time = card.time else { return [] }
-        return usualPings["\(day) \(time)"]
+        // One that has passed since it was read isn't what the save gets any more.
+        guard let usual = usualPings["\(day) \(time)"], usual.allSatisfy({ Self.isAhead($0, of: now()) }) else {
+            return nil
+        }
+        return usual
     }
 
     /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
