@@ -5,7 +5,7 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/bubbles/:id/done (specs/005-promises, "The rules"). Every expected number is worked out from the spec by
-// hand: stars per friend (Meet up 80, Text 10, a promise to yourself 10), Kept your word half the smaller kind when
+// hand: stars per friend (Meet up 80, Text 10), Kept your word half the smaller kind when
 // promised ahead and kept by its first day, counted on the day it was done, once.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -101,18 +101,6 @@ describe("POST /v1/bubbles/:id/done", () => {
     expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 } });
     const sameDay = (await make(a, { day: "2026-12-12", friendIds: [priya] })).json<{ id: string }>().id;
     expect((await done(a, sameDay)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 0 }, starTotal: 95 });
-  });
-
-  // Spec F7: a promise to yourself is 10 (+5); the same words twice in a day pay once.
-  it("pays promises to yourself with the same words on the same day once", async () => {
-    const run = await madeThursday({ text: "Go for a run", countsAs: "play", friendIds: [] });
-    accounts.clock.now = at("2026-12-12");
-    const first = randomUUID();
-    expect((await done(a, run, first)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
-    const again = (await make(a, { text: " go  for a RUN", countsAs: "play", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
-    expect((await done(a, again)).json()).toMatchObject({ stars: { kind: 0, keptYourWord: 0 }, starTotal: 15 });
-    // A resend of the first still answers what it earned. Break: working it out again, now that the second is done.
-    expect((await done(a, run, first)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
   });
 
   // Decision 13: "I went anyway" (the follow-up names Sam) earns as if for Sam, bonus included, but isn't a catch-up.

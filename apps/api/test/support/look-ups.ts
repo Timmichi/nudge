@@ -11,8 +11,8 @@ export const TODAY = "2026-12-22";
 export const NOW = new Date("2026-12-22T18:00:00Z");
 
 type State = "open" | "done" | "cancelled" | "missed" | "expired" | "friend_cancelled";
-// A promise already answered, one state for each friend (null for you alone).
-export async function promised(pool: pg.Pool, who: Signed, day: string, text: string, rows: [string | null, State][], { kind = "promise", countsAs = "meet_up", moved = false, nudgeType = null as string | null } = {}): Promise<string> {
+// A promise already answered, one state for each friend.
+export async function promised(pool: pg.Pool, who: Signed, day: string, text: string, rows: [string, State][], { kind = "promise", countsAs = "meet_up", moved = false, nudgeType = null as string | null } = {}): Promise<string> {
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, counts_as, day, first_day, promised_counts_as, moved_at, due_on)
      values ($1, $2, $3, $4, $5, case when $1 = 'promise' then $5::date end, case when $1 = 'promise' then $4 end, case when $6 then now() end, case when $2 = 'rhythm' then $5::date end) returning id`,
@@ -23,7 +23,7 @@ export async function promised(pool: pg.Pool, who: Signed, day: string, text: st
     await pool.query(
       `insert into bubble_members (bubble_id, user_id, friend_id, state, done_on, promised_on, nudge_key)
        values ($1, $2, $3, $4, case when $4 = 'done' then $5::date end, case when $6 = 'promise' then $5::date end, case when $6 = 'nudge' then $7 end)`,
-      [id, who.id, friendId, state, day, kind, `rhythm:${friendId ?? ""}`],
+      [id, who.id, friendId, state, day, kind, `rhythm:${friendId}`],
     );
   }
   return id;

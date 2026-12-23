@@ -107,17 +107,6 @@ describe("settling a day", () => {
     expect((await settled(a))[0]).toMatchObject({ day: THU, result: "missed" });
   });
 
-  // "Promises to yourself … never stop a day clearing" and close as they stand. Break: a run with no friend making
-  // the day wait, or never closing.
-  it("doesn't hold a day for a promise to yourself, which closes as it stands after 7 days", async () => {
-    const run = await promiseOn(THU, []);
-    expect(await settle(a, THU_ENDS)).toEqual([{ day: THU, result: "quiet", pips: [] }]);
-    expect(await memberOf(run)).toMatchObject({ state: "open" });
-    await settle(a, SEVEN_DAYS_ON);
-    expect(await memberOf(run)).toMatchObject({ state: "missed" });
-    expect(await settled(a)).toContainEqual({ day: THU, result: "quiet", left_open: [] });
-  });
-
   // "Never miss twice": the second miss in a row ends the streak, kept for the lost sheet. Break: one miss ending it,
   // or the loss not written.
   it("records the streak lost on the second missed day in a row", async () => {

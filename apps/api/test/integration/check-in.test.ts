@@ -40,9 +40,9 @@ const settled = async (userId: string) =>
   )).rows;
 const pipsOf = async (friendId: string) =>
   (await pool.query<{ pips: number }>("select pips from friends where id = $1", [friendId])).rows[0]?.pips;
-const stateOf = async (bubbleId: string, friendId: string | null) =>
+const stateOf = async (bubbleId: string, friendId: string) =>
   (await pool.query<{ state: string; done_on: string | null }>(
-    "select state, done_on::text as done_on from bubble_members where bubble_id = $1 and friend_id is not distinct from $2::uuid",
+    "select state, done_on::text as done_on from bubble_members where bubble_id = $1 and friend_id = $2",
     [bubbleId, friendId],
   )).rows[0];
 
@@ -168,8 +168,8 @@ describe("what's at stake", () => {
     ]);
   });
 
-  // A day with only a promise to yourself left open settles quiet, so it never ends a streak. Thursday showed up,
-  // Friday's promise with Sam waits, Saturday has only a promise to yourself. Break: Saturday warned as if missed.
+  // A day with only a nudge made after it started left open settles quiet, so it never ends a streak. Thursday showed
+  // up, Friday's promise with Sam waits, Saturday has only that nudge. Break: Saturday warned as if missed.
   it("never puts a streak at stake on a day with only optional rows", async () => {
     await pool.query("update users set created_at = '2026-12-10T09:00:00Z' where id = $1", [a.id]);
     accounts.clock.now = at("2026-12-10T09:00:00Z");
@@ -178,7 +178,7 @@ describe("what's at stake", () => {
     accounts.clock.now = at("2026-12-11T09:00:00Z");
     await make(a, { day: "2026-12-11", friendIds: [sam] });
     accounts.clock.now = SAT_10AM;
-    await make(a, { day: "2026-12-12", friendIds: [] });
+    await nudgeOn("just_in_time", "2026-12-12", SAT_10AM);
     accounts.clock.now = SUN_10AM;
     expect((await read(a)).days.map((d) => [d.day, d.streakAtRisk])).toEqual([
       ["2026-12-11", false],
@@ -236,27 +236,18 @@ describe("POST /v1/check-in", () => {
     expect([await pipsOf(sam), await pipsOf(priya)]).toEqual([2, 3]);
   });
 
-  // "Submit … turns on only when every row has an answer", promises to yourself aside, which settle as they stand.
-  it("refuses a Submit with a row left out, but lets a promise to yourself be left blank", async () => {
+  // "Submit … turns on only when every row has an answer", nudges made after the day started aside, which settle as
+  // they stand.
+  it("refuses a Submit with a row left out, but lets a nudge made during the day be left blank", async () => {
     const basketball = await basketballToday();
-    const run = (await make(a, { day: "2026-12-12", friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
+    const playlist = await nudgeOn("just_in_time", "2026-12-12", SAT_10AM);
     accounts.clock.now = SUN_10AM;
-    expect((await read(a)).days[0]?.rows.find((r) => r.bubbleId === run)).toMatchObject({ friendId: null, required: false });
-    expect((await submit(a, [{ bubbleId: run, friendId: null, answer: "yes" }])).statusCode).toBe(400);
+    expect((await read(a)).days[0]?.rows.find((r) => r.bubbleId === playlist)).toMatchObject({ friendId: sam, required: false });
+    expect((await submit(a, [{ bubbleId: playlist, friendId: sam, answer: "yes" }])).statusCode).toBe(400);
     expect((await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "skip" }])).statusCode).toBe(400);
     const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
     expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: "showed_up" }] });
-    expect(await stateOf(run, null)).toMatchObject({ state: "missed" });
-  });
-
-  // The app's generated client leaves a nil friendId out, so a promise to yourself comes with no friendId at all.
-  // Break: a 400 on every Submit that answers a promise to yourself.
-  it("takes an answer with no friendId as one for a promise to yourself", async () => {
-    const run = (await make(a, { day: "2026-12-12", friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
-    accounts.clock.now = SUN_10AM;
-    const answer = await submit(a, [{ bubbleId: run, answer: "yes" }]);
-    expect(answer.statusCode).toBe(200);
-    expect(await stateOf(run, null)).toMatchObject({ state: "done" });
+    expect(await stateOf(playlist, sam)).toMatchObject({ state: "expired" });
   });
 
   // Break: B answering A's rows.

@@ -113,13 +113,6 @@ describe("POST /v1/bubbles/:id/friend-cancelled", () => {
     expect((await cancelledBy(a, coffee, sam)).json()).toMatchObject({ friends: [{ state: "friend_cancelled" }] });
   });
 
-
-  // Break: "… cancelled" offered on a promise to yourself, which has no friend (spec F4).
-  it("has no friend to cancel on a promise to yourself", async () => {
-    accounts.clock.now = la("2026-12-12T09:00:00");
-    const run = (await make(a, { text: "Run", countsAs: "play", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
-    expect((await cancelledBy(a, run, sam)).json()).toEqual({ error: "no_friend" });
-  });
 });
 
 // Spec F1: two accounts. Break: calling off or cancelling a bubble by id alone.

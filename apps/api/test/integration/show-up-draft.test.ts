@@ -327,17 +327,15 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect(sent).toHaveLength(0);
   });
 
-  // "Text kind only"; with several friends Text starts with who (one friend on it); never a promise to yourself.
+  // "Text kind only"; with several friends Text starts with who (one friend on it).
   // Break: drafting for a Call, for someone not on the bubble or for nobody, or for someone else's bubble.
-  it("refuses another kind, a friend not on it, a promise to yourself, and anyone else's bubble", async () => {
+  it("refuses another kind, a friend not on it, and anyone else's bubble", async () => {
     const call = await textPromise([sam], "2026-12-10", "call");
     const id = await textPromise();
-    const yourself = await textPromise([]);
     const b = await signedUp("America/Los_Angeles");
     await allow(b);
     expect(await result(draft(a, call, sam))).toEqual([400, { error: "bad_request" }]);
     expect(await result(draft(a, id, priya))).toEqual([400, { error: "bad_request" }]);
-    expect(await result(draft(a, yourself, sam))).toEqual([400, { error: "bad_request" }]);
     expect(await result(draft(b, id, sam))).toEqual([404, { error: "not_found" }]);
     expect(await result(undo(b, id, randomUUID()))).toEqual([404, { error: "not_found" }]);
     expect(sent).toHaveLength(0);

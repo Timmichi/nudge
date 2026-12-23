@@ -27,8 +27,8 @@ afterAll(async () => {
 async function deletedThursday(timeZone: string): Promise<{ who: Signed; deleted: string; kept: string }> {
   accounts.clock.now = new Date("2026-12-08T09:00:00Z");
   const who = await signedUp(timeZone);
-  const deleted = (await make(who, { day: "2026-12-20", friendIds: [] })).json<{ id: string }>().id;
-  const kept = (await make(who, { day: "2026-12-21", friendIds: [] })).json<{ id: string }>().id;
+  const deleted = (await make(who, { day: "2026-12-20" })).json<{ id: string }>().id;
+  const kept = (await make(who, { day: "2026-12-21" })).json<{ id: string }>().id;
   accounts.clock.now = new Date("2026-12-10T09:00:00Z");
   await call(who, "DELETE", `/v1/bubbles/${deleted}`);
   return { who, deleted, kept };

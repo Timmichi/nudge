@@ -79,12 +79,12 @@ describe("what Nudge looked at", () => {
 
     await noteAbout(a, noah, "Noah's leaving for Lisbon in March");
     await pool.query("update friends set last_caught_up_on = '2031-09-05' where id = $1", [noah]);
-    // A plan for just you, so Noah stays the only friend (f1).
-    expect((await make(a, { friendIds: [], day: "2031-09-17", text: "Haircut" })).statusCode).toBe(201);
+    // Another plan with Noah, so he stays the only friend (f1).
+    expect((await make(a, { friendIds: [noah], day: "2031-09-17", text: "Run" })).statusCode).toBe(201);
     const actionId = randomUUID();
     const looked = [
       { text: "Looked at your notes about Noah", details: [], friendId: noah },
-      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Haircut", "Nothing with Noah since Sep 5"], friendId: null },
+      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Run with Noah", "Nothing with Noah since Sep 5"], friendId: null },
     ];
     expect((await tell(a, "Dinner with Noah Wednesday at 7", actionId)).looked).toEqual(looked);
     // A resend (Try again after a lost answer) never says it looked at notes added since (from /code-review).
@@ -100,10 +100,10 @@ describe("what Nudge looked at", () => {
     const a = await consented();
     const noah = await friend(a, "Noah");
     await noteAbout(a, noah, "Noah loves ramen");
-    expect((await make(a, { friendIds: [], day: "2031-09-17", text: "Call Sam 555-123-4567" })).statusCode).toBe(201);
+    expect((await make(a, { friendIds: [noah], day: "2031-09-17", text: "Run 555-123-4567" })).statusCode).toBe(201);
     const actionId = randomUUID();
     const { looked } = await tell(a, "Dinner with Noah Wednesday at 7", actionId);
-    expect(looked).toContainEqual({ text: "Checked your Wednesday", details: ["Wed, Sep 17: Call Sam 555-123-4567"], friendId: null });
+    expect(looked).toContainEqual({ text: "Checked your Wednesday", details: ["Wed, Sep 17: Run 555-123-4567 with Noah"], friendId: null });
     const kept = await pool.query<{ output_text: string }>("select output_text from ai_calls where purpose = 'tell' and action_id = $1", [actionId]);
     expect(kept.rows).toHaveLength(1);
     expect(kept.rows[0]?.output_text).not.toContain("555-123-4567");
@@ -148,7 +148,7 @@ describe("what Nudge looked at", () => {
     const a = await consented();
     await friend(a, "Noah");
     const rachel = await friend(a, "Rachel");
-    for (const text of ["Laundry", "Gym", "Read", "Clean", "Shop"]) expect((await make(a, { friendIds: [], day: "2031-09-17", text })).statusCode).toBe(201);
+    for (const text of ["Laundry", "Gym", "Read", "Clean", "Shop"]) expect((await make(a, { friendIds: [rachel], day: "2031-09-17", text })).statusCode).toBe(201);
     expect((await make(a, { friendIds: [rachel], day: "2031-09-17", time: "09:00", text: "Breakfast" })).statusCode).toBe(201);
     expect((await tell(a, "Dinner with Noah Wednesday at 7")).looked).toEqual([
       { text: "Checked your Wednesday", details: ["Wed, Sep 17: Breakfast with Rachel and 5 more"], friendId: null },

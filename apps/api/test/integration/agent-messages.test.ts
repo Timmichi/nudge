@@ -585,7 +585,7 @@ describe("POST /v1/agent/messages", () => {
   // the caller's user_id (A's words sent to the AI for B).
   it("gives B a 404 for A's pinned promise", async () => {
     const a = await consented();
-    const promise = (await make(a, { friendIds: [], day: "2031-08-16" })).json<{ id: string }>().id;
+    const promise = (await make(a, { day: "2031-08-16" })).json<{ id: string }>().id;
     expect((await tell(a, { pinnedId: promise })).statusCode).toBe(200);
     const b = await consented();
     expect((await tell(b, { pinnedId: promise })).statusCode).toBe(404);

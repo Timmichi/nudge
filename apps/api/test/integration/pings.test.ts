@@ -186,7 +186,6 @@ describe("sending pings", () => {
     await call(a, "DELETE", `/v1/reminders/${deleted.id}`);
     const off = (
       await make(a, {
-        friendIds: [],
         day: "2026-12-16",
         time: "19:00",
         reminder: ping,
@@ -195,7 +194,6 @@ describe("sending pings", () => {
     await call(a, "PATCH", `/v1/reminders/${off.reminder.id}`, { on: false });
     const calledOff = (
       await make(a, {
-        friendIds: [],
         day: "2026-12-16",
         time: "19:00",
         reminder: ping,
@@ -205,7 +203,7 @@ describe("sending pings", () => {
       actionId: randomUUID(),
     });
     // Kept, its reminder left not done, as an older app's "Keep it" did (from /code-review on #816).
-    const kept = (await make(a, { friendIds: [], day: "2026-12-16", time: "19:00", reminder: ping })).json<{
+    const kept = (await make(a, { day: "2026-12-16", time: "19:00", reminder: ping })).json<{
       id: string;
       reminder: { id: string };
     }>();
