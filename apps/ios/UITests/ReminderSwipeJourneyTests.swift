@@ -8,7 +8,8 @@ final class ReminderSwipeJourneyTests: XCTestCase {
     }
 
     /// Break: a swipe that starts on the words putting them in a field with the keyboard, or one that starts on the
-    /// details mark opening the bubble, as well as or instead of ticking it.
+    /// details mark opening the bubble, as well as or instead of ticking it; a short pull opening the words; or the row
+    /// dropping a tap that comes straight after a pull.
     @MainActor
     func testASwipeOnTheWordsOrTheDetailsMarkOnlyTicksIt() throws {
         let app = XCUIApplication()
@@ -34,6 +35,15 @@ final class ReminderSwipeJourneyTests: XCTestCase {
 
         let words = app.buttons["Buy milk"]
         XCTAssertTrue(words.waitForExistence(timeout: 5), "The tray should list it")
+        let start = CGPoint(x: words.frame.minX + 20, y: words.frame.midY)
+        let pulled = CGPoint(x: start.x + 50, y: start.y)
+        quickTouches((start, pulled))
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "A short pull shouldn't open the words")
+        quickTouches((start, pulled), (start, start))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "A tap straight after should open them")
+        app.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return should end the typing")
+
         swipeRight(from: words.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)))
         XCTAssertFalse(
             app.textFields.matching(NSPredicate(format: "value == %@", "Buy milk")).firstMatch
@@ -172,6 +182,42 @@ final class ReminderSwipeJourneyTests: XCTestCase {
             withVelocity: XCUIGestureVelocity(200),
             thenHoldForDuration: 0)
         XCTAssertTrue(app.buttons["Reminders, 6 left"].waitForExistence(timeout: 10), "A slow swipe should tick it")
+    }
+
+    /// Touches sent in one go, each as the one before lifts, however busy the Mac is. XCTest's own taps and drags wait
+    /// for the app to be still first, and nothing public skips that, so this calls what they call underneath.
+    @MainActor
+    private func quickTouches(_ touches: (from: CGPoint, to: CGPoint)...) {
+        typealias Down = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Unmanaged<AnyObject>
+        typealias Move = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
+        typealias Lift = @convention(c) (AnyObject, Selector, Double) -> Void
+        typealias Send = @convention(c) (AnyObject, Selector, UnsafeMutableRawPointer?) -> Bool
+        func call<T>(_ target: AnyObject, _ name: String, as _: T.Type) -> (T, Selector) {
+            let selector = NSSelectorFromString(name)
+            return (unsafeBitCast(target.method(for: selector), to: T.self), selector)
+        }
+        func new(_ name: String) -> AnyObject {
+            (NSClassFromString(name) as AnyObject).perform(NSSelectorFromString("alloc")).takeUnretainedValue()
+        }
+        let record = new("XCSynthesizedEventRecord")
+            .perform(NSSelectorFromString("initWithName:"), with: "touches").takeUnretainedValue()
+        for (index, (start, end)) in touches.enumerated() {
+            let at = Double(index) * 0.17
+            let empty = new("XCPointerEventPath")
+            let (down, downName) = call(empty, "initForTouchAtPoint:offset:", as: Down.self)
+            let path = down(empty, downName, start, at).takeUnretainedValue()
+            let (move, moveName) = call(path, "moveToPoint:atOffset:", as: Move.self)
+            for step in 1...8 {
+                let part = Double(step) / 8
+                let point = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
+                move(path, moveName, point, at + 0.1 * part)
+            }
+            let (lift, liftName) = call(path, "liftUpAtOffset:", as: Lift.self)
+            lift(path, liftName, at + 0.12)
+            _ = record.perform(NSSelectorFromString("addPointerEventPath:"), with: path)
+        }
+        let (send, sendName) = call(record, "synthesizeWithError:", as: Send.self)
+        XCTAssertTrue(send(record, sendName, nil), "The touches should be sent")
     }
 
     /// A reminder whose ping is still to come asks first (spec 012): Mark it done.

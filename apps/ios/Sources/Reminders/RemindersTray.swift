@@ -341,8 +341,8 @@ struct RemindersTray: View {
 
 /// One row, with the motion prototype's swipes (Tim, 2026-12-21 and 2026-12-22): swiped right, the row fills with green
 /// and reads as done past the line, with a click as it crosses; let go, it flashes full green before it leaves. Swiped
-/// left, red shows behind it, and past the line it slides out of the tray. A swipe never opens anything: the tap iOS
-/// sends as its finger lifts is dropped (`SwipeTaps`). Held, its menu (Make it a promise, Done, Edit, Delete).
+/// left, red shows behind it, and past the line it slides out of the tray. A swipe never opens anything: once
+/// `SidewaysDrag` begins, iOS cancels the taps under the finger. Held, its menu (Make it a promise, Done, Edit, Delete).
 private struct TrayRow: View {
     let reminder: ReminderItem
     /// Its words, or the ones just changed in the tray while they're sent.
@@ -383,8 +383,6 @@ private struct TrayRow: View {
     @State private var armed = false
     /// Deleted and sliding out: it takes no more taps or swipes.
     @State private var leaving = false
-    /// Drops the tap each swipe's lift sends, and no other.
-    @State private var taps = SwipeTaps()
 
     private typealias Swipe = NudgeMotion.Swipe
     private var deleteAt: CGFloat { width * Swipe.deleteShare }
@@ -401,10 +399,10 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: reminder.done || turning == true, tick: { if taps.take() { tick() } },
-            peek: hasMark ? { if taps.take() { peek() } } : nil,
+            }, done: reminder.done || turning == true, tick: tick,
+            peek: hasMark ? peek : nil,
             // A done one doesn't change; a swipe right brings it back first.
-            open: reminder.done ? nil : { part in if taps.take() { open(part) } }, changing: changing, swiping: swiping
+            open: reminder.done ? nil : open, changing: changing, swiping: swiping
         )
         // One piece as it slides: without this its words and tick each spring home on their own path.
         .geometryGroup()
@@ -429,7 +427,7 @@ private struct TrayRow: View {
         }
         .contentShape(.rect)
         .onTapGesture {
-            guard taps.take(), changing == nil else { return }
+            guard changing == nil else { return }
             // A done one has nothing to change; the tap still saves the words changing in another row.
             if reminder.done { beforeCard() } else { edit() }
         }
@@ -530,7 +528,6 @@ private struct TrayRow: View {
     }
 
     private func startSwipe() {
-        taps.began()
         if !moved { moving?.cancel() }
         swipesBack = turning ?? reminder.done
     }
@@ -550,12 +547,6 @@ private struct TrayRow: View {
     private func letGo() {
         let wasArmed = armed
         armed = false
-        let swipe = taps.swipes
-        Task {
-            // The lift's tap comes right after; if none came, the next tap is a real one.
-            try? await Task.sleep(for: .milliseconds(300))
-            taps.noTap(after: swipe)
-        }
         if wasArmed && offset > 0 {
             withAnimation(Swipe.ticked) { offset = 0 }
             if turning != nil { takeBack() } else if reminder.done { untick() } else { tick() }
@@ -588,7 +579,6 @@ private struct TrayRow: View {
     /// A drag iOS cancelled: back into place, ready for the next one.
     private func settle() {
         armed = false
-        taps.noTap(after: taps.swipes)
         guard !leaving else { return }
         withAnimation(Swipe.back) { offset = 0 }
         moveOn()
