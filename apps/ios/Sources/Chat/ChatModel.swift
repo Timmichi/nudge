@@ -75,12 +75,13 @@ struct ProposedCard: Codable, Equatable, Sendable {
         needed.contains("friends") || !unknownNames.isEmpty || (kind == .promise && friendIds.isEmpty)
     }
 
-    /// The card can be saved: nothing needed, a promise has a friend and its day and a reminder a ping.
+    /// The card can be saved: nothing needed, a promise has a friend and its day, and a reminder a day or a ping (with a
+    /// day alone it waits in the tray, spec 012).
     var ready: Bool {
         guard needed.isEmpty, !needsFriend, !what.isEmpty else { return false }
         switch kind {
         case .promise: return day != nil
-        case .reminder: return !pings.isEmpty
+        case .reminder: return day != nil || !pings.isEmpty
         case .note: return true
         }
     }

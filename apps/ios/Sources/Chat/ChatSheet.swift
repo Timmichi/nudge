@@ -329,11 +329,27 @@ struct ChatSheet: View {
                     if saved == nil { await store.readUsualPings(card) }
                 }
             case .reminder:
+                // Design A, as on the reminder card: the day, then each ping as a sentence from it, or No ping.
                 VStack(alignment: .leading, spacing: NudgeSpace.s) {
                     NudgeField("What") { Text(card.what) }
                     FieldGroup {
-                        if let day = words.day { FieldRow(systemImage: "calendar", label: "Happens", value: day) }
-                        FieldRow(systemImage: "bell", label: "Remind me", value: words.reminder ?? "Needed")
+                        FieldRow(
+                            systemImage: "calendar", value: words.reminderDay ?? "No day yet",
+                            empty: words.reminderDay == nil)
+                        if let question = words.pingQuestion {
+                            // Remind me waits for this, so the row says so; you answer in the box.
+                            Button {
+                                typing = true
+                            } label: {
+                                FieldRow(systemImage: "bell", value: question, trailing: .link("Needed"))
+                            }
+                            .buttonStyle(.plain)
+                        } else if words.reminderDay != nil {
+                            if words.pings.isEmpty {
+                                FieldRow(systemImage: "bell.slash", value: "No ping", empty: true)
+                            }
+                            ForEach(words.pings, id: \.self) { FieldRow(systemImage: "bell", value: $0) }
+                        }
                     }
                 }
             case .note:
@@ -523,7 +539,14 @@ struct ChatCardWords {
     let eyebrow: String
     let who: String
     let day: String?
-    let reminder: String?
+    /// A reminder's day as on its card: "Today, Tue Dec 22", "Thu, Dec 24"; with none, its last ping's day, as once
+    /// it's saved; nil for No day yet.
+    let reminderDay: String?
+    /// A reminder's pings as on its card: "Pings you that day at 6 PM", "Pings you the day before · Sat, Mar 27 at 6
+    /// PM".
+    let pings: [String]
+    /// Remind me is off until Nudge knows when to ping: the ping's row asks.
+    let pingQuestion: String?
     let button: String
     let saved: String
 
@@ -533,7 +556,14 @@ struct ChatCardWords {
         // Nobody on it: the row asks, as the New promise sheet does (spec 010, "Who").
         who = people.isEmpty ? "Who's it for?" : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
-        reminder = Self.reminder(card.pings, today: today)
+        let reminderDay = card.day ?? card.pings.map(\.day).max()
+        self.reminderDay = reminderDay.map { ReminderCardPings.dayRow($0, today: today) }
+        pings = card.pings.map { ping in
+            let line = ReminderCardPings.line(
+                .init(day: ping.day, time: ping.time), day: reminderDay ?? ping.day, today: today)
+            return [line.sentence, line.when].compactMap { $0 }.joined(separator: " · ")
+        }
+        pingQuestion = card.needed.contains("pings") ? "When should it ping?" : nil
         let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
             .compactMap { $0 }.joined(separator: ", ")
         switch card.kind {
