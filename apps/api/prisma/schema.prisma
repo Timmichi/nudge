@@ -427,8 +427,8 @@ model SettledDay {
   @@map("settled_days")
 }
 
-// One note per person per day (nudge-rebuild-spec section 5; built in F6 for "Anything to remember", F8 adds the
-// page). Its lines are in note_lines.
+// A note: something you wrote, on the day you wrote it, as many a day as you like (spec 015, "One running list").
+// Its lines are in note_lines.
 model Note {
   id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String     @map("user_id") @db.Uuid
@@ -443,12 +443,12 @@ model Note {
   tags      NoteTag[]
   lines     NoteLine[]
 
-  @@unique([userId, day])
+  @@index([userId, day])
   @@unique([id, userId])
   @@map("notes")
 }
 
-// One line of a day's note (spec 015, "Tables"; migration 0025, which moved them out of notes.body; 0027 dropped that).
+// One line of a note (spec 015, "Tables"; migration 0025, which moved them out of notes.body; 0027 dropped that).
 model NoteLine {
   id         String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   noteId     String         @map("note_id") @db.Uuid
