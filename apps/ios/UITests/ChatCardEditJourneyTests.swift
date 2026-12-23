@@ -114,6 +114,92 @@ final class ChatCardEditJourneyTests: XCTestCase {
         attachScreenshot(named: "details-grown")
     }
 
+    /// The same promise twice in one chat: the second Promise it says you already promised this, in the buttons' place,
+    /// and tapping it again makes the copy. Needs an AI key, or a stand-in that answers "dinner" with a card for nobody.
+    /// Break: a second copy with no warning, the card or the chat moving when the line shows, or no way to go on.
+    @MainActor
+    func testPromisingTheSameThingAgainAsksFirst() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let bar = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
+        addJeun(app)
+        bar.tap()
+        tapKeys("Dinner friday", in: app)
+        app.buttons["Send"].firstMatch.tap()
+        let allow = app.buttons["Allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "The first send asks for the OK")
+        allow.tap()
+        promiseToJeun(app)
+        let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Promised · '"))
+        XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 10), "The first one should save")
+
+        app.textFields.matching(NSPredicate(format: "placeholderValue == 'Tell Nudge anything…'")).firstMatch.tap()
+        tapKeys("Dinner friday", in: app)
+        app.buttons["Send"].firstMatch.tap()
+        promiseToJeun(app)
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You already promised this'"))
+            .firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "The second one should ask first")
+        attachScreenshot(named: "already-promised")
+        XCTAssertEqual(lastWhat(app), whatBefore, accuracy: 1, "The line shouldn't move the card")
+        newestPromiseIt(app)?.tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 10), "Promise it again should make it")
+        XCTAssertTrue(waitUntil(5) { saved.count >= 2 }, "The second card should show it's promised too")
+        attachScreenshot(named: "promised-again")
+    }
+
+    /// Where the newest card's words were just before its Promise it was tapped.
+    @MainActor private var whatBefore: CGFloat = 0
+
+    @MainActor
+    private func lastWhat(_ app: XCUIApplication) -> CGFloat {
+        app.staticTexts.matching(NSPredicate(format: "label == 'What'")).allElementsBoundByIndex.map(\.frame.minY).max()
+            ?? 0
+    }
+
+    /// The lowest Promise it a tap can reach: a saved card keeps its own, unseen, and with a line up it's the link.
+    @MainActor
+    private func newestPromiseIt(_ app: XCUIApplication) -> XCUIElement? {
+        let all = app.buttons.matching(identifier: "Promise it").allElementsBoundByIndex
+        return (all.filter(\.isHittable).last) ?? all.last
+    }
+
+    /// Picks Jeun on the newest card, then Promise it.
+    @MainActor
+    private func promiseToJeun(_ app: XCUIApplication) {
+        let who = app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch
+        XCTAssertTrue(who.waitForExistence(timeout: 15), "Nudge should answer with a card for nobody")
+        // With the keyboard up the card runs on behind the box: a drag drops it.
+        if app.keyboards.firstMatch.exists {
+            app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "A drag should drop the keyboard")
+        }
+        scrollAboveChips(who, in: app)
+        who.tap()
+        XCTAssertTrue(
+            app.staticTexts["Nobody picked yet"].waitForExistence(timeout: 3), "The tray says nobody's picked")
+        app.buttons["Jeun"].firstMatch.tap()
+        app.buttons["Keep it"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Promise it"].firstMatch.waitForExistence(timeout: 3), "Promise it should show")
+        guard let promise = newestPromiseIt(app) else { return }
+        scrollAboveChips(promise, in: app)
+        Thread.sleep(forTimeInterval: 1)
+        whatBefore = lastWhat(app)
+        promise.tap()
+    }
+
+    /// Scrolls up until a button clears the row above the box, where a tap would land on that row instead.
+    @MainActor
+    private func scrollAboveChips(_ button: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<5 where button.frame.maxY > app.buttons["New promise"].firstMatch.frame.minY {
+            app.scrollViews.firstMatch.swipeUp()
+        }
+    }
+
     /// Adds Jeun from the empty Today, then goes back to Today.
     @MainActor
     private func addJeun(_ app: XCUIApplication) {
