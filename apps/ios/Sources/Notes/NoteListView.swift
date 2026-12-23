@@ -21,9 +21,18 @@ struct NoteListView: View {
     var body: some View {
         ListPage(tab: .notes) { list }
             // Read whole, so a note changed or brought back elsewhere shows, however far down it is.
-            .refreshable { await store.load(whole: true) }
+            .refreshable {
+                await store.sendUnsent()
+                await store.load(whole: true)
+            }
             // Read again each time the tab shows: a note saved from the chat or another phone shows up.
-            .onChange(of: shown) { _, shown in if shown { Task { await store.load() } } }
+            .onChange(of: shown) { _, shown in
+                guard shown else { return }
+                Task {
+                    await store.sendUnsent()
+                    await store.load()
+                }
+            }
             .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
     }
 

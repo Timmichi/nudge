@@ -63,7 +63,7 @@ struct HomeView: View {
     @Environment(PushNotifications.self) private var push
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// - Parameter account: who's signed in, so the chat kept on this phone is theirs alone.
+    /// - Parameter account: who's signed in, so the chat and the note kept on this phone are theirs alone.
     init(api: Client, account: String, isTestUser: Bool, signOut: @escaping () async -> Void) {
         self.api = api
         self.isTestUser = isTestUser
@@ -74,7 +74,7 @@ struct HomeView: View {
         _today = State(initialValue: today)
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
-        _notes = State(initialValue: NoteListStore(api: api))
+        _notes = State(initialValue: NoteListStore(api: api, account: account))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -207,7 +207,7 @@ struct HomeView: View {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
                         async let checkInRead: Void = checkIn.read()
-                        async let notesRead: Void = notes.load()
+                        async let notesRead: Void = readNotes()
                         _ = await (friendsRead, comingUpRead, checkInRead, notesRead)
                     }
                     // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
@@ -429,9 +429,16 @@ struct HomeView: View {
         notePage = notes.newPage()
     }
 
-    /// Signing out clears the chat, so the next account never sees it.
+    /// Words that never reached the server go first, so the list read after has them.
+    private func readNotes() async {
+        await notes.sendUnsent()
+        await notes.load()
+    }
+
+    /// Signing out clears the chat and the notes not saved yet, so the next account never sees them.
     private func signOutClearingChat() async {
         chat.forget()
+        notes.forget()
         await signOut()
     }
 

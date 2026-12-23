@@ -75,12 +75,17 @@ struct Note: Codable, Equatable, Identifiable {
     private(set) var showing: NotePageStore?
 
     private let api: Client
+    private let kept: KeptNotes
     private let clock: any Clock<Duration>
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    init(api: Client, clock: any Clock<Duration> = ContinuousClock()) {
+    /// - Parameter account: who's signed in, so the words kept on this phone are theirs alone.
+    init(
+        api: Client, account: String, defaults: UserDefaults = .standard, clock: any Clock<Duration> = ContinuousClock()
+    ) {
         self.api = api
         self.clock = clock
+        kept = KeptNotes(account: account, defaults: defaults)
     }
 
     /// The notes read so far; nil until the first read.
@@ -101,6 +106,8 @@ struct Note: Codable, Equatable, Identifiable {
             shown = read
             moreFailed = false
             state = .loaded(whole ? fresh : Self.joined(fresh, list))
+            // The server doesn't have their words yet.
+            for page in open where page.unsent && page.hasWords { place(page.note) }
         } catch {
             guard !Task.isCancelled, read > lastChange, read > shown else { return }
             Self.log.error("GET /v1/notes/list failed: \(String(describing: type(of: error)), privacy: .public)")
@@ -161,6 +168,10 @@ struct Note: Codable, Equatable, Identifiable {
     /// Puts a note new here, changed or restored, in its place in the list. A new one goes above the others of its day.
     func put(_ note: Note) {
         lastChange = reads
+        place(note)
+    }
+
+    private func place(_ note: Note) {
         guard var list else { return }
         let at = list.notes.firstIndex { $0.id == note.id }
         if let at { list.notes.remove(at: at) }
@@ -198,19 +209,20 @@ struct Note: Codable, Equatable, Identifiable {
         return page
     }
 
-    private func openPage(_ note: Note) -> NotePageStore {
-        open.first { $0.id == note.id } ?? NotePageStore(api: api, note: note, clock: clock)
-    }
-
     /// A blank page to write a new note on, or one that starts with an example's words.
     func newPage(_ words: String = "") -> NotePageStore {
-        let page = page(Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []))
+        let page = make(Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []))
         page.type(words)
+        showing = page
         return page
     }
 
+    private func openPage(_ note: Note) -> NotePageStore { open.first { $0.id == note.id } ?? make(note) }
+
+    private func make(_ note: Note) -> NotePageStore { NotePageStore(api: api, note: note, kept: kept, clock: clock) }
+
     /// Back from a note: the list shows its words at once, while the last of them are sent. One left with no words is
-    /// deleted, as its words last were, with Undo.
+    /// deleted, as its words last were, with Undo; a new one with none leaves nothing.
     func left(_ page: NotePageStore) async {
         if showing === page { showing = nil }
         if page.deleted {
@@ -220,12 +232,28 @@ struct Note: Codable, Equatable, Identifiable {
             show(.deleted(page.id))
             return await readIfUnread()
         }
-        if page.emptied { return await delete(page) }
+        guard page.hasWords else {
+            if page.isThere { return await delete(page) }
+            open.removeAll { $0 === page }
+            return remove(page.id)
+        }
         if !isOpen(page) { open.append(page) }
         put(page.note)
         await finish(page)
         rereadSoon()
         await load()
+    }
+
+    /// Sends what's still only on this phone: a note left with no signal, or one iOS closed the app on. Words that still
+    /// don't get through keep their pill.
+    func sendUnsent() async {
+        for words in kept.all.values
+        where showing?.id != words.note.id && !open.contains(where: { $0.id == words.note.id }) {
+            let page = make(words.note)
+            open.append(page)
+            put(page.note)
+        }
+        for page in open where showing !== page { await finish(page) }
     }
 
     /// Sends the last words of a page that's been left. One that couldn't save them stays open.
@@ -247,6 +275,9 @@ struct Note: Codable, Equatable, Identifiable {
 
     private func isOpen(_ page: NotePageStore) -> Bool { open.contains { $0 === page } }
 
+    /// Signing out: what isn't saved goes from this phone.
+    func forget() { kept.forget() }
+
     // MARK: Deleting
 
     /// A row swiped away.
@@ -261,9 +292,9 @@ struct Note: Codable, Equatable, Identifiable {
             // Again, for a list read before the delete got through.
             remove(page.id)
             show(.deleted(page.id))
-        } else {
+        } else if !page.note.lines.isEmpty {
             // Words that couldn't be saved stay with their page, as they would be lost with it.
-            if page.unsent { open.append(page) }
+            if page.hasWords, page.unsent { open.append(page) }
             put(page.note)
             show(.couldntDelete(page.note))
         }

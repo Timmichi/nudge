@@ -8,7 +8,7 @@ import os
 /// and is read again a few seconds later so Nudge's tags show.
 @MainActor @Observable final class NotePageStore {
     /// A line as typed: the server's id, or a new one the app made. An empty one is only shown, never sent.
-    struct Typed: Equatable, Identifiable {
+    struct Typed: Codable, Equatable, Identifiable {
         let id: String
         var text: String
 
@@ -45,6 +45,8 @@ import os
     /// The lines as typed: at least one, with the empty ones between them.
     private(set) var lines: [Typed]
     private(set) var problem: Problem?
+    /// Words here aren't on the server yet: typed since the last save, or sent in one that hasn't answered.
+    private(set) var unsent = false
     /// The last Split into lines, while its Undo shows.
     private(set) var split: Split?
 
@@ -75,6 +77,8 @@ import os
 
     private let api: Client
     private let clock: any Clock<Duration>
+    /// Where the words wait on this phone until they're saved.
+    private let kept: KeptNotes?
     /// Typed since the last save was sent.
     private var edited = false
     private var saving: Task<Void, Never>?
@@ -94,14 +98,27 @@ import os
     private var changing: Task<Void, Never>?
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    /// - Parameter note: as the list has it, or one with no lines for a new note.
-    init(api: Client, note: Note, clock: any Clock<Duration> = ContinuousClock()) {
+    /// - Parameters:
+    ///   - note: as the list has it, or one with no lines for a new note.
+    ///   - kept: the words this phone keeps until they're saved. Words kept for this note open with it.
+    init(api: Client, note: Note, kept: KeptNotes? = nil, clock: any Clock<Duration> = ContinuousClock()) {
         self.api = api
         self.clock = clock
+        self.kept = kept
         id = note.id
-        page = NotePage(note)
-        lines = NoteText.spaced(note.lines.map { Typed($0) })
-        seen = Set(note.lines.map(\.id))
+        if let typed = kept?.all[note.id] {
+            page = NotePage(typed.note)
+            lines = typed.lines
+            unheard = typed.unheard
+            seen = typed.unheard
+            crisisLines = typed.crisisLines
+            edited = true
+            unsent = true
+        } else {
+            page = NotePage(note)
+            lines = NoteText.spaced(note.lines.map { Typed($0) })
+        }
+        seen.formUnion(page.lines.map(\.id))
     }
 
     /// The day it was written.
@@ -116,8 +133,8 @@ import os
     /// with Undo (`NoteListStore.left`).
     var emptied: Bool { !page.lines.isEmpty && !hasWords }
 
-    /// Words typed here that the server doesn't have yet.
-    var unsent: Bool { edited && !emptied }
+    /// Some of it is on the server, or may be: a save's answer hasn't come.
+    var isThere: Bool { page.version != nil || !unheard.isEmpty }
 
     /// The lines with words, as typed, each with the tags and dates the server last sent for it.
     var typedLines: [NotePage.Line] {
@@ -213,6 +230,8 @@ import os
         lines.replaceSubrange(at...at, with: typed)
         split = shown
         edited = true
+        unsent = true
+        keep()
         Task { [clock] in
             try? await clock.sleep(for: NudgeMotion.undoWindow)
             if self.split == shown { self.split = nil }
@@ -230,6 +249,8 @@ import os
         lines[at] = split.was
         lines.removeAll { split.lines.dropFirst().contains($0.id) }
         edited = true
+        unsent = true
+        keep()
         await flush()
     }
 
@@ -277,12 +298,14 @@ import os
         await finish()
         // Words that couldn't be saved would be lost for good: the page keeps them, with its Try again. A note already in
         // Recently deleted goes, as it was when it got there.
-        guard !edited || emptied || problem == .inRecentlyDeleted else { return false }
+        guard !unsent || !hasWords || problem == .inRecentlyDeleted else { return false }
         rereading?.cancel()
         do {
             guard case .noContent = try await api.deleteOneNote(path: .init(id: id)) else { throw Refused() }
             deleted = true
             edited = false
+            unsent = false
+            keep()
             waiting?.cancel()
             problem = nil
             return true
@@ -347,8 +370,18 @@ import os
         if case .couldntChange = problem { true } else { false }
     }
 
+    /// What isn't on the server yet waits on this phone too, until it is.
+    private func keep() {
+        let words = KeptNotes.Kept(
+            note: Note(id: id, day: day, version: page.version, lines: page.lines), lines: lines, unheard: unheard,
+            crisisLines: crisisLines)
+        kept?.keep(unsent && hasWords ? words : nil, id: id)
+    }
+
     private func changed() {
         edited = true
+        unsent = true
+        keep()
         rereading?.cancel()
         waiting?.cancel()
         waiting = Task { [clock] in
@@ -374,8 +407,12 @@ import os
         edited = false
         sends += 1
         let new = Set(sent.filter { line in page.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
-        // Deleted here before this save's answer comes, they aren't words from another phone.
+        // Until the answer comes, nothing says whether they need the crisis screen, also when iOS closes the app first.
+        let known = unheard
+        unheard.formUnion(new)
+        // Deleted here before that answer comes, they aren't words from another phone.
         seen.formUnion(new)
+        keep()
         let body = Operations.saveOneNote.Input.Body.jsonPayload(
             version: page.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
         do {
@@ -383,13 +420,16 @@ import os
             case .ok(let ok):
                 let answer = try ok.body.json
                 adopt(try NotePage(answer), words: !edited)
+                if !edited { unsent = false }
                 // A menu change that didn't get through keeps its toast and Try again.
                 if !changeFailed { problem = nil }
                 unheard = []
                 if answer.crisis { sayCrisis(new) }
+                keep()
                 rereadSoon()
                 return
             case .conflict(let no):
+                unheard = known
                 switch try? no.body.json.error {
                 case .changed where tries > 1:
                     catchUp(try await heard(try await read()))
@@ -399,16 +439,18 @@ import os
                 case .in_recently_deleted: problem = .inRecentlyDeleted
                 default: problem = .couldntSave
                 }
-            default: problem = .couldntSave
+            default:
+                unheard = known
+                problem = .couldntSave
             }
         } catch {
             Self.log.error(
                 "PUT /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
-            unheard.formUnion(new)
             problem = .couldntSave
         }
         // Not saved: the words wait for Try again or the next keystroke.
         edited = true
+        keep()
     }
 
     private func sayCrisis(_ lines: Set<String>) {
@@ -455,6 +497,7 @@ import os
         page = read
         seen.formUnion(read.lines.map(\.id))
         edited = true
+        unsent = true
     }
 
     /// Every word is there already, from a save whose answer was lost: only the server's cuts in a long line differ.

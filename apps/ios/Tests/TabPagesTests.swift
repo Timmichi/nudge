@@ -44,7 +44,7 @@ struct TabPagesTests {
             friends = FriendsStore(api: api)
             checkIn = CheckInStore(source: CheckInCalls(api: api))
             comingUp = ComingUpStore(api: api)
-            notes = NoteListStore(api: api)
+            notes = NoteListStore(api: api, account: "ana")
         }
 
         func todayPage(refresh: Int, addFriend: @escaping (String) -> Void) -> TodayTab {
