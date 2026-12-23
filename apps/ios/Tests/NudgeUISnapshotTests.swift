@@ -62,6 +62,15 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Everything Nudge knows, from the chat's menu (spec 010, "The menu"; board frame 6): short and long facts about you
+    /// with ×, one row per friend with how many things and the newest; then nothing known yet. Break: a long fact cut
+    /// short or pushed under its ×, "1 things", or an empty group's title showing.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnowsAll(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NudgeKnowsAllStates(), named: "nudge-knows-all-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A day's note in the Notes list (spec 015; frame `Notes/list`): its day, first words, and up to 3 faces; a day
     /// about nobody with no faces. Break: the first words wrapping to a second line, a fourth face showing, or the lines
     /// between rows gone.
