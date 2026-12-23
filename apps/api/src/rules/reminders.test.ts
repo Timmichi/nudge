@@ -148,8 +148,8 @@ describe("the tray", () => {
   const photos = { day: "2026-12-20", pings: [{ day: "2026-12-18", time: "09:00" }] };
 
   // Spec 2 and 4: "Friday's ping comes, it's in the tray from Friday, marked 'Sun'", and stays until ticked; No day
-  // yet is never in it. Break: the tray reading the reminder's day instead of its first ping's when that is earlier,
-  // or dropping it after its day.
+  // yet is in it every day (Tim, 2026-12-22). Break: the tray reading the reminder's day instead of its first ping's
+  // when that is earlier, dropping it after its day, or leaving out one with no day.
   it("holds a reminder from its first ping's day until it's ticked", () => {
     expect(["2026-12-17", "2026-12-18", "2026-12-20", "2026-12-30"].map((d) => inTray(photos, d))).toEqual([
       false,
@@ -157,7 +157,7 @@ describe("the tray", () => {
       true,
       true,
     ]);
-    expect(inTray({ day: null, pings: [] }, "2026-12-18")).toBe(false);
+    expect(inTray({ day: null, pings: [] }, "2026-12-18")).toBe(true);
   });
 
   // Spec 1 and 4 (Tim, 2026-12-22): a day with no ping "waits quietly in the tray on its day", from its day, "ping or
