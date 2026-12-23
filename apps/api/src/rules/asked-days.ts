@@ -15,7 +15,7 @@ export interface DayRange {
 export type Toward = "past" | "nearest";
 
 // Before anything in Nudge: where "before November" starts.
-const EARLIEST = "2020-01-01";
+export const EARLIEST = "2020-01-01";
 const WEEK_AHEAD = 7;
 // The longest count read, about 100 years: past it a day's year could fall outside 0001 to 9999, which no date column takes.
 const MOST_DAYS = 36_600;

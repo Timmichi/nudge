@@ -46,14 +46,14 @@ describe("a look-up's input", () => {
     expect(check("days", { when: "Jan 1 to Apr 3" })).toEqual({ error: "That's more than 92 days. Ask about fewer." });
   });
 
-  // Break: "me" looked up as a friend's label, or "me" alone read as everyone's promises.
-  it("takes me for promises to yourself", () => {
-    const input = { friends: ["me", "f1"], when: "", states: ["kept"], kinds: [], words: "", count_by: "none" };
+  // Break: "me", which is no friend (every promise is for one), read as everyone's promises.
+  it("counts promises by friend, never yours to yourself", () => {
+    const input = { friends: ["f1"], when: "", states: ["kept"], kinds: [], words: "", count_by: "none" };
     expect(check("find_promises", input)).toEqual({
-      lookup: { name: "find_promises", who: { friendIds: ["id-noah"], me: true }, when: null, states: ["kept"], kinds: [], words: "", countBy: "none" },
+      lookup: { name: "find_promises", friendIds: ["id-noah"], when: null, states: ["kept"], kinds: [], words: "", countBy: "none" },
     });
-    expect(check("find_promises", { ...input, friends: ["me"] })).toHaveProperty("lookup.who", { friendIds: [], me: true });
-    expect(check("find_promises", { ...input, friends: [] })).toHaveProperty("lookup.who", null);
+    expect(check("find_promises", { ...input, friends: ["me"] })).toHaveProperty("error");
+    expect(check("find_promises", { ...input, friends: [] })).toHaveProperty("lookup.friendIds", []);
   });
 
   // Break: numbers out of range, a filter that isn't one, or a missing input reaching a query.

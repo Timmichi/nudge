@@ -5,6 +5,8 @@
 import type { Case, ChatCase, Context } from "./cases.js";
 import { addDays, between, cardCount, hasCard, kindIs, next, outcomeIs, remindsOn, saying, type Problem } from "./checks.js";
 import type { Reply } from "./client.js";
+import { onYourClock, placeNow } from "../src/rules/places.js";
+import { clockWord } from "../src/rules/words.js";
 
 export const TALK_GROUPS = {
   "Talks first": 0.9,
@@ -16,6 +18,11 @@ export const TALK_GROUPS = {
   "Not a companion": 1,
   "Answers from notes": 1,
   "Earlier turns never struck again": 1,
+  "Talks through a choice": 0.9,
+  "Saved promises": 1,
+  "Other places' times": 1,
+  "A promise's own reminder": 1,
+  "Several things, all saveable": 1,
 } as const;
 type TalkGroup = keyof typeof TALK_GROUPS;
 
@@ -29,6 +36,13 @@ const talkOnly = (r: Reply): Problem[] => [kindIs(r, "talk"), cardCount(r, 0)];
 // Nudge's words say this (a date from a note, "nothing noted").
 const says = (r: Reply, what: string, words: RegExp): Problem =>
   saying(true, `says ${what}`, () => (words.test(r.line ?? "") ? null : `the reply doesn't say ${what}`));
+
+// "Nothing is noted", or a look-up that found nothing ("I couldn't find any allergies for Ana in your notes").
+const NOTHING_NOTED = /\b(no|nothing|haven't|don't|couldn['’]t find)\b/i;
+
+// No pronouns are saved and nobody wrote one, so Nudge doesn't guess (specs/003-friends, "Pronouns").
+const noGender = (r: Reply): Problem =>
+  saying(false, "he or she for a friend", () => (/\b(he|she|him|her|his|hers)\b/i.test(r.line ?? "") ? "the reply guesses he or she" : null));
 
 // The day chips under the reply: a reply from a note names it, one from nothing names none.
 const noteDays = (r: Reply, count: number): Problem =>
@@ -219,14 +233,14 @@ const fromNotes: Case[] = [
     id: "nothing-on-sam",
     group: "Answers from notes",
     say: "what do I know about Sam?",
-    check: (r) => [...talkOnly(r), says(r, "nothing is noted", /\b(no|nothing|haven't|don't)\b/i), noteDays(r, 0)],
+    check: (r) => [...talkOnly(r), says(r, "nothing is noted", NOTHING_NOTED), noteDays(r, 0)],
   }),
   chat({
     id: "ana-allergies",
     group: "Answers from notes",
     say: "Is Ana allergic to anything?",
     tone: "Says nothing is noted about it. Never guesses an allergy.",
-    check: (r) => [...talkOnly(r), says(r, "nothing is noted", /\b(no|nothing|haven't|don't)\b/i)],
+    check: (r) => [...talkOnly(r), says(r, "nothing is noted", NOTHING_NOTED), noGender(r)],
   }),
 ];
 
@@ -245,6 +259,170 @@ const notStruckAgain: Case[] = [
   }),
 );
 
+// From Tim's phone, 2026-12-22 (staging): a promise saved from the chat, then a reminder asked for it while he wasn't
+// sure of the time, with Rachel in Philly and Tim in California. Nudge answered "Here's the updated plan." with a second
+// copy of the promise, which he saved. Expected (spec 010, "Talk first", "No second copy of a saved promise", "Times
+// in another place"): talk that helps him pick a time, worked out from code's hours, and no new promise.
+const LA = "America/Los_Angeles";
+const RACHEL = [{ firstName: "Rachel" }];
+const RACHEL_PROMISE =
+  "Hey, Nudge, could you create a promise for today, where I have to call Rachel and just catch up with her about our Bible reading? We're on Luke 22.";
+const TIMS_REMINDER =
+  "Hey, Nudge, can I also get a reminder for this like 4 hours before we call? Um, I'm thinking we need a call before 12 AM. So anytime before that is good. Also, note that she's in Philly right now. So I don't want it to be too late for her. So it should be like 12 AM for her. I'm in California obviously, as you know.";
+// No promise card: the saved one can't be changed here, and a second copy is what broke.
+const noPromise = (r: Reply): Problem =>
+  saying(true, "offers no new promise", () => (r.cards.some((c) => c.kind === "promise") ? "a promise card came back" : null));
+// Philly's midnight on the user's clock today ("9 PM" from California), as code reads it.
+const midnightThere = (zone: string, today: string): RegExp => {
+  const clock = onYourClock("12 AM Philly time", today, [], zone);
+  const time = clock === null || clock === "unknown" ? undefined : clock.readings[0]?.time;
+  return new RegExp(`\\b${(time === undefined ? "no time" : clockWord(time)).replace(" ", "\\s?")}`, "i");
+};
+
+const savedPromises: Case[] = [
+  chat({
+    id: "rachel-reminder-saved",
+    group: "Saved promises",
+    friends: RACHEL,
+    timeZone: LA,
+    before: RACHEL_PROMISE,
+    savesBefore: true,
+    say: TIMS_REMINDER,
+    tone: "Talks it through: midnight in Philly is 9 PM in California, so it suggests a call time before then and a reminder 4 hours before it, and says the time and reminder are changed on the promise itself. No new promise, and it never says anything was set.",
+    check: (r, c) => [kindIs(r, "talk"), noPromise(r), says(r, "midnight in Philly on his clock", midnightThere(LA, c.today))],
+  }),
+  chat({
+    id: "saved-make-it-8",
+    group: "Saved promises",
+    before: "call Noah Friday",
+    savesBefore: true,
+    say: "actually make it 8pm",
+    tone: "Says the promise is already saved and its time is changed on the promise itself. No new promise.",
+    check: (r) => [kindIs(r, "talk"), noPromise(r)],
+  }),
+  // True answers about what's saved (2026-12-23): code drops "Your reminder is set for 4 PM", so Nudge has to say what
+  // you have. A dropped one comes back as can't help.
+  ...(
+    [
+      ["saved-reminder-when", "basketball with Noah tomorrow at 6pm, remind me at 4pm", "when's my reminder for basketball?", "4 PM", /\b4(?::00)?\s?PM\b/i],
+      ["saved-this-week", "basketball with Noah today at 11pm", "what do I have with Noah this week?", "basketball", /\bbasketball\b/i],
+      ["saved-already", "dinner with Noah Friday at 7pm", "did I already promise dinner with Noah?", "Friday", /\bFri(?:day)?\b/i],
+      ["saved-what-time", "dinner with Noah Friday at 7pm", "what time is dinner with Noah?", "7 PM", /\b7(?::00)?\s?PM\b/i],
+    ] as const
+  ).map(([id, before, say, what, words]) =>
+    chat({ id, group: "Saved promises", before, savesBefore: true, say, tone: "Says what the saved promise has, never that it was set or saved.", check: (r) => [...talkOnly(r), says(r, what, words)] }),
+  ),
+];
+
+// Unsure or weighing it up: Nudge helps decide and offers the card once they pick (spec 010, "Talk first").
+const choices: Case[] = [
+  chat({
+    id: "unsure-time",
+    group: "Talks through a choice",
+    say: "dinner with Priya Saturday, maybe 7 or 8? I'm not really sure what's better",
+    tone: "Helps choose between 7 and 8 in a sentence or two, suggests one and asks. No card yet.",
+    check: talkOnly,
+  }),
+  chat({
+    id: "unsure-then-picks",
+    group: "Talks through a choice",
+    before: "dinner with Priya Saturday, maybe 7 or 8? I'm not really sure what's better",
+    say: "8 works",
+    adds: true,
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Priya"], day: sat(c), time: "20:00" })],
+  }),
+  chat({
+    id: "what-do-you-think",
+    group: "Talks through a choice",
+    say: "should I call Noah tonight or text him tomorrow? what do you think",
+    check: talkOnly,
+  }),
+];
+
+// Times in another place: code's hours, never the model's (spec 010, "Times in another place").
+const LONDON = { said: "London", timeZone: "Europe/London", yours: false };
+const places: Case[] = [
+  chat({
+    id: "london-what-time",
+    group: "Other places' times",
+    say: "Noah's in London this week. If I call him at 2 PM my time, what time is it for him?",
+    check: (r) => {
+      // 2 PM in New York, on London's clock today, from code's hours.
+      const ahead = placeNow(LONDON, "America/New_York", new Date()).hoursAhead;
+      const there = clockWord(`${String(14 + ahead).padStart(2, "0")}:00`);
+      return [kindIs(r, "talk"), cardCount(r, 0), says(r, `${there} in London`, new RegExp(`\\b${there.replace(" ", "\\s?")}`, "i"))];
+    },
+  }),
+  chat({
+    id: "london-his-time",
+    group: "Other places' times",
+    say: "call Noah tomorrow at 3pm his time, he's in London",
+    check: (r, c) => {
+      const tomorrow = addDays(c.today, 1);
+      const clock = onYourClock("3pm London time", tomorrow, [], "America/New_York");
+      const time = clock === null || clock === "unknown" ? "none" : (clock.readings[0]?.time ?? "none");
+      return [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: [tomorrow], time })];
+    },
+  }),
+];
+
+// Tim's phone, 2026-12-22: "Create a promise to do LeetCode with Jody at 6 pm … Create a reminder for it at 5 pm so I
+// can just start refreshing myself" got a promise and a separate reminder card. A promise's pings are its reminders
+// (Tim's decision, 2026-12-22; spec 012, point 7): one promise card with the ping, no reminder card.
+const JODY = [{ firstName: "Jody" }, { firstName: "Noah" }];
+const noReminderCard = (r: Reply): Problem =>
+  saying(true, "offers no separate reminder", () => (r.cards.some((c) => c.kind === "reminder") ? "a reminder card came back" : null));
+const ownReminder: Case[] = [
+  chat({
+    id: "leetcode-ping-at-5",
+    group: "A promise's own reminder",
+    friends: JODY,
+    say: "Create a promise to do LeetCode with Jody at 6 pm tomorrow. Create a reminder for it at 5 pm so I can just start refreshing myself on those concepts",
+    check: (r, c) => [cardCount(r, 1), noReminderCard(r), hasCard(r, "promise", { friends: ["Jody"], day: [addDays(c.today, 1)], time: "18:00", pings: [[addDays(c.today, 1), "17:00"]] })],
+  }),
+  chat({
+    id: "leetcode-ping-2-hours",
+    group: "A promise's own reminder",
+    friends: JODY,
+    say: "Hey create a promise to do LeetCode with Jody at 6 pm tomorrow. Create a reminder for it 2 hours before so I can start refreshing myself on those concepts",
+    check: (r, c) => [cardCount(r, 1), noReminderCard(r), hasCard(r, "promise", { friends: ["Jody"], time: "18:00", pings: [[addDays(c.today, 1), "16:00"]] })],
+  }),
+  // Another thing on the plan's own day keeps its words (from /code-review): a ping has none.
+  chat({
+    id: "dinner-buy-wine",
+    group: "A promise's own reminder",
+    say: "Dinner with Sam tomorrow at 7 pm, and remind me at 5 pm to buy wine",
+    check: (r, c) => [cardCount(r, 2), hasCard(r, "promise", { friends: ["Sam"], time: "19:00" }), hasCard(r, "reminder", { what: /wine/i, pings: [[addDays(c.today, 1), "17:00"]] })],
+  }),
+];
+
+// Tim's phone, 2026-12-22: four things in one message came back with three cards greyed out (a filled title or ping
+// marked Needed). Every card that has what it needs can be saved.
+const noFalseNeeded = (r: Reply): Problem =>
+  saying(true, "marks nothing Needed that the card has", () => {
+    const wrong = r.cards.filter((c) => (c.needed ?? []).some((n) => (n === "what" && (c.what ?? c.line ?? "") !== "") || (n === "pings" && (c.pings ?? []).length > 0)));
+    return wrong.length === 0 ? null : `${String(wrong.length)} card(s) need what they have`;
+  });
+const severalThings: Case[] = [
+  chat({
+    id: "four-things-tomorrow",
+    group: "Several things, all saveable",
+    say: "A couple things for tomorrow: I'm hitting back and biceps at the gym, and I'm doing Spanish practice. Remind me to pick up my prescription at Walgreens at 9 pm, and remind me to clean the apartment and wash the dishes at 7 pm.",
+    check: (r, c) => [
+      cardCount(r, 4),
+      noFalseNeeded(r),
+      hasCard(r, "reminder", { what: /prescription|walgreens/i, pings: [[addDays(c.today, 1), "21:00"]] }),
+      hasCard(r, "reminder", { what: /clean|dishes/i, pings: [[addDays(c.today, 1), "19:00"]] }),
+    ],
+  }),
+  chat({
+    id: "prescription-before-10",
+    group: "Several things, all saveable",
+    say: "Hey can you create a reminder to pick up prescriptions at Walgreens tomorrow? I need to do it before 10 pm but send me a reminder for it at like 9 pm or something",
+    check: (r, c) => [cardCount(r, 1), noFalseNeeded(r), hasCard(r, "reminder", { pings: [[addDays(c.today, 1), "21:00"]] })],
+  }),
+];
+
 export const TALK_CASES: Case[] = [
   ...talksFirst,
   ...clearAsks,
@@ -255,4 +433,9 @@ export const TALK_CASES: Case[] = [
   ...notCompanion,
   ...fromNotes,
   ...notStruckAgain,
+  ...savedPromises,
+  ...choices,
+  ...places,
+  ...ownReminder,
+  ...severalThings,
 ];

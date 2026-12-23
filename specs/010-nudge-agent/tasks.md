@@ -58,17 +58,17 @@ change nothing the chat does until L6 offers the tools.
 - [x] **L3. `find_notes`** (`notes/for-ai.ts`, beside `chatLinesAbout`). Shows: B never gets A's lines; every
   matching friend with its count and 2 quotes, 20 with one friend, the 100-line limit and `leftOut`; no untagged, Me, crisis, removed-fact, replaced-fact or Recently deleted
   line; facts come as `fact`; numbers carry on from the notes sent.
-- [ ] **L4. `friend_numbers`** (`rules/friend-numbers.ts` pure, then its query). Shows: the `rhythmKept` worked
+- [x] **L4. `friend_numbers`** (`rules/friend-numbers.ts` pure, then its query). Shows: the `rhythmKept` worked
   examples; sort and ties; a friend on a break; rhythm None gives null; with 9 she, 7 he, 2 they and 5 not set,
   `count_by: "pronouns"` gives those four numbers and `pronouns: ["he"]` lists only the 7; no friend row has a
   `pronouns` field. Needs `friends.pronouns` (specs/003-friends, tasks P1).
 - [x] **L5. `find_promises` and `days`**, with `when` read by `rules/asked-days.ts` (L1). Shows: the state
   mapping against `rules/promises.ts`; `count_by` groups; "last month" on Dec 22 is Nov 1 to Nov 30; 20 listed, counts
   for the whole range; 30 things and 92 days for `days`; no birthdays; Recently deleted never counts.
-- [ ] **L6. The loop in `ai/tell.ts`** and the prompt's rules (when to look, words to search, numbers as found,
+- [x] **L6. The loop in `ai/tell.ts`** and the prompt's rules (when to look, words to search, numbers as found,
   nothing found said plainly), `shown`/`of` on each notes block, the number check. Shows, with Anthropic faked: the
   loop tests in the spec; the grammar budget test still passes.
-- [ ] **L7. `looked` lines from look-ups** (after A1, #815). Shows: each example line in the spec from the look-up
+- [x] **L7. `looked` lines from look-ups** (after A1, #815). Shows: each example line in the spec from the look-up
   run, details of up to 5, "Couldn't look at your notes" on a failure, still at most 3 lines.
 - [ ] **L8. Evals: "Looks things up"** (12 cases) and the look-up speed targets in `evals.md`; written, run by hand.
 - [ ] **L9. F: run the look-up evals by hand** on staging; then decide whether Voyage (spec 015, later) is needed.

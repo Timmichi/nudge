@@ -67,7 +67,33 @@ const CLAIMS = [
   /\b(?:it|that|this)(?:'s| is)\s+(?:now\s+)?on your calendar\b/i,
 ];
 
+// Whatever is saved: a true "Your reminder is set for 4 PM" goes too, since code can't tell it from a false one
+// (2026-12-23). "You have a reminder at 4 PM" says the same and claims nothing.
 export function claimsSave(reply: string): boolean {
   const words = reply.replaceAll("’", "'");
   return CLAIMS.some((claim) => claim.test(words));
 }
+
+// An answer about saved promises without a closing offer to change one ("Do you want to add a time to either one?"): the
+// chat can't change a saved promise, and the prompt's rule against it doesn't hold. Moving a plan or setting its time is
+// always that; a time or a reminder is when it's for "it", "either one" or a saved title. A question that is the whole
+// answer stays, and so does an offer of something new ("Want a reminder to call her?").
+const CLOSING_OFFER = /(?<=[.!?])\s+((?:do you want|want|would you like|should I|shall I)\b[^.!?]*\?)\s*$/i;
+const CHANGES = /\b(?:move|reschedule|(?:add|set) (?:a |the )?times?)\b/i;
+const ABOUT_TIME = /\b(?:times?|remind|reminders?)\b/i;
+const THAT_ONE = /\b(?:it|them|either|both|(?:this|that|each) one)\b/i;
+export function withoutTimeOffer(line: string, titles: string[]): string {
+  const offer = CLOSING_OFFER.exec(line);
+  const words = offer?.[1] ?? "";
+  const saved = THAT_ONE.test(words) || titles.some((title) => words.toLowerCase().includes(title.toLowerCase()));
+  return offer !== null && (CHANGES.test(words) || (ABOUT_TIME.test(words) && saved)) ? line.slice(0, offer.index) : line;
+}
+
+// Dates as people say them: a look-up gives "2026-12-16", and Nudge sometimes repeats it as it is (golden set #49). With
+// the year only when it isn't this one; what isn't a real date stays.
+export const withPlainDates = (line: string, today: string): string =>
+  line.replace(/(?<![\w-])(\d{4})-(\d{2})-(\d{2})(?![\w-])/g, (written, year: string) => {
+    const date = new Date(`${written}T00:00:00Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== written) return written;
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...(year === today.slice(0, 4) ? {} : { year: "numeric" }) });
+  });

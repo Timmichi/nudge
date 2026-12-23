@@ -106,15 +106,34 @@ const plan = (details: string, friends: string[]) => ({
 });
 
 describe("a draft that repeats a note line it may not use", () => {
-  // Break: a private line (a medication) let into a text to Sam, or the drop left silent: no can't-help, nothing in
-  // the log, nothing for Tim in Sentry.
-  it("drops texts for Sam that mention his Lexapro, and says so", async () => {
+  // Break: a private line (a medication) let into a text to Sam, his other ideas lost with it, the line still counting 3,
+  // or the drop left silent: nothing for Tim in Sentry.
+  it("takes his Lexapro out of ideas for Sam, keeps the others, and says so in Sentry", async () => {
     const user = await newUser();
     const ideas = [idea("Text Sam to check in", "Ask how the Lexapro is going"), idea("Send Sam a meme", "Something to make him laugh"), idea("Ask Sam to lunch", "A low-key lunch this week")];
     const { ai, reported } = answering({ kind: "ideas", ideas });
-    expect(await tell(ai, pool, user, ask("draft a text to Sam", sam), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
-    expect(await results(user.id)).toEqual(["bad_answer"]);
+    const told = await tell(ai, pool, user, ask("ideas for Sam", sam), randomUUID(), NOW);
+    expect(JSON.stringify(told)).not.toContain("Lexapro");
+    expect(told).toMatchObject({ line: "3 texts for Sam", answer: { ideas: [{ text: "Text Sam to check in", details: "" }, { text: "Send Sam a meme" }, { text: "Ask Sam to lunch" }] } });
     expect(reported).toEqual(["A chat draft repeated a note line it may not use"]);
+    const titled = answering({ kind: "ideas", ideas: [idea("Ask Sam about Lexapro", ""), ...ideas.slice(1)] });
+    const fewer = await tell(titled.ai, pool, user, ask("ideas for Sam", sam), randomUUID(), NOW);
+    expect(fewer).toMatchObject({ line: "2 texts for Sam", answer: { ideas: [{ text: "Send Sam a meme" }, { text: "Ask Sam to lunch" }] } });
+  });
+
+  // The model answers "Give me some ideas" with no ideas at all when nobody is named (golden set #30). Break: that read
+  // as a broken answer, so the chat says it can't help.
+  it("asks who it's for when it gives no ideas and nobody is named", async () => {
+    const told = await tell(answering({ kind: "ideas", ideas: [] }).ai, pool, await newUser(), ask("Give me some ideas", null), randomUUID(), NOW);
+    expect(told).toMatchObject({ outcome: "answered", line: "Who's it for?", answer: { ideas: [] } });
+  });
+
+  // Break: an empty list of ideas shown when every one repeated a private line.
+  it("can't help when every idea for Sam repeats one", async () => {
+    const user = await newUser();
+    const ideas = [idea("Ask Sam about Lexapro", ""), idea("Text Sam on his Lexapro", ""), idea("Toast to Lexapro with Sam", "")];
+    expect(await tell(answering({ kind: "ideas", ideas }).ai, pool, user, ask("ideas for Sam", sam), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    expect(await results(user.id)).toEqual(["bad_answer"]);
   });
 
   // Spec 015 decision 22: What Nudge knows goes by the same rule. Break: facts left out of the check, so a private fact
@@ -122,7 +141,8 @@ describe("a draft that repeats a note line it may not use", () => {
   it("drops a text for Sam that repeats a fact only you may know", async () => {
     const withFact: AboutFriend = { ...sam, notes: [...sam.notes, { written: "2033-04-02", text: "Sam is in therapy", on: null, fact: true, reach: { to: "you" } }] };
     const ideas = [idea("Text Sam to check in", "Ask how therapy is going"), idea("Send Sam a meme", "Something to make him laugh"), idea("Ask Sam to lunch", "A low-key lunch this week")];
-    expect(await tell(answering({ kind: "ideas", ideas }).ai, pool, await newUser(), ask("draft a text to Sam", withFact), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    const told = await tell(answering({ kind: "ideas", ideas }).ai, pool, await newUser(), ask("ideas for Sam", withFact), randomUUID(), NOW);
+    expect(told).toMatchObject({ answer: { ideas: [{ text: "Text Sam to check in", details: "" }, {}, {}] } });
   });
 
   // Break: Nudge's own words held to the drafts' rule, so "What do I know about Sam?" can't say it.

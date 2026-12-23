@@ -19,37 +19,43 @@ export interface Masked {
   kept: Map<string, string>;
 }
 
-// Masks every text with one set of markers, so a detail in two of them gets the same marker. Only the details first
-// seen in the first `keep` texts are put back after the call.
-export function mask(texts: string[], keep: number): Masked {
+// One set of markers for a whole message, so a detail seen again gets the same one, in the notes sent first and in what
+// a look-up finds after. Only the details first seen in a text said to be kept (`keep`) are put back after the call.
+export function masker(): { kept: Map<string, string>; masked: (text: string, keep: boolean) => string } {
   const markers = new Map<string, string>();
   const kept = new Map<string, string>();
   let emails = 0;
   let phones = 0;
-  const swap = (value: string, kind: "email" | "phone", index: number): string => {
+  const swap = (value: string, kind: "email" | "phone", keep: boolean): string => {
     let marker = markers.get(value);
     if (marker === undefined) {
       marker = kind === "email" ? `[email ${String((emails += 1))}]` : `[phone ${String((phones += 1))}]`;
       markers.set(value, marker);
-      if (index < keep) kept.set(marker, value);
+      if (keep) kept.set(marker, value);
     }
     return marker;
   };
-  const masked = texts.map((text, index) =>
-    text
-      .replace(EMAIL, (email) => swap(email, "email", index))
-      .replace(PHONE, (run) => (isPhone(run) ? swap(run, "phone", index) : run)),
-  );
-  return { texts: masked, kept };
+  return {
+    kept,
+    masked: (text, keep) =>
+      text.replace(EMAIL, (email) => swap(email, "email", keep)).replace(PHONE, (run) => (isPhone(run) ? swap(run, "phone", keep) : run)),
+  };
 }
 
+// Masks every text with one set of markers (a new one unless given). The first `keep` texts' details are put back after
+// the call.
+export function mask(texts: string[], keep: number, markers = masker()): Masked {
+  return { texts: texts.map((text, index) => markers.masked(text, index < keep)), kept: markers.kept };
+}
+
+// A value goes in through a function: as plain text, replaceAll reads `$&` or `$$` in it as a code.
 // The answer with your details put back, and any other marker (one from the change, or made up) taken out; null when
 // one of yours is missing, so the words can't silently lose a number or an address.
 export function unmask(answer: string, kept: Map<string, string>): string | null {
   let text = answer;
   for (const [marker, value] of kept) {
     if (!text.includes(marker)) return null;
-    text = text.replaceAll(marker, value);
+    text = text.replaceAll(marker, () => value);
   }
   // What's put back can't look like a marker (no brackets in either pattern), so what's left is the change's or made up.
   return text.replace(MARKER, "").trim();
@@ -63,10 +69,14 @@ export function hasOtherMarker(answer: string, kept: Map<string, string>): boole
   return text.replace(MARKER, "") !== text;
 }
 
+// A masked text with every marker taken out but yours, for a log that keeps no one else's number or email.
+export const withoutOthers = (text: string, kept: Map<string, string>): string =>
+  text.replace(MARKER, (marker) => (kept.has(marker.trim()) ? marker : "")).trim();
+
 // A field of an answer that needn't keep every detail (one card of several): the details it has put back, any other
 // marker taken out.
 export function putBack(answer: string, kept: Map<string, string>): string {
   let text = answer;
-  for (const [marker, value] of kept) text = text.replaceAll(marker, value);
+  for (const [marker, value] of kept) text = text.replaceAll(marker, () => value);
   return text.replace(MARKER, "").trim();
 }

@@ -1,7 +1,7 @@
 // The chat's look-ups (specs/010-nudge-agent, "The chat looks things up", and tools.md): the four read tools as Claude
 // reads them, and the check on what it fills in. Claude names a friend by the label it was sent ("f2") and days by the
-// user's words; code turns them into your friend and real days here, so an id or a date never comes from Claude. Not
-// offered to the chat until the loop is built (tasks.md, L6).
+// user's words; code turns them into your friend and real days here, so an id or a date never comes from Claude. The
+// loop that runs them is look-loop.ts.
 import type { Tool } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { askedDays, type DayRange, type Toward } from "../../rules/asked-days.js";
@@ -45,7 +45,7 @@ const inputs = {
     when: when.describe(`When the line was written, ${WHEN} ${PAST} "" for any time.`),
   }),
   find_promises: z.object({
-    friends: friends.describe(`${ALL_FRIENDS} "me" is the user's promises to themselves.`),
+    friends: friends.describe(ALL_FRIENDS),
     when: when.describe(`The promises' days, ${WHEN} ${PAST} "" for all time.`),
     states: z
       .array(z.enum(promiseStates))
@@ -78,7 +78,7 @@ answer may be in a note you weren't sent, such as who likes something or what th
 every friend with a match: how many lines matched, and up to 2 of them as quotes (20 when you name one friend), each with
 the day it was written. It matches words, not meaning, so add close words ("sushi", "omakase", "japanese"). It never has
 notes about nobody or notes in Recently deleted.`,
-  find_promises: `Counts and lists the user's promises: plans with friends and things they said they'd do. Use it for how
+  find_promises: `Counts and lists the user's promises: plans with friends and things they said they'd do for them. Use it for how
 many promises they made, kept, called off or broke, with whom, or what they promised someone. It gives back the counts for
 everything that matches and up to 20 promises, newest first. It doesn't have nudges, reminders, or a promise's place or
 details.`,
@@ -91,8 +91,10 @@ for what the user has on, whether they're free, or what they did on a day. It do
 Nudge.`,
 };
 
-// The tools as the request sends them, always in this order so they stay cached. Never `strict`: that adds each tool to
-// the grammar the answer form already fills (probed 2026-12-22), so checkLookup checks what comes back.
+export const isLookupName = (name: string): name is LookupName => Object.hasOwn(inputs, name);
+
+// The tools as the request sends them, always in this order so they stay cached. Without `strict`, which saves no room
+// beside the answer form (probed 2026-12-22): checkLookup checks what comes back.
 export const LOOKUPS: Tool[] = (Object.keys(inputs) as LookupName[]).map((name) => {
   const { properties, required = [], additionalProperties } = z.toJSONSchema(inputs[name]);
   return { name, description: descriptions[name].replaceAll("\n", " "), input_schema: { type: "object", properties, required, additionalProperties } };
@@ -110,8 +112,7 @@ export type Lookup =
   | { name: "find_notes"; words: string[]; friendIds: string[]; when: DayRange | null }
   | {
       name: "find_promises";
-      // Whose promises: these friends', and yours to yourself with `me`; null for every promise.
-      who: { friendIds: string[]; me: boolean } | null;
+      friendIds: string[];
       when: DayRange | null;
       states: PromiseState[];
       kinds: CountsAs[];
@@ -152,9 +153,7 @@ function lookupFrom(name: string, input: unknown, listed: LabelledFriend[], toda
     }
     case "find_promises": {
       const { friends: labels, when: said, count_by: countBy, ...rest } = read(inputs.find_promises, input);
-      const friendIds = idsOf(labels.filter((label) => label !== "me"), listed);
-      const who = labels.length === 0 ? null : { friendIds, me: labels.includes("me") };
-      return { name, ...rest, who, when: daysNamed(said, today, "past"), countBy };
+      return { name, ...rest, friendIds: idsOf(labels, listed), when: daysNamed(said, today, "past"), countBy };
     }
     case "friend_numbers": {
       const { friends: labels, count_by: countBy, ...rest } = read(inputs.friend_numbers, input);

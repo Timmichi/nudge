@@ -24,14 +24,17 @@ import {
   type TellTrace,
   type Told,
 } from "../ai/tell.js";
+import type { LookupLog } from "../ai/calls.js";
+import type { Look } from "../ai/look-loop.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { Account, UserStore } from "../me/users.js";
-import { type AiLine, chatLinesAbout, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
+import { type AiLine, chatLinesAbout, countLines, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
 import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
+import { keptLookLines, lookLines } from "./look-lines.js";
 import { lookedAt, notedFriends, type Looked } from "./looked.js";
 
 export interface AgentMessage {
@@ -98,6 +101,23 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
   const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
   return JSON.parse(withYourDetails(row.output_text, yours)) as Told & { noted?: string[] };
+}
+
+// The look-ups an answer was made with, as logged. Not those of a try before it that failed or came back empty: an answer
+// after one never read what they found, and each of a try's rows has the same time. So nothing says which ran first: they
+// come in an order of their own, the same at every resend.
+async function keptLooks(pool: pg.Pool, userId: string, actionId: string): Promise<LookupLog[]> {
+  const { rows } = await pool.query<{ lookups: LookupLog[] }>(
+    `select lookups from ai_calls
+     where user_id = $1 and action_id = $2 and purpose = 'look_up' and lookups is not null
+       and created_at > coalesce((
+         select max(created_at) from ai_calls
+         where user_id = $1 and action_id = $2 and ((purpose = 'tell' and result <> 'ok') or (purpose = 'look_up' and lookups is null))
+       ), '-infinity')
+     order by lookups::text`,
+    [userId, actionId],
+  );
+  return rows.flatMap((row) => row.lookups);
 }
 
 // The one friend whose short name is in the message as a whole name ("Noah", "Noah's", "Sam K."); null for none, or for
@@ -206,16 +226,21 @@ const myNote = (line: MeLine, today: string): ChatNote => ({
 // them again (spec 010, "No second copy of a saved promise"). Only your friends who still have it open count: a
 // promise called off, kept or in Recently deleted is no copy.
 const SAVED_MOST = 200;
-async function savedPromises(pool: pg.Pool, userId: string, today: string): Promise<SavedPromise[]> {
-  const found = await pool.query<{ id: string; what: string; day: string; time: string | null; friend_ids: string[] }>(
+type Ping = { day: string; time: string };
+async function savedPromises(pool: pg.Pool, userId: string, today: string): Promise<(SavedPromise & { pings: Ping[] })[]> {
+  // Its pings: the ones its Remind me still has to send, none when switched off.
+  const found = await pool.query<{ id: string; what: string; day: string; time: string | null; friend_ids: string[]; pings: Ping[] }>(
     `select b.id, b.text as what, b.day::text as day, to_char(b.time, 'HH24:MI') as time,
-            coalesce(array_agg(p.friend_id) filter (where p.friend_id is not null), '{}') as friend_ids
+            coalesce(array_agg(p.friend_id) filter (where p.friend_id is not null), '{}') as friend_ids,
+            coalesce((select json_agg(json_build_object('day', rp.day::text, 'time', to_char(rp.time, 'HH24:MI')) order by rp.day, rp.time)
+                      from reminders r join reminder_pings rp on rp.reminder_id = r.id
+                      where r.promise_id = b.id and r.user_id = $1 and r.switched_off_at is null and r.deleted_at is null and rp.sent_at is null), '[]') as pings
      from bubbles b join bubble_members p on p.bubble_id = b.id
      where p.user_id = $1 and b.kind = 'promise' and b.deleted_at is null and b.day >= $2::date and p.state = 'open'
      group by b.id order by b.day, b.time nulls last limit $3`,
     [userId, today, SAVED_MOST],
   );
-  return found.rows.map((r) => ({ id: r.id, what: r.what, day: r.day, time: r.time, friendIds: r.friend_ids }));
+  return found.rows.map((r) => ({ id: r.id, what: r.what, day: r.day, time: r.time, friendIds: r.friend_ids, pings: r.pings }));
 }
 
 // The pinned bubble as Nudge reads it; null when it isn't one of yours.
@@ -305,7 +330,7 @@ export function createAgent(
       // While the answer is kept (14 days), the card must be one it had, of that kind (from /code-review).
       if (row.output_text !== null) {
         const told = JSON.parse(row.output_text) as { answer?: { kind?: string; cards?: { kind: string }[] } };
-        const card = told.answer?.kind === "cards" ? told.answer.cards?.[saved.card] : undefined;
+        const card = told.answer?.kind === "cards" || told.answer?.kind === "talk" ? told.answer.cards?.[saved.card] : undefined;
         if (card?.kind !== saved.kind) return "no_card";
       }
       if (row.saved_cards?.some((c) => c.card === saved.card) === true) return "saved";
@@ -327,18 +352,19 @@ export function createAgent(
     },
   };
 
-  // The answer with what Nudge looked at: the friends whose notes went with the message, and the day code checked. A new
-  // answer's `keep` saves whose notes went. The lines are extra: a problem with them never loses the answer itself.
+  // The answer with what Nudge looked at: its look-ups, the friends whose notes went with the message, and the day
+  // code checked. A new answer's `keep` saves whose notes went. The lines are extra: a problem with them never loses
+  // the answer itself.
   async function withLooked(
     userId: string,
     told: Told,
-    about: { noted: string[]; yours: StoredFriend[]; today: string },
+    about: { looks: () => Looked[] | Promise<Looked[]>; noted: string[]; yours: StoredFriend[]; today: string },
     keep?: () => Promise<void>,
   ): Promise<AgentAnswer> {
     if (told.outcome !== "answered") return told;
     try {
       await keep?.();
-      return { ...told, looked: await lookedAt(pool, userId, { told, noted: about.noted, friends: about.yours, today: about.today }) };
+      return { ...told, looked: await lookedAt(pool, userId, { told, looks: await about.looks(), noted: about.noted, friends: about.yours, today: about.today }) };
     } catch (error) {
       // The error's name only: its message can hold the answer's words.
       ai?.report("The looked lines failed", error instanceof Error ? error.name : "unknown");
@@ -363,7 +389,9 @@ export function createAgent(
     if (user === null) return { outcome: "not_found" };
     if (resent !== null) {
       const { noted = [], ...told } = resent;
-      return withLooked(userId, told, { noted, yours: await friends.list(userId, user.timeZone), today: todayFor(user, now).date });
+      const [yours, today] = [await friends.list(userId, user.timeZone), todayFor(user, now).date];
+      const looks = async () => keptLookLines(await keptLooks(pool, userId, message.actionId), yours, today);
+      return withLooked(userId, told, { looks, noted, yours, today });
     }
     const stopped = await gate(pool, userId, now, message.text, on.tell && ai !== null);
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
@@ -392,9 +420,10 @@ export function createAgent(
       saved: await savedPromises(pool, userId, today),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
-    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
+    let looked: Look[] = [];
+    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran) => { looked = ran; });
     const noted = notedFriends(about);
-    return withLooked(userId, told, { noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
+    return withLooked(userId, told, { looks: () => lookLines(looked, yours, today), noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
   }
 
   // Your friends, the one the message is about, and what's sent about the friends the chat is about.
@@ -411,9 +440,16 @@ export function createAgent(
     const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
     const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
     // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
-    const sent = await Promise.all(
-      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text)),
-    );
+    const theirs = chatFriends(yours, message.text, message.turns, friend);
+    const [about, all] = await Promise.all([
+      Promise.all(theirs.map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text))),
+      // Every line find_notes would search, so Claude knows how many weren't sent. An answer can do without the count.
+      theirs.length === 0 ? null : countLines(pool, userId, theirs.map((f) => f.id)).catch((error: unknown) => {
+        ai?.report("Counting a friend's notes failed", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
+    ]);
+    const sent = about.map((f) => ({ ...f, notesInAll: all?.get(f.id) }));
     return { today, yours, friend, sent };
   }
 }

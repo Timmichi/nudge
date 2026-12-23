@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mask } from "../../src/modules/ai/contact-details.js";
-import { checkLookup, type Lookup } from "../../src/modules/ai/lookups.js";
+import { checkLookup } from "../../src/modules/ai/lookups.js";
 import { runLookup } from "../../src/modules/ai/run-lookup.js";
 import type { SentSoFar } from "../../src/modules/ai/sent-so-far.js";
+import { countLines, searchLines } from "../../src/modules/notes/for-ai.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
@@ -43,13 +44,13 @@ async function save(who: Signed, day: string, ...lines: string[]): Promise<strin
   accounts.clock.now = NOW;
   return sent.map((l) => l.id);
 }
-const nothingSent = (): SentSoFar => ({ friends: [], notes: [], refs: new Map(), masked: (text) => mask([text], 0).texts[0] ?? "" });
+const nothingSent = (): SentSoFar => ({ friends: [], notes: [], found: new Set(), refs: new Map(), masked: (text) => mask([text], 0).texts[0] ?? "" });
 // The look-up as Claude would ask for it, for the signed-in account.
 async function find(who: Signed, words: string[], { friends = [], when = "", sent = nothingSent() }: { friends?: string[]; when?: string; sent?: SentSoFar } = {}) {
   const listed = [...sent.friends];
   const checked = checkLookup("find_notes", { words, friends, when }, listed, TODAY);
   if ("error" in checked) throw new Error(checked.error);
-  return (await runLookup(pool, who.id, TODAY, checked.lookup as Extract<Lookup, { name: "find_notes" }>, sent)).result as Result;
+  return (await runLookup(pool, { id: who.id, timeZone: "America/Los_Angeles" }, TODAY, checked.lookup, sent)).result as Result;
 }
 const listed = (...friends: { id: string; shortName: string }[]): SentSoFar => ({ ...nothingSent(), friends: friends.map((f, i) => ({ ref: `f${String(i + 1)}`, ...f })) });
 const words = (result: Result) => result.byFriend.flatMap((f) => f.lines.map((l) => l.text ?? l.fact));
@@ -108,11 +109,12 @@ describe("find_notes: what comes back", () => {
   it("carries on from the friends and notes already sent", async () => {
     await save(a, "2026-11-20", "Priya loves sushi", "Noah loves sushi");
     const sent = listed({ id: noah, shortName: "Noah" });
-    sent.notes.push(null, null);
+    const before = { written: "2026-12-01", text: "Noah is away", on: null, fact: false, reach: { to: "you" as const }, friendId: noah };
+    sent.notes.push(before, before);
     const result = await find(a, ["sushi"], { sent });
     expect(result.byFriend.map((f) => [f.friend, f.name, f.lines[0]?.note])).toEqual([["f1", "Noah", 3], ["f2", "Priya", 4]]);
     expect(sent.friends.map((f) => f.id)).toEqual([noah, priya]);
-    expect(sent.notes.map((n) => n?.text)).toEqual([undefined, undefined, "Noah loves sushi", "Priya loves sushi"]);
+    expect(sent.notes.map((n) => n.friendId)).toEqual([noah, noah, noah, priya]);
   });
 
   // Break: another friend's lines when one was named, or 2 quotes when 20 may come.
@@ -225,5 +227,49 @@ describe("find_notes: what never comes back", () => {
     const said = JSON.stringify(result);
     expect(said).toContain("ok to mention to [phone 1] until");
     expect(said).not.toMatch(/415|example\.com/);
+  });
+});
+
+// The "of 50" in what the chat is told about a friend, counted on every message that names them.
+describe("countLines", () => {
+  // Break: a count that isn't what find_notes would find, so Claude looks for notes it can't get, or never looks.
+  it("counts for each friend what a search with no words finds", async () => {
+    await save(a, "2026-12-18", "Priya loves tea");
+    await save(a, "2026-12-19", "Priya on a deleted page");
+    const [both = "", , replaced = "", now = "", removed = "", worded = "", off = "", unsure = ""] = await save(
+      a,
+      "2026-12-20",
+      "Priya and Noah had sushi",
+      "Priya said she wants to die",
+      "Priya eats sushi weekly",
+      "Priya gave up sushi",
+      "Priya hates soup",
+      "Priya sushi evening",
+      "Priya hums",
+      "Priya sings",
+    );
+    await pool.query("update note_lines set known = 'nudge', known_text = text where id = any($1)", [[both, replaced, now, removed]]);
+    await pool.query("update note_lines set replaced_by = $2 where id = $1", [replaced, now]);
+    await pool.query("update note_lines set known = 'removed' where id = $1", [removed]);
+    await pool.query("update note_lines set known = 'nudge', known_text = 'Priya mentioned suicide' where id = $1", [worded]);
+    await pool.query("update note_tags set state = 'removed' where line_id = $1", [off]);
+    await pool.query("update note_tags set state = 'unsure' where line_id = $1", [unsure]);
+    expect((await call(a, "DELETE", "/v1/notes/2026-12-19")).statusCode).toBe(204);
+
+    const sam = await friend(a, "Sam");
+    const friendIds = [priya, noah, sam];
+    const counted = await countLines(pool, a.id, friendIds);
+    // Priya: the tea line, the sushi fact with Noah and the fact that replaced another.
+    expect(counted).toEqual(new Map([[priya, 3], [noah, 1], [sam, 0]]));
+    const found = await searchLines(pool, a.id, { words: [], friendIds, when: null }, TODAY);
+    for (const id of friendIds) expect(counted.get(id)).toBe(found.filter((l) => l.friend.id === id).length);
+
+    // The fact that replaced it is gone, so the old one is current again in both.
+    await pool.query("update note_lines set known = 'removed' where id = $1", [now]);
+    expect((await countLines(pool, a.id, [priya])).get(priya)).toBe(3);
+    expect(await searchLines(pool, a.id, { words: [], friendIds: [priya], when: null }, TODAY)).toHaveLength(3);
+
+    const b = await signedUp("America/Los_Angeles");
+    expect(await countLines(pool, b.id, [priya])).toEqual(new Map([[priya, 0]]));
   });
 });

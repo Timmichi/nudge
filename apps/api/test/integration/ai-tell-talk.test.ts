@@ -135,7 +135,7 @@ describe("a talk answer", () => {
   // Spec: Nudge asks only for what's missing ("Who is Lily?", "Which day…?"), also under an offer (from /code-review).
   // Break: an offered card with a stranger on it, and nobody asks who.
   it("asks who a name is when an offered card has a stranger on it", async () => {
-    const lily = { ...dinner, friends: [{ name: "Lily", friend: null, between: [] }] };
+    const lily = { ...dinner, friends: [{ name: "Lily", friend: "", between: [] }] };
     const words = "Sounds fun. Make it a promise for Sat?";
     const told = await tell(talking(words, [lily]).ai, pool, await newUser(), ask("dinner with Lily saturday?"), randomUUID(), NOW);
     expect(told).toMatchObject({ line: "Sounds fun. Make it a promise for Sat? Who is Lily?", answer: { kind: "talk" } });
