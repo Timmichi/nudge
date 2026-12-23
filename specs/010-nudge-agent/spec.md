@@ -874,8 +874,9 @@ is reported to Sentry by name.
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are
   that day with no time; "this weekend" is Saturday; a day with no time stays without one. A reminder with a day and
-  no time has no ping, as one made by hand: it waits in the tray on its day (Tim, 2026-12-22). That holds when the model
-  writes the day as a ping with no time, or in both places. A ping asked for beside the reminder's own day ("the day
+  no time has no ping, as one made by hand: it waits in the tray on its day (Tim, 2026-12-22). A plan with nobody else
+  in it ("gym Friday") is such a reminder too, never a promise (Tim, 2026-12-23). That holds when the model writes the
+  day as a ping with no time, or in both places. A ping asked for beside the reminder's own day ("the day
   before", or a second day: the latest is its day) or for a morning ("tomorrow morning") is at 9 AM. A time code can't
   read ("after lunch") makes the card ask when, beside any other ping it has. Dates are copied as said too ("Jan 3",
   "the 3rd", "1/3", "Friday Dec 18", "Jan 3, 2027"): without a year the next one to come, and a weekday that isn't the
