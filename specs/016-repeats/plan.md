@@ -1,6 +1,6 @@
 # 016 Repeats (F12): plan
 
-Status: DRAFT. **The tables and routes below are for Tim's OK** (no code before it). Builds on promises
+Status: APPROVED, tables and routes included (Tim, 2026-12-23). Builds on promises
 (`modules/promises`), reminders and the minute ping job (`modules/reminders`, `rules/reminders.ts`), the nightly job
 (`modules/nudges/night.ts`), the check-in and the star ledger (`modules/checkin`, `rules/stars.ts`), and the chat's
 day reader (`rules/day-words.ts`).
@@ -17,7 +17,7 @@ day reader (`rules/day-words.ts`).
 - Why not "make the next one on done" for both: a reminder never marked done, or a promise never answered, would stop
   repeating. Why not every date at once: a rule with no end has no last date.
 
-## Tables (for Tim's OK; the next migration number when it's built, 0040 or later; each with `created_at`, `updated_at` and its trigger, an index on each foreign key, limits as CHECKs
+## Tables (the next migration number when it's built, 0040 or later; each with `created_at`, `updated_at` and its trigger, an index on each foreign key, limits as CHECKs
 added NOT VALID then validated)
 
 - **The repeat, columns on `regulars` only:** `every` (`day`, `week`, `month`), `interval` (1 or 2; 2 only
@@ -38,7 +38,7 @@ added NOT VALID then validated)
 - **`reminders`**: `regular_id` and `regular_day`, as on `bubbles`, with the same partial unique. No repeat columns.
   A repeating promise's date gets its reminder through `promise_id`, as any promise does.
 
-## Routes (for Tim's OK; all under `/v1`, Zod into `openapi.json`, then the Swift client)
+## Routes (all under `/v1`, Zod into `openapi.json`, then the Swift client)
 
 - `GET /repeats/preview?every=&interval=&weekdays=&monthDay=&startsOn=&times=` → `{ words: "Mon, Wed, Fri",
   firstDay, line: "Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23." }`: the tray's footer, worked out on the
@@ -46,7 +46,8 @@ added NOT VALID then validated)
 - `POST /regulars` (`actionId`, `friendIds`, `text`, `details`, `countsAs`, `place`, `time`, `repeat`, `remind:
   { on, pings }`, optional `fromBubbleId`: a saved promise that becomes the first date) → 201 `{ regular, dates }`.
 - `GET /regulars?friendId=` → `{ regulars }` for the friend's page. A `regular` is `{ id, friendIds, text, details,
-  countsAs, place, time, repeat, words: "Every Tue", next, remind, endedAt }`.
+  countsAs, place, time, repeat, words: "Every Tue", next, remind, endedAt, recent }`; `recent` is `{ done, of }` over
+  a reminder rule's last 7 dates, null for a promise or before its first date has passed.
 - `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`, with `actionId`).
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),
   `POST /regulars/:id/skip` (`actionId`, `day`: a date not made yet, such as Coming up's next monthly one, is made

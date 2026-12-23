@@ -86,7 +86,8 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 
 ## The day's bonus and Anytime
 
-DECIDED (Tim, 2026-12-23), not built; how it looks still needs his OK, and so does the row in the star ledger.
+DECIDED (Tim, 2026-12-23), not built; how it looks still needs his OK. The bonus is its own kind of row in the star
+ledger (`star_events`, reason `reminders`, no bubble and no friend), at most one a day (Tim, 2026-12-23).
 
 - **Two parts in one tray, no new tab.** On top, today's: every reminder there for its day or its ping, late ones
   included, soonest first. Below a line, **Anytime**: the No day yet ones. Given a day, one moves up when that day
