@@ -206,16 +206,21 @@ const myNote = (line: MeLine, today: string): ChatNote => ({
 // them again (spec 010, "No second copy of a saved promise"). Only your friends who still have it open count: a
 // promise called off, kept or in Recently deleted is no copy.
 const SAVED_MOST = 200;
-async function savedPromises(pool: pg.Pool, userId: string, today: string): Promise<SavedPromise[]> {
-  const found = await pool.query<{ id: string; what: string; day: string; time: string | null; friend_ids: string[] }>(
+type Ping = { day: string; time: string };
+async function savedPromises(pool: pg.Pool, userId: string, today: string): Promise<(SavedPromise & { pings: Ping[] })[]> {
+  // Its pings: the ones its Remind me still has to send, none when switched off.
+  const found = await pool.query<{ id: string; what: string; day: string; time: string | null; friend_ids: string[]; pings: Ping[] }>(
     `select b.id, b.text as what, b.day::text as day, to_char(b.time, 'HH24:MI') as time,
-            coalesce(array_agg(p.friend_id) filter (where p.friend_id is not null), '{}') as friend_ids
+            coalesce(array_agg(p.friend_id) filter (where p.friend_id is not null), '{}') as friend_ids,
+            coalesce((select json_agg(json_build_object('day', rp.day::text, 'time', to_char(rp.time, 'HH24:MI')) order by rp.day, rp.time)
+                      from reminders r join reminder_pings rp on rp.reminder_id = r.id
+                      where r.promise_id = b.id and r.user_id = $1 and r.switched_off_at is null and r.deleted_at is null and rp.sent_at is null), '[]') as pings
      from bubbles b join bubble_members p on p.bubble_id = b.id
      where p.user_id = $1 and b.kind = 'promise' and b.deleted_at is null and b.day >= $2::date and p.state = 'open'
      group by b.id order by b.day, b.time nulls last limit $3`,
     [userId, today, SAVED_MOST],
   );
-  return found.rows.map((r) => ({ id: r.id, what: r.what, day: r.day, time: r.time, friendIds: r.friend_ids }));
+  return found.rows.map((r) => ({ id: r.id, what: r.what, day: r.day, time: r.time, friendIds: r.friend_ids, pings: r.pings }));
 }
 
 // The pinned bubble as Nudge reads it; null when it isn't one of yours.
