@@ -6,24 +6,30 @@ import SwiftUI
 public struct EditBar: View {
     let title: String
     let detail: String
+    let systemImage: String
     let cancel: () -> Void
     let keep: (() -> Void)?
 
     /// - Parameters:
+    ///   - systemImage: the mark before the words: the pencil, or a bell on a reminder's ping tray (design A).
     ///   - title: "Changing the words", "Adding details", "Changing the day".
     ///   - detail: the line under it: "Goes on the card, not to Nudge.", or what it was ("Sat, Dec 19 · was Fri, Dec 18").
     ///   - cancel: ×: puts the part back as it was.
     ///   - keep: ✓ in the bar; nil when ✓ sits in the box instead.
-    public init(title: String, detail: String, cancel: @escaping () -> Void, keep: (() -> Void)? = nil) {
+    public init(
+        title: String, detail: String, systemImage: String = "pencil", cancel: @escaping () -> Void,
+        keep: (() -> Void)? = nil
+    ) {
         self.title = title
         self.detail = detail
+        self.systemImage = systemImage
         self.cancel = cancel
         self.keep = keep
     }
 
     public var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "pencil").font(.system(size: 15, weight: .semibold)).foregroundStyle(NudgeColor.maroon)
+            Image(systemName: systemImage).font(.system(size: 15, weight: .semibold)).foregroundStyle(NudgeColor.maroon)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(NudgeFont.label).foregroundStyle(NudgeColor.maroon)

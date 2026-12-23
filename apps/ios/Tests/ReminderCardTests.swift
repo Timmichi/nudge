@@ -72,3 +72,79 @@ struct ReminderCardTests {
         #expect(ReminderWords.chip([], today: today, now: nine) == "No day yet")
     }
 }
+
+/// The reminder card's pings, counted from its day (spec 012, "The day and its pings"; design A, Tim 2026-12-22).
+@MainActor struct ReminderCardPingsTests {
+    // Frames A2 and A3: "Pings you that day at 9 AM"; "Pings you a week before · Sun, Mar 21 at 9 AM"; "Pings you the
+    // day before · Sat, Mar 27 at 6 PM". Break: the count taken the wrong way round, or the date line dropped.
+    @Test func eachPingReadsAsASentenceFromTheDay() {
+        let today = "2026-12-21"
+        let noah = "2027-03-28"
+        #expect(
+            ReminderCardPings.line(.init(day: "2026-12-24", time: "09:00"), day: "2026-12-24", today: today)
+                == ReminderPingLine(sentence: "Pings you that day at 9 AM"))
+        #expect(
+            ReminderCardPings.line(.init(day: "2027-03-21", time: "09:00"), day: noah, today: today)
+                == ReminderPingLine(sentence: "Pings you a week before", when: "Sun, Mar 21 at 9 AM"))
+        #expect(
+            ReminderCardPings.line(.init(day: "2027-03-27", time: "18:00"), day: noah, today: today)
+                == ReminderPingLine(sentence: "Pings you the day before", when: "Sat, Mar 27 at 6 PM"))
+        #expect(
+            ReminderCardPings.line(.init(day: "2027-03-23", time: "09:00"), day: noah, today: today).sentence
+                == "Pings you 5 days before")
+        #expect(
+            ReminderCardPings.line(.init(day: today, time: "18:00"), day: today, today: today).sentence
+                == "Pings you today at 6 PM")
+    }
+
+    // "Changing the day moves the pings with it": Noah's to Sat Apr 3 moves Mar 21 9 AM to Mar 27 9 AM; one that would
+    // be in the past is left off. Break: pings left where they were, or a ping in the past kept (the server refuses it).
+    @Test func changingTheDayMovesThePings() throws {
+        let now = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "10:00")))
+        let week = ReminderItem.Ping(day: "2027-03-21", time: "09:00")
+        #expect(
+            ReminderCardPings.moved([week], from: "2027-03-28", to: "2027-04-03", now: now)
+                == [.init(day: "2027-03-27", time: "09:00")])
+        let friday = ReminderItem.Ping(day: "2026-12-25", time: "09:00")
+        #expect(ReminderCardPings.moved([friday], from: "2026-12-27", to: "2026-12-22", now: now) == [])
+    }
+
+    // A4: the tray opens on how early the ping is; a choice gives that many days back from the day; "A week before" on
+    // a reminder 3 days away is gone. Break: a choice counted from today, or a day in the past offered.
+    @Test func howEarlyCountsBackFromTheDay() {
+        let noah = "2027-03-28"
+        #expect(ReminderCardPings.howEarly(.init(day: "2027-03-27", time: "18:00"), day: noah) == .dayBefore)
+        #expect(ReminderCardPings.howEarly(.init(day: "2027-03-23", time: "09:00"), day: noah) == .pickADay)
+        #expect(ReminderCardPings.pingDay(.weekBefore, day: noah, picked: noah) == "2027-03-21")
+        #expect(ReminderCardPings.gone(day: "2026-12-24", today: "2026-12-21") == [.weekBefore])
+    }
+
+    // "A new ping starts on That day at 9 AM, or an hour from now once that has passed today." Break: a 9 AM gone by
+    // offered, which the server refuses.
+    @Test func aNewPingIsNineOrAnHourFromNow() throws {
+        let early = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "08:00")))
+        let late = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "10:41")))
+        #expect(ReminderCardPings.new(day: "2026-12-21", now: early) == .init(day: "2026-12-21", time: "09:00"))
+        #expect(ReminderCardPings.new(day: "2026-12-21", now: late) == .init(day: "2026-12-21", time: "11:41"))
+        #expect(ReminderCardPings.new(day: "2026-12-24", now: late) == .init(day: "2026-12-24", time: "09:00"))
+        // At 11:30 PM, an hour from now is tomorrow: the ping stays on its day (from /code-review).
+        let night = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "23:30")))
+        #expect(ReminderCardPings.new(day: "2026-12-21", now: night) == .init(day: "2026-12-21", time: "23:59"))
+    }
+
+    // Pick a day offers the 7 days up to the reminder's day, never before today, and today for a day gone by (from
+    // /code-review: an empty choice left a past-day ping stuck). Break: a day after the reminder's, or none at all.
+    @Test func pickADayOffersTheWeekUpToTheDay() {
+        #expect(
+            ReminderCardPings.pickable(day: "2027-03-28", today: "2026-12-21", picked: "2027-03-28")
+                == (22...28).map { "2027-03-\($0)" })
+        #expect(
+            ReminderCardPings.pickable(day: "2026-12-23", today: "2026-12-21", picked: "2026-12-23")
+                == ["2026-12-21", "2026-12-22", "2026-12-23"])
+        #expect(
+            ReminderCardPings.pickable(day: "2026-12-18", today: "2026-12-21", picked: "2026-12-18") == ["2026-12-21"])
+        #expect(
+            ReminderCardPings.pickable(day: "2027-03-28", today: "2026-12-21", picked: "2027-03-18").first
+                == "2027-03-18")
+    }
+}

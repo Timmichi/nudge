@@ -87,16 +87,21 @@ public struct ChoicePill: View {
     let selected: Bool
     let check: Bool
     let size: Size
+    let fill: Color
     let action: () -> Void
 
-    /// - Parameter check: shows a check before the words while chosen.
+    /// - Parameters:
+    ///   - check: shows a check before the words while chosen.
+    ///   - fill: the chosen pill's colour: night, or maroon on a reminder's ping tray (design A).
     public init(
-        _ title: String, selected: Bool, check: Bool = false, size: Size = .regular, action: @escaping () -> Void
+        _ title: String, selected: Bool, check: Bool = false, size: Size = .regular, fill: Color = NudgeColor.night,
+        action: @escaping () -> Void
     ) {
         self.title = title
         self.selected = selected
         self.check = check
         self.size = size
+        self.fill = fill
         self.action = action
     }
 
@@ -113,7 +118,7 @@ public struct ChoicePill: View {
             .foregroundStyle(selected ? Color.white : NudgeColor.ink)
             .padding(.horizontal, size == .compact ? NudgeSpace.m : 0)
             .frame(maxWidth: size == .compact ? nil : .infinity, minHeight: size == .compact ? 34 : 44)
-            .background(selected ? NudgeColor.night : NudgeColor.paper, in: Capsule())
+            .background(selected ? fill : NudgeColor.paper, in: Capsule())
             .overlay(Capsule().strokeBorder(selected ? .clear : NudgeColor.line))
             // A compact pill is drawn 34 pt tall; its tap area is the full 44.
             .frame(minHeight: 44)

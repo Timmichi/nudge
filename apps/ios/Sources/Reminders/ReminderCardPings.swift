@@ -1,0 +1,125 @@
+import Foundation
+import NudgeUI
+
+/// The reminder card's pings, counted from its day (spec 012, "The day and its pings"; design A, Tim 2026-12-22): how
+/// each reads, how early it is, a new one, and the pings moving with the day.
+enum ReminderCardPings {
+    /// How many days `ping` comes before `day`: 0 that day, 1 the day before; negative after it (one made before the
+    /// card had its own day).
+    static func daysBefore(_ ping: ReminderItem.Ping, day: String) -> Int {
+        guard let from = LocalDay.utcDate(ping.day), let to = LocalDay.utcDate(day) else { return 0 }
+        return Int((to.timeIntervalSince(from) / 86_400).rounded())
+    }
+
+    /// A ping on the card: "Pings you that day at 9 AM" ("today" when the day is today), or "Pings you the day before"
+    /// with "Sat, Mar 27 at 6 PM" under it; "2 days before", "a week before", "5 days before".
+    static func line(_ ping: ReminderItem.Ping, day: String, today: String) -> ReminderPingLine {
+        let early = daysBefore(ping, day: day)
+        let clock = PromiseItem.clock(ping.time)
+        if early == 0 {
+            return ReminderPingLine(sentence: "Pings you \(day == today ? "today" : "that day") at \(clock)")
+        }
+        let words: String =
+            switch early {
+            case 1: "the day before"
+            case 7: "a week before"
+            case -1: "the day after"
+            case ..<0: "\(-early) days after"
+            default: "\(early) days before"
+            }
+        return ReminderPingLine(sentence: "Pings you \(words)", when: "\(dayWords(ping.day, today: today)) at \(clock)")
+    }
+
+    /// The card's day row: "Today, Tue Dec 22", "Tomorrow, Wed Dec 23", or "Thu, Dec 24".
+    static func dayRow(_ day: String, today: String) -> String {
+        let date = ReminderWords.happens(day)
+        if day == today { return "Today, \(date.replacingOccurrences(of: ",", with: ""))" }
+        if day == LocalDay.adding(1, to: today) { return "Tomorrow, \(date.replacingOccurrences(of: ",", with: ""))" }
+        return date
+    }
+
+    /// How early a ping is, as the tray's choices say it; any other gap is Pick a day.
+    static func howEarly(_ ping: ReminderItem.Ping, day: String) -> ReminderPingChoices.HowEarly {
+        switch daysBefore(ping, day: day) {
+        case 0: .thatDay
+        case 1: .dayBefore
+        case 2: .twoDaysBefore
+        case 7: .weekBefore
+        default: .pickADay
+        }
+    }
+
+    /// The day a choice gives, counted back from `day`; Pick a day keeps `picked`.
+    static func pingDay(_ choice: ReminderPingChoices.HowEarly, day: String, picked: String) -> String {
+        switch choice {
+        case .thatDay: day
+        case .dayBefore: LocalDay.adding(-1, to: day)
+        case .twoDaysBefore: LocalDay.adding(-2, to: day)
+        case .weekBefore: LocalDay.adding(-7, to: day)
+        case .pickADay: picked
+        }
+    }
+
+    /// Pick a day's days: the 7 up to the reminder's day, never before today (today alone for a day gone by), and the
+    /// ping's own day if it's further back. A row of tiles, so the tray stays short enough for its × and ✓ to show.
+    static func pickable(day: String, today: String, picked: String) -> [String] {
+        let last = max(day, today)
+        let days = (0..<7).map { LocalDay.adding(-$0, to: last) }.filter { $0 >= today }.reversed()
+        return Array(Set(days + (picked >= today ? [picked] : []))).sorted()
+    }
+
+    /// The choices whose day has gone by.
+    static func gone(day: String, today: String) -> Set<ReminderPingChoices.HowEarly> {
+        Set(
+            ReminderPingChoices.HowEarly.allCases.filter {
+                $0 != .pickADay && pingDay($0, day: day, picked: day) < today
+            })
+    }
+
+    /// A new ping: that day at 9 AM, or an hour from now (to the minute) once that has passed (spec, "The day and its
+    /// pings"), but never past the reminder's own day while it lasts: 11:59 PM that day late at night (from
+    /// /code-review). A day gone by gets the hour from now, today.
+    static func new(day: String, now: Date = .now) -> ReminderItem.Ping {
+        let nine = ReminderItem.Ping(day: day, time: "09:00")
+        guard let moment = ReminderWords.moment(nine), moment <= now else { return nine }
+        let later = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 60 + 60).rounded(.up) * 60)
+        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: later)
+        let laterDay = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        let lastMinute = ReminderItem.Ping(day: day, time: "23:59")
+        if laterDay > day, let end = ReminderWords.moment(lastMinute), end > now { return lastMinute }
+        return ReminderItem.Ping(day: laterDay, time: String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0))
+    }
+
+    /// The day changed from `from` to `to`: every ping moves as many days, at the same time, each as early as before
+    /// (Noah's Mar 28 to Apr 3 moves "a week before" from Mar 21 to Mar 27); one that would be in the past is left off.
+    /// Sent ones move too, as new pings, as the server's New day does.
+    static func moved(_ pings: [ReminderItem.Ping], from: String, to: String, now: Date = .now) -> [ReminderItem.Ping] {
+        guard let a = LocalDay.utcDate(from), let b = LocalDay.utcDate(to) else { return [] }
+        let shift = Int((b.timeIntervalSince(a) / 86_400).rounded())
+        let moved = pings.map { ReminderItem.Ping(day: LocalDay.adding(shift, to: $0.day), time: $0.time) }
+            .filter { ReminderWords.moment($0).map { $0 > now } ?? false }
+        return sorted(Array(Set(moved)))
+    }
+
+    static func sorted(_ pings: [ReminderItem.Ping]) -> [ReminderItem.Ping] {
+        pings.sorted { ($0.day, $0.time) < ($1.day, $1.time) }
+    }
+
+    /// "Today", "Tomorrow", or "Sat, Mar 27".
+    private static func dayWords(_ day: String, today: String) -> String {
+        if day == today { return "Today" }
+        if day == LocalDay.adding(1, to: today) { return "Tomorrow" }
+        return ReminderWords.happens(day)
+    }
+}
+
+extension LocalDay {
+    /// A "YYYY-MM-DD" as midnight UTC, for counting whole days between two.
+    static func utcDate(_ day: String) -> Date? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+}
