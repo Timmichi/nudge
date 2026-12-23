@@ -297,6 +297,8 @@ public struct ReminderCardStates: View {
         case friend
         /// Two pings, and the time page's choices.
         case twoPings
+        /// The ping tray's choices.
+        case howEarly
         /// Just me on a blank card, No day yet, and the chat's footer.
         case justMe
     }
@@ -317,6 +319,9 @@ public struct ReminderCardStates: View {
             if part == .all || part == .twoPings {
                 card(.friend(.sam), what: "Send Sam the photos", details: "", time: "Fri · 9 AM +1", happens: nil)
                 ReminderTimeChoices(times: ["Fri · 9 AM", "Sun · 9 AM"], lit: 1, pick: { _ in }, add: {})
+            }
+            if part == .all || part == .howEarly {
+                ReminderPingChoices(from: "Sun, Mar 28", picked: .dayBefore, pick: { _ in })
             }
             if part == .all || part == .justMe {
                 card(.justMe, what: "", details: "", time: "10:41 AM", happens: nil)

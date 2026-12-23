@@ -109,6 +109,48 @@ struct ReminderCardTests {
         #expect(ReminderCardPings.moved([friday], from: "2026-12-27", to: "2026-12-22", now: now) == [])
     }
 
+    // Tried on today after 9 AM, then moved to Friday, it still pings (from /code-review: each day was counted from the
+    // one before it, so a ping past on today was gone for good). Break: no ping on Friday, or two after two moves.
+    @Test func aPingPassedOnOneDayIsBackOnTheNext() throws {
+        let now = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "10:00")))
+        let sent = ReminderItem.Ping(day: "2026-12-20", time: "18:00", sent: true)
+        var plan = ReminderCardPlan(day: "2026-12-23", pings: [sent, .init(day: "2026-12-23", time: "09:00")])
+        plan.move(to: "2026-12-21", now: now)
+        #expect(plan.toCome == [])
+        plan.move(to: nil, now: now)
+        #expect(plan.toCome == [])
+        plan.move(to: "2026-12-25", now: now)
+        #expect(plan.toCome == [.init(day: "2026-12-22", time: "18:00"), .init(day: "2026-12-25", time: "09:00")])
+        plan.move(to: "2026-12-26", now: now)
+        #expect(plan.toCome == [.init(day: "2026-12-23", time: "18:00"), .init(day: "2026-12-26", time: "09:00")])
+        #expect(plan.sent == [sent])
+    }
+
+    // A ping changed or removed by hand is what later days count from. Break: a removed ping back after a new day.
+    @Test func aPingRemovedStaysRemovedOnAnotherDay() throws {
+        let now = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "10:00")))
+        var plan = ReminderCardPlan(day: "2026-12-23", pings: [.init(day: "2026-12-23", time: "09:00")])
+        plan.move(to: "2026-12-24", now: now)
+        plan.set([])
+        plan.move(to: "2026-12-25", now: now)
+        #expect(plan.toCome == [])
+        // One with no day yet gets a day, then a ping: another day moves that ping.
+        var none = ReminderCardPlan(day: nil, pings: [])
+        none.move(to: "2026-12-24", now: now)
+        none.set([.init(day: "2026-12-24", time: "09:00")])
+        none.move(to: "2026-12-25", now: now)
+        #expect(none.toCome == [.init(day: "2026-12-25", time: "09:00")])
+        // One already sent shows as a new ping on another day: removed there, it stays removed after going back.
+        let sent = ReminderItem.Ping(day: "2026-12-20", time: "18:00", sent: true)
+        var rang = ReminderCardPlan(day: "2026-12-23", pings: [sent])
+        rang.move(to: "2026-12-25", now: now)
+        rang.set([])
+        rang.move(to: "2026-12-23", now: now)
+        rang.set([.init(day: "2026-12-23", time: "09:00")])
+        rang.move(to: "2026-12-25", now: now)
+        #expect(rang.toCome == [.init(day: "2026-12-25", time: "09:00")])
+    }
+
     // A4: the tray opens on how early the ping is; a choice gives that many days back from the day; "A week before" on
     // a reminder 3 days away is gone. Break: a choice counted from today, or a day in the past offered.
     @Test func howEarlyCountsBackFromTheDay() {

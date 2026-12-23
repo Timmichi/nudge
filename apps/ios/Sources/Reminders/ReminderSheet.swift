@@ -9,6 +9,25 @@ enum ReminderPage: Equatable {
     case who
 }
 
+/// A ping being added or changed in the picker tray (design A, frame A4).
+struct PingEdit: Equatable {
+    /// Its place in the card's pings to come; a new one is added at the end while the tray is open.
+    let index: Int
+    /// The ping before the tray opened; nil for a new one.
+    let was: ReminderItem.Ping?
+    var howEarly: ReminderPingChoices.HowEarly
+    /// The day Pick a day shows.
+    var picked: String
+    var time: String
+
+    /// How early changed, with the day it lands on. One change, so the tray's binding is written once: written twice,
+    /// the second would start from the ping as the tray was drawn and undo the first.
+    mutating func choose(_ choice: ReminderPingChoices.HowEarly, day: String) {
+        howEarly = choice
+        if choice != .pickADay { picked = ReminderCardPings.pingDay(choice, day: day, picked: day) }
+    }
+}
+
 /// The reminder card made by hand (spec F11a; board "Exploring · quick reminders", Tim 2026-12-21), from ＋ Reminder or
 /// a friend's menu: the words as the card's big title, as a promise card has them (Tim, 2026-12-22), the time and who
 /// chips, "+ Details" and "+ When it happens", then Save reminder. A blank card opens as a new promise does, straight to
@@ -41,7 +60,7 @@ struct ReminderSheet: View {
     @State private var problem: String?
     /// A resend keeps the same id, so a retry never makes a second reminder; it changes once what's sent changes.
     @State private var actionId = UUID().uuidString
-    @State private var sent: ReminderDraft?
+    @State private var sentDraft: ReminderDraft?
     /// The card as it opened: changed, a swipe down asks before losing the words.
     private let opened: ReminderDraft
     @Environment(\.nudgeSheetExpanded) private var expanded
@@ -232,6 +251,11 @@ struct ReminderSheet: View {
         }
     }
 
+    static func ping(_ edit: PingEdit, day: String) -> ReminderItem.Ping {
+        ReminderItem.Ping(
+            day: ReminderCardPings.pingDay(edit.howEarly, day: day, picked: edit.picked), time: edit.time)
+    }
+
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.
     private func open(_ next: ReminderPage) {
         // Back from the picker, the title doesn't take the keyboard again.
@@ -262,8 +286,8 @@ struct ReminderSheet: View {
             fields.pings = defaults ?? (startDay > today ? [.init(day: startDay, time: "09:00")] : nil)
         }
         // A new id only when you changed the card: a retry with the default filled in since is still the same reminder.
-        if let sent, sent != draft { actionId = UUID().uuidString }
-        sent = draft
+        if let sentDraft, sentDraft != draft { actionId = UUID().uuidString }
+        sentDraft = draft
         // Remind me instead: the nudge's own changes go first, so none lands on it after it's Skipped.
         if let nudge = draft.fromBubbleId { await store.inPlace[nudge]?.settle() }
         let made = await Saving.send("Make reminder", pause: .milliseconds(700), clock: ContinuousClock()) {

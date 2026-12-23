@@ -113,6 +113,45 @@ enum ReminderCardPings {
     }
 }
 
+/// The reminder card's day and pings while it's open. Each day picked is counted from the pings you last had by hand (as
+/// the card opened, or since you changed one), never from the day before it: a ping whose time has passed on one day you
+/// try is back on the next, and trying two days never makes two of it.
+struct ReminderCardPlan {
+    /// nil for No day yet.
+    private(set) var day: String?
+    /// Soonest first.
+    private(set) var toCome: [ReminderItem.Ping]
+    /// Kept as they rang.
+    let sent: [ReminderItem.Ping]
+    private let openedOn: String?
+    /// Changed by hand on another day, where the sent pings showed as new ones: what's left there is what you kept.
+    private var sentTakenOver = false
+    private var countedFrom: (day: String?, pings: [ReminderItem.Ping])
+
+    init(day: String?, pings: [ReminderItem.Ping]) {
+        self.day = day
+        toCome = pings.filter { !$0.sent }
+        sent = pings.filter(\.sent)
+        openedOn = day
+        countedFrom = (day, pings)
+    }
+
+    /// Another day: the pings move with it, each as early as before, the sent ones as new pings; No day yet has none.
+    mutating func move(to picked: String?, now: Date = .now) {
+        day = picked
+        toCome = []
+        guard let picked, let from = countedFrom.day else { return }
+        toCome = ReminderCardPings.moved(countedFrom.pings, from: from, to: picked, now: now)
+    }
+
+    /// A ping added, changed or removed on the card.
+    mutating func set(_ pings: [ReminderItem.Ping]) {
+        toCome = ReminderCardPings.sorted(Array(Set(pings)))
+        if day != openedOn { sentTakenOver = true }
+        countedFrom = (day, toCome + (sentTakenOver ? [] : sent))
+    }
+}
+
 extension LocalDay {
     /// A "YYYY-MM-DD" as midnight UTC, for counting whole days between two.
     static func utcDate(_ day: String) -> Date? {
