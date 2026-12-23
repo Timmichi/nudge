@@ -10,6 +10,7 @@ import { createFriendStore } from "../../src/modules/friends/friends.js";
 import { createBubbleStore } from "../../src/modules/today/bubbles.js";
 import { createNoteBin } from "../../src/modules/notes/deleted.js";
 import { createLineFinder } from "../../src/modules/notes/find.js";
+import { createCloseFinder } from "../../src/modules/notes/find-close.js";
 import { createKnowsStore } from "../../src/modules/notes/knows.js";
 import { createLineChanger } from "../../src/modules/notes/line-change.js";
 import { createNoteStore } from "../../src/modules/notes/lines.js";
@@ -23,6 +24,7 @@ import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { pretendDays } from "../../src/modules/nudges/pretend-days.js";
 import { checkInStore } from "../../src/modules/checkin/store.js";
 import type { Ai } from "../../src/modules/ai/nudges.js";
+import type { Voyage } from "../../src/modules/ai/voyage.js";
 import { createAgent, type AgentTraces } from "../../src/modules/agent/agent.js";
 
 // Two-account test support (spec F1): the real app and the real database, with sign-in tokens made here instead of
@@ -115,15 +117,17 @@ export interface TestAccounts {
 
 // stagingRoutes: build the app as staging does, with its sample and nudge routes (Claude left out of the nightly job:
 // the hand-written list). ai: Anthropic, faked, for rerolls; without it a reroll is as with no key.
+// voyage: Voyage AI, faked, for Notes search by meaning; without it, as with no key.
 // traces: the chat inspector's, as the Mac's API keeps them (tracesFor).
 export async function testAccounts(
   pool: pg.Pool,
   {
     stagingRoutes = false,
     ai = null,
+    voyage = null,
     draftsOn = true,
     traces = null,
-  }: { stagingRoutes?: boolean; ai?: Ai | null; draftsOn?: boolean; traces?: AgentTraces | null } = {},
+  }: { stagingRoutes?: boolean; ai?: Ai | null; voyage?: Voyage | null; draftsOn?: boolean; traces?: AgentTraces | null } = {},
 ): Promise<TestAccounts> {
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test-key", alg: "ES256" }] });
@@ -137,7 +141,7 @@ export async function testAccounts(
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool, ai),
-    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createKnowsStore(pool) },
+    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createCloseFinder(pool, voyage), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
     // On, with Anthropic faked by `ai` (or none: the agent is off).
     agent: createAgent(pool, ai, {

@@ -11,6 +11,7 @@ import type { PageSaver } from "../src/modules/notes/save-page.js";
 import type { NoteBin } from "../src/modules/notes/deleted.js";
 import type { LineChanger } from "../src/modules/notes/line-change.js";
 import type { LineFinder } from "../src/modules/notes/find.js";
+import type { CloseFinder } from "../src/modules/notes/find-close.js";
 import type { KnowsStore } from "../src/modules/notes/knows.js";
 import type { ReminderStore } from "../src/modules/reminders/store.js";
 import type { ReminderAnswers } from "../src/modules/reminders/answers.js";
@@ -45,7 +46,7 @@ const noBubbles = new Proxy({} as BubbleStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 
-const noNotes = new Proxy({} as NoteStore & PageStore & PageSaver & NoteBin & NoteList & LineChanger & LineFinder & KnowsStore, {
+const noNotes = new Proxy({} as NoteStore & PageStore & PageSaver & NoteBin & NoteList & LineChanger & LineFinder & CloseFinder & KnowsStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 const noReminders = new Proxy({} as ReminderStore & ReminderAnswers & DeviceStore, {

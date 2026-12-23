@@ -6,6 +6,7 @@ import { isPatternKey } from "../../rules/patterns.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
+import type { CloseFinder } from "./find-close.js";
 import type { LineFinder } from "./find.js";
 import type { KnowsStore } from "./knows.js";
 import { BadRequest, PageLine } from "./page-routes.js";
@@ -48,7 +49,7 @@ const wordsIn = (q = "") => q.split(/\s+/).filter((word) => word !== "").slice(0
 const eachOnce = (ids: string[] = []) => [...new Set(ids.map((id) => id.toLowerCase()))];
 
 // Finding lines across your pages (specs/015-notes, "Searching notes" and spec item 4). Needs your account.
-export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clock: () => Date) {
+export function findRoutes(notes: LineFinder & CloseFinder & KnowsStore, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/notes/search",
@@ -81,6 +82,31 @@ export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clo
         if (words.length === 0 && friendIds.length === 0) return reply.code(400).send({ error: "bad_request" });
         const after = before === undefined ? null : { day: before, aboutAll: aboutAll ?? true };
         return reply.send(await notes.search(account.id, words, friendIds, after));
+      },
+    );
+
+    app.withTypeProvider<ZodTypeProvider>().get(
+      "/v1/notes/search/close",
+      {
+        schema: {
+          operationId: "searchNotesClose",
+          summary: "Lines close in meaning to a search, a moment after the ones with its words",
+          description:
+            "Up to 10 lines about a friend, from notes that GET /v1/notes/search with the same `q` and `friendId` " +
+            "doesn't find: those tagged to all the friends first, then the closest. No more pages. An empty list, never " +
+            "an error, when Voyage AI doesn't answer in 1 second or isn't set up, when `searchConsent` is false " +
+            "(GET /v1/me), and for a search with crisis words, which is never sent to it.",
+          security: [{ bearerAuth: [] }],
+          querystring: z.object({ q: z.string().trim().min(1).max(100), friendId: PickedFriends }),
+          response: { 200: SearchFound.omit({ more: true }), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        if (!account.searchConsent) return reply.send({ lines: [] });
+        const { q, friendId } = request.query;
+        return reply.send({ lines: await notes.closeLines(account.id, q, wordsIn(q), eachOnce(friendId)) });
       },
     );
 

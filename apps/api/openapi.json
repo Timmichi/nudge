@@ -10165,6 +10165,240 @@
         }
       }
     },
+    "/v1/notes/search/close": {
+      "get": {
+        "operationId": "searchNotesClose",
+        "summary": "Lines close in meaning to a search, a moment after the ones with its words",
+        "description": "Up to 10 lines about a friend, from notes that GET /v1/notes/search with the same `q` and `friendId` doesn't find: those tagged to all the friends first, then the closest. No more pages. An empty list, never an error, when Voyage AI doesn't answer in 1 second or isn't set up, when `searchConsent` is false (GET /v1/me), and for a search with crisis words, which is never sent to it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          },
+          {
+            "schema": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "in": "query",
+            "name": "friendId",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "writtenOn": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "friendId": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "you",
+                                    "auto"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "friendId",
+                                "state"
+                              ]
+                            }
+                          },
+                          "unsure": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "said": {
+                                  "type": "string"
+                                },
+                                "friendIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "said",
+                                "friendIds"
+                              ]
+                            }
+                          },
+                          "me": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "you",
+                              "auto"
+                            ]
+                          },
+                          "known": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "you",
+                              "nudge"
+                            ]
+                          },
+                          "dates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "place": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "on": {
+                                  "type": "string"
+                                },
+                                "until": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "span": {
+                                  "type": "string",
+                                  "enum": [
+                                    "day",
+                                    "days",
+                                    "week",
+                                    "month"
+                                  ]
+                                },
+                                "sure": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "place",
+                                "on",
+                                "until",
+                                "span",
+                                "sure"
+                              ]
+                            }
+                          },
+                          "noteId": {
+                            "type": "string"
+                          },
+                          "day": {
+                            "type": "string"
+                          },
+                          "aboutAll": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "writtenOn",
+                          "tags",
+                          "unsure",
+                          "me",
+                          "known",
+                          "dates",
+                          "noteId",
+                          "day",
+                          "aboutAll"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "lines"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/friends/{id}/notes": {
       "get": {
         "operationId": "getFriendNotes",

@@ -335,6 +335,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/notes/search`.
     /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
     func searchNotes(_ input: Operations.searchNotes.Input) async throws -> Operations.searchNotes.Output
+    /// Lines close in meaning to a search, a moment after the ones with its words
+    ///
+    /// Up to 10 lines about a friend, from notes that GET /v1/notes/search with the same `q` and `friendId` doesn't find: those tagged to all the friends first, then the closest. No more pages. An empty list, never an error, when Voyage AI doesn't answer in 1 second or isn't set up, when `searchConsent` is false (GET /v1/me), and for a search with crisis words, which is never sent to it.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/search/close`.
+    /// - Remark: Generated from `#/paths//v1/notes/search/close/get(searchNotesClose)`.
+    func searchNotesClose(_ input: Operations.searchNotesClose.Input) async throws -> Operations.searchNotesClose.Output
     /// A friend's page: What Nudge knows, then every line tagged to them
     ///
     /// What Nudge knows about them (their lasting facts with each source line, and patterns from the last 90 days), then lines tagged to them (yours or Nudge's), newest day first, 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out. 404 when they aren't your friend or are in Recently deleted.
@@ -1309,6 +1316,21 @@ extension APIProtocol {
         headers: Operations.searchNotes.Input.Headers = .init()
     ) async throws -> Operations.searchNotes.Output {
         try await searchNotes(Operations.searchNotes.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Lines close in meaning to a search, a moment after the ones with its words
+    ///
+    /// Up to 10 lines about a friend, from notes that GET /v1/notes/search with the same `q` and `friendId` doesn't find: those tagged to all the friends first, then the closest. No more pages. An empty list, never an error, when Voyage AI doesn't answer in 1 second or isn't set up, when `searchConsent` is false (GET /v1/me), and for a search with crisis words, which is never sent to it.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/search/close`.
+    /// - Remark: Generated from `#/paths//v1/notes/search/close/get(searchNotesClose)`.
+    internal func searchNotesClose(
+        query: Operations.searchNotesClose.Input.Query,
+        headers: Operations.searchNotesClose.Input.Headers = .init()
+    ) async throws -> Operations.searchNotesClose.Output {
+        try await searchNotesClose(Operations.searchNotesClose.Input(
             query: query,
             headers: headers
         ))
