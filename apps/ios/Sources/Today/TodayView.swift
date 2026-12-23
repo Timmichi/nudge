@@ -137,7 +137,7 @@ struct TodayView: View {
         let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
             TodayHeader(
-                title: name.full, shortTitle: name.short, streak: streak,
+                title: name.title, spokenTitle: name.spoken, streak: streak,
                 stars: max(stars - effects.owed, 0),
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
@@ -542,15 +542,19 @@ struct TodayView: View {
     }
 
     /// The day's name in the bar. It changes as the board starts sliding out, together with the strip.
-    private var name: (full: String, short: String) {
+    private var name: (title: String, spoken: String) {
         Self.dayName(for: going ?? selected, nextDays: nextDays.map(\.date))
     }
 
-    /// "Today", or another day's date: "Wed, Nov 25", and "Wed 25" where that doesn't fit. `nextDays` are dates
-    /// ("2026-11-25").
-    static func dayName(for selected: Int, nextDays: [String]) -> (full: String, short: String) {
+    /// "Today", or another day's date: "Nov 25", since the strip under it says the weekday, and for VoiceOver
+    /// "Wednesday, November 25" (Tim, 2026-12-23). `nextDays` are dates ("2026-11-25").
+    static func dayName(for selected: Int, nextDays: [String]) -> (title: String, spoken: String) {
         guard selected > 0, selected <= nextDays.count else { return ("Today", "Today") }
-        return (headerDate(nextDays[selected - 1]), headerDate(nextDays[selected - 1], short: true))
+        let day = nextDays[selected - 1]
+        return (
+            LocalDay.words(day, .dateTime.month(.abbreviated).day()),
+            LocalDay.words(day, .dateTime.weekday(.wide).month(.wide).day())
+        )
     }
 }
 

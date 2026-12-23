@@ -36,10 +36,16 @@ public enum HeaderCollapse {
 /// and stars leave it too little room: a small phone with large text.
 struct PageName: View {
     let name: String
-    init(_ name: String) { self.name = name }
+    /// What VoiceOver reads.
+    let spoken: String
+    init(_ name: String, spoken: String? = nil) {
+        self.name = name
+        self.spoken = spoken ?? name
+    }
 
     var body: some View {
         Text(name).font(NudgeFont.pageName).foregroundStyle(NudgeColor.ink).lineLimit(1).minimumScaleFactor(0.5)
+            .accessibilityLabel(spoken)
             .accessibilityAddTraits(.isHeader)
     }
 }

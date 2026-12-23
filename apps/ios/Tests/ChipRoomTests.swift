@@ -40,14 +40,13 @@ struct ChipRoomTests {
     @Test(
         arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5], [nil, 770])
     func thePillStaysOnAMini(_ size: DynamicTypeSize, week: Int?) {
-        let header = TodayHeader(
-            title: "Sun, Nov 29", shortTitle: "Sun 29", streak: 365, stars: 12_400, week: week.map { ($0, 800) }
-        ).environment(\.dynamicTypeSize, size)
+        let header = TodayHeader(title: "May 30", streak: 365, stars: 12_400, week: week.map { ($0, 800) })
+            .environment(\.dynamicTypeSize, size)
         #expect(width(header, in: 375) <= 375.5)
     }
 
     // Break: counts that keep growing with the text size, so at the accessibility sizes "41" and "45" are cut to "4".
-    // Everything beside the name at its full width, and the short name at the smallest it may shrink to, fit a 13 mini.
+    // Everything beside the name at its full width, and the widest date as small as it may get, fit a 13 mini.
     @Test(
         arguments: [DynamicTypeSize.large, .xLarge, .xxLarge, .xxxLarge, .accessibility1, .accessibility5], [nil, 770])
     func noCountIsCutOff(_ size: DynamicTypeSize, week: Int?) {
@@ -57,7 +56,7 @@ struct ChipRoomTests {
                     .environment(\.dynamicTypeSize, size))
         }
         let besideName = full("")
-        let name = full("Wed 25") - besideName
+        let name = full("May 30") - besideName
         #expect(besideName + name * 0.5 <= 375.5, "beside \(besideName), name \(name)")
     }
 }
