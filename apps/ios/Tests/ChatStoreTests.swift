@@ -931,14 +931,14 @@ import Testing
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
             now: { now.date }, clock: ManualClock())
         await store.send("Dinner with Noah Friday")
-        let line = try #require(store.items.first(where: \.isNudgeLine))
+        let line = try #require(store.items.first { $0.isNudgeLine })
         #expect(store.timeOffer(after: line.id) != nil)
         await store.send("Coffee with Sam")
-        #expect(store.items.contains(where: \.isAppLine))
+        #expect(store.items.contains { $0.isAppLine })
         now.date = now.date.addingTimeInterval(24 * 3600)
         store.startFreshIfNewDay()
         #expect(store.timeOffer(after: line.id) == nil)
-        #expect(!store.items.contains(where: \.isAppLine))
+        #expect(!store.items.contains { $0.isAppLine })
     }
 
     /// The dividers' words. Break: "Yesterday" on a day two days back, or a date moved a day by the time zone.
