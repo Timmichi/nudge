@@ -689,7 +689,7 @@ import Observation
             let card = { (kind: ProposedCard.Kind, what: String) in
                 ProposedCard(
                     kind: kind, what: what, details: "", day: yesterday, time: "19:00", countsAs: "meet_up",
-                    friendIds: [], unknownNames: [], pings: [], needed: [])
+                    friendIds: kind == .promise ? ["sample-priya"] : [], unknownNames: [], pings: [], needed: [])
             }
             items = [
                 ChatItem(body: .day(yesterday)),
