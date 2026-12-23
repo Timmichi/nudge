@@ -25286,7 +25286,7 @@ internal enum Operations {
     }
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
@@ -25322,6 +25322,8 @@ internal enum Operations {
             internal enum Body: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json`.
                 internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/actionId`.
+                    internal var actionId: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/what`.
                     internal var what: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/details`.
@@ -25371,6 +25373,7 @@ internal enum Operations {
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
+                    ///   - actionId:
                     ///   - what:
                     ///   - details:
                     ///   - friendId:
@@ -25379,6 +25382,7 @@ internal enum Operations {
                     ///   - on:
                     ///   - remove:
                     internal init(
+                        actionId: Swift.String? = nil,
                         what: Swift.String? = nil,
                         details: Swift.String? = nil,
                         friendId: Swift.String? = nil,
@@ -25387,6 +25391,7 @@ internal enum Operations {
                         on: Swift.Bool? = nil,
                         remove: Operations.changeReminder.Input.Body.jsonPayload.removePayload? = nil
                     ) {
+                        self.actionId = actionId
                         self.what = what
                         self.details = details
                         self.friendId = friendId
@@ -25396,6 +25401,7 @@ internal enum Operations {
                         self.remove = remove
                     }
                     internal enum CodingKeys: String, CodingKey {
+                        case actionId
                         case what
                         case details
                         case friendId
@@ -27612,9 +27618,9 @@ internal enum Operations {
             }
         }
     }
-    /// Undo a reminder's done, not done or New day, from the toast
+    /// Undo a reminder's done, not done, New day or a change sent with an actionId, from the toast
     ///
-    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
+    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for the latest one, with no change since (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/undo/post(undoReminderAnswer)`.

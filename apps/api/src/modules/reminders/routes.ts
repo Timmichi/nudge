@@ -31,6 +31,8 @@ const NewReminder = z.object({
   fromBubbleId: z.uuid().optional(),
 });
 const ChangeReminder = z.object({
+  // The app's id for this change: a resend with it answers the reminder as it is, and Undo names it. Left out: no Undo.
+  actionId: z.uuid().optional(),
   what: What.optional(),
   details: Details.optional(),
   friendId: z.uuid().optional(),
@@ -112,7 +114,10 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
             "the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it " +
             "or the friend isn't yours, or " +
             "it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is " +
-            "sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.",
+            "sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. " +
+            "With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other " +
+            "field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a " +
+            "promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.",
           security: [{ bearerAuth: [] }],
           params: ReminderId,
           body: ChangeReminder,
@@ -134,7 +139,7 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
           happensOn: removeDay ? null : happensOn,
         });
         if (changed.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (changed.status === "not_a_promise" || changed.status === "past_day") {
+        if (changed.status === "not_a_promise" || changed.status === "no_undo" || changed.status === "past_day") {
           return reply.code(400).send({ error: "bad_request" });
         }
         if (changed.status !== "changed") return reply.code(400).send({ error: changed.status });
