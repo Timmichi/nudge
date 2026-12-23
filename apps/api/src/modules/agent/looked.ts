@@ -5,10 +5,10 @@ import type pg from "pg";
 import type { CountsAs } from "../../rules/stars.js";
 import { plainName } from "../../rules/friend-names.js";
 import { sentenceOf } from "../../rules/sentences.js";
-import { dayNumber } from "../../rules/today.js";
 import { onDay } from "../../rules/words.js";
 import type { AboutFriend, Told } from "../ai/tell.js";
 import type { StoredFriend } from "../friends/friends.js";
+import { dateOf, dayName } from "./look-lines.js";
 
 export interface Looked {
   // "Looked at your notes about Noah", "Checked your Saturday".
@@ -55,7 +55,7 @@ async function checkedDay(pool: pg.Pool, userId: string, told: Told & { outcome:
      group by b.id order by b.time nulls last, b.created_at, b.id`,
     [userId, card.day],
   );
-  const date = onDay(card.day, { weekday: "short", month: "short", day: "numeric" });
+  const date = dateOf(card.day);
   // Each plan with who it's with ("Hotpot with Rachel"), as everywhere else (docs/copy.md, "Names in sentences").
   const plans = on.rows.map((row) => {
     const names = row.friend_ids.flatMap((id) => friends.find((f) => f.id === id)?.shortName ?? []);
@@ -65,15 +65,6 @@ async function checkedDay(pool: pg.Pool, userId: string, told: Told & { outcome:
   const friend = friends.find((f) => f.id === card.friendIds[0]);
   const since = friend === undefined ? null : sinceLine(friend, today);
   return { text: `Checked ${dayName(card.day, today)}`, details: [`${date}: ${planned}`, ...(since === null ? [] : [since])], friendId: null };
-}
-
-// "today", "tomorrow", "your Saturday" within the week, "Sat, Jan 9" after.
-function dayName(day: string, today: string): string {
-  const ahead = dayNumber(day) - dayNumber(today);
-  if (ahead === 0) return "today";
-  if (ahead === 1) return "tomorrow";
-  if (ahead > 1 && ahead < 7) return `your ${onDay(day, { weekday: "long" })}`;
-  return onDay(day, { weekday: "short", month: "short", day: "numeric" });
 }
 
 // "Nothing with Noah since Dec 5", "Caught up with Noah today"; null when you never have.
