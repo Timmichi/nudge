@@ -90,6 +90,8 @@ public struct ComponentsGallery: View {
                 ComingUpRemindersStates()
                 Text("Chat lines").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatLinesStates()
+                Text("Reply text").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                ReplyTextStates()
                 Text("Chat ideas").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatIdeasStates()
                 Text("Chat cards").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

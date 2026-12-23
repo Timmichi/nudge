@@ -18,6 +18,8 @@ public enum NudgeFont {
     public static let buttonQuiet = body(14, .medium, relativeTo: .body)
     /// Regular text in sheets and rows.
     public static let text = body(15, .regular, relativeTo: .body)
+    /// Nudge's replies and your messages in the chat, across the sheet (spec 010, "The chat feels like an agent").
+    public static let reply = body(17, .regular, relativeTo: .body)
     /// Strong text in sheets and rows ("by Sat 28").
     public static let textStrong = body(15, .heavy, relativeTo: .body)
     /// A row's title ("2 reminders today", "1 more").
