@@ -31,6 +31,13 @@ struct FriendPage: View {
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
         }
+        .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
+            if let friend = store.all.first(where: { $0.id == id }) {
+                Chip(systemImage: "chevron.left", label: "Friends") { dismiss() }
+                Spacer()
+                Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
+            }
+        }
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
         // Gone from the list (removed here or elsewhere): back to Friends.
@@ -47,23 +54,15 @@ struct FriendPage: View {
     }
 
     private func header(_ friend: FriendItem) -> some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.l) {
-            HStack {
-                Chip(systemImage: "chevron.left", label: "Friends") { dismiss() }
-                Spacer()
-                Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
-            }
-            HStack(spacing: NudgeSpace.m) {
-                FriendFace(name: friend.initialsName, photo: photos.photo(for: friend.contactId), size: 64)
-                VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-                    Text(friend.name).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Pips(friend.pips)
-                    Text(friend.status).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-                }
+        HStack(spacing: NudgeSpace.m) {
+            FriendFace(name: friend.initialsName, photo: photos.photo(for: friend.contactId), size: 64)
+            VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                Text(friend.name).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Pips(friend.pips)
+                Text(friend.status).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
         }
-        .padding(.top, NudgeSpace.s)
     }
 
     private func nudgesAbout(_ friend: FriendItem) -> some View {

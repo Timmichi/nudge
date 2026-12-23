@@ -11,13 +11,15 @@ struct NotificationsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.xl) {
-                Chip(systemImage: "chevron.left", label: "Back") { dismiss() }
                 Text("Notifications").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
                     .accessibilityAddTraits(.isHeader)
                 content
             }
             .padding(.horizontal, NudgeSpace.l)
             .padding(.bottom, NudgeSpace.xxl)
+        }
+        .pageBar(side: NudgeSpace.l, bottom: NudgeSpace.xl) {
+            Chip(systemImage: "chevron.left", label: "Back") { dismiss() }
         }
         .settingsBackground()
         .toolbar(.hidden, for: .navigationBar)

@@ -41,6 +41,7 @@ struct ListPage<Pinned: View, Content: View>: View {
         .contentMargins(.bottom, NudgeChrome.bottomHeight + NudgeSpace.xxl, for: .scrollContent)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
+        .fadesUnderBottomBar()
         .scrollDismissesKeyboard(.immediately)
         .overlay(alignment: .top) { pinned }
         .onScrollGeometryChange(for: CGFloat.self) {

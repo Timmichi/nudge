@@ -23,30 +23,29 @@ struct NotePageView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.l) {
-                HStack {
-                    Chip(systemImage: "chevron.left", label: "Notes") { dismiss() }
-                    Spacer()
-                    // A day never saved has nothing to delete.
-                    if store.page?.version != nil {
-                        Menu {
-                            Button("Delete note", systemImage: "trash", role: .destructive) {
-                                typing = nil
-                                Task { if await store.delete() { dismiss() } }
-                            }
-                        } label: {
-                            Chip(systemImage: "ellipsis", label: "More")
-                        }
-                        .buttonStyle(.plain)
-                        // A second Delete note while the first is out would send it twice.
-                        .disabled(store.deleting)
-                    }
-                }
-                .padding(.top, NudgeSpace.s)
                 content
             }
             .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
         }
         .scrollDismissesKeyboard(.interactively)
+        .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
+            Chip(systemImage: "chevron.left", label: "Notes") { dismiss() }
+            Spacer()
+            // A day never saved has nothing to delete.
+            if store.page?.version != nil {
+                Menu {
+                    Button("Delete note", systemImage: "trash", role: .destructive) {
+                        typing = nil
+                        Task { if await store.delete() { dismiss() } }
+                    }
+                } label: {
+                    Chip(systemImage: "ellipsis", label: "More")
+                }
+                .buttonStyle(.plain)
+                // A second Delete note while the first is out would send it twice.
+                .disabled(store.deleting)
+            }
+        }
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .bottom) { problem.padding(.bottom, NudgeSpace.l).padding(.horizontal, NudgeSpace.l) }

@@ -88,22 +88,7 @@ public struct PageHeaderBar<Trailing: View>: View {
         // The status bar's blank strip sits above the bar, so the top needs less than the bottom to look even.
         .padding(.top, 2)
         .padding(.bottom, NudgeSpace.m)
-        .background { frost }
-    }
-
-    /// The frost comes in as the list scrolls under the bar and fades out below it rather than stopping on a line.
-    private var frost: some View {
-        Rectangle().fill(.regularMaterial)
-            .mask {
-                VStack(spacing: 0) {
-                    Rectangle()
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 22)
-                }
-            }
-            .padding(.bottom, -14)
-            .opacity(collapse)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
+        .background { EdgeFrost(strength: collapse) }
     }
 }
 
