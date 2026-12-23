@@ -98,9 +98,12 @@ struct MoveCostLine: View {
     }
 }
 
-/// Above a promise's buttons before its day: doing it now ends the bonus. Quiet, as it asks nothing.
+/// Above a promise's buttons before its day: doing it now ends the bonus. Quiet, as it asks nothing. "(+40 ★)" goes
+/// once a second friend is on it, and with it the line's second row, so the line keeps the most height it has had:
+/// the card would drop a row under your finger as you add friends.
 struct EarlyKeepLine: View {
     let line: String
+    @State private var tallest: CGFloat = 0
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
@@ -108,7 +111,12 @@ struct EarlyKeepLine: View {
             Text(line).font(NudgeFont.text).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(NudgeColor.inkSoft)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            tallest = max(tallest, $0)
+        }
+        .frame(maxWidth: .infinity, minHeight: tallest, alignment: .topLeading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("early-keep")
     }

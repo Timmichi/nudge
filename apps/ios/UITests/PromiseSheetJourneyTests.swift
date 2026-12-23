@@ -169,7 +169,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
     /// Tim, 2026-12-21 (spec F4, "Everyone on a promise"): before its day, a tap on a face on the swiped-up card shows
     /// Remove above it; Remove takes the friend off with Saved · Undo, and Undo puts them back where they were. The only
     /// friend on a promise can't come off, and on the short card a tap does nothing. Break: the menu on the short card or
-    /// on the only friend, Remove not taking them off, or Undo not bringing them back.
+    /// on the only friend, Remove not taking them off, Undo not bringing them back, or the card moving as they come back.
     @MainActor
     func testTapAFaceToRemoveAndUndo() throws {
         let app = try launchWithJeun()
@@ -216,9 +216,12 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(waitUntil { !jeun.exists }, "Remove should take Jeun off")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Remove should save, with Undo")
         attachScreenshot(named: "faces-removed")
+        let bonusLine = app.descendants(matching: .any)["early-keep"]
+        let before = bonusLine.frame.minY
         undo.tap()
         XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Undo should put Jeun back")
         sleep(1)
+        XCTAssertEqual(bonusLine.frame.minY, before, accuracy: 1, "The bonus line should keep its height")
         XCTAssertLessThan(jeun.frame.minX, mia.frame.minX, "Jeun should be back in the old place, before Mia")
         attachScreenshot(named: "faces-undone")
     }
