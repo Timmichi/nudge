@@ -1,6 +1,6 @@
 // The cards in Nudge's answer (specs/010-nudge-agent, "The AI calls"), checked before the app sees them: every length
 // limit, days from the user's own words (rules/day-words.ts; a promise's day is today or later, a reminder pings in
-// the future, a ping with no time gets the hand-made card's default), and each person the friend Nudge picked from the
+// the future and has a time, or is only its day), and each person the friend Nudge picked from the
 // list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
@@ -325,28 +325,36 @@ function pingsFrom(
   return read;
 }
 
-// A reminder pings only when it has a time (Tim, 2026-12-22): with no day of its own, a ping with a day and no time
-// ("remind me Saturday to…" written as a ping) is its day instead, with no ping. With a day, an untimed ping the user
-// asked for ("the day before") stays, at 9 AM.
-function dayFromUntimedPing(card: Extract<CardForm, { kind: "reminder" }>): Extract<CardForm, { kind: "reminder" }> {
-  const untimed = card.pings.find((p) => given(p.time) === null);
-  if (untimed === undefined || given(card.happensOn) !== null) return card;
+// A reminder pings only when it has a time (Tim, 2026-12-22), so a ping with no time that is only the reminder's day
+// ("remind me Sunday to…" written as a ping, or in both places) is taken off, and is the day when the card has none it
+// can use. With two ("Friday and Sunday") the last is the day. One asked for beside its day ("the day before", "that
+// morning") stays, at 9 AM.
+type ReminderForm = Extract<CardForm, { kind: "reminder" }>;
+function withoutDayPings(card: ReminderForm, from: string, today: string): ReminderForm {
+  const untimed = card.pings.filter((p) => given(p.time) === null && given(p.timeWords) === null);
+  const read = (p: PingForm) => dayRead(p.day, p.dayAsDate, from, today);
+  const own = dayRead(given(card.happensOn), card.happensOnAsDate, from, today);
+  const last = own === null ? untimed.findLast((p) => read(p) !== null) : undefined;
+  const day = last === undefined ? own : read(last);
+  if (day === null) return card;
+  const onlyItsDay = (p: PingForm) => read(p) === day || (!/morning/i.test(p.day) && agreedDay(pingDayFor(p.day, from, day), given(p.dayAsDate)) === day);
   return {
     ...card,
-    happensOn: untimed.day,
-    happensOnAsDate: untimed.dayAsDate ?? null,
-    pings: card.pings.filter((p) => given(p.time) !== null),
+    ...(last === undefined ? {} : { happensOn: last.day, happensOnAsDate: last.dayAsDate ?? null }),
+    pings: card.pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)),
   };
 }
 
 function checkedCard(form: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
-  const card = form.kind === "reminder" ? dayFromUntimedPing(form) : form;
-  if (card.kind === "note") {
-    const { ids, unknown } = matched(card.friend === null ? [] : [card.friend], context.friends);
-    const line = shortened(put(card.line), fitsNote, whole);
+  if (form.kind === "note") {
+    const { ids, unknown } = matched(form.friend === null ? [] : [form.friend], context.friends);
+    const line = shortened(put(form.line), fitsNote, whole);
     if (length(line) < 1) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
+  // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
+  const from = form.dayFromNote == null || form.dayFromNote === 0 ? context.today : (context.noteDays[form.dayFromNote - 1] ?? null);
+  const card = form.kind === "reminder" && from !== null ? withoutDayPings(form, from, context.today) : form;
   const { ids, unknown } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const fits = card.kind === "promise" ? fitsTitle : fitsReminder;
   const sentBack = put(card.details);
@@ -358,8 +366,6 @@ function checkedCard(form: CardForm, context: Context, put: (text: string) => st
   // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
   // Words it can't read leave the day empty, so the card asks which day.
   // Checked against the date the model read the words as: when they disagree, no day, and the card asks.
-  // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
-  const from = card.dayFromNote == null || card.dayFromNote === 0 ? context.today : (context.noteDays[card.dayFromNote - 1] ?? null);
   const words = from === null ? null : card.kind === "promise" ? card.day : card.happensOn;
   const asDate = card.kind === "promise" ? card.dayAsDate : card.happensOnAsDate;
   // Pings counted from the card's day only when that day is still to come.
@@ -413,9 +419,11 @@ function checkedCard(form: CardForm, context: Context, put: (text: string) => st
   // A reminder with a day and no ping ("Remind me Sunday to…", the day put in happensOn) has no ping, as one made by
   // hand: it waits in the tray on Sunday (Tim, 2026-12-22: a reminder pings only when it has a time).
   // No ping left, when the user gave one (its time read two ways, gone by, or a day that can't be read) or a day that
-  // couldn't be read: the card asks when, so a time asked for is never dropped quietly (from /code-review).
+  // couldn't be read: the card asks when, so a time asked for is never dropped quietly (from /code-review). With its
+  // day and nothing lost, it never asks for a ping.
   const lost = card.pings.length > 0 || (given(card.happensOn) !== null && happensOn === null);
-  const needed = pings.length === 0 && lost && !asked.includes("pings") ? [...asked, "pings" as const] : asked.filter((field) => field !== "pings" || pings.length === 0);
+  const asksWhen = pings.length === 0 && (lost || (happensOn === null && asked.includes("pings")));
+  const needed = [...asked.filter((field) => field !== "pings"), ...(asksWhen ? ["pings" as const] : [])];
   return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };
 }
 
