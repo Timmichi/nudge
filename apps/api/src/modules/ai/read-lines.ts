@@ -20,8 +20,8 @@ import { addDates, foundAt } from "../notes/dates.js";
 import { currentFacts, factsFor } from "../notes/knows.js";
 import { yourFriends } from "../notes/save-page.js";
 import { capHit, logCall, MODEL } from "./calls.js";
-import { hasOtherMarker, mask } from "./contact-details.js";
-import { askOnce, formatOf, parsed, type Ai, type Wait } from "./nudges.js";
+import { hasOtherMarker } from "./contact-details.js";
+import { askOnce, formatOf, hiding, parsed, type Ai, type Wait } from "./nudges.js";
 
 // Lines a call reads; the rest wait for the next one.
 export const MOST_LINES = 50;
@@ -205,21 +205,24 @@ function requestFor(
     Array.from({ length: ABOVE }, (_, i) => pages.find((p) => p.noteId === line.noteId && p.position === line.position - ABOVE + i))
       .filter((p): p is PageLine => p !== undefined && (p.me || p.friendIds.some((id) => refOf.has(id))) && !soundsLikeCrisis(p.text))
       .map((p) => ({ text: p.text, about: [...p.friendIds.flatMap((id) => refOf.get(id) ?? []), ...(p.me ? ["me"] : [])] }));
-  const sent = lines.map((line, i) => ({ ref: `l${String(i + 1)}`, text: line.text, above: above(line) }));
-  // One set of markers for every text sent; none are put back.
-  const texts = [...sent.flatMap((l) => [l.text, ...l.above.map((x) => x.text)]), ...known.map((k) => k.text)];
-  const masked = mask(texts, 0).texts;
-  let next = 0;
-  const take = () => masked[next++] ?? "";
-  const maskedLines = sent.map((l) => ({ ref: l.ref, text: take(), above: l.above.map((x) => ({ text: take(), about: x.about })) }));
-  const maskedKnown = known.map((k) => ({ ref: k.ref, about: k.friendIds.flatMap((id) => refOf.get(id) ?? []), text: take() }));
+  // One set of markers for every text and name sent; none are put back.
+  const hide = hiding();
+  const sent = {
+    friends: friends.map((f) => ({ ref: f.ref, name: hide(plainName(f.shortName)) })),
+    lines: lines.map((line, i) => ({
+      ref: `l${String(i + 1)}`,
+      text: hide(line.text),
+      above: above(line).map((x) => ({ text: hide(x.text), about: x.about })),
+    })),
+    known: known.map((k) => ({ ref: k.ref, about: k.friendIds.flatMap((id) => refOf.get(id) ?? []), text: hide(k.text) })),
+  };
   return {
     model: MODEL,
     // About 100 tokens of answer per line, with room to spare.
     max_tokens: 1_000 + 150 * lines.length,
     output_config: { effort: "low", format: formatOf(Answer) },
     system: SYSTEM,
-    messages: [{ role: "user", content: JSON.stringify({ friends: friends.map((f) => ({ ref: f.ref, name: plainName(f.shortName) })), lines: maskedLines, known: maskedKnown }) }],
+    messages: [{ role: "user", content: JSON.stringify(sent) }],
   };
 }
 

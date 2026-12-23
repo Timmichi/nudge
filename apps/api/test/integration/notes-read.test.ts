@@ -465,6 +465,17 @@ describe("readLines", () => {
     expect(requests.map((r) => r.lines.map((l) => l.text))).toEqual([["Noah's new number is [phone 1]"]]);
   });
 
+  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent, a friend's name too, with one set
+  // of markers a call. Break: a number or email saved in a name sent as typed.
+  it("hides a phone number or email saved in a friend's name", async () => {
+    await friend(a, "Lena 415 555 0142");
+    await friend(a, "Omar omar@example.com");
+    await save(a, [line("Lena's number is 415 555 0142")]);
+    await read(a);
+    expect(requests[0]?.friends.map((f) => f.name).sort()).toEqual(["Lena [phone 1]", "Noah", "Omar [email 1]", "Priya"]);
+    expect(requests[0]?.lines.map((l) => l.text)).toEqual(["Lena's number is [phone 1]"]);
+  });
+
   // Spec 010, "Fixed words": an Allow on older words counts as none. Break: lines sent on words that never said they
   // would be.
   it("reads nothing on an Allow from before today's words", async () => {
