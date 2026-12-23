@@ -37,12 +37,12 @@ const logged = async (userId: string) =>
     )
   ).rows;
 
-function fakeAnthropic(reply: Message | Error) {
+function fakeAnthropic(reply: Message | Error | ((request: MessageCreateParamsNonStreaming) => Message)) {
   const sent: { request: MessageCreateParamsNonStreaming; within: number | undefined }[] = [];
   const ai: Ai = {
     ask: (request, wait) => {
       sent.push({ request, within: wait?.within });
-      return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
+      return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(typeof reply === "function" ? reply(request) : reply);
     },
     report: () => undefined,
   };
@@ -157,15 +157,24 @@ describe("draftText", () => {
       text: "Hey Noah, my new number is +1 (415) 555–0199. Text me!",
     });
     expect(userContent(anthropic.sent)).toEqual({
-      friend: "Noah [phone 2]",
+      friend: "Noah",
       what: "Send Noah my number, [phone 1]",
       details: "Or my email, [email 1]",
       kind: "text",
     });
     const other = await draftText(fakeAnthropic(answer("[Phone 1] is me! Or [email 1]")).ai, pool, user, bubble, draft, NOW);
     expect(other).toEqual({ status: "drafted", text: "+1 (415) 555–0199 is me! Or a$&b@example.com" });
-    // The number in the friend's name isn't for the text: no draft, instead of one with a hole or a marker.
+    // A marker that isn't the bubble's: no draft, instead of one with a hole or a marker.
     expect(await draftText(fakeAnthropic(answer("Hey Noah [phone 2]")).ai, pool, user, bubble, draft, NOW)).toEqual({ status: "nudge_unavailable" });
+  });
+
+  // Spec 010, decision 11: a name goes without the number saved in it. Break: "Noah [phone 1]" sent, so a draft that
+  // copies the name comes back empty.
+  it("drafts a text that copies the name of a friend saved with a number", async () => {
+    const { user, draft } = await newUser();
+    const anthropic = fakeAnthropic((request) => answer(`Hey ${(userContent([{ request }]) as { friend: string }).friend}, how did it go?`));
+    const drafted = await draftText(anthropic.ai, pool, user, { ...ask, shortName: "Noah 212 555 0177" }, draft, NOW);
+    expect(drafted).toEqual({ status: "drafted", text: "Hey Noah, how did it go?" });
   });
 
   // A change must keep the details in your words now, and may use the bubble's. "A marker from change is never put

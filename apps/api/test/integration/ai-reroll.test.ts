@@ -36,13 +36,13 @@ const logged = async (userId: string) =>
   (await pool.query<{ purpose: string; result: string }>("select purpose, result from ai_calls where user_id = $1", [userId]))
     .rows;
 
-// Anthropic, faked: answers `reply` (or throws it), and keeps what it was sent and how long it may wait.
-function fakeAnthropic(reply: Message | Error) {
+// Anthropic, faked: answers `reply` (or throws it, or works it out from what was sent), and keeps what it was sent and how long it may wait.
+function fakeAnthropic(reply: Message | Error | ((request: MessageCreateParamsNonStreaming) => Message)) {
   const sent: { request: MessageCreateParamsNonStreaming; within: number | undefined }[] = [];
   const ai: Ai = {
     ask: (request, wait) => {
       sent.push({ request, within: wait?.within });
-      return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
+      return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(typeof reply === "function" ? reply(request) : reply);
     },
     report: () => undefined,
   };
@@ -102,12 +102,21 @@ describe("rerollNudge", () => {
     const anthropic = fakeAnthropic(answer([ring, coffee]));
     expect(await rerollNudge(anthropic.ai, pool, user, tell, NOW)).toEqual({ status: "rerolled", nudge: coffee });
     expect(userContent(anthropic.sent)).toEqual({
-      friend: { name: "Noah [email 1]", rhythm: "every 7 days", due: "Sat Mar 15", recent: [{ title: "Text [phone 1]", countsAs: "text", outcome: "done" }] },
+      friend: { name: "Noah", rhythm: "every 7 days", due: "Sat Mar 15", recent: [{ title: "Text [phone 1]", countsAs: "text", outcome: "done" }] },
       current: { text: "Call [phone 1]", details: "Or write to [email 1].", countsAs: "call" },
       how: 'What the user wants, in "wants".',
       wants: "use his new number, [phone 2]",
     });
     expect(await rerollNudge(fakeAnthropic(answer([ring])).ai, pool, user, tell, NOW)).toEqual({ status: "nudge_unavailable" });
+  });
+
+  // Spec 010, decision 11: a name goes without the email saved in it. Break: "Noah [email 1]" sent, so a nudge that
+  // copies the name is skipped and the reroll gives nothing.
+  it("gives a nudge that copies the name of a friend saved with an email", async () => {
+    const friend = { ...ask.friend, shortName: "Noah noah@example.com" };
+    const call = (name: string) => ({ text: `Call ${name}`, details: "", countsAs: "call" });
+    const anthropic = fakeAnthropic((request) => answer([call((userContent([{ request }]) as { friend: { name: string } }).friend.name)]));
+    expect(await rerollNudge(anthropic.ai, pool, await newUser(), { ...ask, friend }, NOW)).toEqual({ status: "rerolled", nudge: call("Noah") });
   });
 
   // Prompt injection. Break: trusting what comes back when your words ask for another format; it's checked like any

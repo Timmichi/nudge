@@ -128,6 +128,11 @@ export function hasOtherMarker(answer: string, kept: Map<string, string>): boole
 export const withoutOthers = (text: string, kept: Map<string, string>): string =>
   text.replace(MARKER, (marker) => (kept.has(marker.trim()) ? marker : "")).trim();
 
+// A masked name with every marker taken out, and the brackets or dash around it: "Lena (cell [phone 1])" and
+// "Lena - [phone 1]" are "Lena".
+const IN_NAME = /(?:\s*\([^()]*|[\s<\p{Pd},;:|/]*)\[(?:email|phone) \d+\][\s)>\p{Pd},;:|/]*/giu;
+export const nameWithoutMarkers = (name: string): string => name.replace(IN_NAME, " ").trim();
+
 // A field of an answer that needn't keep every detail (one card of several): the details it has put back, any other
 // marker taken out.
 export function putBack(answer: string, kept: Map<string, string>): string {

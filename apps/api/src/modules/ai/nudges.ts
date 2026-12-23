@@ -12,7 +12,7 @@ import { firstPassing } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
 import type { FriendNotes } from "../notes/for-ai.js";
-import { hasOtherMarker, masker } from "./contact-details.js";
+import { hasOtherMarker, masker, nameWithoutMarkers } from "./contact-details.js";
 import { notesBlocks, notesTextsOf } from "./saved-notes.js";
 import { capHit, logCall, MODEL, type AiUser, type Call, type CallResult, type Cap, type Db, type Purpose } from "./calls.js";
 
@@ -170,9 +170,15 @@ export function hiding(): Hide {
   const { masked } = masker();
   return (text) => masked(text, false);
 }
+// A friend's plain name as sent: "Lena 415 555 0142" goes as "Lena", as an answer copying a marker from her name would be
+// thrown away. A name that's only a number goes as its marker.
+export function nameSent(shortName: string, hide: Hide): string {
+  const hidden = hide(plainName(shortName));
+  return nameWithoutMarkers(hidden) || hidden;
+}
 export const friendHidden = (friend: FriendToWrite, hide: Hide): FriendToWrite => ({
   ...friend,
-  shortName: hide(plainName(friend.shortName)),
+  shortName: nameSent(friend.shortName, hide),
   recent: friend.recent.map((bubble) => ({ ...bubble, title: hide(bubble.title) })),
 });
 

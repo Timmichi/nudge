@@ -481,6 +481,30 @@ describe("readLines", () => {
     expect((await pool.query("select known_text from note_lines where id = $1", [veg.id])).rows).toEqual([{ known_text: "Lena is vegetarian" }]);
   });
 
+  // Spec 015: a first name two friends share is asked about ("Sam?"), for a tap. Two friends who are both "Lena" without
+  // the number saved in one's name are asked about the same way. Break: the line given to the Lena the AI picked, or
+  // only one of them offered.
+  it("asks Lena? when two friends are both Lena without the number saved in a name", async () => {
+    const lena = await friend(a, "Lena");
+    const other = await friend(a, "Lena 415 555 0142");
+    const veg = line("Lena is vegetarian");
+    const moving = line("lena is moving");
+    await save(a, [veg, moving]);
+    answerFor = (sent) => [
+      { ref: ref(sent, veg.text), who: [friendRef(sent, "Lena")] },
+      {
+        ref: ref(sent, moving.text),
+        who: ["unsure"],
+        unsure: [{ said: "lena", likely: sent.friends.filter((f) => f.name === "Lena").map((f) => f.ref), person: "p1" }],
+      },
+    ];
+    await read(a);
+    expect((await page(a)).lines.map((l) => [l.tags, l.unsure])).toEqual([
+      [[], [{ said: "Lena", friendIds: [lena, other] }]],
+      [[], [{ said: "lena", friendIds: [lena, other] }]],
+    ]);
+  });
+
   // Spec 010, "Fixed words": an Allow on older words counts as none. Break: lines sent on words that never said they
   // would be.
   it("reads nothing on an Allow from before today's words", async () => {

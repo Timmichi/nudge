@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasOtherMarker, mask, putBack, unmask } from "../src/modules/ai/contact-details.js";
+import { hiding, nameSent } from "../src/modules/ai/nudges.js";
 
 // Phone numbers and emails never go to the AI (specs/010-nudge-agent, decision 11), and your own come back exactly.
 const sent = (text: string): string => mask([text], 1).texts[0] ?? "";
@@ -125,5 +126,28 @@ describe("unmask", () => {
     const answer = "[Phone 1] is my number.";
     expect([unmask(answer, kept), putBack(answer, kept)]).toEqual(["415-555-0132 is my number.", "415-555-0132 is my number."]);
     expect([hasOtherMarker(answer, kept), hasOtherMarker("[Phone 2]", kept)]).toEqual([false, true]);
+  });
+});
+
+// A friend's name goes without the number or email saved in it, as a nudge or draft may copy the name (from /code-review).
+// Break: "Call Lena ()" or "Call Lena -" shown to you, a part of the name lost with the number, or a name that is only
+// contact details sent as "()".
+describe("nameSent", () => {
+  it.each([
+    ["Lena 415 555 0142", "Lena"],
+    ["Lena (lena@x.com)", "Lena"],
+    ["Lena <lena@x.com>", "Lena"],
+    ["Lena (415 555 0142)", "Lena"],
+    ["Lena (cell 415 555 0142)", "Lena"],
+    ["Lena - 415 555 0142", "Lena"],
+    ["Lena: 415 555 0142 / lena@x.com", "Lena"],
+    ["Lena (work) 415 555 0142", "Lena (work)"],
+    ["Sam 415 555 0142 K.", "Sam K."],
+    ["Sam K.", "Sam K."],
+    ["Lena (Bob)", "Lena (Bob)"],
+    ["415 555 0142", "[phone 1]"],
+    ["(lena@x.com)", "([email 1])"],
+  ])("sends %j as %j", (saved, sentAs) => {
+    expect(nameSent(saved, hiding())).toBe(sentAs);
   });
 });
