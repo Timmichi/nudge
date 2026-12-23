@@ -7,7 +7,7 @@ public struct TokensGallery: View {
 
     private let colors: [(String, Color)] = [
         ("background", NudgeColor.background), ("backgroundDeep", NudgeColor.backgroundDeep),
-        ("softPage", NudgeColor.softPage), ("skyWash", NudgeColor.skyWash), ("headerLine", NudgeColor.headerLine),
+        ("softPage", NudgeColor.softPage), ("skyWash", NudgeColor.skyWash),
         ("cardEdge", NudgeColor.cardEdge),
         ("paper", NudgeColor.paper), ("ink", NudgeColor.ink),
         ("inkSoft", NudgeColor.inkSoft), ("quiet", NudgeColor.quiet), ("line", NudgeColor.line),

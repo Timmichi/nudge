@@ -13,8 +13,6 @@ public enum NudgeColor {
     public static let softPage = Color(light: 0xF5F7FA, dark: 0x0A0B0F)
     /// The faint wash of Today's sky over the top of the soft page (light only).
     public static let skyWash = Color(light: 0x9CC7F2, dark: 0x0A0B0F, darkAlpha: 0)
-    /// The header's small line ("MON, DEC 14", "14 FRIENDS"): a dark blue that reads at a glance.
-    public static let headerLine = Color(light: 0x1F458C, dark: 0xAEB6C8)
     /// A white card's edge on the soft page.
     public static let cardEdge = Color(light: 0x1C2742, lightAlpha: 0.06, dark: 0xFFFFFF, darkAlpha: 0.10)
     /// A white card's shadow on the soft page; none on Obsidian's black.

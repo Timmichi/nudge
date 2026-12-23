@@ -96,21 +96,6 @@ struct ComingUpMonth: Identifiable, Equatable {
         return items.flatMap { $0.friends.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
     }
 
-    /// The header's small line on Coming up: "3 promises · 2 reminders ahead", leaving out a part that's 0 (spec 012,
-    /// "Smaller rules"), "Nothing planned yet", or "What's ahead" until the list is read.
-    var countLine: String {
-        guard case .loaded(let days, let months) = state else { return "What's ahead" }
-        let all = days + months.flatMap(\.days)
-        let promises = all.reduce(0) { $0 + $1.items.count }
-        // No day yet too, since the list shows its line.
-        let reminders = all.reduce(0) { $0 + $1.reminders.count } + noDayYet.count
-        let parts = [
-            promises == 0 ? nil : promises == 1 ? "1 promise" : "\(promises) promises",
-            reminders == 0 ? nil : reminders == 1 ? "1 reminder" : "\(reminders) reminders",
-        ].compactMap(\.self)
-        return parts.isEmpty ? "Nothing planned yet" : parts.joined(separator: " · ") + " ahead"
-    }
-
     func load() async {
         readsStarted += 1
         let read = readsStarted

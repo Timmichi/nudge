@@ -58,21 +58,6 @@ import Testing
         #expect(days.first?.reminders.map(\.what) == ["Send Sam the photos"])
         #expect(months.first?.days.first?.reminders.map(\.what) == ["Book flights"])
         #expect(store.noDayYet.map(\.what) == ["Fix the bike"])
-        #expect(store.countLine == "1 promise · 3 reminders ahead")
-    }
-
-    // "Smaller rules": the header leaves out a part that's 0, and counts No day yet with the reminders. Break: "0
-    // promises", or "Nothing planned yet" with reminders ahead.
-    @Test func theHeaderCountsBoth() async {
-        let json =
-            #"{"days":[{"date":"2026-12-13","name":"Sun","items":["#
-            + #"{"type":"reminder","reminder":\#(Self.reminder("r1", "Call Mom", day: "2026-12-13"))}]}],"#
-            + #""months":[],"noDayYet":[]}"#
-        #expect(await loaded(json).countLine == "1 reminder ahead")
-        #expect(await loaded(#"{"days":[],"months":[],"noDayYet":[]}"#).countLine == "Nothing planned yet")
-        // No day yet counts too: the list shows its line. Break: "Nothing planned yet" over "No day yet · 1".
-        let noDay = #"{"days":[],"months":[],"noDayYet":[\#(Self.reminder("r2", "Fix the bike", day: nil))]}"#
-        #expect(await loaded(noDay).countLine == "1 reminder ahead")
     }
 
     // Spec 6: the Reminders chip shows only reminders, Promises only promises, and a day with nothing left goes.
