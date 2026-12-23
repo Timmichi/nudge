@@ -96,9 +96,9 @@ public struct ChatPromiseFields: View {
     ///   - time: the time, worded; nil for none ("Add a time").
     ///   - countsAs: the kind; nil on a promise for just you, whose row then says so quietly and can't be changed, as
     ///     the New promise sheet has no Counts as for Me. The row stays, so the card never changes size.
-    ///   - reminder: when the reminder pings ("Fri 6:00 PM"); nil for none, and the row reads "Add a reminder", quiet,
-    ///     as an empty time does. The row is always there, so the card never changes size. The chat can't change a
-    ///     promise's reminder yet, so the row has no Change and can't be tapped.
+    ///   - reminder: when the reminder pings ("Fri 6:00 PM"); nil for none, and the row says "No reminder", quietly.
+    ///     The row is always there, so the card never changes size. The chat can't change a promise's reminder yet, so
+    ///     the row has no Change, can't be tapped, and never reads as something to add.
     ///   - changed: the parts the last change touched, lit for a moment.
     ///   - editing: the part being changed at the bottom of the chat, pink until kept or put back.
     ///   - guessed: the day or time that is Nudge's guess ("this weekend"), in its chip with a "?" until you pick it.
@@ -160,9 +160,8 @@ public struct ChatPromiseFields: View {
                 }
                 countsAsRow
                 FieldRow(
-                    systemImage: "bell", label: "Remind me",
-                    value: reminder ?? (saved ? "No reminder" : "Add a reminder"), trailing: .none, oneLine: true,
-                    empty: reminder == nil)
+                    systemImage: "bell", label: "Remind me", value: reminder ?? "No reminder", trailing: .none,
+                    oneLine: true, empty: reminder == nil)
                 row(.details) {
                     FieldRow(
                         systemImage: "text.alignleft",
@@ -355,8 +354,8 @@ public struct ChatCardsStates: View {
                 } footer: {
                     NudgeButton("Promise it", systemImage: "checkmark") {}
                 }
-                // No time and no details: both rows say so, quietly, at the same height. Three pings, the first a date away: the
-                // row ends in "…" rather than growing. The words are being changed.
+                // No time and no details: both rows say so, quietly, at the same height. Three pings, the first a date
+                // away, on one line. The words are being changed.
                 ChatCard(eyebrow: "New promise · Noah") {
                     ChatPromiseFields(
                         what: "Dinner with Noah at Lucia's on the corner of 5th", details: "", who: "Noah",

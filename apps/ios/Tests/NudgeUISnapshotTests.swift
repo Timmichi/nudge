@@ -215,7 +215,7 @@ struct NudgeUISnapshotTests {
 
     /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
     /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
-    /// waiting day losing "Needed" or its pink, a card with no pings losing its quiet "Add a reminder" row (the card would
+    /// waiting day losing "Needed" or its pink, a card with no pings losing its quiet "No reminder" row (the card would
     /// change size when pings come), or the note losing "Goes in today's note".
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
