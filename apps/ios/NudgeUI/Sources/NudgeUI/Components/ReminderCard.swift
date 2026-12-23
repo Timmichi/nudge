@@ -49,15 +49,25 @@ public struct ReminderFields<Details: View>: View {
         }
     }
 
+    /// What was on the friend's line is gone before what takes its place shows.
+    private static var swap: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.1)),
+            removal: .opacity.animation(.easeOut(duration: 0.1)))
+    }
+
     private func fields(details: some View, showsDetails: Bool, who: Bubble.Person?) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             if who != nil || !showsDetails {
                 HStack(spacing: NudgeSpace.l) {
                     if let who {
-                        FriendChip(person: who, remove: removeWho).layoutPriority(1).transition(.opacity)
+                        FriendChip(person: who, remove: removeWho).layoutPriority(1).transition(Self.swap)
                     }
                     // The chip gets the rest of the row, so only a very long name is cut.
-                    if !showsDetails { more("+ Details", action: addDetails).fixedSize() }
+                    if !showsDetails {
+                        // Another one with a face than without, so it never slides across the name.
+                        more("+ Details", action: addDetails).fixedSize().id(who == nil).transition(Self.swap)
+                    }
                 }
                 // As tall with nobody named, so the day under it doesn't move when a face appears.
                 .frame(minHeight: 34)
