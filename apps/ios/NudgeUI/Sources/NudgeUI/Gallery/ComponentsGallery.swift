@@ -55,6 +55,7 @@ public struct ComponentsGallery: View {
                 AskingBubbleStates()
                 Text("What Nudge knows").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeKnowsStates()
+                NudgeKnowsAllStates()
                 Text("Notes list").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NoteDayRowStates()
                 Text("Note line").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

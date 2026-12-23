@@ -76,15 +76,7 @@ public struct NudgeKnows: View {
             } else {
                 words(item).accessibilityElement(children: .combine)
             }
-            Button {
-                act(.remove(item.id))
-            } label: {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(NudgeColor.inkSoft)
-                    .frame(width: 30, height: 30).background(Circle().fill(NudgeColor.ink.opacity(0.05)))
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remove \u{201C}\(item.text)\u{201D}")
+            RemoveKnown(item.text) { act(.remove(item.id)) }
         }
         .padding(.vertical, 1)
     }
