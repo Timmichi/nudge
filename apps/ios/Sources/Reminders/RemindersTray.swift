@@ -379,13 +379,8 @@ private struct TrayRow: View {
     /// Which way it was last swiped, kept while it springs home.
     @State private var right = true
     @State private var width: CGFloat = 320
-    /// Whether this drag is sideways (a swipe) or up and down (a scroll), decided once as it starts.
-    @State private var sideways: Bool?
     /// Past the line: letting go ticks or deletes it.
     @State private var armed = false
-    /// A finger is on it. Goes false when iOS cancels a drag too (a scroll or the menu takes over), which skips
-    /// `onEnded`, so the row still springs back.
-    @GestureState private var dragging = false
     /// Deleted and sliding out: it takes no more taps or swipes.
     @State private var leaving = false
     /// Drops the tap each swipe's lift sends, and no other.
@@ -450,12 +445,7 @@ private struct TrayRow: View {
                     delete: { Task { await store.delete(reminder) } })
             }
         }
-        // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
-        .simultaneousGesture(swipe, including: changing == nil ? .all : .subviews)
-        .onChange(of: dragging) { _, now in
-            // Cancelled: `onEnded` never came, so the drag's state is still set.
-            if !now && sideways != nil { settle() }
-        }
+        .gesture(swipe)
         .accessibilityAction(named: reminder.done ? "Not done" : "Edit") { reminder.done ? untick() : edit() }
         .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
     }
@@ -534,55 +524,47 @@ private struct TrayRow: View {
         if let turning, !moved { moves(to: turning, after: .zero) }
     }
 
-    /// Right past the line ticks it, left past the line deletes it; short of it the row springs back. Only a sideways
-    /// drag: an up-and-down one scrolls.
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .updating($dragging) { _, state, _ in state = true }
-            .onChanged { drag in
-                let move = drag.translation
-                if sideways == nil {
-                    sideways = abs(move.width) > abs(move.height) * 1.2
-                    if sideways == true {
-                        taps.began()
-                        if !moved { moving?.cancel() }
-                        swipesBack = turning ?? reminder.done
-                    }
-                }
-                guard sideways == true else { return }
-                right = move.width > 0
-                // Some pull past the tick line, none towards delete.
-                offset =
-                    move.width > Swipe.completeAt
-                    ? Swipe.completeAt + (move.width - Swipe.completeAt) * Swipe.pull : move.width
-                let past = move.width > 0 ? move.width >= Swipe.completeAt : -move.width >= deleteAt
-                if past != armed {
-                    armed = past
-                    if past { ReminderFeedback.shared.crossedLine() }
-                }
-            }
-            .onEnded { _ in
-                let wasSideways = sideways == true
-                let wasArmed = armed
-                sideways = nil
-                armed = false
-                guard wasSideways else { return }
-                let swipe = taps.swipes
-                Task {
-                    // The lift's tap comes right after; if none came, the next tap is a real one.
-                    try? await Task.sleep(for: .milliseconds(300))
-                    taps.noTap(after: swipe)
-                }
-                if wasArmed && offset > 0 {
-                    withAnimation(Swipe.ticked) { offset = 0 }
-                    if turning != nil { takeBack() } else if reminder.done { untick() } else { tick() }
-                } else if wasArmed && offset < 0 {
-                    leave()
-                } else {
-                    withAnimation(Swipe.back) { offset = 0 }
-                    moveOn()
-                }
-            }
+    private var swipe: SidewaysDrag {
+        SidewaysDrag(
+            enabled: changing == nil, onBegan: startSwipe, onMoved: slide, onEnded: letGo, onCancelled: settle)
+    }
+
+    private func startSwipe() {
+        taps.began()
+        if !moved { moving?.cancel() }
+        swipesBack = turning ?? reminder.done
+    }
+
+    private func slide(to across: CGFloat) {
+        right = across > 0
+        // Some pull past the tick line, none towards delete.
+        offset = across > Swipe.completeAt ? Swipe.completeAt + (across - Swipe.completeAt) * Swipe.pull : across
+        let past = across > 0 ? across >= Swipe.completeAt : -across >= deleteAt
+        if past != armed {
+            armed = past
+            if past { ReminderFeedback.shared.crossedLine() }
+        }
+    }
+
+    /// Right past the line ticks it, left past the line deletes it; short of it the row springs back.
+    private func letGo() {
+        let wasArmed = armed
+        armed = false
+        let swipe = taps.swipes
+        Task {
+            // The lift's tap comes right after; if none came, the next tap is a real one.
+            try? await Task.sleep(for: .milliseconds(300))
+            taps.noTap(after: swipe)
+        }
+        if wasArmed && offset > 0 {
+            withAnimation(Swipe.ticked) { offset = 0 }
+            if turning != nil { takeBack() } else if reminder.done { untick() } else { tick() }
+        } else if wasArmed && offset < 0 {
+            leave()
+        } else {
+            withAnimation(Swipe.back) { offset = 0 }
+            moveOn()
+        }
     }
 
     /// Slides out of its place, then is deleted.
@@ -605,13 +587,11 @@ private struct TrayRow: View {
 
     /// A drag iOS cancelled: back into place, ready for the next one.
     private func settle() {
-        let wasSideways = sideways == true
-        sideways = nil
         armed = false
         taps.noTap(after: taps.swipes)
         guard !leaving else { return }
         withAnimation(Swipe.back) { offset = 0 }
-        if wasSideways { moveOn() }
+        moveOn()
     }
 }
 

@@ -874,6 +874,8 @@ final class ReminderJourneyTests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: -0.6, dy: 0.5)))
         let undo = app.buttons["Undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Deleting it should show the Undo pill")
+        XCTAssertTrue(app.buttons["Reminders, 6 left"].exists, "A swipe left should delete it")
+        XCTAssertFalse(app.buttons["Done, 1"].exists, "A swipe left shouldn't tick it")
         attachScreenshot(named: "8-long-tray")
         let tray = app.descendants(matching: .any)["reminders-tray"]
         XCTAssertLessThan(undo.frame.maxY, tray.frame.minY, "The tray should stay below the Undo pill")

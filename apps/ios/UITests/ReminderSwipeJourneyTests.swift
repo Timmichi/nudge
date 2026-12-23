@@ -120,6 +120,60 @@ final class ReminderSwipeJourneyTests: XCTestCase {
         XCTAssertFalse(app.buttons["Done, 1"].exists, "Done should be gone with nothing in it")
     }
 
+    /// Tim, 2026-12-23: "I can't scroll when there are more than four reminders." A drag up or down scrolls the tray
+    /// wherever on a row it starts, and ticks nothing; a slow swipe still ticks. Break: a row keeping the drag for its own
+    /// swipe, or a swipe judged by its speed, which is 0 as a slow one sets off.
+    @MainActor
+    func testADragUpOrDownOnARowScrollsALongTray() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        let reminders = [
+            "Call the dentist", "Buy milk", "Water the plants", "Pay rent", "Book a haircut",
+            "Return the library books", "Order a cake",
+        ]
+        for (index, what) in reminders.enumerated() {
+            plus.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+            app.typeText("\(what)\n")
+            XCTAssertTrue(app.buttons["Reminders, \(index + 1) left"].waitForExistence(timeout: 10))
+        }
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
+        app.buttons["Reminders, 7 left"].tap()
+        XCTAssertTrue(app.buttons["Water the plants"].waitForExistence(timeout: 5), "The tray should list them")
+        // The fourth from the top: it shows before and after the scroll.
+        let words = reminders.map { app.buttons[$0] }.sorted { $0.frame.minY < $1.frame.minY }[3]
+        XCTAssertTrue(words.isHittable, "The row to drag should show")
+
+        let onTheRow = words.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        for (place, start) in [
+            ("words", onTheRow),
+            (
+                "tick box",
+                app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Mark done", words.label))
+                    .firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            ),
+            ("end of the row", onTheRow.withOffset(CGVector(dx: 120, dy: 0))),
+        ] {
+            let top = words.frame.minY
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
+            XCTAssertLessThan(words.frame.minY, top - 60, "A drag up on the \(place) should scroll the tray")
+            onTheRow.press(forDuration: 0.05, thenDragTo: onTheRow.withOffset(CGVector(dx: 0, dy: 200)))
+            XCTAssertEqual(words.frame.minY, top, accuracy: 2, "A drag down should scroll it back to the top")
+        }
+        XCTAssertTrue(app.buttons["Reminders, 7 left"].exists, "Scrolling should tick nothing")
+
+        let slow = words.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        slow.press(
+            forDuration: 0, thenDragTo: slow.withOffset(CGVector(dx: 220, dy: 0)),
+            withVelocity: XCUIGestureVelocity(200),
+            thenHoldForDuration: 0)
+        XCTAssertTrue(app.buttons["Reminders, 6 left"].waitForExistence(timeout: 10), "A slow swipe should tick it")
+    }
+
     /// A reminder whose ping is still to come asks first (spec 012): Mark it done.
     @MainActor
     private func markItDone(_ app: XCUIApplication) {
