@@ -67,7 +67,10 @@ extension TodayStore {
         let today = board?.days.first?.date ?? NudgeDay.of(.now)
         let started = ContinuousClock.now
         if board?.days.dropFirst().first?.date == day { flying = asked.id }
-        await save("Promise it", hiding: instead ? asked.reminder.id : nil, bubble: asked.id) { [api, asked] in
+        await save(
+            "Promise it", hiding: instead ? asked.reminder.id : nil,
+            bubble: instead ? Self.promise(insteadOf: asked.reminder.id) : asked.id
+        ) { [api, asked] in
             await PromiseCalls.make(
                 api, id: asked.id, asked.fields(on: day), reminder: instead ? asked.pings(after: .now) : nil,
                 fromReminderId: instead ? asked.reminder.id : nil)

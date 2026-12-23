@@ -66,6 +66,7 @@ extension TodayStore {
     /// 2026-12-22: done, it sat under Done with a green tick as if the plan had already happened). It waits in
     /// Settings → Recently deleted for 30 days like any deleted reminder.
     func reminderBecamePromise(_ reminder: ReminderItem) async {
+        dropPromise(insteadOf: reminder.id)
         await save("Reminder made a promise", hiding: reminder.id) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)
         } then: { _ in
@@ -91,6 +92,7 @@ extension TodayStore {
         let fields = ReminderDraft(
             what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
             pings: reminder.pings)
+        dropPromise(insteadOf: reminder.id)
         return await save("Change reminder words", hiding: nil) { [api] in
             await ReminderCalls.change(api, before, to: fields)
         } then: { _ in
@@ -110,6 +112,7 @@ extension TodayStore {
         var changed = before
         change(&changed)
         guard changed != before else { return true }
+        dropPromise(insteadOf: reminder.id)
         let fields = changed
         return await save("Change reminder", hiding: nil) { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
@@ -121,6 +124,7 @@ extension TodayStore {
     /// Made, or changed (`changed`, with its words): the pill says so, and Today and Coming up read again so the tray
     /// has it.
     func reminderSaved(_ reminder: ReminderItem, changed: Bool = false) async {
+        if changed { dropPromise(insteadOf: reminder.id) }
         show(changed ? .note("Reminder changed", detail: reminder.what) : .note("Reminder saved", detail: nil))
         await load()
         if let afterSave { Task { await afterSave() } }
@@ -152,6 +156,7 @@ extension TodayStore {
         answeringReminders.insert(reminder.id)
         defer { answeringReminders.remove(reminder.id) }
         showDone(reminder.id, true)
+        dropPromise(insteadOf: reminder.id)
         await save(
             "Reminder done", hiding: nil, bubble: reminder.id,
             ifFailed: { [weak self] in self?.showDone(reminder.id, false) },
@@ -187,6 +192,7 @@ extension TodayStore {
         let day = choice.day(from: today)
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
+        dropPromise(insteadOf: reminder.id)
         await save("Reminder new day", hiding: reminder.id) { [api] in
             await ReminderCalls.newDay(api, id: reminder.id, actionId: actionId, day: day)
         } then: { [weak self] _ in
@@ -199,7 +205,8 @@ extension TodayStore {
     /// was deleted.
     @discardableResult
     func delete(_ reminder: ReminderItem) async -> Bool {
-        await save("Delete reminder", hiding: reminder.id) { [api] in
+        dropPromise(insteadOf: reminder.id)
+        return await save("Delete reminder", hiding: reminder.id) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)
         } then: { [weak self] _ in
             self?.show(

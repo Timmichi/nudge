@@ -681,6 +681,17 @@ import SwiftUI
         retries.removeAll { $0.bubble == id && $0.words != nil }
     }
 
+    /// The reminder was changed, done or deleted: Promise it, waiting to be tried again, would make the promise from its
+    /// old words and delete it.
+    func dropPromise(insteadOf reminderId: String) {
+        guard retries.contains(where: { $0.bubble == Self.promise(insteadOf: reminderId) }) else { return }
+        retries.removeAll { $0.bubble == Self.promise(insteadOf: reminderId) }
+        if retries.isEmpty, pill?.kind == .couldntSave { pill = nil }
+    }
+
+    /// What such a save is known by.
+    static func promise(insteadOf reminderId: String) -> String { "\(reminderId)/promise" }
+
     /// Sends one save for `bubble` (the one `hiding`, unless said). The bubble `hiding` leaves Today at once; once
     /// saved, `then` shows its pill and Today is read again. If the server says no, Today is read again (it knows best)
     /// and the pill says why. If it never answers, the bubble comes back, with "Couldn't save · Try again", which

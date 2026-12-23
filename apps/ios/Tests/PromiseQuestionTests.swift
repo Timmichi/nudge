@@ -109,6 +109,31 @@ import Testing
         #expect(store.pill?.kind == .note("Promised for today", detail: nil))
     }
 
+    // Promise it didn't save, then you changed the reminder. Break: Try again promising the old words and deleting the
+    // reminder you had changed.
+    @Test func changingTheReminderEndsTryAgain() async throws {
+        let (store, transport) = await asked("Call Sam", then: [.offline, .offline, .offline, Self.today])
+        Task { await store.promiseAsked(on: "2026-12-22") }
+        #expect(await eventually { store.pill?.kind == .couldntSave && store.question == nil })
+        await store.reminderSaved(reminder("Call Sam about Friday"), changed: true)
+        #expect(store.pill?.kind == .note("Reminder changed", detail: "Call Sam about Friday"))
+        await store.tryAgain()
+        #expect(transport.requests.filter { $0.method == .post }.count == 3)
+        #expect(store.board?.reminders.map(\.id) == ["r1"])
+    }
+
+    // The same from the tray, while the new words can't be saved either. Break: Try again sending the promise too.
+    @Test func changingTheWordsInTheTrayEndsTryAgainToo() async throws {
+        let (store, transport) = await asked(
+            "Call Sam", then: Array(repeating: .offline, count: 9))
+        Task { await store.promiseAsked(on: "2026-12-22") }
+        #expect(await eventually { store.pill?.kind == .couldntSave && store.question == nil })
+        await store.changeWords(reminder("Call Sam"), from: "Call Sam", to: "Call Sam about Friday")
+        #expect(store.pill?.kind == .couldntSave)
+        await store.tryAgain()
+        #expect(transport.requests.filter { $0.method == .post }.count == 3)
+    }
+
     // Break: the question following you to another sheet, or its own day picker ending it.
     @Test func movingOnEndsItAndPickingADayDoesnt() async throws {
         let (store, _) = await asked("Pick up Sam's jersey")
