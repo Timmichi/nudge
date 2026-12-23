@@ -90,7 +90,8 @@ struct DayStripTests {
         let host = UIHostingController(rootView: strip)
         // No safe area: the window's would push the strip down and cut its bottom off.
         host.safeAreaRegions = []
-        // As tall as the strip itself, so its halves are where the names and the photos are.
+        // As tall as the strip itself. The picture leaves out the clear space under the days, so its halves are where the
+        // names and the photos are.
         let size = host.sizeThatFits(in: CGSize(width: 400, height: 400))
         // The test host's own scene, as the app's screens have.
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return nil }
@@ -102,7 +103,8 @@ struct DayStripTests {
         host.view.layoutIfNeeded()
         // Drawn from the layers themselves, not from the screen: it never waits on the simulator's render server, which
         // can stall on a busy CI runner.
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { context in
+        let days = window.bounds.divided(atDistance: NudgeChrome.underDays, from: .maxYEdge).remainder
+        let image = UIGraphicsImageRenderer(bounds: days).image { context in
             window.layer.render(in: context.cgContext)
         }
         window.isHidden = true

@@ -70,8 +70,7 @@ struct BubbleMiddleTests {
         #expect(abs(centre(still).y - middle.y) <= 1)
     }
 
-    /// Breaks if a bubble coming or going leaves the group off the middle, or puts it back there in one frame instead
-    /// of gliding.
+    /// Breaks if a bubble coming or going leaves the group off the middle, or makes it jump back instead of glide.
     @Test(arguments: sizes)
     func whenOneComesOrGoesTheGroupGlidesBackToTheMiddle(sizes: [CGFloat]) {
         var physics = BubblePhysics()
