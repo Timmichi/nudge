@@ -218,7 +218,7 @@ final class ReminderJourneyTests: XCTestCase {
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
         // The pill names it too; once it's gone, the words are the row's alone.
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         button.tap()
 
         let row = app.buttons["Call the dentist"]
@@ -263,7 +263,7 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("Water the plants\n")
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         button.tap()
 
         let words = app.buttons["Water the plants"]
@@ -384,7 +384,7 @@ final class ReminderJourneyTests: XCTestCase {
             XCTAssertTrue(app.buttons["Reminders, \(n + 1) left"].waitForExistence(timeout: 10), "It should be saved")
         }
         let button = app.buttons["Reminders, 4 left"]
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         button.tap()
 
         let row = app.buttons["Water the plants"]
@@ -435,7 +435,7 @@ final class ReminderJourneyTests: XCTestCase {
         app.buttons["Save reminder"].tap()
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         button.tap()
 
         app.buttons["Details"].firstMatch.tap()
@@ -500,7 +500,7 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("Send Sam the photos\n")
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         button.tap()
 
         let row = app.buttons["Send Sam the photos"]
@@ -766,7 +766,7 @@ final class ReminderJourneyTests: XCTestCase {
             app.typeText("\(what)\n")
             XCTAssertTrue(app.buttons["Reminders, \(index + 1) left"].waitForExistence(timeout: 10))
         }
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         app.buttons["Reminders, 7 left"].tap()
         let row = app.buttons["Buy milk"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "The tray should list it")

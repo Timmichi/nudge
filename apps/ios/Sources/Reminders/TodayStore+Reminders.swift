@@ -118,9 +118,10 @@ extension TodayStore {
         }
     }
 
-    /// Made or changed: the pill says so, and Today and Coming up read again so the tray has it.
-    func reminderSaved(_ reminder: ReminderItem, title: String = "Reminder set") async {
-        show(.note(title, detail: reminder.what))
+    /// Made, or changed (`changed`, with its words): the pill says so, and Today and Coming up read again so the tray
+    /// has it.
+    func reminderSaved(_ reminder: ReminderItem, changed: Bool = false) async {
+        show(changed ? .note("Reminder changed", detail: reminder.what) : .note("Reminder saved", detail: nil))
         await load()
         if let afterSave { Task { await afterSave() } }
     }

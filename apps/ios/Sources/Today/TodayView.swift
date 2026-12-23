@@ -423,7 +423,8 @@ struct TodayView: View {
     /// (spec F3).
     private var hintWords: (systemImage: String, text: String)? {
         BottomLine.hint(
-            heldOnce: heldOnce, pagedOnce: pagedOnce, bubbles: !bubbles.isEmpty, otherDays: !nextDays.isEmpty)?.words
+            heldOnce: heldOnce, pagedOnce: pagedOnce, bubbles: bubbles.contains { !$0.asking },
+            otherDays: !nextDays.isEmpty)?.words
     }
 
     /// When Today opens, at most once a day and until it has done its job, the hint holds the line under the bubbles

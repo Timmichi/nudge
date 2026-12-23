@@ -3,6 +3,8 @@ import SwiftUI
 import Testing
 import UIKit
 
+@testable import Nudge
+
 /// A bubble's note under the title shows at most 2 lines (`Bubble.subline`), so a long note never makes the bubble
 /// bigger. Break: taking `.lineLimit(2)` off the note lets a third line grow the circle; `.lineLimit(1)` hides the
 /// second line.
@@ -31,5 +33,40 @@ struct BubbleViewTests {
     @Test func noStarsShowsNoNumber() {
         #expect(size(stars: 0).height < size(stars: 20).height)
         #expect(size(stars: 10).height == size(stars: 20).height)
+    }
+
+    /// A promise Nudge is asking about fills in where it is: the same size before and after, whatever its words. Break:
+    /// leaving out its hidden star row, or giving the "?" room in the line.
+    @Test(arguments: ["Give it", "Give Sam the gift", "Give Sam the birthday jersey we both like"])
+    func askingIsTheSizeItFillsInAt(title: String) {
+        var bubble = Bubble(
+            id: "b", kind: .promise, eyebrow: "Promise", title: title, stars: 80, person: .init(name: "Sam"))
+        let fit = { (bubble: Bubble) in
+            UIHostingController(rootView: BubbleView(bubble)).sizeThatFits(in: CGSize(width: 1000, height: 1000))
+        }
+        let promised = fit(bubble)
+        bubble.asking = true
+        #expect(fit(bubble) == promised)
+    }
+
+    /// The promise being asked about comes last, so the others keep their spots, and stays off a board with no spot
+    /// free (a fifth bubble would move them all to the strip). Break: adding it first, or to a board of four.
+    @Test(arguments: [0, 1, 3, 4]) func theAskedPromiseTakesOnlyAFreeSpot(open: Int) {
+        let item = { (id: String) in
+            TodayBoard.Item(
+                id: id, kind: .promise, label: "Promise", title: "Give Sam the gift", line: nil, stars: 80,
+                countsAs: .give, friends: [], promise: nil)
+        }
+        let ids = (0..<open).map { "open-\($0)" }
+        let day = TodayBoard.Day(date: "2026-12-22", name: "Tue", open: ids.map(item), faces: [], done: 0, total: open)
+        let board = { (promised: Bool) in
+            TodayView(
+                board: TodayBoard(hasFriends: true, days: [day]), photos: ContactPhotos(), stars: 0, onMenu: {},
+                pill: nil, pips: { _ in nil }, asking: (item("asked"), promised)
+            ).bubbles
+        }
+        #expect(board(false).map(\.id) == ids + (open < 4 ? ["asked"] : []))
+        #expect(board(false).map(\.asking) == ids.map { _ in false } + (open < 4 ? [true] : []))
+        #expect(board(true).allSatisfy { !$0.asking })
     }
 }

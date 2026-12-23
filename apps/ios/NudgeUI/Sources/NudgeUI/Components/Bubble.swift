@@ -49,6 +49,9 @@ public struct Bubble: Identifiable, Sendable {
     public let people: [Person]
     /// A promise whose Remind me is on: a small bell after its small line ("Promise · 7 PM 🔔"; spec F11, Q33).
     public let reminds: Bool
+    /// A promise Nudge is asking about, not made yet: "Promise?" on an empty white ring. Turned off, it fills in where it
+    /// is, at the same size (Tim, 2026-12-22; board `one-job-each-v2`).
+    public var asking = false
 
     public init(
         id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, people: [Person],
@@ -101,6 +104,7 @@ public struct BubbleView: View {
 
     /// What VoiceOver says: everything the bubble shows, the person first.
     private var accessibilityText: String {
+        if bubble.asking { return "Not promised yet: \(bubble.title)" }
         let person = bubble.people.isEmpty ? "" : bubble.people.map(\.name).joined(separator: ", ") + ", "
         let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
         let stars = bubble.stars > 0 ? ", \(bubble.stars) stars" : ""
@@ -118,10 +122,17 @@ public struct BubbleView: View {
             }
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
             if bubble.kind != .birthdayToday {
-                BubbleEyebrow(text: bubble.eyebrow, reminds: bubble.reminds).foregroundStyle(lines)
+                BubbleEyebrow(text: bubble.eyebrow, reminds: bubble.reminds)
+                    // Past the line's end, so taking it away moves nothing.
+                    .overlay(alignment: .trailing) {
+                        Text("?").eyebrow(.bubble).fixedSize().alignmentGuide(.trailing) { $0[.leading] }
+                            .opacity(bubble.asking ? 1 : 0)
+                    }
+                    .foregroundStyle(lines)
             }
             // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
             Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
+                .opacity(bubble.asking ? 0.8 : 1)
             if let subline = bubble.subline {
                 Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
                     .foregroundStyle(lines)
@@ -133,33 +144,45 @@ public struct BubbleView: View {
                     Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
                 }
                 .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
+                // Keeps its room while asking, so the bubble fills in at the size it has.
+                .opacity(bubble.asking ? 0 : 1)
             }
         }
         .multilineTextAlignment(.leading)
+        .background { glass.opacity(bubble.asking ? 0 : 1) }
         .background {
-            // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today in
-            // dark.
-            if bubble.kind == .promise && scheme == .dark {
-                Circle().fill(
-                    LinearGradient(
-                        colors: [.clear, NudgeColor.maroon.opacity(0.22)], startPoint: .center, endPoint: .bottom)
-                )
-                .allowsHitTesting(false)
-            }
-            if bubble.kind == .birthdayToday { SoapFilm() }
+            Circle().strokeBorder(.white.opacity(scheme == .dark ? 0.6 : 1), lineWidth: 2)
+                .opacity(bubble.asking ? 1 : 0)
         }
-        .nudgeGlass(.bubble, in: Circle())
         .overlay {
             GeometryReader { geo in
                 // On the circle at 45° top right: half over the edge.
                 let r = geo.size.width / 2
                 Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
             }
+            .opacity(bubble.asking ? 0 : 1)
         }
+        .animation(NudgeMotion.settle, value: bubble.asking)
         // Text grows with Dynamic Type up to a point; beyond it the bubble would crowd the board.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+
+    private var glass: some View {
+        Color.clear
+            .background {
+                // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today
+                // in dark.
+                if bubble.kind == .promise && scheme == .dark {
+                    Circle().fill(
+                        LinearGradient(
+                            colors: [.clear, NudgeColor.maroon.opacity(0.22)], startPoint: .center, endPoint: .bottom))
+                }
+                if bubble.kind == .birthdayToday { SoapFilm() }
+            }
+            .nudgeGlass(.bubble, in: Circle())
+            .allowsHitTesting(false)
     }
 }
 

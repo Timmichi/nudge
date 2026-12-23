@@ -166,7 +166,7 @@ struct FloatingBubbles: View {
                     // `position` fills the board, so the bubble's own point on it anchors how it leaves.
                     .transition(
                         Leaving(
-                            id: bubble.id, sentAway: sentAway, at: anchor(onScreen(position)),
+                            id: bubble.id, asking: bubble.asking, sentAway: sentAway, at: anchor(onScreen(position)),
                             reduceMotion: reduceMotion)
                     )
                     // Off the strip's ends, faded away: not there to touch.
@@ -338,7 +338,7 @@ struct FloatingBubbles: View {
                 onEnd: { letGo(bubble.id, dropping: true) },
                 onCancel: { letGo(bubble.id, dropping: false) }),
             actions: actions(for: bubble),
-            opens: onOpen != nil,
+            opens: onOpen != nil && !bubble.asking,
             open: { open(bubble) },
             openNow: { onOpen?(bubble.id) },
             drop: {
@@ -347,9 +347,9 @@ struct FloatingBubbles: View {
             })
     }
 
-    /// What a bubble can be dropped on here: nothing when there's nothing to do.
+    /// What a bubble can be dropped on here: nothing when there's nothing to do, or it isn't a promise yet.
     private func actions(for bubble: Bubble) -> [HoldAction] {
-        onDrop == nil ? [] : HoldAction.actions(for: bubble, laterDay: laterDay)
+        onDrop == nil || bubble.asking ? [] : HoldAction.actions(for: bubble, laterDay: laterDay)
     }
 
     private func open(_ bubble: Bubble) {
@@ -587,7 +587,7 @@ private struct Answers: ViewModifier {
             .modifier(hold)
             .simultaneousGesture(TapGesture().onEnded(open), including: opens ? .all : .none)
             .accessibilityAddTraits(opens ? .isButton : [])
-            .accessibilityAction { openNow() }
+            .accessibilityAction { if opens { openNow() } }
             .accessibilityActions {
                 ForEach(actions, id: \.self) { action in Button(action.title) { drop(action) } }
             }
@@ -834,13 +834,15 @@ struct SentBubble: Equatable {
 /// its last frame here was drawn.
 private struct Leaving: Transition {
     let id: String
+    /// Nothing was answered: it only fades.
+    let asking: Bool
     let sentAway: (String) -> Bool
     /// Its point on the board, as a share of the board.
     let at: UnitPoint
     let reduceMotion: Bool
 
     func body(content: Content, phase: TransitionPhase) -> some View {
-        let swells = phase == .didDisappear && !reduceMotion && !sentAway(id)
+        let swells = phase == .didDisappear && !reduceMotion && !asking && !sentAway(id)
         content
             .scaleEffect(swells ? NudgeMotion.Hold.leaveScale : 1, anchor: at)
             .opacity(phase.isIdentity ? 1 : 0)

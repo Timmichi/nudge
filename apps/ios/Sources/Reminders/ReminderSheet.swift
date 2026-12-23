@@ -400,7 +400,7 @@ struct ReminderSheet: View {
         case .saved(let reminder):
             let push = push
             close()
-            await store.reminderSaved(reminder, title: "Reminder changed")
+            await store.reminderSaved(reminder, changed: true)
             if !reminder.pings.isEmpty { await push?.askAfterSave() }
         case .refused(Saving.unreadable):
             close()

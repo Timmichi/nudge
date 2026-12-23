@@ -57,8 +57,9 @@ struct AllClearView: View {
         .task(id: [justCleared, answering]) {
             guard justCleared, !memory.played(on: day) else {
                 // Today opened clear, or the moment already played today: the quiet words fade in, unless this turns
-                // out to be the last bubble just answered (which ends this wait).
-                try? await Task.sleep(for: .milliseconds(150))
+                // out to be the last bubble just answered (which ends this wait). Longer than a bubble takes to fade
+                // (`NudgeMotion.Hold.leave`), so the words don't show over the ones in a dismissed question's bubble.
+                try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
                 // A moment cut short (Today closed after the blink, then opened again) ends here too.
                 blinked = false
