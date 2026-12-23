@@ -87,10 +87,21 @@ export async function writeBubble(db: Db, id: string, fields: Record<string, unk
 }
 
 // Everyone on it becomes `friendIds`: new rows first, so the bubble is never left with nobody in it (the
-// delete_empty_bubble trigger), then the rows of those taken off. A friend in Recently deleted keeps their hidden row,
-// so restoring them brings their part back.
+// delete_empty_bubble trigger), then their order, so a friend taken off and put back is in their old place again, then
+// the rows of those taken off. A friend in Recently deleted keeps their hidden row, so restoring them brings their part
+// back, in its place too.
 export async function setFriends(db: Db, userId: string, bubble: YourBubble, friendIds: string[], today: string): Promise<void> {
   await addRows(db, userId, bubble.id, friendIds, today);
+  // They're read in created_at's order (addRows). A row already later than those before it keeps its time, so a hidden
+  // one stays between the same friends; the others move to a millisecond after the one before.
+  await db.query(
+    `update bubble_members p set created_at = placed.at
+     from (select m.id, max(m.created_at - n * interval '1 millisecond') over (order by n) + n * interval '1 millisecond' as at
+           from unnest($3::uuid[]) with ordinality as given(friend, n)
+           join bubble_members m on m.bubble_id = $1 and m.user_id = $2 and m.friend_id = given.friend) placed
+     where p.id = placed.id and p.created_at <> placed.at`,
+    [bubble.id, userId, friendIds],
+  );
   await db.query(
     `delete from bubble_members p where bubble_id = $1 and user_id = $2
      and not (friend_id = any($3::uuid[]))
