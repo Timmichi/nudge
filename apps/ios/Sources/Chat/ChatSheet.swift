@@ -36,9 +36,9 @@ struct ChatSheet: View {
     /// A card whose words were tapped with the keyboard down: shown from its top once the keyboard is up, so the
     /// words being changed aren't pushed out of sight.
     @State private var revealCard: UUID?
-    /// Nudge's lines that offered "Add a time?" or "Which day works?", and the words: once it's there the link goes
-    /// but keeps its space.
-    @State private var offered: [UUID: String] = [:]
+    /// Nudge's lines that offered "Add a time?" or "Which day works?", the words, and for which card: once
+    /// it's there the link goes but keeps its space, until the card moves down under a later line.
+    @State private var offered: [UUID: (words: String, card: UUID)] = [:]
     @State private var latest = LatestRule()
     /// Bumped by the ⌄ in the chips row, which sits outside the chat's scroll reader.
     @State private var toNewest = 0
@@ -70,8 +70,12 @@ struct ChatSheet: View {
                 } action: { _, sizes in
                     latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
                 }
-                .onChange(of: store.items.count) { before, now in
-                    if latest.arrived(store.items.suffix(max(0, now - before))) { scrollToEnd(scroll) }
+                // What came in, by id: a changed card moving down under a new line leaves the count as it was, or adds
+                // only the line before the card (from /code-review).
+                .onChange(of: store.items.map(\.id)) { before, _ in
+                    let old = Set(before)
+                    let new = store.items.filter { !old.contains($0.id) }
+                    if !new.isEmpty, latest.arrived(new) { scrollToEnd(scroll) }
                     noteOffers()
                 }
                 // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
@@ -418,15 +422,16 @@ struct ChatSheet: View {
         if let card = store.timeOffer(after: line) {
             return .init(ChatWords.addATime) { startEdit(card, .time) }
         }
-        return offered[line].map { .init($0, done: true) {} }
+        guard let was = offered[line], store.isUnder(line, card: was.card) else { return nil }
+        return .init(was.words, done: true) {}
     }
 
     private func noteOffers() {
         for item in store.items {
-            if store.dayOffer(after: item.id) != nil {
-                offered[item.id] = ChatWords.whichDay
-            } else if store.timeOffer(after: item.id) != nil {
-                offered[item.id] = ChatWords.addATime
+            if let card = store.dayOffer(after: item.id) {
+                offered[item.id] = (ChatWords.whichDay, card)
+            } else if let card = store.timeOffer(after: item.id) {
+                offered[item.id] = (ChatWords.addATime, card)
             }
         }
     }
