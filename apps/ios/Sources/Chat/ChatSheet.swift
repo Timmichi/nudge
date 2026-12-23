@@ -122,7 +122,10 @@ struct ChatSheet: View {
                 }
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.vertical, NudgeSpace.m)
             }
-            .defaultScrollAnchor(.bottom)
+            // Opens at the newest; after that nothing moves by itself. Held to the bottom as sizes change, the keyboard
+            // coming up slid the newest exchange out of sight.
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(.top, for: .sizeChanges)
             // Read as the chat first shows, too: the scroll view reports only changes, so with the keyboard already down
             // the first exchange sat at the bottom and moved up as the answer came.
             .onGeometryChange(for: CGFloat.self) {
