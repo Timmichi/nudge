@@ -93,7 +93,6 @@ public struct ChatCardLine: View {
             .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.card))
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(status), \(words)" + (when.isEmpty ? "" : " · \(when)"))
         .accessibilityHint(saved ? "Opens it" : "Puts its words back in the box")
     }
