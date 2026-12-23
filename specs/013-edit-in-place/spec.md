@@ -21,6 +21,9 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
    the due day), it goes back to what Nudge has, the sheet says why, and the next change saves without it.
 6. **The keyboard goes three ways:** a drag down, a tap outside a field, or the hide-keyboard icon on a strip on its
    top edge. The sheet keeps its height when it goes.
+   The drag has to set off clearly downward: a swipe that starts sideways never puts the keyboard away, however far it
+   drifts down. A drag that starts on the day or time picks never does, whichever way it goes (Tim, 2026-12-23: "any
+   slight downward movement just takes the keyboard away").
 7. **New promise (＋ Promise)** keeps Promise it and Cancel, and saves nothing before Promise it. It gets the same title,
    pencil and keyboard handling. Since 2026-12-16 it opens on "Who's it for?" with the keyboard up
    (`specs/014-quick-promise`).
