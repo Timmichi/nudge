@@ -214,6 +214,27 @@ export async function searchLines(
   return factsFor({ to: "you" }, lines, today);
 }
 
+// How many lines and current facts searchLines would find about each of `friendIds` with no words, by friend id, for
+// "40 of 63" on every message about a friend: only the words are read, as the crisis words are code, not SQL.
+export async function countLines(db: Db, userId: string, friendIds: string[]): Promise<Map<string, number>> {
+  const { rows } = await db.query<{ friend_id: string; text: string; known_text: string | null }>(
+    `select t.friend_id::text, l.text, l.known_text
+     from note_tags t
+     join friends f on f.id = t.friend_id and f.user_id = t.user_id and f.deleted_at is null
+     join note_lines l on l.id = t.line_id and l.user_id = t.user_id
+     join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+     where t.user_id = $1 and t.friend_id = any($2::uuid[]) and t.state in ('you', 'auto')
+       and case when l.known is null then l.replaced_by is null when l.known in ('you', 'nudge') then ${REPLACER} is null else false end`,
+    [userId, friendIds],
+  );
+  const counts = new Map(friendIds.map((id) => [id, 0]));
+  for (const r of rows) {
+    if (soundsLikeCrisis(r.text) || soundsLikeCrisis(r.known_text ?? "")) continue;
+    counts.set(r.friend_id, (counts.get(r.friend_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
 // The first `most` rows `read` gives (a page of `most` at a time, from an offset) that aren't crisis lines and that
 // `keep` keeps. The crisis words are code, not SQL, so pages are read until there are enough or none are left.
 async function firstRows<R extends Row, T>(read: (limit: number, offset: number) => Promise<{ rows: R[] }>, most: number, keep: (rows: R[]) => T[]): Promise<T[]> {

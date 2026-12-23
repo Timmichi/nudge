@@ -87,6 +87,8 @@ export interface AboutFriend {
   recent: RecentBubble[];
   // Their lines, oldest first, then their facts from What Nudge knows, numbered for the model in that order.
   notes: ChatNote[];
+  // How many lines and facts there are about them, sent or not; absent, their block doesn't say.
+  notesInAll?: number | undefined;
   // The patterns from What Nudge knows ("You mostly text Noah"), as sentences.
   patterns: string[];
 }
@@ -561,6 +563,9 @@ const chatFriends = (ask: TellAsk): AboutFriend[] => (ask.about === null ? ask.a
 // The notes as numbered for the model: one after another, friend by friend, from 1, then yours.
 const chatNotes = (ask: TellAsk): ChatNote[] => [...chatFriends(ask).flatMap((f) => f.notes), ...ask.me];
 
+// "40 of 63" for a friend's block: how many of the lines about them went.
+const inAll = ({ notes, notesInAll }: AboutFriend) => (notesInAll === undefined ? undefined : { shown: notes.length, of: Math.max(notesInAll, notes.length) });
+
 // What is sent about the friend: as for a nudge (sentAbout), or with no rhythm their name and last bubbles.
 // `titles` are the bubbles' titles as sent (masked).
 function aboutSent({ shortName, rhythm, recent: bubbles }: AboutFriend, titles: string[]) {
@@ -768,9 +773,9 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     const said = note?.fact === true ? { fact: text } : { text, ...dateSent(note?.on ?? null) };
     return { note: (number += 1), written: note?.written ?? null, ...said, share };
   };
-  for (const { friend, notes, patterns } of about.filter((f) => f.notes.length + f.patterns.length > 0)) {
+  for (const { friend, notes, patterns } of about.filter((f) => f.notes.length + f.patterns.length + (f.friend.notesInAll ?? 0) > 0)) {
     const entries = [...notes.map((text, i) => entry(friend.notes[i], text, friend.shortName)), ...patterns.map((pattern) => ({ pattern }))];
-    content.push({ type: "text", text: savedNotes(friend.shortName, entries) });
+    content.push({ type: "text", text: savedNotes(friend.shortName, entries, inAll(friend)) });
   }
   // Your own notes last, in their own block (a Me line's share never names a friend).
   if (me.length > 0) content.push({ type: "text", text: myNotes(me.map((text, i) => entry(ask.me[i], text, ""))) });

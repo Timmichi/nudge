@@ -302,6 +302,9 @@ describe("POST /v1/agent/messages", () => {
       { note: 4, written: "2031-08-10", text: "Noah plain line 9", share: "you only" },
     ]);
     expect(lines.at(-1)?.text).toBe("Noah plain line 45");
+    // Spec 010, "The chat looks things up": the block says how many of the friend's lines these are, so Claude knows
+    // when to look. Break: the count missing, or counting only what was sent.
+    expect(blocksSent()[0]).toContain(`<saved_notes friend="Noah" shown="40" of="50">`);
   });
 
   // Spec 015, "What the AI reads": three ideas get lines dated in the next 30 days, then the newest from the last 30
