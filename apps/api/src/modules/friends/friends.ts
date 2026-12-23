@@ -92,6 +92,7 @@ export interface FriendStore {
   // account yet (the app makes it with PUT /v1/me on opening).
   add(userId: string, timeZone: string, today: string, friend: NewFriend): Promise<StoredFriend | null>;
   find(userId: string, timeZone: string, id: string): Promise<StoredFriend | null>;
+  // In the order you added them.
   list(userId: string, timeZone: string): Promise<StoredFriend[]>;
   // Changes a friend; a rhythm that really changes, and a break starting or ending, also write a friend_changes row, in
   // the same transaction, so the friend's history keeps it. today is your local date. null when they aren't your
@@ -296,10 +297,10 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       return row === undefined ? null : friendFrom(row);
     },
     async list(userId, timeZone) {
-      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1 and deleted_at is null`, [
-        userId,
-        timeZone,
-      ]);
+      const result = await pool.query<Row>(
+        `select ${columns} from friends f where user_id = $1 and deleted_at is null order by created_at, id`,
+        [userId, timeZone],
+      );
       return result.rows.map(friendFrom);
     },
     async change(userId, timeZone, today, id, changes) {
