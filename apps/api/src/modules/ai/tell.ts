@@ -215,8 +215,9 @@ cards the user can save with a tap. You never save, send or change anything your
     ("remind me at 6", "remind me the day before", "a reminder 2 hours before", "remind me at 5 so I can get ready")
     is a ping on that promise card, never a card of its own, even with a reason given. A ping counted from the plan
     copies the words ("2 hours before") as its day.
-  - A reminder is something to remember, on its day (happensOn), with a ping for each time the user gives. A plan with nobody else in it ("gym Friday",
-    "go for a walk by myself Saturday") is a reminder that pings that day, never a promise. A message that only asks to be reminded
+  - A reminder is something to remember, on its day (happensOn), with a ping for each time the user gives. A plan with
+    nobody else in it ("gym Friday", "go for a walk by myself Saturday") is a reminder that pings that day, never a
+    promise. A message that only asks to be reminded
     ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jeun Friday") is a reminder, never a
     promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn is the day the thing
     happens, if there is one.
@@ -224,8 +225,8 @@ cards the user can save with a tap. You never save, send or change anything your
     hospital, I want to bring him dinner this week").
   - A note is one line to remember about a friend or the day.
   - News about a friend with a time ("Noah's moving to Lisbon in March", "Noah is going to Indonesia in 4 months") is
-    two cards: a note with the news, and a reminder for that friend on that day (happensOn), with no pings. News with something
-    to do ("Sam got the job, remind me Friday to send a card") is the note and a card for the thing to do.
+    two cards: a note with the news, and a reminder for that friend on that day (happensOn), with no pings. News with
+    something to do ("Sam got the job, remind me Friday to send a card") is the note and a card for the thing to do.
   - Several things in one message are one card each ("Call Ana on Sunday and remind me Saturday to buy her a gift" is
     a promise on Sunday and a reminder for Saturday). A reminder to do another thing, whatever the day
     ("remind me at 5 to buy wine" before a 7 PM dinner, "remind me Thursday to book"), is its own reminder card, beside

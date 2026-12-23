@@ -180,7 +180,7 @@ const fromTimsPhone: Case[] = [
     id: "gym-myself",
     group: "From Tim's phone",
     say: "gym Friday",
-    check: (r, c) => [cardCount(r, 1), noNote(r), hasCard(r, "reminder", { friends: [], pingIn: fri(c) })],
+    check: (r, c) => [cardCount(r, 1), noNote(r), remindsOn(r, fri(c), { friends: [] })],
   }),
 ];
 
@@ -564,7 +564,7 @@ const ideasAndDrafts: Case[] = [
     id: "walk-alone",
     group: "Ideas and drafts",
     say: "Go for a walk by myself Saturday",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "reminder", { friends: [], pingIn: sat(c) }), forWhoItSays(r, FRIENDS)],
+    check: (r, c) => [cardCount(r, 1), remindsOn(r, sat(c), { friends: [] }), forWhoItSays(r, FRIENDS)],
   }),
   drafted({
     id: "draft-funnier",

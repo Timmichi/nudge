@@ -278,9 +278,10 @@ describe("tell", () => {
   });
 
   // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,
-  // "tonight" has no time, and a reminder with a day and no time pings at 9 AM, as one made by hand, whatever the model
-  // would have picked; words code can't read ask which day. Break: the model's date or time used, or the card lost.
-  it("reads the user's day words in code, and sets a reminder's time as by hand", async () => {
+  // "tonight" has no time, and a reminder with a day and no time has no ping, as one made by hand (Tim, 2026-12-22),
+  // whatever the model would have picked; words code can't read ask which day. Break: the model's date or time used, or
+  // the card lost.
+  it("reads the user's day words in code, and gives a reminder with no time no ping", async () => {
     const user = await newUser();
     const next = { ...dinner, day: "next Friday", time: "", pings: [{ day: "the day before", time: "", dayAsDate: "", timeWords: "" }] };
     const tonight = { ...dinner, what: "Call Noah", day: "tonight", time: "", pings: [] };
