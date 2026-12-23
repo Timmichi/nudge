@@ -435,10 +435,10 @@ struct HomeView: View {
         await notes.load()
     }
 
-    /// Signing out clears the chat and the notes not saved yet, so the next account never sees them.
+    /// Signing out saves the notes not saved yet, and clears them and the chat, so the next account never sees them.
     private func signOutClearingChat() async {
         chat.forget()
-        notes.forget()
+        await notes.signOut()
         await signOut()
     }
 
@@ -467,6 +467,7 @@ struct HomeView: View {
         } else {
             sends.seal()
         }
+        if outcome == .deleted { notes.forget() }
         return outcome
     }
 

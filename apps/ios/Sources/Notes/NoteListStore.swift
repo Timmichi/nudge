@@ -253,6 +253,8 @@ struct Note: Codable, Equatable, Identifiable {
             open.append(page)
             put(page.note)
         }
+        // The list shows while they're on their way.
+        if list == nil, !open.isEmpty { await load() }
         for page in open where showing !== page { await finish(page) }
     }
 
@@ -275,8 +277,17 @@ struct Note: Codable, Equatable, Identifiable {
 
     private func isOpen(_ page: NotePageStore) -> Bool { open.contains { $0 === page } }
 
-    /// Signing out: what isn't saved goes from this phone.
-    func forget() { kept.forget() }
+    /// Signing out: a note not saved yet is sent while it still can be, then nothing of it stays on this phone.
+    func signOut() async {
+        await sendUnsent()
+        forget()
+    }
+
+    /// What isn't saved goes from this phone, and is never sent.
+    func forget() {
+        open = []
+        kept.forget()
+    }
 
     // MARK: Deleting
 
