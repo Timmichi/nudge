@@ -4,7 +4,7 @@
 // list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
-import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, pingBefore, pingDayFor, timeGuessed } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -41,6 +41,9 @@ export type CardForm =
       dayFromNote?: number | null;
       time: string | null;
       timeWords?: string | null;
+      // The open card's time, when the words say how far to move it ("an hour later"), and whether you typed those words
+      // in this message (tell.ts).
+      movedFrom?: { time: string; typed: boolean };
       friends: PersonForm[];
       countsAs: CountsAs;
       pings: PingForm[];
@@ -61,7 +64,7 @@ export type CardForm =
 
 // A card as the app gets it: friends by id.
 export type Card =
-  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "dayAsDate" | "timeWords" | "dayFromNote"> & {
+  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "dayAsDate" | "timeWords" | "movedFrom" | "dayFromNote"> & {
       pings: Ping[];
       friendIds: string[];
       unknownNames: string[];
@@ -201,13 +204,14 @@ export function matched(people: PersonForm[], friends: Context["friends"]) {
 
 // The card as Nudge wrote it, without the names it was given (the app gets friends by id) or its readings of days and
 // times (code's go out instead).
-type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "happensOnAsDate" | "dayFromNote";
+type Readings = "friends" | "friend" | "dayAsDate" | "timeWords" | "movedFrom" | "happensOnAsDate" | "dayFromNote";
 function withoutNames<
   T extends {
     friends?: PersonForm[];
     friend?: PersonForm | null;
     dayAsDate?: string | null;
     timeWords?: string | null;
+    movedFrom?: { time: string; typed: boolean };
     happensOnAsDate?: string | null;
     dayFromNote?: number | null;
   },
@@ -217,6 +221,7 @@ function withoutNames<
   delete rest.friend;
   delete rest.dayAsDate;
   delete rest.timeWords;
+  delete rest.movedFrom;
   delete rest.happensOnAsDate;
   delete rest.dayFromNote;
   return rest as Omit<T, Readings>;
@@ -250,6 +255,14 @@ function whenOf(card: Exclude<CardForm, { kind: "note" }>, said: string | null, 
   if (card.kind !== "promise") return { ...plain, time: null, guessedTime: false };
   const words = given(card.timeWords);
   const theirs = words === null ? null : onYourClock(words, said, context.places, context.timeZone, context.names);
+  if (theirs === null && card.movedFrom !== undefined && words !== null) {
+    // The model's sum, plain when code's agrees on words you typed. With none, the time the card had, to check if you
+    // asked for the move: one the model leaves alone ("remind me an hour earlier") comes back as it was.
+    const { time: from, typed } = card.movedFrom;
+    const time = timeOf(card.time);
+    if (time === null) return { ...plain, time: from, guessedTime: typed };
+    return { ...plain, time, guessedTime: time !== from && !(typed && movedBy(words, from, time)) };
+  }
   if (theirs === null) {
     const time = timeRead(card);
     return { ...plain, time, guessedTime: time !== null && words !== null && timeGuessed(words) };

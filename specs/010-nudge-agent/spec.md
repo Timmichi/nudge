@@ -829,7 +829,10 @@ is reported to Sentry by name.
   weekend", "next weekend", "in March", "in 2 weeks", "in 4 months"), the day on a promise card is Nudge's guess: it
   shows in a chip with a "?" ("Sat, Dec 26?"), as the Notes date chip does. Words that name one day ("Saturday", "Dec
   26", "tomorrow", "in 3 days") show it plain. A time is a guess only when it's the model's reading of words code can't
-  read ("after 7"); it gets the same chip ("7:30 PM?"). Tapping the row opens the day or time tray as for any change,
+  read ("after 7"); it gets the same chip ("7:30 PM?"). Words that move the time the card has ("an hour later", "back
+  30 minutes") take the model's sum. It shows plain when you typed them in this message, they say which way, and code's
+  own sum agrees; otherwise, or when the move passes midnight or 3 AM, with the "?". When the model gives no time for the
+  move, the card keeps the one it had, with the "?". Tapping the row opens the day or time tray as for any change,
   with 'A guess from "this weekend"' under its title (2026-12-21: the day is already on the card, and the longer
   'Nudge read "this weekend" as Sat, Dec 26' was cut short); picking a day, ✓ on the same one, or naming it in a message
   ("make it Saturday") makes it yours and the "?" goes. A saved card never shows the chip. Reminders' days show plain

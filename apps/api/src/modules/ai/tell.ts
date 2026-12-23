@@ -8,7 +8,7 @@ import { plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
-import { dayFor } from "../../rules/day-words.js";
+import { dayFor, saysHowLong } from "../../rules/day-words.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { claimsSave, fittedTalk, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
@@ -1106,10 +1106,11 @@ function shownCards(
     // name it in this message: "make it Saturday" on a "this weekend" card for Sat makes Saturday yours.
     if (plain.kind !== "promise" || form?.kind !== "promise" || open?.guessed === undefined) return { ...plain, ref };
     const namedDay = form.day !== null && typed(ask.text, form.day) && dayFor(form.day, ask.today) === plain.day;
-    const namedTime = plain.time !== null && typed(ask.text, form.timeWords) && plain.guessed?.time === undefined;
+    const moved = saysHowLong(form.timeWords);
+    const namedTime = plain.time !== null && !moved && typed(ask.text, form.timeWords) && plain.guessed?.time === undefined;
     const kept = {
       ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay ? { day: open.guessed.day } : {}),
-      ...(open.guessed.time !== undefined && plain.time === open.time && !namedTime ? { time: open.guessed.time } : {}),
+      ...(open.guessed.time !== undefined && plain.time !== null && (moved || plain.time === open.time) && !namedTime ? { time: open.guessed.time } : {}),
       ...plain.guessed,
     };
     return Object.keys(kept).length === 0 ? { ...plain, ref } : { ...plain, ref, guessed: kept };
@@ -1117,10 +1118,13 @@ function shownCards(
 }
 
 // An open card's day and time given back as they were ("add Sam") are already on your clock: without its words, the time
-// isn't put on your clock a second time (from /code-review).
-type ReadPromise = Extract<ReturnType<typeof readCard>, { kind: "promise" }>;
+// isn't put on your clock a second time (from /code-review). "An hour later" moves the time the card has (`movedFrom`).
+type ReadPromise = Extract<ReturnType<typeof readCard>, { kind: "promise" }> & { movedFrom?: { time: string; typed: boolean } };
 function asOpen(card: ReadPromise, ask: TellAsk): ReadPromise {
   const open = card.ref == null ? undefined : ask.cards[Number(card.ref) - 1];
+  if (open?.kind === "promise" && open.time !== undefined && saysHowLong(card.timeWords)) {
+    return { ...card, movedFrom: { time: open.time, typed: typed(ask.text, card.timeWords) } };
+  }
   const same = open?.kind === "promise" && open.time === card.time && card.day !== null && (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day);
   return same && !typed(ask.text, card.timeWords) ? { ...card, timeWords: "" } : card;
 }
