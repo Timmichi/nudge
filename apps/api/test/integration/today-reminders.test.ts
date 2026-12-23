@@ -77,6 +77,19 @@ describe("the tray", () => {
     expect(whats(await today(a))).not.toContain("Find a new dentist");
   });
 
+  // Spec 1 and 4 (Tim, 2026-12-22): a reminder with a day and no ping "waits quietly in the tray on its day and shows
+  // in Coming up on that day". Break: the tray still asking for a first ping, so it never shows in the tray.
+  it("holds a reminder with a day and no ping from its day", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await remind(a, { what: "Pick up Sam's jersey", happensOn: "2026-12-17", pings: [] });
+    expect(whats(await today(a))).not.toContain("Pick up Sam's jersey");
+    type Day = { date: string; items: { type: string; reminder?: { id: string } }[] };
+    const ahead = (await call(a, "GET", "/v1/coming-up")).json<{ days: Day[] }>();
+    expect(ahead.days.filter((d) => d.items.some((i) => i.reminder?.id === id)).map((d) => d.date)).toEqual(["2026-12-17"]);
+    accounts.clock.now = day(3);
+    expect(whats(await today(a))).toEqual(["Pick up Sam's jersey"]);
+  });
+
   // Spec 4 and 11: deleted, it leaves the tray; ticked, it moves under the others, done. Undo of the tick or a restore
   // brings it back as it was. Break: the tray reading done_at or deleted_at wrong.
   it("leaves out a deleted reminder, keeps a ticked one under the others, and has both back after Undo or a restore", async () => {

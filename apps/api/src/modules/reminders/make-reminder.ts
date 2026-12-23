@@ -1,6 +1,7 @@
 // "Make it a reminder instead" (specs/012-reminders, spec 8 and "Smaller rules"; plan.md "Changed"): before its day, a
 // promise is called off, which never counts against you, and becomes a reminder for its first friend still open on it,
-// on the same day, in one transaction. The reminder keeps the promise's pings still to come; with none, 9 AM on its day.
+// on the same day, in one transaction. The reminder keeps the promise's pings still to come (none with Remind me off);
+// with none, it has no ping and waits in the tray on its day: no ping is added by itself (Tim, 2026-12-22).
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import type { Ping } from "../../rules/reminders.js";
@@ -47,7 +48,7 @@ export function makeReminderStore(pool: pg.Pool): MakeReminderStore {
         if (calledOff.status !== "called_off") return calledOff;
         const promise = calledOff.bubble;
         if (promise.day === null) throw new Error("a promise called off has no day");
-        const pings: Ping[] = toCome.length > 0 ? toCome : [{ day: promise.day, time: "09:00" }];
+        const pings: Ping[] = toCome;
         const made = await db.query<{ id: string }>(
           `insert into reminders (user_id, friend_id, what, details, happens_on, day, action_id)
            values ($1, $2, $3, $4, $5, $5, $6) returning id`,

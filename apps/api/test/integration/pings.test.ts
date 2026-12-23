@@ -345,3 +345,70 @@ describe("sending pings", () => {
     expect(pushed.map((p) => p.note.title).sort()).toEqual(["Dinner with Noah", "Lunch with Ben"]);
   });
 });
+
+describe("a reminder moved to a new day", () => {
+  const on = (day: string, time = "18:00") => ({ day, time });
+  const pingsOf = async (who: Signed, id: string, day: string) =>
+    (
+      await call(who, "POST", `/v1/reminders/${id}/new-day`, {
+        actionId: randomUUID(),
+        day,
+      })
+    ).json<{ pings: { day: string; time: string; sent: boolean }[] }>().pings;
+
+  // "The day and its pings": every ping moves with the day, sent or not; the sent one stays as history. "Photos", Mon
+  // Dec 14, pinged at 6 PM; New day on Thursday to Mon Dec 28 pings Dec 28 at 6 PM, once. Break: only the unsent pings
+  // moved, so an overdue reminder's New day never pings.
+  it("pings again on the new day when its ping had gone", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const photos = await remind(a, {
+      happensOn: "2026-12-14",
+      pings: [on("2026-12-14")],
+    });
+    expect((await run(at("2026-12-14T23:00:20Z"))).sent).toBe(1);
+    accounts.clock.now = at("2026-12-17T15:00:00Z");
+    expect(await pingsOf(a, photos.id, "2026-12-28")).toEqual([
+      { ...on("2026-12-14"), sent: true },
+      { ...on("2026-12-28"), sent: false },
+    ]);
+    expect((await run(at("2026-12-17T15:01:00Z"))).sent).toBe(0);
+    expect((await run(at("2026-12-28T23:00:20Z"))).sent).toBe(1);
+    expect((await run(at("2026-12-28T23:01:20Z"))).sent).toBe(0);
+  });
+
+  // The same for a ping a week before: Mon Dec 21 moved to Mon Dec 28 after its Dec 14 ping pings Dec 21, a week
+  // before the new day. Break: the week-before ping lost, or set on the new day itself.
+  it("pings a week before the new day when the week-before ping had gone", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const noah = await remind(a, {
+      happensOn: "2026-12-21",
+      pings: [on("2026-12-14")],
+    });
+    expect((await run(at("2026-12-14T23:00:20Z"))).sent).toBe(1);
+    accounts.clock.now = at("2026-12-15T15:00:00Z");
+    expect(await pingsOf(a, noah.id, "2026-12-28")).toEqual([
+      { ...on("2026-12-14"), sent: true },
+      { ...on("2026-12-21"), sent: false },
+    ]);
+    expect((await run(at("2026-12-21T23:00:20Z"))).sent).toBe(1);
+  });
+
+  // A shifted ping whose time has passed is left off. Moved at 6:30 PM on Thu Dec 17 to that day, a 6 PM ping would be
+  // 30 minutes ago, inside the hour in which the job still sends a late one. Break: it goes off at once.
+  it("never sends a shifted ping whose time had passed when it was moved", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const photos = await remind(a, {
+      happensOn: "2026-12-14",
+      pings: [on("2026-12-14")],
+    });
+    expect((await run(at("2026-12-14T23:00:20Z"))).sent).toBe(1);
+    accounts.clock.now = at("2026-12-17T23:30:00Z");
+    expect(await pingsOf(a, photos.id, "2026-12-17")).toEqual([
+      { ...on("2026-12-14"), sent: true },
+    ]);
+    expect((await run(at("2026-12-17T23:30:20Z"))).sent).toBe(0);
+  });
+});

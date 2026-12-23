@@ -155,7 +155,7 @@ internal protocol APIProtocol: Sendable {
     func callOffPromise(_ input: Operations.callOffPromise.Input) async throws -> Operations.callOffPromise.Output
     /// Make it a reminder instead: called off before its day, and a reminder for the same day
     ///
-    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come, or with none 9 AM on its day (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
+    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come (none with Remind me off; then it has no ping) (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/make-reminder`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/make-reminder/post(makeReminderInstead)`.
@@ -309,21 +309,21 @@ internal protocol APIProtocol: Sendable {
     func hideFriendPattern(_ input: Operations.hideFriendPattern.Input) async throws -> Operations.hideFriendPattern.Output
     /// The default pings for a promise's Remind me row or a reminder card
     ///
-    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time (the row starts off then, and these are its pings once switched on); more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
+    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time (the row starts off then, and these are its pings once switched on); more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: a reminder pings only when it has a time, so happensOn alone is [] (it waits in the tray on that day); with a time, day (else happensOn, else today) at time; day alone, or nothing, 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
     ///
     /// - Remark: HTTP `GET /v1/reminders/default-pings`.
     /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)`.
     func defaultPings(_ input: Operations.defaultPings.Input) async throws -> Operations.defaultPings.Output
     /// Make a reminder, for a friend or Just me
     ///
-    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
     ///
     /// - Remark: HTTP `POST /v1/reminders`.
     /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
     func makeReminder(_ input: Operations.makeReminder.Input) async throws -> Operations.makeReminder.Output
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
@@ -365,7 +365,7 @@ internal protocol APIProtocol: Sendable {
     func reminderNotDone(_ input: Operations.reminderNotDone.Input) async throws -> Operations.reminderNotDone.Output
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
-    /// With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today, past_ping when that day's 9 AM has passed.
+    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.
@@ -843,7 +843,7 @@ extension APIProtocol {
     }
     /// Make it a reminder instead: called off before its day, and a reminder for the same day
     ///
-    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come, or with none 9 AM on its day (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
+    /// Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just me) is made for its day, with its title and details, keeping its pings still to come (none with Remind me off; then it has no ping) (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/make-reminder`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/make-reminder/post(makeReminderInstead)`.
@@ -1199,7 +1199,7 @@ extension APIProtocol {
     }
     /// The default pings for a promise's Remind me row or a reminder card
     ///
-    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time (the row starts off then, and these are its pings once switched on); more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
+    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time (the row starts off then, and these are its pings once switched on); more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: a reminder pings only when it has a time, so happensOn alone is [] (it waits in the tray on that day); with a time, day (else happensOn, else today) at time; day alone, or nothing, 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
     ///
     /// - Remark: HTTP `GET /v1/reminders/default-pings`.
     /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)`.
@@ -1214,7 +1214,7 @@ extension APIProtocol {
     }
     /// Make a reminder, for a friend or Just me
     ///
-    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder: none for happensOn alone). pings [] with no happensOn is No day yet; with happensOn, a reminder for that day that never pings and is in the tray from that day. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, bad_request for happensOn before today; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
     ///
     /// - Remark: HTTP `POST /v1/reminders`.
     /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
@@ -1229,7 +1229,7 @@ extension APIProtocol {
     }
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
@@ -1325,7 +1325,7 @@ extension APIProtocol {
     }
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
-    /// With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today, past_ping when that day's 9 AM has passed.
+    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.

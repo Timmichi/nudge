@@ -14,7 +14,7 @@ export interface Ping {
   time: string;
 }
 
-// A reminder with no time pings at 9 AM (F11), as does New day and a promise with no time.
+// A ping asked for with no time is at 9 AM (F11), as is one-tap Remind me and a promise with no time.
 export const MORNING = "09:00";
 // "Still need it?" from the 3rd day after a reminder's day.
 export const LATE_FROM = 3;
@@ -80,21 +80,19 @@ function hourBefore(timeZone: string, ping: Ping): Ping {
   return localAt(timeZone, new Date(momentOf(timeZone, ping).getTime() - 60 * 60_000));
 }
 
-// The reminder card's default (F11a): with WHEN IT HAPPENS, a week before it at 9 AM, or today at 9 AM when that is
-// sooner than a week; without it, the day picked at its time or 9 AM. Either way an hour from now once that has passed.
+// A reminder's default pings (design A): a reminder pings only when it has a time (Tim, 2026-12-22), so WHEN IT HAPPENS
+// with no time has none: it waits in the tray on its day. A time is that day at it (the day picked, else WHEN IT
+// HAPPENS, else today); a ping asked for on a day with no time ("ping me Friday"), and one-tap Remind me with neither,
+// are at 9 AM. Either way an hour from now once that has passed.
 export function defaultReminderPings(
   timeZone: string,
   now: Date,
   card: { day?: string | undefined; time?: string | undefined; happensOn?: string | undefined },
 ): Ping[] {
+  if (card.happensOn !== undefined && card.day === undefined && card.time === undefined) return [];
   // Today is the Nudge day the app shows (at 1 AM, still yesterday), as for a promise.
-  const today = dayAt(timeZone, now).date;
-  if (card.happensOn !== undefined) {
-    const weekBefore = addDays(card.happensOn, -WEEK);
-    const day = dayNumber(weekBefore) < dayNumber(today) ? today : weekBefore;
-    return [orAnHourFromNow(timeZone, { day, time: MORNING }, now)];
-  }
-  return [orAnHourFromNow(timeZone, { day: card.day ?? today, time: card.time ?? MORNING }, now)];
+  const day = card.day ?? card.happensOn ?? dayAt(timeZone, now).date;
+  return [orAnHourFromNow(timeZone, { day, time: card.time ?? MORNING }, now)];
 }
 
 // A promise's default Remind me (spec, "A promise with a time reminds you", and "Smaller rules"): an hour before its time, or
@@ -143,11 +141,12 @@ export function reminderDay(happensOn: string | null, pings: Ping[]): string | n
   return happensOn ?? latest(pings.map(pingNudgeDay));
 }
 
-// Whether a reminder is in the tray on `today` (a Nudge day): from its first ping's day until it's ticked or deleted
-// (the caller leaves those out; Keep it un-ticks it), and never with No day yet.
+// Whether a reminder is in the tray on `today` (a Nudge day): from its day, or its first ping's day if that is earlier,
+// ping or not (Tim, 2026-12-22), until it's ticked or deleted (the caller leaves those out; Keep it un-ticks it), and
+// never with No day yet.
 export function inTray(reminder: { day: string | null; pings: Ping[] }, today: string): boolean {
   if (reminder.day === null) return false;
-  const first = earliest(reminder.pings.map(pingNudgeDay));
+  const first = earliest([reminder.day, ...reminder.pings.map(pingNudgeDay)]);
   return first !== null && first <= today;
 }
 
@@ -170,8 +169,6 @@ export function newDayDate(choice: NewDayChoice, today: string): string {
   return addDays(today, weekday === 1 ? 7 : (8 - weekday) % 7);
 }
 
-// New day's one ping: that day at 9 AM.
-export const newDayPing = (day: string): Ping => ({ day, time: MORNING });
 
 // "Move it too" (spec acceptance): every ping shifted on the clock by as much as the promise moved. With a time on
 // both sides, by days and minutes (Mon 7 PM to Tue 8 PM is a day and an hour); otherwise by whole days.
@@ -189,6 +186,16 @@ export function shiftPings(
     const day = Math.floor(total / (24 * 60));
     return { day: addDays("1970-01-01", day), time: clockOf(total - day * 24 * 60) };
   });
+}
+
+// A reminder's day changed by New day: every ping, sent or not, moves with it, as many days before the new day as
+// before the old one, at the same clock time (Tim, 2026-12-22: "a week before" stays a week before). A sent one stays
+// too, as history, so an overdue reminder still pings on its new day. One whose shifted time has passed is left off,
+// or the ping job, which sends up to an hour late, could send it at once. The card and the tray's Change the day do
+// the same in the app (ReminderCardPings.moved) and send the pings with the day.
+export function movedPings(timeZone: string, now: Date, pings: Ping[], from: string, to: string): Ping[] {
+  const moved = shiftPings(pings, { day: from, time: null }, { day: to, time: null });
+  return moved.filter((ping) => isAfter(timeZone, ping, now));
 }
 
 // Whether every ping is still to come: a reminder can't be saved with a ping in the past.
