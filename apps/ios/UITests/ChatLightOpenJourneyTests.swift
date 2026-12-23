@@ -38,7 +38,7 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         let grown = Date.now.addingTimeInterval(2)
         while box.frame.height < oneLine + 20 && Date.now < grown { usleep(100_000) }
         XCTAssertGreaterThan(box.frame.height, oneLine + 20, "Long words should wrap to more lines")
-        app.typeText("\n")
+        app.keyboards.buttons["Return"].firstMatch.tap()
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up")
         XCTAssertFalse(app.buttons["Done"].exists, "Return doesn't send")
         XCTAssertFalse(suggestions.firstMatch.exists, "A suggestion could replace your words")
@@ -57,7 +57,7 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Send"].firstMatch.isHittable, "Send should stay in sight")
         attachScreenshot(named: "light-open-pasted")
 
-        clear(box, in: app, count: 2000)
+        clear(box, in: app)
         app.typeText("Noah's leaving for Indonesia in March, we should do something before")
         app.buttons["Send"].firstMatch.tap()
         let allow = app.buttons["Allow"]
@@ -91,9 +91,12 @@ final class ChatLightOpenJourneyTests: XCTestCase {
     }
 
     @MainActor
-    private func clear(_ box: XCUIElement, in app: XCUIApplication, count: Int = 200) {
-        box.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count))
+    private func clear(_ box: XCUIElement, in app: XCUIApplication) {
+        box.press(forDuration: 1.0)
+        let all = app.menuItems["Select All"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "Select All should show")
+        all.tap()
+        app.keyboards.keys["delete"].firstMatch.tap()
     }
 
     @MainActor
