@@ -1,7 +1,6 @@
 # 016 Repeats (F12): spec
 
-Status: DRAFT for Tim, 2026-12-21. Nothing is built until he OKs the tables and
-routes in `plan.md`. Tim made this a priority on 2026-12-21: "Can we set a daily cadence/rhythm on the reminder? …
+Status: APPROVED (Tim, 2026-12-23), with the tables and routes in `plan.md`; not built yet. Tim made this a priority on 2026-12-21: "Can we set a daily cadence/rhythm on the reminder? …
 Like we can do with promises … please prioritize this, this is an important feature". The board is
 "Repeating reminders, and promises that repeat the same way" (PNG: `9 Repeating reminders.png`). The behaviour comes
 from `nudge-rebuild-spec.md` F12 and Q27, Q33 (i) and `specs/012-reminders` decision 6 (Repeats comes with regular
@@ -25,7 +24,9 @@ promises, the same rules and code, built once); this file holds only the current
    when the next one is: "Done · Next one tomorrow at 9 AM · Undo" (6 s; "Next one Tuesday at 9 AM" for a weekly one,
    "Next one tomorrow" with no time, just "Done · Undo" when the repeat has ended). To skip one day, mark it done.
 4. **Miss one and it goes quietly.** Not done by 3 AM, that date's reminder leaves the tray, recorded as not done, and
-   the next date has its own. No "3 days late", no "Still need it?", and nothing piles up.
+   the next date has its own. No "3 days late", no "Still need it?", and nothing piles up. Opening the repeat shows how
+   it's going: "Done 5 of the last 7 days" for a daily one, "Done 3 of the last 4 times" for any other, counting only
+   dates whose day has ended, and today's once it's done (Tim, 2026-12-23).
 5. **A repeating promise makes one promise per date.** "Gym with June, every Tue" makes a promise for each Tuesday,
    each kept, called off or broken on its own. Nudge makes each date when it comes within the 7 days Today shows
    (Q27), so the day strip shows them and the check-in asks about them like any promise.
@@ -41,7 +42,7 @@ promises, the same rules and code, built once); this file holds only the current
    today. Today's date never changes day, as for any promise on its day.
 8. **Stop it.** Deleting a repeating reminder asks "Just today's" or "Stop repeating": the first deletes that one
    reminder, the second ends the rule and deletes its open reminders, with Undo; finished ones stay as they are
-   (this question is a pick, not Tim's yet). A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
+   (Tim, 2026-12-23). A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
    Undo for 10 s. Today's stays because calling off a promise on its day breaks it, and stopping can't be a way
    around that.
 9. **See them in Coming up.** Repeating is one line at the top ("Repeating · 3"), opened in place: each rule once,
@@ -95,7 +96,7 @@ promises, the same rules and code, built once); this file holds only the current
 
 ## Questions for Tim
 
-See `plan.md` for the tables and routes. All 8 are answered; the tables and routes still need his OK.
+See `plan.md` for the tables and routes. All 8 are answered, and the tables and routes are approved (Tim, 2026-12-23).
 
 1. **Does the reminder carry the repeat, or is the repeat its own rule?** DECIDED (Tim, 2026-12-23): its own rule,
    which makes the reminders, the same as for promises. Finished means finished, each day keeps its own record, and

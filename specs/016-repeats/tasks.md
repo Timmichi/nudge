@@ -1,11 +1,11 @@
 # 016 Repeats (F12): tasks
 
-Status: DRAFT. One visible behaviour per task, one small PR each, stacked with `gh stack`. **F** marks a step only
+Status: APPROVED (Tim, 2026-12-23). One visible behaviour per task, one small PR each, stacked with `gh stack`. **F** marks a step only
 Tim can do. AI tests are paused (2026-12-20): eval cases are written, not run, and each AI PR says "Not checked
 against the real AI (tests paused 2026-12-20)".
 
 - [x] **0. F: answer the spec's 8 questions** (Tim, 2026-12-23).
-- [ ] **0a. F: OK the tables and routes** in `plan.md`.
+- [x] **0a. F: OK the tables and routes** in `plan.md` (Tim, 2026-12-23).
 
 Server
 - [ ] **S1. The date rules** (`rules/repeats.ts`, no database). Shows: Every day, Weekdays, Every Tue, Every 2 weeks

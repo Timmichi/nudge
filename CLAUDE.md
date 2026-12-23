@@ -35,7 +35,7 @@
 | Today | The main page: today's bubbles, a strip of days, and the reminders tray. |
 | Day strip | The row of days under the title on Today: today as a wide card, the next days as pills with who is on them. |
 | Coming up | A tab of its own (Today · Coming up · Friends · Notes) for everything after today: plans on top (later), then one list by day mixing promises and reminders, then one line per month. |
-| Reminder | Something to remember, for a plan or just for you. No stars, no streak. Lives in the reminders tray, never a bubble. |
+| Reminder | Something to remember, for a plan or just for you. On its own it earns no stars, and it never touches the streak; finishing all of a day's reminders earns one small bonus. Lives in the reminders tray (Today above the line, Anytime below it for ones with no day), never a bubble. |
 | Ping | One notification a reminder sends. A reminder has one title and any number of pings. |
 | Skip | Answering a nudge with no, for good and at no cost. Also the no on a "Still want to…?" sheet. Not today is only for rhythm nudges, which come back. |
 | Action bar | Nudge's entry at the bottom of every tab: on Today a pill, "Tell Nudge anything…", with Nudge's mark and the mic; on the other tabs a small orb with the mark. Tapping it opens the box docked on the keyboard: type or speak to make a promise, reminder or note; later, act on existing ones. Was "Tell Nudge". In components, `ActionBar`. |
@@ -43,7 +43,7 @@
 | Chat | Where Nudge answers what you sent from the action bar. It opens by itself when you send, and shows the same cards as making things by hand, filled in from what you said; you confirm there. Not chat between people. |
 | Nudge agent | The AI behind the action bar, the chat and Ask Nudge. It only proposes; the user taps to save. On screen just "Nudge". In code `agent`. |
 | Note | One per day, plain text, lines can be tagged to a friend. |
-| Star | Points earned only by completing a bubble. A running count. Nothing to spend them on yet. |
+| Star | Points earned by completing a bubble, plus one small bonus for finishing the day's reminders. A running count. Nothing to spend them on yet. |
 | Ghost | A friend who isn't linked to you: a soft white shape with their initials, or their contact photo if they have one. |
 | Link | The connection between a user's friend entry and that friend's own account. |
 

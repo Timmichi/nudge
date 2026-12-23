@@ -14,7 +14,8 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    that reaches it says "★ +30", and a gold "Full week ★" pill slides in under it, once (Tim, 2026-12-15). The done pill still says why when nothing was added ("Already got stars for
    Noah today", "Full week of stars"). A bubble that would add nothing before the weekly limit shows no number, never
    ★ 0 (at the weekly limit it keeps its number), and the app never explains the math beyond that pill and the stars
-   sheet's values (Tim, 2026-12-15).
+   sheet's values (Tim, 2026-12-15). Finishing the day's reminders adds one bonus of ★10 (Tim, 2026-12-23, not built;
+   `specs/012-reminders`, "The day's bonus and Anytime").
 2. **A real streak.** The flame counts the days you showed up for someone. A day is cleared when everything on Today is
    answered and nothing broke. A nudge Nudge made, re-dated or reopened after the day had
    started (not one your own Undo brought back) never stops a day clearing or puts the streak on hold (main spec F7). Never miss twice: one missed day leaves the streak as it is, and the day after shows
