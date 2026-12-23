@@ -7,9 +7,9 @@
 -- here stays and the release before keeps running. Then find the cause, fix it in a new migration before this one, run
 -- `prisma migrate resolve --rolled-back 0038_promises_need_a_friend` against that database, and deploy again.
 
--- The reminder of a promise that is only yours would be deleted with it. It becomes an ordinary reminder instead, on
--- the promise's day with its details, as "Make it a reminder instead" does. First, one whose Remind me was off loses
--- its unsent pings, so it stays quiet.
+-- The reminder of a promise that is only yours would be deleted with it. It becomes an ordinary reminder instead, with
+-- the promise's words (up to a reminder's 140 characters), day and details, as "Make it a reminder instead" does.
+-- First, one whose Remind me was off loses its unsent pings, so it stays quiet.
 DELETE FROM "reminder_pings" p USING "reminders" r
 WHERE r."id" = p."reminder_id" AND r."switched_off_at" IS NOT NULL AND p."sent_at" IS NULL
     AND EXISTS (SELECT 1 FROM "bubble_members" m WHERE m."bubble_id" = r."promise_id" AND m."friend_id" IS NULL)
@@ -22,6 +22,7 @@ UPDATE "reminders" r SET
     "switched_off_at" = NULL,
     "switched_by_hand" = false,
     "undo" = NULL,
+    "what" = rtrim(left(b."text", 140)),
     "details" = b."details",
     "happens_on" = b."day",
     "day" = b."day",

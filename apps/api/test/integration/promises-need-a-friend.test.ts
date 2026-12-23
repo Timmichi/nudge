@@ -116,16 +116,18 @@ describe("promises need a friend", () => {
     });
   });
 
-  // Break: a reminder deleted with its promise, one you'd finished, deleted or switched off turning up or pinging, or a
-  // friend's promise losing its reminder.
+  // Break: a reminder deleted with its promise, one still under the name its promise had before a rename, one you'd
+  // finished, deleted or switched off turning up or pinging, or a friend's promise losing its reminder.
   it("keeps the reminder of a promise to yourself as an ordinary one", async () => {
     await beforeTheRule(async (db) => {
       const { you, sam } = await account(db);
       const seed = seeder(db, you);
-      await seed.reminder(await seed.promise("Dentist", [{ friend: null }]), "Dentist");
+      await seed.reminder(await seed.promise("Dentist", [{ friend: null }]), "Gym");
       await seed.reminder(await seed.promise("Gym", [{ friend: null }]), "Gym", true);
       await seed.reminder(await seed.promise("Haircut", [{ friend: null, state: "cancelled" }]), "Haircut");
       await seed.reminder(await seed.promise("Taxes", [{ friend: null }], "2026-12-19"), "Taxes");
+      const long = "Sort out the garage ".repeat(8).trim();
+      await seed.reminder(await seed.promise(long, [{ friend: null }]), "Garage");
       const dinner = await seed.promise("Dinner", [{ friend: sam }]);
       await seed.reminder(dinner, "Dinner", true);
 
@@ -143,6 +145,7 @@ describe("promises need a friend", () => {
         { what: "Dinner", promise_id: dinner, day: "2026-12-19", details: "", off: true, done: false, deleted: false, to_come: 1 },
         { ...ordinary, what: "Gym", to_come: 0 },
         { ...ordinary, what: "Haircut", done: true },
+        { ...ordinary, what: "Sort out the garage ".repeat(7).trim() },
         { ...ordinary, what: "Taxes", deleted: true },
       ]);
     });
