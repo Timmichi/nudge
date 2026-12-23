@@ -275,6 +275,35 @@ describe("days on the edges", () => {
     expect(agreedTime("after 7", "19:00")).toBe("19:00");
   });
 
+  // Dictation writes the time as words. Break: only digits read, so "Friday at seven" had no time (evals of 2026-12-22).
+  it("reads a time said in words", () => {
+    expect(agreedTime("seven", "19:00")).toBe("19:00");
+    expect(agreedTime("at seven", null)).toBe("19:00");
+    expect(agreedTime("seven", "08:00")).toBeNull();
+    expect(agreedTime("nine in the morning", "09:00")).toBe("09:00");
+    expect(agreedTime("Seven thirty", "19:30")).toBe("19:30");
+    expect(agreedTime("seven forty-five pm", null)).toBe("19:45");
+    expect(agreedTime("ten oh five", "10:05")).toBe("10:05");
+    expect(agreedTime("seven o'clock", "19:00")).toBe("19:00");
+    expect(agreedTime("half past seven", "19:30")).toBe("19:30");
+    expect(agreedTime("a quarter past 7", "19:15")).toBe("19:15");
+    expect(agreedTime("quarter to one", "12:45")).toBe("12:45");
+    expect(agreedTime("twelve", null)).toBe("12:00");
+    // 11:45 in the morning, never 11:45 PM.
+    expect(agreedTime("quarter to 12 pm", "11:45")).toBe("11:45");
+    // 4:45 PM, never 4:45 AM (from /code-review).
+    expect(agreedTime("quarter to five at night", "16:45")).toBe("16:45");
+    expect(agreedTime("quarter to five tonight", null)).toBeNull();
+    expect(agreedTime("quarter to five", "16:45")).toBe("16:45");
+    expect(agreedTime("five to seven", "18:55")).toBe("18:55");
+    // Not one clock time: the model's reading, shown with a "?".
+    expect(agreedTime("after seven", "19:00")).toBe("19:00");
+    expect(timeGuessed("after seven")).toBe(true);
+    expect(timeGuessed("seven")).toBe(false);
+    expect(agreedTime("half to seven", null)).toBeNull();
+    expect(agreedTime("morning", "09:00")).toBeNull();
+  });
+
   // From /code-review: words that are a time but an impossible one never take the model's guess. Break: an empty
   // timesIn treated as "not a time" for any text with a digit.
   it("gives no time for a clock time that can't exist", () => {

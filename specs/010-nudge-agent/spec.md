@@ -809,7 +809,8 @@ is reported to Sentry by name.
   Sunday) is today, and "next Sunday" is the one a week on; a day of the month already gone this month ("the 3rd" on
   Dec 20) is next month's, and one the next month doesn't have ("the 30th" on Jan 31) the first month that does; a
   month and day gone this year ("Dec 18" on Dec 20) is next year's; an hour from 1 to 11 with no am or pm ("at 7")
-  is the model's pick of the two, or the evening one when it gave none. The same words on the same day always give the
+  is the model's pick of the two, or the evening one when it gave none. A time said in words ("seven", "half past seven", "nine in the
+  morning") is read as its digits are. The same words on the same day always give the
   same date.
 - The chat can change a card's day, time, friends, title, details, counts as and reminder; the place stays by hand for
   now. It never calls off or deletes: asked to, it answers "You can call it off from the promise itself.", with no

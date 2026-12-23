@@ -255,10 +255,37 @@ export function monthFirstIfThisMonth(said: string, today: string): string | nul
   return month === Number(today.slice(5, 7)) ? `${today.slice(0, 8)}01` : null;
 }
 
+// Minutes as they're said after an hour ("seven thirty", "seven oh five").
+const MINUTES = new Map<string, string>(Object.entries({
+  "oh five": "05", ten: "10", fifteen: "15", twenty: "20", "twenty five": "25", thirty: "30", "thirty five": "35",
+  forty: "40", "forty five": "45", fifty: "50", "fifty five": "55",
+}));
+const HOUR = [...COUNTS.keys()].filter((word) => word !== "a" && word !== "an").join("|");
+const SPOKEN_TIME = new RegExp(`\\b(${HOUR})(?:[ -](${[...MINUTES.keys()].sort((a, b) => b.length - a.length).join("|")}))?\\b`);
+const PAST_OR_TO = new RegExp(`\\b(half|quarter|a quarter) (past|to) (${HOUR}|\\d{1,2})\\b`);
+
+// A time said in words, as dictation writes it, put in digits: "seven" is "7", "seven thirty" "7:30", "half past seven"
+// "7:30", "quarter to seven" "6:45". Other words stay as they are.
+function inDigits(words: string): string {
+  const plain = words.replace(/twenty-five|thirty-five|forty-five|fifty-five/g, (minutes) => minutes.replace("-", " "));
+  const part = PAST_OR_TO.exec(plain);
+  const hour = countOf(part?.[3] ?? "") ?? 0;
+  const before = part?.[2] === "to";
+  // The hour before 12 and 5 is in another half of the day ("quarter to 12 pm" is in the morning, "quarter to five at
+  // night" isn't 4 AM). Those, "half to seven" and "quarter past 15" are left for timeGuessed.
+  const crosses = before && ((hour === 12 && !plain.endsWith(part[0])) || (hour === 5 && /night$/.test(plain)));
+  if (part !== null && hour >= 1 && hour <= 12 && !(before && part[1] === "half") && !crosses) {
+    return plain.replace(part[0], `${String(before ? (hour === 1 ? 12 : hour - 1) : hour)}:${part[1] === "half" ? "30" : before ? "45" : "15"}`);
+  }
+  return plain.replace(SPOKEN_TIME, (_, hour: string, minutes?: string) =>
+    `${String(COUNTS.get(hour))}${minutes === undefined ? "" : `:${MINUTES.get(minutes) ?? "00"}`}`);
+}
+
 // The times some words can mean, as HH:MM: one with am or pm, a 24-hour time, "noon" or "midnight"; two for an hour
-// from 1 to 11 said without am or pm ("7", "at 7:30", "7ish"), morning and evening; none for words that aren't a time.
+// from 1 to 11 said without am or pm ("7", "at 7:30", "7ish", "seven"), morning and evening; none for words that aren't
+// a time.
 export function timesIn(said: string): string[] {
-  const words = said.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(at|around|about) /, "").replace(/ ?(ish|o'clock)$/, "");
+  const words = inDigits(said.trim().toLowerCase().replace(/\s+/g, " ")).replace(/^(at|around|about) /, "").replace(/ ?(ish|o'clock)$/, "");
   if (words === "noon" || words === "midday") return ["12:00"];
   if (words === "midnight") return ["00:00"];
   const found = /^(\d{1,2})(?:[:.]([0-5]\d))? ?(a\.?m?\.?|p\.?m?\.?|in the morning|in the evening|at night|tonight)?$/.exec(words);
@@ -285,7 +312,8 @@ export function timesIn(said: string): string[] {
 export function timeGuessed(said: string): boolean {
   if (timesIn(said).length > 0) return false;
   const bare = /^(?:(?:at|around|about) )?\d{1,2}(?:[:.]\d{1,2})? ?(?:[ap]\.?m?\.?|in the (?:morning|evening)|at night|tonight)?(?: ?(?:ish|o'clock))?$/i;
-  return !bare.test(said.trim()) && /\d/.test(said);
+  const words = inDigits(said.trim().toLowerCase().replace(/\s+/g, " "));
+  return !bare.test(words) && /\d/.test(words);
 }
 
 // A card's time from the user's words for it and the model's reading (HH:MM): the one time the words mean, if the
