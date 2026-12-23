@@ -24,7 +24,7 @@ const DeletedFriend = FriendShape.extend({ deletedAt: z.iso.datetime(), wipedOn:
 // A reminder in Recently deleted, the same way (F11).
 const DeletedReminder = ReminderShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
 // A day's page in Recently deleted (specs/015-notes, item 9), the same way.
-const DeletedNote = z.object({ day: z.string(), title: z.string(), firstWords: z.string(), deletedAt: z.iso.datetime(), wipedOn: z.string() });
+const DeletedNote = z.object({ day: z.string(), title: z.string().optional(), firstWords: z.string(), deletedAt: z.iso.datetime(), wipedOn: z.string() });
 const RecentlyDeleted = z.object({
   promises: z.array(DeletedPromise),
   friends: z.array(DeletedFriend),

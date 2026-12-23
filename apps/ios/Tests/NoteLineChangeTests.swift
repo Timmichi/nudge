@@ -55,7 +55,7 @@ import Testing
     // can't send null, so No date is "remove"), or the page's tags left as they were after the answer.
     @Test func aChangeIsSentAndTheAnswerShows() async throws {
         let page =
-            #"{"day":"2026-12-21","title":"Monday, Dec 21","version":"v1","lines":[{"id":"a","text":"Noah"#
+            #"{"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"Noah"#
             + #" moves on the 9th","writtenOn":"2026-12-21","tags":TAGS,"unsure":[],"me":null,"dates":[],"known":null}]}"#
         let server = FakeServer([
             .json(.ok, page.replacingOccurrences(of: "TAGS", with: "[]")),
@@ -81,7 +81,7 @@ import Testing
     }
 
     private static func page(tags: String = "[]") -> String {
-        #"{"day":"2026-12-21","title":"Monday, Dec 21","version":"v1","lines":[{"id":"a","text":"Noah"#
+        #"{"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"Noah"#
             + #" moves on the 9th","writtenOn":"2026-12-21","tags":\#(tags),"unsure":[],"me":null,"dates":[],"#
             + #""known":null}]}"#
     }

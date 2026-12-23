@@ -39,8 +39,6 @@ import os
     private(set) var page: NotePage?
     /// The lines as typed, ending with an empty one where new words go.
     private(set) var lines: [Typed] = [.empty()]
-    /// The title as typed: the day's own ("Monday, Dec 21") until renamed.
-    private(set) var title = ""
     private(set) var problem: Problem?
     /// The last Split into lines, while its Undo shows.
     private(set) var split: Split?
@@ -107,7 +105,6 @@ import os
             let read = try await read()
             guard !edited, saving == nil, sends == before else { return }
             adopt(read, words: true)
-            title = read.title
             state = .loaded
         } catch {
             guard !Task.isCancelled else { return }
@@ -141,13 +138,6 @@ import os
     func leave(_ id: String) {
         guard let at = lines.firstIndex(where: { $0.id == id }), at < lines.count - 1, lines[at].isBlank else { return }
         lines.remove(at: at)
-    }
-
-    func rename(_ typed: String) {
-        let fitted = TypedLimit.noteTitle.fitted(typed)
-        guard fitted != title else { return }
-        title = fitted
-        changed()
     }
 
     /// A change from a line's menu (PATCH /v1/notes/lines/:id), once what's typed is saved, so a new line is on the
@@ -340,7 +330,7 @@ import os
         let sent = lines.filter { !$0.isBlank }
         let new = Set(sent.filter { line in page?.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
         let body = Operations.saveNote.Input.Body.jsonPayload(
-            title: sentTitle, version: page?.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
+            version: page?.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
         do {
             switch try await api.saveNote(path: .init(day: day), body: .json(body)) {
             case .ok(let ok):
@@ -373,15 +363,6 @@ import os
         // Not saved: the words wait for Try again or the next keystroke.
         edited = true
     }
-
-    /// The title sent: none (the day's own) when it's empty or the day's own words.
-    private var sentTitle: String? {
-        let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty || typed == dayTitle ? nil : typed
-    }
-
-    /// The day's own title, "Tuesday, Dec 22", which an untitled note shows.
-    var dayTitle: String { NotePage.Line.LineDate.format(day, "EEEE, MMM d") }
 
     /// The server's answer, and its words when nothing was typed since and they differ from what's here (a pasted
     /// line over 2,000 characters comes back in pieces, or another phone changed the page). Empty lines being typed
@@ -418,7 +399,7 @@ import os
 
     /// Another phone, or the chat, saved this page since it was read here. A line typed into here keeps its words;
     /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
-    /// never had join after the line they follow there, so the next save keeps both. The title goes the same way.
+    /// never had join after the line they follow there, so the next save keeps both.
     private func catchUp(_ read: NotePage) {
         let before = Dictionary(uniqueKeysWithValues: (page?.lines ?? []).map { ($0.id, $0.text) })
         let theirs = Dictionary(uniqueKeysWithValues: read.lines.map { ($0.id, $0.text) })
@@ -434,8 +415,6 @@ import os
         }
         if merged.last?.text.isEmpty != true { merged.append(.empty()) }
         lines = merged
-        // A title not renamed here takes the one saved there.
-        if title == page?.title { title = read.title }
         page = read
         seen.formUnion(read.lines.map(\.id))
         edited = true

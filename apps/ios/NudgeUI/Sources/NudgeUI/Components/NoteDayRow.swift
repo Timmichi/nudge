@@ -1,26 +1,23 @@
 import SwiftUI
 
-/// One day's note in the Notes list (frame `Notes/list`, FINAL): its title, the first words of its lines, and the faces
-/// of the friends its lines are tagged to. A renamed note ("Camping plan") puts its day in ink before the first words.
+/// One day's note in the Notes list (frame `Notes/list`, FINAL): its day, the first words of its lines, and the faces of
+/// the friends its lines are tagged to.
 /// Rows go inside a `SettingsGroup`, which draws the white card and the lines between them, as on the board.
 public struct NoteDayRow: View {
     let title: String
-    let day: String?
     let firstWords: String
     let people: [Bubble.Person]
     let action: () -> Void
 
     /// - Parameters:
-    ///   - title: "Today", "Monday, Nov 23", or the name you gave it ("Camping plan").
-    ///   - day: "Sat, Nov 21", only when the title isn't the day.
+    ///   - title: "Today" or "Monday, Nov 23".
     ///   - firstWords: the start of its lines, on one line ("Knee surgery, Figma job, garden photos").
     ///   - people: the friends its lines are tagged to; at most 3 faces show.
     ///   - action: opens the day's page.
     public init(
-        title: String, day: String? = nil, firstWords: String, people: [Bubble.Person], action: @escaping () -> Void
+        title: String, firstWords: String, people: [Bubble.Person], action: @escaping () -> Void
     ) {
         self.title = title
-        self.day = day
         self.firstWords = firstWords
         self.people = people
         self.action = action
@@ -31,7 +28,8 @@ public struct NoteDayRow: View {
             HStack(spacing: NudgeSpace.m) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(NudgeFont.body(16.5, .bold, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
-                    under.font(NudgeFont.body(14, .regular, relativeTo: .subheadline)).lineLimit(1)
+                    Text(firstWords).font(NudgeFont.body(14, .regular, relativeTo: .subheadline))
+                        .foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 faces
@@ -41,15 +39,8 @@ public struct NoteDayRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([title, day, firstWords].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel("\(title), \(firstWords)")
         .accessibilityValue(people.isEmpty ? "" : "About \(PersonChip(people).spokenNames)")
-    }
-
-    /// The line under the title: the day in ink, then the first words.
-    private var under: Text {
-        let words = Text(firstWords).foregroundStyle(NudgeColor.inkSoft)
-        guard let day else { return words }
-        return Text("\(Text(day).foregroundStyle(NudgeColor.ink))  \(words)")
     }
 
     private var faces: some View {
@@ -80,9 +71,7 @@ public struct NoteDayRowStates: View {
                     people: [.noah, .priya, .mom]
                 ) {}
                 NoteDayRow(title: "Monday, Nov 23", firstWords: "Sam's 10K is on Dec 6", people: [.sam]) {}
-                NoteDayRow(
-                    title: "Camping plan", day: "Sat, Nov 21", firstWords: "Big Basin, site 14", people: [.sam, .noah]
-                ) {}
+                NoteDayRow(title: "Saturday, Nov 21", firstWords: "Big Basin, site 14", people: [.sam, .noah]) {}
             }
             ListHeader("Earlier")
             SettingsGroup {

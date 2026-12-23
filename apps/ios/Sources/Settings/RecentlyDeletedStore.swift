@@ -98,7 +98,7 @@ struct DeletedThing: Identifiable, Equatable {
                 },
                 notes: body.notes.map { note in
                     DeletedThing(
-                        kind: .note, thingId: note.day, title: Self.noteTitle(note.title, day: note.day),
+                        kind: .note, thingId: note.day, title: NotePage.heading(note.day),
                         deletedAt: note.deletedAt, wipedOn: note.wipedOn)
                 })
         } catch {
@@ -141,11 +141,6 @@ struct DeletedThing: Identifiable, Equatable {
             }
             return false
         }
-    }
-
-    /// A note's name ("Camping plan"), or its day ("Monday, Dec 21") when it has none.
-    static func noteTitle(_ title: String, day: String) -> String {
-        title.isEmpty ? NotePage.Line.LineDate.format(day, "EEEE, MMM d") : title
     }
 
     /// Runs one change, logging only what failed (never the name), then reads the list again, also after a refusal:

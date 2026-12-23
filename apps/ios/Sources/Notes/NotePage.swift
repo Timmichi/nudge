@@ -40,7 +40,6 @@ struct NotePage: Codable, Equatable {
     }
 
     let day: String
-    var title: String
     /// The note's last save; nil before the first.
     var version: String?
     var lines: [Line]
@@ -50,6 +49,9 @@ struct NotePage: Codable, Equatable {
     init(_ answer: some Encodable) throws {
         self = try JSONDecoder().decode(Self.self, from: JSONEncoder().encode(answer))
     }
+
+    /// What a note goes by, on its page, in the Notes list and in Recently deleted: its day, "Tuesday, Dec 22".
+    static func heading(_ day: String) -> String { Line.LineDate.format(day, "EEEE, MMM d") }
 }
 
 extension NotePage.Line.LineDate {

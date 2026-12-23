@@ -1,7 +1,7 @@
 import NudgeUI
 import SwiftUI
 
-/// A day's page (frame `Notes/today`): back, the day, its title, then its lines, each with what Nudge read from it.
+/// A day's page (frame `Notes/today`): back, the day, then its lines, each with what Nudge read from it.
 /// Every line is typed in place; Return starts a new line, and the page saves a moment after typing stops.
 struct NotePageView: View {
     @State var store: NotePageStore
@@ -13,14 +13,12 @@ struct NotePageView: View {
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    /// The line with the keyboard, by id, or the title (`titleField`).
+    /// The line with the keyboard, by id.
     @FocusState private var typing: String?
     /// The friend or day tray a line's menu opened.
     @State private var tray: NoteLineTray.Pick?
     /// "＋ Note" has put the keyboard on the last line. It does so once: not again after the crisis screen closes.
     @State private var typingStarted = false
-    /// The title's focus id, beside the lines' ids.
-    private static let titleField = "title"
 
     var body: some View {
         ScrollView {
@@ -58,7 +56,7 @@ struct NotePageView: View {
         .task {
             await store.load()
             // "＋ Note": the keyboard on the last line once the push has ended and the lines are on screen (focus asked
-            // for sooner may not take on a phone), unless the title or a line has it by then.
+            // for sooner may not take on a phone), unless a line has it by then.
             guard startsTyping, !typingStarted else { return }
             try? await Task.sleep(for: .milliseconds(450))
             guard !Task.isCancelled else { return }
@@ -83,15 +81,8 @@ struct NotePageView: View {
             }
             .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
         case .loaded:
-            VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-                Text(TodayView.headerDate(store.day)).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-                NoteTitleField(
-                    title: store.title, dayTitle: store.dayTitle, typing: $typing, id: Self.titleField,
-                    rename: store.rename
-                ) {
-                    typing = store.lines.first?.id
-                }
-            }
+            Text(NotePage.heading(store.day)).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 ForEach(store.lines) { line in self.line(line) }
             }

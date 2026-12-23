@@ -7549,7 +7549,6 @@
                         },
                         "required": [
                           "day",
-                          "title",
                           "firstWords",
                           "faces"
                         ]
@@ -7780,7 +7779,6 @@
                   },
                   "required": [
                     "day",
-                    "title",
                     "version",
                     "lines"
                   ]
@@ -8050,7 +8048,6 @@
                   },
                   "required": [
                     "day",
-                    "title",
                     "version",
                     "lines",
                     "crisis"
@@ -8385,7 +8382,6 @@
                   },
                   "required": [
                     "day",
-                    "title",
                     "version",
                     "lines"
                   ]
@@ -8740,7 +8736,6 @@
                   },
                   "required": [
                     "day",
-                    "title",
                     "version",
                     "lines"
                   ]
@@ -11327,7 +11322,6 @@
                         },
                         "required": [
                           "day",
-                          "title",
                           "firstWords",
                           "deletedAt",
                           "wipedOn"

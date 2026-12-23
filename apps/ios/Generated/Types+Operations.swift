@@ -16521,7 +16521,7 @@ internal enum Operations {
                             /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/day`.
                             internal var day: Swift.String
                             /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/title`.
-                            internal var title: Swift.String
+                            internal var title: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/firstWords`.
                             internal var firstWords: Swift.String
                             /// - Remark: Generated from `#/paths/v1/notes/GET/responses/200/content/json/daysPayload/faces`.
@@ -16535,7 +16535,7 @@ internal enum Operations {
                             ///   - faces:
                             internal init(
                                 day: Swift.String,
-                                title: Swift.String,
+                                title: Swift.String? = nil,
                                 firstWords: Swift.String,
                                 faces: [Swift.String]
                             ) {
@@ -16849,7 +16849,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/day`.
                         internal var day: Swift.String
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/title`.
-                        internal var title: Swift.String
+                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload`.
@@ -17039,7 +17039,7 @@ internal enum Operations {
                         ///   - lines:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String,
+                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             lines: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
@@ -17393,7 +17393,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/day`.
                         internal var day: Swift.String
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/title`.
-                        internal var title: Swift.String
+                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload`.
@@ -17586,7 +17586,7 @@ internal enum Operations {
                         ///   - crisis:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String,
+                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             lines: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayload,
                             crisis: Swift.Bool
@@ -18276,7 +18276,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/day`.
                         internal var day: Swift.String
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/title`.
-                        internal var title: Swift.String
+                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload`.
@@ -18466,7 +18466,7 @@ internal enum Operations {
                         ///   - lines:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String,
+                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             lines: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
@@ -19057,7 +19057,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/day`.
                         internal var day: Swift.String
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/title`.
-                        internal var title: Swift.String
+                        internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/version`.
                         internal var version: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload`.
@@ -19247,7 +19247,7 @@ internal enum Operations {
                         ///   - lines:
                         internal init(
                             day: Swift.String,
-                            title: Swift.String,
+                            title: Swift.String? = nil,
                             version: Swift.String? = nil,
                             lines: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
@@ -25919,7 +25919,7 @@ internal enum Operations {
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/day`.
                             internal var day: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/title`.
-                            internal var title: Swift.String
+                            internal var title: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/firstWords`.
                             internal var firstWords: Swift.String
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/notesPayload/deletedAt`.
@@ -25936,7 +25936,7 @@ internal enum Operations {
                             ///   - wipedOn:
                             internal init(
                                 day: Swift.String,
-                                title: Swift.String,
+                                title: Swift.String? = nil,
                                 firstWords: Swift.String,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String

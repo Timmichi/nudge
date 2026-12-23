@@ -29,7 +29,8 @@ export const PageLine = z.object({
 });
 export const Page = z.object({
   day: z.string(),
-  title: z.string(),
+  // Optional in the contract so an app built from it also works with a server that no longer sends it.
+  title: z.string().optional(),
   // Send it back with the next save; null before the page's first save.
   version: z.string().nullable(),
   lines: z.array(PageLine),
@@ -48,7 +49,7 @@ const NewPage = z.object({
     .refine((lines) => new Set(lines.map((l) => l.id.toLowerCase())).size === lines.length, "each id once"),
 });
 const Pages = z.object({
-  days: z.array(z.object({ day: z.string(), title: z.string(), firstWords: z.string(), faces: z.array(z.string()) })),
+  days: z.array(z.object({ day: z.string(), title: z.string().optional(), firstWords: z.string(), faces: z.array(z.string()) })),
   more: z.boolean(),
 });
 export const BadRequest = z.object({ error: z.literal("bad_request") });

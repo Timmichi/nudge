@@ -33,7 +33,7 @@ struct NotesView: View {
         case .loaded(let days, let more):
             let today = NotesStore.today()
             let written =
-                days.first?.day == today ? days : [NoteDay(day: today, title: "", firstWords: "", faces: [])] + days
+                days.first?.day == today ? days : [NoteDay(day: today, firstWords: "", faces: [])] + days
             let weekAgo = Self.day(daysBefore: 6, today)
             let thisWeek = written.filter { $0.day >= weekAgo }
             let earlier = written.filter { $0.day < weekAgo }
@@ -91,11 +91,8 @@ struct NotesView: View {
     }
 
     private func row(_ note: NoteDay, today: String) -> some View {
-        let named = !note.title.isEmpty && note.title != NotePage.Line.LineDate.format(note.day, "EEEE, MMM d")
-        let title = note.day == today ? "Today" : note.title
-        return NoteDayRow(
-            title: named ? note.title : title,
-            day: named ? TodayView.headerDate(note.day) : nil,
+        NoteDayRow(
+            title: note.day == today ? "Today" : NotePage.heading(note.day),
             firstWords: note.firstWords.isEmpty ? "Nothing written yet" : note.firstWords,
             people: note.faces.compactMap { id in
                 friends.all.first { $0.id == id }.map {
