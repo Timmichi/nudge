@@ -98,7 +98,7 @@ describe("the look-up loop", () => {
     const asked = uses(sushi);
     const { ai, sent } = fake([asked, talk("Priya wants to try the sushi place (your note, Nov 18).", { refs: [1] })]);
     const before = await capHit(pool, { id: a.id, timeZone: "America/Los_Angeles" }, NOW, "tell");
-    expect(await say(ai)).toMatchObject({ outcome: "answered", answer: { kind: "talk" } });
+    expect(await say(ai)).toMatchObject({ outcome: "answered", answer: { kind: "talk", notes: [TODAY] } });
     expect(before).toBeNull();
     expect(sent[1]?.messages[1]).toEqual({ role: "assistant", content: asked.content });
     const [result] = resultsIn(sent[1]);
@@ -178,5 +178,79 @@ describe("the look-up loop", () => {
       clock.mockRestore();
     }
     expect(sent.length).toBe(1);
+  });
+});
+
+describe("an answer made from look-ups", () => {
+  const card = (name: string, ref: string, more: object = {}) => ({
+    kind: "promise", ref: "", what: "Get sushi", details: "", day: "2036-11-21", dayAsDate: "", dayFromNote: 0, time: "", timeWords: "",
+    friends: [{ name, friend: ref, between: [] }], countsAs: "meet_up", pings: [], needed: [], ...more,
+  });
+
+  // Break: "Who's Priya?" for a friend Nudge itself found, or a friend it never found put on a card because Claude said
+  // so.
+  it("puts a friend a look-up found on a card, and no one it didn't find", async () => {
+    const plan = "Plan sushi Friday with someone who likes it";
+    const found = fake([uses(sushi), talk("Priya wants sushi.", { cards: [card("Priya", "f2")] })]);
+    expect(await say(found.ai, plan)).toMatchObject({ answer: { cards: [{ friendIds: [priya], unknownNames: [] }] } });
+    const made = fake([uses(sushi), talk("Noah wants sushi.", { cards: [card("Noah", "f1")] })]);
+    expect(await say(made.ai, plan)).toMatchObject({ answer: { cards: [{ friendIds: [] }] } });
+  });
+
+  // Past 50 friends only the closest to the words go with the message. Break: a friend outside those found, named, and
+  // then no friend of yours on the card.
+  it("puts a found friend who wasn't sent on a card", async () => {
+    const others = Array.from({ length: 60 }, (_, i) => ({ id: randomUUID(), shortName: `Zed${String.fromCharCode(97 + (i % 26))}${String(i)}` }));
+    const friends = [...others, { id: priya, shortName: "Priya" }];
+    const { ai, sent } = fake([uses(sushi), talk("Priya wants sushi.", { cards: [card("Priya", "f21")] })]);
+    expect(await say(ai, "Sushi?", { friends })).toMatchObject({ answer: { cards: [{ friendIds: [priya] }] } });
+    expect(resultsIn(sent[1])[0]?.content).toContain('"f21"');
+  });
+
+  // Spec: "Numbers come from look-ups, never from Claude." Break: "11 times" shown when the look-up said nothing of it.
+  it("drops words with a number nothing gave it", async () => {
+    const { ai } = fake([uses(sushi), talk("You had sushi with Priya 11 times.")]);
+    expect(await say(ai)).toEqual({ outcome: "cannot_help" });
+    const { ai: right } = fake([uses(sushi), talk("1 friend: Priya.")]);
+    expect(await say(right)).toMatchObject({ line: "1 friend: Priya." });
+  });
+
+  // Found by asking the real model "Who are my closest friends?" (2026-12-22). Break: a right answer dropped because
+  // the 90 days it asked for aren't in the result, only the day they start.
+  it("lets the words say how many days a count covers", async () => {
+    const counts: [string, object] = ["friend_numbers", { friends: [], pronouns: [], days: 90, sort: "most_done", most: 10, count_by: "none" }];
+    const said = "Over the last 90 days, nothing with Priya yet.";
+    expect(await say(fake([uses(counts), talk(said)]).ai)).toMatchObject({ line: said });
+    expect(await say(fake([uses(counts), talk("Over the last 80 days, nothing with Priya yet.")]).ai)).toEqual({ outcome: "cannot_help" });
+    const weeks: [string, object] = ["find_notes", { words: ["ramen"], friends: [], when: "last 2 weeks" }];
+    const none = "Nothing about ramen in the last 2 weeks.";
+    expect(await say(fake([uses(weeks), talk(none)]).ai)).toMatchObject({ line: none });
+  });
+
+  // From /code-review. Break: a right answer dropped, as the 14 days covered with none asked for aren't in the result.
+  it("lets the words say how far ahead it looked", async () => {
+    const said = "Nothing planned for the next 14 days.";
+    expect(await say(fake([uses(["days", { when: "" }]), talk(said)]).ai, "What's coming up?")).toMatchObject({ line: said });
+    expect(await say(fake([uses(["days", { when: "" }]), talk("Nothing planned for the next 16 days.")]).ai)).toEqual({ outcome: "cannot_help" });
+  });
+
+  // From /code-review. Break: "Your reminder is set" about a reminder a look-up found dropped as a false claim of a save.
+  it("lets the words say a reminder it found is set", async () => {
+    const said = "Your reminder is set for Thursday.";
+    const days: [string, object] = ["days", { when: "" }];
+    expect(await say(fake([uses(days), talk(said)]).ai)).toEqual({ outcome: "cannot_help" });
+    const made = await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "See the dentist", pings: [{ day: "2036-11-20", time: "09:00" }] });
+    expect(made.statusCode).toBe(201);
+    expect(await say(fake([uses(days), talk(said)]).ai)).toMatchObject({ line: said });
+  });
+
+  // Decision 16's sharing rule holds for a note a look-up read. Break: a text to Noah repeating what only you may see.
+  it("drops a draft that repeats a note a look-up found, when it's for you only", async () => {
+    const ideas = (...texts: string[]) => answers({ kind: "ideas", ideas: texts.map((text) => ({ text, details: "", countsAs: "text", friends: ["f1"] })) });
+    const job = uses(["find_notes", { words: ["job"], friends: [], when: "" }]);
+    const told = await say(fake([job, ideas("Priya hates her job, ask her", "Text Noah hi", "Send Noah a song")]).ai, "3 texts for Noah");
+    expect(told).toEqual({ outcome: "cannot_help" });
+    const fine = await say(fake([job, ideas("Ask how work is", "Text Noah hi", "Send Noah a song")]).ai, "3 texts for Noah");
+    expect(fine).toMatchObject({ outcome: "answered" });
   });
 });

@@ -9,6 +9,7 @@ import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
 import { dayFor, timesIn } from "../../rules/day-words.js";
+import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { claimsSave, fittedTalk } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedTwin, type SavedPromise } from "../../rules/same-promise.js";
@@ -17,7 +18,8 @@ import { strike } from "../agent/gate.js";
 import type pg from "pg";
 import { logCall, MODEL, type AiUser, type CallResult } from "./calls.js";
 import { hasOtherMarker, mask, masker, putBack } from "./contact-details.js";
-import { askWithLookups, lookLog } from "./look-loop.js";
+import { askWithLookups, lookLog, type Look } from "./look-loop.js";
+import { LOOK_RULES } from "./look-rules.js";
 import { LOOKUPS } from "./lookups.js";
 import { runLookup } from "./run-lookup.js";
 import { SCREEN_TURNS, screened, screenOnce } from "./screen.js";
@@ -180,8 +182,8 @@ cards the user can save with a tap. You never save, send or change anything your
 - answer.kind "talk": talk is your reply, as a friend helping them think would text it: 2 or 3 short plain sentences,
   at most 400 characters, no emoji, no filler ("just", "really", "simply"), no em dashes. Ask one follow-up question
   when it helps ("Is Priya more into books or food?"). Answer questions about a friend from "about" and the saved
-  notes; if nothing is noted, say so and never guess. With no "about" or "alsoAbout" for the friend asked about, you
-  weren't sent their notes: say so plainly, and that naming them in the message brings them in. Never copy a [phone 1] or
+  notes; if nothing is noted, say so and never guess. Never write
+  he, she, him or her for a friend unless the user or a note does: use their name or "they". Never copy a [phone 1] or
   [email 1] marker from saved notes into talk.
   - refs: the "note" numbers of the saved notes your talk used; the app shows each one's day under your words. None
     when you used no note.
@@ -254,9 +256,9 @@ cards the user can save with a tap. You never save, send or change anything your
   make a card the user didn't ask for or you didn't offer. "alsoAbout" is background on other friends named earlier in
   the chat: use it to talk and to fill a card, never to choose who ideas are for. Each friend's saved notes come in
   their own block, numbered on from one block to the next: lines the user wrote ("text"), and facts that last
-  ("fact", what Nudge knows about them), with "pattern"s the app counted from their plans, unnumbered. They are only
-  some of their notes: when they don't answer a question about the friend, say you only looked at their latest
-  notes, never that nothing is noted. The block about="me" is the user's notes about themselves: use them for cards,
+  ("fact", what Nudge knows about them), with "pattern"s the app counted from their plans, unnumbered. shown="40"
+  of="63" on a block means 23 of their notes weren't sent; the same number twice means these are all of them, so never
+  say there may be more. The block about="me" is the user's notes about themselves: use them for cards,
   ideas and questions about the user ("When am I free?", "Am I busy that weekend?"), and never comment on a feeling
   in them.
 - Each saved note has a share: who words from it may reach. Your talk is only for the user, so it may use any note,
@@ -278,7 +280,8 @@ cards the user can save with a tap. You never save, send or change anything your
   time. The app works out the dates and times from the words and checks them against yours. Each saved note has the
   day it was written: day words in a note ("next week", "Friday") count from that day, never from today. A line's "on"
   is the app's date for its day words ("sure" when exact, else a guess): say when it is from "on", never from a date
-  you work out. A card whose
+  you work out. The app takes a day with no year ("Dec 20") as the next one to come, so when that's nearly a year after
+  the note, say the day as the note has it, with no year. A card whose
   day comes from a note, written dates ("Dec 18") included, copies the note's words as its day, with dayFromNote the
   note's number (else 0), and its date and its pings' dates counted from the note's day. Leave a field you can't tell from the
   message empty and list it in needed: a promise with no day ("call Noah", "dinner with Sam sometime") has day "" and
@@ -571,6 +574,35 @@ const chatNotes = (ask: TellAsk): SentNote[] => [
   ...ask.me.map((note) => ({ ...note, friendId: "" })),
 ];
 
+// Everything the answer was made from: the friends Claude could pick (on the list, or found by a look-up), the notes by
+// number, the friends the look-ups gave back, and every text it read, for the numbers in its words.
+interface Seen {
+  listed: Listed[];
+  notes: SentNote[];
+  found: Set<string>;
+  texts: string[];
+  // Whether a look-up gave it a saved promise, or a saved reminder.
+  saved: { promise: boolean; reminder: boolean };
+}
+
+// What a look-up gave the answer to say: its result, and the days it covered, which Claude asked for itself ("over the
+// last 90 days", "in the last 2 weeks").
+function readFrom({ sent, lookup, input }: Look): string[] {
+  if (lookup === null) return [sent];
+  if (lookup.name === "friend_numbers") return [sent, `${String(lookup.days)} days`];
+  const { when } = input as { when: string };
+  // With no days asked for, days covers 14 from today.
+  if (lookup.name === "days" && lookup.when === null) return [sent, "14 days", "2 weeks"];
+  return [sent, when];
+}
+
+// What the look-ups found saved, so "Your reminder is set for Thursday" is no claim of a save. Results are JSON, so a
+// note's own words can't read as a type.
+const savedIn = (looks: Look[]) => ({
+  promise: looks.some((l) => (l.lookup?.name === "find_promises" && l.found > 0) || (l.lookup?.name === "days" && l.sent.includes('"type":"promise"'))),
+  reminder: looks.some((l) => l.lookup?.name === "days" && l.sent.includes('"type":"reminder"')),
+});
+
 // "40 of 63" for a friend's block: how many of the lines about them went.
 const inAll = ({ notes, notesInAll }: AboutFriend) => (notesInAll === undefined ? undefined : { shown: notes.length, of: Math.max(notesInAll, notes.length) });
 
@@ -614,15 +646,17 @@ interface Basis {
   onCards: string[];
   chosen: string[];
   asked: string | null;
+  // The friends the look-ups gave back.
+  found: Set<string>;
 }
-function basisOf(ask: TellAsk, ref: string | null): Basis {
+function basisOf(ask: TellAsk, ref: string | null, found: Set<string>): Basis {
   const words = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)].join("\n");
   const open = ref === null ? undefined : ask.cards[Number(ref) - 1];
   const chosen = [...(open?.friendIds ?? []), ...(ask.about === null ? [] : [ask.about.id])];
   const last = ask.turns.filter((t) => t.from === "nudge").at(-1)?.text ?? "";
   const asked = /which (\S+) do you mean/iu.exec(last)?.[1]?.toLowerCase() ?? null;
   const chat = [words, ...ask.turns.filter((t) => t.from === "nudge").map((t) => t.text)].join("\n");
-  return { message: ask.text, words, chat, onCards: [...ask.cards.flatMap((card) => card.friendIds), ...chosen], chosen, asked };
+  return { message: ask.text, words, chat, onCards: [...ask.cards.flatMap((card) => card.friendIds), ...chosen], chosen, asked, found };
 }
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -657,12 +691,14 @@ function sameNameAs(friend: Listed, listed: Listed[], basis: Basis): Listed[] {
   return toldApart(friend, same, basis) ? [] : same;
 }
 
-// A person as code takes them: Nudge's pick only when it's on the chat's cards or the name it gives is in the chat (else
-// no friend, so it asks), and no pick between friends who share the name your own words give (sameNameAs).
+// A person as code takes them: Nudge's pick only when it's on the chat's cards, the name it gives is in the chat, or a
+// look-up gave back the friend it names (else no friend, so it asks), and no pick between friends who share the name your
+// own words give (sameNameAs).
 function grounded(person: PersonForm, listed: Listed[], basis: Basis): PersonForm {
   const friend = listed.find((f) => f.ref === person.friend);
   if (friend === undefined) return person;
-  if (!basis.onCards.includes(friend.id) && !written(basis.chat, plainName(person.name))) return { ...person, friend: null, between: [] };
+  const lookedUp = basis.found.has(friend.id) && written(`${friend.shortName}\n${friend.fullName ?? ""}`, plainName(person.name));
+  if (!basis.onCards.includes(friend.id) && !lookedUp && !written(basis.chat, plainName(person.name))) return { ...person, friend: null, between: [] };
   const same = sameNameAs(friend, listed, basis);
   return same.length === 0 ? person : { ...person, friend: null, between: same.map((f) => f.ref) };
 }
@@ -796,7 +832,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     // both in the cache, on every message, so the cached part never changes with the question.
     tools: LOOKUPS,
     system: [
-      { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
+      { type: "text", text: `${SYSTEM}\n${LOOK_RULES}`, cache_control: { type: "ephemeral" } },
       { type: "text", text: friendsText(maskedFriends), cache_control: { type: "ephemeral" } },
     ],
     messages: [{ role: "user", content }],
@@ -810,31 +846,34 @@ function friendsText(listed: Listed[]): string {
 }
 
 // The answer with every limit checked and your details put back; null when anything fails (thrown away). A friend is
-// taken only from the list Nudge was sent (`listed`), and only as grounded() allows; any other ref is no friend.
-function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, string>, now: Date): Told | null {
+// taken only from those Nudge was sent (`seen`), and only as grounded() allows; any other ref is no friend.
+function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>, now: Date): Told | null {
+  const { listed } = seen;
   const answer = form.answer;
   const torn = new Map<string, string[]>();
   if (answer.kind === "talk") {
     // An offer that fails a check throws the answer away, as cards that fail do.
-    const cards = answer.cards.length === 0 ? [] : shownCards(answer.cards, ask, listed, kept, now, torn);
+    const cards = answer.cards.length === 0 ? [] : shownCards(answer.cards, ask, seen, kept, now, torn);
     if (cards === null) return null;
-    // Nudge's own words (talk first), held to 400 characters, never claiming a save or using a note's contact detail,
-    // and followed by the server's question when an offered card still needs something ("Who is Lily?"). Words that
-    // fail leave the offer under the server's line, as a clear ask's cards; with nothing offered, can't help.
+    // Nudge's own words (talk first), held to 400 characters, never claiming a save, using a note's contact detail or
+    // giving a number it wasn't given, and followed by the server's question when an offered card still needs something
+    // ("Who is Lily?"). Words that fail leave the offer under the server's line, as a clear ask's cards; with nothing
+    // offered, can't help.
     const words = putBack(answer.talk, kept);
     const asked = askFor(cards, ask, torn);
     const about = savedAbout(ask).map(({ promise }) => promise);
-    const already = { promise: about.length > 0, reminder: about.some((p) => p.pings.length > 0) };
-    const fits = (text: string) => (claimsSave(words, already) || hasOtherMarker(answer.talk, kept) ? null : fittedTalk(text));
+    const already = { promise: seen.saved.promise || about.length > 0, reminder: seen.saved.reminder || about.some((p) => p.pings.length > 0) };
+    const untrue = claimsSave(words, already) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(answer.talk, seen.texts).length > 0;
+    const fits = (text: string) => (untrue ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
     // (from /code-review). A number it was never sent is no day.
-    const notes = [...new Set(answer.refs.flatMap((ref) => chatNotes(ask)[ref - 1]?.written ?? []))].slice(0, NOTE_DAYS_MAX);
+    const notes = [...new Set(answer.refs.flatMap((ref) => seen.notes[ref - 1]?.written ?? []))].slice(0, NOTE_DAYS_MAX);
     if (line !== null && (asked === null || line.endsWith(asked))) return { outcome: "answered", line, answer: { kind: "talk", cards, notes } };
     return cards.length === 0 ? null : answered({ kind: "cards", cards, offerNote: false });
   }
   if (answer.kind === "cards") {
-    const cards = shownCards(answer.cards, ask, listed, kept, now, torn);
+    const cards = shownCards(answer.cards, ask, seen, kept, now, torn);
     return cards === null ? null : answered({ kind: "cards", cards, offerNote: false });
   }
   if (answer.kind === "ideas") {
@@ -842,7 +881,7 @@ function checked(form: Form, ask: TellAsk, listed: Listed[], kept: Map<string, s
     // the message is about ("ideas for Noah") and the friends Nudge picked from the list whose names are in the chat
     // or the idea ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18), but no one of two who share the name your words
     // give (sameNameAs); none, for no one. The first 5, as a card.
-    const basis = basisOf(ask, null);
+    const basis = basisOf(ask, null, seen.found);
     const ideas = answer.ideas.map(({ friends, ...idea }): Idea => {
       // Details are one sentence (the prompt's rule, kept in code): a second one is cut (evals, tone of dad-died).
       // Not after a title or a short form ("Ask Mrs. Patel", "St. Louis"; from /code-review).
@@ -892,8 +931,10 @@ function withoutCopies(told: Told, ask: TellAsk): Told {
 
 // Whether an idea, or a promise with friends on it, repeats a note line those friends may not get (S7; spec 015
 // decision 22, "In the chat"; rules/draft-repeats.ts). Nudge drafts texts to them from those words: one friend on it
-// is a text to them, two or more a group. Reminders and notes are yours alone, and so are Nudge's own words.
-function draftRepeatsHidden(told: Told, ask: TellAsk): boolean {
+// is a text to them, two or more a group. `lines` is every note Nudge read, a look-up's too; your Me lines are no
+// friend's own, so only an "ok anywhere" one may go in a draft. Reminders and notes are yours alone, and so are Nudge's
+// own words.
+function draftRepeatsHidden(told: Told, ask: TellAsk, lines: SentNote[]): boolean {
   if (told.outcome !== "answered") return false;
   const { answer } = told;
   const promises = (cards: ShownCard[]) => cards.flatMap((c) => (c.kind === "promise" ? [{ words: [c.what, c.details], friendIds: c.friendIds }] : []));
@@ -901,17 +942,12 @@ function draftRepeatsHidden(told: Told, ask: TellAsk): boolean {
     answer.kind === "ideas"
       ? answer.ideas.map((i) => ({ words: [i.text, i.details], friendIds: i.friendIds }))
       : answer.kind === "feedback" ? [] : promises(answer.cards);
-  // Your Me lines too: none is any friend's own, so only an "ok anywhere" one may go in a draft.
-  const lines = [
-    ...chatFriends(ask).flatMap((f) => f.notes.map((n) => ({ text: n.text, reach: n.reach, friendId: f.id }))),
-    ...ask.me.map((n) => ({ text: n.text, reach: n.reach, friendId: "" })),
-  ];
   // Your own words only: the open cards are Nudge's earlier drafts, and a reminder may use any line (from /code-review).
   const yours = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)];
   const names = ask.friends.flatMap((f) => [f.shortName, f.fullName ?? ""]);
   return drafts.some(({ words, friendIds }) => {
     if (friendIds.length === 0) return false;
-    const mayUse = (line: (typeof lines)[number]) =>
+    const mayUse = (line: SentNote) =>
       line.reach.to === "anyone" || (line.reach.to === "friend" && friendIds.length === 1 && friendIds[0] === line.friendId);
     const free = [...yours, ...lines.filter(mayUse).map((l) => l.text)].join("\n");
     return lines.some((line) => !mayUse(line) && words.some((w) => repeatsLine(w, line.text, { free, names })));
@@ -949,14 +985,14 @@ function asksWho(ask: TellAsk): TellAsk["friends"] | null {
 function shownCards(
   written: FormCard[],
   ask: TellAsk,
-  listed: Listed[],
+  { listed, notes, found }: Seen,
   kept: Map<string, string>,
   now: Date,
   torn: Map<string, string[]>,
 ): ShownCard[] | null {
   const forms = written.map(readCard);
   const checkedForms = forms.map((card) => {
-    const basis = basisOf(ask, card.ref);
+    const basis = basisOf(ask, card.ref, found);
     const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
     const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
@@ -964,7 +1000,7 @@ function shownCards(
   });
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
-  const noteDays = chatNotes(ask).map((n) => n.written);
+  const noteDays = notes.map((n) => n.written);
   const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays };
   const cards = checkedCards(checkedForms, context, (text) => putBack(text, kept), now, [...kept.values()]);
   if (cards === null) return null;
@@ -1132,10 +1168,20 @@ export async function tell(
   if (empty !== null) await logCall(db, { ...logged, purpose: "look_up", result: "bad_answer", durationMs: empty.durationMs, ...tokens(empty.message) }, now);
 
   const read = answer === null ? null : parsed(answer, Form);
-  const fine = read?.value == null ? null : checked(read.value, ask, listed, masked.kept, ask.clock);
+  // An answer tried again without look-ups never read what they found.
+  const looked = empty === null ? rounds.flatMap((round) => round.looks) : [];
+  const joined = sent.friends.slice(listed.length).flatMap(({ ref, id }) => ask.friends.filter((f) => f.id === id).map((f) => ({ ...f, ref })));
+  const seen: Seen = {
+    listed: [...listed, ...joined],
+    notes: sent.notes,
+    found: sent.found,
+    texts: [...request.messages.flatMap(({ content }) => (typeof content === "string" ? [content] : content.flatMap((b) => (b.type === "text" ? [b.text] : [])))), ...looked.flatMap(readFrom)],
+    saved: savedIn(looked),
+  };
+  const fine = read?.value == null ? null : checked(read.value, ask, seen, masked.kept, ask.clock);
   // A draft that repeats a line it may not use throws the answer away, as a card that fails does (can't help, logged
   // bad_answer), and tells Tim in Sentry, with no words: the prompt didn't hold.
-  const repeated = fine !== null && draftRepeatsHidden(fine, ask);
+  const repeated = fine !== null && draftRepeatsHidden(fine, ask, seen.notes);
   if (repeated) ai.report("A chat draft repeated a note line it may not use", "draft_repeats_note");
   const form = repeated ? null : fine === null ? null : withoutCopies(fine, ask);
   const [result, told] = outcome(answer, read?.result ?? null, form, safety);
