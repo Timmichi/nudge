@@ -190,58 +190,65 @@ public struct ActionBox: View {
 
     private var talks: Bool { !listening && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// One box for both jobs, with one text field: with a field each, the keyboard went down and came back up between
+    /// them.
     public var body: some View {
-        if let editing { editor(editing) } else { box }
-    }
-
-    private var box: some View {
-        HStack(alignment: .bottom, spacing: NudgeSpace.s) {
-            Group {
-                if listening {
-                    HStack(spacing: NudgeSpace.s) {
-                        ListeningBars(still: reduceMotion)
-                        Text("Listening…").font(NudgeFont.body(17, .regular, relativeTo: .body))
-                            .foregroundStyle(NudgeColor.inkSoft)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    TextField("Tell Nudge anything…", text: $text, axis: .vertical)
-                        .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
-                        .lineLimit(2...mostLines)
-                        .focused(typing)
-                }
+        let shape = RoundedRectangle(cornerRadius: editing == nil ? 25 : 24)
+        VStack(spacing: 0) {
+            if let editing {
+                EditBar(title: editing.title, detail: Self.editingDetail, cancel: editing.cancel)
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
             }
-            // Listening keeps the empty box's two lines, so the box doesn't jump.
-            .frame(minHeight: 2 * lineHeight)
-            .padding(.vertical, Self.inside)
-            button.padding(.bottom, Self.corner)
-        }
-        .padding(.leading, 18).padding(.trailing, Self.corner)
-        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 25), onSoftPage: onSoftPage, interactive: false)
-    }
-
-    /// The editor: the bar, then the words and ✓. It grows upward as the words wrap, up to `tallest`, then scrolls.
-    private func editor(_ editing: Editing) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24)
-        return VStack(spacing: 0) {
-            EditBar(title: editing.title, detail: Self.editingDetail, cancel: editing.cancel)
             HStack(alignment: .bottom, spacing: NudgeSpace.s) {
-                TextField(editing.placeholder, text: editedText(editing), axis: .vertical)
-                    .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
-                    .tint(NudgeColor.maroon)
-                    // Up to 5 lines, growing over the chat (spec 010, "Changing a card by hand").
-                    .lineLimit(1...5)
-                    .submitLabel(editing.returnKeeps ? .done : .return)
-                    .focused(typing)
-                    .frame(minHeight: lineHeight)
-                    .padding(.vertical, 14)
-                KeepButton(enabled: editing.canKeep, action: editing.keep).padding(.bottom, Self.corner)
+                Group {
+                    if listening {
+                        HStack(spacing: NudgeSpace.s) {
+                            ListeningBars(still: reduceMotion)
+                            Text("Listening…").font(NudgeFont.body(17, .regular, relativeTo: .body))
+                                .foregroundStyle(NudgeColor.inkSoft)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        field
+                    }
+                }
+                // Listening keeps the empty box's two lines, so the box doesn't jump.
+                .frame(minHeight: (editing == nil ? 2 : 1) * lineHeight)
+                .padding(.vertical, editing == nil ? Self.inside : 14)
+                Group {
+                    if let editing {
+                        KeepButton(enabled: editing.canKeep, action: editing.keep)
+                    } else {
+                        button
+                    }
+                }
+                .padding(.bottom, Self.corner)
             }
-            .padding(.leading, NudgeSpace.l).padding(.trailing, Self.corner)
+            .padding(.leading, editing == nil ? 18 : NudgeSpace.l).padding(.trailing, Self.corner)
         }
-        .clipShape(shape)
-        .background(shape.fill(NudgeColor.paper).shadow(color: NudgeColor.maroon.opacity(0.15), radius: 8, y: 4))
-        .overlay(shape.strokeBorder(NudgeColor.maroon, lineWidth: 1.5))
+        // There all along and only seen or not: taken out as the box went down, the edge stayed behind over the card.
+        .background {
+            shape.fill(NudgeColor.paper).shadow(color: NudgeColor.maroon.opacity(0.15), radius: 8, y: 4)
+                .opacity(editing == nil ? 0 : 1)
+        }
+        .nudgeChromeGlass(in: shape, onSoftPage: onSoftPage, interactive: false, shown: editing == nil)
+        .overlay {
+            shape.strokeBorder(NudgeColor.maroon, lineWidth: 1.5).opacity(editing == nil ? 0 : 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Your words to Nudge, or the card's while the box is its editor. It grows upward as the words wrap, up to
+    /// `tallest` or the editor's 5 lines (spec 010, "Changing a card by hand"), then scrolls.
+    private var field: some View {
+        TextField(
+            editing?.placeholder ?? "Tell Nudge anything…", text: editing.map(editedText) ?? $text, axis: .vertical
+        )
+        .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
+        .tint(editing == nil ? nil : NudgeColor.maroon)
+        .lineLimit(editing == nil ? 2...mostLines : 1...5)
+        .submitLabel(editing?.returnKeeps == true ? .done : .return)
+        .focused(typing)
     }
 
     /// The words as typed; on a one-line part Return keeps them instead of adding a line.
