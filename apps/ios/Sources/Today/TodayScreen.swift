@@ -66,7 +66,8 @@ struct TodayScreen: View {
                     pill: pill, moment: store.moment, clears: store.clears,
                     clearing: store.clearing, undos: store.undos, pips: pips,
                     streak: finish.streak(header: board.streak, waiting: board.finished), streakGlow: finish.glow,
-                    onTouch: { finish.end() }, sentAway: store.isSentAway)
+                    onTouch: { finish.end() }, sentAway: store.isSentAway,
+                    asking: store.question.map { ($0.item, $0.promised) })
             case .failed:
                 // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
                 // signing out, deleting or Friends.

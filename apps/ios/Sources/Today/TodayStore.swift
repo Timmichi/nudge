@@ -50,7 +50,8 @@ import SwiftUI
         var reminder: ReminderUndo?
     }
 
-    enum ReminderUndo: Equatable { case answer, delete, made }
+    /// `promised`: a promise made from its question, whose Undo also brings back the reminder it replaced.
+    enum ReminderUndo: Equatable { case answer, delete, made, promised }
 
     /// A moment to play over Today (spec F3 and F7): a bubble just done, with the stars it shows; then, once the keep
     /// is saved, its Kept your word bonus. Each has its own id, so the same one twice plays twice.
@@ -105,8 +106,14 @@ import SwiftUI
             // A sheet's changes in place go as it closes, or as another sheet takes its place.
             if let id = oldValue?.editing, id != sheet?.editing { inPlace[id]?.close() }
             if let id = sheet?.editing { inPlace[id]?.reopen() }
+            // Any sheet but the question's own day picker moves on from it.
+            if case .askedDay = sheet {} else if sheet != nil { endQuestion() }
         }
     }
+    /// The question a new reminder just raised, with its faint bubble (`PromiseQuestion.swift`).
+    var question: PromiseQuestion?
+    /// A promise just made for tomorrow from its question: its bubble floats into tomorrow's pill.
+    var flying: String?
     /// Reminders whose done or not done is being saved: another for the same one waits until it's in, so the server
     /// never gets them in the wrong order.
     var answeringReminders: Set<String> = []
@@ -329,7 +336,7 @@ import SwiftUI
     }
 
     /// The bubble `id` is on its way to another day with Not today: as it leaves Today it floats into that day's pill.
-    func isSentAway(_ id: String) -> Bool { sentTo[id] != nil }
+    func isSentAway(_ id: String) -> Bool { sentTo[id] != nil || flying == id }
 
     /// The bubble `id` is still open on Today, not answered nor being answered.
     func isOnToday(_ id: String) -> Bool { board?.days.first?.open.contains { $0.id == id } == true }
@@ -629,6 +636,7 @@ import SwiftUI
                 }
             case .delete: await ReminderCalls.restore(api, id: change.bubbleId).map { _ in Saving.Saved() }
             case .made: await ReminderCalls.forget(api, id: change.bubbleId)
+            case .promised: await PromiseCalls.takeBack(api, id: change.bubbleId)
             case nil: await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
             }
         } then: { [weak self] _ in
@@ -808,6 +816,8 @@ enum TodaySheet {
     case streak
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
+    /// Pick a day, on the question after a new reminder.
+    case askedDay(PromiseQuestion)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
@@ -838,7 +848,7 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .stars, .streak,
-            .reminder, .editReminder, .keepReminder:
+            .reminder, .editReminder, .keepReminder, .askedDay:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
@@ -861,6 +871,7 @@ enum TodaySheet {
         case .cantMakeIt(let promise): "cant-\(promise.id)"
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
+        case .askedDay(let question): "asked-day-\(question.id)"
         case .nudge(let id): "nudge-\(id)"
         case .promiseDay(let id): "promise-day-\(id)"
         case .stars: "stars"
