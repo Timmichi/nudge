@@ -14,8 +14,8 @@ const GROUPS_MOST = 20;
 type Asked = Extract<Lookup, { name: "find_promises" }>;
 
 export async function findPromises(db: Db, userId: string, lookup: Asked, sent: SentSoFar): Promise<LookupResult> {
-  const { who, when, states, kinds } = lookup;
-  const names = who === null ? [] : sent.friends.filter((f) => who.friendIds.includes(f.id)).map((f) => f.shortName);
+  const { friendIds, when, states, kinds } = lookup;
+  const names = sent.friends.filter((f) => friendIds.includes(f.id)).map((f) => f.shortName);
   // A title doesn't say its friends' names. A word finds "Dinners" and "dinner" alike, or the start
   // of a word ("din"), never the middle of one: "run" isn't in "Brunch".
   const words = names.length === 0 ? lookup.words : withoutNames(lookup.words, names);
@@ -27,7 +27,7 @@ export async function findPromises(db: Db, userId: string, lookup: Asked, sent: 
      and ($5 = '' or b.text ~* ('(^|[^[:alnum:]])' || $6) or to_tsvector('english', b.text) @@ plainto_tsquery('english', $5))`,
     [when?.from ?? null, when?.to ?? null, kinds, words, words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")],
   );
-  const asked = (row: YourRow) => who === null || (row.friend === null ? who.me : who.friendIds.includes(row.friend.id));
+  const asked = (row: YourRow) => friendIds.length === 0 || (row.friend !== null && friendIds.includes(row.friend.id));
   const fits = (bubble: YourBubble, outcome: Outcome) =>
     states.length === 0 || states.includes(outcome) || (states.includes("moved") && bubble.movedAt !== null);
   // A promise's state is that of your rows for the friends asked about. Counted by friend, only the rows in a state asked
@@ -52,7 +52,7 @@ export async function findPromises(db: Db, userId: string, lookup: Asked, sent: 
       // By each friend's own row: Leo cancelled, and it was kept with Noah.
       for (const { rows } of theirs) {
         for (const { friend, state } of rows) {
-          add(friend?.id ?? "me", () => (friend === null ? { friend: "me", name: "the user" } : { friend: labelOf(sent, friend), name: sent.masked(friend.shortName) }), outcomeOf(state));
+          if (friend !== null) add(friend.id, () => ({ friend: labelOf(sent, friend), name: sent.masked(friend.shortName) }), outcomeOf(state));
         }
       }
       break;
@@ -92,5 +92,5 @@ export const bubbleSent = (bubble: YourBubble, sent: SentSoFar) => ({
   day: bubble.day,
   time: bubble.time ?? "",
   line: sent.masked(bubbleSentences(bubble).sentence),
-  friends: bubble.rows.map((r) => (r.friend === null ? "me" : labelOf(sent, r.friend))),
+  friends: bubble.rows.flatMap((r) => (r.friend === null ? [] : [labelOf(sent, r.friend)])),
 });

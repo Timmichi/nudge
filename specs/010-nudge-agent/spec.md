@@ -398,10 +398,10 @@ dates from Claude. Write tools (Next) never change anything: they propose a card
   (at most 2 calls over, which the cap's own rule allows). Each call that asked for look-ups is logged as
   `look_up`, with its tokens, cost and time; the call that answers is logged as `tell`, as today, so a resend still
   finds it and makes no new call.
-- **Grammar.** The look-ups are sent without `strict`, and code checks their inputs with Zod, because the answer form
-  is 3 under the size Anthropic refused on 2026-12-21 (`test/tell-format.test.ts`) and Anthropic counts strict tools
-  toward the same grammar. Before the loop ships, a probe on staging's key confirms the request with the look-ups and
-  with `tool_choice: none` still compiles.
+- **Grammar.** Anthropic compiles the look-ups and the answer form together, and counts the look-ups whether or not
+  they're marked `strict` (probed 2026-12-22). They fit since the form says no friend as "" instead of null, with no
+  room for another field (`test/tell-format.test.ts`). The look-ups go without `strict`, and code checks their inputs
+  with Zod.
 
 ### What you see
 
