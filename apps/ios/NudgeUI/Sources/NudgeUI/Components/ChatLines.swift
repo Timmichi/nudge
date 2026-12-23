@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// What you sent to Nudge, on the right in a navy bubble (frames `Tell/review` and `Tell/one-thing`). When a message
-/// changed a card already in the chat ("make it Sunday"), the change shows under it with Undo (spec 010, item 5).
+/// What you sent to Nudge, on the right in a soft bubble (board "Exploring · chat that feels like an agent", frame 2). When
+/// a message changed a card already in the chat ("make it Sunday"), the change shows under it with Undo (spec 010, item
+/// 5).
 public struct YouSaid: View {
     let text: String
     let change: ChangeLine?
@@ -13,10 +14,10 @@ public struct YouSaid: View {
 
     public var body: some View {
         VStack(alignment: .trailing, spacing: NudgeSpace.xs) {
-            Text(text).font(NudgeFont.text).foregroundStyle(NudgeColor.onFill)
+            Text(text).font(NudgeFont.reply).foregroundStyle(NudgeColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.m)
-                .background(NudgeColor.toast, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+                .background(NudgeColor.yourBubble, in: RoundedRectangle(cornerRadius: 22))
                 .accessibilityLabel("You said: \(text)")
             change
         }
@@ -61,11 +62,14 @@ public struct ChangeLine: View {
     }
 }
 
-/// Nudge's line in the chat, on the left beside its mark ("Here's a plan for Noah."), with the AI tag every line from
-/// the model carries (spec 010, decision 8). Nudge's fixed lines (off topic, can't help, paused) use it too, without the
-/// tag: the app wrote them, not the model.
+/// Nudge's line in the chat: plain text across the sheet, with no bubble and no mark (spec 010, "How replies look"),
+/// and the AI tag every line from the model carries (decision 8). Nudge's fixed lines (off topic, can't help, paused)
+/// use it too, without the tag: the app wrote them, not the model. A reply can carry light formatting (`ReplyText`).
 ///
-/// When its card is missing something worth adding, the app puts one offer after the tag, as a link: "Add a time?"
+/// Above it, what Nudge looked at (`LookedLine`). Under a talk reply, Copy and Retry beside the AI tag (`ReplyFooter`).
+/// While it's typed out (`shown`), what's under the words waits until they're done.
+///
+/// When its card is missing something worth adding, the app puts one offer after the line, as a link: "Add a time?"
 /// (spec 010, "Changing a card by hand", "Helpful, not wordy"). The app writes it, not the model.
 public struct NudgeSaid: View {
     /// A link after the line that opens what it offers.
@@ -85,26 +89,55 @@ public struct NudgeSaid: View {
         }
     }
 
+    /// Copy and Retry under a talk reply.
+    public struct Actions {
+        let copy: () -> Void
+        let retry: (() -> Void)?
+
+        /// - Parameter retry: nil hides it (only the newest talk reply, while none of its cards is saved, has it).
+        public init(copy: @escaping () -> Void, retry: (() -> Void)? = nil) {
+            self.copy = copy
+            self.retry = retry
+        }
+    }
+
     let line: String
     let fromAI: Bool
     let offer: Offer?
     let notes: [String]
+    let looked: [LookedLine]
+    let shown: Int?
+    let actions: Actions?
 
     /// - Parameters:
     ///   - fromAI: the model wrote the line: it shows the AI tag.
     ///   - offer: the app's one offer after the line; nil for none.
     ///   - notes: the days of the notes a talk reply used ("Mon, Dec 21"), as chips beside the AI tag under the words
-    ///     (talk first, board `Chat/talk · talking it over`). Not tappable until the Notes tab opens a day's note.
-    public init(_ line: String, fromAI: Bool = true, offer: Offer? = nil, notes: [String] = []) {
+    ///     (talk first). Not tappable until the Notes tab opens a day's note.
+    ///   - looked: what Nudge looked at, above the words.
+    ///   - shown: while the reply is typed out, how many of its words show; nil once it's whole.
+    ///   - actions: Copy and Retry under a talk reply; nil for none.
+    public init(
+        _ line: String, fromAI: Bool = true, offer: Offer? = nil, notes: [String] = [], looked: [LookedLine] = [],
+        shown: Int? = nil, actions: Actions? = nil
+    ) {
         self.line = line
         self.fromAI = fromAI
         self.offer = offer
         self.notes = notes
+        self.looked = looked
+        self.shown = shown
+        self.actions = actions
     }
 
+    /// The AI tag goes under the words, with what else is there, for a reply with Copy, note days or more than one
+    /// paragraph; after the words for a one-line answer ("Here's a plan for Noah.").
+    private var footed: Bool { actions != nil || !notes.isEmpty || ReplyFormat.blocks(line).count > 1 }
+    private var typing: Bool { shown.map { $0 < ReplyFormat.wordCount(line) } ?? false }
+
     public var body: some View {
-        HStack(alignment: .top, spacing: NudgeSpace.s) {
-            ChatMark()
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            ForEach(Array(looked.enumerated()), id: \.offset) { $0.element }
             // The offer follows the line when it fits, else it goes under it.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
@@ -116,38 +149,46 @@ public struct NudgeSaid: View {
                     offerLink
                 }
             }
-            .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.m)
-            .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-            .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.cardEdge))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                (fromAI ? "Nudge, written by AI: \(ReplyFormat.plain(line))" : "Nudge: \(ReplyFormat.plain(line))")
+                    + (notes.isEmpty ? "" : ". From your notes of \(notes.joined(separator: ", "))")
+            )
+            // The offer is the line's one action: VoiceOver lists it under Actions.
+            .accessibilityActions {
+                if let offer, !offer.done { Button(offer.words, action: offer.action) }
+            }
+            if footed, fromAI {
+                Group {
+                    if let actions {
+                        ReplyFooter(notes: notes, copy: actions.copy, retry: actions.retry)
+                    } else {
+                        HStack(spacing: 6) {
+                            AITag()
+                            ForEach(notes, id: \.self) { NoteDayChip(day: $0) }
+                        }
+                    }
+                }
+                .opacity(typing ? 0 : 1)
+            }
         }
-        .padding(.trailing, 32)
+        .padding(.trailing, NudgeSpace.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            (fromAI ? "Nudge, written by AI: \(line)" : "Nudge: \(line)")
-                + (notes.isEmpty ? "" : ". From your notes of \(notes.joined(separator: ", "))")
-        )
-        // The offer is the line's one action: VoiceOver lists it under Actions.
-        .accessibilityActions {
-            if let offer, !offer.done { Button(offer.words, action: offer.action) }
-        }
     }
 
     @ViewBuilder private var said: some View {
-        if notes.isEmpty {
-            HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
-                Text(line).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                if fromAI { AITag() }
-            }
+        if footed || !fromAI {
+            ReplyText(line, shown: shown)
         } else {
-            // A reply from your notes: the tag and the notes' days in a row under the words.
-            VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                Text(line).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 6) {
-                    if fromAI { AITag() }
-                    ForEach(notes, id: \.self) { NoteDayChip(day: $0) }
+            // After the words when they fit on one line, else under them.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+                    ReplyText(line, shown: shown).fixedSize()
+                    AITag().opacity(typing ? 0 : 1)
+                }
+                VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                    ReplyText(line, shown: shown)
+                    AITag().opacity(typing ? 0 : 1)
                 }
             }
         }
@@ -157,7 +198,7 @@ public struct NudgeSaid: View {
         if let offer {
             Button(offer.words, action: offer.action).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
                 .buttonStyle(.plain).fixedSize()
-                .opacity(offer.done ? 0 : 1).disabled(offer.done)
+                .opacity(offer.done || typing ? 0 : 1).disabled(offer.done || typing)
         }
     }
 }
@@ -175,48 +216,22 @@ public struct AITag: View {
     }
 }
 
-/// While Nudge works on an answer: its mark beside three dots that rise in turn (frame `Tell/sent`); still with Reduce
-/// Motion. The mark's own cooking animation (010 I1, PR #464) replaces the dots once it's merged.
+/// While Nudge works on an answer: its mark breathes where the reply will go, small bubbles rising off it (spec 010, "While
+/// Nudge works"; board frame 2). With Reduce Motion the mark fades slowly instead.
 public struct NudgeCooking: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotionSetting
     /// Drawn still, for the gallery's and the snapshot's picture.
     private let still: Bool
-    private var reduceMotion: Bool { still || reduceMotionSetting }
 
     public init() { still = false }
 
     init(still: Bool) { self.still = still }
 
     public var body: some View {
-        HStack(alignment: .center, spacing: NudgeSpace.s) {
-            ChatMark()
-            TimelineView(.animation(paused: reduceMotion)) { context in
-                let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-                HStack(spacing: 5) {
-                    ForEach(0..<3, id: \.self) { index in
-                        let lift = reduceMotion ? 0 : max(0, sin(time * 5 - Double(index) * 0.8))
-                        Circle().fill(NudgeColor.inkSoft).frame(width: 7, height: 7)
-                            .opacity(0.45 + 0.55 * lift).offset(y: -3 * lift)
-                    }
-                }
-            }
-            .padding(.horizontal, NudgeSpace.l).frame(height: 40)
-            .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-            .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.cardEdge))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Nudge is working on it")
-    }
-}
-
-/// Nudge's mark beside its lines, the same size in each so they line up.
-struct ChatMark: View {
-    /// Its column's width, so what sits under a line (the who chips, the quick replies) lines up with the line.
-    static let width: CGFloat = 24
-
-    var body: some View {
-        NudgeMark(size: 18).frame(width: Self.width, height: 40)
+        NudgeMark(size: 26, cooking: !still)
+            .frame(width: 40, height: 40, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Nudge is working on it")
     }
 }
 

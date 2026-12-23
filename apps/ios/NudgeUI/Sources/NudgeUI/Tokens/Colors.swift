@@ -98,6 +98,9 @@ public enum NudgeColor {
     /// empty spot that adds one. The board has no dark frame; dark follows the field's lift.
     public static let noteTag = Color(light: 0xDFE6F2, dark: 0xFFFFFF, darkAlpha: 0.10)
     public static let noteTagSpot = Color(light: 0xB9C0CF, dark: 0x5A6175)
+    /// Your messages' soft bubble in the chat (board "Exploring · chat that feels like an agent"); dark follows the
+    /// field's lift.
+    public static let yourBubble = Color(light: 0xE4ECF7, dark: 0xFFFFFF, darkAlpha: 0.10)
     public static let ghostInitials = Color(light: 0x4A5570, dark: 0xAEB6C8)
     public static let field = Color(light: 0xF1F3F7, dark: 0xFFFFFF, darkAlpha: 0.06)
     /// A person chip's edge (#1C27421A), also the hairline round a face with no photo.

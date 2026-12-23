@@ -92,6 +92,8 @@ public struct ComponentsGallery: View {
                 ChatLinesStates()
                 Text("Reply text").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ReplyTextStates()
+                Text("Chat replies").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                ChatReplyStates()
                 Text("Chat ideas").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatIdeasStates()
                 Text("Chat cards").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
