@@ -69,9 +69,7 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` (`{ facts: [{ …, by: "you" | "nudge" }], patterns, replaced: [{ lineId, text, until,
   byLineId }] }`, `by` who added the fact, for Undo, the 5 newest replaced facts, struck through) joins the
   friend's route in S6. `DELETE /friends/:id/patterns/:key` (S6).
-- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Into a page in Recently deleted they
-  answer 409 `in_recently_deleted`, as `PUT` does, and the app says "Today's note is in Recently deleted. Restore it
-  to add to it." with **Restore**.
+- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Each call makes one new note, dated today.
 
 ## Saving and tagging
 

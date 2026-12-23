@@ -741,12 +741,12 @@ way past, and each has a test.
    all of it goes in the box, and Send gives the line "Too long for Nudge ·
    2,340 / 2,000. Shorten it, then send it again." With the Notes tab (F8) it becomes "Shorten it, or save it as a
    note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
-   shows the crisis screen and saves nothing; otherwise the whole text goes into today's note, split into lines at
+   shows the crisis screen and saves nothing; otherwise the whole text becomes one new note, split into lines at
    line breaks and sentence ends (each line ≤ 500, the note store's limit; a longer sentence is split at the last
    space before 500, or at 500 if there is none, so every character is kept). A new endpoint,
    `POST /v1/notes/today/lines/batch`, takes the list, each line with its own `actionId`, and saves it all-or-nothing
    in one transaction; a resend answers the lines already saved, so a retry never doubles them. The one-line
-   `POST /v1/notes/today/lines` (007) is unchanged. If today's note hasn't room left (20,000 characters a day, F8), the button reads **Copy** instead
+   `POST /v1/notes/today/lines` (007) is unchanged. If it's over a note's 20,000 characters (F8), the button reads **Copy** instead
    and the line says "Today's note is full."; nothing is ever cut. A promise card's What ≤ 40, as when you type a promise (Tim, 2026-12-16; this said 140), a reminder card's What ≤ 140, Details ≤ 500, a note card's
    line ≤ 280, each counted as its save counts it: over, it's cut at the last whole word that fits, and a What's full
    words go first in Details, so a long title still shows as a card (2026-12-17; an idea's text is held to 40 the same

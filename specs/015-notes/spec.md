@@ -380,8 +380,7 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
    on its own.
 9. **Delete a note:** it waits 30 days in Recently deleted (decided 2026-12-07), listed in Settings → Recently
    deleted with Restore and Delete now. Its lines stop going to the AI at once, and open nudges made from them end.
-   While today's page is there, "Anything to remember" and Save as a note say "Today's note is in Recently deleted.
-   Restore it to add to it." with **Restore** (Tim, 2026-12-21).
+   "Anything to remember" and Save as a note each make a note of their own, so a deleted one never stops them.
 10. **Save as a note** in the chat turns on (spec 010, item 12), now that saved notes can be seen.
 
 ## A line Nudge won't use (decision 24)
