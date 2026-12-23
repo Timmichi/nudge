@@ -11,31 +11,30 @@ day reader (`rules/day-words.ts`).
   dates at once. Each date is a real promise (`bubbles` row with `regular_id`), so done, call-off, the check-in,
   stars, the streak, pips and rhythm use today's code unchanged. Unique (`regular_id`, `regular_day`) makes a resend
   or a second run make nothing twice.
-- **Reminders: one row that moves.** A repeating reminder keeps its repeat on its own row. Marking it done, or its day
-  passing without that (an hourly job after each person's 3 AM), moves `day` to the next date, deletes its unsent pings
-  and makes the next date's from `repeat_pings`. No rows ahead, so nothing to tidy when it's changed or deleted.
+- **Reminders: made ahead the same way** (Tim, 2026-12-23). The same job makes each date's `reminders` row with its own
+  pings, up to 7 days ahead, so a ping up to 7 days early still works. The tray leaves a date out until its day, or its
+  first ping's day, and after its day ends. No row moves or is reused.
 - Why not "make the next one on done" for both: a reminder never marked done, or a promise never answered, would stop
   repeating. Why not every date at once: a rule with no end has no last date.
 
-## Tables (for Tim's OK; migration 0029, after Notes' 0025 to 0027 and consent's 0028, renumbered if another
-lands first; each with `created_at`, `updated_at` and its trigger, an index on each foreign key, limits as CHECKs
+## Tables (for Tim's OK; the next migration number when it's built, 0040 or later; each with `created_at`, `updated_at` and its trigger, an index on each foreign key, limits as CHECKs
 added NOT VALID then validated)
 
-- **The repeat, the same columns in both tables:** `every` (`day`, `week`, `month`), `interval` (1 or 2; 2 only
+- **The repeat, columns on `regulars` only:** `every` (`day`, `week`, `month`), `interval` (1 or 2; 2 only
   with `week`), `weekdays` (int[] of 0 Sun to 6 Sat, 1 to 7 of them, only with `week`; Weekdays is 1 to 5),
   `month_day` (1 to 31, only with `month`), `starts_on` (the first date; Every 2 weeks counts from it), `ends_on`
   (null = Never; not before `starts_on`).
-- **`regulars`** (the main spec's `regular`; promises only): `id`, `user_id`, the repeat, `text` (1 to 40),
-  `details`, `counts_as`, `place`, `time` (null = any time), `remind_on` (true), `pings` (jsonb, null = each date's
-  default; else `[{ daysBefore: 0 to 7, time }]`), `made_through` (the last date made, for the job), `ended_at`
-  (Stop repeating; Undo within 10 s), `action_id` (unique per user).
+- **`regulars`** (the main spec's `regular`; promises and reminders): `id`, `user_id`, `makes` (`promise`,
+  `reminder`), the repeat, `text` (1 to 40), `details`, `counts_as` and `place` (promises only), `time` (null = any
+  time), `remind_on` (true), `pings` (jsonb, null = each date's default; else `[{ daysBefore: 0 to 7, time }]`),
+  `made_through` (the last date made, for the job), `ended_at` (Stop repeating; Undo within 10 s), `action_id` (unique
+  per user).
 - **`regular_friends`**: `regular_id` (deleted with the rule), `user_id`, `friend_id` (deleted with the friend),
-  unique (`regular_id`, `friend_id`); 0 to 5 a rule, as on a promise. *Why a table:* a promise can have up to 5
+  unique (`regular_id`, `friend_id`); 1 to 5 for a promise, 0 or 1 for a reminder. *Why a table:* a promise can have up to 5
   friends, and deleting one has to take them off the rule.
 - **`bubbles`**: `regular_id` (null; emptied if the rule goes) and `regular_day` (the rule's date it was made for;
   stays when the date is moved), partial unique where `regular_id` is set.
-- **`reminders`**: the repeat (all null = doesn't repeat), `repeat_pings` (jsonb `[{ daysBefore, time }]`, from the
-  card's pings), `done_on` (the day it was last done: it sits under "Done · N" until that day ends).
+- **`reminders`**: `regular_id` and `regular_day`, as on `bubbles`, with the same partial unique. No repeat columns.
   A repeating promise's date gets its reminder through `promise_id`, as any promise does.
 
 ## Routes (for Tim's OK; all under `/v1`, Zod into `openapi.json`, then the Swift client)
@@ -51,14 +50,14 @@ added NOT VALID then validated)
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),
   `POST /regulars/:id/skip` (`actionId`, `day`: a date not made yet, such as Coming up's next monthly one, is made
   as called off) → `{ askToEnd }`, true on the second skip in a row.
-- **Changed:** `POST /reminders` and `PATCH /reminders/:id` take `repeat` (null = doesn't repeat); done on a
-  repeating one moves it and answers `{ reminder, next }`, and its Undo puts back the day and pings. A bubble and a
+- **Changed:** `POST /regulars` also takes `makes`, and `fromReminderId` for a saved reminder that becomes the first
+  date. Done on a rule's reminder answers `{ reminder, next }`, `next` being the rule's next date. A bubble and a
   reminder shape gain `repeat: { words, regularId? } | null`. Call-off of a rule date before its day answers
   `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`). `GET /today`'s
   tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating: [{ kind, regular |
   reminder, next }]` and lists only each rule's next date in its days and months, with `repeat` set. The chat's card
   gains `repeat: { words, reading } | null`; code reads `words` with `repeatFor` and leaves Repeats empty when they
-  differ. A repeating card saves through `POST /regulars` or `POST /reminders`, as a plain one does.
+  differ. A repeating card saves through `POST /regulars`, for a promise or a reminder.
 
 ## API (`apps/api`)
 
@@ -69,7 +68,7 @@ added NOT VALID then validated)
   "every other week", "every 2 weeks", "monthly", "on the 21st of every month", "until Dec 31", "for 4 weeks".
 - **`src/modules/regulars/`**: the routes, `makeDates(userId, through)` (one transaction, unique-safe; called on
   save, by `PATCH` and from the nightly job), Stop repeating, skip and its two-in-a-row count.
-- **`src/modules/reminders/`**: the move on Done and the hourly move after 3 AM (one pg-boss job, cron `20 * * * *`).
+- **`src/modules/reminders/`**: the tray leaves out a rule's reminder once its day ends. No new job.
 - Tests: two accounts on every route, the job twice at once, a resend of every write. The chat's repeat cases go in
   `evals.md`, written and not run (AI tests paused 2026-12-20).
 

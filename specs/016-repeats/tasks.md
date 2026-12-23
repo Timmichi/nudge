@@ -4,18 +4,18 @@ Status: DRAFT. One visible behaviour per task, one small PR each, stacked with `
 Tim can do. AI tests are paused (2026-12-20): eval cases are written, not run, and each AI PR says "Not checked
 against the real AI (tests paused 2026-12-20)".
 
-- [ ] **0. F: answer the spec's 8 questions** and OK the board.
+- [x] **0. F: answer the spec's 8 questions** (Tim, 2026-12-23).
 - [ ] **0a. F: OK the tables and routes** in `plan.md`.
 
 Server
 - [ ] **S1. The date rules** (`rules/repeats.ts`, no database). Shows: Every day, Weekdays, Every Tue, Every 2 weeks
   from Tue Dec 22, Mon/Wed/Fri, Every month on the 31st (Feb 28, Feb 29 in 2028), an end date, across a
   daylight-saving night and the 3 AM day end; words for each.
-- [ ] **S2. Migration 0029** (both tables' repeat columns, `regulars`, `regular_friends`, `bubbles.regular_id` and
-  `regular_day`). Shows: the migration test; existing promises and reminders read back unchanged.
-- [ ] **S3. Repeating reminders** (`repeat` on `POST` and `PATCH /reminders`, done moves it, Undo, the hourly move,
-  `GET /repeats/preview`). Shows: "Take vitamins, every day 9 AM" done, missed and ignored for a week is one row
-  pinging daily; Undo puts the day back; no `daysLate`; delete stops it; B gets 404.
+- [ ] **S2. The migration** (`regulars`, `regular_friends`, and `regular_id` and `regular_day` on `bubbles` and
+  `reminders`). Shows: the migration test; existing promises and reminders read back unchanged.
+- [ ] **S3. Repeating reminders** (`POST`, `PATCH /regulars` for reminders, dates made on save and by the nightly job,
+  `GET /repeats/preview`). Shows: "Take vitamins, every day 9 AM" makes one reminder a day, once, even with two runs
+  at once; a done one stays done; a missed one leaves the tray with no `daysLate`; Stop repeating; B gets 404.
 - [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:
   Gym with June every Tue makes the Tuesdays in the next 7 days, once, even with two runs at once; each date's
   reminder follows the rule's Remind me; Every Tuesday from now keeps a moved date's day.
@@ -31,7 +31,7 @@ Server
 NudgeUI (each needs Tim's OK on previews and screenshots)
 - [ ] **U1. Repeats row** on the reminder and promise cards.
 - [ ] **U2. Repeats tray** with Custom's days and Ends.
-- [ ] **U3. Repeating reminder row**, and the "Done · Back tomorrow at 9 AM · Undo" pill.
+- [ ] **U3. Repeating reminder row**, and the "Done · Next one tomorrow at 9 AM · Undo" pill.
 - [ ] **U4. Coming up's Repeating line and rule row**, and the repeat icon on a day's row.
 - [ ] **U5. "Just Tue Dec 22 / Every Tuesday from now"** and "Stop repeating Gym with June?" sheets.
 
