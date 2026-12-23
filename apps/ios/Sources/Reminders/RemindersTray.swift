@@ -6,8 +6,8 @@ import SwiftUI
 /// time or day, and a box to tick. Swipe right to tick, left to delete. "Still need it?" on a row 3 days late acts at
 /// once. The + opens the reminder card. A card opened from the tray opens over it, so the tray is still open when the
 /// card closes (Tim, 2026-12-21: it closed too easily). A row changes right where it is (spec 012, "Change it in the
-/// row"; Tim, 2026-12-22): its words with the keyboard and Done; its time or who in a small tray in the keyboard's
-/// place; its details in their bubble. No full card opens from a row.
+/// row"; Tim, 2026-12-22): its words with the keyboard, saved by Return or a tap outside the row; its time or who in a
+/// small tray in the keyboard's place; its details in their bubble. No full card opens from a row.
 struct RemindersTray: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -64,6 +64,10 @@ struct RemindersTray: View {
                     .accessibilityAddTraits(.isButton).accessibilityLabel("Close the details")
             }
         }
+        // A tap in the tray off the row whose words change (its title, the hint, between rows) saves them. The rows,
+        // their field and the tray's buttons take their own taps first; a done row and Done · N save them too.
+        .onTapGesture { finishChanging() }
+        .onChange(of: showDone) { finishChanging() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reminders-tray")
         // A ticked one moves under Done, and a done one swiped right moves back, in the same spring.
@@ -78,8 +82,10 @@ struct RemindersTray: View {
             // The row whose words were changing is done or deleted: nothing to save, and the bar comes back.
             if let id = changing?.reminder.id, !left.contains(where: { $0.id == id }) { changing = nil }
         }
+        // Only for the details, whose Return adds a line. The words have no bar: Return or a tap outside the row saves
+        // them (Tim, 2026-12-22: "too many bubbles on my screen").
         .toolbar {
-            if changing != nil || detailsTyping {
+            if detailsTyping {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") {
@@ -95,6 +101,13 @@ struct RemindersTray: View {
         .onChange(of: changing == nil && !detailsTyping) { _, done in
             // On the keyboard's curve: the tray rises and falls with it.
             withAnimation(NudgeMotion.keyboard()) { chrome.trayTyping = !done }
+        }
+        // A tap on the page above while typing (`ChromeState.tappedOutside`): what was typed is saved, the keyboard
+        // goes, and the tray stays.
+        .onChange(of: chrome.trayTyping) { _, now in
+            guard !now, changing != nil || detailsTyping else { return }
+            finishChanging()
+            closePeek()
         }
         // Closed with a tap outside, or another tab: the words typed are kept, as with Done; a time or who being
         // picked is left as it was.
@@ -248,8 +261,8 @@ struct RemindersTray: View {
         }
     }
 
-    /// Done, Return, the keyboard going, or the tray closing: the new words are saved, and stay on the row while
-    /// they're sent. Compared with the words last sent, so a quick second change counts (from /code-review).
+    /// Return, a tap outside the row, the keyboard going, or the tray closing: the new words are saved, and stay on the
+    /// row while they're sent. Compared with the words last sent, so a quick second change counts (from /code-review).
     private func finishChanging() {
         guard let (reminder, words) = changing else { return }
         changing = nil
@@ -350,7 +363,11 @@ private struct TrayRow: View {
             width = $0
         }
         .contentShape(.rect)
-        .onTapGesture { if taps.take() && changing == nil && !reminder.done { edit() } }
+        .onTapGesture {
+            guard taps.take(), changing == nil else { return }
+            // A done one has nothing to change; the tap still saves the words changing in another row.
+            if reminder.done { beforeCard() } else { edit() }
+        }
         .contextMenu {
             // Not while its words are typed: a hold in the field is iOS's own, for Select and Paste.
             if !reminder.done && changing == nil {
