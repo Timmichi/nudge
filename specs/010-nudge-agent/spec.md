@@ -133,7 +133,8 @@ is saved: the card's saved line says it.
   promise, reminder or note cards it offers, filled in as today, such as a note and a reminder for "Noah is going to Indonesia
   in 4 months") and the `refs` of the notes it used. Code drops any reply that claims something was saved, sent or
   done ("I've added…", "Saved"): with cards offered it shows them under the server's line; with none it shows the
-  fixed can't-help line, as for any answer that fails a check.
+  fixed can't-help line, as for any answer that fails a check. "Your reminder is set for 4 PM" goes even when it's true,
+  since code can't tell it from a false one; "You have a reminder at 4 PM" stays.
 - It replaces "the server writes Nudge's one line, never the model" (Voice, below) for talk answers: the model now
   writes those replies, held in by the guardrails above, the 400-character limit, and code dropping any reply that
   claims a save. The short lines around cards stay the server's ("Here's a plan for Noah."), and so do the fixed

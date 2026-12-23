@@ -56,6 +56,8 @@ const CLAIMS = [
   new RegExp(`${START}(?:reminder|promise|note|plan)s?\\s+${SAVED}${TAIL}${END}`, "i"),
   // Added to your notes. / Saved it to your reminders. ("Noah sent it to your old address" is news)
   /\b(?:added|saved|sent|put)\s+(?:it\s+|that\s+)?(?:to|in|on) your (?:notes|reminders|promises|plans|list|calendar|today|coming up)\b/i,
+  // Your promise is all set. / Your reminder's been added for Friday.
+  new RegExp(`\\byour (?:promise|reminder|note|plan)s?${IS}(?:${SAVED}|done)\\b`, "i"),
   // That's saved. / It's all set for Saturday. / It's in your reminders. Only "it" or "that" as the whole sentence's
   // subject, so "Once that's done, call him", "It's all set for the wedding" and "It's in your notes from Dec 12" are
   // talk.
@@ -65,16 +67,11 @@ const CLAIMS = [
   /\b(?:it|that|this)(?:'s| is)\s+(?:now\s+)?on your calendar\b/i,
 ];
 
-// Your promise is all set. / Your reminder's been added for Friday.
-const YOURS = new RegExp(`\\byour (promise|reminder|note|plan)s?${IS}(?:${SAVED}|done)\\b`, "gi");
-
-// `already`: what the chat's saved promises make true, so "When's my reminder for this?" can be answered "Your reminder
-// is set for 4 PM" (from /code-review): a saved promise, and one with a reminder still to come.
-export function claimsSave(reply: string, already: { promise: boolean; reminder: boolean } = { promise: false, reminder: false }): boolean {
+// Whatever is saved: a true "Your reminder is set for 4 PM" goes too, since code can't tell it from a false one
+// (2026-12-23). "You have a reminder at 4 PM" says the same and claims nothing.
+export function claimsSave(reply: string): boolean {
   const words = reply.replaceAll("’", "'");
-  const untrue = ([, thing = ""]: RegExpMatchArray): boolean =>
-    !((already.promise && thing.toLowerCase() === "promise") || (already.reminder && thing.toLowerCase() === "reminder"));
-  return CLAIMS.some((claim) => claim.test(words)) || [...words.matchAll(YOURS)].some(untrue);
+  return CLAIMS.some((claim) => claim.test(words));
 }
 
 // An answer about saved promises without a closing offer to change one ("Do you want to add a time to either one?"): the

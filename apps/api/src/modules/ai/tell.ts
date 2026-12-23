@@ -598,8 +598,6 @@ interface Seen {
   // Whether the answer read a look-up.
   looked: boolean;
   texts: string[];
-  // Whether a look-up gave it a saved promise, or a saved reminder.
-  saved: { promise: boolean; reminder: boolean };
 }
 
 // How many of each kind a days look-up found ("6 reminder"), as the result only has them all together; none when it was cut.
@@ -620,13 +618,6 @@ function readFrom({ sent, lookup, input, result }: Look): string[] {
   if (lookup.name === "days" && lookup.when === null) return [sent, "14 days", "2 weeks", ...kindsCounted(result)];
   return lookup.name === "days" ? [sent, when, ...kindsCounted(result)] : [sent, when];
 }
-
-// What the look-ups found saved, so "Your reminder is set for Thursday" is no claim of a save. Results are JSON, so a
-// note's own words can't read as a type.
-const savedIn = (looks: Look[]) => ({
-  promise: looks.some((l) => (l.lookup?.name === "find_promises" && l.found > 0) || (l.lookup?.name === "days" && l.sent.includes('"type":"promise"'))),
-  reminder: looks.some((l) => l.lookup?.name === "days" && l.sent.includes('"type":"reminder"')),
-});
 
 // "40 of 63" for a friend's block: how many of the lines about them went.
 const inAll = ({ notes, notesInAll }: AboutFriend) => (notesInAll === undefined ? undefined : { shown: notes.length, of: Math.max(notesInAll, notes.length) });
@@ -915,9 +906,8 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     const ofSaved = seen.looked || about.some((p) => said.toLowerCase().includes(p.what.toLowerCase()));
     const words = ofSaved && cards.length === 0 ? withoutTimeOffer(said, ask.saved.map((p) => p.what)) : said;
     const asked = askFor(cards, ask, torn);
-    const already = { promise: seen.saved.promise || about.length > 0, reminder: seen.saved.reminder || about.some((p) => p.pings.length > 0) };
     const names = seen.listed.flatMap((f) => [f.shortName, f.fullName ?? ""]);
-    const untrue = claimsSave(words, already) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(talk, seen.texts, ask.today, names).length > 0;
+    const untrue = claimsSave(words) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(talk, seen.texts, ask.today, names).length > 0;
     const fits = (text: string) => (untrue ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
@@ -1291,7 +1281,6 @@ export async function tell(
     found: sent.found,
     looked: looked.length > 0,
     texts: [...request.messages.flatMap(({ content }) => (typeof content === "string" ? [content] : content.flatMap((b) => (b.type === "text" ? [b.text] : [])))), ...looked.flatMap(readFrom)],
-    saved: savedIn(looked),
   };
   // The names Nudge couldn't choose between, for "Which Sam do you mean?" in any of the lines below.
   const torn = new Map<string, string[]>();
