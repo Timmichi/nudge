@@ -55,7 +55,7 @@ public struct ClosestFaces: View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(shown) { friend in
                 face(friend, size: size, column: column)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.2).combined(with: .opacity))
+                    .transition(.friendFace(reduceMotion: reduceMotion))
                 Spacer(minLength: 0)
             }
             ForEach(shown.count..<most, id: \.self) { _ in

@@ -68,7 +68,7 @@ public struct FaceRow: View {
         HStack(alignment: .top, spacing: spacing) {
             ForEach(faces) { face in
                 column(face)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.2).combined(with: .opacity))
+                    .transition(.friendFace(reduceMotion: reduceMotion))
             }
             if let add { addColumn(add) }
         }
@@ -368,4 +368,12 @@ public struct FaceRowStates: View {
         faces.remove(at: index)
     }
     .nudgeSoftPage()
+}
+
+extension AnyTransition {
+    /// A friend joining or leaving a row of faces: the face grows in, or shrinks away. With Reduce Motion it only
+    /// fades, on its own animation, since the row then has none and the other faces change places at once.
+    static func friendFace(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity.animation(NudgeMotion.settle) : .scale(scale: 0.2).combined(with: .opacity)
+    }
 }
