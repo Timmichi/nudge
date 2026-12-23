@@ -40,12 +40,16 @@ import Observation
         let spoken: Bool
         /// Retry: the answer (its action id) this one takes the place of, once it comes.
         var replacing: String? = nil
+        /// A Retry asked again after 3 AM: your words and that answer are still in the part before, under this id.
+        var before: UUID? = nil
     }
     /// The message Nudge is answering now.
     private var asking: Waiting?
     /// Messages whose answer won't show (stopped, or the chat was cleared or moved to a new day), still watched: help
     /// shows for words that need it whatever came after (spec 010, decision 5).
     private var dropped: [Waiting] = []
+    /// The ones whose words are still in the chat: cleared ones never stay on the phone, and are never asked again.
+    private var watched: [Waiting] { dropped.filter { message in items.contains { $0.id == message.you } } }
     /// The answer being asked for again: out of sight meanwhile, back if no new one comes.
     var retrying: String? { asking?.replacing }
 
@@ -131,8 +135,6 @@ import Observation
         if let edit, let index = kept.firstIndex(where: { $0.id == edit.cardId }) {
             kept[index].body = .card(edit.before, saved: nil)
         }
-        // Only words still in the chat: cleared ones never stay on the phone.
-        let watched = dropped.filter { message in items.contains { $0.id == message.you } }
         let chat = Kept(
             day: day, items: kept, draft: draft, lastSent: lastSent, unanswered: asking ?? unanswered, dropped: watched)
         if let data = try? JSONEncoder().encode(chat) { defaults.set(data, forKey: key) }
@@ -202,17 +204,31 @@ import Observation
     }
 
     /// The app opened: messages whose answer never came are asked again with the same action id, so the server gives the
-    /// answer it already had, with no second AI call. One you can still try again only shows help.
+    /// answer it already had, with no second AI call. The one you can still try again, which only shows help here, and
+    /// two of the others each time: the server takes five a minute, and you may be about to send one.
     func checkForHelp() async {
-        for message in dropped + [unanswered].compactMap(\.self) {
+        // A chat open all night starts the day here, unless a message in it still waits for you: Try again and the
+        // Allow card stay, and start it when tapped.
+        if unanswered == nil, !busy { startFreshIfNewDay() }
+        for message in (watched.suffix(2) + [unanswered].compactMap(\.self)).reversed() {
+            // The chat may have been cleared, or this one answered, while the one before was asked.
+            guard message == unanswered || watched.contains(message) else { continue }
+            // With the chat before it, as Try again sends it: the server keeps the first answer it gives. After 3 AM
+            // that's none of it.
+            let chat = message == unanswered && ChatDay.of(now()) == day ? chatBefore(message) : []
             let answer = await ChatCalls.tell(
-                api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: [])
+                api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: turns(chat),
+                cards: openCards(chat))
             if message == unanswered, case .saved(let told) = answer, case .crisis = told.answer {
                 unanswered = nil
                 removeTryAgain()
                 crisis(message)
             } else {
                 help(answer, for: message)
+                // Still no answer: the ones before it go first the next time.
+                guard let index = dropped.firstIndex(of: message) else { continue }
+                dropped.insert(dropped.remove(at: index), at: 0)
+                keep()
             }
         }
     }
@@ -251,6 +267,16 @@ import Observation
 
     // MARK: Sending
 
+    /// The box when a suggestion last filled it, and your own words in it then.
+    private var filled: (box: String, yours: String)?
+
+    /// A suggestion fills the box, after any words of yours already there; another one tapped takes its place.
+    func fill(_ words: String) {
+        let yours = if let filled, filled.box == draft { filled.yours } else { draft }
+        draft = yours.isEmpty ? words : yours + "\n" + words
+        filled = (box: draft, yours: yours)
+    }
+
     /// The open chat as the next message sends it back: only what Nudge answered, and its answers. A message Nudge
     /// refused (can't help, off topic, crisis) never goes back. An offer you turned down goes back as you saying "not
     /// now" to it, read from the card as it is now, so Nudge doesn't offer it again (talk first).
@@ -277,6 +303,12 @@ import Observation
             guard case .card(let card, nil) = item.body, card.kind != .note else { return nil }
             return .init(ref: item.id.uuidString, card: card)
         }
+    }
+
+    /// Today's chat as `message` goes with it: asked again, it isn't also an earlier turn, and nor is the answer it
+    /// replaces.
+    private func chatBefore(_ message: Waiting) -> [ChatItem] {
+        todays.filter { $0.id != message.you && (message.replacing == nil || $0.actionId != message.replacing) }
     }
 
     /// Nudge is answering, or the consent sheet waits: a new message waits in the box.
@@ -319,10 +351,26 @@ import Observation
         items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
     }
 
-    private func ask(_ message: Waiting) async {
+    private func ask(_ waiting: Waiting) async {
+        var message = waiting
+        if ChatDay.of(now()) != day {
+            // Try again or Allow after 3 AM: your words move to today's part, or the answer would land in yesterday's.
+            // After a Retry they stay in yesterday's too, over the answer they had.
+            startFreshIfNewDay()
+            lastSent = now()
+            dropped.removeAll { $0 == waiting }
+            if waiting.replacing == nil {
+                let first = ChatItem.Body.nudge(line: ChatWords.answerFirst, fromAI: false, turn: nil)
+                items.removeAll { $0.id == waiting.you || $0.body == first }
+                dropEmptyDays()
+            } else {
+                message.before = waiting.you
+            }
+            message.you = UUID()
+            message.replacing = nil
+        }
         let you = message.you
-        // Asked again, it isn't also an earlier turn, and nor is the answer it replaces.
-        let before = todays.filter { $0.id != you && (message.replacing == nil || $0.actionId != message.replacing) }
+        let before = chatBefore(message)
         if !items.contains(where: { $0.id == you }) {
             startTheDay()
             items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil)))
@@ -348,7 +396,10 @@ import Observation
                 if !told.looked.isEmpty { items[index].looked = told.looked }
                 typeOut(items[index])
             }
-        case .refused("too_many"): say(ChatWords.tooMany)
+        case .refused("too_many"):
+            // Its words were never read: asked again later, so help still shows.
+            dropped.append(message)
+            say(ChatWords.tooMany)
         case .refused, .failed:
             unanswered = message
             say(ChatWords.unreachable)
@@ -420,15 +471,20 @@ import Observation
     /// No line and no card, and the words aren't kept, nor any answer they had before (spec 010, decision 5).
     private func crisis(_ message: Waiting) {
         leave()
-        if let you = items.firstIndex(where: { $0.id == message.you }) {
+        for id in [message.you, message.before] {
+            guard let you = items.firstIndex(where: { $0.id == id }) else { continue }
             let next = items[(you + 1)...].firstIndex { $0.isYourLine || $0.isDay }
             items.removeSubrange(you..<(next ?? items.endIndex))
         }
-        // The day's divider goes too when these were its only words.
-        let days = items.indices.filter { items[$0].isDay && ($0 + 1 == items.count || items[$0 + 1].isDay) }
-        for index in days.reversed() { items.remove(at: index) }
+        dropEmptyDays()
         keep()
         crisisShown = true
+    }
+
+    /// A day's divider goes with its last words.
+    private func dropEmptyDays() {
+        let days = items.indices.filter { items[$0].isDay && ($0 + 1 == items.count || items[$0 + 1].isDay) }
+        for index in days.reversed() { items.remove(at: index) }
     }
 
     private func answered(_ you: UUID) {
@@ -475,17 +531,19 @@ import Observation
         keep()
     }
 
-    /// The newest talk reply, while it answers your newest message, nothing of it is saved and it changed no card:
-    /// Retry goes under it (spec 010, "Copy and Retry").
+    /// The newest talk reply, while it answers your newest message, nothing of it is saved and every card under it is its
+    /// own: Retry goes under it (spec 010, "Copy and Retry").
     var retryable: UUID? {
         let isYou = { (item: ChatItem) in if case .you = item.body { true } else { false } }
         guard let reply = todays.lastIndex(where: { $0.talk == true }),
             let you = items[..<reply].lastIndex(where: isYou), case .you(_, true, nil) = items[you].body,
             !items[(reply + 1)...].contains(where: isYou)
         else { return nil }
-        // Saved, or being saved: a second answer would offer it again.
+        // Saved, or being saved: a second answer would offer it again. An earlier answer's card shown again stays when
+        // this reply goes, so the new one would offer it twice.
         let kept = items[(reply + 1)...].contains {
-            if case .card(_, let saved) = $0.body { saved != nil || saving.contains($0.id) } else { false }
+            guard case .card(_, let saved) = $0.body else { return false }
+            return saved != nil || saving.contains($0.id) || $0.actionId != items[reply].actionId
         }
         return kept ? nil : items[reply].id
     }

@@ -336,6 +336,10 @@ struct HomeView: View {
                     #if DEBUG
                         if CommandLine.arguments.contains("-sample-chat") { chat.showSample() }
                     #endif
+                    // Help for words still waiting for an answer when the app closed (spec 010, decision 5), once your
+                    // friends are here: the chat before a message names them.
+                    if friends.all.isEmpty { await friends.load() }
+                    await chat.checkForHelp()
                 }
                 .nudgeSheet(isPresented: $addFriendShown, height: .full) {
                     AddFriendSheet(
@@ -378,8 +382,6 @@ struct HomeView: View {
         }
         // Whether notifications are on, read on each open (they can be turned off in iOS Settings meanwhile).
         .task { await push.refresh() }
-        // Help for words still waiting for an answer when the app closed (spec 010, decision 5).
-        .task { await chat.checkForHelp() }
         // This phone's address, sent each time iOS gives it (each open), so pings come to the account signed in here.
         .task(id: push.registrations) {
             guard let token = push.token else { return }
@@ -404,7 +406,8 @@ struct HomeView: View {
             guard old != .active && new == .active && wentToBackground else { return }
             wentToBackground = false
             Task { await push.refresh() }
-            Task { await chat.checkForHelp() }
+            // Not signed in yet: it's asked once Today shows.
+            if account == .ready { Task { await chat.checkForHelp() } }
             // Back from a Show up now: how did it go? (asked again once Today has read the board)
             today.cameBack()
             // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when

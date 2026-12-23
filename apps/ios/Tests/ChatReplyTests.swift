@@ -341,6 +341,180 @@ import Testing
         await asking.value
     }
 
+    /// Nor asked again while the app runs: "Couldn't reach Nudge", Clear chat, and the app opened again. Break: words you
+    /// cleared sent to Nudge once more.
+    @Test func clearedWordsAreNeverAskedAgain() async {
+        let (store, server) = store([.offline])
+        await store.send("Something private")
+        store.clear()
+        await store.checkForHelp()
+        #expect(server.requests.count == 1)
+    }
+
+    /// Four messages with no answer: the app opening asks for the one you can try again and two of the others, and the
+    /// next opening starts with the one left out. Break: every one asked at once, so the server's five a minute are used
+    /// up before you send anything, or the oldest never asked, so its help never shows.
+    @Test func eachMessageGetsItsTurnToBeAskedAgain() async throws {
+        let (store, server) = store([])
+        for words in ["One", "Two", "Three", "Four"] { await store.send(words) }
+        await store.checkForHelp()
+        await store.checkForHelp()
+        let asked = try (4..<server.requests.count).map { try sent(server, $0)["text"] as? String }
+        #expect(asked == ["Four", "Three", "Two", "Four", "One", "Three"])
+    }
+
+    /// The app opened after 3 AM, the chat open all night: Try again is still there, and the message goes without
+    /// yesterday's chat, as Try again now sends it. Break: Try again gone overnight, or yesterday's chat sent.
+    @Test func theCheckAfter3AMKeepsTryAgain() async throws {
+        var now = Date.now
+        let (store, server) = store([Self.talk("Sounds fun."), .offline], now: { now })
+        await store.send("Hi")
+        await store.send("Dinner with Priya")
+        now += 24 * 3600
+        await store.checkForHelp()
+        #expect(store.canTryAgain)
+        #expect(try (sent(server, 2)["turns"] as? [Any])?.isEmpty ?? true)
+    }
+
+    /// Nor does it take away the Allow card. Break: the card gone overnight, and your message with no answer.
+    @Test func theCheckAfter3AMKeepsTheAllowCard() async {
+        var now = Date.now
+        let (store, _) = store([.json(.ok, #"{"outcome":"no_consent"}"#)], now: { now })
+        await store.send("Dinner with Priya")
+        now += 24 * 3600
+        await store.checkForHelp()
+        #expect(store.waitingOnConsent != nil)
+    }
+
+    /// With nothing waiting, the app opened after 3 AM starts the day. Break: last night's Retry still there, though a
+    /// tap on it does nothing.
+    @Test func theCheckAfter3AMStartsTheDay() async {
+        var now = Date.now
+        let (store, _) = store([Self.talk("Sounds fun.")], now: { now })
+        await store.send("Hi")
+        #expect(store.retryable != nil)
+        now += 24 * 3600
+        await store.checkForHelp()
+        #expect(store.retryable == nil)
+        #expect(store.earlier.count == store.items.count)
+    }
+
+    /// A sixth message in a minute is never read, and may need help: it's asked again the next time the app opens.
+    /// Break: only "Wait a minute" for words that need help.
+    @Test func oneTooManyInAMinuteIsAskedAgain() async {
+        let (store, _) = store([
+            .json(.tooManyRequests, #"{"error":"too_many"}"#), .json(.ok, #"{"outcome":"crisis"}"#),
+        ])
+        await store.send("Hi")
+        #expect(!store.crisisShown)
+        await store.checkForHelp()
+        #expect(store.crisisShown)
+    }
+
+    /// The app opened with "Try again" still there: the message goes with the chat before it, as Try again sends it.
+    /// Break: sent alone, so the answer the server keeps for Try again was made without your chat.
+    @Test func theCheckSendsTheChatBeforeIt() async throws {
+        let (store, server) = store([Self.talk("How about dinner?", cards: Self.dinner)])
+        await store.send("Something with Priya")
+        await store.send("Could it be later?")
+        await store.checkForHelp()
+        await store.tryAgain()
+        let first = try sent(server, 1)
+        #expect((first["turns"] as? [Any])?.isEmpty == false)
+        #expect((first["cards"] as? [Any])?.isEmpty == false)
+        #expect(try sent(server, 2) as NSDictionary == first as NSDictionary)
+        #expect(try sent(server, 3) as NSDictionary == first as NSDictionary)
+    }
+
+    /// Try again after 3 AM, the chat open all night: your words move to today's part, with nothing of yesterday's sent.
+    /// Break: the answer under yesterday's divider, where Nudge never reads it again.
+    @Test func tryAgainAfter3AMStartsTheDay() async throws {
+        var now = Date.now
+        let (store, server) = store([Self.talk("Sounds fun."), .offline, Self.talk("Here's a plan.")], now: { now })
+        await store.send("Hi")
+        await store.send("Dinner with Priya")
+        now += 24 * 3600
+        await store.tryAgain()
+        #expect(try sent(server, 2)["actionId"] as? String == sent(server, 1)["actionId"] as? String)
+        #expect(try (sent(server, 2)["turns"] as? [Any])?.isEmpty ?? true)
+        #expect(store.items.filter(\.isDay).count == 2)
+        #expect(store.items.filter(\.isYourLine).count == 2, "Moved, not said twice")
+        #expect(
+            store.todays.filter(\.isYourLine).map(\.body)
+                == [.you(text: "Dinner with Priya", answered: true, change: nil)])
+        #expect(try store.todays.contains(reply(store)))
+        #expect(store.reopens(), "Sent now, so the bar opens the whole chat")
+    }
+
+    /// A Retry that couldn't reach Nudge, tried again after 3 AM: asked in today's part, and last night's answer stays.
+    /// Break: last night's answer gone, or the new one put in its place.
+    @Test func aRetryAfter3AMKeepsLastNightsAnswer() async throws {
+        var now = Date.now
+        let (store, _) = store([Self.talk("Sounds fun."), .offline, Self.talk("How about Friday?")], now: { now })
+        await store.send("Something with Priya")
+        let old = try reply(store)
+        await store.retry()
+        now += 24 * 3600
+        await store.tryAgain()
+        #expect(store.items.contains(old))
+        #expect(!store.todays.contains(old))
+        #expect(store.todays.contains { $0.isYourLine })
+        #expect(try store.todays.contains(reply(store)))
+    }
+
+    /// Help for one of those takes last night's words and answer too. Break: the words left in yesterday's part.
+    @Test func helpAfterARetryPast3AMTakesLastNightsWords() async {
+        var now = Date.now
+        let (store, _) = store(
+            [Self.talk("Sounds fun."), .offline, .json(.ok, #"{"outcome":"crisis"}"#)], now: { now })
+        await store.send("I'm tired")
+        await store.retry()
+        now += 24 * 3600
+        await store.tryAgain()
+        #expect(store.crisisShown)
+        #expect(store.items.isEmpty)
+    }
+
+    /// Allow after 3 AM: your words were all of yesterday's, so its divider goes with them, and "Tap Allow or Not now
+    /// first" too. Break: an empty day left in the chat, or the answer in yesterday's part.
+    @Test func allowAfter3AMStartsTheDay() async throws {
+        var now = Date.now
+        let (store, _) = store(
+            [.json(.ok, #"{"outcome":"no_consent"}"#), .json(.noContent, ""), Self.talk("Here's a plan.")],
+            now: { now })
+        await store.send("Dinner with Priya")
+        store.askToAnswerFirst()
+        now += 24 * 3600
+        await store.allow()
+        #expect(store.items.filter(\.isDay).map(\.body) == [.day(ChatDay.of(now))])
+        #expect(try store.todays.contains(reply(store)))
+    }
+
+    /// The same card again under a newer reply: no Retry there. Break: Retry leaving that card and adding the new
+    /// reply's beside it.
+    @Test func noRetryOverAnEarlierCard() async {
+        let (store, _) = store([
+            Self.talk("How about dinner?", cards: Self.dinner), Self.talk("Dinner it is.", cards: Self.dinner),
+        ])
+        await store.send("Something with Priya")
+        #expect(store.retryable != nil)
+        await store.send("What was it again?")
+        #expect(store.retryable == nil)
+    }
+
+    /// A suggestion tapped after another takes its place; your own words stay, and so does one you changed. Break: two
+    /// suggestions in one message, or your words lost.
+    @Test func anotherSuggestionTakesTheFirstOnesPlace() {
+        let (store, _) = store([])
+        store.draft = "Hi"
+        store.fill("Plan something with Priya")
+        store.fill("Remind me to call Mom")
+        #expect(store.draft == "Hi\nRemind me to call Mom")
+        store.draft += " at 6"
+        store.fill("Plan something with Priya")
+        #expect(store.draft == "Hi\nRemind me to call Mom at 6\nPlan something with Priya")
+    }
+
     /// What Nudge looked at is kept with its reply. Break: the lines lost, or put on your message.
     @Test func lookedIsKeptWithTheReply() async throws {
         let looked = #"[{"text":"Looked at your notes about Priya","details":[],"friendId":"p1"}]"#
