@@ -280,7 +280,7 @@ describe("days on the edges", () => {
     const agrees: [string, string, string][] = [
       ["an hour later", "19:00", "20:00"], ["Half an hour  earlier", "19:00", "18:30"], ["30 minutes later", "19:00", "19:30"],
       ["two hours earlier", "19:00", "17:00"], ["1hr later", "19:00", "20:00"], ["fifteen mins later", "19:00", "19:15"],
-      ["back an hour", "19:00", "20:00"], ["an hour", "19:00", "20:00"], ["up 30 min", "19:00", "18:30"],
+      ["back an hour", "19:00", "20:00"], ["up 30 min", "19:00", "18:30"], ["an hour later", "00:30", "01:30"],
       ["1 hr later", "19:00", "20:00"], ["30min later", "19:00", "19:30"], ["2hrs earlier", "19:00", "17:00"], ["90 mins later", "19:00", "20:30"],
     ];
     for (const [words, from, to] of agrees) expect(movedBy(words, from, to), words).toBe(true);
@@ -288,6 +288,9 @@ describe("days on the edges", () => {
       ["an hour later", "19:00", "18:00"], ["an hour later", "19:00", "21:00"], ["an hour later", "23:30", "00:30"],
       ["an hour and a quarter later", "19:00", "20:15"], ["a quarter of an hour later", "19:00", "20:00"], ["one or two hours later", "19:00", "21:00"],
       ["an hour later than Sam", "19:00", "20:00"], ["later", "19:00", "20:00"], ["a while later", "19:00", "20:00"],
+      // The wrong way, no way said, and past the 3 AM your day ends at (from /code-review on #958).
+      ["back an hour", "19:00", "18:00"], ["up 30 min", "19:00", "19:30"], ["an hour", "19:00", "18:00"], ["an hour", "19:00", "20:00"],
+      ["two hours later", "02:00", "04:00"], ["two hours earlier", "04:00", "02:00"],
     ];
     for (const [words, from, to] of not) expect(movedBy(words, from, to), words).toBe(false);
   });

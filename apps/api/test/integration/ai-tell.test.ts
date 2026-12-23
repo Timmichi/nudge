@@ -218,16 +218,23 @@ describe("tell", () => {
     const back = { ...dinner, ref: "1", friends: [who("Noah", "f1")], details: "", day: "2031-07-19", dayAsDate: "2031-07-19", pings: [] };
     const cases = [
       { text: "Move it an hour later", card: { time: "20:00", timeWords: "an hour later" }, want: { time: "20:00" } },
-      { text: "Can we delay dinner an hour?", card: { time: "20:00", timeWords: "an hour" }, want: { time: "20:00" } },
+      { text: "Push dinner back an hour", card: { time: "20:00", timeWords: "back an hour" }, want: { time: "20:00" } },
       { text: "Make it Friday, an hour later", card: { day: "Friday", dayAsDate: "2031-07-18", time: "20:00", timeWords: "an hour later" }, want: { day: "2031-07-18", time: "20:00" } },
       // No sum code can check: the model's, with a "?".
       { text: "push it back an hour and a quarter", card: { time: "20:15", timeWords: "an hour and a quarter" }, want: { time: "20:15", guessed: { time: "an hour and a quarter" } } },
       { text: "Make dinner an hour later than Sam's 8 PM class", card: { time: "21:00", timeWords: "an hour later" }, want: { time: "21:00", guessed: { time: "an hour later" } } },
       { text: "Move it 5 hours later", card: { time: "00:00", timeWords: "5 hours later" }, want: { time: "00:00", guessed: { time: "5 hours later" } } },
-      // The time left alone, or not given: the one it had.
+      // From /code-review on #958: words that don't say which way, the wrong way, and words from an earlier message.
+      { text: "Can we delay dinner an hour?", card: { time: "18:00", timeWords: "an hour" }, want: { time: "18:00", guessed: { time: "an hour" } } },
+      { text: "Push dinner back an hour", card: { time: "18:00", timeWords: "back an hour" }, want: { time: "18:00", guessed: { time: "back an hour" } } },
+      { text: "Add Sam", card: { time: "20:00", timeWords: "an hour later" }, want: { time: "20:00", guessed: { time: "an hour later" } } },
+      // A time on another place's clock that code can't work out goes in Details, as without a length.
+      { text: "Make it 30 minutes after 8 PM London time", card: { time: "20:30", timeWords: "30 minutes after 8 PM London time" }, want: { time: null, details: "Time: 30 minutes after 8 PM London time" } },
+      // The time left alone: the one it had. Not given: the one it had, with a "?".
+      { text: "Add Sam", card: { time: "19:00", timeWords: "an hour later" }, want: { time: "19:00" } },
       { text: "Remind me an hour earlier", card: { time: "19:00", timeWords: "an hour earlier" }, want: { time: "19:00" } },
       { text: "Move lunch an hour later", card: { time: "19:00", timeWords: "an hour later" }, want: { time: "19:00" } },
-      { text: "Move it an hour later", card: { time: "", timeWords: "an hour later" }, want: { time: "19:00" } },
+      { text: "Move it an hour later", card: { time: "", timeWords: "an hour later" }, want: { time: "19:00", guessed: { time: "an hour later" } } },
       // A guess moved is still a guess.
       { text: "Move it an hour later", guessed: { time: "after 6" }, card: { time: "20:00", timeWords: "an hour later" }, want: { time: "20:00", guessed: { time: "after 6" } } },
     ];

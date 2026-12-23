@@ -1110,7 +1110,7 @@ function shownCards(
     const namedTime = plain.time !== null && !moved && typed(ask.text, form.timeWords) && plain.guessed?.time === undefined;
     const kept = {
       ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay ? { day: open.guessed.day } : {}),
-      ...(open.guessed.time !== undefined && (moved || plain.time === open.time) && !namedTime ? { time: open.guessed.time } : {}),
+      ...(open.guessed.time !== undefined && plain.time !== null && (moved || plain.time === open.time) && !namedTime ? { time: open.guessed.time } : {}),
       ...plain.guessed,
     };
     return Object.keys(kept).length === 0 ? { ...plain, ref } : { ...plain, ref, guessed: kept };
@@ -1119,10 +1119,12 @@ function shownCards(
 
 // An open card's day and time given back as they were ("add Sam") are already on your clock: without its words, the time
 // isn't put on your clock a second time (from /code-review). "An hour later" moves the time the card has (`movedFrom`).
-type ReadPromise = Extract<ReturnType<typeof readCard>, { kind: "promise" }> & { movedFrom?: string };
+type ReadPromise = Extract<ReturnType<typeof readCard>, { kind: "promise" }> & { movedFrom?: { time: string; typed: boolean } };
 function asOpen(card: ReadPromise, ask: TellAsk): ReadPromise {
   const open = card.ref == null ? undefined : ask.cards[Number(card.ref) - 1];
-  if (open?.kind === "promise" && open.time !== undefined && saysHowLong(card.timeWords)) return { ...card, movedFrom: open.time };
+  if (open?.kind === "promise" && open.time !== undefined && saysHowLong(card.timeWords)) {
+    return { ...card, movedFrom: { time: open.time, typed: typed(ask.text, card.timeWords) } };
+  }
   const same = open?.kind === "promise" && open.time === card.time && card.day !== null && (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day);
   return same && !typed(ask.text, card.timeWords) ? { ...card, timeWords: "" } : card;
 }

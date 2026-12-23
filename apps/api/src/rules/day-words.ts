@@ -311,20 +311,22 @@ export function saysHowLong(said: string): boolean {
   return /(?:\b|\d)(?:hours?|hrs?|minutes?|mins?)\b/i.test(said);
 }
 
-// Whether `to` is `from` moved by just what the words say, in one plain length ("an hour later", "30 minutes", "back half
-// an hour"). False for any other words, and past midnight, where the day may change too: a time moved by those is the
-// model's reading, Nudge's guess.
+// Whether `to` is `from` moved by just what the words say, in one plain length and one way ("an hour later", "back half an
+// hour"). False for any other words, those that don't say which way ("an hour"), and past midnight or the 3 AM your day
+// ends at, where the day may change too: a time moved by those is the model's reading, Nudge's guess.
 export function movedBy(said: string, from: string, to: string): boolean {
   // "1hr" and "30min" as "1 hr" and "30 min".
   const words = said.trim().toLowerCase().replace(/\s+/g, " ").replace(/(\d)(?=[a-z])/g, "$1 ");
-  const found = /^(?:(?:back|up) )?(half an|\d{1,3}|[a-z]+) (hour|hr|minute|min)s?(?: (later|earlier))?$/.exec(words);
+  const found = /^(?:(back|up) )?(half an|\d{1,3}|[a-z]+) (hour|hr|minute|min)s?(?: (later|earlier))?$/.exec(words);
   if (found === null) return false;
-  const [, count = "", unit = "", way] = found;
+  const [, push, count = "", unit = "", laterOrEarlier] = found;
+  const way = laterOrEarlier ?? (push === undefined ? undefined : push === "back" ? "later" : "earlier");
   const number = count === "half an" ? 0.5 : /^\d/.test(count) ? Number(count) : Number(countOf(count) ?? MINUTES.get(count));
   const inMinutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
   const moved = inMinutes(to) - inMinutes(from);
   const length = number * (unit.startsWith("h") ? 60 : 1);
-  return way === undefined ? Math.abs(moved) === length : moved === (way === "later" ? length : -length);
+  if (way === undefined || (from < "03:00") !== (to < "03:00")) return false;
+  return moved === (way === "later" ? length : -length);
 }
 
 // Words with a number that code can't read as a time ("after 7", "by 7"): the time is the model's reading, Nudge's guess,

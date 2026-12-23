@@ -41,8 +41,9 @@ export type CardForm =
       dayFromNote?: number | null;
       time: string | null;
       timeWords?: string | null;
-      // The open card's time, when the words say how far to move it ("an hour later"; tell.ts).
-      movedFrom?: string;
+      // The open card's time, when the words say how far to move it ("an hour later"), and whether you typed those words
+      // in this message (tell.ts).
+      movedFrom?: { time: string; typed: boolean };
       friends: PersonForm[];
       countsAs: CountsAs;
       pings: PingForm[];
@@ -210,7 +211,7 @@ function withoutNames<
     friend?: PersonForm | null;
     dayAsDate?: string | null;
     timeWords?: string | null;
-    movedFrom?: string;
+    movedFrom?: { time: string; typed: boolean };
     happensOnAsDate?: string | null;
     dayFromNote?: number | null;
   },
@@ -253,12 +254,15 @@ function whenOf(card: Exclude<CardForm, { kind: "note" }>, said: string | null, 
   const plain = { day: said, guessedDay: false, unplaced: null };
   if (card.kind !== "promise") return { ...plain, time: null, guessedTime: false };
   const words = given(card.timeWords);
-  if (card.movedFrom !== undefined && words !== null) {
-    // The model's sum, plain when code's agrees. With none, the card keeps the time it had.
-    const time = timeOf(card.time) ?? card.movedFrom;
-    return { ...plain, time, guessedTime: time !== card.movedFrom && !movedBy(words, card.movedFrom, time) };
-  }
   const theirs = words === null ? null : onYourClock(words, said, context.places, context.timeZone, context.names);
+  if (theirs === null && card.movedFrom !== undefined && words !== null) {
+    // The model's sum, plain when code's agrees on words you typed. With none, the time the card had, to check if you
+    // asked for the move: one the model leaves alone ("remind me an hour earlier") comes back as it was.
+    const { time: from, typed } = card.movedFrom;
+    const time = timeOf(card.time);
+    if (time === null) return { ...plain, time: from, guessedTime: typed };
+    return { ...plain, time, guessedTime: time !== from && !(typed && movedBy(words, from, time)) };
+  }
   if (theirs === null) {
     const time = timeRead(card);
     return { ...plain, time, guessedTime: time !== null && words !== null && timeGuessed(words) };
