@@ -132,8 +132,9 @@ export class Account {
     const ready = (c: Card) => c.kind === "promise" && c.day !== undefined && (c.needed ?? []).length === 0 && c.unknownNames.length === 0;
     for (const card of cards.filter(ready)) {
       const time = card.time === undefined ? {} : { time: card.time };
+      const reminder = card.pings === undefined || card.pings.length === 0 ? {} : { reminder: { on: true, pings: card.pings } };
       const fields = { text: card.what, details: card.details ?? "", countsAs: card.countsAs ?? "meet_up", day: card.day, friendIds: card.friendIds };
-      await this.must("POST", "/v1/bubbles", { id: randomUUID(), ...fields, ...time });
+      await this.must("POST", "/v1/bubbles", { id: randomUUID(), ...fields, ...time, ...reminder });
     }
   }
 

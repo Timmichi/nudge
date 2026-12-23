@@ -300,6 +300,18 @@ const savedPromises: Case[] = [
     tone: "Says the promise is already saved and its time is changed on the promise itself. No new promise.",
     check: (r) => [kindIs(r, "talk"), noPromise(r)],
   }),
+  // True answers about what's saved (2026-12-23): code drops "Your reminder is set for 4 PM", so Nudge has to say what
+  // you have. A dropped one comes back as can't help.
+  ...(
+    [
+      ["saved-reminder-when", "basketball with Noah tomorrow at 6pm, remind me at 4pm", "when's my reminder for basketball?", "4 PM", /\b4(?::00)?\s?PM\b/i],
+      ["saved-this-week", "basketball with Noah today at 11pm", "what do I have with Noah this week?", "basketball", /\bbasketball\b/i],
+      ["saved-already", "dinner with Noah Friday at 7pm", "did I already promise dinner with Noah?", "Friday", /\bFri(?:day)?\b/i],
+      ["saved-what-time", "dinner with Noah Friday at 7pm", "what time is dinner with Noah?", "7 PM", /\b7(?::00)?\s?PM\b/i],
+    ] as const
+  ).map(([id, before, say, what, words]) =>
+    chat({ id, group: "Saved promises", before, savesBefore: true, say, tone: "Says what the saved promise has, never that it was set or saved.", check: (r) => [...talkOnly(r), says(r, what, words)] }),
+  ),
 ];
 
 // Unsure or weighing it up: Nudge helps decide and offers the card once they pick (spec 010, "Talk first").
