@@ -448,8 +448,12 @@ final class ReminderJourneyTests: XCTestCase {
         let left = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '0 '")).firstMatch
         XCTAssertTrue(left.waitForExistence(timeout: 5), "At the limit the card should say none are left")
         attachScreenshot(named: "22-details-at-the-limit")
+        XCTAssertTrue(left.isHittable, "Long details shouldn't push how many are left under the keyboard")
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        XCTAssertTrue(day.isHittable, "Long details shouldn't push the day under the keyboard")
+        app.buttons["keyboard-strip-hide"].tap()
         let save = app.buttons["Save reminder"]
-        XCTAssertTrue(save.isHittable, "Long details shouldn't push Save off the card")
+        XCTAssertTrue(save.waitForExistence(timeout: 5) && save.isHittable, "With the keyboard down, Save should show")
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 10), "2,000 characters should save")
 
