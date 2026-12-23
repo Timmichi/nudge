@@ -32,7 +32,8 @@ CREATE TRIGGER "note_lines_forget_vector" AFTER UPDATE OF "text" ON "note_lines"
     FOR EACH ROW WHEN (OLD."text" IS DISTINCT FROM NEW."text") EXECUTE FUNCTION "note_line_forget_vector"();
 
 -- Each request to Voyage AI is logged as embed: tokens, cost, time and result. Replaces the old check with a wider one,
--- as in 0035.
+-- as in 0035. Prisma runs these statements one by one, not in one transaction (as 0007 says), so NOT VALID then VALIDATE
+-- keeps the table open to writes while the rows are read.
 -- squawk-ignore ban-drop-constraint
 ALTER TABLE "ai_calls" DROP CONSTRAINT "ai_calls_purpose";
 ALTER TABLE "ai_calls" ADD CONSTRAINT "ai_calls_purpose" CHECK (
