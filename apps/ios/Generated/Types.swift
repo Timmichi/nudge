@@ -265,6 +265,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/notes/one/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/one/{id}/get(getOneNote)`.
     func getOneNote(_ input: Operations.getOneNote.Input) async throws -> Operations.getOneNote.Output
+    /// Save a note as typed
+    ///
+    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
+    ///
+    /// - Remark: HTTP `PUT /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/put(saveOneNote)`.
+    func saveOneNote(_ input: Operations.saveOneNote.Input) async throws -> Operations.saveOneNote.Output
     /// The Notes list: your pages, newest first
     ///
     /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
@@ -1127,6 +1134,23 @@ extension APIProtocol {
         try await getOneNote(Operations.getOneNote.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Save a note as typed
+    ///
+    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
+    ///
+    /// - Remark: HTTP `PUT /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/put(saveOneNote)`.
+    internal func saveOneNote(
+        path: Operations.saveOneNote.Input.Path,
+        headers: Operations.saveOneNote.Input.Headers = .init(),
+        body: Operations.saveOneNote.Input.Body
+    ) async throws -> Operations.saveOneNote.Output {
+        try await saveOneNote(Operations.saveOneNote.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// The Notes list: your pages, newest first

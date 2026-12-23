@@ -88,6 +88,16 @@ export async function dayNote(db: Db, userId: string, day: string): Promise<Foun
   return found.rows[0] ?? null;
 }
 
+// Your note by its id, in Recently deleted or not.
+export async function yourNote(db: Db, userId: string, noteId: string): Promise<FoundNote | null> {
+  const found = await db.query<FoundNote>(
+    `select n.id::text as id, n.day::text as day, ${VERSION} as version, n.deleted_at is not null as deleted
+     from notes n where n.user_id = $1 and n.id = $2::uuid`,
+    [userId, noteId],
+  );
+  return found.rows[0] ?? null;
+}
+
 // Your note with its lines, or null when it isn't yours or is in Recently deleted.
 export async function readNote(db: Db, userId: string, noteId: string): Promise<Page | null> {
   const note = await db.query<{ id: string; day: string; title: string; version: string }>(

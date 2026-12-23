@@ -1,19 +1,25 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { todayFor } from "../../rules/day.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import type { NoteList } from "./list.js";
-import { PageLine } from "./page-routes.js";
+import { BadRequest, NewLines, NotSaved, PageLine } from "./page-routes.js";
+import type { PageSaver } from "./save-page.js";
 
 const NoteId = z.object({ id: z.uuid() });
 // A note: the day is only its label. `version` goes back with the next save.
 const Note = z.object({ id: z.string(), day: z.string(), version: z.string().nullable(), lines: z.array(PageLine) });
+const SavedNote = Note.extend({
+  // A new or changed line has words about suicide or self-harm: the app shows the crisis card once. The line is saved.
+  crisis: z.boolean(),
+});
 
 // The Notes tab as one running list (specs/015-notes, "One running list"): notes by their id, where page-routes.ts goes
-// by day for the app before it. Needs your account.
-export function noteListRoutes(notes: NoteList, users: UserStore) {
+// by day for the app before it. Needs your account. `readSoon` asks for Notes' reading call after a save.
+export function noteListRoutes(notes: NoteList & PageSaver, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -57,6 +63,39 @@ export function noteListRoutes(notes: NoteList, users: UserStore) {
         const note = account === null ? null : await notes.oneNote(account.id, request.params.id);
         if (note?.id == null) return reply.code(404).send({ error: "not_found" });
         return reply.send({ ...note, id: note.id });
+      },
+    );
+
+    routes.put(
+      "/v1/notes/one/:id",
+      {
+        schema: {
+          operationId: "saveOneNote",
+          summary: "Save a note as typed",
+          description:
+            "The whole note: its lines, each with the id the app made, and the version it started from. Leave the " +
+            "version out for a new note, with an id the app made: it's written today. Lines are split, tagged and " +
+            "dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), " +
+            "note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id " +
+            "that's taken or a line id on another of your notes.",
+          security: [{ bearerAuth: [] }],
+          params: NoteId,
+          body: NewLines,
+          response: { 200: SavedNote, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSaved },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const id = request.params.id.toLowerCase();
+        const result = await notes.saveNote(account.id, id, todayFor(account, clock()).date, {
+          lines: request.body.lines,
+          version: request.body.version ?? null,
+        });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status !== "saved") return reply.code(409).send({ error: result.status });
+        readSoon(account.id);
+        return reply.send({ ...result.page, id, crisis: result.crisis });
       },
     );
   };

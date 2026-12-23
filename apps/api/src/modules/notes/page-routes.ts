@@ -40,20 +40,20 @@ const SavedPage = Page.extend({
   crisis: z.boolean(),
 });
 // A title or version left out is null: the app's generated client leaves a nil out instead of sending null.
-const NewPage = z.object({
-  title: z.string().trim().min(1).max(100).nullish(),
+export const NewLines = z.object({
   version: z.string().nullish(),
   lines: z
     .array(z.object({ id: z.uuid(), text: z.string().min(1).max(NOTE_MAX) }))
     .max(1000)
     .refine((lines) => new Set(lines.map((l) => l.id.toLowerCase())).size === lines.length, "each id once"),
 });
+const NewPage = NewLines.extend({ title: z.string().trim().min(1).max(100).nullish() });
 const Pages = z.object({
   days: z.array(z.object({ day: z.string(), title: z.string().optional(), firstWords: z.string(), faces: z.array(z.string()) })),
   more: z.boolean(),
 });
 export const BadRequest = z.object({ error: z.literal("bad_request") });
-const NotSaved = z.object({ error: z.enum(["changed", "note_full", "in_recently_deleted"]) });
+export const NotSaved = z.object({ error: z.enum(["changed", "note_full", "in_recently_deleted"]) });
 
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
