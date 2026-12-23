@@ -132,7 +132,7 @@ export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, no
   const unread = await pool.query<Unread>(
     `select l.id::text, l.note_id::text as "noteId", l.position, l.text, l.written_on::text as "writtenOn"
      from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
-     where l.user_id = $1 and l.read_at is null order by n.day, l.position limit $2`,
+     where l.user_id = $1 and l.read_at is null order by n.day, n.created_at, n.id, l.position limit $2`,
     [userId, MOST_LINES],
   );
   // Lines with crisis words are never sent: marked read as they are.

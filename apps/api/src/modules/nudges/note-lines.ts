@@ -60,7 +60,7 @@ const CANDIDATES = `
                       and p.state <> 'cancelled' and b.day between e.event_on - 1 and e.event_on + 1)
     and not exists (select 1 from reminders r where r.user_id = $1 and r.friend_id = t.friend_id and r.deleted_at is null
                       and coalesce(r.happens_on, r.day) between e.event_on - 1 and e.event_on + 1)
-  order by f.created_at, f.id, (d.starts_on is null), l.written_on desc, l.position desc`;
+  order by f.created_at, f.id, (d.starts_on is null), l.written_on desc, n.created_at desc, l.position desc`;
 
 export async function noteCandidates(db: Db, userId: string, day: string): Promise<NoteCandidate[]> {
   const rows = (await db.query<Row>(CANDIDATES, [userId, day, UNDATED_NIGHTS])).rows;

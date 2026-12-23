@@ -6,6 +6,7 @@ import { inTransaction } from "../../db.js";
 import { onDay } from "../../rules/words.js";
 import { allYourFriends } from "../promises/store.js";
 import { dateByCode } from "./dates.js";
+import { dayNote } from "./pages.js";
 
 export interface NoteLine {
   // The line's id: the actionId it was saved with.
@@ -50,25 +51,19 @@ async function savedLine(db: Db, userId: string, lineId: string): Promise<NoteLi
   return found.rows[0] ?? null;
 }
 
-// Whether your page for `today` is in Recently deleted: a line saved into it would be hidden (Tim, 2026-12-21: the app
-// asks you to restore it first).
-async function todayDeleted(db: Db, userId: string, today: string): Promise<boolean> {
-  const found = await db.query("select 1 from notes where user_id = $1 and day = $2 and deleted_at is not null", [userId, today]);
-  return found.rowCount !== 0;
+// A new note for `day`. Every writer holds the note lock, so nothing here leans on the database allowing one note a day.
+export async function newNote(db: Db, userId: string, day: string, title: string): Promise<string> {
+  const note = await db.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, $2, $3) returning id::text as id", [userId, day, title]);
+  const noteId = note.rows[0]?.id;
+  if (noteId === undefined) throw new Error("making a note returned no note");
+  return noteId;
 }
 
-// Today's note, made if there's none, titled with the day ("Tue, Dec 15").
-async function noteFor(db: Db, userId: string, today: string): Promise<string> {
-  const title = onDay(today, { weekday: "short", month: "short", day: "numeric" });
-  const note = await db.query<{ id: string }>(
-    `insert into notes (user_id, day, title) values ($1, $2, $3)
-     on conflict (user_id, day) do update set updated_at = now()
-     returning id`,
-    [userId, today, title],
-  );
-  const noteId = note.rows[0]?.id;
-  if (noteId === undefined) throw new Error("saving note lines returned no note");
-  return noteId;
+// `note`, marked changed, or a new one for today titled with the day ("Tue, Dec 15").
+async function noteFor(db: Db, userId: string, today: string, note: { id: string } | null): Promise<string> {
+  if (note === null) return newNote(db, userId, today, onDay(today, { weekday: "short", month: "short", day: "numeric" }));
+  await db.query("update notes set updated_at = now() where id = $1 and user_id = $2", [note.id, userId]);
+  return note.id;
 }
 
 // Adds the lines after the note's last one, in order, written today, each with the dates its words name.
@@ -104,18 +99,20 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
         const known = await Promise.all(lines.map((l) => savedLine(db, userId, l.id)));
         const saved = known.filter((l) => l !== null);
         if (saved.length === lines.length) return { status: "resent", lines: saved };
-        if (await todayDeleted(db, userId, today)) return { status: "in_recently_deleted" };
+        // A line saved into a note in Recently deleted would be hidden (Tim, 2026-12-21: the app asks you to restore it
+        // first).
+        const note = await dayNote(db, userId, today);
+        if (note?.deleted === true) return { status: "in_recently_deleted" };
         if (saved.length > 0 || !(await allYourFriends(db, userId, [...new Set(lines.flatMap((l) => l.friendIds))]))) {
           return { status: "bad_request" };
         }
         const used = await db.query<{ used: number }>(
-          `select coalesce(sum(char_length(l.text)), 0)::int as used
-           from note_lines l join notes n on n.id = l.note_id where n.user_id = $1 and n.day = $2`,
-          [userId, today],
+          "select coalesce(sum(char_length(text)), 0)::int as used from note_lines where user_id = $1 and note_id = $2::uuid",
+          [userId, note?.id ?? null],
         );
         const adding = lines.reduce((sum, l) => sum + Array.from(l.text).length, 0);
         if ((used.rows[0]?.used ?? 0) + adding > NOTE_MAX) return { status: "note_full" };
-        const noteId = await noteFor(db, userId, today);
+        const noteId = await noteFor(db, userId, today, note);
         await addLines(db, userId, noteId, today, lines);
         for (const line of lines) await tag(db, userId, noteId, line.id, line.friendIds);
         return { status: "saved", lines: lines.map((l) => ({ ...l, day: today })) };
@@ -129,9 +126,10 @@ export function createNoteStore(pool: pg.Pool): NoteStore {
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
         const known = await savedLine(db, userId, lineId);
         if (known !== null) return { status: "resent", line: known };
-        if (await todayDeleted(db, userId, today)) return { status: "in_recently_deleted" };
+        const note = await dayNote(db, userId, today);
+        if (note?.deleted === true) return { status: "in_recently_deleted" };
         if (!(await allYourFriends(db, userId, friends))) return { status: "bad_request" };
-        const noteId = await noteFor(db, userId, today);
+        const noteId = await noteFor(db, userId, today, note);
         await addLines(db, userId, noteId, today, [{ id: lineId, text }]);
         await tag(db, userId, noteId, lineId, friends);
         return { status: "saved", line: { id: lineId, text, day: today, friendIds: friends } };

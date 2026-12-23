@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { allowAi } from "../support/consent.js";
+import { noteOn } from "../support/note-on.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/bubbles/:id/draft (specs/007-hold-drop, "Show up now", "The API", decision B). Anthropic and the clock are
@@ -440,20 +441,16 @@ describe("GET /v1/bubbles/:id/draft", () => {
 describe("what a draft reads of your notes", () => {
   // A line tagged to these friends on the page of `writtenOn`, with the reading call's share (null: not read yet).
   async function noteLine(text: string, writtenOn: string, friendIds: string[], share: string | null): Promise<string> {
-    const note = await pool.query<{ id: string }>(
-      `insert into notes (user_id, day, title) values ($1, $2, 'Notes')
-       on conflict (user_id, day) do update set title = excluded.title returning id`,
-      [a.id, writtenOn],
-    );
+    const noteId = await noteOn(pool, a.id, writtenOn);
     const id = randomUUID();
     await pool.query(
       `insert into note_lines (id, note_id, user_id, position, text, written_on, share, read_at)
        values ($1, $2, $3, (select count(*) from note_lines where note_id = $2), $4, $5, $6, now())`,
-      [id, note.rows[0]?.id, a.id, text, writtenOn, share],
+      [id, noteId, a.id, text, writtenOn, share],
     );
     for (const friendId of friendIds) {
       await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'auto')", [
-        note.rows[0]?.id,
+        noteId,
         a.id,
         id,
         friendId,

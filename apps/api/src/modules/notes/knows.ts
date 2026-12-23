@@ -62,7 +62,7 @@ export async function currentFacts(db: Pick<pg.Pool, "query">, userId: string, f
             array(select t.friend_id::text from note_tags t
                   where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto') order by t.friend_id) as "friendIds"
      ${FACT_OF} and ${REPLACER} is null
-     order by n.day desc, l.position`,
+     order by n.day desc, n.created_at desc, n.id, l.position`,
     [userId, friendId],
   );
   return facts.rows;
@@ -76,7 +76,7 @@ async function factsAboutYou(db: Pick<pg.Pool, "query">, userId: string): Promis
      from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
      where l.user_id = $1 and l.known in ('you', 'nudge') and l.about_me in ('you', 'auto') and ${REPLACER} is null
        and not exists (select 1 from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto'))
-     order by n.day desc, l.position`,
+     order by n.day desc, n.created_at desc, n.id, l.position`,
     [userId],
   );
   return facts.rows;
@@ -152,7 +152,7 @@ export function createKnowsStore(pool: pg.Pool): KnowsStore {
                 (select rn.day::text from note_lines r join notes rn on rn.id = r.note_id
                  where r.id = l.replaced_by and r.user_id = l.user_id) as until
          ${FACT_OF} and ${REPLACER} is not null
-         order by until desc, n.day desc, l.position limit ${String(REPLACED_SHOWN)}`,
+         order by until desc, n.day desc, n.created_at desc, n.id, l.position limit ${String(REPLACED_SHOWN)}`,
         [userId, friendId],
       );
       const answered = await answeredWith(pool, userId, friendId, today);

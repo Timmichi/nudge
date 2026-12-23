@@ -22,7 +22,8 @@ export interface AiLine {
   writtenOn: string;
   friendIds: string[];
   replacedBy: string | null;
-  // Its place on its page, so lines written the same day go in page order.
+  // When its note was made and its place in it, so lines written the same day go note by note, in order.
+  noteMade: string;
   position: number;
 }
 
@@ -41,6 +42,7 @@ interface Row {
   text: string;
   share: Share | null;
   replaced_by: string | null;
+  note_made: string;
   position: number;
   friend_ids: string[];
   starts_on: string | null;
@@ -59,7 +61,7 @@ const FIRST_DATE = `left join lateral (
 // $1 the user, $2 the friend, $3 the first written day, $4 lines to read a page at a time, $5 the offset, $6 one line
 // only, or null.
 const LINES = `
-  select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, l.position,
+  select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, n.created_at::text as note_made, l.position,
          ${TAGGED_TO} as friend_ids,
          d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
@@ -68,7 +70,7 @@ const LINES = `
   ${FIRST_DATE}
   where l.user_id = $1 and l.written_on >= $3::date and ($6::uuid is null or l.id = $6::uuid)
     and l.known is null
-  order by l.written_on desc, l.position desc limit $4 offset $5`;
+  order by l.written_on desc, n.created_at desc, l.position desc limit $4 offset $5`;
 
 // The friend's newest `most` lines written on or after `from` (only `lineId` when given), that `audience` may reach on
 // `today`, oldest first.
@@ -87,7 +89,7 @@ export async function linesAbout(
 // Dated lines first, then those sharing a word with the message (Postgres's English words, so "pottery?" finds "got
 // into pottery" and "the" finds nothing), then the newest.
 const CHAT_LINES = `
-  select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, l.position,
+  select l.id::text as line_id, l.written_on::text, l.text, l.share, l.replaced_by::text, n.created_at::text as note_made, l.position,
          ${TAGGED_TO} as friend_ids,
          d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
@@ -100,7 +102,11 @@ const CHAT_LINES = `
               and coalesce(x.ends_on, x.starts_on) >= $3::date and x.starts_on <= $4::date) as dated,
     tsvector_to_array(to_tsvector('english', l.text)) && tsvector_to_array(to_tsvector('english', $5)) as matches) r
   where l.user_id = $1 and l.known is null and (r.dated or $6::date is null or l.written_on >= $6::date)
-  order by r.dated desc, r.matches desc, l.written_on desc, l.position desc limit $7 offset $8`;
+  order by r.dated desc, r.matches desc, l.written_on desc, n.created_at desc, l.position desc limit $7 offset $8`;
+
+// Oldest first, then note by note in the order they were made, each note's lines in order.
+const inOrder = (a: AiLine, b: AiLine): number =>
+  a.writtenOn.localeCompare(b.writtenOn) || a.noteMade.localeCompare(b.noteMade) || a.position - b.position;
 
 // What the chat picks from a friend's lines (specs/015-notes, "What the AI reads, job by job"): lines with a date
 // within `dated`, then lines sharing a word with `words`, then the newest written on or after `writtenFrom` (any day
@@ -117,7 +123,7 @@ export async function chatLinesAbout(
     most,
     (lines) => factsFor({ to: "you" }, lines.map(lineOf), today),
   );
-  return rows.sort((a, b) => a.writtenOn.localeCompare(b.writtenOn) || a.position - b.position);
+  return rows.sort((a, b) => inOrder(a, b));
 }
 
 // Your Me lines as the chat reads them (specs/015-notes, "What the AI reads": at most 10): What Nudge knows about you
@@ -133,7 +139,7 @@ const ME_LINE_DAYS = 14;
 
 // $1 the user, $2 today, $3 the first written day of the newest lines, $4 lines a page, $5 the offset.
 const ME_LINES = `
-  select l.id::text as line_id, l.written_on::text, l.text, l.known_text, r.rank = 0 as fact, l.share, ${REPLACER}::text as replaced_by, l.position,
+  select l.id::text as line_id, l.written_on::text, l.text, l.known_text, r.rank = 0 as fact, l.share, ${REPLACER}::text as replaced_by, n.created_at::text as note_made, l.position,
          '{}'::text[] as friend_ids, d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
   join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
@@ -145,7 +151,7 @@ const ME_LINES = `
     when l.written_on >= $3::date then 2 end as rank) r
   where l.user_id = $1 and l.about_me in ('you', 'auto') and l.known is distinct from 'removed' and r.rank is not null
     and not exists (select 1 from note_tags x where x.line_id = l.id and x.user_id = l.user_id and x.state in ('you', 'auto'))
-  order by r.rank, l.written_on desc, l.position desc limit $4 offset $5`;
+  order by r.rank, l.written_on desc, n.created_at desc, l.position desc limit $4 offset $5`;
 
 export async function meLines(db: Db, userId: string, today: string): Promise<MeLine[]> {
   type MeRow = Row & { known_text: string | null; fact: boolean };
@@ -157,7 +163,7 @@ export async function meLines(db: Db, userId: string, today: string): Promise<Me
       return factsFor({ to: "you" }, fine.map((l) => ({ ...lineOf(l), fact: l.fact, text: l.fact ? (l.known_text ?? l.text) : l.text })), today);
     },
   );
-  return rows.sort((a, b) => Number(a.fact) - Number(b.fact) || a.writtenOn.localeCompare(b.writtenOn) || a.position - b.position);
+  return rows.sort((a, b) => Number(a.fact) - Number(b.fact) || inOrder(a, b));
 }
 
 // A line or fact that a search of your notes found, under one of the friends it's about; `matches` is how many of the
@@ -169,7 +175,7 @@ export type FoundLine = AiLine & { fact: boolean; matches: number; friend: { id:
 // of its words; a slash is a space, or Postgres reads "hiking/climbing" as a file's path. A fact's own words count as its
 // line's do.
 const SEARCH = `
-  select l.id::text as line_id, l.written_on::text, l.text, l.known_text, l.known is not null as fact, l.share, l.position,
+  select l.id::text as line_id, l.written_on::text, l.text, l.known_text, l.known is not null as fact, l.share, n.created_at::text as note_made, l.position,
          case when l.known is null then l.replaced_by::text else ${REPLACER}::text end as replaced_by,
          ${TAGGED_TO} as friend_ids, d.starts_on::text, d.ends_on::text, d.span, d.state, w.matches::int,
          f.id::text as friend_id, coalesce(f.first_name, f.name) as first_name, f.last_name, ${firstNameShared("f")} as shared
@@ -184,7 +190,7 @@ const SEARCH = `
   where l.user_id = $1 and (l.known is null or l.known in ('you', 'nudge')) and (cardinality($3::text[]) = 0 or w.matches > 0)
     and (cardinality($2::uuid[]) = 0 or f.id = any($2::uuid[]))
     and ($4::date is null or l.written_on >= $4::date) and ($5::date is null or l.written_on <= $5::date)
-  order by w.matches desc, l.written_on desc, l.position desc`;
+  order by w.matches desc, l.written_on desc, n.created_at desc, l.position desc`;
 
 // Every line and current fact about your friends (or just `friendIds`) with any of `words`, or all of them with no
 // words, written on the days of `when`: more words first, then the newest. The answer is for you, so every share comes;
@@ -229,6 +235,7 @@ const lineOf = (row: Row): AiLine => ({
   writtenOn: row.written_on,
   friendIds: row.friend_ids,
   replacedBy: row.replaced_by,
+  noteMade: row.note_made,
   position: row.position,
 });
 
