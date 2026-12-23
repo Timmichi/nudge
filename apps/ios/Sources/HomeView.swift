@@ -113,10 +113,10 @@ struct HomeView: View {
                                     .equatable()
                             }
                             tabPage(.notes) {
-                                NotesTab(notes: notes, friends: friends, photos: photos) { _ in
-                                    writeNote()
+                                NotesTab(notes: notes, friends: friends, photos: photos) {
+                                    notePage = notes.newPage($0)
                                 } open: {
-                                    notePage = NotePageStore(api: api, note: $0)
+                                    notePage = notes.page($0)
                                 }
                                 .equatable()
                             }
@@ -218,10 +218,7 @@ struct HomeView: View {
                         }
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(item: $notePage) { page in
-                        NotePageView(store: page, friends: friends, photos: photos) {
-                            await $0.finish()
-                            await notes.load()
-                        }
+                        NotePageView(store: page, friends: friends, photos: photos) { await notes.left($0) }
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
@@ -427,9 +424,7 @@ struct HomeView: View {
     /// Notes, then a new note's page over it, so back goes to the list.
     private func writeNote() {
         chrome.select(.notes)
-        notePage = NotePageStore(
-            api: api,
-            note: Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []))
+        notePage = notes.newPage()
     }
 
     /// Signing out clears the chat, so the next account never sees it.

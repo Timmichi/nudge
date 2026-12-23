@@ -4,7 +4,7 @@ import SwiftUI
 /// The Notes tab as one running list (spec 015; board "Notes, every step", approved 2026-12-23): every note, newest first,
 /// under the day it was written.
 struct NoteListView: View {
-    let store: NoteListStore
+    @Bindable var store: NoteListStore
     let friends: FriendsStore
     let photos: ContactPhotos
     /// Opens a new note that starts with these words: an example tapped, the first time.
@@ -24,6 +24,7 @@ struct NoteListView: View {
             .refreshable { await store.load(whole: true) }
             // Read again each time the tab shows: a note saved from the chat or another phone shows up.
             .onChange(of: shown) { _, shown in if shown { Task { await store.load() } } }
+            .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
     }
 
     @ViewBuilder private var list: some View {
