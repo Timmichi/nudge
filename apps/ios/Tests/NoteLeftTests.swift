@@ -4,7 +4,7 @@ import Testing
 
 @testable import Nudge
 
-/// Leaving a note's own page, and Delete note with Undo on the list (spec 015, item 9).
+/// Leaving a note's own page, and deleting a note with Undo, from its page or by swiping its row (spec 015, item 9).
 @MainActor struct NoteLeftTests {
     private let clock = ManualClock()
 
@@ -207,5 +207,73 @@ import Testing
         #expect(page.problem == .full)
         #expect(sent(server).count == 1)
         _ = store
+    }
+
+    // Break: a row swiped away still in the list until the server answers, gone without Undo, or its last words not
+    // saved before it goes.
+    @Test func swipingARowAwayDeletesTheNoteWithUndo() async {
+        let deleting = FakeServer.Held(.json(.noContent, ""))
+        let server = FakeServer([Self.list, .held(deleting)])
+        let store = store(server)
+        await store.load()
+        let b = notes(store)[1]
+        let swiping = Task { await store.delete(b) }
+        await deleting.sent()
+        #expect(notes(store).map(\.id) == ["a", "c"])
+        deleting.release()
+        await swiping.value
+        #expect(sent(server).last == "DELETE /v1/notes/one/b")
+        #expect(store.message?.kind == .deleted("b"))
+        server.then(.json(.ok, Self.json("b", "Words of b") + "}"))
+        await store.undoDelete()
+        #expect(notes(store).map(\.id) == ["a", "b", "c"])
+    }
+
+    // Break: a note swiped away whose newest words never got through deleted without them, so Restore can't bring them
+    // back; or its row staying gone though it's still on the server.
+    @Test func swipingAwayANoteThatCantBeSavedKeepsItsWords() async {
+        let server = FakeServer([Self.list, .offline, .offline])
+        let (store, page) = await opened(server)
+        page.type("Priya got the job", into: page.lines[0].id)
+        await store.left(page)
+        await store.delete(notes(store)[1])
+        #expect(!sent(server).contains { $0.hasPrefix("DELETE ") })
+        #expect(notes(store).map { $0.lines[0].text } == ["Words of a", "Priya got the job", "Words of c"])
+        guard case .couldntDelete(let note)? = store.message?.kind else { return #expect(Bool(false)) }
+        #expect(note.id == "b")
+        server.answers = [Self.saved("b", "Priya got the job"), .json(.noContent, "")]
+        await store.deleteAgain()
+        #expect(store.message?.kind == .deleted("b"))
+        #expect(notes(store).map(\.id) == ["a", "c"])
+    }
+
+    // Break: a note deleted elsewhere, with words typed here since, never leaving the list: each Delete says it couldn't.
+    @Test func aNoteDeletedOnAnotherPhoneCanBeDeletedHere() async {
+        let inBin = FakeServer.Answer.json(.conflict, #"{"error":"in_recently_deleted"}"#)
+        let server = FakeServer([Self.list, inBin, Self.list])
+        let (store, page) = await opened(server)
+        page.type("Priya got the job", into: page.lines[0].id)
+        await store.left(page)
+        server.answers = [inBin, .json(.noContent, "")]
+        await store.delete(notes(store)[1])
+        #expect(store.message?.kind == .deleted("b"))
+        #expect(notes(store).map(\.id) == ["a", "c"])
+    }
+
+    // Break: a note deleted right after words that need the crisis screen, and the screen going with it.
+    @Test(arguments: [true, false]) func aDeletedNotesLastWordsStillShowTheCrisisScreen(swiped: Bool) async {
+        let server = FakeServer([Self.list, .offline, Self.list])
+        let (store, page) = await opened(server)
+        page.type("I want to die", into: page.lines[0].id)
+        if swiped { await store.left(page) }
+        server.answers = [.json(.ok, Self.json("b", "I want to die") + #","crisis":true}"#), .json(.noContent, "")]
+        if swiped {
+            await store.delete(notes(store)[1])
+        } else {
+            #expect(await page.delete())
+            await store.left(page)
+        }
+        #expect(store.message?.kind == .deleted("b"))
+        #expect(store.crisisShown)
     }
 }

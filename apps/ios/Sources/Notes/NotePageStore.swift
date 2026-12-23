@@ -107,6 +107,9 @@ import os
     /// with Undo (`NoteListStore.left`).
     var emptied: Bool { !page.lines.isEmpty && lines.allSatisfy(\.isBlank) }
 
+    /// Words typed here that the server doesn't have yet.
+    var unsent: Bool { edited && !emptied }
+
     /// The note as it stands here, with the words typed since the last save: what the list shows once it's left. An
     /// emptied one has its last words.
     var note: Note {

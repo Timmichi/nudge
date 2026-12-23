@@ -193,9 +193,13 @@ struct Note: Codable, Equatable, Identifiable {
 
     /// The page to open for a note: the one left with words not saved yet, or a new one.
     func page(_ note: Note) -> NotePageStore {
-        let page = open.first { $0.id == note.id } ?? NotePageStore(api: api, note: note, clock: clock)
+        let page = openPage(note)
         showing = page
         return page
+    }
+
+    private func openPage(_ note: Note) -> NotePageStore {
+        open.first { $0.id == note.id } ?? NotePageStore(api: api, note: note, clock: clock)
     }
 
     /// A blank page to write a new note on, or one that starts with an example's words.
@@ -245,20 +249,23 @@ struct Note: Codable, Equatable, Identifiable {
 
     // MARK: Deleting
 
-    /// A note left with no words is deleted, as its words last were.
+    /// A row swiped away.
+    func delete(_ note: Note) async { await delete(openPage(note)) }
+
     private func delete(_ page: NotePageStore) async {
-        let note = page.note
         open.removeAll { $0 === page }
-        remove(note.id)
+        remove(page.id)
         let gone = await page.delete()
         takeCrisis(page)
         if gone {
             // Again, for a list read before the delete got through.
-            remove(note.id)
-            show(.deleted(note.id))
+            remove(page.id)
+            show(.deleted(page.id))
         } else {
-            put(note)
-            show(.couldntDelete(note))
+            // Words that couldn't be saved stay with their page, as they would be lost with it.
+            if page.unsent { open.append(page) }
+            put(page.note)
+            show(.couldntDelete(page.note))
         }
         await readIfUnread()
     }
@@ -267,7 +274,7 @@ struct Note: Codable, Equatable, Identifiable {
     func deleteAgain() async {
         guard case .couldntDelete(let note)? = message?.kind else { return }
         message = nil
-        await delete(NotePageStore(api: api, note: note, clock: clock))
+        await delete(note)
     }
 
     /// Undo on "Deleted", and Try again when that didn't get through: the note comes back from Recently deleted, in its
