@@ -18,8 +18,9 @@ final class QuickPromiseJourneyTests: XCTestCase {
 
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "A new promise should open with the keyboard up")
-        XCTAssertTrue(app.staticTexts["Tap a face or type a name. Return picks Me."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Me"].exists, "Me should be first among the faces")
+        XCTAssertTrue(app.staticTexts["Tap a face or type a name. Return picks Jeun."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Me"].exists, "A promise is for a friend: no face for yourself")
+        XCTAssertFalse(app.buttons["Promise it"].isEnabled, "Promise it should wait for a friend")
         XCTAssertTrue(app.buttons["Jeun"].exists, "Jeun should be among the faces")
         attachScreenshot(named: "1-who")
 
@@ -30,7 +31,6 @@ final class QuickPromiseJourneyTests: XCTestCase {
             app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3),
             "Return should pick Jeun")
         XCTAssertTrue(keyboard.exists, "The keyboard should stay up from Who to What")
-        XCTAssertFalse(app.buttons["Me"].exists, "Picking a friend should hide Me")
         // The name typed to search goes with the pick (Tim, 2026-12-16: "Jeun" stayed as the title).
         XCTAssertTrue(titleIsEmpty(app, prompt: "What will you do for Jeun?"), "The pick should clear the name typed")
         attachScreenshot(named: "2-what")
@@ -68,8 +68,7 @@ final class QuickPromiseJourneyTests: XCTestCase {
 
     /// Spec 3: taking the last face off goes back to Who (Tim, 2026-12-16, "If I unselect June ... it should go back
     /// to 'Who will you do it for'"): the faces filter by what's typed and Return picks, Promise it waits, and the
-    /// words typed for What come back with the next pick. Break: the sheet staying on What with nobody on it, as if Me
-    /// were picked, or the What words lost.
+    /// words typed for What come back with the next pick. Break: the sheet staying on What with nobody on it, or the What words lost.
     @MainActor
     func testTakingTheLastFaceOffGoesBackToWho() throws {
         let app = try launchWithJeun()
@@ -85,9 +84,8 @@ final class QuickPromiseJourneyTests: XCTestCase {
 
         app.buttons["Jeun"].tap()
         XCTAssertTrue(
-            app.staticTexts["Tap a face or type a name. Return picks Me."].waitForExistence(timeout: 3),
+            app.staticTexts["Tap a face or type a name. Return picks Jeun."].waitForExistence(timeout: 3),
             "With nobody picked the sheet should be back on Who")
-        XCTAssertFalse(app.staticTexts["Stars for you. The streak is for friends."].exists, "Me isn't picked")
         XCTAssertTrue(titleIsEmpty(app, prompt: "Who's it for?"), "Who should start with nothing typed")
         XCTAssertFalse(app.buttons["Promise it"].isEnabled, "Promise it should wait for someone to be picked")
         XCTAssertTrue(keyboard.exists, "Taking a face off should leave the keyboard up")
@@ -103,24 +101,6 @@ final class QuickPromiseJourneyTests: XCTestCase {
         attachScreenshot(named: "words-back")
     }
 
-    /// Spec 3 and 4: Me and friends never mix, and a tap on a face leaves the keyboard up. Tapping Me hides the friends;
-    /// tapping it again brings them back. Break: friends left on screen with Me picked, not coming back, or the tap
-    /// putting the keyboard away (the sheet's tap-outside catcher taking it).
-    @MainActor
-    func testMeHidesTheFriendsUntilTappedAgain() throws {
-        let app = try launchWithJeun()
-        tab(app, "Today")
-        app.buttons["New promise"].tap()
-        let me = app.buttons["Me"]
-        XCTAssertTrue(me.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "It should open with the keyboard up")
-        me.tap()
-        XCTAssertTrue(app.buttons["Jeun"].waitForNonExistence(timeout: 3), "Picking Me should hide the friends")
-        XCTAssertTrue(app.keyboards.firstMatch.exists, "A tap on a face should leave the keyboard up")
-        me.tap()
-        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 3), "Tapping Me again should bring them back")
-    }
-
     /// Spec 5: a tap on a day pick takes that day and goes on to Time, keyboard up; Return on Time with nothing typed
     /// keeps a time already on the card, as Day keeps its day. Break: the tap putting the keyboard away, or the walk
     /// quietly emptying a time set with the wheel, with nothing typed or with a typo (/code-review on the sheet,
@@ -133,7 +113,7 @@ final class QuickPromiseJourneyTests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "A new promise should open with the keyboard up")
         app.typeText("\n")
-        XCTAssertTrue(app.staticTexts["Stars for you. The streak is for friends."].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
         // Return on an empty What does nothing, and leaves no blank line in the title (Claude review on #511).
         app.typeText("\n")
         app.typeText("Gym")
@@ -211,7 +191,7 @@ final class QuickPromiseJourneyTests: XCTestCase {
         app.buttons["New promise"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "It should open with the keyboard up")
         app.typeText("\n")
-        XCTAssertTrue(app.staticTexts["Stars for you. The streak is for friends."].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
         app.typeText("Gym")
         app.buttons["keyboard-strip-hide"].tap()
         app.buttons["Add a time"].tap()

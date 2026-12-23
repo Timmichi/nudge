@@ -89,10 +89,9 @@ struct ChatCallsTests {
     }
 
     /// Tim, 2026-12-18: "Send Jeun a photo" showed "Just you" with "Counts as Text", and a walk alone counted as a meet
-    /// up. An idea's card is for the friends the server says (an older server sends none), and a card with nobody on it
-    /// shows no Counts as, as on the New promise sheet ("Me"); while Nudge asks "Who is Lily?" it keeps it. Break: every
-    /// idea for "Just you", or a kind on a card for just you.
-    @Test func ideasKeepTheirFriendsAndJustYouHasNoKind() async throws {
+    /// up. An idea's card is for the friends the server says (an older server sends none), and one for nobody asks who
+    /// it's for (Tim, 2026-12-22). Break: an idea's friend lost, or a card for nobody that doesn't ask.
+    @Test func ideasKeepTheirFriendsAndOneForNobodyAsks() async throws {
         let transport = StubTransport(
             json: """
                 {"outcome":"answered","line":"3 ideas for you","answer":{"kind":"ideas","ideas":[
@@ -107,10 +106,7 @@ struct ChatCallsTests {
             return
         }
         #expect(cards.map(\.friendIds) == [["j1"], [], []])
-        #expect(cards.map(\.shownCountsAs) == [.text, nil, nil])
-        var asking = cards[1]
-        asking.unknownNames = ["Lily"]
-        #expect(asking.shownCountsAs == .meetUp)
+        #expect(cards.map(\.needsFriend) == [false, true, true])
     }
 }
 

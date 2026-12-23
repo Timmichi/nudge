@@ -295,7 +295,7 @@ struct ChatSheet: View {
                 ideas: ideas.enumerated().map { index, idea in
                     .init(
                         id: index, text: idea.what,
-                        systemImage: idea.shownCountsAs?.systemImage ?? ChatIdeas.forYouImage,
+                        systemImage: idea.kindOfPromise.systemImage,
                         picked: picked.contains(index))
                 }, pick: { store.pickIdea($0, in: item.id) }, reply: say
             )
@@ -320,9 +320,9 @@ struct ChatSheet: View {
                 // Remind me shows when it will ping once saved; a tap can't change it yet.
                 ChatPromiseFields(
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
-                    whoNeeded: !card.unknownNames.isEmpty || card.needed.contains("friends"), day: words.day,
+                    whoNeeded: card.needsFriend, day: words.day,
                     time: card.time.map(PromiseItem.clock),
-                    countsAs: card.shownCountsAs, reminder: remindMe(card), changed: store.lit[id] ?? [], editing: open,
+                    countsAs: card.kindOfPromise, reminder: remindMe(card), changed: store.lit[id] ?? [], editing: open,
                     guessed: card.guessedParts, pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
                 ) { part in startEdit(id, part) }
                 .task(id: "\(card.day ?? "") \(card.time ?? "") \(card.pings.count)") {
@@ -530,9 +530,8 @@ struct ChatCardWords {
     init(_ card: ProposedCard, name: (String) -> String, today: String) {
         let people = card.friendIds.map(name) + card.unknownNames
         let with = people.isEmpty ? "" : " · \(PromiseItem.joined(people))"
-        // Nobody picked by hand: the row asks, as the New promise sheet does (spec 010, "Who").
-        let nobody = card.needed.contains("friends") ? "Who's it for?" : "Just you"
-        who = people.isEmpty ? nobody : PromiseItem.joined(people)
+        // Nobody on it: the row asks, as the New promise sheet does (spec 010, "Who").
+        who = people.isEmpty ? "Who's it for?" : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
         reminder = Self.reminder(card.pings, today: today)
         let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]

@@ -8,7 +8,7 @@ import SwiftUI
 /// day only the day is locked.
 struct PromiseSheet: View {
     enum Mode {
-        /// A new promise, with these friends on it (none is just you), and its words if they're already known.
+        /// A new promise, with these friends on it (with none it asks who), and its words if they're already known.
         /// On `day` when given: the day Today's strip shows (Tim, 2026-12-15); else today. From a reminder's "Make it a
         /// promise", that reminder, marked done once the promise is made (specs/012-reminders, "Smaller rules").
         case new([PromiseItem.Friend], text: String = "", day: String? = nil, from: ReminderItem? = nil)
@@ -122,7 +122,7 @@ struct PromiseSheet: View {
             )
         case .edit(let promise):
             people = promise.friends
-            _whoPick = State(initialValue: WhoPick(picked: [WhoPick.me]))
+            _whoPick = State(initialValue: WhoPick(picked: promise.friends.map(\.id)))
             fields = .init(promise)
         }
         original = fields
@@ -204,8 +204,6 @@ struct PromiseSheet: View {
                     known += chosen.filter { friend in !known.contains { $0.id == friend.id } }
                     var next = draft
                     next.friendIds = chosen.map(\.id)
-                    // Just you has no place (it's only for Help and Meet up with someone).
-                    if chosen.isEmpty { next.place = "" }
                     draft = next
                     pickingFriends = false
                 } cancel: {
@@ -258,7 +256,7 @@ struct PromiseSheet: View {
         }
         .task {
             guard promise == nil else { return }
-            // As the friend picker does: a list that failed or hasn't come yet would leave only Me.
+            // As the friend picker does: a list that failed or hasn't come yet would leave no faces.
             if friendList.all.isEmpty { Task { await friendList.load() } }
         }
         // A new promise opens at full height with the keyboard on its title (spec 014), unless who and what are known
@@ -288,7 +286,9 @@ struct PromiseSheet: View {
             saveLine: saveLine
         ) {
             if promise == nil {
-                NewPromiseWho(who: whoPick, typed: whoTyped, people: whoCanBeOnIt, photos: photos, onTap: tapFace)
+                NewPromiseWho(
+                    who: whoPick, typed: whoTyped, people: whoCanBeOnIt, friends: friendList.state, photos: photos,
+                    onTap: tapFace)
             }
             if !renewing.isEmpty { RenewsRhythmLine(names: renewing) }
             FieldGroup {
@@ -454,24 +454,14 @@ struct PromiseSheet: View {
         return (["Promise"] + promise.friends.map { plainName($0.shortName) }.prefix(1)).joined(separator: " · ")
     }
 
-    /// The person chip: the friends on it, or "Just you" with "Stars for you" under it.
+    /// The person chip: the friends on it.
     @ViewBuilder private var who: some View {
-        if friends.isEmpty {
-            HStack(spacing: NudgeSpace.s) {
-                PersonChip(justYou: Bubble.Person(name: ""))
-                // On its day a promise to yourself stays one: adding someone would swap Just you for them.
-                if !onItsDay { AddFriendButton(showsLabel: true) { pickingFriends = true } }
-            }
-            Text("Stars for you. The streak is for friends.").font(NudgeFont.rowStatus)
-                .foregroundStyle(NudgeColor.inkSoft)
-        } else {
-            HStack(spacing: NudgeSpace.s) {
-                PersonChip(people(friends), size: .card)
-                AddFriendButton(showsLabel: true) { pickingFriends = true }
-            }
-            Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
-                .foregroundStyle(NudgeColor.inkSoft)
+        HStack(spacing: NudgeSpace.s) {
+            PersonChip(people(friends), size: .card)
+            AddFriendButton(showsLabel: true) { pickingFriends = true }
         }
+        Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
+            .foregroundStyle(NudgeColor.inkSoft)
     }
 
     /// An optional time: tap to set it on a wheel, open under its row; Done closes it, "Remove the time" takes it off.
@@ -534,7 +524,7 @@ struct PromiseSheet: View {
     @ViewBuilder private var footer: some View {
         if promise == nil {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
-                // Nobody picked is the Who step again: it waits for Me or a friend, even with words kept for What.
+                // Nobody picked is the Who step again: it waits for a friend, even with words kept for What.
                 .disabled(!hasWords || whoPick.choosing)
                 // A hardware keyboard: Command-Return (spec 014, point 6).
                 .keyboardShortcut(.return, modifiers: .command)
@@ -550,9 +540,9 @@ struct PromiseSheet: View {
                 Task { await store.keep(promise) }
             }
             HStack(spacing: NudgeSheetSpace.buttonGap) {
-                // Show up now, beside Call it off (frame Sheet/details · promise): only with someone to show up for,
-                // and while it's on Today's board, which its sheet reads.
-                if !promise.isForYourself, onToday != nil {
+                // Show up now, beside Call it off (frame Sheet/details · promise): only while it's on Today's
+                // board, which its sheet reads.
+                if onToday != nil {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {
                         store.sheet = .showUp(promise.id)
                     }
@@ -589,7 +579,7 @@ struct PromiseSheet: View {
             NewPromiseWho.Person(id: $0.id, name: $0.name, fullName: $0.fullName, contactId: $0.contactId)
         }
         let missing = known.filter { friend in
-            whoPick.picked.contains(friend.id) && !listed.contains { $0.id == friend.id }
+            whoPick.friendIds.contains(friend.id) && !listed.contains { $0.id == friend.id }
         }
         return missing.map {
             NewPromiseWho.Person(id: $0.id, name: $0.shortName, fullName: $0.shortName, contactId: $0.contactId)
@@ -604,8 +594,6 @@ struct PromiseSheet: View {
         }
         var next = draft
         next.friendIds = whoPick.friendIds
-        // Just you has no place (it's only for Help and Meet up with someone).
-        if next.friendIds.isEmpty { next.place = "" }
         draft = next
         whoTyped = ""
     }
@@ -822,13 +810,12 @@ struct PromiseSheet: View {
         return allPlans[draft.day]?.first { words($0.text) == words(draft.text) }
     }
 
-    /// "Add Sam & Leo to it?", for the friends on this card not on it yet; nil when there's nobody to add, or when it's
-    /// today's promise to yourself (adding someone on its day would swap Just you for them).
+    /// "Add Sam & Leo to it?", for the friends on this card not on it yet; nil when there's nobody to add.
     private func addTitle(to match: PromiseItem) -> String? {
         // Only as many as fit: at most 5 on a promise.
         let new = friends.filter { friend in !match.friends.contains { $0.id == friend.id } }
             .prefix(max(0, FriendPicker.most - match.friends.count))
-        guard !new.isEmpty, !(match.day == today && match.friends.isEmpty) else { return nil }
+        guard !new.isEmpty else { return nil }
         return "Add \(PromiseItem.joined(new.map { plainName($0.shortName) })) to it?"
     }
 

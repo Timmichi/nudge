@@ -1,47 +1,38 @@
 import Foundation
 import NudgeUI
 
-/// The Who step of a new promise (`specs/014-quick-promise`): you, or friends, never both; at most 5 friends (the
-/// server's limit); typing narrows the faces; Return picks the first one shown.
+/// The Who step of a new promise (`specs/014-quick-promise`): 1 to 5 friends (the server's limits); typing narrows the
+/// faces; Return picks the first one shown.
 struct WhoPick: Equatable {
-    /// Your own face's id.
+    /// Your own face's id in the reminders tray (Just me). A promise is always for a friend.
     static let me = "me"
 
-    /// Friend ids in the order picked, or just `me`.
-    private(set) var picked: [String] = []
+    /// In the order picked.
+    private(set) var friendIds: [String]
 
     /// On the Who step: nobody is picked, so the title is the name filter and Return picks. Taking the last face off
     /// comes back here (Tim, 2026-12-16: "If I unselect June ... it should go back to 'Who will you do it for'").
-    var choosing: Bool { picked.isEmpty }
+    var choosing: Bool { friendIds.isEmpty }
 
     /// - Parameter picked: who the sheet opens with (spec 7, a friend's page): then it starts on What.
     init(picked: [String] = []) {
-        self.picked = picked
+        friendIds = picked
     }
 
-    var isMe: Bool { picked == [Self.me] }
-    var friendIds: [String] { isMe ? [] : picked }
-
-    /// A tap on a face: picks it, or takes it off when it's picked. Me can't join friends, nor a friend Me, and a sixth
-    /// friend isn't added.
+    /// A tap on a face: picks it, or takes it off when it's picked. A sixth friend isn't added.
     mutating func tap(_ id: String) {
-        if let index = picked.firstIndex(of: id) {
-            picked.remove(at: index)
-        } else if id == Self.me {
-            if picked.isEmpty { picked = [Self.me] }
-        } else if !isMe, picked.count < FriendPicker.most {
-            picked.append(id)
+        if let index = friendIds.firstIndex(of: id) {
+            friendIds.remove(at: index)
+        } else if friendIds.count < FriendPicker.most {
+            friendIds.append(id)
         }
     }
 
-    /// The faces to show, in order: Me while no friend is picked, then the friends while Me isn't. While choosing,
-    /// only the ones whose name has what was typed (Me answers to "me"); after that, the title's words are What and
-    /// filter nothing.
+    /// The faces to show, in order. While choosing, only the ones whose name has what was typed; after that, the
+    /// title's words are What and filter nothing.
     func shown(_ friends: [(id: String, name: String)], typed: String) -> [String] {
         let typed = choosing ? typed.trimmingCharacters(in: .whitespaces) : ""
-        let showsMe = friendIds.isEmpty && (typed.isEmpty || "me".hasPrefix(typed.lowercased()))
-        let others = isMe ? [] : friends.filter { typed.isEmpty || $0.name.localizedCaseInsensitiveContains(typed) }
-        return (showsMe ? [Self.me] : []) + others.map(\.id)
+        return friends.filter { typed.isEmpty || $0.name.localizedCaseInsensitiveContains(typed) }.map(\.id)
     }
 
     /// The face Return picks: the first one shown, while choosing.
@@ -50,14 +41,14 @@ struct WhoPick: Equatable {
     /// The title's words before anything is typed.
     func prompt(names: [String]) -> String {
         if choosing { return "Who's it for?" }
-        if isMe || names.isEmpty { return "What will you do?" }
+        // Picked, but not named yet (the friends are still loading).
+        if names.isEmpty { return "What will you do?" }
         return "What will you do for \(PromiseItem.joined(names))?"
     }
 
-    /// "New promise · Just me", "New promise · Noah & Priya".
+    /// "New promise", then "New promise · Noah & Priya".
     func eyebrow(names: [String]) -> String {
-        if isMe { return "New promise · Just me" }
-        return names.isEmpty ? "New promise" : "New promise · \(PromiseItem.joined(names))"
+        names.isEmpty ? "New promise" : "New promise · \(PromiseItem.joined(names))"
     }
 }
 

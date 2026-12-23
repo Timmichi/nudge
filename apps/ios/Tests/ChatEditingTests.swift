@@ -13,19 +13,20 @@ import Testing
     /// The chat with Nudge's "Dinner with Noah" card: Fri, Dec 18 unless given, no time unless given, nothing needed
     /// unless given; `guessed` is the card's guess as the server sends it (`{"day":"this weekend"}`).
     private func chat(
-        day: String = "2026-12-18", time: String? = nil, needed: [String] = [], unknown: [String] = [],
-        guessed: String? = nil, replies: [FakeServer.Answer] = []
+        day: String = "2026-12-18", time: String? = nil, friends: [String] = ["n1"], needed: [String] = [],
+        unknown: [String] = [], guessed: String? = nil, replies: [FakeServer.Answer] = []
     ) async
         -> (ChatStore, FakeServer)
     {
         let time = time.map { "\"\($0)\"" } ?? "null"
+        let friends = friends.map { "\"\($0)\"" }.joined(separator: ",")
         let needed = needed.map { "\"\($0)\"" }.joined(separator: ",")
         let unknown = unknown.map { "\"\($0)\"" }.joined(separator: ",")
         let card = FakeServer.Answer.json(
             .ok,
             """
             {"outcome":"answered","line":"Here's a plan for Noah.","answer":{"kind":"cards","cards":[{"kind":"promise",
-            "what":"Dinner with Noah","day":"\(day)","time":\(time),"countsAs":"meet_up","friendIds":["n1"],
+            "what":"Dinner with Noah","day":"\(day)","time":\(time),"countsAs":"meet_up","friendIds":[\(friends)],
             "unknownNames":[\(unknown)],"pings":[],"needed":[\(needed)]\(guessed.map { ",\"guessed\":\($0)" } ?? "")}]}}
             """)
         let server = FakeServer([card] + replies)
@@ -181,14 +182,12 @@ import Testing
         #expect(try card(store).card.time == nil)
     }
 
-    /// Who follows the New promise sheet: taking the last friend off asks "Who's it for?" and Promise it waits; Me
-    /// can't join a friend. Break: a card with nobody on it saved as a promise just for you, or Me and Noah together.
+    /// Who follows the New promise sheet: taking the last friend off asks "Who's it for?" and Promise it waits.
+    /// Break: a card with nobody on it sent to be saved (the server answers 400).
     @Test func whoFollowsTheSheetsRules() async throws {
         let (store, _) = await chat()
         let id = try card(store).id
         store.startEditing(id, .friends)
-        store.tapFace(WhoPick.me)
-        #expect(try card(store).card.friendIds == ["n1"])
         store.tapFace("n1")
         store.keepEdit()
         let words = ChatCardWords(try card(store).card, name: store.name, today: "2026-12-16")
@@ -280,13 +279,13 @@ import Testing
         #expect(waiting.timeOffer(after: asks.id) == nil)
     }
 
-    /// A tap the sheet's rules refuse changes nothing: Me can't join Noah, and the card's "Who is Lily?" stays. Break:
-    /// a refused tap clearing the name Nudge asked about.
+    /// A tap the sheet's rules refuse changes nothing: a sixth friend isn't added, and the card's "Who is Lily?" stays.
+    /// Break: a refused tap clearing the name Nudge asked about.
     @Test func aRefusedTapChangesNothing() async throws {
-        let (store, _) = await chat(unknown: ["Lily"])
+        let (store, _) = await chat(friends: ["n1", "s1", "p1", "l1", "m1"], unknown: ["Lily"])
         let (id, before) = try card(store)
         store.startEditing(id, .friends)
-        store.tapFace(WhoPick.me)
+        store.tapFace("j1")
         #expect(try card(store).card == before)
     }
 

@@ -66,15 +66,18 @@ struct ProposedCard: Codable, Equatable, Sendable {
         if guessed?.day == nil && guessed?.time == nil { guessed = nil }
     }
 
+    /// Counts as on a promise's card, and the icon on an idea's line.
     var kindOfPromise: CountsAs { CountsAs(rawValue: countsAs) ?? .meetUp }
 
-    /// Counts as on the card: none with nobody on it, as on the New promise sheet ("Me"), and kept while Nudge asks who
-    /// a name is ("Who is Lily?"; Tim, 2026-12-18).
-    var shownCountsAs: CountsAs? { friendIds.isEmpty && unknownNames.isEmpty ? nil : kindOfPromise }
+    /// Who it's for is still to be said: Nudge asked, a name isn't one of your friends, or it's a promise with nobody on
+    /// it, which can't be saved (Tim, 2026-12-22).
+    var needsFriend: Bool {
+        needed.contains("friends") || !unknownNames.isEmpty || (kind == .promise && friendIds.isEmpty)
+    }
 
-    /// The card can be saved: nothing needed, no stranger on it, a promise has its day and a reminder a ping.
+    /// The card can be saved: nothing needed, a promise has a friend and its day and a reminder a ping.
     var ready: Bool {
-        guard needed.isEmpty, unknownNames.isEmpty, !what.isEmpty else { return false }
+        guard needed.isEmpty, !needsFriend, !what.isEmpty else { return false }
         switch kind {
         case .promise: return day != nil
         case .reminder: return !pings.isEmpty
@@ -176,7 +179,6 @@ enum ChatWords {
     static let whoFor = "Who's it for?"
     /// A tapped idea's card comes under this, with the day still to pick.
     static let plan = "Here's a plan."
-    static let planForYou = "Here's a plan for you."
     static let whichDay = "Which day works?"
 
     /// A tapped idea as Nudge reads it back: 'picked: "Get tacos"', which the server looks past (never a line Nudge

@@ -12,8 +12,8 @@ struct FriendPicker: View {
     let locked: Set<String>
     let title: String
     let most: Int
-    /// What Done says with nobody picked: "Just you", or on a reminder "Just me".
-    let nobody: String
+    /// What Done says with nobody picked: "Just me" on a reminder. nil on a promise, which needs a friend: Done waits.
+    let nobody: String?
     let done: ([PromiseItem.Friend]) -> Void
     let cancel: () -> Void
     @State private var chosen: [PromiseItem.Friend]
@@ -23,7 +23,7 @@ struct FriendPicker: View {
 
     init(
         friends: FriendsStore, photos: ContactPhotos, chosen: [PromiseItem.Friend], locked: Set<String>,
-        title: String = "Who is it with?", most: Int = Self.most, nobody: String = "Just you",
+        title: String = "Who is it with?", most: Int = Self.most, nobody: String? = nil,
         done: @escaping ([PromiseItem.Friend]) -> Void, cancel: @escaping () -> Void
     ) {
         self.friends = friends
@@ -67,11 +67,9 @@ struct FriendPicker: View {
                 .disabled(picked ? locked.contains(friend.id) : most > 1 && chosen.count >= most)
             }
         } footer: {
-            NudgeButton(
-                chosen.isEmpty
-                    ? "Done · \(nobody)" : "Done · \(PromiseItem.joined(chosen.map { plainName($0.shortName) }))",
-                systemImage: "checkmark"
-            ) { done(chosen) }
+            let who = chosen.isEmpty ? nobody : PromiseItem.joined(chosen.map { plainName($0.shortName) })
+            NudgeButton(who.map { "Done · \($0)" } ?? "Pick a friend", systemImage: "checkmark") { done(chosen) }
+                .disabled(who == nil)
             NudgeButton("Cancel", kind: .quiet, action: cancel)
         }
         .task { if friends.all.isEmpty { await friends.load() } }

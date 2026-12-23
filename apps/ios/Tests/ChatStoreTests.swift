@@ -164,8 +164,8 @@ import Testing
 
     /// Tapping an idea (spec 010, item 7): its line is ticked, your words say it, "Here's a plan." comes, and under it
     /// one promise card with the idea's friend and kind, waiting for its day; the line offers "Which day works?".
-    /// Tapped again, nothing more. For just you: "Here's a plan for you." and no Counts as. Break: a tap making no card,
-    /// a second card for the same idea, the friend or kind lost, or Counts as on a card just for you.
+    /// Tapped again, nothing more. An idea with no friend makes a card that can't be saved until one is picked. Break: a
+    /// tap making no card, a second card for the same idea, the friend or kind lost, or Promise it lit with nobody on it.
     @Test func tappingAnIdeaMakesItsCardAskingWhichDay() async throws {
         let (store, _) = store([
             .json(
@@ -194,14 +194,14 @@ import Testing
             return
         }
         #expect(card.friendIds == ["n1"])
-        #expect(card.shownCountsAs == .meetUp)
+        #expect(card.kindOfPromise == .meetUp)
         #expect(card.day == nil && card.needed == ["day"])
         #expect(store.dayOffer(after: added[1].id) == added[2].id)
         #expect(cards(store).count == 1)
 
         store.pickIdea(2, in: ideas.id)
-        #expect(store.items.suffix(2).first?.body.isPlanForYou == true)
-        #expect(cards(store).last?.0.shownCountsAs == nil)
+        let walk = try #require(cards(store).last?.0)
+        #expect(walk.what == "Go for a walk" && walk.needsFriend)
     }
 
     /// The same card again from Nudge, unchanged, moves down under the new line, and the "Here's a plan." over it goes
@@ -847,10 +847,4 @@ import Testing
 /// A clock a test can move forward.
 private final class Now: @unchecked Sendable {
     var date = Date.now
-}
-
-extension ChatItem.Body {
-    fileprivate var isPlanForYou: Bool {
-        if case .nudge(ChatWords.planForYou, false, _) = self { true } else { false }
-    }
 }

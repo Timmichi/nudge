@@ -10,52 +10,35 @@ struct QuickPromiseRulesTests {
         ("june", "June"),
     ].map { (id: $0.0, name: $0.1) }
 
-    // Spec 2: with nothing typed, Me is first and has the ring, so Return picks Me. Break: Me after the friends, or
-    // no ring, so Return picks nothing.
-    @Test func returnPicksMeWhenNothingIsTyped() {
+    // Spec 2: with nothing typed, every friend shows and the first has the ring, so Return picks Noah. Break: a face for
+    // yourself among them, or no ring, so Return picks nothing.
+    @Test func returnPicksTheFirstFriendWhenNothingIsTyped() {
         let who = WhoPick()
         let shown = who.shown(friends, typed: "")
-        #expect(shown.first == WhoPick.me)
-        #expect(who.ringed(shown) == WhoPick.me)
+        #expect(shown == ["noah", "sam", "priya", "leo", "mom", "june"])
+        #expect(who.ringed(shown) == "noah")
         #expect(who.prompt(names: []) == "Who's it for?")
     }
 
-    // Spec 2: typing narrows the faces by name and the first match has the ring. Break: Me still ringed while "pri"
-    // is typed, or a match on the middle of a name missed.
+    // Spec 2: typing narrows the faces by name and the first match has the ring. Break: Noah still ringed while
+    // "pri" is typed, or a match on the middle of a name missed.
     @Test func typingNarrowsTheFaces() {
         let who = WhoPick()
         #expect(who.shown(friends, typed: "pri") == ["priya"])
         #expect(who.ringed(who.shown(friends, typed: "pri")) == "priya")
         #expect(who.shown(friends, typed: "o") == ["noah", "leo", "mom"])
-        #expect(who.shown(friends, typed: "me") == [WhoPick.me])
+        #expect(who.shown(friends, typed: "me") == [])
     }
 
-    // Spec 3: Me hides the friends, and tapping Me again brings them back. Break: friends left on screen with Me, or
-    // a friend added to a promise to yourself.
-    @Test func meHidesTheFriends() {
-        var who = WhoPick()
-        who.tap(WhoPick.me)
-        #expect(who.shown(friends, typed: "") == [WhoPick.me])
-        who.tap("noah")
-        #expect(who.friendIds == [])
-        #expect(who.prompt(names: []) == "What will you do?")
-        #expect(who.eyebrow(names: []) == "New promise · Just me")
-        who.tap(WhoPick.me)
-        #expect(who.shown(friends, typed: "").count == 7)
-    }
-
-    // Spec 3 and 4: a friend hides Me, more friends join, a picked face comes off, and a sixth isn't added. Break: Me
-    // shown beside a friend, or 6 friends sent (the server answers 400).
-    @Test func friendsHideMeUpToFive() {
+    // Spec 3 and 4: more friends join, a picked face comes off, and a sixth isn't added. Break: 6 friends sent (the
+    // server answers 400).
+    @Test func upToFiveFriendsJoin() {
         var who = WhoPick()
         who.tap("noah")
         who.tap("priya")
-        #expect(!who.shown(friends, typed: "").contains(WhoPick.me))
         #expect(who.prompt(names: ["Noah", "Priya"]) == "What will you do for Noah & Priya?")
         #expect(who.eyebrow(names: ["Noah", "Priya"]) == "New promise · Noah & Priya")
         #expect(who.ringed(who.shown(friends, typed: "")) == nil)
-        who.tap(WhoPick.me)
-        #expect(who.friendIds == ["noah", "priya"])
         for id in ["sam", "leo", "mom", "june"] { who.tap(id) }
         #expect(who.friendIds == ["noah", "priya", "sam", "leo", "mom"])
         who.tap("noah")
@@ -70,13 +53,9 @@ struct QuickPromiseRulesTests {
         who.tap("noah")
         #expect(who.choosing)
         #expect(who.prompt(names: []) == "Who's it for?")
-        #expect(who.shown(friends, typed: "").count == 7)
+        #expect(who.eyebrow(names: []) == "New promise")
+        #expect(who.shown(friends, typed: "").count == 6)
         #expect(who.ringed(who.shown(friends, typed: "pri")) == "priya")
-        var me = WhoPick()
-        me.tap(WhoPick.me)
-        me.tap(WhoPick.me)
-        #expect(me.choosing)
-        #expect(me.shown(friends, typed: "").count == 7)
     }
 
     // Spec 5, Day: "fri" is Fri 27, "tom" Wed 25, "27" the 27th, "tue" today, "3" Dec 3, "31" skips November.
