@@ -26,9 +26,9 @@ reminders tray and Nudge's own notifications.
    or swipe up for the tray. A reminder is there from its day, or its first ping's day if that is earlier, ping or
    not, until you tick it or delete it, soonest
    first. Moved to a later day, it leaves the tray until that day, or the day of a ping still to come before it: a ping
-   sent before the move no longer keeps it there. One with No day yet is there every day, after the dated ones and before the Done line, until you tick it or
+   sent before the move no longer keeps it there. One with No day yet is there every day, after the dated ones and before "Done · N", until you tick it or
    give it a day; its grey line says "No day" (Tim, 2026-12-22: "a reminder with no day should still show up in the
-   Reminders tab"). It counts in the button's number like the others, and "Still need it?" never asks about it. Ticked, it moves below a line, under "Done · N" (folded until tapped), faded and struck through, until the
+   Reminders tab"). It counts in the button's number like the others, and "Still need it?" never asks about it. Ticked, it moves under "Done · N" (folded until tapped), faded and struck through, until the
    day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
    2026-12-22), and a ping whose time came while it was done isn't sent late. Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
