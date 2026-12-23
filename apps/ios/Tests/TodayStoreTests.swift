@@ -565,6 +565,9 @@ final class ManualClock: Clock, @unchecked Sendable {
         for wake in due { wake.resume() }
     }
 
+    /// Whether any sleep is waiting on this clock.
+    var isSleptOn: Bool { lock.withLock { !sleepers.isEmpty } }
+
     /// Waits, in real time (up to 5 s), until `count` sleeps are waiting on this clock: a save reaches its sleep only
     /// after the fake server answered on another thread, which yielding alone doesn't wait for. With `dueWithin`,
     /// only sleeps due that soon count, so a longer one still waiting from earlier (a 6 s "Saved · Undo") doesn't
