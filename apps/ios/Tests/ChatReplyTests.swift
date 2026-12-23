@@ -11,11 +11,13 @@ import Testing
     private let defaults = UserDefaults(suiteName: "chat-reply-\(UUID().uuidString)")!
     private let clock = ManualClock()
 
-    private func store(_ answers: [FakeServer.Answer]) -> (ChatStore, FakeServer) {
+    private func store(
+        _ answers: [FakeServer.Answer], now: @escaping () -> Date = Date.init
+    ) -> (ChatStore, FakeServer) {
         let server = FakeServer(answers)
         let store = ChatStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
-            clock: clock)
+            now: now, clock: clock)
         store.today = { "2026-12-21" }
         return (store, server)
     }
@@ -208,6 +210,135 @@ import Testing
         await asking.value
         #expect(store.crisisShown)
         #expect(store.items.isEmpty)
+    }
+
+    /// Nor do Clear chat, Stop then Clear chat, or a new Nudge day before the answer (spec 010, decision 5). Break: the
+    /// answer dropped with the chat, so help never shows.
+    @Test(arguments: ["clear", "stop, clear", "3 AM"]) func helpShowsThoughTheChatMovedOn(_ how: String) async {
+        let held = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        var now = Date.now
+        let (store, _) = store([.held(held)], now: { now })
+        let asking = Task { await store.send("I don't want to be here anymore") }
+        await held.sent()
+        if how == "stop, clear" { store.stop() }
+        if how == "3 AM" {
+            now = now.addingTimeInterval(24 * 3600)
+            _ = store.reopens()
+        } else {
+            store.clear()
+        }
+        held.release()
+        await asking.value
+        #expect(store.crisisShown)
+        #expect(store.items.isEmpty)
+    }
+
+    /// Signed out before the answer: nothing shows to whoever has the phone next. Break: the help screen over the
+    /// sign-in page, or the next account's Today.
+    @Test func nothingShowsAfterSigningOut() async {
+        let held = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        let (store, _) = store([.held(held)])
+        let asking = Task { await store.send("I don't want to be here anymore") }
+        await held.sent()
+        store.forget()
+        held.release()
+        await asking.value
+        #expect(!store.crisisShown)
+    }
+
+    /// Stop, then the app closed before the answer: the next open asks for that message's answer again (same action id,
+    /// so the server gives the one it had), and help shows and the words go. Asked once only. Any other answer shows
+    /// nothing. Break: no help, the words left on the phone, or an answer you stopped showing up.
+    @Test(arguments: [true, false]) func helpShowsAfterStopAndClosingTheApp(_ crisis: Bool) async throws {
+        let held = FakeServer.Held(.offline)
+        let (first, before) = store([.held(held)])
+        let asking = Task { await first.send("I don't want to be here anymore") }
+        await held.sent()
+        first.stop()
+
+        let answer = crisis ? FakeServer.Answer.json(.ok, #"{"outcome":"crisis"}"#) : Self.talk("Sounds fun.")
+        let (second, server) = store([.offline, answer])
+        await second.checkForHelp()
+        #expect(!second.crisisShown, "No signal: asked again the next time")
+        await second.checkForHelp()
+        #expect(second.crisisShown == crisis)
+        #expect(second.items.isEmpty == crisis)
+        #expect(!second.items.contains { $0.isReply })
+        #expect(try sent(server, 1)["actionId"] as? String == sent(before, 0)["actionId"] as? String)
+        await second.checkForHelp()
+        #expect(server.requests.count == 2)
+        let (third, _) = store([])
+        #expect(third.items == second.items)
+        held.release()
+        await asking.value
+    }
+
+    /// The app closed while Nudge answered, with no Stop: the same day, your words are there with Try again; the next day
+    /// without it. Help shows either way. Break: the words and the help both lost.
+    @Test(arguments: [false, true]) func helpShowsAfterClosingWhileNudgeAnswered(_ nextDay: Bool) async {
+        let held = FakeServer.Held(.offline)
+        let (first, _) = store([.held(held)])
+        let asking = Task { await first.send("I don't want to be here anymore") }
+        await held.sent()
+        let later = Date.now.addingTimeInterval(nextDay ? 24 * 3600 : 0)
+        let (second, _) = store([.json(.ok, #"{"outcome":"crisis"}"#)], now: { later })
+        #expect(second.items.contains { $0.isYourLine })
+        #expect(second.canTryAgain == !nextDay)
+        await second.checkForHelp()
+        #expect(second.crisisShown)
+        #expect(second.items.isEmpty)
+        held.release()
+        await asking.value
+    }
+
+    /// "Couldn't reach Nudge", then another message: the first is still watched, though the server said no to the first
+    /// check (a sign-in it wouldn't take). Break: its help never shown.
+    @Test func helpShowsForAMessageYouMovedOnFrom() async {
+        let (store, _) = store([
+            .offline, Self.talk("Sounds fun."), .json(.unauthorized, "{}"), .json(.ok, #"{"outcome":"crisis"}"#),
+        ])
+        await store.send("I don't want to be here anymore")
+        await store.send("Dinner with Priya")
+        await store.checkForHelp()
+        #expect(!store.crisisShown)
+        await store.checkForHelp()
+        #expect(store.crisisShown)
+        let mine = store.items.filter(\.isYourLine).map(\.body)
+        #expect(mine == [.you(text: "Dinner with Priya", answered: true, change: nil)])
+        #expect(store.items.contains { $0.isReply }, "The other message keeps its answer")
+    }
+
+    /// Retry, Stop, Retry: help for the first Retry takes your words and every answer they had. Break: the second
+    /// Retry's reply left in the chat.
+    @Test func helpTakesEveryAnswerTheWordsHad() async {
+        let held = FakeServer.Held(.json(.ok, #"{"outcome":"crisis"}"#))
+        let (store, _) = store([Self.talk("Sounds fun."), .held(held), Self.talk("How about Friday?")])
+        await store.send("I'm tired")
+        let retrying = Task { await store.retry() }
+        await held.sent()
+        store.stop()
+        await store.retry()
+        held.release()
+        await retrying.value
+        #expect(store.crisisShown)
+        #expect(store.items.isEmpty)
+    }
+
+    /// After Clear chat, a message still waited on is watched for help only while the app runs: its words are never kept
+    /// on the phone. Break: cleared words written back.
+    @Test func clearedWordsAreNeverKeptToAskAgain() async {
+        let held = FakeServer.Held(.offline)
+        let (first, _) = store([.held(held)])
+        let asking = Task { await first.send("Something private") }
+        await held.sent()
+        first.clear()
+        first.say("Hi")
+        first.keep()
+        let (second, server) = store([])
+        await second.checkForHelp()
+        #expect(server.requests.isEmpty)
+        held.release()
+        await asking.value
     }
 
     /// What Nudge looked at is kept with its reply. Break: the lines lost, or put on your message.
