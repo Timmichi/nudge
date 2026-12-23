@@ -34,9 +34,18 @@ import Observation
     /// A message sent and not answered yet: Try again resends it with the same action id.
     struct Waiting: Equatable {
         let actionId: String
+        /// Your words in the chat.
+        var you = UUID()
         let text: String
         let spoken: Bool
+        /// Retry: the answer (its action id) this one takes the place of, once it comes.
+        var replacing: String? = nil
     }
+    /// The message Nudge is answering now, and the ones you stopped.
+    private var asking: Waiting?
+    private var stopped: Set<String> = []
+    /// The answer being asked for again: out of sight meanwhile, back if no new one comes.
+    var retrying: String? { asking?.replacing }
 
     private let api: Client
     private let defaults: UserDefaults
@@ -149,6 +158,8 @@ import Observation
         unanswered = nil
         problems = [:]
         cooking = false
+        asking = nil
+        stopped = []
         waitingOnConsent = nil
     }
 
@@ -189,8 +200,10 @@ import Observation
     /// The open chat as the next message sends it back: only what Nudge answered, and its answers. A message Nudge
     /// refused (can't help, off topic, crisis) never goes back. An offer you turned down goes back as you saying "not
     /// now" to it, read from the card as it is now, so Nudge doesn't offer it again (talk first).
-    var turns: [ChatCalls.Turn] {
-        todays.compactMap { item in
+    var turns: [ChatCalls.Turn] { turns(todays) }
+
+    private func turns(_ items: some Sequence<ChatItem>) -> [ChatCalls.Turn] {
+        items.compactMap { item in
             switch item.body {
             case .you(let text, true, _): .init(from: .you, text: text)
             case .nudge(_, _, let turn?), .ideas(_, _, _, let turn): .init(from: .nudge, text: turn)
@@ -203,8 +216,10 @@ import Observation
 
     /// The chat's open promises and reminders, not yet saved, each with its chat item's id as its ref: a change comes
     /// back naming the card it replaces (Tim, 2026-12-17).
-    var openCards: [ChatCalls.OpenCard] {
-        todays.compactMap { item in
+    var openCards: [ChatCalls.OpenCard] { openCards(todays) }
+
+    private func openCards(_ items: some Sequence<ChatItem>) -> [ChatCalls.OpenCard] {
+        items.compactMap { item in
             guard case .card(let card, nil) = item.body, card.kind != .note else { return nil }
             return .init(ref: item.id.uuidString, card: card)
         }
@@ -225,38 +240,59 @@ import Observation
         }
         startFreshIfNewDay()
         lastSent = now()
-        await ask(Waiting(actionId: UUID().uuidString, text: words, spoken: spoken), shown: false)
+        await ask(Waiting(actionId: UUID().uuidString, text: words, spoken: spoken))
     }
 
-    /// Try again on "Couldn't reach Nudge": the same message, with the same action id.
+    /// Whether "Couldn't reach Nudge" offers Try again. After a Retry, only while the old answer can still be replaced:
+    /// once its card is saved, a new one would offer it twice.
+    var canTryAgain: Bool {
+        guard let old = unanswered?.replacing else { return unanswered != nil }
+        return items.contains { $0.id == retryable && $0.actionId == old }
+    }
+
+    /// Try again on "Couldn't reach Nudge": the same message, with the same action id. Its words move under anything
+    /// you did since (an idea tapped), so the answer comes under them.
     func tryAgain() async {
-        guard let unanswered, !cooking else { return }
+        guard canTryAgain, let unanswered, !cooking else { return }
         removeTryAgain()
-        await ask(unanswered, shown: true)
+        if let index = items.firstIndex(where: { $0.id == unanswered.you }), unanswered.replacing == nil {
+            items.append(items.remove(at: index))
+        }
+        await ask(unanswered)
     }
 
     private func removeTryAgain() {
         items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
     }
 
-    private func ask(_ message: Waiting, shown: Bool) async {
-        let sentTurns = turns
-        let sentCards = openCards
-        let mine = shown ? items.lastIndex { if case .you = $0.body { true } else { false } } : nil
-        let you = mine.map { items[$0].id } ?? UUID()
-        if mine == nil { startTheDay() }
-        if mine == nil { items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil))) }
+    private func ask(_ message: Waiting) async {
+        let you = message.you
+        // Asked again, it isn't also an earlier turn, and nor is the answer it replaces.
+        let before = todays.filter { $0.id != you && (message.replacing == nil || $0.actionId != message.replacing) }
+        if !items.contains(where: { $0.id == you }) {
+            startTheDay()
+            items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil)))
+        }
         unanswered = nil
         cooking = true
+        asking = message
         let asked = generation
         let answer = await ChatCalls.tell(
-            api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: sentTurns,
-            cards: sentCards)
+            api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: turns(before),
+            cards: openCards(before))
         // Clear chat, a sign-out or 3 AM while Nudge answered: the answer belongs to a chat that's gone.
-        guard asked == generation else { return }
+        guard asked == generation else {
+            // Stopped, but help still shows for words that need it.
+            if stopped.contains(message.actionId), case .saved(let told) = answer, case .crisis = told.answer {
+                crisis(you, message)
+            }
+            return
+        }
         cooking = false
+        asking = nil
         switch answer {
         case .saved(let told):
+            if let old = message.replacing, told.answer.isNew { items.removeAll { $0.actionId == old } }
             await show(told.answer, to: message, you: you)
             if let index = items.lastIndex(where: { $0.actionId == message.actionId && $0.isReply }) {
                 if !told.looked.isEmpty { items[index].looked = told.looked }
@@ -325,14 +361,19 @@ import Observation
         case .unclear: say(ChatWords.unclear)
         case .paused: say(ChatWords.paused)
         case .crisis:
-            // No line and no card, and the words aren't kept (spec 010, decision 5).
-            items.removeAll { $0.id == you }
-            // The day's divider goes too when these were its first words.
-            if items.last?.isDay == true { items.removeLast() }
-            crisisShown = true
-        case .dailyLimit: giveBack(message.text, why: ChatWords.cantAnswerNow)
+            crisis(you, message)
+        case .dailyLimit: giveBack(message, why: ChatWords.cantAnswerNow)
         case .noConsent: waitingOnConsent = message
         }
+    }
+
+    /// No line and no card, and the words aren't kept, nor an answer they had before (spec 010, decision 5).
+    private func crisis(_ you: UUID, _ message: Waiting) {
+        items.removeAll { $0.id == you || (message.replacing != nil && $0.actionId == message.replacing) }
+        // The day's divider goes too when these were its first words.
+        if items.last?.isDay == true { items.removeLast() }
+        keep()
+        crisisShown = true
     }
 
     private func answered(_ you: UUID) {
@@ -375,6 +416,8 @@ import Observation
         guard cooking else { return }
         generation += 1
         cooking = false
+        if let asking { stopped.insert(asking.actionId) }
+        asking = nil
         keep()
     }
 
@@ -386,29 +429,27 @@ import Observation
             let you = items[..<reply].lastIndex(where: isYou), case .you(_, true, nil) = items[you].body,
             !items[(reply + 1)...].contains(where: isYou)
         else { return nil }
-        let actionId = items[reply].actionId
-        let saved = items[(reply + 1)...].contains {
-            if $0.actionId == actionId, case .card(_, _?) = $0.body { true } else { false }
+        // Saved, or being saved: a second answer would offer it again.
+        let kept = items[(reply + 1)...].contains {
+            if case .card(_, let saved) = $0.body { saved != nil || saving.contains($0.id) } else { false }
         }
-        return saved ? nil : items[reply].id
+        return kept ? nil : items[reply].id
     }
 
     /// Retry: the same message asked again, with a new action id, so it counts toward the day's 100. The new reply
-    /// takes the old one's place, with its cards.
+    /// takes the old one's place, with its cards; when none comes, the old one is still there (from /code-review).
     func retry() async {
+        startFreshIfNewDay()
         guard !busy, edit == nil, let id = retryable, let reply = items.firstIndex(where: { $0.id == id }),
             let you = items[..<reply].lastIndex(where: { if case .you = $0.body { true } else { false } }),
             case .you(let text, _, _) = items[you].body
         else { return }
-        let actionId = items[reply].actionId
-        for index in items.indices[reply...].reversed() where items[index].actionId == actionId {
-            items.remove(at: index)
-        }
         if typing?.id == id { stopTyping() }
-        // Not answered for now, so it isn't also sent as an earlier turn.
-        items[you].body = .you(text: text, answered: false, change: nil)
         lastSent = now()
-        await ask(Waiting(actionId: UUID().uuidString, text: text, spoken: false), shown: true)
+        await ask(
+            Waiting(
+                actionId: UUID().uuidString, you: items[you].id, text: text, spoken: false,
+                replacing: items[reply].actionId))
     }
 
     /// One of the app's own lines in the chat (never sent back to Nudge).
@@ -548,7 +589,7 @@ import Observation
             return
         }
         waitingOnConsent = nil
-        await ask(waiting, shown: true)
+        await ask(waiting)
     }
 
     /// Not now: Nudge's AI stays off, and nothing is sent or saved. Your message leaves the chat and goes back in the
@@ -557,7 +598,7 @@ import Observation
         // Not while Allow is on its way: the message would be given back and sent too (from /code-review).
         guard let waiting = waitingOnConsent, !allowing else { return }
         waitingOnConsent = nil
-        giveBack(waiting.text, why: ChatWords.needsYourOK)
+        giveBack(waiting, why: ChatWords.needsYourOK)
         _ = await ChatCalls.consent(api, allow: false)
     }
 
@@ -568,10 +609,14 @@ import Observation
     }
 
     /// A message Nudge didn't read: out of the chat and back in the box, so nothing is lost and nothing is saved.
-    private func giveBack(_ text: String, why: String) {
-        if let index = items.lastIndex(where: { if case .you(text, false, _) = $0.body { true } else { false } }) {
-            items.remove(at: index)
+    private func giveBack(_ message: Waiting, why: String) {
+        // Asked again, its words and the answer they had are still in the chat.
+        guard message.replacing == nil else {
+            say(why)
+            return keep()
         }
+        let text = message.text
+        items.removeAll { $0.id == message.you }
         draft = draft.isEmpty ? text : text + "\n" + draft
         say(why)
         keep()

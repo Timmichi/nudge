@@ -173,7 +173,8 @@ enum ChatWords {
     static let cantAnswerNow =
         "Nudge can't answer right now. Your words are still here. Try again later, or make it by hand."
     static let answerFirst = "Tap Allow or Not now first. Your words are still here."
-    static let unreachable = "Couldn't reach Nudge · Try again"
+    static let notReached = "Couldn't reach Nudge"
+    static let unreachable = notReached + " · Try again"
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
     static let couldntSave = "Couldn't save · Try again"
     /// Promise it on a promise this chat already saved: no second copy by accident, so breaking one never breaks two.
@@ -309,6 +310,16 @@ extension ChatItem {
     var isReply: Bool {
         switch body {
         case .nudge(_, true, _), .ideas: true
+        default: false
+        }
+    }
+}
+
+extension ChatCalls.Answer {
+    /// An answer of Nudge's own, which Retry puts in the old one's place; the app's own lines leave the old one.
+    var isNew: Bool {
+        switch self {
+        case .cards, .talk, .ideas, .who, .feedback: true
         default: false
         }
     }

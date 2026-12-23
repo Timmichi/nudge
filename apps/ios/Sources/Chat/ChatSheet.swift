@@ -430,7 +430,7 @@ struct ChatSheet: View {
                 change: change.map { change in ChangeLine(change.words, undone: change.undone) { store.undo(item.id) } }
             )
         case .nudge(let line, let fromAI, _):
-            if line == ChatWords.unreachable, store.unanswered != nil {
+            if line == ChatWords.unreachable, store.canTryAgain {
                 Button {
                     Task { await store.tryAgain() }
                 } label: {
@@ -438,7 +438,9 @@ struct ChatSheet: View {
                 }.buttonStyle(.plain)
             } else {
                 NudgeSaid(
-                    line, fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item),
+                    // With nothing left to try again, it says only what happened.
+                    line == ChatWords.unreachable ? ChatWords.notReached : line,
+                    fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item),
                     looked: looked(item),
                     shown: reduceMotion ? nil : store.typing.flatMap { $0.id == item.id ? $0.shown : nil },
                     actions: item.talk == true ? actions(line, id: item.id) : nil
@@ -475,6 +477,8 @@ struct ChatSheet: View {
         case .suggestions(let list):
             SuggestionChips(list, pick: fill)
         case .ideas(let heading, let ideas, let picked, let turn):
+            let looked = self.looked(item)
+            ForEach(looked.indices, id: \.self) { looked[$0] }
             ChatIdeas(
                 heading: heading,
                 ideas: ideas.enumerated().map { index, idea in
@@ -632,8 +636,6 @@ struct ChatSheet: View {
         editing = false
     }
 
-    /// "Add a time?" after Nudge's line while its card has no time, and "Which day works?" after "Here's a plan." while
-    /// an idea's card has no day; once it's there, the link goes but keeps its space.
     /// What Nudge looked at, above its reply: a notes line opens the friend's page; a day line opens in place.
     private func looked(_ item: ChatItem) -> [LookedLine] {
         (item.looked ?? []).map { looked in
@@ -648,12 +650,16 @@ struct ChatSheet: View {
             retry: store.retryable == id && !store.busy ? { Task { await store.retry() } } : nil)
     }
 
-    /// While a reply is typed out, what came with it (its cards) waits until the words are done.
+    /// Not drawn for now: an answer being asked for again, and, while a reply is typed out, what came with it (its
+    /// cards), until the words are done.
     private func waits(_ item: ChatItem) -> Bool {
+        if let old = store.retrying, item.actionId == old { return true }
         guard !reduceMotion, let typing = store.typing, item.id != typing.id else { return false }
         return item.actionId != nil && item.actionId == typing.actionId
     }
 
+    /// "Add a time?" after Nudge's line while its card has no time, and "Which day works?" after "Here's a plan." while
+    /// an idea's card has no day; once it's there, the link goes but keeps its space.
     private func offer(after line: UUID) -> NudgeSaid.Offer? {
         if let card = store.dayOffer(after: line) {
             return .init(ChatWords.whichDay) { startEdit(card, .day) }
