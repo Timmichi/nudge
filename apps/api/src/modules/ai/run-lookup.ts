@@ -6,6 +6,7 @@ import { readOnly } from "../../db.js";
 import { daysLookup } from "./days-lookup.js";
 import { findNotes } from "./find-notes.js";
 import { findPromises } from "./find-promises.js";
+import { friendNumbersLookup } from "./friend-numbers.js";
 import type { Lookup } from "./lookups.js";
 import type { SentSoFar } from "./sent-so-far.js";
 
@@ -16,15 +17,17 @@ export interface LookupResult {
   found: number;
 }
 
-export function runLookup(pool: pg.Pool, userId: string, today: string, lookup: Exclude<Lookup, { name: "friend_numbers" }>, sent: SentSoFar): Promise<LookupResult> {
+export function runLookup(pool: pg.Pool, user: { id: string; timeZone: string }, today: string, lookup: Lookup, sent: SentSoFar): Promise<LookupResult> {
   return readOnly(pool, (db) => {
     switch (lookup.name) {
       case "find_notes":
-        return findNotes(db, userId, today, lookup, sent);
+        return findNotes(db, user.id, today, lookup, sent);
       case "find_promises":
-        return findPromises(db, userId, lookup, sent);
+        return findPromises(db, user.id, lookup, sent);
+      case "friend_numbers":
+        return friendNumbersLookup(db, user, today, lookup, sent);
       case "days":
-        return daysLookup(db, userId, today, lookup, sent);
+        return daysLookup(db, user.id, today, lookup, sent);
     }
   });
 }

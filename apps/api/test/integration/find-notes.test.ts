@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mask } from "../../src/modules/ai/contact-details.js";
-import { checkLookup, type Lookup } from "../../src/modules/ai/lookups.js";
+import { checkLookup } from "../../src/modules/ai/lookups.js";
 import { runLookup } from "../../src/modules/ai/run-lookup.js";
 import type { SentSoFar } from "../../src/modules/ai/sent-so-far.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -49,7 +49,7 @@ async function find(who: Signed, words: string[], { friends = [], when = "", sen
   const listed = [...sent.friends];
   const checked = checkLookup("find_notes", { words, friends, when }, listed, TODAY);
   if ("error" in checked) throw new Error(checked.error);
-  return (await runLookup(pool, who.id, TODAY, checked.lookup as Extract<Lookup, { name: "find_notes" }>, sent)).result as Result;
+  return (await runLookup(pool, { id: who.id, timeZone: "America/Los_Angeles" }, TODAY, checked.lookup, sent)).result as Result;
 }
 const listed = (...friends: { id: string; shortName: string }[]): SentSoFar => ({ ...nothingSent(), friends: friends.map((f, i) => ({ ref: `f${String(i + 1)}`, ...f })) });
 const words = (result: Result) => result.byFriend.flatMap((f) => f.lines.map((l) => l.text ?? l.fact));

@@ -246,6 +246,12 @@ export async function wipeFriend(db: pg.ClientBase, userId: string, id: string):
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isFriendId = (id: string): boolean => uuid.test(id);
 
+// Your friends, oldest first, none in Recently deleted. `db` is the pool, or a client inside a transaction.
+export async function readFriends(db: Pick<pg.Pool, "query">, userId: string, timeZone: string): Promise<StoredFriend[]> {
+  const result = await db.query<Row>(`select ${columns} from friends f where user_id = $1 and deleted_at is null order by f.created_at, f.id`, [userId, timeZone]);
+  return result.rows.map(friendFrom);
+}
+
 export function createFriendStore(pool: pg.Pool): FriendStore {
   return {
     add(userId, timeZone, today, friend) {
@@ -296,12 +302,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       const row = result.rows[0];
       return row === undefined ? null : friendFrom(row);
     },
-    async list(userId, timeZone) {
-      const result = await pool.query<Row>(
-        `select ${columns} from friends f where user_id = $1 and deleted_at is null order by created_at, id`,
-        [userId, timeZone],
-      );
-      return result.rows.map(friendFrom);
+    list(userId, timeZone) {
+      return readFriends(pool, userId, timeZone);
     },
     async change(userId, timeZone, today, id, changes) {
       if (!isFriendId(id)) return null;
