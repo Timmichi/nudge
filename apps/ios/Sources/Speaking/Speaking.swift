@@ -15,11 +15,11 @@ import Observation
     /// How long you've talked.
     private(set) var elapsed: Duration = .zero
 
-    /// The two boxes with a mic. One microphone serves both, so each shows and stops only its own recording (from
+    /// The boxes with a mic. One microphone serves them all, so each shows and stops only its own recording (from
     /// /code-review: the chat opening by itself showed Today's).
-    enum Place: Sendable { case today, chat }
+    enum Place: Sendable { case today, chat, notes }
 
-    /// Where the words go and what to say when something's wrong: the chat's box, or Today's docked box.
+    /// Where the words go and what to say when something's wrong: the chat's box, Today's docked box, or Notes'.
     struct Box {
         let get: () -> String
         let set: (String) -> Void

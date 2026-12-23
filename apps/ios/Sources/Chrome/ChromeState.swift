@@ -19,6 +19,8 @@ import SwiftUI
     var boxFrame = CGRect.zero
     /// What's typed in the box; kept while it's closed.
     var draft = ""
+    /// "＋ Note" was tapped: Notes' box takes the keyboard, then turns this off.
+    var writingNote = false
     var searchOpen = false
     /// What's typed in search. It filters the tab that's showing and clears when you leave it.
     var searchText = ""
