@@ -268,7 +268,9 @@ struct BottomChrome: View {
                     // Taller than the chips, it grows up from their place, so the row and the bubbles stay put.
                     Color.clear.frame(height: chipsHeight)
                         .overlay(alignment: .bottom) { question.fixedSize(horizontal: false, vertical: true) }
-                        .transition(.opacity)
+                        // Gone before the chips are back, so they don't rise through its fading pills.
+                        .transition(
+                            .asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.1))))
                 } else {
                     makeChips.onGeometryChange(for: CGFloat.self) {
                         $0.size.height
