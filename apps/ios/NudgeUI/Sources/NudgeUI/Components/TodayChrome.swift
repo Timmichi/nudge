@@ -474,7 +474,7 @@ extension ReminderTray where Rows == EmptyView {
     }
 }
 
-/// A reminders tray's done ones (spec 012, point 4; the motion prototype's): under a line, "Done · 2" with a chevron,
+/// A reminders tray's done ones (spec 012, point 4; the motion prototype's): "Done · 2" with a chevron,
 /// folded until it's tapped, then the ticked rows, faded and struck through. They stay until the day ends.
 public struct ReminderDoneSection<Rows: View>: View {
     let count: Int
@@ -489,7 +489,6 @@ public struct ReminderDoneSection<Rows: View>: View {
 
     public var body: some View {
         VStack(spacing: NudgeSpace.s) {
-            Rectangle().fill(NudgeColor.quiet.opacity(0.5)).frame(height: 1).accessibilityHidden(true)
             Button {
                 withAnimation(NudgeMotion.Swipe.leave) { open.toggle() }
             } label: {

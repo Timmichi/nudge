@@ -324,8 +324,9 @@ public enum NudgeMotion {
         public static let pull: CGFloat = 0.35
         /// The colour behind the row is full strength this far out.
         public static let revealFull: CGFloat = 40
-        /// How much green fills the row at the tick line, and its words and icons turn white past `whiteAt`.
-        public static let fill: Double = 0.9
+        /// How much green fills the row at the tick line, and its words and icons turn white past `whiteAt`. All of it,
+        /// so the row and the green it uncovers become one piece (Tim, 2026-12-22; the prototype stops at 0.9).
+        public static let fill: Double = 1
         /// A done one, swiped right to bring it back, fills only this much.
         public static let fillBack: Double = 0.35
         public static let whiteAt: Double = 0.6

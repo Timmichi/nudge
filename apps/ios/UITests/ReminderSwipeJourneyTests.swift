@@ -53,7 +53,7 @@ final class ReminderSwipeJourneyTests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists, "A swipe on the mark shouldn't give the keyboard")
     }
 
-    /// Spec 012, point 4 (Tim, 2026-12-22): a ticked one moves below a line, under "Done · 1", folded; tapped, it shows,
+    /// Spec 012, point 4 (Tim, 2026-12-22): a ticked one moves under "Done · 1", folded; tapped, it shows,
     /// and a swipe right on it brings it back to do. Break: the ticked one leaving the tray, the count still counting
     /// it, or the swipe back doing nothing.
     @MainActor

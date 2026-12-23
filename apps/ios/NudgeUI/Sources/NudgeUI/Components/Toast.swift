@@ -145,6 +145,8 @@ public struct Toast: View {
             color: isGold ? NudgeColor.goldShadow : NudgeColor.softShadow, radius: isGold ? 10 : 8, y: isGold ? 8 : 6
         )
         .frame(maxWidth: Self.maxWidth)
+        // Bigger than this, "· Add a time" and Undo leave the title no room at all.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .contain)
     }
 }
@@ -157,6 +159,8 @@ private struct UndoButton: View {
     var body: some View {
         Button(action: action) {
             Text("Undo").font(NudgeFont.pill).foregroundStyle(NudgeColor.toastActionInk)
+                // Kept whole: over a short pill ("Done", "Buy milk") it broke into "Und" and "o".
+                .lineLimit(1).fixedSize()
                 .padding(.horizontal, NudgeSpace.m).frame(minHeight: 24)
                 .background(.white, in: Capsule())
                 .overlay {

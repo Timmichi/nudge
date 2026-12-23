@@ -53,6 +53,9 @@ struct RemindersTray: View {
                 ReminderDoneSection(count: done.count, open: $showDone) {
                     ForEach(done) { row($0, today: today) }
                 }
+                // The first one done brings the label in once the rows have closed up, so it never shows through one.
+                .transition(
+                    .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.2)), removal: .opacity))
             }
         }
         .overlay {
@@ -291,6 +294,8 @@ private struct TrayRow: View {
     /// A done one swiped back: green for a moment before it moves up with the others.
     @State private var unticking = false
     @State private var offset: CGFloat = 0
+    /// Which way it was last swiped, kept while it springs home.
+    @State private var right = true
     @State private var width: CGFloat = 320
     /// Whether this drag is sideways (a swipe) or up and down (a scroll), decided once as it starts.
     @State private var sideways: Bool?
@@ -323,9 +328,11 @@ private struct TrayRow: View {
             // A done one doesn't change; a swipe right brings it back first.
             open: reminder.done ? nil : { part in if taps.take() { open(part) } }, changing: changing, swiping: swiping
         )
+        // One piece as it slides: without this its words and tick each spring home on their own path.
+        .geometryGroup()
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
-        .background { behind }
+        .background { Uncovered(offset: offset, right: right, armed: armed, done: reminder.done) }
         // The row slides inside its own place, so it never goes past the tray's edge.
         .clipShape(shape)
         // Its details bubble hangs under it, its tail at the note mark. The bottom draws it (`TrayPeek`), over the
@@ -374,28 +381,6 @@ private struct TrayRow: View {
         return .init(fill: progress * (reminder.done ? Swipe.fillBack : Swipe.fill), flips: armed && offset > 0)
     }
 
-    /// What the row uncovers as it slides: green with a check to the right, red with a bin to the left. The icon pops
-    /// once the row is past the line.
-    private var behind: some View {
-        HStack {
-            Image(systemName: reminder.done ? "arrow.uturn.backward" : "checkmark")
-                .font(NudgeFont.body(17, .heavy, relativeTo: .body))
-                .scaleEffect(offset > 0 && armed ? 1.25 : 0.9).opacity(offset > 0 ? 1 : 0)
-            Spacer()
-            Image(systemName: "trash.fill").font(NudgeFont.body(16, .bold, relativeTo: .callout))
-                .scaleEffect(offset < 0 && armed ? 1.25 : 0.9).opacity(offset < 0 ? 1 : 0)
-        }
-        .foregroundStyle(NudgeColor.onFill)
-        .padding(.horizontal, NudgeSpace.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(offset >= 0 ? NudgeColor.swipeDone : NudgeColor.swipeDelete, in: shape)
-        .opacity(min(abs(offset) / Swipe.revealFull, 1))
-        // Only the strip the row uncovers: the row's own fill is see-through.
-        .mask(alignment: offset >= 0 ? .leading : .trailing) { Rectangle().frame(width: abs(offset)) }
-        .animation(Swipe.pop, value: armed)
-        .accessibilityHidden(true)
-    }
-
     /// A tap on the row, or Edit in its menu: its words change right there.
     private func edit() { open(.words) }
 
@@ -440,6 +425,7 @@ private struct TrayRow: View {
                     if sideways == true { taps.began() }
                 }
                 guard sideways == true else { return }
+                right = move.width > 0
                 // Some pull past the tick line, none towards delete.
                 offset =
                     move.width > Swipe.completeAt
@@ -497,6 +483,50 @@ private struct TrayRow: View {
         taps.noTap(after: taps.swipes)
         guard !leaving else { return }
         withAnimation(Swipe.back) { offset = 0 }
+    }
+}
+
+/// What a row uncovers as it slides: green with a check to the right, red with a bin to the left. The icon pops once the
+/// row is past the line. Animatable, so on the way home its colour and strength follow where the row is, not where it's
+/// going (a row let go from a delete swipe would turn green at once).
+private struct Uncovered: View, Animatable {
+    var offset: CGFloat
+    /// The way it was swiped. The spring home bounces a little past its place, and without this the other colour would
+    /// flash there.
+    let right: Bool
+    let armed: Bool
+    let done: Bool
+
+    private typealias Swipe = NudgeMotion.Swipe
+    private var shape: RoundedRectangle { ReminderRow.shape }
+
+    nonisolated var animatableData: CGFloat {
+        get { offset }
+        set { offset = newValue }
+    }
+
+    var body: some View {
+        // Only the icons pop. On the whole view, the pop would hold the cut back while the row jumps on in a fast swipe.
+        HStack {
+            Image(systemName: done ? "arrow.uturn.backward" : "checkmark")
+                .font(NudgeFont.body(17, .heavy, relativeTo: .body))
+                .scaleEffect(right && armed ? 1.25 : 0.9).animation(Swipe.pop, value: armed).opacity(right ? 1 : 0)
+            Spacer()
+            Image(systemName: "trash.fill").font(NudgeFont.body(16, .bold, relativeTo: .callout))
+                .scaleEffect(!right && armed ? 1.25 : 0.9).animation(Swipe.pop, value: armed).opacity(right ? 0 : 1)
+        }
+        .foregroundStyle(NudgeColor.onFill)
+        .padding(.horizontal, NudgeSpace.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(right ? NudgeColor.swipeDone : NudgeColor.swipeDelete, in: shape)
+        .opacity(min(max(right ? offset : -offset, 0) / Swipe.revealFull, 1))
+        // Only what the row uncovers (its own fill is see-through), cut along the row's round end so the two read as one
+        // piece (Tim, 2026-12-22). It reaches half a point under that end, so no light shows between them.
+        .mask {
+            shape.overlay { shape.offset(x: offset + (right ? 0.5 : -0.5)).blendMode(.destinationOut) }
+                .compositingGroup()
+        }
+        .accessibilityHidden(true)
     }
 }
 

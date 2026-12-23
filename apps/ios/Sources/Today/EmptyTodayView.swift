@@ -35,11 +35,11 @@ struct EmptyTodayView: View {
                     .fixedSize()
                     .padding(.top, NudgeSpace.s)
             }
-            // The open box and its chips sit right over these words, so they fade out behind it.
-            .opacity(writing ? 0 : 1)
-            .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: writing)
-            .allowsHitTesting(!writing)
-            .accessibilityHidden(writing)
+            // The open box and the reminder tray sit right over these words, so they fade out behind them.
+            .opacity(covered ? 0 : 1)
+            .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: covered)
+            .allowsHitTesting(!covered)
+            .accessibilityHidden(covered)
             .padding(.horizontal, NudgeSpace.xxl * 2)
             Spacer()
             // Room for the app frame's bottom, chips included.
@@ -52,8 +52,8 @@ struct EmptyTodayView: View {
         .onChange(of: ownLine, initial: true) { _, line in chrome?.todayLine = line }
     }
 
-    /// The box for typing to Nudge is open over Today.
-    private var writing: Bool { chrome?.boxOpen == true }
+    /// The box for typing to Nudge, or the reminder tray, is open over Today.
+    private var covered: Bool { chrome?.boxOpen == true || chrome?.trayOpen == true }
 
     private var ownLine: String { now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
 

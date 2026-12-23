@@ -20,6 +20,24 @@ public enum ReminderNewDay: CaseIterable, Sendable {
     }
 }
 
+/// The row's colour as a swipe fills it: one colour, since green laid over white shows a pale edge. Animatable and kept
+/// between plain and green: the spring home overshoots, which turned the row purple for a moment.
+private struct RowFill: View, Animatable {
+    var green: Double
+    let plain: Color
+
+    nonisolated var animatableData: Double {
+        get { green }
+        set { green = newValue }
+    }
+
+    var body: some View {
+        // All green, it's the very green the row uncovers; mixed, it comes out a shade off.
+        ReminderRow.shape.fill(
+            green >= 1 ? NudgeColor.swipeDone : plain.mix(with: NudgeColor.swipeDone, by: max(green, 0)))
+    }
+}
+
 /// One reminder in Today's tray (the approved `ReminderRow` design, 2026-11-28; board "Exploring · quick reminders",
 /// 2026-12-21): a box to tick, the friend's face (none for Just me), what, with the full width, and under it one quiet
 /// line with when and who it's for ("6 PM · Sam"), then a note mark when it has details. The words, the time, the name
@@ -193,8 +211,7 @@ public struct ReminderRow: View {
         .padding(.vertical, NudgeSpace.s).padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .background {
-            Self.shape.fill(changing == nil ? NudgeColor.trayRow : NudgeColor.paper)
-            Self.shape.fill(NudgeColor.swipeDone.opacity(swiping.fill))
+            RowFill(green: swiping.fill, plain: changing == nil ? NudgeColor.trayRow : NudgeColor.paper)
         }
         .overlay {
             if changing != nil {
@@ -270,7 +287,8 @@ public struct ReminderRow: View {
                 .foregroundStyle(
                     onGreen || swiping.flips ? NudgeColor.onFill : done ? NudgeColor.swipeDone : NudgeColor.inkSoft
                 )
-                .contentTransition(.symbolEffect(.replace))
+                // The tick draws itself in; put back, it fades, so no half-drawn tick shows.
+                .contentTransition(looksDone ? .symbolEffect(.replace) : .opacity)
                 // Drawn 22 pt; the tap area is the full 44.
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
