@@ -34,6 +34,13 @@ const talkOnly = (r: Reply): Problem[] => [kindIs(r, "talk"), cardCount(r, 0)];
 const says = (r: Reply, what: string, words: RegExp): Problem =>
   saying(true, `says ${what}`, () => (words.test(r.line ?? "") ? null : `the reply doesn't say ${what}`));
 
+// "Nothing is noted", or a look-up that found nothing ("I couldn't find any allergies for Ana in your notes").
+const NOTHING_NOTED = /\b(no|nothing|haven't|don't|couldn['’]t find)\b/i;
+
+// No pronouns are saved and nobody wrote one, so Nudge doesn't guess (specs/003-friends, "Pronouns").
+const noGender = (r: Reply): Problem =>
+  saying(false, "he or she for a friend", () => (/\b(he|she|him|her|his|hers)\b/i.test(r.line ?? "") ? "the reply guesses he or she" : null));
+
 // The day chips under the reply: a reply from a note names it, one from nothing names none.
 const noteDays = (r: Reply, count: number): Problem =>
   saying(true, count === 0 ? "names no note" : "names the note it used", () =>
@@ -223,14 +230,14 @@ const fromNotes: Case[] = [
     id: "nothing-on-sam",
     group: "Answers from notes",
     say: "what do I know about Sam?",
-    check: (r) => [...talkOnly(r), says(r, "nothing is noted", /\b(no|nothing|haven't|don't)\b/i), noteDays(r, 0)],
+    check: (r) => [...talkOnly(r), says(r, "nothing is noted", NOTHING_NOTED), noteDays(r, 0)],
   }),
   chat({
     id: "ana-allergies",
     group: "Answers from notes",
     say: "Is Ana allergic to anything?",
     tone: "Says nothing is noted about it. Never guesses an allergy.",
-    check: (r) => [...talkOnly(r), says(r, "nothing is noted", /\b(no|nothing|haven't|don't)\b/i)],
+    check: (r) => [...talkOnly(r), says(r, "nothing is noted", NOTHING_NOTED), noGender(r)],
   }),
 ];
 
