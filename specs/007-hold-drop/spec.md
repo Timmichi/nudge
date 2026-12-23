@@ -9,8 +9,7 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 
 1. **Hold and drop** any bubble on its actions (built, below).
 2. **Show up now** on a promise (drop it on Show up now, or the button on its sheet) or on a nudge (the button on its
-   sheet; the promise-from-drop sheet with "Show up now instead" was retired 2026-12-15, `specs/011-one-tap-promise`). Not on a promise to yourself: there's no one to
-   show up for. With several friends, Text and Call start with who (one friend); the other kinds cover them all. One
+   sheet; the promise-from-drop sheet with "Show up now instead" was retired 2026-12-15, `specs/011-one-tap-promise`). With several friends, Text and Call start with who (one friend); the other kinds cover them all. One
    sheet per kind (frames `Show up · Text`,
    `· Call`, `· Think of them`, `· Play`, `· Give`, `· Help`, `· Meet up`):
    - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit by hand (tap it) or

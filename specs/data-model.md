@@ -10,13 +10,13 @@ erDiagram
     BUBBLE ||--|{ BUBBLE_MEMBER : "people in it"
     USER |o--o{ BUBBLE_MEMBER : "is in (v1.1: or a friend entry, for someone not on Nudge)"
     FRIEND |o--o{ BUBBLE_MEMBER : "is for"
-    FRIEND |o--o{ REGULAR : "is for (or a promise to yourself)"
+    FRIEND |o--o{ REGULAR : "is for"
     REGULAR |o--o{ BUBBLE : "makes one promise per date (only for repeating ones)"
     USER ||--o{ REMINDER : owns
-    FRIEND |o--o{ REMINDER : "is for (or Just me)"
+    FRIEND |o--o{ REMINDER : "is for (or nobody)"
     BUBBLE |o--o| REMINDER : "a promise has at most one"
     REMINDER ||--|{ REMINDER_PING : sends
-    USER ||--o{ NOTE : "one per day"
+    USER ||--o{ NOTE : "any number a day"
     NOTE ||--o{ NOTE_TAG : "lines tagged"
     FRIEND ||--o{ NOTE_TAG : "is tagged in"
     BUBBLE |o--o{ STAR_EVENT : earns
@@ -35,14 +35,14 @@ erDiagram
   a birthday, the current pips (closeness is asked when adding, only to fill in the rhythm), and optional pronouns
   (She/her, He/him or They/them, only for the chat's counts; decision 2026-12-22). It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
-- **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_member`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble with friends who aren't on Nudge is yours alone, even when it lists them (v1.1); their joining Nudge later changes nothing, and sharing it with someone on Nudge is a separate manual invite (v1.1). Each person's row also says which of their own friends it's for (empty on the row of someone not on Nudge, who is the maker's friend entry). A promise marked "Only you" still has its
-  friend: it means nobody else is in it. A promise to yourself has no friend (Q39). A nudge and a promise are the same thing with a
+- **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_member`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble with friends who aren't on Nudge is yours alone, even when it lists them (v1.1); their joining Nudge later changes nothing, and sharing it with someone on Nudge is a separate manual invite (v1.1). Each person's row also says which of their own friends it's for. A promise marked "Only you" still has its
+  friend: it means nobody else is in it. Every bubble has at least one friend (Tim, 2026-12-22). A nudge and a promise are the same thing with a
   different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
   history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names; most bubbles have no regular
   promise behind them.
-- **Reminders and pings.** A reminder belongs to a user, is for one friend or Just me, and sends one or more pings.
+- **Reminders and pings.** A reminder belongs to a user, is for one friend or nobody, and sends one or more pings.
   A promise can have at most one reminder. Reminders are never bubbles: no stars, no streak.
-- **Notes.** One note per user per day. A line can be tagged to a friend; only tagged lines ever reach the AI.
+- **Notes.** Any number a day, each with the day it was written (Tim, 2026-12-22). A line can be tagged to a friend; only tagged lines ever reach the AI.
 - **Stars, pips and streak are history, not totals.** Each star earned is a row (from a done bubble); each pip going
   up or down is a row; each rhythm change made by hand is a row; each missed day is a strike. The star count, a friend's pip history and the streak are worked
   out from those rows. Nothing edits or deletes a history row, except deleting its friend or the whole account, and emptying a

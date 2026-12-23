@@ -17,7 +17,7 @@ Status: DECIDED by the founder (2026-12-06; "Decided" below). The behaviour come
 
 F3 reads bubbles; it makes none. Promises are made in F4, Nudge's nudges in F5, and the answers (did it, promise,
 skip) come with hold and drop in F6. Until then, a staging-only "Fill Today with samples" row in Settings adds seven
-sample bubbles for your first friends, one of them a promise to yourself (decision G; never on production).
+sample bubbles for your first friends (decision G; never on production).
 
 ## The tables
 
@@ -50,7 +50,7 @@ the regular it came from (F5, F12), the v1.1 columns in #72.
 | `id` | uuid | v1.1 adds people who aren't on Nudge, so the key can't be (bubble, user). |
 | `bubble_id` | → `bubbles.id`, cascade | |
 | `user_id` | → `users.id`, cascade | Deleting your account deletes your rows. One row per person per bubble. |
-| `friend_id` | → `friends.id`, cascade, or empty | Which of **your** friends it's for; the database checks it's yours. Empty for a promise to yourself (B). |
+| `friend_id` | → `friends.id`, cascade | Which of **your** friends it's for; the database checks it's yours, and requires it (B). |
 | `state` | `open`, `done`, `skipped`, `missed`, `friend_cancelled`, `expired`; `open` to start | Your answer. |
 | `done_on` | date, or empty | Your local date it was done, set exactly when `state` is `done`. It can differ from `day` (done early). |
 | `created_at`, `updated_at` | timestamps | |
@@ -79,9 +79,7 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
   strip's. `contactId` is the friend's iPhone contact, left out when they have none: the phone reads its photo from
   Contacts (never uploaded, specs/003-friends "Names and contact photo") for the chip and the strip.
 - A bubble reads `{ id, kind, nudgeType, text, details, countsAs, stars, day, time, state, label, line, friend }`,
-  where `friend` is `{ id, name, contactId? }`, or null for a promise to yourself (B). Such a bubble counts in its day's
-  `done / total` but adds no one to `friends`. `stars` is its kind's stars (text 5, call 20, think of them 10, play 20, give 20, help 40, meet up 40),
-  and a promise to yourself a flat 5 whatever it counts as (decision B; F7's limits and Kept your word come later). `label` and `line` are the words on the bubble, made on the server in
+  where `friend` is `{ id, name, contactId? }`, never null (B). `stars` is its kind's stars (text 5, call 20, think of them 10, play 20, give 20, help 40, meet up 40) (F7's limits and Kept your word come later). `label` and `line` are the words on the bubble, made on the server in
   your time zone, like F2's status line (decision D): "Promise · 6 PM", "Rhythm · due Fri" with the line "This, or
   any catch-up by Fri", "Rhythm · 3 days overdue", "Birthday · today", "Nudge · today only" (a just-in-time nudge with
   no day of its own, as in the frames), "Nudge · Thu".
@@ -95,7 +93,7 @@ its own NudgeUI pull request.
 
 - **The person chip comes first**, then the label, title and line: a 20 pt photo circle and the short name (DM Sans
   12.5 bold; "Sam", or "Sam K." when two friends share a first name, which comes with F2's names, #137) on a white pill (corner radius 12, padding 2 / 8 / 2 / 2, a 1 pt stroke of #1C2742 at 10%). The
-  circle shows their contact photo, or initials on a grey gradient when there's none. A promise to yourself has no chip. No face
+  circle shows their contact photo, or initials on a grey gradient when there's none. No face
   on the bubble's edge.
 - **The kind stamp** sits on the edge, its centre on the circle at 45° top right, half over the edge: the maroon
   handshake for a promise, the blue calendar clock for a just-in-time nudge, the blue repeat for rhythm (the gold gift
@@ -126,9 +124,7 @@ Someone else's bubble never appears; the two-account test checks B's board never
 
 - **A.** Tables as above: a bubble has a list of members; each member's done is their own; deleting your account
   removes only you. Named `bubble_members` ("bubble person" was confusing; #72 matches).
-- **B.** Promises to yourself are allowed (Q39 decided): a bubble's friend is optional in the table, the API and the
-  app. F3 only stores and shows one (no chip) with a flat 5 stars whatever it counts as (Q39); its limits, Kept your word and streak rules
-  are F4's and F7's.
+- **B.** Every bubble has a friend: there are no promises to yourself (Tim, 2026-12-22, replacing Q39).
 - **C.** Within a rank, a bubble with a time goes first.
 - **D.** The server writes the label and line ("the backend should hold all that text"). Nudge's own titles never
   name the friend; the chip shows who. Your own words stay as written (F4 offers "Remove the name").
