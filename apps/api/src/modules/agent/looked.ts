@@ -1,6 +1,6 @@
 // What Nudge looked at, shown above its reply (specs/010-nudge-agent, "The chat feels like an agent"): written here
-// from what was sent to the AI and what code checked, never by the model, so a line can't claim a step that didn't
-// happen (Nudge has no tools).
+// from what was sent to the AI, the look-ups code ran for it (look-lines.ts) and what code checked, never by the model, so
+// a line can't claim a step that didn't happen.
 import type pg from "pg";
 import type { CountsAs } from "../../rules/stars.js";
 import { plainName } from "../../rules/friend-names.js";
@@ -15,7 +15,7 @@ export interface Looked {
   text: string;
   // What code found, shown when the line is opened: "Sat, Dec 26: nothing else planned". Empty for a notes line.
   details: string[];
-  // The friend whose notes went (tapping opens their page); null for a day line.
+  // The friend whose notes went (tapping opens their page); null for a day's or a look-up's line.
   friendId: string | null;
 }
 
@@ -27,11 +27,12 @@ export const notedFriends = (sent: AboutFriend[]): string[] =>
   sent.filter((friend) => friend.notes.length + friend.patterns.length > 0).map((friend) => friend.id);
 
 // One line for each friend in `noted`, then one for the day of the first promise card with a day: what's already on it,
-// and when you last caught up with its first friend. At most 3 lines, the day's kept.
+// and when you last caught up with its first friend. The look-ups' lines (`looks`) come first; at most 3 in all, the
+// day's before the friends'.
 export async function lookedAt(
   pool: pg.Pool,
   userId: string,
-  { told, noted, friends, today }: { told: Told; noted: string[]; friends: StoredFriend[]; today: string },
+  { told, looks, noted, friends, today }: { told: Told; looks: Looked[]; noted: string[]; friends: StoredFriend[]; today: string },
 ): Promise<Looked[]> {
   if (told.outcome !== "answered") return [];
   const day = await checkedDay(pool, userId, told, friends, today);
@@ -39,7 +40,10 @@ export async function lookedAt(
     const friend = friends.find((f) => f.id === id);
     return friend === undefined ? [] : [{ text: `Looked at your notes about ${plainName(friend.shortName)}`, details: [], friendId: id }];
   });
-  return [...notes.slice(0, LOOKED_MAX - (day === null ? 0 : 1)), ...(day === null ? [] : [day])];
+  // A look at the card's own day is the day's line already.
+  const first = looks.filter((look) => look.text !== day?.text);
+  const left = Math.max(0, LOOKED_MAX - first.length - (day === null ? 0 : 1));
+  return [...first, ...notes.slice(0, left), ...(day === null ? [] : [day])].slice(0, LOOKED_MAX);
 }
 
 async function checkedDay(pool: pg.Pool, userId: string, told: Told & { outcome: "answered" }, friends: StoredFriend[], today: string): Promise<Looked | null> {

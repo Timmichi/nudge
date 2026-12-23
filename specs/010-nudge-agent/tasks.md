@@ -68,7 +68,7 @@ change nothing the chat does until L6 offers the tools.
 - [x] **L6. The loop in `ai/tell.ts`** and the prompt's rules (when to look, words to search, numbers as found,
   nothing found said plainly), `shown`/`of` on each notes block, the number check. Shows, with Anthropic faked: the
   loop tests in the spec; the grammar budget test still passes.
-- [ ] **L7. `looked` lines from look-ups** (after A1, #815). Shows: each example line in the spec from the look-up
+- [x] **L7. `looked` lines from look-ups** (after A1, #815). Shows: each example line in the spec from the look-up
   run, details of up to 5, "Couldn't look at your notes" on a failure, still at most 3 lines.
 - [ ] **L8. Evals: "Looks things up"** (12 cases) and the look-up speed targets in `evals.md`; written, run by hand.
 - [ ] **L9. F: run the look-up evals by hand** on staging; then decide whether Voyage (spec 015, later) is needed.

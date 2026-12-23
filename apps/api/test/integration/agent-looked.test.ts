@@ -22,11 +22,17 @@ let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const message = (json: unknown): Message =>
   ({ content: [{ type: "text", text: JSON.stringify(json), citations: null }], stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 200 } }) as Message;
-// What the fake answers: a promise with Noah (f1) on `day`, or Nudge talking with no card.
-const fake: { answer: "card" | "talk"; day: string } = { answer: "card", day: "2031-09-17" };
+// What the fake answers: a promise with Noah (f1) on `day`, or Nudge talking with no card; `look` asks for
+// these look-ups first, and `empty` answers them with nothing.
+const fake: { answer: "card" | "talk"; day: string; look: [string, unknown][]; empty: boolean } = { answer: "card", day: "2031-09-17", look: [], empty: false };
 const ai: Ai = {
   ask: (request) => {
     if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(message({ harmful: false, self_harm: false }));
+    if (fake.empty && request.messages.length > 1) return Promise.resolve({ ...message({}), content: [] });
+    if (fake.look.length > 0 && request.messages.length === 1 && request.tools !== undefined) {
+      const content = fake.look.map(([name, input], i) => ({ type: "tool_use", id: `use_${String(i)}`, name, input }));
+      return Promise.resolve({ ...message({}), content, stop_reason: "tool_use" } as Message);
+    }
     if (fake.answer === "talk") return Promise.resolve(message(formAnswer({ kind: "talk", talk: "That's big news. How long is he away?" })));
     const card = {
       kind: "promise", ref: "", what: "Dinner with Noah", details: "", day: fake.day, dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "",
@@ -166,5 +172,35 @@ describe("what Nudge looked at", () => {
     const answer = await tell(a, "Dinner with Noah Wednesday at 7").finally(() => { failOn = null; });
     expect(answer).toMatchObject({ outcome: "answered", answer: { kind: "cards" }, looked: [] });
     expect(reported).toEqual(["The looked lines failed"]);
+  });
+
+  // Specs/010-nudge-agent, "What you see". Break: a look-up with no line, one under the lines about the card, the
+  // card's day said twice, or a resend with none (or with the words searched for, which are never kept).
+  it("puts the look-ups' lines first, and a resend's without what they found", async () => {
+    fake.answer = "card";
+    fake.day = "2031-09-17";
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    await noteAbout(a, noah, "Noah loves ramen, call 555-123-4567");
+    fake.look = [["find_notes", { words: ["ramen"], friends: [], when: "" }], ["days", { when: "Sep 17" }]];
+    const actionId = randomUUID();
+    const day = { text: "Checked your Wednesday", details: ["Wed, Sep 17: nothing else planned"], friendId: null };
+    expect((await tell(a, "Dinner with Noah Wednesday at 7", actionId)).looked).toEqual([
+      { text: "Looked at your notes for ramen", details: ["Noah, Sep 1: Noah loves ramen, call …"], friendId: null },
+      { text: "Looked at your notes about Noah", details: [], friendId: noah },
+      day,
+    ]);
+    const again = (await tell(a, "Dinner with Noah Wednesday at 7", actionId)).looked;
+    expect(again).toHaveLength(3);
+    expect(again).toEqual(expect.arrayContaining([{ text: "Looked at your notes", details: [], friendId: null }, { text: "Checked your plans", details: [], friendId: null }, day]));
+    // Break: a resend saying Nudge looked at notes its answer never read, as the call that did came back empty.
+    fake.answer = "talk";
+    fake.empty = true;
+    const second = randomUUID();
+    const first = await tell(a, "Who likes ramen?", second);
+    expect(first).toMatchObject({ outcome: "answered", looked: [] });
+    expect(await tell(a, "Who likes ramen?", second)).toEqual(first);
+    fake.look = [];
+    fake.empty = false;
   });
 });

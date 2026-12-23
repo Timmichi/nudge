@@ -24,6 +24,8 @@ import {
   type TellTrace,
   type Told,
 } from "../ai/tell.js";
+import type { LookupLog } from "../ai/calls.js";
+import type { Look } from "../ai/look-loop.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { Account, UserStore } from "../me/users.js";
@@ -32,6 +34,7 @@ import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
+import { keptLookLines, lookLines } from "./look-lines.js";
 import { lookedAt, notedFriends, type Looked } from "./looked.js";
 
 export interface AgentMessage {
@@ -98,6 +101,23 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
   const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
   return JSON.parse(withYourDetails(row.output_text, yours)) as Told & { noted?: string[] };
+}
+
+// The look-ups an answer was made with, as logged. Not those of a try before it that failed or came back empty: an answer
+// after one never read what they found, and each of a try's rows has the same time. So nothing says which ran first: they
+// come in an order of their own, the same at every resend.
+async function keptLooks(pool: pg.Pool, userId: string, actionId: string): Promise<LookupLog[]> {
+  const { rows } = await pool.query<{ lookups: LookupLog[] }>(
+    `select lookups from ai_calls
+     where user_id = $1 and action_id = $2 and purpose = 'look_up' and lookups is not null
+       and created_at > coalesce((
+         select max(created_at) from ai_calls
+         where user_id = $1 and action_id = $2 and ((purpose = 'tell' and result <> 'ok') or (purpose = 'look_up' and lookups is null))
+       ), '-infinity')
+     order by lookups::text`,
+    [userId, actionId],
+  );
+  return rows.flatMap((row) => row.lookups);
 }
 
 // The one friend whose short name is in the message as a whole name ("Noah", "Noah's", "Sam K."); null for none, or for
@@ -332,18 +352,19 @@ export function createAgent(
     },
   };
 
-  // The answer with what Nudge looked at: the friends whose notes went with the message, and the day code checked. A new
-  // answer's `keep` saves whose notes went. The lines are extra: a problem with them never loses the answer itself.
+  // The answer with what Nudge looked at: its look-ups, the friends whose notes went with the message, and the day
+  // code checked. A new answer's `keep` saves whose notes went. The lines are extra: a problem with them never loses
+  // the answer itself.
   async function withLooked(
     userId: string,
     told: Told,
-    about: { noted: string[]; yours: StoredFriend[]; today: string },
+    about: { looks: () => Looked[] | Promise<Looked[]>; noted: string[]; yours: StoredFriend[]; today: string },
     keep?: () => Promise<void>,
   ): Promise<AgentAnswer> {
     if (told.outcome !== "answered") return told;
     try {
       await keep?.();
-      return { ...told, looked: await lookedAt(pool, userId, { told, noted: about.noted, friends: about.yours, today: about.today }) };
+      return { ...told, looked: await lookedAt(pool, userId, { told, looks: await about.looks(), noted: about.noted, friends: about.yours, today: about.today }) };
     } catch (error) {
       // The error's name only: its message can hold the answer's words.
       ai?.report("The looked lines failed", error instanceof Error ? error.name : "unknown");
@@ -368,7 +389,9 @@ export function createAgent(
     if (user === null) return { outcome: "not_found" };
     if (resent !== null) {
       const { noted = [], ...told } = resent;
-      return withLooked(userId, told, { noted, yours: await friends.list(userId, user.timeZone), today: todayFor(user, now).date });
+      const [yours, today] = [await friends.list(userId, user.timeZone), todayFor(user, now).date];
+      const looks = async () => keptLookLines(await keptLooks(pool, userId, message.actionId), yours, today);
+      return withLooked(userId, told, { looks, noted, yours, today });
     }
     const stopped = await gate(pool, userId, now, message.text, on.tell && ai !== null);
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
@@ -397,9 +420,10 @@ export function createAgent(
       saved: await savedPromises(pool, userId, today),
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
-    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep);
+    let looked: Look[] = [];
+    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran) => { looked = ran; });
     const noted = notedFriends(about);
-    return withLooked(userId, told, { noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
+    return withLooked(userId, told, { looks: () => lookLines(looked, yours, today), noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
   }
 
   // Your friends, the one the message is about, and what's sent about the friends the chat is about.
