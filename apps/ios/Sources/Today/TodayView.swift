@@ -585,12 +585,12 @@ private struct BoardClip: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        // A little room above the top too: only the bottom edge keeps bubbles off the tray; at the top a hard edge would
-        // cut glows and shadows into a straight line.
+        // Room above the top and below the bottom for glows and shadows, which a hard edge would cut into a straight
+        // line (Tim, 2026-12-22). The floor keeps the bubbles themselves off the row and the tray.
         Path(
             CGRect(
                 x: rect.minX, y: rect.minY - NudgeBoard.topBleed, width: rect.width,
-                height: rect.height + NudgeBoard.topBleed + below))
+                height: rect.height + NudgeBoard.topBleed + max(below, NudgeBoard.shadowBleed)))
     }
 }
 

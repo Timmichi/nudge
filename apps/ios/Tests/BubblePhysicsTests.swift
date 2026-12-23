@@ -479,4 +479,112 @@ struct BubblePhysicsTests {
         #expect((physics.body("b")?.opacity ?? 0) > 0.99)
         #expect((physics.body("a")?.opacity ?? 1) < 0.1)
     }
+
+    /// Four spots on a phone's board, and four bubbles big enough to press together there.
+    private static let crowdedSpots = [
+        CGPoint(x: 201, y: 239), CGPoint(x: 100.5, y: 86), CGPoint(x: 305.5, y: 91), CGPoint(x: 201, y: 401.5),
+    ]
+    private static let crowdedRadii: [(String, CGFloat)] = [("a", 79), ("b", 65), ("c", 93), ("d", 107)]
+
+    private func crowded(inPlace: Bool) -> BubblePhysics {
+        var physics = BubblePhysics()
+        physics.arrange(
+            Self.crowdedRadii.map(\.0), on: Self.crowdedSpots, entry: CGPoint(x: 482, y: 239), floor: 415, width: 402,
+            inPlace: inPlace)
+        for (id, radius) in Self.crowdedRadii { physics.setRadius(radius, for: id) }
+        return physics
+    }
+
+    /// The furthest any bubble goes in one frame over `seconds`, at the rate the board asks for.
+    private func furthestInAFrame(_ physics: inout BubblePhysics, seconds: Double) -> CGFloat {
+        var furthest: CGFloat = 0
+        var time = 0.0
+        var frame = 1.0 / 120
+        while time < seconds {
+            let before = physics.bodies.map(\.position)
+            let pace = physics.step(frame)
+            for (from, body) in zip(before, physics.bodies) {
+                furthest = max(furthest, hypot(body.position.x - from.x, body.position.y - from.y))
+            }
+            time += frame
+            frame = pace == .full ? 1.0 / 120 : 1.0 / 30
+        }
+        return furthest
+    }
+
+    /// Breaks if bubbles resting pressed together are kicked each time the frame rate changes (Tim, 2026-12-22).
+    @Test func aCrowdedBoardRestsWithoutKicks() {
+        var physics = crowded(inPlace: false)
+        _ = furthestInAFrame(&physics, seconds: 8)
+        #expect(furthestInAFrame(&physics, seconds: 10) < 1)
+    }
+
+    /// Breaks if another day's bubbles slide in on their spots and drop to where they rest a moment later.
+    @Test func anotherDaysBubblesArriveWhereTheyRest() {
+        var physics = crowded(inPlace: true)
+        physics.settle()
+        #expect(physics.bodies.allSatisfy { $0.opacity == 1 })
+        #expect(furthestInAFrame(&physics, seconds: 3) < 1)
+    }
+
+    /// Breaks if a bubble's badge can end up under the bubble above it, washed out (Tim, 2026-12-22).
+    @Test func theLowerOfTwoBubblesIsInFront() {
+        var physics = crowded(inPlace: true)
+        physics.settle()
+        let topDown = physics.bodies.sorted { $0.spot.y < $1.spot.y }
+        for (upper, lower) in zip(topDown, topDown.dropFirst()) where upper.spot.y < lower.spot.y {
+            #expect(upper.depth < lower.depth)
+        }
+    }
+
+    /// Breaks if bubbles show before every one is measured, when none can be put where it rests.
+    @Test func anotherDaysBubblesStayHiddenUntilMeasured() {
+        var physics = BubblePhysics()
+        physics.arrange(
+            ["a", "b"], on: Self.crowdedSpots, entry: CGPoint(x: 482, y: 239), floor: 415, width: 402, inPlace: true)
+        physics.setRadius(79, for: "a")
+        physics.settle()
+        _ = physics.step(1.0 / 120)
+        #expect(physics.bodies.allSatisfy { $0.opacity == 0 })
+    }
+
+    /// Breaks if bubbles that glided home over each other after a hold are pushed apart in one frame.
+    @Test func bubblesThatOverlapAfterAHoldEaseApart() {
+        var physics = crowded(inPlace: false)
+        _ = furthestInAFrame(&physics, seconds: 5)
+        physics.hold("a", radius: 60)
+        physics.heldPoint = CGPoint(x: 300, y: 560)
+        for _ in 0..<60 { _ = physics.step(1.0 / 120) }
+        physics.hold(nil)
+        _ = furthestInAFrame(&physics, seconds: 0.75)
+        #expect(furthestInAFrame(&physics, seconds: 3) < 3)
+    }
+
+    /// Breaks if a bubble let go on the strip is blocked by its neighbours on the way home: it hung below them for two
+    /// seconds, then slipped past (2026-12-23).
+    @Test func aBubbleLetGoOnTheStripGoesStraightHome() throws {
+        let strip = BubbleStrip(zone: CGSize(width: 402, height: 415))
+        let ids = ["a", "b", "c", "d", "e", "f"]
+        var physics = BubblePhysics()
+        var laidOut = strip
+        laidOut.set(ids, glideToStart: false)
+        physics.arrange(
+            ids, on: ids.indices.map { laidOut.target($0).spot }, entry: entry, floor: 415, inOrder: true)
+        physics.follow(Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($1, laidOut.target($0)) }))
+        for id in ids { physics.setRadius(90, for: id) }
+        _ = furthestInAFrame(&physics, seconds: 6)
+        let before = try #require(physics.body("a")?.position)
+        physics.hold("a", radius: 75)
+        physics.heldPoint = CGPoint(x: 230, y: 380)
+        for _ in 0..<120 { _ = physics.step(1.0 / 120) }
+        physics.hold(nil)
+        _ = physics.step(1.0 / 120)
+        // In front of the ones it passes until it's nearly home.
+        #expect(physics.landing == "a")
+        for _ in 0..<120 { _ = physics.step(1.0 / 120) }
+        #expect(physics.landing == nil)
+        let after = try #require(physics.body("a")?.position)
+        // Within the bob, up to 4 pt either way.
+        #expect(hypot(after.x - before.x, after.y - before.y) < 10)
+    }
 }
