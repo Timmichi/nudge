@@ -97,6 +97,16 @@ describe("PUT /v1/notes/one/:id", () => {
   it("says when a line needs the crisis card", async () => {
     expect((await write(a, "I want to kill myself")).crisis).toBe(true);
   });
+
+  // A save got through and only its answer was lost, so the app sends the same words again to hear it. Break: the crisis
+  // card never shown for them; or an old crisis line showing it again each time another line of its note is changed.
+  it("says it again when the same words are sent again, and not for another line's change", async () => {
+    const note = await write(a, "I want to kill myself");
+    const again = await save(a, note.id, note.version, note.lines);
+    expect(again.json<Note>().crisis).toBe(true);
+    const more = await save(a, note.id, again.json<Note>().version, [...note.lines, line("Call Noah")]);
+    expect(more.json<Note>()).toMatchObject({ crisis: false, lines: [{ text: "I want to kill myself" }, { text: "Call Noah" }] });
+  });
 });
 
 describe("deleting a note", () => {
