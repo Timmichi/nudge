@@ -11,6 +11,23 @@ nudge from your note` (all FINAL on the board). Rules marked **(new)** come from
 On 2026-12-22 Tim decided the chat finds a friend's lines by meaning (section "Notes found by meaning"); later the
 same day that became a later step, behind the chat's notes look-up (spec 010, "The chat looks things up").
 
+## One running list (Tim, 2026-12-22)
+
+Board "Exploring · notes as one list" (DECIDED). This is the rule wherever a passage below still speaks of a page a day.
+It's built last of the four rules, after the note titles are gone (#873, #874, #875). Until then the "Tables" and
+"Routes" below describe the app as it is; the new ones are shown to Tim before they're built.
+
+- **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
+- **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
+- **A composer at the top** asks "What's new with your friends?", with the mic. As you write, chips show the friends and
+  dates Nudge spotted. Save adds the note to the top of the list.
+- **Tap a face** in the row under it to see only that friend's notes; the composer then asks "What's new with Noah?".
+  Everyone goes back to the whole list.
+- **A long note is cut short with "More"** and opens on its own screen.
+- **Notes are opened, saved and deleted one by one,** not by day, and the list can be asked for one friend's notes.
+- **Existing day pages become one note each,** with their date, lines and tags.
+- What the AI reads doesn't change: lines, each with the day it was written.
+
 ## Later: notes found by meaning (was for Tim's OK, 2026-12-22)
 
 Not for OK now. The chat's notes look-up (`find_notes`, spec 010 "The chat looks things up") comes first: Claude picks
@@ -100,10 +117,9 @@ can be tagged to friends (`note_tag`). Lines come from "Anything to remember abo
 - The chat's answers name the note and its date.
 - Nudge counts how often Tim changes each field the AI filled in on a card.
 
-**The page is the day; the line is what the AI reads (new).** Notes stay a daily journal: one page a day, no folders,
-no topic notes (Tim: "maybe we can be more opinionated about it"). Order comes from tags and search: a line tagged to
-Noah shows on Noah's page. Nudge isn't a general notes app. The AI never reads a whole page; it reads lines, and each
-line carries what it needs:
+**The line is what the AI reads (new).** Notes are one running list (above), with no folders and no topic notes. Order
+comes from tags and search: a line tagged to Noah shows on Noah's page. Nudge isn't a general notes app. The AI never
+reads a whole note; it reads lines, and each line carries what it needs:
 - **Its written day:** the Nudge day the line was first written. A line added to Monday's page on Wednesday was
   written Wednesday, so "next week" in it means the week after Wednesday. Editing a line never moves its day, so a
   typo fixed in a 3-week-old "Noah is sick" is still 3 weeks old, to the AI and to the nightly job.
@@ -349,9 +365,8 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
 
 ## What you can do when F8 is done
 
-1. **Open Notes and write today's page.** Opening Notes on a new day makes today's note. It has no title:
-   the date ("Sunday, Dec 20") heads its page, its row in the list and its row in Recently deleted. A line ends at a
-   line break. Earlier days can be edited.
+1. **Open Notes and write what's new** in the composer ("One running list"). A line ends at a line break. Any note
+   can be edited.
 2. **Write "Priya got the Figma job"** and Priya's tag appears on the line. Tap a tag to remove or change it. Tap the
    empty tag spot at the end of a line to add one: your friends, with **Me** at the top for a line about yourself.
    Nudge's reading call can also tag a line Me; one tap removes it.
@@ -364,8 +379,8 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
 6. **Speak a note.** The mic records up to 10 minutes and the phone turns it into words on today's page. **Tidy**
    cleans up only the words from the mic, before they join the page (AI job 4; decision 8), and returns one line per
    thought, so a spoken note arrives already split into lines.
-7. **Up to 20,000 characters a day,** drawn line by line so long pages stay smooth; a line holds up to 2,000. At the
-   limit: "Today's note is full. Delete some lines to add more."
+7. **Up to 20,000 characters a note,** drawn line by line so long pages stay smooth; a line holds up to 2,000. At the
+   limit: "This note is full. Delete some lines to add more."
 8. **Paste a big block of text (Tim, 2026-12-21).** Code splits it into lines at its line breaks, never the AI. A
    single pasted paragraph over 2,000 characters splits at the last full sentence end (". ", "! ", "? ") before
    2,000, and again in the rest, or at 2,000 if no sentence ends before it. Nudge never splits a paragraph under

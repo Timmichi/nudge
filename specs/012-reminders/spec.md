@@ -85,7 +85,7 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 ## Acceptance criteria
 
 - A reminder can't be made without WHAT; one with No day yet has no ping and is in the tray every day until done or
-  given a day; one with a day and no ping never pings and is in the tray from its day; one friend or Just me.
+  given a day; one with a day and no ping never pings and is in the tray from its day; one friend or nobody.
 - Each ping arrives once, at its time in your current time zone, on a physical iPhone with Nudge closed (staging).
 - A done, deleted, switched-off or No day yet reminder never pings; a called-off promise's reminder never pings; Undo
   of the call-off brings its pings back.
@@ -115,7 +115,10 @@ and details he can see at a glance.
 - **WHAT is the card's big title, as on a promise card** (Tim, 2026-12-22): no box, "What to remember?" in quiet ink
   until typed, the pencil after the words once the keyboard is away. A blank card opens as a new promise does: the
   sheet rises to full height in one motion, then the keyboard comes.
-- **Who it's for, then the day and its pings:** a chip for who it's for beside "+ Details", and under them one card
+- **Who it's about, by itself** (Tim, 2026-12-22): the card has no friend picker. A friend named in WHAT ("Get Sam a
+  gift") shows as a face and name with a × under the words; one tap on × removes it. With nobody named, nothing shows.
+  Opened from a friend's page, that friend's face is there from the start.
+- **Then the day and its pings:** beside the face, "+ Details", and under them one card
   with the day and the pings ("The day and its pings"). Repeats will go on the day (spec 016).
 - **Details waits** behind "+ Details" until tapped. The card keeps one
   height from the start, with room for Details, so nothing jumps when it opens.
@@ -141,6 +144,21 @@ and details he can see at a glance.
   its own close, the reminders button, a tap on the page, another tab, another day, holding a bubble, the action bar
   or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
   Reminder opens over the tray, so it's still open when the card closes; ＋ Promise and Make it a promise do the same.
+
+## Promise it? (Tim, 2026-12-22)
+
+Board "Exploring · one job each" (DECIDED). A reminder about a friend is sometimes a promise, so Nudge may ask, on
+Today, right after a reminder is saved by hand. The app decides from the words, with no AI, only when a friend is on the
+reminder, and asks once per reminder.
+
+- **Getting something for them** (get, buy, order, pick up): "Get Sam a gift" asks "Also promise to give it to Sam?"
+  with **Today**, **Tomorrow** and **Pick a day**. The promise is "Give Sam the gift". The reminder stays.
+- **Being in touch or showing up** (call, text, visit, meet): "Call Mom tonight" asks "Make this a promise instead?" with
+  **Keep as reminder** and **Promise it**. Promise it makes the promise on the reminder's day, and the promise replaces
+  the reminder. A promise needs a day, so a reminder with none opens the promise card to pick one.
+- **Any other words get no question.**
+- **How it looks:** a small card in place of the ＋ chips, and a faint bubble on Today marked "PROMISE?". Tapped, the
+  bubble fills in and the pill says "Promised for today · Undo". × or doing nothing leaves the reminder as it is.
 
 ## The day and its pings (design A, Tim, 2026-12-22)
 

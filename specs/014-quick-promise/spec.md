@@ -12,20 +12,20 @@ why: `docs/history.md`, 2026-12-16.
    bar's row. ＋ Note says "Notes are coming soon" until notes are built (F8), as ＋ Reminder does until F11. Other
    tabs keep the orb; the chips show there only above the box.
 2. **The New promise sheet opens on "Who's it for?"** at full height, with the keyboard up and the cursor in the big
-   title. Under it a row of faces: Me first, then your friends in the Friends tab's order (Needs you, This week,
-   everyone else, then those taking a break). Typing narrows the faces by name; the first one has a ring, and Return
-   picks it (with nothing typed, that's Me). "Tap a face or type a name. Return picks Me." sits under the faces.
-3. **Me and friends never mix.** Picking Me hides your friends; tapping Me again brings them back. Picking a friend
-   hides Me; tap more faces to add them, at most 5 (the server's limit), and tap a picked face to take it off. The
-   eyebrow says who: "NEW PROMISE · JUST ME", "NEW PROMISE · NOAH & PRIYA". Taking the last face off goes back to
-   "Who's it for?": typing narrows the faces again, Return picks, and Promise it waits for a pick. Words already typed
+   title. Under it a row of faces: your friends in the Friends tab's order (Needs you, This week,
+   everyone else, then those taking a break). With nothing typed no face has a ring, so nobody looks picked already
+   (2026-12-22): "Tap a face or type a name." sits under the faces, and Return picks nobody and leaves the keyboard up.
+   Typing narrows the faces by name; the first match has a ring, the line adds "Return picks Noah.", and Return picks it.
+3. **A promise needs a friend** (Tim, 2026-12-22; there is no Me). Tap more faces to add them, at most 5 (the
+   server's limit), and tap a picked face to take it off. The eyebrow says who: "NEW PROMISE · NOAH & PRIYA". Taking the last face off goes back to
+   "Who's it for?" as in point 2: no ring until something is typed, and Promise it waits for a pick. Words already typed
    for What are kept, hidden while on Who, and come back with the next pick (Tim, 2026-12-16).
-4. **After a pick, the cursor is on What** in the same title, empty: "What will you do?" (Me) or "What will you do for
+4. **After a pick, the cursor is on What** in the same title, empty: "What will you do for
    Noah & Priya?". The name typed to find them goes with the pick; it never becomes the promise's words. The faces stay, so another tap adds someone without moving the cursor.
 5. **The keyboard's Return walks the steps:** Who, What, Day, Time. It reads "next", and "done" on Time.
    - **Day:** the Day row becomes a small field and the keyboard stays up. On the keyboard's top edge: Today and the
      next 6 days ("Today", "Tomorrow", then "Thu 26"), then "More days…". Each shows who's already on that day, as
-     Today's strip does: two faces, then "+2"; a dot for a promise to yourself. The sheet's day is lit first.
+     Today's strip does: two faces, then "+2". The sheet's day is lit first.
      Typing narrows them: "fri" lights Fri 27, "tom" Tomorrow, "27" the next 27th. Return takes the lit one.
      "More days…" opens the Day page (`specs/013-edit-in-place`, "Moving the day"), where each day shows who's on
      it and the list under the month says what's on the picked day ("Movie night with Noah · 8 PM").
@@ -53,7 +53,7 @@ card once it's picked.
 
 Tap ＋ Promise on Today. The keyboard is up on "Who's it for?". Tap Noah, then Priya. Type "Dinner at Bestia",
 Return. Type "fri", Return (Fri 27, which already shows Noah and Leo). Type "7", Return (7 PM). Tap Promise it.
-For yourself: tap ＋ Promise, Return (Me), type "Gym", Return, Return, Return, tap Promise it.
+"Gym" is for nobody else, so it's a reminder: tap ＋ Reminder.
 
 ## Later
 

@@ -8,7 +8,7 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
 ## What you can do when F4 is done
 
 1. **Make a promise** from ＋ Promise on Today, Coming up's + or a friend's page (since 2026-12-16 it opens on
-   "Who's it for?", then What, Day and Time on the keyboard: `specs/014-quick-promise`): the person chip (one or more friends, or "Just you"),
+   "Who's it for?", then What, Day and Time on the keyboard: `specs/014-quick-promise`): who it's for (one or more friends; with nobody picked the sheet asks "Who's it for?" and Promise it stays faint),
    What (at most 40 characters, a counter from 30, "Remove the name"), Details, the day on a month calendar that
    shows what's on each day (two faces then "+3", maroon sections, "Show less" / "Show month"; any day can be picked,
    with no warning; it starts on the day Today's strip shows when ＋ Promise is tapped there, else today, Tim
@@ -28,8 +28,7 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    then "Sam cancelled" with Sam's face and "No penalty", then Call it off with "Counts as broken": bordered options
    with a second line, 2026-12-14). Both are quiet buttons, like Skip: setting a promise aside is never maroon (2026-12-13). Then "Still want to…?": Pick a new day, Remind me, Skip. After "Sam cancelled":
    "Sam can't make it. Another day?" / "Plans change. Pick one that works for you both.", the next 7 days as tiles,
-   "Another date…", and a quiet "Went anyway? Mark it done" ("I went anyway"). A promise to yourself gets the same sheets, without the pip line or
-   "… cancelled".
+   "Another date…", and a quiet "Went anyway? Mark it done" ("I went anyway").
 6. **Undo** a move, a call-off or a done for 6 s, from the toast under the strip (F7's toast).
 7. **"We caught up"** from a friend's menu: pick what you did, the date (today, or "Earlier?" for the six days
    before as tiles), an optional "Anything to remember about Leo?".
@@ -59,13 +58,13 @@ below is safe to repeat for that reason.
 9. Undo for move, call-off and done, through `bubble_changes`.
 10. On its day only the day is locked; a person can be added, not swapped.
 11. Several friends on one private promise in v1; `visibility` is `private` until v1.1.
-12. Promises to yourself get the same sheets as friend promises (reverses #127's "warns of nothing").
+12. Replaced 2026-12-22: there are no promises to yourself. A promise has at least one friend.
 13. "Sam cancelled" costs nothing; "I went anyway" earns stars and a streak day but isn't a catch-up with Sam.
 14. "We caught up" is a done bubble of kind `caught_up`, built in F4.
 15. Retry ids, 404 not 403, and no `null` in requests stay as drafted.
 16. `makes_up_for_bubble_id` names the promise a Pick a new day promise makes up for.
 17. Stars per friend on a promise with several friends; at most 5 friends, checked by the server.
-18. Star values doubled (Text 10 … meet up 80, a promise to yourself 10, 30 a day from yourself, 800 a week): the
+18. Star values doubled (Text 10 … meet up 80, 800 a week): the
     bonus is always half, no rounding.
 19. Kept your word is half of the smaller of the promised kind and the kind done.
 20. A promise restored after its day passed comes back `cancelled`, so restoring never breaks a promise.
@@ -86,11 +85,11 @@ A foreign key is named `<role>_<table singular>_id`, or `<table singular>_id` wh
 | `visibility` | `private`, the default and only value in v1 | v1.1 adds `shared` (linked friends see it), which needs linking. |
 | `deleted_at` | timestamptz(3), or empty | In Recently deleted since then. |
 
-**`bubble_members`**: one row of yours per friend on the promise (one with no friend for a promise to yourself).
+**`bubble_members`**: one row of yours per friend on the promise, at least one.
 
 | Column | Change | Why |
 |---|---|---|
-| unique key | `(bubble_id, user_id)` → `(bubble_id, user_id, friend_id)` `NULLS NOT DISTINCT` | Several friends on a promise; still one row for a promise to yourself. Postgres 15+ syntax, written by hand in the migration (Prisma can't say `NULLS NOT DISTINCT`); the old index is dropped in its own migration (`0008`). |
+| unique key | `(bubble_id, user_id)` → `(bubble_id, user_id, friend_id)` `NULLS NOT DISTINCT` | Several friends on a promise. Postgres 15+ syntax, written by hand in the migration (Prisma can't say `NULLS NOT DISTINCT`); the old index is dropped in its own migration (`0008`). |
 | `promised_on` | new: date, or empty | Your local date this friend was promised (the bubble became a promise, or they were added). The API sets it for every promise row. |
 | `state` | adds `cancelled` | Called off before its day: no cost; the friend's history still shows it. |
 | `stars_earned` | new: integer, or empty | What this row earned when done (kind and bonus), fixed then, so a later move or edit of the others' part never changes it. |
@@ -135,12 +134,10 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   is on its first day: never moved, or moved back to it (Tim, 2026-12-16); a make-up's never is. The bonus is half the stars of
   the smaller of `promised_counts_as` and what it counts as when done, which earns the kind's stars (promised Meet
   up, did a Text: 10 + 5). A person added on its day earns no bonus for their part.
-- **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80;
-  a promise to yourself 10; the bonus always whole). They show on the bubble and in the done pill only, never while
+- **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80; the bonus always whole). They show on the bubble and in the done pill only, never while
   choosing (counts as, "We caught up", sheets, menus; F7), apart from the Day page's bonus line (2026-12-16, OK'd
   by Tim) and the sheet's line before its day. "I went
-  anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
-  spaces) on the same day pay once (Undo on the paid one gives the next one kept its own award, bonus only if it earned one). Until F7 there are no limits and no star records: the total is the sum of your rows'
+  anyway" earns as if for Sam, bonus included. Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
   the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
 - **Catch-ups**: keeping a promise sets each friend's `friends.last_caught_up_on` in the same transaction; Undo
@@ -178,7 +175,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (`[]` = just you; at most 5, else 400) | 201 the promise. 200 if `id` is already yours (a retry). 400 bad fields or a past day. 404 not your friend. 409 `id_taken`. |
+| `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (1 to 5) | 201 the promise. 200 if `id` is already yours (a retry). 400 `no_friend` with nobody on it, `past_day`, or `bad_request`. 404 not your friend. 409 `id_taken`. |
 | `PATCH /bubbles/:id` | `actionId` with a move; any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 404 not your friend. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
 | `POST /bubbles/:id/done` | `{ actionId, friendIds? }` | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, changeId }` (`streak` joins in F7, which builds it). On a `friend_cancelled` row: "I went anyway" (the follow-up sends Sam's id). A known `actionId`: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
 | `POST /bubbles/:id/call-off` | `{ actionId, friendIds?, countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. A known `actionId`: 200. |
@@ -194,8 +191,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `GET /coming-up` | | 200 `{ days: [{ date, name, items }], months: [{ month, name, count, days }] }`: everything ahead. |
 
 - **A promise reads** as F3's bubble plus `place`, `firstDay`, `keptYourWord` (the bonus is still on offer),
-  `bonusStars`, `makesUpForBubbleId`, and `friends: [{ id, shortName, contactId, state, doneOn }]` (`[]` for a promise to
-  yourself). On Today it replaces F3's single friend once the app reads it (step 8); until then Today also sends
+  `bonusStars`, `makesUpForBubbleId`, and `friends: [{ id, shortName, contactId, state, doneOn }]`, at least one. On Today it replaces F3's single friend once the app reads it (step 8); until then Today also sends
   `friend`, the first friend still on it, so the app builds unchanged (each merge's Nudge Staging build reads the new
   fields; a build that includes the change opening the server's answers (2026-12-13) skips fields it doesn't know; an earlier
   build can't read them).
