@@ -1,7 +1,7 @@
 // The chat's look-ups (specs/010-nudge-agent, "The chat looks things up", and tools.md): the four read tools as Claude
 // reads them, and the check on what it fills in. Claude names a friend by the label it was sent ("f2") and days by the
-// user's words; code turns them into your friend and real days here, so an id or a date never comes from Claude. Not
-// offered to the chat until the loop is built (tasks.md, L6).
+// user's words; code turns them into your friend and real days here, so an id or a date never comes from Claude. The
+// loop that runs them is look-loop.ts.
 import type { Tool } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { askedDays, type DayRange, type Toward } from "../../rules/asked-days.js";
@@ -91,8 +91,10 @@ for what the user has on, whether they're free, or what they did on a day. It do
 Nudge.`,
 };
 
-// The tools as the request sends them, always in this order so they stay cached. Never `strict`: that adds each tool to
-// the grammar the answer form already fills (probed 2026-12-22), so checkLookup checks what comes back.
+export const isLookupName = (name: string): name is LookupName => Object.hasOwn(inputs, name);
+
+// The tools as the request sends them, always in this order so they stay cached. Without `strict`, which saves no room
+// beside the answer form (probed 2026-12-22): checkLookup checks what comes back.
 export const LOOKUPS: Tool[] = (Object.keys(inputs) as LookupName[]).map((name) => {
   const { properties, required = [], additionalProperties } = z.toJSONSchema(inputs[name]);
   return { name, description: descriptions[name].replaceAll("\n", " "), input_schema: { type: "object", properties, required, additionalProperties } };
