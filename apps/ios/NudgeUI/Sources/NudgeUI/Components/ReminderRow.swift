@@ -215,7 +215,7 @@ public struct ReminderRow: View {
                         .lineLimit(1)
                         if let peek {
                             Text("·").accessibilityHidden(true)
-                            NoteMark(action: peek)
+                            NoteMark(onGreen: onGreen, action: peek)
                                 .anchorPreference(key: NoteMarkKey.self, value: .bounds) { $0 }
                         }
                         // Last on the line, at a fixed size: a long name is cut short before it moves.
@@ -353,7 +353,7 @@ public struct ReminderRow: View {
 }
 
 /// The pencil at the end of the quiet line: the whole card, for more than one quick change (Tim, 2026-12-22). Drawn
-/// as a small quiet glyph, no pill, so the row gains no bubble.
+/// as a small quiet glyph, no pill, so the row gains no bubble. In the line's own colour, so a swipe turns it white too.
 private struct PencilMark: View {
     let what: String
     let action: () -> Void
@@ -361,7 +361,6 @@ private struct PencilMark: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "pencil").font(NudgeFont.body(12, .semibold, relativeTo: .caption))
-                .foregroundStyle(NudgeColor.inkSoft)
                 .frame(width: 22, height: 16)
                 // Drawn 22 by 16; the tap area is the full 44.
                 .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -373,15 +372,17 @@ private struct PencilMark: View {
     }
 }
 
-/// The note mark on a row with details: a small pill with a note, tapped to see them (Tim, 2026-12-21).
+/// The note mark on a row with details: a small pill with a note, tapped to see them (Tim, 2026-12-21). On a
+/// swipe's green it's the line's white on a faint white pill, the same in light and dark.
 private struct NoteMark: View {
+    let onGreen: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "note.text").font(NudgeFont.body(10, .semibold, relativeTo: .caption2))
-                .foregroundStyle(NudgeColor.inkSoft)
-                .frame(width: 22, height: 16).background(NudgeColor.field, in: Capsule())
+                .frame(width: 22, height: 16)
+                .background(onGreen ? NudgeColor.onFill.opacity(0.2) : NudgeColor.field, in: Capsule())
                 // Drawn 22 by 16; the tap area is the full 44.
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
@@ -650,9 +651,9 @@ public struct ReminderTrayStates: View {
             ReminderRow(
                 what: "Ask Sam which size he wants, and if the shop on Elm St can print his name on the back",
                 time: "Pings Sat 9 AM", bell: true, who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
-            // Swiped right: past the line, and filling with green.
+            // Swiped right: past the line, and filling with green, its marks white too.
             ReminderRow(
-                what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {},
+                what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {}, peek: {}, open: { _ in },
                 swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true))
             ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
             // Only done ones, folded.
