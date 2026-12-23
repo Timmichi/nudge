@@ -305,7 +305,7 @@ struct HomeView: View {
                 }
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
-                .onChange(of: chat.crisisShown) { _, shown in if shown { chatShown = true } }
+                .onChange(of: chat.crisisShown, initial: true) { _, shown in if shown { chatShown = true } }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
                 .onChange(of: chatShown) { _, shown in
@@ -378,6 +378,8 @@ struct HomeView: View {
         }
         // Whether notifications are on, read on each open (they can be turned off in iOS Settings meanwhile).
         .task { await push.refresh() }
+        // Help for words still waiting for an answer when the app closed (spec 010, decision 5).
+        .task { await chat.checkForHelp() }
         // This phone's address, sent each time iOS gives it (each open), so pings come to the account signed in here.
         .task(id: push.registrations) {
             guard let token = push.token else { return }
@@ -402,6 +404,7 @@ struct HomeView: View {
             guard old != .active && new == .active && wentToBackground else { return }
             wentToBackground = false
             Task { await push.refresh() }
+            Task { await chat.checkForHelp() }
             // Back from a Show up now: how did it go? (asked again once Today has read the board)
             today.cameBack()
             // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when
@@ -421,7 +424,7 @@ struct HomeView: View {
 
     /// Signing out clears the chat, so the next account never sees it.
     private func signOutClearingChat() async {
-        chat.clear()
+        chat.forget()
         await signOut()
     }
 

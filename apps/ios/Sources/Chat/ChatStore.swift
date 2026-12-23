@@ -32,7 +32,7 @@ import Observation
     var editWords = ""
 
     /// A message sent and not answered yet: Try again resends it with the same action id.
-    struct Waiting: Equatable {
+    struct Waiting: Equatable, Codable {
         let actionId: String
         /// Your words in the chat.
         var you = UUID()
@@ -41,9 +41,11 @@ import Observation
         /// Retry: the answer (its action id) this one takes the place of, once it comes.
         var replacing: String? = nil
     }
-    /// The message Nudge is answering now, and the ones you stopped.
+    /// The message Nudge is answering now.
     private var asking: Waiting?
-    private var stopped: Set<String> = []
+    /// Messages whose answer won't show (stopped, or the chat was cleared or moved to a new day), still watched: help
+    /// shows for words that need it whatever came after (spec 010, decision 5).
+    private var dropped: [Waiting] = []
     /// The answer being asked for again: out of sight meanwhile, back if no new one comes.
     var retrying: String? { asking?.replacing }
 
@@ -99,6 +101,9 @@ import Observation
         var draft: String?
         /// When you last sent a message. Optional, so chats kept before it still load.
         var lastSent: Date?
+        /// The message with no answer yet, and those whose answer won't show, for `checkForHelp`.
+        var unanswered: Waiting?
+        var dropped: [Waiting]?
     }
 
     /// The chat as it was, every day of it. A chat kept before the dividers was all one day, `kept.day`: it gets its
@@ -111,6 +116,13 @@ import Observation
         if !items.isEmpty, !items.contains(where: \.isDay) { items.insert(ChatItem(body: .day(kept.day)), at: 0) }
         draft = kept.draft ?? ""
         lastSent = kept.lastSent
+        dropped = kept.dropped ?? []
+        guard let waiting = kept.unanswered else { return }
+        // Closed while Nudge answered: Try again gets the answer it had, until the next day.
+        removeTryAgain()
+        guard kept.day == day else { return dropped.append(waiting) }
+        unanswered = waiting
+        say(ChatWords.unreachable)
     }
 
     func keep() {
@@ -119,13 +131,15 @@ import Observation
         if let edit, let index = kept.firstIndex(where: { $0.id == edit.cardId }) {
             kept[index].body = .card(edit.before, saved: nil)
         }
-        if let data = try? JSONEncoder().encode(Kept(day: day, items: kept, draft: draft, lastSent: lastSent)) {
-            defaults.set(data, forKey: key)
-        }
+        // Only words still in the chat: cleared ones never stay on the phone.
+        let watched = dropped.filter { message in items.contains { $0.id == message.you } }
+        let chat = Kept(
+            day: day, items: kept, draft: draft, lastSent: lastSent, unanswered: asking ?? unanswered, dropped: watched)
+        if let data = try? JSONEncoder().encode(chat) { defaults.set(data, forKey: key) }
     }
 
     /// Clear chat, from the menu after its confirm: every message on this phone goes, with the words not sent yet; what
-    /// was saved stays. Also at sign-out.
+    /// was saved stays.
     func clear() {
         dropWaiting()
         items = []
@@ -135,6 +149,12 @@ import Observation
         lastSent = nil
         day = ChatDay.of(now())
         defaults.removeObject(forKey: key)
+    }
+
+    /// Sign-out: the chat goes, and nothing from it shows to whoever signs in next.
+    func forget() {
+        clear()
+        dropped = []
     }
 
     /// Past 3 AM: a new Nudge day, even with the app open all night (from /code-review). What's there stays, as the
@@ -149,18 +169,52 @@ import Observation
         keep()
     }
 
-    /// An answer on its way is dropped when it comes, and nothing waits to be sent.
+    /// An answer on its way is dropped when it comes (help still shows), and nothing waits to be sent.
     private func dropWaiting() {
         generation += 1
         // Its "Try again" goes with it: tapped later it would do nothing.
-        if unanswered != nil { removeTryAgain() }
+        if let unanswered {
+            dropped.append(unanswered)
+            removeTryAgain()
+        }
         stopTyping()
         unanswered = nil
         problems = [:]
         cooking = false
-        asking = nil
-        stopped = []
+        dropAnswer()
         waitingOnConsent = nil
+    }
+
+    private func dropAnswer() {
+        if let asking { dropped.append(asking) }
+        asking = nil
+    }
+
+    /// The answer to a dropped message: help, if the words need it, or nothing. One that never came is asked for again
+    /// the next time the app opens.
+    private func help(_ answer: Saving.Answer<ChatCalls.Told>, for message: Waiting) {
+        guard dropped.contains(message) else { return }
+        switch answer {
+        case .saved, .refused("bad_request"), .refused("not_found"): dropped.removeAll { $0 == message }
+        case .refused, .failed: return
+        }
+        if case .saved(let told) = answer, case .crisis = told.answer { crisis(message) } else { keep() }
+    }
+
+    /// The app opened: messages whose answer never came are asked again with the same action id, so the server gives the
+    /// answer it already had, with no second AI call. One you can still try again only shows help.
+    func checkForHelp() async {
+        for message in dropped + [unanswered].compactMap(\.self) {
+            let answer = await ChatCalls.tell(
+                api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: [])
+            if message == unanswered, case .saved(let told) = answer, case .crisis = told.answer {
+                unanswered = nil
+                removeTryAgain()
+                crisis(message)
+            } else {
+                help(answer, for: message)
+            }
+        }
     }
 
     /// Today's part of the chat: after today's divider. Nothing before it goes back to Nudge.
@@ -273,21 +327,17 @@ import Observation
             startTheDay()
             items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil)))
         }
+        if let unanswered, unanswered != message { dropped.append(unanswered) }
         unanswered = nil
         cooking = true
         asking = message
+        keep()
         let asked = generation
         let answer = await ChatCalls.tell(
             api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: turns(before),
             cards: openCards(before))
-        // Clear chat, a sign-out or 3 AM while Nudge answered: the answer belongs to a chat that's gone.
-        guard asked == generation else {
-            // Stopped, but help still shows for words that need it.
-            if stopped.contains(message.actionId), case .saved(let told) = answer, case .crisis = told.answer {
-                crisis(you, message)
-            }
-            return
-        }
+        // Stop, Clear chat, a sign-out or 3 AM while Nudge answered: the answer belongs to a chat that's gone.
+        guard asked == generation else { return help(answer, for: message) }
         cooking = false
         asking = nil
         switch answer {
@@ -361,17 +411,22 @@ import Observation
         case .unclear: say(ChatWords.unclear)
         case .paused: say(ChatWords.paused)
         case .crisis:
-            crisis(you, message)
+            crisis(message)
         case .dailyLimit: giveBack(message, why: ChatWords.cantAnswerNow)
         case .noConsent: waitingOnConsent = message
         }
     }
 
-    /// No line and no card, and the words aren't kept, nor an answer they had before (spec 010, decision 5).
-    private func crisis(_ you: UUID, _ message: Waiting) {
-        items.removeAll { $0.id == you || (message.replacing != nil && $0.actionId == message.replacing) }
-        // The day's divider goes too when these were its first words.
-        if items.last?.isDay == true { items.removeLast() }
+    /// No line and no card, and the words aren't kept, nor any answer they had before (spec 010, decision 5).
+    private func crisis(_ message: Waiting) {
+        leave()
+        if let you = items.firstIndex(where: { $0.id == message.you }) {
+            let next = items[(you + 1)...].firstIndex { $0.isYourLine || $0.isDay }
+            items.removeSubrange(you..<(next ?? items.endIndex))
+        }
+        // The day's divider goes too when these were its only words.
+        let days = items.indices.filter { items[$0].isDay && ($0 + 1 == items.count || items[$0 + 1].isDay) }
+        for index in days.reversed() { items.remove(at: index) }
         keep()
         crisisShown = true
     }
@@ -416,8 +471,7 @@ import Observation
         guard cooking else { return }
         generation += 1
         cooking = false
-        if let asking { stopped.insert(asking.actionId) }
-        asking = nil
+        dropAnswer()
         keep()
     }
 
