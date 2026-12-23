@@ -19,7 +19,7 @@ import Testing
         let moment = FinishMoment(clock: clock)
         let seen = Seen()
         Task { await moment.play(day, reduceMotion: reduceMotion) { seen.add($0) } }
-        await settle()
+        await started(moment)
         return (moment, seen)
     }
 
@@ -28,19 +28,31 @@ import Testing
         func add(_ day: String) { days.append(day) }
     }
 
-    /// Lets the moment's task run up to its next sleep.
-    private func settle() async { for _ in 0..<20 { await Task.yield() } }
+    /// Waits until the moment has begun and reached its first sleep, or its full screen.
+    private func started(_ moment: FinishMoment) async {
+        for _ in 0..<5000 where moment.playing == nil { try? await Task.sleep(for: .milliseconds(1)) }
+        await settle(moment)
+    }
+
+    /// Lets the moment's task run up to its next sleep, its full screen or its end, however busy the machine is: a
+    /// sleep starts and ends off the main actor, which yielding alone doesn't wait for (up to 5 s).
+    private func settle(_ moment: FinishMoment) async {
+        for _ in 0..<20 { await Task.yield() }
+        for _ in 0..<5000 where moment.playing != nil && moment.milestone == nil && !clock.isSleptOn {
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+    }
 
     /// Moves the clock on one sleep at a time, as real time would.
-    private func advance(_ duration: Duration) async {
+    private func advance(_ moment: FinishMoment, _ duration: Duration) async {
         clock.advance(by: duration)
-        await settle()
+        await settle(moment)
     }
 
     /// The beat, then the roll: the chips are in.
-    private func toChips() async {
-        await advance(FinishMoment.beat)
-        await advance(FinishMoment.chipsAfter)
+    private func toChips(_ moment: FinishMoment) async {
+        await advance(moment, FinishMoment.beat)
+        await advance(moment, FinishMoment.chipsAfter)
     }
 
     // "The flame rolls up by one": the header holds the old number until the flame rolls, glows while it does, and
@@ -49,12 +61,12 @@ import Testing
         let (moment, _) = await playing(Self.monday)
         #expect(moment.streak(header: 42, waiting: Self.monday) == 41)
         #expect(!moment.chipsShown)
-        await advance(.milliseconds(300))
+        await advance(moment, .milliseconds(300))
         #expect(moment.streak(header: 42, waiting: Self.monday) == 42)
         #expect(moment.glow)
-        await advance(.milliseconds(500))
+        await advance(moment, .milliseconds(500))
         #expect(moment.chipsShown)
-        await advance(.milliseconds(400))
+        await advance(moment, .milliseconds(400))
         #expect(!moment.glow)
     }
 
@@ -71,11 +83,11 @@ import Testing
     @Test func itTellsTheServerOnceTheChipsShow() async {
         let (moment, seen) = await playing(Self.monday)
         #expect(seen.days.isEmpty)
-        await toChips()
+        await toChips(moment)
         #expect(moment.chipsShown)
         #expect(seen.days == ["2026-12-14"])
-        await advance(.milliseconds(400))
-        await advance(.milliseconds(3600))
+        await advance(moment, .milliseconds(400))
+        await advance(moment, .milliseconds(3600))
         #expect(!moment.chipsShown)
         #expect(seen.days == ["2026-12-14"])
     }
@@ -83,12 +95,12 @@ import Testing
     // "The chips fade after 4 seconds." Break: the chips staying, or going before 4 s.
     @Test func theChipsFadeAfterFourSeconds() async {
         let (moment, _) = await playing(Self.monday)
-        await toChips()
+        await toChips(moment)
         // The glow fades 0.4 s in; the chips stay on.
-        await advance(.milliseconds(400))
-        await advance(.milliseconds(3500))
+        await advance(moment, .milliseconds(400))
+        await advance(moment, .milliseconds(3500))
         #expect(moment.chipsShown)
-        await advance(.milliseconds(100))
+        await advance(moment, .milliseconds(100))
         #expect(!moment.chipsShown)
     }
 
@@ -107,14 +119,14 @@ import Testing
     @Test func aDayTheStreakStayedDoesntRoll() async {
         let missed = FinishedDay(day: "2026-12-14", cleared: false, streak: (41, 41), pips: [])
         let (moment, _) = await playing(missed)
-        await advance(.milliseconds(300))
+        await advance(moment, .milliseconds(300))
         #expect(!moment.glow)
     }
 
     // A tap or a scroll on Today ends it early. Break: the chips staying their 4 s whatever you do.
     @Test func aTapEndsIt() async {
         let (moment, _) = await playing(Self.monday)
-        await toChips()
+        await toChips(moment)
         moment.end()
         #expect(!moment.chipsShown)
     }
@@ -124,7 +136,7 @@ import Testing
     @Test func aTapDuringTheBeatStopsIt() async {
         let (moment, seen) = await playing(Self.monday)
         moment.end()
-        await toChips()
+        await toChips(moment)
         #expect(!moment.chipsShown)
         #expect(seen.days.isEmpty)
         #expect(moment.streak(header: 42, waiting: Self.monday) == 42)
@@ -136,13 +148,13 @@ import Testing
         let moment = FinishMoment(clock: clock)
         let seen = Seen()
         let first = Task { await moment.play(Self.monday, reduceMotion: false) { seen.add($0) } }
-        await settle()
+        await started(moment)
         first.cancel()
-        await settle()
+        await settle(moment)
         #expect(moment.streak(header: 42, waiting: Self.monday) == 41)
         Task { await moment.play(Self.monday, reduceMotion: false) { seen.add($0) } }
-        await settle()
-        await toChips()
+        await started(moment)
+        await toChips(moment)
         #expect(moment.chipsShown)
         #expect(seen.days == ["2026-12-14"])
     }
@@ -155,16 +167,16 @@ import Testing
         let (moment, seen) = await playing(thirty)
         #expect(moment.milestone == thirty)
         #expect(seen.days == ["2026-12-14"])
-        await toChips()
+        await toChips(moment)
         #expect(!moment.chipsShown)
         #expect(!moment.glow)
         moment.carryOn()
-        await settle()
+        await settle(moment)
         #expect(moment.milestone == nil)
         #expect(moment.chipsShown)
         #expect(!moment.glow)
         #expect(moment.streak(header: 30, waiting: thirty) == 30)
-        await advance(FinishMoment.stays)
+        await advance(moment, FinishMoment.stays)
         #expect(!moment.chipsShown)
     }
 
