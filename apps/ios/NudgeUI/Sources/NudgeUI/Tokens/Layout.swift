@@ -147,6 +147,10 @@ public enum NudgeMotion {
         /// Faster than this, in points a second, the board runs at full frame rate; slower, at 30 fps to save
         /// battery. With Reduce Motion on, nothing floats.
         public static let busySpeed: CGFloat = 6
+        /// The movement is worked out in steps this long, in seconds, however often the screen draws.
+        public static let stepTime: Double = 1.0 / 120
+        /// How long another day's bubbles are run, unseen, to come to rest before they slide in.
+        public static let settleTime: Double = 3
     }
 
     /// Holding a bubble and dropping it on an action (spec F6): the motion prototype's numbers, to tune on a phone.
@@ -181,6 +185,10 @@ public enum NudgeMotion {
         /// A bubble let go (and any it pushed off the board) springs home for at most this long, in seconds, as long as
         /// the clip takes; then the board's bounds hold it, even if its neighbours keep pushing.
         public static let springBack: Double = 0.9
+        /// After that, how long one still past an edge takes to ease back onto the board.
+        public static let boundsBack: Double = 0.5
+        /// Everyone home after a hold: how long the bubbles take to push each other at full strength again.
+        public static let pushBack: Double = 0.6
         /// Let go with nothing answered, every bubble glides back to where it was before the lift without pushing the
         /// others, for at most this long, in seconds; then they push again wherever they are.
         public static let homeBy: Double = 2
@@ -350,6 +358,9 @@ public enum NudgeBoard {
     /// glow, a faded bubble's rim) fade out instead of stopping on a straight line (Tim, 2026-12-13). Room for the pill's
     /// glow: it sits `NudgeSpace.s` under the edge and glows about as far as its radius.
     public static let topBleed: CGFloat = 16
+    /// How far below the board a bubble's shadow may reach, so it fades out instead of ending in a straight line above
+    /// the buttons. The bubble itself stops at the board's floor.
+    public static let shadowBleed: CGFloat = 56
     /// While swiping to another day, its cue sits this far above the middle of the space from the day strip down to the
     /// screen's bottom, and this far in from the screen's edge (the motion prototype's `pageCue`).
     public static let cueRise: CGFloat = 60

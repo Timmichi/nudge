@@ -21,6 +21,9 @@ struct BubblePhysics {
         /// On a strip of five or more: how big it should be (a share of its own size) and how visible.
         var size: CGFloat = 1
         var fade: Double = 1
+        /// How near the front it's drawn: the lower of two is in front, so its badge, at its top right, isn't washed out
+        /// under the bubble above. By where it rests, so it doesn't change as they float.
+        var depth: Double { Double(spot.y) }
     }
 
     typealias F = NudgeMotion.Bubbles
@@ -46,11 +49,22 @@ struct BubblePhysics {
     private(set) var homes: [String: CGPoint] = [:]
     /// How long the bubbles still going home have before they push again anyway.
     private var homingLeft: Double = 0
+    /// How hard bubbles that touch push each other, 0 to 1: none while they glide home, then rising over `pushBack`, so
+    /// two that ended up overlapping ease apart instead of jumping apart in one frame.
+    private var pushing: Double = 1
+    /// Another day's bubbles, placed but not moving yet: unseen until all are measured, then settled before they're
+    /// first drawn (`settle`).
+    private var arriving = false
+    /// Whether `settle` has run since they were last placed or measured.
+    private var settled = false
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged.
     private var radii: [String: CGFloat] = [:]
     /// The bubble being held, if any: it stays where the finger has it, and pushes the others without being pushed.
     private(set) var held: String?
+    /// The bubble just let go, until it's nearly home: drawn over the ones it passes, so its words never show through
+    /// theirs.
+    private(set) var landing: String?
     /// The held bubble's radius in the board's points when it's drawn at one size whatever its words
     /// (`NudgeMotion.Hold.heldSize`), so it pushes the others off as far as it's drawn; its own radius when nil.
     private(set) var heldRadius: CGFloat?
@@ -71,13 +85,15 @@ struct BubblePhysics {
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
     /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead. With `inPlace`
-    /// (another day sliding in) new bubbles appear already in place instead of growing in.
+    /// (another day sliding in) new bubbles appear already in place instead of growing in, once `settle` has every one
+    /// where it rests.
     mutating func arrange(
         _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, width: CGFloat = .infinity,
         inOrder: Bool = false, inPlace: Bool = false
     ) {
         self.floor = floor
         self.width = width
+        settled = false
         let ids = Array(ids.prefix(spots.count))
         departed = Dictionary(
             bodies.filter { !ids.contains($0.id) }.map { ($0.id, $0.position) }, uniquingKeysWith: { a, _ in a })
@@ -87,8 +103,10 @@ struct BubblePhysics {
         returning = returning.filter { ids.contains($0.key) }
         guard !ids.isEmpty else {
             bodies = []
+            arriving = false
             return
         }
+        if inPlace { arriving = !still }
         let current = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         // Where each was before a lift, if one was held: the rest had risen and been pushed out of the way, which says
         // nothing about where they belong.
@@ -110,7 +128,7 @@ struct BubblePhysics {
                 current[id]
                 ?? Body(
                     id: id, spot: spots[slot], position: spots[slot], scale: still || inPlace ? 1 : F.growFrom,
-                    opacity: still || inPlace ? 1 : 0)
+                    opacity: still ? 1 : 0)
             body.spot = spots[slot]
             body.radius = radii[id] ?? 0
             if !inOrder {
@@ -144,6 +162,9 @@ struct BubblePhysics {
     mutating func follow(_ targets: [String: (spot: CGPoint, size: CGFloat, fade: Double)]) {
         for i in bodies.indices {
             guard let target = targets[bodies[i].id] else { continue }
+            // One going home after a hold goes along with the strip.
+            homes[bodies[i].id]?.x += target.spot.x - bodies[i].spot.x
+            homes[bodies[i].id]?.y += target.spot.y - bodies[i].spot.y
             bodies[i].spot = target.spot
             bodies[i].size = target.size
             // The held bubble stays fully visible under the finger, even if the strip moves it off an end meanwhile.
@@ -153,22 +174,24 @@ struct BubblePhysics {
 
     /// Picks a bubble up, or with nil lets go: it springs back to its spot from wherever it was let go.
     mutating func hold(_ id: String?, radius: CGFloat? = nil) {
+        let letGo = held
         if held != nil, id == nil {
             for b in bodies where b.id == held || b.position.y < reach(b) || b.position.y > floor - reach(b) {
                 returning[b.id] = H.springBack
             }
         }
         held = id.flatMap { id in bodies.contains { $0.id == id } ? id : nil }
-        // Picked up: where every bubble in a cluster is now (a strip's move with the strip). Only the settled ones: one
+        // Picked up: where every bubble is now (a strip's move with the strip, `follow`). Only the settled ones: one
         // still gliding to a new spot, or springing back onto the board, carries on there. Picked up again before
         // they're all home, the first places stand.
-        if held != nil, homes.isEmpty, !still, width.isFinite {
+        if held != nil, homes.isEmpty, !still {
             homes = Dictionary(
                 bodies.filter { hypot($0.velocity.dx, $0.velocity.dy) <= F.busySpeed && returning[$0.id] == nil }
                     .map { ($0.id, CGPoint(x: $0.position.x, y: $0.position.y - bob($0))) },
                 uniquingKeysWith: { a, _ in a })
         }
         if held == nil, !homes.isEmpty { homingLeft = H.homeBy }
+        landing = held == nil ? letGo : nil
         heldRadius = held == nil ? nil : radius
         heldPoint = held.flatMap { body($0)?.position }
         overAction = false
@@ -176,11 +199,38 @@ struct BubblePhysics {
 
     mutating func setRadius(_ radius: CGFloat, for id: String) {
         radii[id] = radius
+        settled = false
         if let i = bodies.firstIndex(where: { $0.id == id }) { bodies[i].radius = radius }
     }
 
-    /// Moves everything on by `dt` seconds. Returns how fast the board needs frames now.
+    /// Runs another day's bubbles to rest at once, before they're first drawn, and shows them. Placed on their spots and
+    /// left to push each other while on show, they slid in too high and dropped a moment later (Tim, 2026-12-22: "it
+    /// shows up higher and then it goes lower"). Does nothing until every bubble is measured, nor once they've moved.
+    mutating func settle() {
+        guard arriving, !settled, bodies.allSatisfy({ $0.radius > 0 }) else { return }
+        settled = true
+        for i in bodies.indices { bodies[i].opacity = bodies[i].fade }
+        returning = [:]
+        for _ in 0..<Int(F.settleTime / F.stepTime) { _ = advance(F.stepTime) }
+    }
+
+    /// Moves everything on by `dt` seconds, in equal short steps whatever the screen's frame rate. Returns how fast the
+    /// board needs frames now. In one long step the spring presses bubbles that touch further together before the push
+    /// parts them, so each change between 30 and 120 fps moved where they rest and kicked them sideways (Tim,
+    /// 2026-12-22: "the bubble on the bottom" glitched).
     mutating func step(_ dt: Double) -> Pace {
+        if arriving {
+            settle()
+            guard bodies.allSatisfy({ $0.radius > 0 }) else { return .full }
+            arriving = false
+        }
+        let count = still ? 1 : max(1, Int((dt / F.stepTime).rounded()))
+        var pace = Pace.none
+        for _ in 0..<count { pace = advance(dt / Double(count)) }
+        return pace
+    }
+
+    private mutating func advance(_ dt: Double) -> Pace {
         // An empty board (all done) needs no frames until a bubble comes.
         guard !bodies.isEmpty else { return .none }
         // While one is held the rest shrink and rise, leaving the lower board for the friend and the actions.
@@ -190,6 +240,8 @@ struct BubblePhysics {
         if still {
             // Nothing glides home: every bubble is placed and pushed at once.
             homes = [:]
+            landing = nil
+            pushing = 1
             // Each where it belongs at once; only the held one moves, with the finger.
             for i in bodies.indices {
                 let isHeld = bodies[i].id == held
@@ -209,6 +261,7 @@ struct BubblePhysics {
         returning = returning.mapValues { $0 - dt }
         let t = CGFloat(dt)
         let ease = CGFloat(1 - exp(-F.growRate * dt))
+        let start = bodies.map(\.position)
         // Springs toward each spot, bobbing gently there; the held one stays under the finger.
         for i in bodies.indices {
             var b = bodies[i]
@@ -244,7 +297,21 @@ struct BubblePhysics {
             }
             if allHome || homingLeft <= 0 { homes = [:] }
         }
+        let onItsWay = landing.flatMap { body($0) }.map { b in
+            home(b).map { hypot(b.position.x - $0.x, b.position.y - $0.y) > b.radius / 2 } ?? false
+        }
+        if onItsWay != true { landing = nil }
+        pushing = staged ? 1 : homes.isEmpty ? min(1, pushing + dt / H.pushBack) : 0
         separate()
+        // One pressed against another or an edge keeps only the speed it really moved at. Otherwise the spring's pull
+        // builds up unseen until it slips past in a jerk, and holds the board at full frame rate meanwhile.
+        for i in bodies.indices where bodies[i].id != held {
+            let moved = hypot(bodies[i].position.x - start[i].x, bodies[i].position.y - start[i].y) / t
+            let speed = hypot(bodies[i].velocity.dx, bodies[i].velocity.dy)
+            guard speed > moved else { continue }
+            bodies[i].velocity.dx *= moved / speed
+            bodies[i].velocity.dy *= moved / speed
+        }
         let busy =
             staged
             || bodies.contains {
@@ -281,7 +348,7 @@ struct BubblePhysics {
                     let distance = max(hypot(dx, dy), 0.5)
                     let overlap = (reach(a) + reach(b)) * F.pushTo - distance
                     guard overlap > 0 else { continue }
-                    let push = overlap / 4 / distance
+                    let push = overlap / 4 / distance * CGFloat(pushing * pushing)
                     let moveA: CGFloat = a.id == held ? 0 : (b.id == held ? 2 : 1)
                     let moveB: CGFloat = b.id == held ? 0 : (a.id == held ? 2 : 1)
                     bodies[i].position.x -= dx * push * moveA
@@ -319,6 +386,17 @@ struct BubblePhysics {
                 b.position.y <= lowest && (held != nil || b.position.y >= reach(b))
                 && (!width.isFinite || (b.position.x >= reach(b) && b.position.x <= width - reach(b)))
             if !still, !back, left > 0 { return }
+            // Out of time and still past an edge: eased in over `boundsBack`, never put there in one frame.
+            if !still, !back, left > -H.boundsBack {
+                let pull = CGFloat(pow(-left / H.boundsBack, 2))
+                var x = b.position.x
+                if width.isFinite, width >= 2 * reach(b) { x = min(max(x, reach(b)), width - reach(b)) }
+                var y = min(b.position.y, lowest)
+                if held == nil, lowest >= reach(b) { y = max(y, reach(b)) }
+                bodies[i].position.x += (x - b.position.x) * pull
+                bodies[i].position.y += (y - b.position.y) * pull
+                return
+            }
             returning[b.id] = nil
         }
         if width.isFinite, width >= 2 * reach(b) {
@@ -344,6 +422,7 @@ struct BubblePhysics {
     private func home(_ b: Body) -> CGPoint? {
         guard var home = homes[b.id] else { return nil }
         let reach = b.radius + F.floatHeight
+        guard width.isFinite else { return CGPoint(x: home.x, y: min(home.y, floor - reach)) }
         if width >= 2 * reach { home.x = min(max(home.x, reach), width - reach) }
         return CGPoint(x: home.x, y: min(max(home.y, reach), floor - reach))
     }

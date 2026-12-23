@@ -161,9 +161,8 @@ struct FloatingBubbles: View {
                     }
                     .opacity(node?.opacity ?? 0)
                     .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
-                    // The held one over the others (under the stage's pills); on the strip the nearer, bigger bubbles
-                    // over the ones further round.
-                    .zIndex(isHeld ? 100 : Double(node?.scale ?? 0))
+                    // The held one over the others (under the stage's pills), and on its way home; the rest by `depth`.
+                    .zIndex(isHeld || motion.physics.landing == bubble.id ? 10_000 : node?.depth ?? 0)
                     // `position` fills the board, so the bubble's own point on it anchors how it leaves.
                     .transition(
                         Leaving(
@@ -184,7 +183,7 @@ struct FloatingBubbles: View {
                         aim(held, at: finger)
                     }
                 }
-                .offset(y: NudgeMotion.Hold.stageTop).zIndex(200)
+                .offset(y: NudgeMotion.Hold.stageTop).zIndex(20_000)
             }
         }
         // An answered bubble leaves on `leave`; one sent to another day goes at once, as Today draws it floating away.
@@ -673,6 +672,7 @@ private struct Holdable: ViewModifier {
     func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, width: CGFloat, inPlace: Bool) {
         strip = nil
         physics.arrange(ids, on: spots, entry: entry, floor: floor, width: width, inPlace: inPlace)
+        physics.settle()
         wake()
     }
 
@@ -700,6 +700,7 @@ private struct Holdable: ViewModifier {
             order, on: order.indices.map { next.target($0).spot }, entry: entry, floor: floor, inOrder: true,
             inPlace: inPlace)
         follow()
+        physics.settle()
         wake()
     }
 
@@ -756,6 +757,7 @@ private struct Holdable: ViewModifier {
 
     func setRadius(_ radius: CGFloat, for id: String) {
         physics.setRadius(radius, for: id)
+        physics.settle()
         wake()
     }
 
