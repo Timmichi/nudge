@@ -57,7 +57,14 @@ describe("GET /v1/notes/search", () => {
       ["2026-12-19", "Lemon pasta recipe from Priya"],
     ]);
     expect(said(await search(a, `q=pasta&friendId=${noah}`))).toEqual([["2026-12-21", "Pasta night with Noah"]]);
-    expect(said(await search(a, "q=100%25"))).toEqual([]);
+  });
+
+  // A % or _ you type is only that character. Break: either one matching anything, as in SQL.
+  it("looks for a % or an _ as you typed it", async () => {
+    await save(a, "2026-12-21", ["Paid 100 for the tickets", "Noah is 100% in", "Wifi is home_net", "The homemade net"]);
+    expect(said(await search(a, "q=100%25"))).toEqual([["2026-12-21", "Noah is 100% in"]]);
+    expect(said(await search(a, "q=home_net"))).toEqual([["2026-12-21", "Wifi is home_net"]]);
+    expect(said(await search(a, "q=e_n"))).toEqual([["2026-12-21", "Wifi is home_net"]]);
   });
 
   // Spec item 9 and tasks S3: "a deleted note's lines leave search and the friend's page and come back on restore";
@@ -143,6 +150,15 @@ describe("GET /v1/notes/search with friends picked", () => {
     }
     const found = await search(a, `friendId=${noah}`);
     expect(Object.fromEntries(found.lines.map((l) => [l.text, l.noteId]))).toEqual({ "Noah is moving": first, "Noah likes tea": second });
+  });
+
+  // A phone with an old friend list can still ask for a friend who was deleted since. Break: their lines found, or the
+  // friend no longer counted, so the groups change between two pages and the lines after the first page are skipped.
+  it("leaves out a friend in Recently deleted", async () => {
+    await save(a, "2026-12-21", ["Ramen with Noah", "Priya hates soup", "Noah and Priya play chess", "Lemon pasta"]);
+    await call(a, "DELETE", `/v1/friends/${noah}`);
+    expect((await search(a, `friendId=${noah}`)).lines).toEqual([]);
+    expect(grouped(await search(a, `friendId=${noah}&friendId=${priya}`))).toEqual([["Priya hates soup", false], ["Noah and Priya play chess", false]]);
   });
 
   // Another account's friend finds nothing. Break: B reading A's notes by sending A's friend.

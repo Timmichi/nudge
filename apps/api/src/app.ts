@@ -61,9 +61,10 @@ export const logRedaction = {
   paths: ["req.headers.authorization", "headers.authorization", "*.headers.authorization"],
   censor: "[redacted]",
 };
-// Each request's log line, without its query string: that holds what you typed in Notes search.
+// Nothing in the log keeps an address's query (Fastify starts it at ? or #): that holds what you typed in Notes search.
+const withoutQuery = (url: string): string => url.replace(/[?#].*$/s, "");
 export const logSerializers = {
-  req: ({ method, url, host, ip }: FastifyRequest) => ({ method, url: url.replace(/\?.*$/s, ""), host, remoteAddress: ip }),
+  req: ({ method, url, host, ip }: FastifyRequest) => ({ method, url: withoutQuery(url), host, remoteAddress: ip }),
 };
 
 export interface AppConfig {
@@ -162,6 +163,11 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
   const app = Fastify(options);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  // Fastify's own answer, whose log line would hold the whole address.
+  app.setNotFoundHandler(({ method, url, log }, reply) => {
+    log.info(`Route ${method}:${withoutQuery(url)} not found`);
+    return reply.code(404).send({ message: `Route ${method}:${url} not found`, error: "Not Found", statusCode: 404 });
+  });
   app.register(fastifySwagger, {
     openapi: {
       info: { title: "Nudge API", version: "0.1.0" },
