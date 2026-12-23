@@ -364,8 +364,11 @@ final class ReminderJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }?.tap()
         let plus = app.buttons["New reminder"]
-        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Today should have New reminder")
         plus.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
         app.typeText("Send Sam the photos\n")
@@ -379,9 +382,9 @@ final class ReminderJourneyTests: XCTestCase {
         row.press(forDuration: 1.0)
         app.buttons["Make it a promise"].tap()
         XCTAssertTrue(
-            app.staticTexts["Tap a face or type a name. Return picks Me."].waitForExistence(timeout: 5),
+            app.staticTexts["Tap a face or type a name. Return picks Noah."].waitForExistence(timeout: 5),
             "The promise card should open on who")
-        app.buttons["Me"].tap()
+        app.buttons["Noah"].firstMatch.tap()
         app.buttons["keyboard-strip-hide"].tap()
         let promise = app.buttons["Promise it"]
         for _ in 0..<10 where !promise.isHittable { usleep(200_000) }

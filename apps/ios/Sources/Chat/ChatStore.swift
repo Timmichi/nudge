@@ -353,7 +353,7 @@ import Observation
         let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
         // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
         if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,
-            fromAI || [ChatWords.plan, ChatWords.planForYou].contains(line), !nextIsCard
+            fromAI || line == ChatWords.plan, !nextIsCard
         {
             items.remove(at: open - 1)
             earlier -= 1
@@ -372,13 +372,12 @@ import Observation
         else { return }
         items[at].body = .ideas(heading: heading, ideas: ideas, picked: picked + [index], turn: turn)
         let card = ideas[index]
-        let line = card.friendIds.isEmpty ? ChatWords.planForYou : ChatWords.plan
         let actionId = items[at].actionId
         items.append(ChatItem(body: .you(text: card.what, answered: true, change: nil)))
         items.append(
             ChatItem(
                 actionId: actionId,
-                body: .nudge(line: line, fromAI: false, turn: ChatWords.pickedTurn(card, name: name))))
+                body: .nudge(line: ChatWords.plan, fromAI: false, turn: ChatWords.pickedTurn(card, name: name))))
         items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil)))
         keep()
     }

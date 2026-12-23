@@ -1,14 +1,15 @@
 import NudgeUI
 import SwiftUI
 
-/// Who a new promise is for, under its title (`specs/014-quick-promise`, points 2 to 4): the faces, Me first, then
-/// your friends in the Friends tab's order, and one line under them. While nothing is picked the title is the name
-/// filter.
+/// Who a new promise is for, under its title (`specs/014-quick-promise`, points 2 to 4): your friends' faces in the
+/// Friends tab's order, and one line under them. While nobody is picked the title is the name filter.
 struct NewPromiseWho: View {
     let who: WhoPick
     /// What's typed in the title while choosing.
     let typed: String
     let people: [Person]
+    /// Whether your friends have loaded, for the line when there are no faces at all.
+    let friends: FriendsStore.State
     let photos: ContactPhotos
     /// False on a chat card's who tray, which has no title to type a name in: no face is ringed for Return.
     var canType = true
@@ -35,9 +36,9 @@ struct NewPromiseWho: View {
 
     private func face(_ id: String, ringed: String?) -> FacePicker.Face {
         let state: FacePicker.Face.State =
-            who.picked.contains(id)
+            who.friendIds.contains(id)
             ? .picked
-            : id == ringed ? .ringed : id != WhoPick.me && who.friendIds.count >= FriendPicker.most ? .full : .plain
+            : id == ringed ? .ringed : who.friendIds.count >= FriendPicker.most ? .full : .plain
         let friend = people.first { $0.id == id }
         return .init(
             id: id,
@@ -46,16 +47,24 @@ struct NewPromiseWho: View {
             }, state: state)
     }
 
-    /// "Tap a face or type a name. Return picks Me." while choosing; then who sees it.
+    /// "Tap a face or type a name. Return picks Noah." while choosing; then who sees it.
     private func line(ringed: String?) -> String {
-        if who.choosing {
-            guard canType else { return "Tap a face." }
-            guard let ringed else { return "Nobody by that name. Tap a face." }
-            let name = ringed == WhoPick.me ? "Me" : people.first { $0.id == ringed }.map { plainName($0.name) } ?? ""
-            return "Tap a face or type a name. Return picks \(name)."
+        guard who.choosing else { return "Only you see this. Nobody on it is told." }
+        if people.isEmpty { return Self.noFaces(friends) }
+        guard canType else { return "Tap a face." }
+        guard let ringed, let friend = people.first(where: { $0.id == ringed }) else {
+            return "Nobody by that name. Tap a face."
         }
-        return who.friendIds.isEmpty
-            ? "Stars for you. The streak is for friends." : "Only you see this. Nobody on it is told."
+        return "Tap a face or type a name. Return picks \(plainName(friend.name))."
+    }
+
+    /// The line with no faces to tap: a promise needs a friend, so it says how to get one.
+    static func noFaces(_ friends: FriendsStore.State) -> String {
+        switch friends {
+        case .loading: "Loading your friends…"
+        case .loaded: "A promise is for a friend. Add one in the Friends tab first."
+        case .failed: "Couldn't load your friends. Close this and try again."
+        }
     }
 }
 
@@ -80,8 +89,7 @@ enum NewPromisePicks {
             let date = shown == "Today" || shown == "Tomorrow" ? "\(shown), \(full)" : full
             let count = onIt.count == 1 ? "1 plan" : "\(onIt.count) plans"
             return QuickPicks.Pick(
-                id: day, title: shown, people: people(friends),
-                justYou: friends.isEmpty && !onIt.isEmpty, spoken: onIt.isEmpty ? date : "\(date), \(count)")
+                id: day, title: shown, people: people(friends), spoken: onIt.isEmpty ? date : "\(date), \(count)")
         } + [QuickPicks.Pick(id: moreDays, title: "More days…")]
     }
 

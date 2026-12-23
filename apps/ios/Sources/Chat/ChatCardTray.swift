@@ -120,7 +120,9 @@ struct ChatCardTray: View {
     @ViewBuilder private var who: some View {
         if let pick = store.who {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                NewPromiseWho(who: pick, typed: "", people: whoCanBeOnIt, photos: photos, canType: false) {
+                NewPromiseWho(
+                    who: pick, typed: "", people: whoCanBeOnIt, friends: friends.state, photos: photos, canType: false
+                ) {
                     store.tapFace($0)
                 }
                 if !store.namesLeftInWords.isEmpty { RemoveTheName { store.removeNamesFromWords() } }

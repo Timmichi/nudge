@@ -71,16 +71,16 @@ extension ChatStore {
     /// Who's on the card while the who tray is open, by the New promise sheet's rules.
     var who: WhoPick? {
         guard edit?.part == .friends, let card = editedCard else { return nil }
-        return Self.who(card)
+        return WhoPick(picked: card.friendIds)
     }
 
-    /// A face tapped on the who tray: added or taken off by the New promise sheet's rules (Me or friends, at most 5).
+    /// A face tapped on the who tray: added or taken off by the New promise sheet's rules (1 to 5 friends).
     /// Nobody picked asks "Who's it for?" and Promise it waits. Picking anyone answers "Who is Lily?" too.
     func tapFace(_ id: String) {
         guard var who else { return }
         let before = who
         who.tap(id)
-        // A tap the rules refuse (Me while friends are on it, a sixth friend) changes nothing, "Who is Lily?" included.
+        // A tap the rules refuse (a sixth friend) changes nothing, "Who is Lily?" included.
         guard who != before else { return }
         change { card in
             card.friendIds = who.friendIds
@@ -160,7 +160,7 @@ extension ChatStore {
             items[line + 1].proposed.map({ $0.place == 0 || $0.actionId != items[line].actionId }) ?? true,
             card.kind == .promise, card.time == nil,
             // Nudge is already asking for a part it must have: that shows Needed, and no second question.
-            card.needed.isEmpty, card.unknownNames.isEmpty
+            card.needed.isEmpty, !card.needsFriend
         else { return nil }
         return items[line + 1].id
     }
@@ -174,22 +174,13 @@ extension ChatStore {
     /// The card under "Here's a plan." while it has no day: the line offers "Which day works?" (spec 010, item 7).
     func dayOffer(after lineId: UUID) -> UUID? {
         guard let line = items.firstIndex(where: { $0.id == lineId }),
-            case .nudge(let words, false, _) = items[line].body,
-            [ChatWords.plan, ChatWords.planForYou].contains(words),
+            case .nudge(ChatWords.plan, false, _) = items[line].body,
             items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body, card.day == nil
         else { return nil }
         return items[line + 1].id
     }
 
     // MARK: Helpers
-
-    /// Who a card is for, as the New promise sheet's faces see it: its friends, Me for a promise just for you, or
-    /// nobody yet.
-    static func who(_ card: ProposedCard) -> WhoPick {
-        if !card.friendIds.isEmpty { return WhoPick(picked: card.friendIds) }
-        let nobody = card.needed.contains("friends") || !card.unknownNames.isEmpty
-        return WhoPick(picked: nobody ? [] : [WhoPick.me])
-    }
 
     private func openPromise(_ id: UUID) -> ProposedCard? {
         guard let item = items.first(where: { $0.id == id }), case .card(let card, nil) = item.body,

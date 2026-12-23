@@ -4,8 +4,9 @@ import XCTest
 /// Journeys" scheme against `pnpm dev`, like the other journeys. The card comes from `-sample-chat`: the local API has
 /// no AI key.
 final class ChatCardEditJourneyTests: XCTestCase {
-    /// With the keyboard down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; Promise
-    /// it. Break: a tray pick not reaching the card, the tray covering the card it changes, Return not keeping the
+    /// The card has nobody on it, so it asks "Who's it for?" and Promise it waits until Jeun is picked. With the keyboard
+    /// down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; Promise it. Break: a promise
+    /// for nobody sent to the server, which refuses it, a tray pick not reaching the card, the tray covering the card it changes, Return not keeping the
     /// words, the card changing height at any step (everything under it would jump), or a saved card's rows still
     /// being buttons.
     @MainActor
@@ -16,6 +17,7 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.buttons["test-sign-in-button"].tap()
         let bar = app.buttons["Tell Nudge anything"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
+        addJeun(app)
         bar.tap()
 
         let (sample, pick) = Self.days()
@@ -56,10 +58,17 @@ final class ChatCardEditJourneyTests: XCTestCase {
                 .waitForExistence(timeout: 3), "Return should keep the words")
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Changing the words shouldn't change the card's height")
 
+        XCTAssertFalse(app.buttons["Promise it"].firstMatch.isEnabled, "Promise it should wait for a friend")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Jeun"].firstMatch.waitForExistence(timeout: 3), "The tray should show your friends")
+        attachScreenshot(named: "3-who-tray")
+        app.buttons["Jeun"].firstMatch.tap()
+        app.buttons["Keep it"].firstMatch.tap()
+        XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Picking who shouldn't change the card's height")
         app.buttons["Promise it"].firstMatch.tap()
         let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Promised · Dinner with Noah at'"))
         XCTAssertTrue(saved.firstMatch.waitForExistence(timeout: 10), "The button's row should become the saved line")
-        attachScreenshot(named: "3-saved")
+        attachScreenshot(named: "4-saved")
         XCTAssertFalse(app.buttons[Self.short(pick)].exists, "A saved card's day shouldn't be a button")
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Saving shouldn't change the card's height")
     }
@@ -98,6 +107,32 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(details.frame.minY, title.frame.maxY, "Its first line should sit under the bar")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up")
         attachScreenshot(named: "details-grown")
+    }
+
+    /// Adds Jeun from the empty Today, then goes back to Today.
+    @MainActor
+    private func addJeun(_ app: XCUIApplication) {
+        let buttons = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        XCTAssertTrue(waitUntil { buttons.allElementsBoundByIndex.contains { $0.isHittable } }, "Add a friend")
+        buttons.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        app.textFields["First name"].typeText("Jeun\n")
+        let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+        close.tap()
+        app.buttons["Add Jeun"].tap()
+        XCTAssertTrue(app.buttons["Add Jeun"].waitForNonExistence(timeout: 10), "The add-friend sheet should close")
+        // The tab bar's Today is the lowest button with that name.
+        app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }?.tap()
+    }
+
+    private func waitUntil(_ timeout: TimeInterval = 20, _ condition: () -> Bool) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while Date.now < deadline {
+            if condition() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return condition()
     }
 
     /// Taps each letter on the on-screen keyboard; "\n" is Return.

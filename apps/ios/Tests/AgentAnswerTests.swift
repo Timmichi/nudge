@@ -92,7 +92,7 @@ import Testing
 
     /// Each card shows who it's for and how it counts the way the spec says (Tim, 2026-12-18, #590), and a change stays
     /// one card (spec 010, "Change it by talking, in place"). Break: the chat dropping an idea's friends ("Send Jeun a
-    /// photo" for Just you), Counts as on a promise to yourself, or a change shown as a second card.
+    /// photo" for Just you), a promise for nobody that doesn't ask who it's for, or a change shown as a second card.
     @Test(arguments: AgentAnswerTests.cases) func thePhoneShowsWhatTheServerMeant(_ saved: Case) async {
         let server = FakeServer([])
         let store = ChatStore(
@@ -118,10 +118,10 @@ import Testing
             // A new card or idea is for the friends its words name; a change keeps Nudge's friends ("Sam can't come").
             if index == 0 || !saved.change { forWhoItSays(shown(store), saved) }
         }
-        // What the server sent for nobody shows as a promise for just you: no Counts as.
+        // What the server sent for nobody asks who it's for: a promise needs a friend.
         let forNobody = Set(saved.messages.last?.forNobody ?? [])
         for card in shown(store) where card.kind == .promise && forNobody.contains(card.what) {
-            #expect(card.shownCountsAs == nil, "\(saved.id): \"\(card.what)\" is for just you but shows a Counts as")
+            #expect(card.needsFriend, "\(saved.id): \"\(card.what)\" is for nobody but doesn't ask who it's for")
         }
         if saved.change {
             #expect(cards(store).count == before, "\(saved.id): the change shows as another card")
