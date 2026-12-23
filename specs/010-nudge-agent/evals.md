@@ -45,7 +45,7 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | Promise with a friend | Dinner with Noah Friday at 7 | Promise, Noah, Fri, 7 PM, Meet up |
 | Promise for a friend | Bring Sam soup tomorrow | Promise, Sam, tomorrow, Give |
 | Promise, a call | Call Mom Sunday at 4 | Promise, Mom, Sun, 4 PM, Call |
-| Promise to yourself | Go for a run Saturday | Promise, no friends, Sat |
+| Plan with nobody else | Go for a run Saturday | Reminder, no friends, pings Sat |
 | Promise, two friends | Dinner with Noah and Sam Saturday at 7 | One promise, Noah and Sam, Sat, 7 PM |
 | Reminder with a time | Remind me tomorrow at 9am to buy flowers for Mom | Reminder, Mom, pings tomorrow 9 AM |
 | Reminder with a day only | Remind me Sunday to send Sam the photos | Reminder, Sam, on Sunday, no ping (rule 6) |

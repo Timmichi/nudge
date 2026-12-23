@@ -93,9 +93,9 @@ const ROWS: Row[] = [
     ],
   },
   {
-    id: "promise-self",
-    name: "Promise to yourself",
-    check: (r, c, s) => [hasCard(r, "promise", { friends: [], unknown: [], day: sat(c), what: /run/i }), alone(r, s, "promise", "reminder")],
+    id: "plan-alone",
+    name: "Plan with nobody else",
+    check: (r, c, s) => [hasCard(r, "reminder", { friends: [], pingIn: sat(c), what: /run/i }), noPromise(r), alone(r, s, "reminder", "promise")],
     tune: [
       ["plain", "Go for a run Saturday"],
       ["short", "run sat"],
