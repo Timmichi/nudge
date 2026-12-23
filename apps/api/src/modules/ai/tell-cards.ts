@@ -7,7 +7,9 @@
 import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, pingBefore, pingDayFor, timeGuessed } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
+import { addDays, dayNumber } from "../../rules/today.js";
 import { titleFits } from "../../rules/title.js";
+import { onYourClock, withoutTimeLine, type Place } from "../../rules/places.js";
 
 // A day is the user's words for it ("next Friday", "the day before"), with the date the model read them as
 // (`dayAsDate`); a time is the model's HH:MM, with the user's words for it (`timeWords`). Code reads the words, and a
@@ -81,6 +83,7 @@ export interface Idea {
 const CARDS_MAX = 5;
 const REMINDER_WHAT_MAX = 140;
 const DETAILS_MAX = 500;
+const TIME_LINE_MAX = 100;
 const NOTE_LINE_MAX = 280;
 // As the save routes take them: POST /v1/bubbles (5 friends) and POST /v1/reminders (20 pings).
 const FRIENDS_MAX = 5;
@@ -175,6 +178,10 @@ interface Context {
   timeZone: string;
   // The day each saved note sent was written, in the order sent; a card's dayFromNote 1 is the first.
   noteDays: string[];
+  // The places named in the chat whose time zone code knows (rules/places.ts), nearest words first, and your friends'
+  // names, for "9 her time" and "9 Rachel's time".
+  places: Place[][];
+  names: string[];
 }
 
 // The friends Nudge picked, by id, and the names of people it picked no friend on the list for. A blank name with no
@@ -234,18 +241,41 @@ function dayRead(words: string | null, asDate: string | null | undefined, from: 
   return day === null || day < today ? null : day;
 }
 
+// A card's day and time on your clock, and whether Nudge guessed them. A promise's time said on another place's clock
+// ("12 AM her time") is worked out by code (spec 010, "Times in another place"): the reading the model also gave, or the
+// last (the evening one) when it gave none; its day is the one it lands on for you, a guess when that isn't the day
+// said. `unplaced`: the words for a time code couldn't put on your clock, or that has gone by.
+function whenOf(card: Exclude<CardForm, { kind: "note" }>, said: string | null, context: Context) {
+  const plain = { day: said, guessedDay: false, unplaced: null };
+  if (card.kind !== "promise") return { ...plain, time: null, guessedTime: false };
+  const words = given(card.timeWords);
+  const theirs = words === null ? null : onYourClock(words, said, context.places, context.timeZone, context.names);
+  if (theirs === null) {
+    const time = timeRead(card);
+    return { ...plain, time, guessedTime: time !== null && words !== null && timeGuessed(words) };
+  }
+  const modelRead = timeOf(card.time);
+  const readings = theirs === "unknown" ? [] : theirs.readings.filter((r) => r.day === null || r.day >= context.today);
+  const read = modelRead === null ? readings.at(-1) : readings.find((r) => r.time === modelRead);
+  if (theirs === "unknown" || read === undefined) return { ...plain, time: null, guessedTime: false, unplaced: words };
+  return { day: read.day, time: read.time, guessedDay: read.day !== said, guessedTime: theirs.guessed, unplaced: null };
+}
+
 // The pings from the model's words: each day read (pingDayFor, counted from the card's day when it says "the day
 // before"), and a ping with no time set as a hand-made reminder's is (9 AM that day, or an hour from now once that has
 // passed; Tim's answer 6 of 2026-12-17). A day it can't read is left off; a made-up time throws the card away (null).
 // `from` is the day the words count from: today, or the day of the note the card's day came from.
 function pingsFrom(
   pings: PingForm[],
-  card: { day: string | null; time: string | null },
+  card: { day: string | null; time: string | null; saidDay: string | null },
   context: Context,
   now: Date,
   from: string,
 ): Ping[] | null {
-  const cardDay = card.day;
+  // A card moved to another of your days by its time in another place: pings are read from the day said, then those that
+  // count from it move with the card (from /code-review).
+  const { day: cardDay, saidDay } = card;
+  const moved = cardDay === null || saidDay === null ? 0 : dayNumber(cardDay) - dayNumber(saidDay);
   const read: Ping[] = [];
   for (const ping of pings) {
     const time = timeRead(ping);
@@ -254,7 +284,7 @@ function pingsFrom(
     if (time === null && given(ping.timeWords) !== null) continue;
     // Every day a ping lands on, however it was read, is checked against the model's date for it.
     const modelDay = given(ping.dayAsDate);
-    const agrees = (day: string | null): boolean => modelDay === null || modelDay === day;
+    const agrees = (day: string | null): boolean => modelDay === null || modelDay === day || (day !== null && modelDay === addDays(day, moved));
     // "an hour before" the plan's own time, whatever time the model wrote. The plan's own day with no time ("that
     // day", "Friday") is the default Remind me of a promise made by hand, an hour before its time
     // (rules/reminders.ts); "the morning of" keeps 9 AM.
@@ -262,15 +292,17 @@ function pingsFrom(
       time === null &&
       card.day !== null &&
       !/morning/i.test(ping.day) &&
-      pingDayFor(ping.day, from, card.day) === card.day &&
-      agrees(card.day);
+      pingDayFor(ping.day, from, saidDay) === saidDay &&
+      agrees(saidDay);
     const before = pingBefore(plain ? "an hour before" : ping.day, card.day, card.time, context.timeZone, now);
     if (before !== null) {
       read.push(before);
       continue;
     }
-    const day = pingDayFor(ping.day, from, cardDay);
-    if (!agrees(day)) continue;
+    const said = pingDayFor(ping.day, from, saidDay);
+    if (!agrees(said)) continue;
+    const withCard = said !== null && (said === saidDay || pingDayFor(ping.day, from, null) !== said);
+    const day = withCard ? addDays(said, moved) : said;
     // A day already past is left off; only today's passed 9 AM becomes an hour from now, as by hand (from /code-review).
     if (day === null || day < context.today) continue;
     const [byHand] = defaultReminderPings(context.timeZone, now, { day });
@@ -289,7 +321,7 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   }
   const { ids, unknown } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const fits = card.kind === "promise" ? fitsTitle : fitsReminder;
-  const { what, details } = fitted(put(card.what), put(card.details), fits, whole);
+  const { what, details } = fitted(put(card.what), withoutTimeLine(put(card.details), context.names), fits, whole);
   if (card.pings.length > PINGS_MAX) return null;
   // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
   // Words it can't read leave the day empty, so the card asks which day.
@@ -298,16 +330,16 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   const from = card.dayFromNote == null || card.dayFromNote === 0 ? context.today : (context.noteDays[card.dayFromNote - 1] ?? null);
   const words = from === null ? null : card.kind === "promise" ? card.day : card.happensOn;
   const asDate = card.kind === "promise" ? card.dayAsDate : card.happensOnAsDate;
-  const day = from === null ? null : dayRead(words, asDate, from, context.today);
   // Pings counted from the card's day only when that day is still to come.
-  const time = card.kind === "promise" ? timeRead(card) : null;
+  const saidDay = from === null ? null : dayRead(words, asDate, from, context.today);
+  const { day, time, guessedDay, guessedTime, unplaced } = whenOf(card, saidDay, context);
   // A card from a note whose day has gone by, or can't be read, gets no ping at all: Nudge never reminds you of a day
   // gone by (from /code-review), and a reminder then asks when.
   const fromNote = card.dayFromNote != null && card.dayFromNote > 0;
   const read =
     from === null || (fromNote && day === null)
       ? []
-      : pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time }, context, now, from);
+      : pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time, saidDay }, context, now, from);
   if (read === null) return null;
   // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
   // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from
@@ -324,12 +356,17 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
     const guessed = {
-      ...(day !== null && words !== null && dayGuessed(words) ? { day: words } : {}),
-      ...(time !== null && card.timeWords != null && timeGuessed(card.timeWords) ? { time: cutWords(put(card.timeWords)) } : {}),
+      ...(day !== null && words !== null && (guessedDay || dayGuessed(words)) ? { day: words } : {}),
+      ...(guessedTime && card.timeWords != null ? { time: cutWords(put(card.timeWords)) } : {}),
     };
     const marked = Object.keys(guessed).length === 0 ? {} : { guessed };
+    // A time code couldn't put on your clock isn't lost: your words go in Details, which are cut to make room (from
+    // /code-review), and the time row stays empty for you to fill.
+    const timeLine = unplaced === null || details.includes(put(unplaced)) ? "" : `Time: ${cut(put(unplaced), (t) => length(t) <= TIME_LINE_MAX, whole)}`;
+    const withTime = (text: string): string => [text, timeLine].filter((d) => d !== "").join("\n");
+    const noted = withTime(shortened(details, (t) => fitsDetails(withTime(t)), whole));
     // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.
-    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown, ...marked };
+    return { ...withoutNames(card), what, details: noted, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown, ...marked };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
   // Only what the card is really missing (as for a promise, above): its words, or (below) a ping it has, aren't needed.

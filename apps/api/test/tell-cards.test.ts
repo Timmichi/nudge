@@ -17,6 +17,8 @@ const context = {
   timeZone: "America/New_York",
   // Two saved notes were sent: one written Mon Jul 14, one Mon Jun 2.
   noteDays: ["2031-07-14", "2031-06-02"],
+  places: [],
+  names: [],
 };
 // A person as Nudge gives them: the name as written, the friend's ref, or the refs it's between.
 const who = (name: string, friend: string | null = null, between: string[] = []): PersonForm => ({ name, friend, between });
