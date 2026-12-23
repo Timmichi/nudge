@@ -66,10 +66,11 @@ final class PromiseQuestionJourneyTests: XCTestCase {
             app.buttons["Promise it"].tap()
             XCTAssertTrue(app.staticTexts["Promised for today"].waitForExistence(timeout: 10))
             XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 5), "The promise replaces it")
+            let promise = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Call Maximiliana'")).firstMatch
+            XCTAssertTrue(promise.waitForExistence(timeout: 5), "The promise should be on Today")
             attachScreenshot(named: "instead-2-promised-\(look)")
             app.buttons["Undo"].tap()
             XCTAssertTrue(app.buttons["Reminders, 2 left"].waitForExistence(timeout: 10), "Undo brings it back")
-            let promise = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Call Maximiliana'")).firstMatch
             XCTAssertTrue(promise.waitForNonExistence(timeout: 5), "And takes the promise away")
             attachScreenshot(named: "instead-3-undone-\(look)")
             app.terminate()
