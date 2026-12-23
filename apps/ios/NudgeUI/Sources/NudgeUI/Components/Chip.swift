@@ -75,7 +75,7 @@ public struct Chip: View {
         .frame(minWidth: 42, minHeight: 42)
         // Its own width, padding and all: in the header's row a chip was squeezed to about 60 pt, its art and number
         // spilling over the padding, which is what made the streak and stars look squished (Tim, 2026-12-13). At the
-        // accessibility text sizes the row can squeeze it again, so Settings stays on screen.
+        // accessibility text sizes a row can squeeze it again.
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
         .modifier(ChipGlass(plain: plain))
         .contentShape(Capsule())

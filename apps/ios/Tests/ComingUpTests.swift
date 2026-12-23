@@ -90,7 +90,6 @@ import Testing
         #expect(days.isEmpty)
         #expect(months.map(\.name) == ["January"])
         #expect(months.first?.count == 1)
-        #expect(store.countLine == "1 promise ahead")
     }
 
     // Break: a failed read showing an empty Coming up would look like every promise was gone.

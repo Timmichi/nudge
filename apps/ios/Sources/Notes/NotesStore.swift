@@ -51,12 +51,6 @@ struct NoteDay: Identifiable, Equatable {
         self.clock = clock
     }
 
-    /// The header's small line: whether today has a note yet.
-    var countLine: String {
-        guard case .loaded(let days, _) = state else { return "Your notes" }
-        return days.first?.day == Self.today() ? "Written today" : "Nothing written today"
-    }
-
     /// The pages left whose words didn't save, newest day first. The list says so, and opening one gives back its
     /// words, where Try again or Restore can save them.
     var unsaved: [NotePageStore] { open.values.filter { $0.problem != nil }.sorted { $0.day > $1.day } }

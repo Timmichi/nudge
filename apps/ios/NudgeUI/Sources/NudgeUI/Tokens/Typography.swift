@@ -4,7 +4,7 @@ import SwiftUI
 /// The two typefaces from the designs: Bricolage Grotesque for titles, DM Sans for everything else.
 /// Sizes and weights are the ones the final screens use; each scales with Dynamic Type from its text style.
 public enum NudgeFont {
-    /// "Today", "Coming up": page titles.
+    /// A pushed page's big title.
     public static let pageTitle = display(32, relativeTo: .largeTitle)
     /// A tab's name in its bar, beside the menu (spec 009).
     public static let pageName = display(28, relativeTo: .title)
@@ -73,8 +73,6 @@ public enum NudgeFont {
 public enum EyebrowStyle {
     /// The date above "Today" and section labels: 11 pt, spaced 1.3.
     case page
-    /// The header's small line beside the menu ("MON, DEC 14"): 13.5 pt bold, spaced 1.1.
-    case header
     /// The line on top of a bubble: 8.5 pt, spaced 1.
     case bubble
     /// The line over a group of rows ("NEEDS YOU · 3"): 12 pt bold, spaced 1.2.
@@ -83,7 +81,6 @@ public enum EyebrowStyle {
     var font: Font {
         switch self {
         case .page: NudgeFont.body(11, .heavy, relativeTo: .caption2)
-        case .header: NudgeFont.body(13.5, .bold, relativeTo: .footnote)
         case .bubble: NudgeFont.body(8.5, .heavy, relativeTo: .caption2)
         case .section: NudgeFont.body(12, .bold, relativeTo: .caption)
         }
@@ -91,7 +88,6 @@ public enum EyebrowStyle {
     var tracking: CGFloat {
         switch self {
         case .page: 1.3
-        case .header: 1.1
         case .bubble: 1
         case .section: 1.2
         }

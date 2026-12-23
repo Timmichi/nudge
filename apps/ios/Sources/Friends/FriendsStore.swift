@@ -114,15 +114,6 @@ struct FriendGroup: Identifiable, Equatable {
         return groups.flatMap(\.friends)
     }
 
-    /// The header's small line on Friends: "27 friends · 3 need you", or "Your people" until the list is read.
-    var countLine: String {
-        guard case .loaded(let groups) = state else { return "Your people" }
-        let total = groups.reduce(0) { $0 + $1.friends.count }
-        let needing = groups.first { $0.kind == .needsYou }?.friends.count ?? 0
-        let friends = total == 1 ? "1 friend" : "\(total) friends"
-        return needing == 0 ? friends : "\(friends) · \(needing) need\(needing == 1 ? "s" : "") you"
-    }
-
     /// Reads the list. A failed read keeps a list already showing, so going offline doesn't empty the screen.
     func load() async {
         readsStarted += 1
