@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One promise in a list of days (frame `ComingUp/promises`): who it's with, what, the line under it ("Meet up · 7 PM"),
-/// and the promise stamp, on a white card. A promise to yourself shows the plain face instead of photos.
+/// and the promise stamp, on a white card.
 public struct PromiseRow: View {
     let title: String
     let detail: String
@@ -11,7 +11,7 @@ public struct PromiseRow: View {
     /// - Parameters:
     ///   - title: what, with who ("Dinner with Noah").
     ///   - detail: the kind and the time ("Meet up · 7 PM").
-    ///   - people: the friends on it, the first leading; empty for a promise to yourself. At most three photos show.
+    ///   - people: the friends on it, the first leading. At most three photos show.
     ///   - action: opens its card; nil while there's nothing to open.
     public init(title: String, detail: String, people: [Bubble.Person], action: (() -> Void)? = nil) {
         self.title = title
@@ -51,19 +51,15 @@ public struct PromiseRow: View {
                 separator: ", "))
     }
 
-    @ViewBuilder private var faces: some View {
-        if people.isEmpty {
-            Face(image: nil, size: 40)
-        } else {
-            let shown = people.prefix(3)
-            HStack(spacing: -14) {
-                ForEach(Array(shown.enumerated()), id: \.offset) { index, person in
-                    PersonPhoto(name: person.name, photo: person.photo, size: 40)
-                        .overlay {
-                            if shown.count > 1 { Circle().strokeBorder(NudgeColor.paper, lineWidth: 1.5) }
-                        }
-                        .zIndex(Double(shown.count - index))
-                }
+    private var faces: some View {
+        let shown = people.prefix(3)
+        return HStack(spacing: -14) {
+            ForEach(Array(shown.enumerated()), id: \.offset) { index, person in
+                PersonPhoto(name: person.name, photo: person.photo, size: 40)
+                    .overlay {
+                        if shown.count > 1 { Circle().strokeBorder(NudgeColor.paper, lineWidth: 1.5) }
+                    }
+                    .zIndex(Double(shown.count - index))
             }
         }
     }
@@ -266,7 +262,7 @@ public struct ComingUpRemindersStates: View {
     ComingUpRemindersStates().padding(NudgeSpace.l).background(NudgeColor.softPage).preferredColorScheme(.dark)
 }
 
-/// The rows as the Coming up frames draw them: one friend, two, a promise to yourself, a long title, then the months.
+/// The rows as the Coming up frames draw them: one friend, two, a long title, then the months.
 struct ComingUpRowsStates: View {
     @State private var january = true
 
@@ -282,7 +278,6 @@ struct ComingUpRowsStates: View {
                     Bubble.Person(name: "Sam Lee"), Bubble.Person(name: "Priya", photo: SampleFace.named("priya")),
                 ]
             ) {}
-            PromiseRow(title: "Go for a run", detail: "Just you · 7 AM", people: [])
             PromiseRow(
                 title: "Help Leo carry everything into the new flat on the fourth floor", detail: "Help",
                 people: [Bubble.Person(name: "Leo")])

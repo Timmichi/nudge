@@ -7,7 +7,7 @@ import Testing
 @MainActor struct DoneToastTests {
     // Break: "· week's stars full" back on the done pill, saying the same thing twice next to "Full week ★".
     @Test func thePillThatFillsTheWeekSaysOnlyWhatWasDone() {
-        let pill = DoneToast(.friend(.meetUp, "Sam"), stars: 30, weekFull: true) {}
+        let pill = DoneToast(.meetUp, with: "Sam", stars: 30, weekFull: true) {}
         #expect(pill.first.spoken == "Met up with Sam, 30 stars")
     }
 }

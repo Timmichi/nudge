@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A new promise's day or time, picked without leaving the keyboard (`specs/014-quick-promise`; board "Exploring · a
 /// faster new promise", frame 6): chips in a row on the keyboard's top edge, the lit one maroon, scrolled into view.
-/// A day's chip shows who's already on it, as Today's strip does: two faces, then "+2"; a dot for a promise to
-/// yourself. Return takes the lit one; a tap takes any.
+/// A day's chip shows who's already on it, as Today's strip does: two faces, then "+2". Return
+/// takes the lit one; a tap takes any.
 public struct QuickPicks: View {
     public struct Pick: Identifiable, Sendable {
         public let id: String
@@ -11,18 +11,15 @@ public struct QuickPicks: View {
         public let title: String
         /// Who's already on that day, in order.
         public let people: [Bubble.Person]
-        /// Something on that day with nobody on it (a promise to yourself): a dot.
-        public let justYou: Bool
         /// What VoiceOver says ("Friday, November 27, 2 plans").
         public let spoken: String
 
         public init(
-            id: String, title: String, people: [Bubble.Person] = [], justYou: Bool = false, spoken: String? = nil
+            id: String, title: String, people: [Bubble.Person] = [], spoken: String? = nil
         ) {
             self.id = id
             self.title = title
             self.people = people
-            self.justYou = justYou
             self.spoken = spoken ?? title
         }
     }
@@ -126,14 +123,12 @@ public struct QuickPicks: View {
                         .foregroundStyle(on ? .white : NudgeColor.inkSoft).padding(.leading, 9)
                 }
             }
-        } else if pick.justYou {
-            Circle().fill(on ? .white : NudgeColor.inkSoft).frame(width: 5, height: 5)
         }
     }
 }
 
-/// The picks as the board shows them (frame 6): days with who's already on them, Fri 27 lit, a dot for a promise to
-/// yourself; then times, 7 PM lit. A few to a row, the width of the snapshot.
+/// The picks as the board shows them (frame 6): days with who's already on them, Fri 27 lit; then times, 7 PM lit. A
+/// few to a row, the width of the snapshot.
 public struct QuickPicksStates: View {
     let scrolls: Bool
 
@@ -153,7 +148,7 @@ public struct QuickPicksStates: View {
             QuickPicks(
                 picks: [
                     .init(id: "fri", title: "Fri 27", people: Self.people("Noah", "Leo", "Sam", "Priya")),
-                    .init(id: "sun", title: "Sun 29", justYou: true),
+                    .init(id: "sun", title: "Sun 29"),
                 ], lit: "fri"
             ) { _ in }.scrolling(scrolls)
             QuickPicks(picks: [.init(id: "more", title: "More days…")], lit: nil) { _ in }.scrolling(scrolls)

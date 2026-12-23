@@ -140,8 +140,8 @@ private struct FieldBox: ViewModifier {
     }
 }
 
-/// One plan already on a day: who it's with, then what and when ("Sam · Holiday party · 8 PM"). A promise to yourself
-/// has no chip. Used under the day picker and in "Already on Tue".
+/// One plan already on a day: who it's with, then what and when ("Sam · Holiday party · 8 PM").
+/// Used under the day picker and in "Already on Tue".
 public struct PlanLine: View {
     let people: [Bubble.Person]
     let title: String

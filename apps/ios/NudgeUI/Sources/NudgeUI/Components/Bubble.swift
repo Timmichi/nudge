@@ -45,8 +45,7 @@ public struct Bubble: Identifiable, Sendable {
     /// The line under the title, at most 2 lines ("This, or any catch-up by Fri").
     public let subline: String?
     public let stars: Int
-    /// Who it's for, in the promise's order: one for a nudge, up to 5 on a promise, none for a promise to yourself
-    /// (which has no chip).
+    /// Who it's for, in the promise's order: one for a nudge, up to 5 on a promise.
     public let people: [Person]
     /// A promise whose Remind me is on: a small bell after its small line ("Promise · 7 PM 🔔"; spec F11, Q33).
     public let reminds: Bool
@@ -65,14 +64,14 @@ public struct Bubble: Identifiable, Sendable {
         self.reminds = reminds
     }
 
-    /// A bubble for one friend, or for yourself (nil).
+    /// A bubble for one friend.
     public init(
-        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, person: Person?,
+        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, person: Person,
         reminds: Bool = false
     ) {
         self.init(
             id: id, kind: kind, eyebrow: eyebrow, title: title, subline: subline, stars: stars,
-            people: person.map { [$0] } ?? [], reminds: reminds)
+            people: [person], reminds: reminds)
     }
 }
 
@@ -381,7 +380,8 @@ public enum SampleFace {
                     stars: 5, person: .init(name: "Priya", photo: SampleFace.named("priya"))))
             BubbleView(
                 Bubble(
-                    id: "4", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil))
+                    id: "4", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 80,
+                    person: .init(name: "Noah")))
         }
         HStack(alignment: .top, spacing: 24) {
             BubbleView(

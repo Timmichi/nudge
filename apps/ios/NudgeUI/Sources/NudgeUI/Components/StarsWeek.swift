@@ -135,7 +135,6 @@ struct StarsSheetStates: View {
                     .init(systemImage: "gift", title: "Give", stars: 40),
                     .init(systemImage: "hand.raised", title: "Help", stars: 80),
                     .init(systemImage: "cup.and.saucer", title: "Meet up", stars: 80),
-                    .init(systemImage: "person", title: "A promise to yourself", stars: 10),
                 ])
         }
     }

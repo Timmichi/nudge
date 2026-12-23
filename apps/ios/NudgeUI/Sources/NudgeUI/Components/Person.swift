@@ -39,8 +39,7 @@ public struct PersonPhoto: View {
 /// Who a bubble or a promise is for (the person chip, approved 2026-12-06; several friends, board "Exploring · F4
 /// promises", a, picked 2026-12-07): their photos, overlapped, then their names on a white pill. One friend is "Sam";
 /// two are "Sam & Priya" when it fits, otherwise "Sam +1"; three or more are "Sam +2". At most three photos. A long
-/// name ends in "…"; the "+N" is never cut. A promise to yourself shows your own photo and "Just you" on its card, and
-/// no chip on its bubble.
+/// name ends in "…"; the "+N" is never cut.
 public struct PersonChip: View {
     /// How big: on a bubble, or on a promise's card.
     public enum Size: Sendable {
@@ -49,7 +48,6 @@ public struct PersonChip: View {
     }
 
     let people: [Bubble.Person]
-    let justYou: Bool
     let size: Size
 
     /// The height of the chip on a card, so the + beside it can match.
@@ -58,14 +56,6 @@ public struct PersonChip: View {
     /// - Parameter people: the friends, in the promise's order; the first leads. Empty draws nothing.
     public init(_ people: [Bubble.Person], size: Size = .bubble) {
         self.people = people
-        self.justYou = false
-        self.size = size
-    }
-
-    /// A promise to yourself on its card: your own photo and "Just you".
-    public init(justYou you: Bubble.Person, size: Size = .card) {
-        self.people = [you]
-        self.justYou = true
         self.size = size
     }
 
@@ -74,7 +64,6 @@ public struct PersonChip: View {
 
     /// What VoiceOver says: every name ("Sam, Priya and Leo").
     var spokenNames: String {
-        if justYou { return "Just you" }
         let names = people.map(\.calledBy)
         guard let last = names.last, names.count > 1 else { return names.first ?? "" }
         return names.dropLast().joined(separator: ", ") + " and " + last
@@ -113,9 +102,7 @@ public struct PersonChip: View {
 
     @ViewBuilder
     private func label(_ lead: String) -> some View {
-        if justYou {
-            Text("Just you").lineLimit(1)
-        } else if people.count == 2 {
+        if people.count == 2 {
             ViewThatFits(in: .horizontal) {
                 Text("\(lead) & \(people[1].calledBy)").lineLimit(1).fixedSize()
                 names(lead, more: 1)
@@ -201,10 +188,7 @@ struct PersonChipStates: View {
                 .frame(maxWidth: 170, alignment: .leading)
             PersonChip([Bubble.Person(name: "Bartholomew Featherstonehaugh"), .priya], size: .card)
                 .frame(maxWidth: 120, alignment: .leading)
-            HStack(spacing: NudgeSpace.s) {
-                PersonChip(justYou: Bubble.Person(name: "Tim Fs", photo: SampleFace.named("noah")))
-                AddFriendButton(showsLabel: true) {}
-            }
+            AddFriendButton(showsLabel: true) {}
             // On a bubble: smaller.
             HStack(spacing: NudgeSpace.s) {
                 PersonChip([.sam])

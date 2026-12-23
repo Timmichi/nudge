@@ -97,7 +97,7 @@ struct FriendsView: View {
                         stars: done.made.stars > 0 ? done.made.stars : nil)
                 } else {
                     DoneToast(
-                        .friend(done.made.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil,
+                        done.made.kind, with: done.name, stars: done.made.stars > 0 ? done.made.stars : nil,
                         weekFull: done.made.weekFull
                     ) { undo(done) }
                 }

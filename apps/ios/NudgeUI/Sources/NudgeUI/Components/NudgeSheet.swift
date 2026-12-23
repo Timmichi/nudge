@@ -948,7 +948,7 @@ private struct SheetHeight<Sheet: View>: View {
                     NudgeField("Friend") { Text(name) }
                 }
             } footer: {
-                NudgeButton("Done · Just you", systemImage: "checkmark") {}
+                NudgeButton("Done · Noah", systemImage: "checkmark") {}
                 NudgeButton("Cancel", kind: .quiet) {}
             }
         }
