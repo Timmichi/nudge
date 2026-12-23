@@ -237,24 +237,15 @@ public struct ReminderRow: View {
             .strikethrough(looksDone, color: onGreen ? NudgeColor.onFill : NudgeColor.inkSoft)
     }
 
-    /// The words in a field at the title's size, with the cursor in it.
-    /// The words in a field that wraps as the title does, so the row keeps its height (from /code-review). Each change
-    /// is fitted in the binding itself: one line, at most the server's 140, and Return saves, as on the card. The
-    /// keyboard going saves too.
+    /// The words in a field that wraps as the title does, so the row keeps its height (from /code-review): one line, at
+    /// most the server's 140, and Return saves, as on the card. The keyboard going saves too.
     private func field(_ changing: Changing) -> some View {
-        let words = Binding<String> {
-            changing.words.wrappedValue
-        } set: { typed in
-            let returned = ReminderTextField.returned(old: changing.words.wrappedValue, typed: typed)
-            changing.words.wrappedValue = ReminderTextField.fitted(
-                returned ? typed.filter { !$0.isNewline } : typed, limit: reminderWhatLimit)
-            if returned { changing.done() }
-        }
-        return TextField("What", text: words, axis: .vertical)
+        TextField("What", text: changing.words, axis: .vertical)
             .submitLabel(.done)
             .font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.ink)
             .tint(NudgeColor.maroon)
             .focused($typing)
+            .oneLine(changing.words, limit: reminderWhatLimit, onReturn: changing.done)
             .onAppear { typing = true }
             .onChange(of: typing) { _, now in
                 if !now { changing.done() }
@@ -404,6 +395,8 @@ public struct ReminderDetailsPeek: View {
             Text("Details").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
             if let words {
                 TextField("Add details", text: words.words, axis: .vertical)
+                    // Long details scroll inside it, so it stays on screen and above the keyboard.
+                    .lineLimit(1...Self.mostLines)
                     .font(Self.font).foregroundStyle(NudgeColor.ink).tint(NudgeColor.maroon)
                     .focused($focused)
                     .onChange(of: focused) { _, now in
@@ -431,6 +424,9 @@ public struct ReminderDetailsPeek: View {
     }
 
     private static let font = NudgeFont.body(14, .regular, relativeTo: .subheadline)
+    /// The most lines it shows; past them its words scroll. Under a full tray's bottom row it still ends above the
+    /// tabs.
+    static let mostLines = 5
 
     private struct Tail: Shape {
         func path(in rect: CGRect) -> Path {

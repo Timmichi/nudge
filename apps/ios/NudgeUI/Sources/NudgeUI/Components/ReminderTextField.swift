@@ -50,3 +50,18 @@ public struct ReminderTextField: View {
         return fitted
     }
 }
+
+extension View {
+    /// What's typing rules for a tray row's words: one line, at most `limit`, and Return runs `onReturn` rather than
+    /// adding a line. Corrected after the change lands, not in the binding, so the field redraws with what's kept:
+    /// fitted in the binding, a paste past the limit stayed on screen whole while only 140 were kept.
+    func oneLine(_ text: Binding<String>, limit: Int, onReturn: @escaping () -> Void) -> some View {
+        onChange(of: text.wrappedValue) { old, typed in
+            let returned = ReminderTextField.returned(old: old, typed: typed)
+            // Return's own line break goes; any other becomes a space.
+            let fitted = ReminderTextField.fitted(returned ? typed.filter { !$0.isNewline } : typed, limit: limit)
+            if fitted != typed { text.wrappedValue = fitted }
+            if returned { onReturn() }
+        }
+    }
+}

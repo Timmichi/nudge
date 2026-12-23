@@ -352,7 +352,8 @@ private struct TrayRow: View {
         .contentShape(.rect)
         .onTapGesture { if taps.take() && changing == nil && !reminder.done { edit() } }
         .contextMenu {
-            if !reminder.done {
+            // Not while its words are typed: a hold in the field is iOS's own, for Select and Paste.
+            if !reminder.done && changing == nil {
                 ReminderRowMenu(
                     makePromise: {
                         beforeCard()
@@ -536,6 +537,8 @@ struct TrayPeek {
     /// The note mark, where the bubble's tail points.
     let mark: Anchor<CGRect>
     let words: ReminderDetailsPeek.Words
+    /// The whole tray, so the bottom knows how far the bubble hangs below it; the bottom fills it in.
+    var tray: Anchor<CGRect>?
 
     /// Where the bubble sits in a space `width` wide, `row` and `mark` resolved in it: its left edge, under the row
     /// with its tail at the mark, kept inside the space; and from that edge to the middle of the tail. The tail rises

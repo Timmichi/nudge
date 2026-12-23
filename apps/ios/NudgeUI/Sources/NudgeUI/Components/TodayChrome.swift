@@ -373,8 +373,7 @@ public struct ReminderTray<Rows: View>: View {
     ///   - done: how many are done today; with none left to do either, it's the empty tray.
     ///   - add: "Add reminder" was tapped: open the reminder card.
     ///   - turnOn: "Turn on" was tapped: open iOS Settings.
-    ///   - rowsShown: how many one-line rows show before the rest scroll; nil shows them all (until they fill the
-    ///     space it's given).
+    ///   - rowsShown: how many one-line rows show before the rest scroll; nil shows them all.
     public init(
         count: Int, done: Int = 0, notificationsOff: Bool = false, turnOn: @escaping () -> Void = {},
         add: @escaping () -> Void,
@@ -401,14 +400,9 @@ public struct ReminderTray<Rows: View>: View {
                     Text("Tap the words to change them · swipe right when done")
                         .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
                 }
-                // The rows scroll when there are more than `rowsShown`, or than the space above the action bar holds.
-                ViewThatFits(in: .vertical) {
-                    VStack(spacing: NudgeSpace.s) { rows }
-                    ScrollView { VStack(spacing: NudgeSpace.s) { rows } }
-                }
-                .frame(maxHeight: rowsShown.map { CGFloat($0) * rowHeight + CGFloat($0 - 1) * NudgeSpace.s })
-                // A row's details bubble hangs over "Add reminder" too.
-                .zIndex(1)
+                rowList(rows)
+                    // A row's details bubble hangs over "Add reminder" too.
+                    .zIndex(1)
             }
             if let add {
                 Button(action: add) {
@@ -427,6 +421,20 @@ public struct ReminderTray<Rows: View>: View {
         .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: NudgeRadius.card), onSoftPage: false, interactive: false)
+    }
+
+    /// With `rowsShown`, as tall as its rows, up to that many or the room it's given, then they scroll; the same scroll
+    /// view throughout. Choosing between it and a plain stack as they changed (`ViewThatFits`) took the scroll view,
+    /// four rows tall, for one row being typed in, and the swap dropped the keyboard (Tim, 2026-12-22). Without it, a
+    /// plain stack of them all, which the snapshot tests can draw (they draw a scroll view empty).
+    @ViewBuilder private func rowList(_ rows: Rows) -> some View {
+        if let rowsShown {
+            UpToRows(most: CGFloat(rowsShown) * rowHeight + CGFloat(rowsShown - 1) * NudgeSpace.s) {
+                ScrollView { VStack(spacing: NudgeSpace.s) { rows } }.scrollBounceBehavior(.basedOnSize)
+            }
+        } else {
+            VStack(spacing: NudgeSpace.s) { rows }
+        }
     }
 
     /// The grabber, the bell, the title and the chevron. A drag down here folds the tray back into the button; only
@@ -456,6 +464,23 @@ public struct ReminderTray<Rows: View>: View {
                 if swipe.translation.height > 30 { onClose() }
             }
         )
+    }
+}
+
+/// The tray's scrolling rows: as tall as they are, but no taller than `most` or the room offered.
+private struct UpToRows: Layout {
+    let most: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let rows = subviews.first else { return .zero }
+        // A scroll view asked for its own height answers with its content's.
+        let content = rows.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(
+            width: proposal.width ?? content.width, height: min(content.height, most, proposal.height ?? .infinity))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
