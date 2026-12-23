@@ -662,8 +662,9 @@ way past, and each has a test.
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets, with every chat message, your friends to pick from: each one's plain short name under a label ("f1"),
     and the full name of a friend whose first name another friend has ("Sam Kim", "Sam Lee"), all of them up to 50,
-    else the 20 closest to the message's words. They come after the rules in the system prompt, so both are cached
-    between messages, and ai_calls logs the cached tokens at their own prices. Also today's date and your time zone,
+    else the 20 closest to the message's words. The most due come first, then in the order you added them. They come
+    after the rules in the system prompt, so both are cached between messages, and ai_calls logs the cached tokens at
+    their own prices. Also today's date and your time zone,
     the pinned card, the open chat's turns and open cards, and for the friends the chat is about (talk first: at
     most 3; was one): their rhythm, the last 10 bubbles with them, and once Notes exist (F8), their lines and What
     Nudge knows, chosen as `specs/015-notes` says. Which friends: the one your message names (or the one the ideas

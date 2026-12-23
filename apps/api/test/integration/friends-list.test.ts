@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createFriendStore } from "../../src/modules/friends/friends.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
 // The Friends list, "Who needs you" (nudge-rebuild-spec F2): Needs you (rhythm overdue, longest first, then due
@@ -21,7 +22,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-async function signedUp(timeZone: string): Promise<{ authorization: string }> {
+async function signedUp(timeZone: string): Promise<{ id: string; authorization: string }> {
   const account = await accounts.account();
   const headers = { authorization: account.authorization };
   await accounts.app.inject({ method: "PUT", url: "/v1/me", headers, payload: { timeZone } });
@@ -123,6 +124,19 @@ describe("the Friends list", () => {
       ["everyone_else", []],
       ["taking_a_break", []],
     ]);
+  });
+
+  // Break: the query with no order, so friends come back however the database finds them. The chat sends friends in this
+  // order (specs/010-nudge-agent, "The AI calls"), and a changed order also loses the saved part of its prompt.
+  it("is read in the order friends were added, whatever changed since", async () => {
+    const a = await signedUp("Europe/Paris");
+    for (const name of ["Ana", "Ben", "Cy"]) await friendOf(a.authorization, name, null, null);
+    const added = (name: string, at: string) =>
+      pool.query("update friends set created_at = $3 where user_id = $1 and first_name = $2", [a.id, name, at]);
+    await added("Cy", "2026-08-01T12:00:00Z");
+    await added("Ana", "2026-08-02T12:00:00Z");
+    await added("Ben", "2026-08-03T12:00:00Z");
+    expect((await createFriendStore(pool).list(a.id, "Europe/Paris")).map((f) => f.firstName)).toEqual(["Cy", "Ana", "Ben"]);
   });
 
   it("is 404 before the account exists", async () => {
