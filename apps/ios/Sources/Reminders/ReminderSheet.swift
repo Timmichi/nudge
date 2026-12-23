@@ -148,6 +148,7 @@ struct ReminderSheet: View {
             if friends.all.isEmpty { await friends.load() }
             readFriend()
         }
+        .onChange(of: draft.what) { face.typed(draft.what, friends: friends.all) }
         // Once typing pauses, so "Samantha" doesn't show Sam on the way.
         .task(id: draft.what) {
             try? await Task.sleep(for: .milliseconds(300))

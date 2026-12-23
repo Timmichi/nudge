@@ -92,6 +92,19 @@ import Testing
         #expect(face.friendId == sam.id)
     }
 
+    // Words cleared and typed again without a pause. Break: Sam still off, as `read` never saw him leave the words.
+    @Test func removedComesBackOnceTheWordsHaveLeftThem() {
+        var face = ReminderFace()
+        face.read("Get Sam a gift", friends: [sam])
+        face.remove("Get Sam a gift", friends: [sam])
+        face.typed("Get Sam a gift soon", friends: [sam])
+        face.read("Get Sam a gift soon", friends: [sam])
+        #expect(face.friendId == nil)
+        for words in ["", "Call", "Call Sam"] { face.typed(words, friends: [sam]) }
+        face.read("Call Sam", friends: [sam])
+        #expect(face.friendId == sam.id)
+    }
+
     // Break: opening from Sam's page and losing Sam because the words don't say so, or another face as × is tapped.
     @Test func aFriendTheCardOpenedWithStaysUntilRemoved() {
         var face = ReminderFace(friendId: sam.id)

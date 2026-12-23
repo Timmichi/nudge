@@ -40,6 +40,13 @@ struct ReminderFace: Equatable {
         friendId = given ?? named.only.flatMap { removed.contains($0) ? nil : $0 }
     }
 
+    /// Each change to the words, without waiting for a pause: a friend no longer named isn't taken off any more. Read
+    /// only at a pause, clearing the words and typing "Call Sam" at once kept Sam off.
+    mutating func typed(_ words: String, friends: [FriendItem]) {
+        guard !removed.isEmpty, !friends.isEmpty else { return }
+        removed.formIntersection(NamedFriend(in: words, friends: friends).anyone)
+    }
+
     /// ×: nobody, however long the words stay as they are.
     mutating func remove(_ words: String, friends: [FriendItem]) {
         removed = NamedFriend(in: words, friends: friends).anyone
