@@ -124,7 +124,8 @@ private struct Words {
         // "Call back Sam", "Meet up with Sam", "Call mom and Sam", "Call to wish Sam luck"; not "Call the bank with Sam" nor
         // "Call to book Sam a haircut".
         let calls = ["call", "text"].contains(all[verb].key)
-        return (Self.beforeThem.contains(last.key) && !(calls && last.key == "with" && before.count > 1)
+        return
+            (Self.beforeThem.contains(last.key) && !(calls && last.key == "with" && before.count > 1)
             || (before.count == 2 && next == "to" && Self.saying.contains(last.key)))
             && !before.contains { $0.ends || Self.elsewhere.contains($0.key) }
     }
