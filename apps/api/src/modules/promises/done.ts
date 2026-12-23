@@ -56,7 +56,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
   return {
     done(userId, today, now, id, actionId, friendIds) {
       return inTransaction(pool, async (db) => {
-        // One keep at a time for you, so a promise to yourself paid in another keep at the same moment is seen.
+        // One keep at a time for you, so what another keep pays at the same moment is seen.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const known = await knownAction(db, userId, actionId);
         if (known !== null) return known.bubbleId === id.toLowerCase() ? again(db, userId, known) : { status: "bad_request" };
@@ -104,8 +104,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
 
 // Keeps `rows` of `bubble` as done on `day`: today, or the day a check-in Yes answers for (F7). Each row is paid within
 // the limits (specs/008-stars-streak "The rules") on that day, from what it's worth before them: its kind's stars and
-// Kept your word. Your own row is paid as one, even next to a friend's part kept before they were deleted and brought
-// back after the promise became "Just you". Keeping it is a catch-up that day with each friend kept with, which renews
+// Kept your word. Keeping it is a catch-up that day with each friend kept with, which renews
 // their rhythm; "I went anyway" isn't (decision 13). Runs inside the caller's transaction, after its 'keep:' lock.
 export async function keepRows(
   db: Db,
@@ -123,9 +122,9 @@ export async function keepRows(
        where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
       [bubble.id, userId, row.friend?.id ?? null, day],
     );
-    const worth = starsOf({ ...factsOf(bubble), forYourself: row.friend === null }, { ...row, doneOn: day });
+    const worth = starsOf(factsOf(bubble), { ...row, doneOn: day });
     const part = { userId, bubbleId: bubble.id, friendId: row.friend?.id ?? null };
-    awards.push(await payStars(db, part, { worth, kind: bubble.countsAs, day, text: bubble.text }, week));
+    awards.push(await payStars(db, part, { worth, kind: bubble.countsAs, day }, week));
   }
   // The Text draft goes once it's done for its friend (specs/007-hold-drop): keeping Noah's part leaves Mia's draft.
   const kept = rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));

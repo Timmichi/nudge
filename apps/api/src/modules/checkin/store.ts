@@ -47,7 +47,7 @@ export interface CheckInRow {
   shortSentence: string;
   stillWant: string;
   kind: "promise" | "rhythm" | "just_in_time" | "birthday";
-  // A promise to yourself, or a nudge Nudge made after the day started: may be left blank.
+  // A nudge Nudge made after the day started: may be left blank.
   required: boolean;
   answers: [Answer, Answer];
 }
@@ -234,14 +234,14 @@ export async function settleDueIn(
       await markSettled(db, person, step.day, step.close, clock);
       rows = rows.filter((r) => r.day !== step.day);
     } else if (on.length === 0 && days.find((d) => d.day === step.day)?.lastAnswerAt != null) {
-      // All answered by tap, with nothing left open on it: its check-in is done. (A promise to yourself left blank
+      // All answered by tap, with nothing left open on it: its check-in is done. (A late nudge left blank
       // keeps it open until it closes, below.)
       await markSettled(db, person, step.day, "answered", clock);
     }
     const day = await settleDay(db, you, step.day, today, step.close === null ? [] : on.filter((r) => r.required));
     if (day !== null) settled.push(day);
   }
-  // A day's optional rows (promises to yourself, late nudges) wait until its check-in closes, settled or not; so do
+  // A day's optional rows (late nudges) wait until its check-in closes, settled or not; so do
   // rows that came back to a day already settled (a nudge un-hidden after a break). A day from before settling started
   // closes as it stands once its 7 days are up. A closed day not yet settled is the steps' to close, in order.
   const shown = await db.query<{ day: string; first_shown_at: Date | null; closes_at: Date | null }>(
@@ -296,8 +296,8 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         const you = { id: person.id, timeZone: person.timeZone };
         const settled = await settledDays(db, you);
         const waiting = [...new Set(rows.map((r) => r.day))];
-        // Only a day with a row that must be answered can settle as missed; one with optional rows only (a promise to
-        // yourself, a late nudge) settles as it stands, like a day between (CodeRabbit on #373).
+        // Only a day with a row that must be answered can settle as missed; one with optional rows only (a late
+        // nudge) settles as it stands, like a day between (CodeRabbit on #373).
         const required = [...new Set(rows.filter((r) => r.required).map((r) => r.day))];
         const answered = await standingAnswers(db, you, await firstUnsettled(db, person, today));
         // A day all answered by tap waits to settle with nothing open on it, and is listed with its answers.

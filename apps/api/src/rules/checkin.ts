@@ -15,7 +15,7 @@ export const WAITS_FOR_DAYS = 7;
 export const ANSWERED_WAIT_ON_TODAY_MS = 10_000;
 export const ANSWERED_WAIT_MS = 15 * MINUTE;
 
-// One open thing from a day, for one friend (null: a promise to yourself).
+// One open thing from a day, for one friend.
 export interface WaitingRow {
   kind: "promise" | "nudge";
   nudgeType: "rhythm" | "just_in_time" | "birthday" | null;
@@ -35,10 +35,10 @@ export function answersFor(row: Pick<WaitingRow, "kind" | "nudgeType">): [Answer
   return row.nudgeType === "rhythm" ? ["yes", "move_to_today"] : ["yes", "skip"];
 }
 
-// Whether a row must be answered for its day to clear. A promise to yourself never stops a day clearing, nor does a
-// nudge Nudge made after the day had started (you may not have seen it).
+// Whether a row must be answered for its day to clear. A promise always must; a nudge
+// Nudge made after the day had started need not (you may not have seen it).
 export function needsAnswer(row: WaitingRow, dayStartedAt: Date): boolean {
-  if (row.kind === "promise") return row.friendId !== null;
+  if (row.kind === "promise") return true;
   return row.createdAt < dayStartedAt && (row.movedAt === null || row.movedAt < dayStartedAt);
 }
 
@@ -115,8 +115,8 @@ export interface Step {
 // Which days settle at `now`, oldest first. A day can't settle before it has ended (3 AM), or before every earlier
 // day: days settle in date order, so a later day with nothing waiting waits for an earlier check-in. A day with nothing
 // that needs an answer settles at once; one with something that does settles when its check-in closes, or when Submit
-// answers it (not here). One all answered by tap waits until its last answer is `waitFor` old. Optional rows (promises
-// to yourself, late nudges) never hold a day up: they stay in the check-in until it closes (closedBy).
+// answers it (not here). One all answered by tap waits until its last answer is `waitFor` old. Optional rows (late
+// nudges) never hold a day up: they stay in the check-in until it closes (closedBy).
 export function stepsAt(timeZone: string, days: UnsettledDay[], now: Date, waitFor = ANSWERED_WAIT_MS): Step[] {
   const steps: Step[] = [];
   for (const d of days) {

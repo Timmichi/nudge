@@ -23,7 +23,7 @@ export interface FriendOn {
   birthdayNudges: boolean;
 }
 
-// One of your rows on a bubble: one per friend on it, or one with no friend for a promise to yourself.
+// One of your rows on a bubble: one per friend on it.
 export interface YourRow {
   friend: FriendOn | null;
   state: MemberState;
@@ -161,7 +161,4 @@ export const factsOf = (bubble: YourBubble): PromiseFacts => ({
   moved: bubble.movedAt !== null,
   promisedCountsAs: bubble.promisedCountsAs,
   countsAs: bubble.countsAs,
-  // Your own row is on it: a promise to yourself, perhaps beside a friend's part answered before they were deleted
-  // and brought back after it became "Just you" (promises/change.ts setFriends).
-  forYourself: bubble.rows.some((r) => r.friend === null),
 });

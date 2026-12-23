@@ -15,8 +15,6 @@ export interface PromiseFacts {
   // What it counted as when promised, and what it counts as now (or when done).
   promisedCountsAs: CountsAs | null;
   countsAs: CountsAs;
-  // A promise to yourself: no friend on it.
-  forYourself: boolean;
 }
 
 // One of your rows on it: the day that friend was promised, and the day it was done (or "I went anyway").
@@ -29,14 +27,10 @@ export interface Row {
 export const memberStates = ["open", "done", "cancelled", "skipped", "missed", "friend_cancelled", "expired"] as const;
 export type MemberState = (typeof memberStates)[number];
 
-// What this row is worth when done: its kind's stars (a flat amount for a promise to yourself).
-const kindStars = (p: PromiseFacts): number => starsFor(p.countsAs, p.forYourself);
-
 // The bonus: half the stars of the smaller of the promised kind and what it counts as (promised Meet up, did a Text:
 // 10 + 5). The doubled star values make it always whole.
 export function bonusStars(p: PromiseFacts): number {
-  const promised = p.promisedCountsAs === null ? kindStars(p) : starsFor(p.promisedCountsAs, p.forYourself);
-  return Math.min(promised, kindStars(p)) / 2;
+  return Math.min(starsFor(p.promisedCountsAs ?? p.countsAs), starsFor(p.countsAs)) / 2;
 }
 
 // Promised before its day as first set and on it (never moved, or moved back): the bonus is there to earn, or was.
@@ -53,15 +47,11 @@ export const keptYourWord = (p: PromiseFacts, row: Row): boolean =>
 export const bonusOnOffer = (p: PromiseFacts, row: Row, today: string): boolean =>
   madeAhead(p, row) && row.doneOn === null && p.firstDay !== null && today <= p.firstDay;
 
-// What one done row earns. Promises to yourself with the same words on the same day pay once; the keep works that out
-// from the rows already paid (`sameWords`).
+// What one done row earns: its kind's stars, and the bonus.
 export const starsOf = (p: PromiseFacts, row: Row): Stars => ({
-  kind: kindStars(p),
+  kind: starsFor(p.countsAs),
   keptYourWord: keptYourWord(p, row) ? bonusStars(p) : 0,
 });
-
-// The same words, ignoring capitals and extra spaces ("Go  for a Run" is "go for a run").
-export const sameWords = (text: string): string => text.trim().replace(/\s+/g, " ").toLowerCase();
 
 // What a change asks for, as the on-its-day lock needs it.
 export interface Change {

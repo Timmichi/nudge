@@ -24,7 +24,7 @@ import { starsOf, type Summary } from "./summary.js";
 
 export type Then = "another_day" | "friend_cancelled" | "new_day" | "remind_me";
 
-// One row: a bubble, the friend it's for (null for a promise to yourself) and the day it waits on.
+// One row: a bubble, the friend it's for and the day it waits on.
 export interface RowKey {
   bubbleId: string;
   friendId: string | null;
@@ -49,7 +49,6 @@ export interface Picked {
 
 // What a check-in answer's change row keeps besides undo.ts's: the row, the answer, what it paid, and what it made.
 interface Mark extends Picked {
-  // "" for a promise to yourself, so it compares as text.
   friendId: string;
   day: string;
   stars: Paid;

@@ -9,7 +9,7 @@ export interface SavedPromise {
   // YYYY-MM-DD and HH:MM (null for no time).
   day: string;
   time: string | null;
-  // Your friends on it who still have it open; none for a promise to yourself.
+  // Your friends on it who still have it open.
   friendIds: string[];
 }
 

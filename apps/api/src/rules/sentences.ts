@@ -146,7 +146,7 @@ function lineFor(title: string, names: string[], countsAs: CountsAs | null, writ
   return `${body}${joiner} ${who}${tail === "" ? "" : tail.match(/^[.!?…]/u) ? tail : ` ${tail}`}`;
 }
 
-// The line for a title and the friends on it (saved names, in order; [] for a promise to yourself or Just me).
+// The line for a title and the friends on it (saved names, in order; [] for a reminder that's Just me).
 export function sentenceOf(title: string, names: string[], countsAs: CountsAs | null): Sentences {
   const words = capitalised(title.trim());
   if (names.length === 0) return { sentence: words, shortSentence: words };

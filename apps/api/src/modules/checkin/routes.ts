@@ -10,7 +10,7 @@ import { checkInRowOf, type CheckInRow, type CheckInStore } from "./store.js";
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
 const Row = z.object({
   bubbleId: z.string(),
-  // Who the row is for, as on a bubble; null for a promise to yourself. contactId is left out when they have none.
+  // Who the row is for, as on a bubble. contactId is left out when they have none.
   friendId: z.string().nullable(),
   shortName: z.string().nullable(),
   contactId: z.string().optional(),
@@ -24,7 +24,7 @@ const Row = z.object({
   kind: z.enum(["promise", "rhythm", "just_in_time", "birthday"]),
   // The day it was left open on (the day it's grouped under).
   day: z.string(),
-  // False when it may be left blank: a promise to yourself, or a nudge Nudge made after the day started.
+  // False when it may be left blank: a nudge Nudge made after the day started.
   required: z.boolean(),
   // The row's two answers, in the order shown: Yes first.
   answers: z.array(AnswerWord),
@@ -64,7 +64,7 @@ const Submit = z.object({
     .array(
       z.object({
         bubbleId: z.string(),
-        // Null or left out for a promise to yourself (the app's generated client leaves a nil field out).
+        // Always sent: every row is for a friend. Optional as the installed app's client has it.
         friendId: z.string().nullish(),
         answer: AnswerWord,
         // After a No on a promise with a friend: "Did it another day" (with doneOn, one of the last 7 days, today

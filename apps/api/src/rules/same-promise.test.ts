@@ -43,11 +43,4 @@ describe("a card repeating a saved promise", () => {
     expect(savedTwin({ ...card, friendIds: [] }, [saved])).toBeNull();
     expect(savedTwin({ ...card, day: null }, [saved])).toBeNull();
   });
-
-  // A promise to yourself repeats one to yourself only.
-  it("is found for a promise to yourself among promises to yourself", () => {
-    const gym: SavedPromise = { id: "p2", what: "Go to the gym", day: "2026-12-22", time: "07:00", friendIds: [] };
-    expect(savedTwin({ what: "Gym", day: "2026-12-22", friendIds: [] }, [gym])).toEqual(gym);
-    expect(savedTwin({ what: "Gym", day: "2026-12-22", friendIds: [NOAH] }, [gym])).toBeNull();
-  });
 });

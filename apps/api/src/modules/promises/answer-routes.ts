@@ -30,7 +30,7 @@ const Renewal = {
 export const PaidStars = z.object({
   kind: z.int(),
   keptYourWord: z.int(),
-  noneBecause: z.enum(["friend_today", "yourself_today", "week_full"]).nullable().optional(),
+  noneBecause: z.enum(["friend_today", "week_full"]).nullable().optional(),
   weekFull: z.boolean().optional(),
 });
 // Set when today is cleared after this answer (specs/008-stars-streak "Before 3 AM"): the streak counting today, and
@@ -117,7 +117,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of " +
             "those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if " +
             "for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is " +
-            "what this keep paid within the limits (once per friend a day, 30 a day for yourself, 800 a week), with " +
+            "what this keep paid within the limits (once per friend a day, 800 a week), with " +
             "noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
             "in_check_in for a promise from an earlier day (F7).",
           security: [{ bearerAuth: [] }],
@@ -152,7 +152,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           description:
             "Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken " +
             "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM " +
-            "that arrives after 3 AM, when its day starts, asks first). A promise to yourself gets the same question (decision 12). " +
+            "that arrives after 3 AM, when its day starts, asks first). " +
             "friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes " +
             "nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
             "promise; 409 in_check_in for a promise from an earlier day (F7).",

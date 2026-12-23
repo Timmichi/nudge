@@ -16,7 +16,7 @@ export interface You {
   timeZone: string;
 }
 
-// One open thing waiting for a day's check-in, for one friend (null: a promise to yourself).
+// One open thing waiting for a day's check-in, for one friend.
 export interface Waiting extends WaitingRow {
   day: string;
   bubble: YourBubble;

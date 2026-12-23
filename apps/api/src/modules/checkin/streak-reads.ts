@@ -4,7 +4,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import type { Db } from "../promises/read.js";
-import { countsAsKinds, starsFor, STARS_FOR_YOURSELF, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
+import { countsAsKinds, starsFor, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
 import { nextMilestone, wentUp } from "../../rules/streak.js";
 import { finishedSeen } from "./finished.js";
 import { starsOf, streakNow, type Summary } from "./summary.js";
@@ -14,8 +14,9 @@ export interface StarsSheet {
   total: number;
   week: number;
   weekLimit: number;
-  // What each kind earns for a friend, and a promise to yourself whatever its kind.
+  // What each kind earns for a friend.
   values: Record<CountsAs, number>;
+  // Read by app builds from before every promise was for a friend; goes once none is in use.
   yourself: number;
 }
 
@@ -62,7 +63,7 @@ export function streakReads(pool: pg.Pool): StreakReads {
         const { today } = await streakNow(db, person, now);
         const { total, week } = await starsOf(db, person.id, today);
         const values = Object.fromEntries(countsAsKinds.map((k) => [k, starsFor(k)])) as Record<CountsAs, number>;
-        return { total, week, weekLimit: WEEK_LIMIT, values, yourself: STARS_FOR_YOURSELF };
+        return { total, week, weekLimit: WEEK_LIMIT, values, yourself: 10 };
       }),
     streak: (person, now, month) =>
       inTransaction(pool, async (db) => {
