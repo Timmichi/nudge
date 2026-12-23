@@ -11,17 +11,24 @@ struct NewPromiseWho: View {
     /// Whether your friends have loaded, for the line when there are no faces at all.
     let friends: FriendsStore.State
     let photos: ContactPhotos
-    /// False on a chat card's who tray, which has no title to type a name in: no face is ringed for Return.
+    /// False on a chat card's who tray, which has no title to type a name in.
     var canType = true
     let onTap: (String) -> Void
 
     var body: some View {
-        let shown = who.shown(people.map { (id: $0.id, name: $0.fullName) }, typed: typed)
-        let ringed = canType ? who.ringed(shown) : nil
+        let names = people.map { (id: $0.id, name: $0.fullName) }
+        let shown = who.shown(names, typed: typed)
+        let ringed = who.ringed(names, typed: typed)
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             // Picking a face leaves the keyboard up (spec 014, point 4).
             FacePicker(faces: shown.map { face($0, ringed: ringed) }, onTap: onTap).keepsKeyboard()
-            Text(line(ringed: ringed)).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            // As tall as the tallest line typing can bring, so the rows below stay put when one wraps,
+            // and when the pick is made.
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(typingLines), id: \.self) { Text($0).hidden() }
+                Text(line(ringed: ringed)).foregroundStyle(NudgeColor.inkSoft)
+            }
+            .font(NudgeFont.rowStatus)
         }
     }
 
@@ -47,15 +54,25 @@ struct NewPromiseWho: View {
             }, state: state)
     }
 
-    /// "Tap a face or type a name. Return picks Noah." while choosing; then who sees it.
+    /// "Tap a face or type a name." while choosing, with "Return picks Noah." once a name typed matches; then who sees
+    /// it.
     private func line(ringed: String?) -> String {
         guard who.choosing else { return "Only you see this. Nobody on it is told." }
         if people.isEmpty { return Self.noFaces(friends) }
         guard canType else { return "Tap a face." }
-        guard let ringed, let friend = people.first(where: { $0.id == ringed }) else {
-            return "Nobody by that name. Tap a face."
-        }
-        return "Tap a face or type a name. Return picks \(plainName(friend.name))."
+        if typed.trimmingCharacters(in: .whitespaces).isEmpty { return Self.nothingTyped }
+        guard let ringed, let friend = people.first(where: { $0.id == ringed }) else { return Self.noMatch }
+        return Self.match(friend.name)
+    }
+
+    private static let nothingTyped = "Tap a face or type a name."
+    private static let noMatch = "Nobody by that name. Tap a face."
+    private static func match(_ name: String) -> String { "\(nothingTyped) Return picks \(plainName(name))." }
+
+    /// Every line typing can bring, a match with each friend among them; none when there's nothing to type for.
+    private var typingLines: Set<String> {
+        guard canType, !people.isEmpty else { return [] }
+        return Set([Self.nothingTyped, Self.noMatch] + people.map { Self.match($0.name) })
     }
 
     /// The line with no faces to tap: a promise needs a friend, so it says how to get one.
