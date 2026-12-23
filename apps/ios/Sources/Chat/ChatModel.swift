@@ -311,7 +311,10 @@ extension ChatWords {
     ) {
         if let saved {
             let status = saved.range(of: " · ").map { String(saved[..<$0.lowerBound]) } ?? saved
-            let when = card.kind == .promise ? ChatCardWords.when(card, today: today) : ""
+            guard card.kind == .promise else { return (status, card.what, "") }
+            // No month, so the words keep the room.
+            let day = card.day.map { $0 == today ? "Today" : LocalDay.words($0, .dateTime.weekday(.abbreviated).day()) }
+            let when = [day, card.time.map(PromiseItem.clock)].compactMap { $0 }.joined(separator: ", ")
             return (status, card.what, when)
         }
         let kind =

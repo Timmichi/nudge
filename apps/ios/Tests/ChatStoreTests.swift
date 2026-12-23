@@ -912,7 +912,7 @@ import Testing
         // Kept as "Today" the day it was saved; the next day it can't still say so.
         #expect(
             ChatWords.historyLine(card, saved: "Promised · Dinner with Noah · Today, 7 PM", today: "2026-12-19")
-                == ("Promised", "Dinner with Noah", "Fri, Dec 18, 7 PM"))
+                == ("Promised", "Dinner with Noah", "Fri 18, 7 PM"))
     }
 
     /// Past 3 AM, yesterday's lines have nothing left to tap: no "Add a time?" on a card Nudge no longer reads, and no

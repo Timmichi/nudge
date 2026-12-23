@@ -38,13 +38,13 @@ final class ChatHistoryJourneyTests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", "Promised, Dinner with Priya · ")
         ).firstMatch
         XCTAssertTrue(notSaved.waitForExistence(timeout: 3), "Yesterday's reminder shows as one line")
-        XCTAssertTrue(promised.exists, "Yesterday's promise shows as one line")
+        XCTAssertTrue(promised.waitForExistence(timeout: 3), "Yesterday's promise shows as one line")
         XCTAssertFalse(app.buttons["Remind me"].exists, "Yesterday's cards can't be saved again")
         attachScreenshot(named: "history-yesterday")
 
         notSaved.tap()
-        let box = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Tell Nudge anything…"))
-            .firstMatch
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 3), "The box should be ready to type in")
         XCTAssertEqual(box.value as? String, "Get Priya a card", "Not saved puts its words back in the box")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "The box should have the keyboard")
         XCTAssertFalse(app.buttons["Allow"].exists, "Nothing is sent")
