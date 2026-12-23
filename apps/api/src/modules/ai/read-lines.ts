@@ -2,9 +2,10 @@
 // not read yet, up to 50, and answers who each is about (your friends as f1, f2, "me", "none" or "unsure"), its date
 // words as written, whether it's a lasting fact (plain statements only, never hints or feelings), and who it may
 // reach: open, them or private (spec decision 22). Code checks each label is on the list, reads the date words
-// (lineDate) and writes Nudge's tags; a removed tag or date never comes back. Only with Allow given, not paused, the
-// agent on, and under the reading call's 100 a day and the month's cap; lines with crisis words are marked read and
-// never sent. The words go to the AI log (14 days, contact details masked, as for the chat), never to the app's logs.
+// (lineDate) and writes Nudge's tags; a removed tag or date never comes back. Only with Allow given on today's words
+// (CONSENT_VERSION), not paused, the agent on, and under the reading call's 100 a day and the month's cap; lines with
+// crisis words are marked read and never sent. The words go to the AI log (14 days, contact details masked, as for the
+// chat), never to the app's logs.
 import { randomUUID } from "node:crypto";
 import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import type pg from "pg";
@@ -14,6 +15,7 @@ import { soundsLikeCrisis } from "../../rules/crisis.js";
 import { todayFor } from "../../rules/day.js";
 import { plainName } from "../../rules/friend-names.js";
 import { lineDate, type FoundDate } from "../../rules/line-dates.js";
+import { CONSENTED_SQL } from "../me/users.js";
 import { addDates, foundAt } from "../notes/dates.js";
 import { currentFacts, factsFor } from "../notes/knows.js";
 import { yourFriends } from "../notes/save-page.js";
@@ -123,7 +125,7 @@ export type ReadResult = "read" | "more" | "nothing" | "not_allowed" | "capped" 
 // Reads your unread lines once. `enabled` is the agent's switch (AGENT_ENABLED and AGENT_JOBS).
 export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, now: Date, enabled: boolean): Promise<ReadResult> {
   const user = await pool.query<{ timeZone: string; allowed: boolean }>(
-    `select time_zone as "timeZone", agent_consent_at is not null and coalesce(agent_paused_until <= $2, true) as allowed
+    `select time_zone as "timeZone", ${CONSENTED_SQL} and coalesce(agent_paused_until <= $2, true) as allowed
      from users where id = $1`,
     [userId, now],
   );
