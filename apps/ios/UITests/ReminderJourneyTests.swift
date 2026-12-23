@@ -519,7 +519,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertFalse(app.buttons["Save reminder"].exists, "The time shouldn't open the card")
         // From /code-review: going straight from one small tray to the other keeps the tray above it. Break: the
         // tray dropping back down behind the new small tray.
-        app.buttons["Just me"].tap()
+        // By position: the empty day's words, faded out behind the tray, make a plain tap miss the middle of the name.
+        app.buttons["Just me"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let who = app.staticTexts["Changing who it's for"]
         XCTAssertTrue(who.waitForExistence(timeout: 5), "Who should open its small tray in place of the time's")
         let words = app.buttons["Read the book"]
