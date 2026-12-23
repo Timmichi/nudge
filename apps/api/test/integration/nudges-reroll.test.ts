@@ -242,7 +242,7 @@ describe("POST /v1/bubbles/:id/reroll", () => {
   // does. Break: a reroll sent without them, or with another friend's lines.
   it("sends Sam's notes from the last 30 days, and none of Priya's", async () => {
     await friend(a, "Priya");
-    const page = { title: null, version: null, lines: [{ id: randomUUID(), text: "Sam just got into climbing" }, { id: randomUUID(), text: "Priya got the job" }] };
+    const page = { version: null, lines: [{ id: randomUUID(), text: "Sam just got into climbing" }, { id: randomUUID(), text: "Priya got the job" }] };
     expect((await request(a, "PUT", "/v1/notes/2026-12-09", page)).statusCode).toBe(200);
     const rhythm = await nudge("rhythm");
     replies.push(answer([coffee]));

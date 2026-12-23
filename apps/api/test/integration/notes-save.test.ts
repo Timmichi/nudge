@@ -25,15 +25,14 @@ interface Line {
 }
 interface Page {
   day: string;
-  title: string;
   version: string | null;
   lines: Line[];
   crisis?: boolean;
 }
 
 const page = async (who: Signed, day: string) => (await call(who, "GET", `/v1/notes/${day}`)).json<Page>();
-const save = (who: Signed, day: string, version: string | null, lines: { id: string; text: string }[], title: string | null = null) =>
-  call(who, "PUT", `/v1/notes/${day}`, { title, version, lines });
+const save = (who: Signed, day: string, version: string | null, lines: { id: string; text: string }[]) =>
+  call(who, "PUT", `/v1/notes/${day}`, { version, lines });
 const line = (text: string) => ({ id: randomUUID(), text });
 
 beforeAll(async () => {
@@ -53,24 +52,30 @@ afterAll(async () => {
 });
 
 describe("PUT /v1/notes/:day", () => {
-  // The app's generated client leaves a nil title and version out instead of sending null. Break: a 400 for the app's
+  // The app's generated client leaves a nil version out instead of sending null. Break: a 400 for the app's
   // first save, or a left-out version taken as a stale one.
-  it("takes a left-out title and version as null", async () => {
+  it("takes a left-out version as null", async () => {
     const first = await call(a, "PUT", "/v1/notes/2026-12-21", { lines: [line("Priya got the Figma job")] });
     expect(first.statusCode).toBe(200);
-    expect(first.json<Page>()).toMatchObject({ title: "Monday, Dec 21", lines: [{ text: "Priya got the Figma job" }] });
+    expect(first.json<Page>()).toMatchObject({ lines: [{ text: "Priya got the Figma job" }] });
+  });
+
+  // Notes have no title since 2026-12-22, but an app installed before then still sends one. Break: its save refused.
+  it("ignores the title an older app sends", async () => {
+    const old = await call(a, "PUT", "/v1/notes/2026-12-21", { title: "Camping plan", version: null, lines: [line("Bring the tent")] });
+    expect(old.statusCode).toBe(200);
+    expect(old.json()).not.toHaveProperty("title");
   });
 
   // Spec: "Write 'Priya got the Figma job' and Priya's tag appears"; each line carries the day it was written. Break:
   // code's tag missing, the page saved under another day, or the written day not today.
   it("saves today's page, tagging names code knows, each line written today", async () => {
-    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, wontUse: false, lines: [] });
+    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", version: null, wontUse: false, lines: [] });
     const job = line("Priya got the Figma job, starts Jan 4");
     const pasta = line("Need to try that lemon pasta recipe");
     const saved = await save(a, "2026-12-21", null, [job, pasta]);
     expect(saved.statusCode).toBe(200);
     expect(saved.json<Page>()).toMatchObject({
-      title: "Monday, Dec 21",
       crisis: false,
       lines: [
         { id: job.id, text: job.text, writtenOn: "2026-12-21", tags: [{ friendId: priya, state: "auto" }], unsure: [] },

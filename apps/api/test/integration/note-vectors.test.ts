@@ -114,9 +114,6 @@ describe("which lines go to Voyage AI", () => {
       const first = await write([bad]);
       await write([bad, line("Priya came by")], first.note, first.version);
     }],
-    ["a note whose title has crisis words", async () => {
-      await call(a, "PUT", "/v1/notes/2026-01-05", { title: "Noah is suicidal", version: null, lines: [line("Priya rang about it")] });
-    }],
     ["a note in Recently deleted", async () => {
       const { note } = await write([line("Priya got the job")]);
       expect((await call(a, "DELETE", `/v1/notes/one/${note}`)).statusCode).toBe(204);

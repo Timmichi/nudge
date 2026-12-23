@@ -27,7 +27,7 @@ const textBubble = async (draft: string | null = null, friendId: string | null =
   ).rows[0]?.id ?? "";
 
 const note = (userId: string, day = "2026-12-15") =>
-  pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, $2, 'Tue, Dec 15') returning id", [userId, day]);
+  pool.query<{ id: string }>("insert into notes (user_id, day) values ($1, $2) returning id", [userId, day]);
 
 const draftCall = (userId: string, values: { purpose?: string; bubbleId?: string | null; actionId?: string | null } = {}) =>
   pool.query(

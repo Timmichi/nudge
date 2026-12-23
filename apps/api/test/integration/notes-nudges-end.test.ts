@@ -25,7 +25,7 @@ interface Page {
 }
 const line = (text: string) => ({ id: randomUUID(), text });
 const save = async (who: Signed, version: string | null, lines: { id: string; text: string }[]) =>
-  (await call(who, "PUT", "/v1/notes/2026-12-21", { title: null, version, lines })).json<Page>();
+  (await call(who, "PUT", "/v1/notes/2026-12-21", { version, lines })).json<Page>();
 
 // A nudge from `lineId` for one friend, open on Tue Dec 22, keyed by that date or undated.
 async function noteNudge(who: Signed, friendId: string, lineId: string, on: string | null): Promise<string> {
