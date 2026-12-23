@@ -432,8 +432,9 @@ thousand lines. A line shows when its closeness (cosine) is at least 0.4. That f
 until it's checked with real answers, once there's a key (tasks, M5).
 
 **Which lines get numbers.** Only a line tagged to a friend (`you` or `auto`; not a friend in Recently deleted), on a
-page not in Recently deleted, with no crisis words, whose fact you didn't remove. A line about nobody, or only about
-you, never goes. A search with crisis words never goes. Phone numbers and emails are masked first in both
+page not in Recently deleted, whose fact you didn't remove. A line about nobody, or only about you, never goes. A note
+with crisis words on any line sends none of its lines. Split a line whose fact you removed, and none of its pieces goes
+again. A search with crisis words never goes. Phone numbers and emails are masked first in both
 (`contact-details.ts`). The same rules pick which lines a search compares, so a line whose tag you took off is no
 longer found by meaning.
 

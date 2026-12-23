@@ -678,10 +678,10 @@ way past, and each has a test.
     training, deleted by Anthropic within 30 days unless flagged by their safety systems. It adds, for Notes search (Tim,
     2026-12-23): "When you search your notes, Nudge can find ones that mean the same thing in other words. For that,
     your notes about friends and what you type in Notes search go to Voyage AI, a MongoDB company. Phone numbers and
-    email addresses are taken out first. Notes that aren't about a friend, notes and searches with crisis words, and
-    facts you removed are never sent. Voyage AI doesn't train on them and deletes them right after reading them. It
-    keeps a record that a request was made, without your words. Nudge keeps the numbers Voyage AI sends back for each
-    note until you delete the note or your account."
+    email addresses are taken out first. Notes that aren't about a friend, and notes and searches with crisis words,
+    are never sent. Once you remove a fact, it isn't sent again. Voyage AI doesn't train on them and deletes them right
+    after reading them. It keeps a record that a request was made, without your words. Nudge keeps the numbers Voyage
+    AI sends back for each note until you delete the note or your account."
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets, with every chat message, your friends to pick from: each one's plain short name under a label ("f1"),
     and the full name of a friend whose first name another friend has ("Sam Kim", "Sam Lee"), all of them up to 50,
