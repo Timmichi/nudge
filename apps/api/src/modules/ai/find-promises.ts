@@ -16,21 +16,24 @@ type Asked = Extract<Lookup, { name: "find_promises" }>;
 export async function findPromises(db: Db, userId: string, lookup: Asked, sent: SentSoFar): Promise<LookupResult> {
   const { who, when, states, kinds } = lookup;
   const names = who === null ? [] : sent.friends.filter((f) => who.friendIds.includes(f.id)).map((f) => f.shortName);
-  // A title doesn't say its friends' names. A word finds "Dinners" and "dinner" alike, or any part of the title.
+  // A title doesn't say its friends' names. A word finds "Dinners" and "dinner" alike, or the start
+  // of a word ("din"), never the middle of one: "run" isn't in "Brunch".
   const words = names.length === 0 ? lookup.words : withoutNames(lookup.words, names);
   const found = await readBubbles(
     db,
     userId,
     `b.kind = 'promise' and b.deleted_at is null and ($2::date is null or b.day between $2::date and $3::date)
      and (cardinality($4::text[]) = 0 or b.counts_as = any($4::text[]))
-     and ($5 = '' or strpos(lower(b.text), lower($5)) > 0 or to_tsvector('english', b.text) @@ plainto_tsquery('english', $5))`,
-    [when?.from ?? null, when?.to ?? null, kinds, words],
+     and ($5 = '' or b.text ~* ('(^|[^[:alnum:]])' || $6) or to_tsvector('english', b.text) @@ plainto_tsquery('english', $5))`,
+    [when?.from ?? null, when?.to ?? null, kinds, words, words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")],
   );
   const asked = (row: YourRow) => who === null || (row.friend === null ? who.me : who.friendIds.includes(row.friend.id));
   const fits = (bubble: YourBubble, outcome: Outcome) =>
     states.length === 0 || states.includes(outcome) || (states.includes("moved") && bubble.movedAt !== null);
-  // A promise's state is that of your rows for the friends asked about.
-  const theirs = found.map((bubble) => ({ bubble, rows: bubble.rows.filter(asked) })).filter(({ rows }) => rows.length > 0);
+  // A promise's state is that of your rows for the friends asked about. Counted by friend, only the rows in a state asked
+  // for: one Priya cancelled and Noah came to is in the totals of "who cancelled", as it is in Priya's.
+  const inState = (bubble: YourBubble) => (row: YourRow) => lookup.countBy !== "friend" || fits(bubble, outcomeOf(row.state));
+  const theirs = found.map((bubble) => ({ bubble, rows: bubble.rows.filter(asked).filter(inState(bubble)) })).filter(({ rows }) => rows.length > 0);
   const promises = theirs
     .map(({ bubble, rows }) => ({ bubble, outcome: outcomeOf(bubbleState(rows.map((r) => r.state))) }))
     .filter(({ bubble, outcome }) => fits(bubble, outcome))
@@ -47,11 +50,9 @@ export async function findPromises(db: Db, userId: string, lookup: Asked, sent: 
       break;
     case "friend":
       // By each friend's own row: Leo cancelled, and it was kept with Noah.
-      for (const { bubble, rows } of theirs) {
+      for (const { rows } of theirs) {
         for (const { friend, state } of rows) {
-          const outcome = outcomeOf(state);
-          if (!fits(bubble, outcome)) continue;
-          add(friend?.id ?? "me", () => (friend === null ? { friend: "me", name: "the user" } : { friend: labelOf(sent, friend), name: sent.masked(friend.shortName) }), outcome);
+          add(friend?.id ?? "me", () => (friend === null ? { friend: "me", name: "the user" } : { friend: labelOf(sent, friend), name: sent.masked(friend.shortName) }), outcomeOf(state));
         }
       }
       break;

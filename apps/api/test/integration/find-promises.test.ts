@@ -61,7 +61,9 @@ describe("find_promises", () => {
     expect((await find(a)).counts).toEqual(counts({ made: 2, kept: 2 }));
     expect((await find(a, { friends: ["f2"] }, sent())).counts).toEqual(counts({ made: 1, theyCancelled: 1 }));
     expect((await find(a, { friends: ["me"] })).promises.map((p) => [p.line, p.friends])).toEqual([["Gym", ["me"]]]);
-    expect((await find(a, { count_by: "friend", states: ["they_cancelled"] }, sent())).by).toEqual([{ friend: "f2", name: "Priya", ...counts({ made: 1, theyCancelled: 1 }) }]);
+    // Break: "who cancelled" saying Priya did once, and 0 in all, because Noah's part was kept.
+    const one = counts({ made: 1, theyCancelled: 1 });
+    expect(await find(a, { count_by: "friend", states: ["they_cancelled"] }, sent())).toMatchObject({ counts: one, of: 1, by: [{ friend: "f2", name: "Priya", ...one }], promises: [{ state: "they_cancelled" }] });
   });
 
   // Break: the counts covering only the 20 listed, or "last month" on Dec 22 being anything but November.
@@ -83,6 +85,10 @@ describe("find_promises", () => {
     await promised(pool, a, "2026-12-02", "Run", [[noah, "done"]], { moved: true });
     expect((await find(a, { friends: ["f1"], words: "dinner with Noah" }, sentWith(["Noah", noah]))).of).toBe(1);
     expect((await find(a, { words: "RU" })).of).toBe(1);
+    // Break: "run" counting Brunch, or a "(" searched for ending the look-up in an error.
+    await promised(pool, a, "2026-12-03", "Brunch (late)", [[noah, "done"]]);
+    expect((await find(a, { words: "run" })).promises.map((p) => p.line)).toEqual(["Run with Noah"]);
+    expect((await find(a, { words: "(late" })).of).toBe(1);
     expect((await find(a, { states: ["moved"] })).promises.map((p) => p.line)).toEqual(["Run with Noah"]);
   });
 });
