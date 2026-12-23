@@ -47,7 +47,7 @@ reminders tray and Nudge's own notifications.
      day, it asks again. No day yet keeps it in the tray with "No day", and in Coming
      up's "No day yet" list, and it never asks again.
    - **Done** is ticking it; **Delete** is deleting it.
-   - **Ignored,** it stays in the tray with the question, at no cost: reminders never settle, and never touch stars
+   - **Ignored,** it stays in the tray with the question, at no cost: reminders never settle, and never cost stars
      or the streak.
 6. **See what's ahead.** Coming up's list mixes reminders with promises by day (each on its day); the Reminders chip
    shows only reminders; reminders with no day are in "No day yet"; search finds any of them by friend or words.
