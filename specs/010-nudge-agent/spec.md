@@ -824,7 +824,7 @@ is reported to Sentry by name.
   - The day said is the day there: "Friday at 9 AM her time" in Tokyo is Thursday afternoon in California, so the card
     says Thursday, as a guess ("?"), and "remind me the day before" moves with it.
   - When code can't place it (no place named, or two), or the model's reading isn't code's, the card has no time and
-    your words go in its Details ("Time: 10 PM her time") for you to set it. That line goes once the card has a time. Pings on another clock wait (Later).
+    your words go in its Details ("Time: 10 PM her time") for you to set it. That line stays until the card has a time. Pings on another clock wait (Later).
 - A guessed day or time (Tim, 2026-12-20, board "Guessed day marker"). When the words cover more than one day ("this
   weekend", "next weekend", "in March", "in 2 weeks", "in 4 months"), the day on a promise card is Nudge's guess: it
   shows in a chip with a "?" ("Sat, Dec 26?"), as the Notes date chip does. Words that name one day ("Saturday", "Dec

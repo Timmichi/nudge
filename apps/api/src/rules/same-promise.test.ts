@@ -54,6 +54,14 @@ describe("a plan at about the same time", () => {
     expect(savedClash({ day: "2026-12-25", time: "17:01" }, [dinner])).toEqual(dinner);
   });
 
+  // From a review. Break: 12:30 AM taken for the day's start, 23 hours from 11:30 PM on the same Nudge day (until 3 AM).
+  it("counts past midnight as the end of the same day", () => {
+    const late = { ...dinner, time: "23:30" };
+    expect(savedClash({ day: "2026-12-25", time: "00:30" }, [late])).toEqual(late);
+    expect(savedClash({ day: "2026-12-25", time: "01:30" }, [late])).toBeNull();
+    expect(savedClash({ day: "2026-12-25", time: "03:00" }, [{ ...dinner, time: "02:30" }])).toBeNull();
+  });
+
   // Break: warning about every plan on the day, or about one with no time.
   it("is not one 2 hours away, on another day, or with no time", () => {
     expect(savedClash({ day: "2026-12-25", time: "21:00" }, [dinner])).toBeNull();

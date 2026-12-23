@@ -321,7 +321,11 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   }
   const { ids, unknown } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const fits = card.kind === "promise" ? fitsTitle : fitsReminder;
-  const { what, details } = fitted(put(card.what), withoutTimeLine(put(card.details), context.names), fits, whole);
+  const sentBack = put(card.details);
+  const ownDetails = withoutTimeLine(sentBack, context.names);
+  // The "Time: 10 PM her time" an earlier answer added, for a card that still has no time.
+  const oldTimeLine = sentBack.slice(ownDetails.length).trim();
+  const { what, details } = fitted(put(card.what), ownDetails, fits, whole);
   if (card.pings.length > PINGS_MAX) return null;
   // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
   // Words it can't read leave the day empty, so the card asks which day.
@@ -362,7 +366,9 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     const marked = Object.keys(guessed).length === 0 ? {} : { guessed };
     // A time code couldn't put on your clock isn't lost: your words go in Details, which are cut to make room (from
     // /code-review), and the time row stays empty for you to fill.
-    const timeLine = unplaced === null || details.includes(put(unplaced)) ? "" : `Time: ${cut(put(unplaced), (t) => length(t) <= TIME_LINE_MAX, whole)}`;
+    // It stays through a change to something else, until the card has a time or you say another.
+    const newTimeLine = unplaced === null || details.includes(put(unplaced)) ? "" : `Time: ${cut(put(unplaced), (t) => length(t) <= TIME_LINE_MAX, whole)}`;
+    const timeLine = time === null && given(card.timeWords) === null ? oldTimeLine : newTimeLine;
     const withTime = (text: string): string => [text, timeLine].filter((d) => d !== "").join("\n");
     const noted = withTime(shortened(details, (t) => fitsDetails(withTime(t)), whole));
     // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.

@@ -48,13 +48,14 @@ export function mask(texts: string[], keep: number, markers = masker()): Masked 
   return { texts: texts.map((text, index) => markers.masked(text, index < keep)), kept: markers.kept };
 }
 
+// A value goes in through a function: as plain text, replaceAll reads `$&` or `$$` in it as a code.
 // The answer with your details put back, and any other marker (one from the change, or made up) taken out; null when
 // one of yours is missing, so the words can't silently lose a number or an address.
 export function unmask(answer: string, kept: Map<string, string>): string | null {
   let text = answer;
   for (const [marker, value] of kept) {
     if (!text.includes(marker)) return null;
-    text = text.replaceAll(marker, value);
+    text = text.replaceAll(marker, () => value);
   }
   // What's put back can't look like a marker (no brackets in either pattern), so what's left is the change's or made up.
   return text.replace(MARKER, "").trim();
@@ -76,6 +77,6 @@ export const withoutOthers = (text: string, kept: Map<string, string>): string =
 // marker taken out.
 export function putBack(answer: string, kept: Map<string, string>): string {
   let text = answer;
-  for (const [marker, value] of kept) text = text.replaceAll(marker, value);
+  for (const [marker, value] of kept) text = text.replaceAll(marker, () => value);
   return text.replace(MARKER, "").trim();
 }

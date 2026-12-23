@@ -1161,7 +1161,7 @@ export function yourWords(ask: Pick<TellAsk, "text" | "pinned" | "turns" | "card
 // masks your words again the same way (`yours`: the message, the pinned bubble, the turns) and swaps each one back.
 export function withYourDetails(output: string, yours: string[]): string {
   let text = output;
-  for (const [marker, value] of mask(yours, yours.length).kept) text = text.replaceAll(marker, JSON.stringify(value).slice(1, -1));
+  for (const [marker, value] of mask(yours, yours.length).kept) text = text.replaceAll(marker, () => JSON.stringify(value).slice(1, -1));
   return text;
 }
 
@@ -1298,7 +1298,7 @@ export async function tell(
   const kept = (text: string) => [...masked.kept].reduce((words, [marker, value]) => words.replaceAll(inJson(value), marker), text);
   output = output === null ? null : kept(output);
   // A saved promise the line names ("You already have…") loses any number or email that isn't in your own words.
-  for (const title of savedTitles) output = output?.replaceAll(kept(inJson(title)), inJson(withoutOthers(markers.masked(title, false), masked.kept))) ?? null;
+  for (const title of savedTitles) output = output?.replaceAll(kept(inJson(title)), () => inJson(withoutOthers(markers.masked(title, false), masked.kept))) ?? null;
   const words = told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, durationMs: asked.durationMs, ...tokens(answer) }, now);
   // A crisis keeps no words (decision 5), so no trace either.

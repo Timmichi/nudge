@@ -183,6 +183,23 @@ describe("what a line about a clash says", () => {
     expect(rows[0]?.output_text).not.toContain("555-123-4567");
   });
 
+  // From a review. Break: "$$" or "$'" in a saved title, or in your own email, read as a code, so the kept answer is
+  // broken and a resend answers with other words or an error.
+  it("answers a resend with the same words when a title or an email has a dollar sign", async () => {
+    const { who, rachel } = await timWithRachel();
+    await make(who, { friendIds: [rachel], day: "2033-09-16", time: "19:00", text: "Dinner $$ at Joe$'s", countsAs: "meet_up" });
+    next.cards = [drinks({ details: "Write to [email 1]" })];
+    const message = { actionId: randomUUID(), text: "drinks Friday at 8, write to a$$b@example.com", spoken: false, turns: [] };
+    const first = await call(who, "POST", "/v1/agent/messages", message);
+    expect(first.json()).toMatchObject({
+      line: `You already have "Dinner $$ at Joe$'s" with Rachel on Fri at 7 PM. Do you still want to make this one?`,
+      answer: { cards: [{ details: "Write to a$$b@example.com" }] },
+    });
+    const again = await call(who, "POST", "/v1/agent/messages", message);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual(first.json());
+  });
+
   // Break: no warning for a new card at the same time as another open one (from /code-review).
   it("warns about a new card, whatever else is open, and not again for a change that keeps the time", async () => {
     const who = await two();
@@ -355,5 +372,20 @@ describe("a time on someone else's clock", () => {
     const open = { ref: "c1", kind: "promise", what: "Call Rachel about Luke 23", day: "2033-09-15", time: "17:00", friendIds: [], pings: [] };
     const again = await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "make the details shorter", spoken: false, turns: [{ from: "you", text: said }], cards: [open] });
     expect(again.json()).toMatchObject({ answer: { cards: [{ day: "2033-09-15", time: "17:00" }] } });
+  });
+  // From a review. Break: renaming the card loses the time you said in her clock, which only its Details had.
+  it("keeps the time it couldn't place through a rename, until there's a time", async () => {
+    const { who } = await timWithRachel();
+    const details = "Luke 23.\nTime: 10 PM her time";
+    const open = { ref: "c1", kind: "promise", what: "Call Rachel", details, day: "2033-09-16", friendIds: [], pings: [] };
+    const change = async (text: string, over: object): Promise<string | undefined> => {
+      next.cards = [{ ...promiseCard("Call Rachel about Luke", "2033-09-16"), ref: "1", details, ...over }];
+      const back = await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text, spoken: false, turns: [], cards: [open] });
+      return back.json<{ answer: { cards: { details: string }[] } }>().answer.cards[0]?.details;
+    };
+    expect(await change("call it Call Rachel about Luke", {})).toBe(details);
+    expect(await change("make it in the evening instead", { timeWords: "in the evening" })).toBe("Luke 23.");
+    expect(await change("make it 8 PM", { time: "20:00", timeWords: "8 PM" })).toBe("Luke 23.");
+    expect(await change("make it 9 PM her time", { time: "18:00", timeWords: "9 PM her time" })).toBe("Luke 23.\nTime: 9 PM her time");
   });
 });

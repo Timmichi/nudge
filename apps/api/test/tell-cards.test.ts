@@ -283,5 +283,6 @@ describe("putBack", () => {
   it("puts back your details and takes out any other marker", () => {
     const kept = new Map([["[phone 1]", "415 555 0132"]]);
     expect(putBack("Call [phone 1] to book, or [email 2]", kept)).toBe("Call 415 555 0132 to book, or");
+    expect(putBack("Write to [email 1]", new Map([["[email 1]", "a$$b@example.com"]]))).toBe("Write to a$$b@example.com");
   });
 });
