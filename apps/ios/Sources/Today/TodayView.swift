@@ -662,8 +662,8 @@ private struct BoardClip: Shape {
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
-            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges. Stars at
-            // the doubled values (specs/005-promises, decision 18): Text 10, Call and Play 40, a promise to yourself 10.
+            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
+            // Stars at the doubled values (specs/005-promises, decision 18): Text 10, Call and Play 40.
             var sample = TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
@@ -671,7 +671,8 @@ private struct BoardClip: Shape {
                         id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                         people: [.init(name: "Sam"), .init(name: "Priya Shah")], reminds: true),
                     Bubble(
-                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 10, person: nil),
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 40,
+                        person: .init(name: "Noah")),
                     Bubble(
                         id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
                         stars: 10, person: .init(name: "Mom")),

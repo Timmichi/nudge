@@ -9,8 +9,6 @@ struct StarsRead: Sendable {
     let weekLimit: Int
     /// Each kind and its stars, in the main spec's order (text 10 first, meet up 80 last).
     let values: [(kind: CountsAs, stars: Int)]
-    /// A promise to yourself, whatever its kind.
-    let yourself: Int
 
     /// nil when the read failed.
     static func load(from api: Client) async -> StarsRead? {
@@ -22,8 +20,7 @@ struct StarsRead: Sendable {
             values: [
                 (.text, v.text), (.thinkOfThem, v.think_of_them), (.call, v.call), (.play, v.play), (.give, v.give),
                 (.help, v.help), (.meetUp, v.meet_up),
-            ],
-            yourself: body.yourself)
+            ])
     }
 }
 
@@ -46,8 +43,7 @@ struct StarsSheet: View {
                     "Stars for each",
                     rows: read.values.map {
                         .init(systemImage: $0.kind.systemImage, title: $0.kind.title, stars: $0.stars)
-                    }
-                        + [.init(systemImage: "person", title: "A promise to yourself", stars: read.yourself)])
+                    })
             } else if failed {
                 Text("Couldn't reach Nudge.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                     .frame(maxWidth: .infinity)

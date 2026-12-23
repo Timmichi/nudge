@@ -137,7 +137,6 @@ private struct CheckInCard: View {
         let several = store.days.count > 1
         switch row.kind {
         case .promise:
-            if friend == nil { return several ? "Promise to yourself · \(day)" : "Promise to yourself · no cost" }
             return several ? "Promise · \(day)" : "Promise · No counts as broken"
         case .rhythm:
             if several { return "Rhythm · \(day)" }
@@ -191,9 +190,9 @@ extension CheckInStore {
 
     /// The sheet's note under its title: by when, about the soonest day that can be missed (main spec F7): "Answer by
     /// 8:40 PM, or Monday counts as missed." ("tomorrow 3:05 AM" when it closes after today, as the pill says). With
-    /// only rows you can leave (a promise to yourself) nothing can be missed: "It closes at 8:40 PM." One day waiting
-    /// starts "Your answers save as you tap."; after days away it's only the deadline (Tim, 2026-12-15: fewer words).
-    /// With every row answered, what the day comes to (`answeredWords`).
+    /// only rows you can leave (a nudge made after the day began) nothing can be missed: "It closes at 8:40 PM." One
+    /// day waiting starts "Your answers save as you tap."; after days away it's only the deadline (Tim, 2026-12-15:
+    /// fewer words). With every row answered, what the day comes to (`answeredWords`).
     func noteWords(severalDays: Bool, now: Date) -> String {
         if allAnswered { return answeredWords }
         // Only days that closed meanwhile are left: their own line says so.

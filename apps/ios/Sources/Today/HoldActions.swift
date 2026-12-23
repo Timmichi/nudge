@@ -72,18 +72,17 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The pills for a bubble: a nudge Did it, Promise and Skip (Not today for a rhythm nudge); a promise Already showed
-    /// up, Show up now and Call it off. A promise to yourself has no Show up now: there's no one to show up for (spec
-    /// F6). On a later day a promise has only Already showed up and Call it off (Show up now is about today), and a
-    /// nudge none: it's only to look at (Tim, 2026-12-15).
+    /// The pills for a bubble: a nudge Did it, Promise and Skip (Not today for a rhythm nudge); a promise Already
+    /// showed up, Show up now and Call it off. On a later day a promise has only Already showed up and Call it off
+    /// (Show up now is about today), and a nudge none: it's only to look at (Tim, 2026-12-15).
     static func actions(for bubble: Bubble, laterDay: Bool = false) -> [HoldAction] {
-        guard laterDay else { return actions(for: bubble.kind, forYourself: bubble.people.isEmpty) }
+        guard laterDay else { return actions(for: bubble.kind) }
         return bubble.kind == .promise ? [.showedUp, .callOff] : []
     }
 
-    static func actions(for kind: Bubble.Kind, forYourself: Bool = false) -> [HoldAction] {
+    static func actions(for kind: Bubble.Kind) -> [HoldAction] {
         switch kind {
-        case .promise: forYourself ? [.showedUp, .callOff] : [.showedUp, .showUpNow, .callOff]
+        case .promise: [.showedUp, .showUpNow, .callOff]
         case .rhythm: [.didIt, .promise, .notToday]
         case .justInTime, .birthday, .birthdayToday: [.didIt, .promise, .skip]
         }

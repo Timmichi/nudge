@@ -289,8 +289,7 @@ extension TodayView {
             goToDay: goToDay, onWentToDay: onWentToDay, pill: pill,
             moment: moment,
             day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
-        // The friend a bubble is for is its first one; a promise to yourself has none. Any day's: a later day's promise
-        // can be held too.
+        // The friend a bubble is for is its first one. Any day's: a later day's promise can be held too.
         self.pips = board.days.flatMap(\.open).reduce(into: [:]) { all, item in
             if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
         }
@@ -329,9 +328,7 @@ struct TodayPill: View {
         switch pill.kind {
         case .done(let kind, let words, let stars, let bonus, let noStars, let weekFull):
             DoneToast(
-                kind.map { .friend($0, words) } ?? .yourself(words), stars: stars > 0 ? stars : nil,
-                // The server's reason; a promise to yourself with no reason sent was paid for the same words today.
-                noStarsBecause: noStars ?? (stars == 0 && kind == nil ? "No more stars for this today" : nil),
+                .friend(kind, words), stars: stars > 0 ? stars : nil, noStarsBecause: noStars,
                 keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)

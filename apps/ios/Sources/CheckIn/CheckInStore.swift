@@ -52,7 +52,7 @@ import Observation
         return given[row.id]?.then ?? .skip
     }
 
-    /// Rows with no answer yet, on days still open. A promise to yourself counts here though it may be left blank: the
+    /// Rows with no answer yet, on days still open. One that may be left blank counts here too: the
     /// footer is Back to Today only once every row is answered (specs/008-stars-streak, "Each tap counts").
     var left: Int { rows.filter { given[$0.id] == nil && !closedDays.contains($0.day) }.count }
 

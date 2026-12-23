@@ -5,10 +5,10 @@ import NudgeUI
 extension CheckInStore {
     /// The pill under the strip while anything waits, about the soonest-closing day that can be missed (main spec F7,
     /// wording 2026-12-15): "3 to settle · Monday counts as missed at 8:40 PM", or "Settle by 8:40 PM to keep your
-    /// 12-day streak" when that day would end it. A day whose rows can all be left (a promise to yourself) can't be
-    /// missed, so with only those waiting it says "1 to settle · closes at 8:40 PM". A closing time after today says its
-    /// day ("tomorrow at 3:05 AM", "Settle by tomorrow 3:05 AM"; further out, the weekday). In the last hour the time
-    /// counts down ("… in 42 min"), and once it's past it says "now". It counts only rows still unanswered ("1 to
+    /// 12-day streak" when that day would end it. A day whose rows can all be left (nudges made after it began) can't
+    /// be missed, so with only those waiting it says "1 to settle · closes at 8:40 PM". A closing time after today says
+    /// its day ("tomorrow at 3:05 AM", "Settle by tomorrow 3:05 AM"; further out, the weekday). In the last hour the
+    /// time counts down ("… in 42 min"), and once it's past it says "now". It counts only rows still unanswered ("1 to
     /// settle"): nil once every row is answered, or with nothing waiting.
     func pillWords(now: Date) -> String? {
         let canBeMissed = soonestMissable
@@ -34,7 +34,7 @@ extension CheckInStore {
     }
 
     /// The soonest-closing day with a row that still needs an answer: the one that counts as missed if left. nil when
-    /// only rows you can leave (a promise to yourself) wait.
+    /// only rows you can leave (nudges made after the day began) wait.
     var soonestMissable: CheckInDay? {
         days.filter { $0.rows.contains { $0.needsAnswer && unanswered($0) } }.min { $0.closesAt < $1.closesAt }
     }

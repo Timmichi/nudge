@@ -156,7 +156,7 @@ struct LetGoBanner: View {
 }
 
 /// The friend a held bubble is for, standing behind the bubbles (spec F6): their photo circle until avatars (F10), in
-/// the middle of the screen, without their name (Tim, 2026-12-13). None for a promise to yourself.
+/// the middle of the screen, without their name (Tim, 2026-12-13).
 struct HoldFriend: View {
     let bubble: Bubble
     /// The friend's pips, for the pips and word under their photo; nil while Friends hasn't loaded (just the photo).

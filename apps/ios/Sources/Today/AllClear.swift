@@ -107,7 +107,7 @@ struct AllClearView: View {
         }
     }
 
-    /// "Noah, Priya, Mom and Leo heard from you today." (nil with no one: only promises to yourself).
+    /// "Noah, Priya, Mom and Leo heard from you today." (nil with no one).
     static func heard(_ names: [String]) -> String? {
         guard let last = names.last else { return nil }
         let who = names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " and " + last

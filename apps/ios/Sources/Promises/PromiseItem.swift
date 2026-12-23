@@ -30,7 +30,7 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     /// The Kept your word bonus is still on offer (never moved, kept on or before its day).
     let keptYourWord: Bool
     let state: String
-    /// In the order they were put on; none for a promise to yourself.
+    /// In the order they were put on.
     let friends: [Friend]
     /// The friends whose rhythm keeping it renews ("↻ Renews rhythm"; Today only).
     var renewsRhythmFor: [String] = []
@@ -50,7 +50,6 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     /// Remind me is on: the bubble shows a small bell.
     var reminds: Bool { reminder?.on == true }
 
-    var isForYourself: Bool { friends.isEmpty }
     /// Friends whose part is still open: the ones it can be kept or called off for.
     var openFriends: [Friend] { friends.filter { $0.state == "open" } }
 

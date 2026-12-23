@@ -18,7 +18,7 @@ struct ComingUpItem: Identifiable, Equatable {
     let countsAs: CountsAs?
     /// The server's words for the promise ("Promise · 7 PM").
     let label: String
-    /// Everyone on it, in order; empty for a promise to yourself.
+    /// Everyone on it, in order.
     let friends: [Friend]
     /// Everything its card shows, to open it.
     var promise: PromiseItem? = nil

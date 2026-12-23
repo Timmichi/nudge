@@ -37,12 +37,11 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     /// The day it was left open on ("2026-12-14"): the same rhythm nudge can wait on more than one day.
     let day: String
     let bubbleId: String
-    /// nil on a promise to yourself.
     let friendId: String?
     let title: String
     let kind: Kind
     let answers: [CheckInAnswer]
-    /// False for a row that may be left blank and settle as it stands: a promise to yourself, or a nudge Nudge made
+    /// False for a row that may be left blank and settle as it stands: a nudge Nudge made
     /// after the day had started.
     let needsAnswer: Bool
     /// Its answer, when a tap already saved one (a sheet opened again shows it).

@@ -11,10 +11,10 @@ import SwiftUI
     /// The pill under the day strip (the toast; board "Exploring · F4 promises", d).
     struct Pill: Identifiable, Equatable {
         enum Kind: Equatable {
-            /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words. `noStars` is
-            /// the second line saying why nothing was added ("Already got stars for Noah today"); `weekFull` on the one that
-            /// reached the week's 800, which brings "Full week ★" under it.
-            case done(CountsAs?, String, stars: Int, keptYourWord: Int, noStars: String? = nil, weekFull: Bool = false)
+            /// The done pill: the kind and the friends' names. `noStars` is
+            /// the second line saying why nothing was added ("Already got stars for Noah today"); `weekFull` on the one
+            /// that reached the week's 800, which brings "Full week ★" under it.
+            case done(CountsAs, String, stars: Int, keptYourWord: Int, noStars: String? = nil, weekFull: Bool = false)
             /// What you changed: "Called off" over "Basketball with Sam".
             case note(String, detail: String?)
             /// A save that didn't get through; tapping it tries again.
@@ -414,11 +414,7 @@ import SwiftUI
         } then: { [weak self] kept in
             guard let self else { return }
             let done: Pill.Kind =
-                promise.isForYourself
-                ? .done(
-                    nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord,
-                    noStars: Self.noStars(kept.noneBecause, names: ""), weekFull: kept.weekFull)
-                : .done(
+                .done(
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord,
                     noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)), weekFull: kept.weekFull)
             // Only the newest save's total counts: answers can arrive out of order.
@@ -775,8 +771,6 @@ import SwiftUI
     static func noStars(_ because: String?, names: String) -> String? {
         switch because {
         case "friend_today": "Already got stars for \(names) today"
-        // The server sends this for the 30-a-day cap and for the same words twice: words true for both.
-        case "yourself_today": "No more stars for this today"
         case "week_full": "Full week of stars"
         default: nil
         }
