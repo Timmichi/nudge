@@ -89,27 +89,27 @@ struct FriendsView: View {
     /// The done pill for the last "We caught up" (F7's pill, under the header): what you did, its stars and Undo.
     @ViewBuilder private var donePill: some View {
         if let done {
-            Group {
-                if done.made.earlier {
-                    // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
-                    Toast(
-                        done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage,
-                        stars: done.made.stars > 0 ? done.made.stars : nil)
-                } else {
-                    DoneToast(
-                        done.made.kind, with: done.name, stars: done.made.stars > 0 ? done.made.stars : nil,
-                        weekFull: done.made.weekFull
-                    ) { undo(done) }
+            pills(done)
+                .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .task(id: done.made.changeId) {
+                    try? await Task.sleep(for: NudgeMotion.undoWindow)
+                    if !Task.isCancelled && self.done == done { withAnimation(NudgeMotion.settle) { self.done = nil } }
                 }
-            }
-            .id(done.made.changeId)
-            .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
-            .transition(.move(edge: .top).combined(with: .opacity))
-            .task {
-                try? await Task.sleep(for: NudgeMotion.undoWindow)
-                if !Task.isCancelled && self.done == done { withAnimation(NudgeMotion.settle) { self.done = nil } }
-            }
         }
+    }
+
+    private func pills(_ done: DonePill) -> ToastStack {
+        let stars = done.made.stars > 0 ? done.made.stars : nil
+        // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
+        if done.made.earlier {
+            return ToastStack(
+                Toast(
+                    done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage, stars: stars),
+                message: done.made.changeId)
+        }
+        return DoneToast(done.made.kind, with: done.name, stars: stars, weekFull: done.made.weekFull) { undo(done) }
+            .stack(message: done.made.changeId)
     }
 
     private func undo(_ shown: DonePill) {

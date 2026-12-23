@@ -5,8 +5,8 @@ import SwiftUI
 /// right after the title; Undo, with a ring that runs down for 6 s, and at most one more step in words after the title
 /// ("Promised for today · Add a time", board "Exploring · one-tap promise", DECIDED 2026-12-15). Ink for what you did or
 /// changed, gold only for Kept your word and "Full week ★", magenta for "Let go" over a done while a bubble is held. As wide as its words, 370 pt at most; longer words wrap. The screen places
-/// it centred under the strip, gives each one its own `.id` (the change's id) so a new toast starts its ring afresh,
-/// and takes it away when `NudgeMotion.undoWindow` ends.
+/// it centred under the strip and takes it away when `NudgeMotion.undoWindow` ends. One that takes another's place is
+/// the same pill with new words (`ToastStack`).
 public struct Toast: View {
     public enum Style: Sendable {
         /// What you did or changed: white words on ink.
@@ -26,6 +26,11 @@ public struct Toast: View {
     let style: Style
     let next: Next?
     let undo: (() -> Void)?
+    let tap: (() -> Void)?
+    /// Which message this is: with a new one the pill stays, its words fade over and Undo's ring starts afresh.
+    fileprivate(set) var message = ""
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A next step in words after the title, such as "Add a time": quieter than the title, tapped on its own.
     public struct Next {
@@ -50,10 +55,11 @@ public struct Toast: View {
     ///     `UpNext/check-in cleared · still`); nil for none.
     ///   - next: a next step after the title ("· Add a time"); nil for none.
     ///   - undo: puts it back; nil for a pill with nothing to undo ("Reminders are coming soon").
+    ///   - tap: what a tap anywhere on the pill does ("Couldn't save · Try again"); nil for none.
     public init(
         _ title: String, detail: String? = nil, systemImage: String? = nil, stars: Int? = nil,
         star: Bool = false, streak: Int? = nil, style: Style = .ink, next: Next? = nil,
-        undo: (() -> Void)? = nil
+        undo: (() -> Void)? = nil, tap: (() -> Void)? = nil
     ) {
         self.title = title
         self.detail = detail
@@ -64,6 +70,7 @@ public struct Toast: View {
         self.style = style
         self.next = next
         self.undo = undo
+        self.tap = tap
     }
 
     /// The star in the title: as tall as the title's capitals, growing with the text size.
@@ -90,8 +97,57 @@ public struct Toast: View {
             separator: ", ")
     }
 
+    private static let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
+
+    /// The old words are gone before the new ones show, so they never read as one smudge; the new ones wait until the
+    /// pill is nearly as wide as they need, so its edge never cuts them.
+    private static let wordsSwap = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.13)),
+        removal: .opacity.animation(.easeOut(duration: 0.1)))
+
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
+        ZStack {
+            pill
+                // With Reduce Motion the whole pill fades over, with no change of width.
+                .id(reduceMotion ? message : "").transition(.opacity)
+        }
+        .frame(maxWidth: Self.maxWidth)
+        // Bigger than this, "· Add a time" and Undo leave the title no room at all.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .animation(NudgeMotion.settle, value: message)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var pill: some View {
+        ZStack {
+            Group {
+                if let tap {
+                    Button(action: tap) { row.contentShape(Self.shape) }.buttonStyle(.plain)
+                } else {
+                    row
+                }
+            }
+            .id(message).transition(Self.wordsSwap)
+        }
+        // While the width eases, words never show past the pill's sides. Taller than the pill, for Undo's 44 pt.
+        .mask { Self.shape.padding(.vertical, -10) }
+        .background {
+            switch style {
+            case .ink: Self.shape.fill(NudgeColor.toast)
+            case .maroon: Self.shape.fill(NudgeColor.maroonFill)
+            case .gold:
+                Self.shape.fill(
+                    LinearGradient(
+                        colors: [NudgeColor.gold, NudgeColor.goldLight], startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .overlay(Self.shape.strokeBorder(isGold ? .white : NudgeColor.toastEdge, lineWidth: 1).allowsHitTesting(false))
+        .shadow(
+            color: isGold ? NudgeColor.goldShadow : NudgeColor.softShadow, radius: isGold ? 10 : 8, y: isGold ? 8 : 6
+        )
+    }
+
+    private var row: some View {
         HStack(spacing: 10) {
             if let systemImage {
                 Image(systemName: systemImage).font(NudgeFont.pill).accessibilityHidden(true)
@@ -130,24 +186,6 @@ public struct Toast: View {
         .padding(.trailing, undo == nil ? (isGold ? NudgeSpace.l : 14) : 5)
         .padding(.vertical, detail == nil ? 5 : 6)
         .frame(minHeight: 34)
-        .background {
-            switch style {
-            case .ink: shape.fill(NudgeColor.toast)
-            case .maroon: shape.fill(NudgeColor.maroonFill)
-            case .gold:
-                shape.fill(
-                    LinearGradient(
-                        colors: [NudgeColor.gold, NudgeColor.goldLight], startPoint: .leading, endPoint: .trailing))
-            }
-        }
-        .overlay(shape.strokeBorder(isGold ? .white : NudgeColor.toastEdge, lineWidth: 1))
-        .shadow(
-            color: isGold ? NudgeColor.goldShadow : NudgeColor.softShadow, radius: isGold ? 10 : 8, y: isGold ? 8 : 6
-        )
-        .frame(maxWidth: Self.maxWidth)
-        // Bigger than this, "· Add a time" and Undo leave the title no room at all.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityElement(children: .contain)
     }
 }
 
@@ -229,7 +267,7 @@ public enum CountsAs: String, CaseIterable, Sendable {
 /// pill slides in 8 pt under it 0.4 s later ("Kept your word ★ +40"). When no stars were added the first pill says why
 /// on a second line, never a bare zero. Under the one that reaches the week's 800 ("Met up with Sam ★ +30") a gold
 /// "Full week ★" slides in, with Kept your word's beat (main spec F7: the limit reads as a win, not a wall; it alone
-/// says the week is full, Tim 2026-12-15). Like `Toast`, the screen gives each one its own `.id`.
+/// says the week is full, Tim 2026-12-15).
 public struct DoneToast: View {
     let kind: CountsAs
     let name: String
@@ -238,8 +276,6 @@ public struct DoneToast: View {
     let keptYourWord: Int?
     let weekFull: Bool
     let undo: () -> Void
-    @State private var bonusShown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
     ///   - kind: what was done.
@@ -266,23 +302,54 @@ public struct DoneToast: View {
             kind.done(with: name), detail: noStarsBecause, systemImage: kind.systemImage, stars: stars, undo: undo)
     }
 
+    public var body: some View { stack(message: "") }
+
+    /// The same pills where another message can take their place.
+    public func stack(message: String) -> ToastStack {
+        ToastStack(first, message: message, keptYourWord: keptYourWord, weekFull: weekFull)
+    }
+}
+
+/// Where one message can take another's place ("Reminder saved", then "Promised for today · Undo"): the pill stays put,
+/// its words fade over and its width eases (Tim, 2026-12-22). The gold pills of a done come in under it.
+public struct ToastStack: View {
+    var first: Toast
+    let keptYourWord: Int?
+    let weekFull: Bool
+    /// The message whose gold pills are in.
+    @State private var bonusFor: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// - Parameter message: the change's id, new for each message.
+    public init(_ first: Toast, message: String, keptYourWord: Int? = nil, weekFull: Bool = false) {
+        self.first = first
+        self.first.message = message
+        self.keptYourWord = keptYourWord
+        self.weekFull = weekFull
+    }
+
     public var body: some View {
+        let bonusShown = bonusFor == first.message
         VStack(spacing: NudgeSpace.s) {
             first
             if bonusShown, let keptYourWord {
-                Toast("Kept your word", stars: keptYourWord, style: .gold)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                Toast("Kept your word", stars: keptYourWord, style: .gold).transition(bonusSwap)
             }
             if bonusShown, weekFull {
-                Toast("Full week", star: true, style: .gold)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                Toast("Full week", star: true, style: .gold).transition(bonusSwap)
             }
         }
-        .task(id: keptYourWord != nil || weekFull) {
+        .task(id: keptYourWord != nil || weekFull ? first.message : nil) {
             guard keptYourWord != nil || weekFull else { return }
-            try? await Task.sleep(for: NudgeMotion.bonusDelay)
-            withAnimation(NudgeMotion.settle) { bonusShown = true }
+            guard (try? await Task.sleep(for: NudgeMotion.bonusDelay)) != nil else { return }
+            withAnimation(NudgeMotion.settle) { bonusFor = first.message }
         }
+    }
+
+    /// In from under the first pill; out where it is, so it never crosses the next message.
+    private var bonusSwap: AnyTransition {
+        reduceMotion
+            ? .opacity : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity)
     }
 }
 

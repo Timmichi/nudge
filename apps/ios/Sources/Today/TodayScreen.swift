@@ -192,17 +192,19 @@ struct TodayScreen: View {
     }
 
     /// The pill under the strip: the done pills, a change with Undo, a note, or "Couldn't save · Try again", which tries
-    /// again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
-    private var pill: (id: String, view: AnyView)? {
+    /// again when tapped. Each has its own id; its kind says what it can change into in place.
+    private var pill: (id: String, kind: String, view: AnyView)? {
         // A pill raised on another tab stays there. One raised here (an Undo) shows over the chips after the check-in.
-        if let pill = store.pill, pill.tab == .today { return (pill.id, AnyView(TodayPill(pill: pill, store: store))) }
+        if let pill = store.pill, pill.tab == .today {
+            return (pill.id, "message", AnyView(TodayPill(pill: pill, store: store)))
+        }
         if finish.chipsShown, let finished = finish.playing {
-            return ("finish \(finished.day)", AnyView(chips(finished)))
+            return ("finish \(finished.day)", "finish", AnyView(chips(finished)))
         }
         guard let settle, settle.words(.now) != nil else { return nil }
         // In the last hour it counts down, so it reads again each minute.
         return (
-            "settle",
+            "settle", "settle",
             AnyView(
                 TimelineView(.everyMinute) { context in
                     if let words = settle.words(context.date) { SettlePill(words, settle: settle.open) }
@@ -252,7 +254,7 @@ extension TodayView {
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
-        pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
+        pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false,
         undos: Int = 0, pips: (String) -> Int?, streak: Int? = nil, streakGlow: Bool = false,
         onTouch: @escaping () -> Void = {}, sentAway: @escaping (String) -> Bool = { _ in false }
@@ -323,39 +325,40 @@ struct TodayPill: View {
     let pill: TodayStore.Pill
     let store: TodayStore
 
-    var body: some View {
+    /// Always one `ToastStack`, whatever the message, so the next one changes the pill in place.
+    var body: ToastStack {
         let undo = pill.undo.map { change -> () -> Void in { Task { await store.undo(change) } } }
         switch pill.kind {
         case .done(let kind, let words, let stars, let bonus, let noStars, let weekFull):
-            DoneToast(
+            return DoneToast(
                 kind, with: words, stars: stars > 0 ? stars : nil, noStarsBecause: noStars,
-                keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {})
+                keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {}
+            ).stack(message: pill.id)
         case .note(let title, let detail):
-            Toast(title, detail: detail, undo: undo)
+            return only(Toast(title, detail: detail, undo: undo))
         case .renewed(let words):
-            Toast(words, systemImage: "arrow.triangle.2.circlepath")
+            return only(Toast(words, systemImage: "arrow.triangle.2.circlepath"))
         case .promised(let day, let id, let renewsRhythm):
             if renewsRhythm {
-                Toast("Promised for \(day) · renews rhythm", systemImage: "arrow.triangle.2.circlepath", undo: undo)
-            } else {
+                return only(
+                    Toast(
+                        "Promised for \(day) · renews rhythm", systemImage: "arrow.triangle.2.circlepath", undo: undo))
+            }
+            return only(
                 Toast(
                     "Promised for \(day)", systemImage: "calendar.badge.checkmark",
-                    next: .init("Add a time") { store.addTime(id) }, undo: undo)
-            }
+                    next: .init("Add a time") { store.addTime(id) }, undo: undo))
         case .couldntSave:
-            Button {
-                Task { await store.tryAgain() }
-            } label: {
-                Toast("Couldn't save · Try again", systemImage: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
+            return only(Toast("Couldn't save · Try again", systemImage: "arrow.clockwise", tap: tryAgain))
         case .couldntSaveChange(let words):
-            Button {
-                Task { await store.tryAgain() }
-            } label: {
-                Toast("Couldn't save your change · Try again", detail: words, systemImage: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
+            return only(
+                Toast(
+                    "Couldn't save your change · Try again", detail: words, systemImage: "arrow.clockwise",
+                    tap: tryAgain))
         }
     }
+
+    private func only(_ toast: Toast) -> ToastStack { ToastStack(toast, message: pill.id) }
+
+    private func tryAgain() { Task { await store.tryAgain() } }
 }
