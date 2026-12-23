@@ -19,8 +19,7 @@ async function userWithFriend(): Promise<{ userId: string; friendId: string }> {
   return { userId, friendId: friend.rows[0]?.id ?? "" };
 }
 
-// friendId null: a promise to yourself (decision B).
-async function bubbleFor(userId: string, friendId: string | null): Promise<string> {
+async function bubbleFor(userId: string, friendId: string): Promise<string> {
   const bubble = await pool.query<{ id: string }>(
     `insert into bubbles (kind, text, counts_as, day, first_day, promised_counts_as)
      values ('promise', 'Basketball', 'meet_up', '2026-12-08', '2026-12-08', 'meet_up') returning id`,
@@ -59,15 +58,6 @@ describe("the bubble tables", () => {
   it("lose a deleted account's bubbles", async () => {
     const { userId, friendId } = await userWithFriend();
     const bubbleId = await bubbleFor(userId, friendId);
-    await pool.query("delete from users where id = $1", [userId]);
-    expect(await bubbleExists(bubbleId)).toBe(false);
-  });
-
-  // Break: friend_id NOT NULL, or the trigger missing a bubble with no friend.
-  it("keep a promise to yourself, and lose it with your account", async () => {
-    const { userId } = await userWithFriend();
-    const bubbleId = await bubbleFor(userId, null);
-    expect(await bubbleExists(bubbleId)).toBe(true);
     await pool.query("delete from users where id = $1", [userId]);
     expect(await bubbleExists(bubbleId)).toBe(false);
   });

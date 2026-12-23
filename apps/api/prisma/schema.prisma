@@ -242,15 +242,14 @@ model Bubble {
   @@map("bubbles")
 }
 
-// Who is in a bubble and their answer. In v1 every row is yours: one per friend on it, or one with no friend. A trigger deletes the bubble when its
+// Who is in a bubble and their answer. In v1 every row is yours: one per friend on it. A trigger deletes the bubble when its
 // last row goes, so deleting a friend or an account leaves no bubble with nobody in it.
 model BubbleMember {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   bubbleId    String    @map("bubble_id") @db.Uuid
   userId      String    @map("user_id") @db.Uuid
-  // Which of your friends it's for; (friend, you) must be one of your own friends. Empty for a promise to yourself
-  // (specs/004-today, decision B).
-  friendId    String?   @map("friend_id") @db.Uuid
+  // Which of your friends it's for; (friend, you) must be one of your own friends.
+  friendId    String    @map("friend_id") @db.Uuid
   // open, done, cancelled (called off before its day), skipped, missed, friend_cancelled, expired or not_needed (a
   // rhythm nudge something else made unnecessary, or a birthday nudge whose birthday passed or went, F5).
   state       String    @default("open")
@@ -269,9 +268,8 @@ model BubbleMember {
   updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   bubble      Bubble    @relation(fields: [bubbleId], references: [id], onDelete: Cascade)
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  friend      Friend?   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  friend      Friend    @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
 
-  // NULLS NOT DISTINCT in the migration (Prisma can't say it): still one row with no friend.
   @@unique([bubbleId, userId, friendId])
   @@index([userId, state])
   @@index([friendId])
@@ -358,7 +356,7 @@ model AiCall {
 model StarEvent {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
-  // Empty for a promise to yourself, and on the wiped row.
+  // Empty on the wiped row.
   friendId  String?   @map("friend_id") @db.Uuid
   // Emptied if the bubble is ever wiped.
   bubbleId  String?   @map("bubble_id") @db.Uuid

@@ -57,12 +57,10 @@ describe("the promise tables", () => {
     await expect(member(bubbleId, userId, sam)).rejects.toThrow(/bubble_members_bubble_id_user_id_friend_id_key/);
   });
 
-  // Break: the unique key without NULLS NOT DISTINCT, which lets any number of empty friends through.
-  it("refuse a second row on a promise to yourself", async () => {
+  // Break: friend_id allowed to be empty again, which lets a promise to yourself in.
+  it("refuse a row with no friend", async () => {
     const { userId } = await userWithFriends();
-    const bubbleId = await promise();
-    await member(bubbleId, userId, null);
-    await expect(member(bubbleId, userId, null)).rejects.toThrow(/bubble_members_bubble_id_user_id_friend_id_key/);
+    await expect(member(await promise(), userId, null)).rejects.toThrow(/null value in column "friend_id"/);
   });
 
   // Break: the place check missing or too loose (a place allowed on any kind, or empty), or any promised kind let in.

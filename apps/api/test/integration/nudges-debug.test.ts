@@ -134,10 +134,12 @@ describe("the staging-only nudge routes", () => {
     const bubble = await pool.query<{ id: string }>(
       "insert into bubbles (kind, text, counts_as, day) values ('promise', 'Dinner', 'meet_up', '2026-12-12') returning id",
     );
-    await pool.query("insert into bubble_members (bubble_id, user_id) values ($1, $2), ($1, $3)", [
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3), ($1, $4, $5)", [
       bubble.rows[0]?.id,
       a.id,
+      await weeklyFriend(a.id, "Noah"),
       b.id,
+      await weeklyFriend(b.id, "Sam"),
     ]);
     const answer = await post(staging, a.authorization, "next-day");
     expect(answer.statusCode).toBe(409);
