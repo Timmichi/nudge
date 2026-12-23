@@ -169,6 +169,8 @@ enum ChatWords {
     static let unreachable = "Couldn't reach Nudge · Try again"
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
     static let couldntSave = "Couldn't save · Try again"
+    /// Promise it on a promise this chat already saved: no second copy by accident, so breaking one never breaks two.
+    static let alreadyPromised = "You already promised this. To make another, tap Promise it again."
     /// The server's 409 `in_recently_deleted` for a note line: trying again fails the same way until the page is back.
     static let todaysPageDeleted = "Today's page is in Recently deleted · Restore it to add lines"
     static let changedSince = "That card changed again since. Undo its newest change first."

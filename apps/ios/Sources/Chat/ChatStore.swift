@@ -464,6 +464,11 @@ import Observation
         guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body,
             card.ready, !saving.contains(id), edit == nil
         else { return }
+        // Warned once: Promise it again makes it, as the first may be called off or moved since.
+        if card.kind == .promise, problems[id] != ChatWords.alreadyPromised, promisedHere(card, besides: id) {
+            problems[id] = ChatWords.alreadyPromised
+            return
+        }
         saving.insert(id)
         problems[id] = nil
         let api = api
@@ -523,6 +528,17 @@ import Observation
 
     private nonisolated static func isAhead(_ ping: ProposedCard.Ping, of now: Date) -> Bool {
         ReminderWords.moment(ReminderItem.Ping(day: ping.day, time: ping.time)).map { $0 > now } ?? false
+    }
+
+    /// Another promise card in this chat already saved as this same promise (same words, a friend in common or nobody
+    /// on either, same day and time): saving this one would make a second copy you could break (Tim's two "Call Rachel
+    /// about Bible reading", staging 2026-12-22). The chat is kept until 3 AM, so this holds after the app restarts.
+    private func promisedHere(_ card: ProposedCard, besides id: UUID) -> Bool {
+        items.contains { item in
+            guard item.id != id, case .card(let saved, let words?) = item.body, saved.kind == .promise, !words.isEmpty
+            else { return false }
+            return saved.isSameThing(as: card) && saved.day == card.day && saved.time == card.time
+        }
     }
 
     /// A promise is made as by hand, with the pings Nudge read from what was said ("remind me at 6") still to come, or
