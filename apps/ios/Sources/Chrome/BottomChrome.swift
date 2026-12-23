@@ -14,6 +14,8 @@ struct BottomChrome: View {
     let remindersLeft: Int?
     /// Today's reminders tray, rising from the button.
     let tray: AnyView
+    /// What Nudge asks after a new reminder, in the make chips' place; nil when nothing is asked.
+    let question: AnyView?
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
     /// "＋ Reminder": the reminder card.
@@ -45,6 +47,8 @@ struct BottomChrome: View {
     @State private var peekHang: CGFloat = 0
     /// Today's row and the tabs, measured: the tray sits on them when it isn't riding on the keyboard.
     @State private var lowerHeight: CGFloat = 0
+    /// The make chips' height, which a question keeps for them.
+    @State private var chipsHeight: CGFloat = 36
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
     @FocusState private var searching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -147,6 +151,7 @@ struct BottomChrome: View {
         .animation(motion, value: chrome.searchOpen)
         .animation(motion, value: chrome.condensed)
         .animation(motion, value: chrome.trayOpen)
+        .animation(motion, value: question == nil)
         .animation(NudgeMotion.keyboard(), value: chrome.trayTyping)
         .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
         .onChange(of: chrome.boxOpen) { _, open in typing = open }
@@ -259,7 +264,18 @@ struct BottomChrome: View {
             Color.clear.frame(height: chrome.rowHeight)
         } else {
             VStack(alignment: .leading, spacing: NudgeChrome.gap) {
-                makeChips
+                if let question {
+                    // Taller than the chips, it grows up from their place, so the row and the bubbles stay put.
+                    Color.clear.frame(height: chipsHeight)
+                        .overlay(alignment: .bottom) { question.fixedSize(horizontal: false, vertical: true) }
+                        .transition(.opacity)
+                } else {
+                    makeChips.onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        chipsHeight = $0
+                    }
+                }
                 HStack(spacing: NudgeChrome.gap) {
                     ActionBar(onType: tapBar, onSpeak: speak)
                         .glassEffectID("entry", in: glass)

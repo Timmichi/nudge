@@ -37,6 +37,22 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(MakeChipsStates(), named: "make-chips-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The question after a new reminder (frames `Today · also promise` and `Today · promise instead`, 2026-12-22), with
+    /// a long name, and at a large text size. Break: a pill's words cut off, the pills staying in a row with no room, or
+    /// × missing from "Also promise".
+    @Test(arguments: [ColorScheme.light, .dark])
+    func promiseAsk(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(PromiseAskStates(), named: "promise-ask-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// A promise Nudge is asking about (`Today · also promise`). Break: it losing its white
+    /// outline or its "?", or showing the stamp or stars it hasn't got yet.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func askingBubble(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            AskingBubbleStates(onlyAsking: true), named: "bubble-asking-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// What Nudge knows about a friend (spec 015; board "Friend/about · What Nudge knows" and "removed one",
     /// 2026-12-20): facts with their source and arrow, patterns with none, × on each, then "Tell Nudge something about
     /// Noah" and "12 lines about Noah"; and a friend Nudge knows nothing about. Break: the arrow on a pattern, × lost,

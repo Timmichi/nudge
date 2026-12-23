@@ -135,8 +135,6 @@ struct NewDaySheet: View {
     let store: TodayStore
     let photos: ContactPhotos
     @State private var day: String?
-    @State private var calendarShown = false
-    @Environment(\.nudgeSheetExpanded) private var expanded
 
     private var today: String { store.board?.days.first?.date ?? promise.day }
 
@@ -147,30 +145,9 @@ struct NewDaySheet: View {
             title: cancelled.map { "\(plainName($0.shortName)) can't make it. Another day?" } ?? "Pick a new day",
             message: cancelled == nil ? nil : "Plans change. Pick one that works for you both."
         ) {
-            if calendarShown {
-                DayPicker(
-                    selection: Binding {
-                        day ?? LocalDay.adding(1, to: today)
-                    } set: {
-                        day = $0
-                    }, today: today,
-                    plans: [:])
-            } else {
-                DayTiles(selection: $day, days: DayTiles.week(after: today))
-                NudgeButton("Another date…", systemImage: "calendar", kind: .outlined) {
-                    if day == nil { day = LocalDay.adding(1, to: today) }
-                    calendarShown = true
-                    // Full height for the month, so paging to a month with six weeks doesn't move the arrows.
-                    expanded?.wrappedValue = true
-                }
-                .fixedSize()
-            }
+            DayChoice(day: $day, today: today)
         } footer: {
-            NudgeButton(
-                day.map {
-                    "Promise it · \(LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()))"
-                } ?? "Promise it"
-            ) {
+            NudgeButton(DayChoice.promiseIt(day)) {
                 guard let day else { return }
                 store.sheet = nil
                 Task { await store.newDay(promise, day: day) }
@@ -185,6 +162,41 @@ struct NewDaySheet: View {
                 NudgeButton("Skip", kind: .quiet) { store.sheet = nil }
             }
         }
+    }
+}
+
+/// A promise's day in a sheet: the next 7 days as tiles, and "Another date…" for the month.
+struct DayChoice: View {
+    @Binding var day: String?
+    let today: String
+    @State private var calendarShown = false
+    @Environment(\.nudgeSheetExpanded) private var expanded
+
+    var body: some View {
+        if calendarShown {
+            DayPicker(
+                selection: Binding {
+                    day ?? LocalDay.adding(1, to: today)
+                } set: {
+                    day = $0
+                }, today: today,
+                plans: [:])
+        } else {
+            DayTiles(selection: $day, days: DayTiles.week(after: today))
+            NudgeButton("Another date…", systemImage: "calendar", kind: .outlined) {
+                if day == nil { day = LocalDay.adding(1, to: today) }
+                calendarShown = true
+                // Full height for the month, so paging to a month with six weeks doesn't move the arrows.
+                expanded?.wrappedValue = true
+            }
+            .fixedSize()
+        }
+    }
+
+    /// "Promise it · Fri, Dec 11", the button under it.
+    static func promiseIt(_ day: String?) -> String {
+        guard let day else { return "Promise it" }
+        return "Promise it · \(LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day()))"
     }
 }
 

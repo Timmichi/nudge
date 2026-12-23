@@ -247,7 +247,7 @@ struct TodayScreen: View {
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
     /// the streak is the server's (0 shown, not hidden: question F); the stars are your total, or this week's
-    /// against its limit near it (`week`).
+    /// against its limit near it (`week`). `asking` is the promise a question is about, faint until it's promised.
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,
         onStars: (() -> Void)? = nil, onStreak: (() -> Void)? = nil,
@@ -257,7 +257,8 @@ extension TodayView {
         pill: (id: String, kind: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false,
         undos: Int = 0, pips: (String) -> Int?, streak: Int? = nil, streakGlow: Bool = false,
-        onTouch: @escaping () -> Void = {}, sentAway: @escaping (String) -> Bool = { _ in false }
+        onTouch: @escaping () -> Void = {}, sentAway: @escaping (String) -> Bool = { _ in false },
+        asking: (item: TodayBoard.Item, promised: Bool)? = nil
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -278,9 +279,16 @@ extension TodayView {
                     Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                 }, reminds: item.promise?.reminds == true)
         }
+        var open = (today?.open ?? []).map(bubble)
+        // Last, so the others keep their spots; and only where there's one free: a fifth would move them to the strip.
+        if let asking, open.count < Self.spots.count, !open.contains(where: { $0.id == asking.item.id }) {
+            var asked = bubble(asking.item)
+            asked.asking = !asking.promised
+            open.append(asked)
+        }
         self.init(
             date: Self.headerDate(today?.date ?? ""),
-            bubbles: (today?.open ?? []).map(bubble),
+            bubbles: open,
             todayFaces: (today?.faces ?? []).map(todayFace),
             streak: streak ?? board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in

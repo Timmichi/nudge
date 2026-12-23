@@ -29,7 +29,7 @@ final class ReminderSwipeJourneyTests: XCTestCase {
         app.typeText("Buy milk\n")
         let button = app.buttons["Reminders, 2 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count both")
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         button.tap()
 
         let words = app.buttons["Buy milk"]
@@ -97,7 +97,7 @@ final class ReminderSwipeJourneyTests: XCTestCase {
         app.buttons["Save reminder"].tap()
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         button.tap()
 
         let words = app.buttons["Buy milk"]
