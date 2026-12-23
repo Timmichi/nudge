@@ -336,7 +336,10 @@ struct ChatSheet: View {
                         FieldRow(
                             systemImage: "calendar", value: words.reminderDay ?? "No day yet",
                             empty: words.reminderDay == nil)
-                        if words.reminderDay != nil {
+                        if let question = words.pingQuestion {
+                            // Remind me waits for this, so the row says so.
+                            FieldRow(systemImage: "bell", value: question, trailing: .link("Needed"))
+                        } else if words.reminderDay != nil {
                             if words.pings.isEmpty {
                                 FieldRow(systemImage: "bell.slash", value: "No ping", empty: true)
                             }
@@ -537,6 +540,8 @@ struct ChatCardWords {
     /// A reminder's pings as on its card: "Pings you that day at 6 PM", "Pings you the day before · Sat, Mar 27 at 6
     /// PM".
     let pings: [String]
+    /// Remind me is off until Nudge knows when to ping: the ping's row asks.
+    let pingQuestion: String?
     let button: String
     let saved: String
 
@@ -553,6 +558,7 @@ struct ChatCardWords {
                 .init(day: ping.day, time: ping.time), day: reminderDay ?? ping.day, today: today)
             return [line.sentence, line.when].compactMap { $0 }.joined(separator: " · ")
         }
+        pingQuestion = card.needed.contains("pings") ? "When should it ping?" : nil
         let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
             .compactMap { $0 }.joined(separator: ", ")
         switch card.kind {

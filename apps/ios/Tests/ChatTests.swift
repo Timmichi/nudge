@@ -105,6 +105,13 @@ struct ChatTests {
         card.day = "2026-12-18"
         card.pings = []
         #expect(card.ready)
-        #expect(ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15").pings.isEmpty)
+        let dayOnly = ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15")
+        #expect(dayOnly.pings.isEmpty && dayOnly.pingQuestion == nil)
+        // One Nudge still needs a time for can't be saved, and says what's missing. Break: "No day yet" or "No ping" over
+        // a Remind me that does nothing.
+        card.needed = ["pings"]
+        #expect(!card.ready)
+        #expect(
+            ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15").pingQuestion == "When should it ping?")
     }
 }
