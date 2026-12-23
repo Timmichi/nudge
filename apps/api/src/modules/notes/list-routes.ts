@@ -14,7 +14,8 @@ const NoteId = z.object({ id: z.uuid() });
 // A note: the day is only its label. `version` goes back with the next save.
 const Note = z.object({ id: z.string(), day: z.string(), version: z.string().nullable(), lines: z.array(PageLine) });
 const SavedNote = Note.extend({
-  // A new or changed line has words about suicide or self-harm: the app shows the crisis card once. The line is saved.
+  // A new or changed line has words about suicide or self-harm, or any line does when the same words are sent again (a
+  // lost answer). The line is saved. The app shows the crisis card once, for a line it hadn't heard about.
   crisis: z.boolean(),
 });
 
