@@ -465,6 +465,22 @@ describe("readLines", () => {
     expect(requests.map((r) => r.lines.map((l) => l.text))).toEqual([["Noah's new number is [phone 1]"]]);
   });
 
+  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent, a friend's name too, with one set
+  // of markers a call. Break: a number or email saved in a name sent as typed, or a marker in the name, which the AI
+  // copies into the fact, so the fact is thrown away (from /code-review).
+  it("leaves out a phone number or email saved in a friend's name, and keeps the fact that names them", async () => {
+    await friend(a, "Lena 415 555 0142");
+    await friend(a, "Omar omar@example.com");
+    await friend(a, "415 555 0177");
+    const veg = line("Lena on 415 555 0177 has been vegetarian for years");
+    await save(a, [veg]);
+    answerFor = (sent) => sent.lines.map((l) => ({ ref: l.ref, lasting: true, fact: `${sent.friends.find((f) => f.name.startsWith("Lena"))?.name ?? ""} is vegetarian` }));
+    await read(a);
+    expect(requests[0]?.friends.map((f) => f.name).sort()).toEqual(["Lena", "Noah", "Omar", "Priya", "[phone 2]"]);
+    expect(requests[0]?.lines.map((l) => l.text)).toEqual(["Lena on [phone 2] has been vegetarian for years"]);
+    expect((await pool.query("select known_text from note_lines where id = $1", [veg.id])).rows).toEqual([{ known_text: "Lena is vegetarian" }]);
+  });
+
   // Spec 010, "Fixed words": an Allow on older words counts as none. Break: lines sent on words that never said they
   // would be.
   it("reads nothing on an Allow from before today's words", async () => {
