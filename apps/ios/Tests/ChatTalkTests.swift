@@ -97,6 +97,23 @@ import Testing
         #expect(told["text"]?.hasPrefix(#"not now: promise: "Dinner to celebrate the new job""#) == true)
     }
 
+    /// From /code-review: an offer whose save didn't go through can still be turned down, and then reads "Not saved".
+    /// Break: "Couldn't save" staying in the buttons' place after Not now.
+    @Test func notNowTakesTheProblemOff() async throws {
+        let (store, _) = store([
+            Self.talk("Saturday works. Make it a promise for Sat?", offer: Self.dinner),
+            .json(.badRequest, #"{"error":"bad_request"}"#),
+        ])
+        await store.send("oh yes. maybe saturday?")
+        let offered = try #require(cards(store).first)
+        await store.save(offered.id, savedWords: "Promised")
+        #expect(store.problems[offered.id] == ChatWords.couldntSave)
+
+        store.leaveOffer(offered.id)
+        #expect(store.problems[offered.id] == nil)
+        #expect(cards(store).first?.card.notNow == true)
+    }
+
     /// From /code-review: Not now still reaches Nudge after the card was changed in place ("make it Sunday"), and after
     /// Nudge offers the same card again; and Undo still works after Not now. Break: the turned-down offer lost from the
     /// turns, or Undo saying "That card changed again since" when nothing did.

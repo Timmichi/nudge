@@ -274,6 +274,14 @@ struct NudgeUISnapshotTests {
             ChatTalkStates([.guess]), named: "chat-talk-guess-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A card whose save didn't go through: why in the buttons' place, with Not now and Promise it as links beside it,
+    /// for long words and short ones. Break: the words cut short, or either link gone.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatTalkProblem(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatTalkStates([.problem]), named: "chat-talk-problem-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
     /// …", the Change links go and an empty part says "No time", "No reminder" or "No details"; and sent feedback as one
     /// line. Break:
