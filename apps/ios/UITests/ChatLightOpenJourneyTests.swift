@@ -87,20 +87,30 @@ final class ChatLightOpenJourneyTests: XCTestCase {
 
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5), "Done closes the chat")
+        XCTAssertTrue(bar.waitForExistence(timeout: 3), "The bar should be back, with no box left open")
         bar.tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5), "Within the hour the bar opens the whole chat")
         XCTAssertTrue(second.waitForExistence(timeout: 3), "Where you left off")
     }
 
-    /// Three taps select a paragraph, and the on-screen key deletes it: a typed delete would hide the keyboard. The
-    /// first delete empties the box or leaves one line break, which the deletes after it take.
+    /// Three taps select a paragraph, and the on-screen key deletes it: a typed delete would hide the keyboard. Again
+    /// until the box is empty, as line breaks part the words into more paragraphs.
     @MainActor
     private func clear(_ box: XCUIElement, in app: XCUIApplication) {
-        let before = box.value as? String
-        box.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        func words() -> String {
+            let value = box.value as? String ?? ""
+            return value == box.placeholderValue ? "" : value
+        }
         let delete = app.keyboards.keys["delete"].firstMatch
-        for _ in 0..<3 { delete.tap() }
-        XCTAssertNotEqual(box.value as? String, before, "The box's words should be gone")
+        for _ in 0..<8 where !words().isEmpty {
+            box.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+            delete.tap()
+            guard !words().isEmpty else { break }
+            // A line break left on its own can't be selected: from the end, delete takes it.
+            box.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95)).tap()
+            delete.tap()
+        }
+        XCTAssertEqual(words(), "", "The box should be empty")
     }
 
     @MainActor
