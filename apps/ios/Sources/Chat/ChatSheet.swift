@@ -59,10 +59,11 @@ struct ChatSheet: View {
     @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        Group {
+            // The header and the box sit over the chat, which scrolls under them.
             messages
-            bottom
+                .safeAreaBar(edge: .top) { header }
+                .safeAreaBar(edge: .bottom) { bottom }
         }
         // The tray rises over the chat from the bottom of the screen, so the chat never reflows under it.
         .overlay(alignment: .bottom) { tray }
@@ -131,12 +132,16 @@ struct ChatSheet: View {
                     ForEach(store.items[..<exchangeStart]) { item in row(item, earlier: earlier).id(item.id) }
                     exchange(scroll, earlier: earlier)
                 }
-                .padding(.horizontal, NudgeSheetSpace.side).padding(.vertical, NudgeSpace.m)
+                .padding(.horizontal, NudgeSheetSpace.side)
             }
             // Opens at the newest; after that nothing moves by itself. Held to the bottom as sizes change, the keyboard
             // coming up slid the newest exchange out of sight.
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor(.top, for: .sizeChanges)
+            // iOS's own soft edges: messages blur gently as they go under the header and the box (spec 010, "Soft glass
+            // at the edges"). Room at both ends keeps the words clear of the blur where the chat comes to rest.
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .contentMargins(.vertical, NudgeSpace.xxl, for: .scrollContent)
             // Read as the chat first shows, too: the scroll view reports only changes, so with the keyboard already down
             // the first exchange sat at the bottom and moved up as the answer came.
             .onGeometryChange(for: CGFloat.self) {
@@ -231,9 +236,7 @@ struct ChatSheet: View {
             if store.waitingOnConsent != nil { consent.id("consent") }
             Color.clear.frame(height: 1).id(Self.end)
         }
-        // Clear of the header's soft edge.
-        .padding(.top, NudgeSpace.s)
-        .frame(minHeight: max(0, viewport - 2 * NudgeSpace.m), alignment: .top)
+        .frame(minHeight: max(0, viewport - 2 * NudgeSpace.xxl), alignment: .top)
         .id(Self.exchangeTop)
     }
 
