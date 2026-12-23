@@ -10,6 +10,8 @@ public struct Chip: View {
     let action: (() -> Void)?
     /// The warm glow round the streak chip as the streak goes up.
     let glow: Bool
+    /// No glass: the art and its number alone.
+    let plain: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
@@ -26,6 +28,7 @@ public struct Chip: View {
         self.label = label
         self.action = action
         self.glow = false
+        self.plain = false
     }
 
     /// A chip with drawn art for its icon (the streak's flame, the stars' star).
@@ -33,9 +36,10 @@ public struct Chip: View {
     ///   - after: quieter, smaller words after the number, such as the week's limit in "770 / 800".
     ///   - glow: a warm glow round the chip, while the streak goes up (frame `UpNext/check-in cleared · flame`). The
     ///     screen animates it on and off, and the number rolls up as its text changes.
+    ///   - plain: no glass, so Today's streak and stars don't read as more days above the day strip.
     public init(
         text: String? = nil, after: String? = nil, label: String, action: (() -> Void)? = nil, glow: Bool = false,
-        @ViewBuilder icon: () -> some View
+        plain: Bool = false, @ViewBuilder icon: () -> some View
     ) {
         self.icon = AnyView(icon())
         self.text = text
@@ -43,6 +47,7 @@ public struct Chip: View {
         self.label = label
         self.action = action
         self.glow = glow
+        self.plain = plain
     }
 
     public var body: some View {
@@ -66,13 +71,14 @@ public struct Chip: View {
             }
         }
         .font(NudgeFont.chip)
-        .padding(.horizontal, text == nil ? 0 : NudgeCount.chipSide)
+        .padding(.horizontal, text == nil ? 0 : plain ? NudgeCount.plainSide : NudgeCount.chipSide)
         .frame(minWidth: 42, minHeight: 42)
         // Its own width, padding and all: in the header's row a chip was squeezed to about 60 pt, its art and number
         // spilling over the padding, which is what made the streak and stars look squished (Tim, 2026-12-13). At the
         // accessibility text sizes the row can squeeze it again, so Settings stays on screen.
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-        .nudgeGlass(.chip, in: Capsule())
+        .modifier(ChipGlass(plain: plain))
+        .contentShape(Capsule())
         .overlay {
             if glow {
                 Capsule().fill(NudgeColor.flameGlow.opacity(0.15))
@@ -82,6 +88,15 @@ public struct Chip: View {
                     .transition(.opacity)
             }
         }
+    }
+}
+
+/// A chip's glass capsule, or nothing for a plain one.
+private struct ChipGlass: ViewModifier {
+    let plain: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if plain { content } else { content.nudgeGlass(.chip, in: Capsule()) }
     }
 }
 
