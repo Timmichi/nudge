@@ -308,14 +308,17 @@ struct HomeView: View {
                     guard !shown else { return }
                     let sentFromBox = chatTyping && chrome.boxOpen
                     chatTyping = false
-                    // The box it was sent from stayed open under the chat, words and all; the pill is back before
-                    // the chat shrinks into it.
+                    // The box it was sent from stayed open under the chat, words and all; the pill is back as the
+                    // chat starts to shrink into it. Next turn: set during this update, the bottom sometimes never
+                    // redrew, and the empty box stayed on Today with no tabs.
                     guard sentFromBox else { return }
-                    var quietly = Transaction()
-                    quietly.disablesAnimations = true
-                    withTransaction(quietly) {
-                        chrome.draft = ""
-                        chrome.boxOpen = false
+                    Task {
+                        var quietly = Transaction()
+                        quietly.disablesAnimations = true
+                        withTransaction(quietly) {
+                            chrome.draft = ""
+                            chrome.boxOpen = false
+                        }
                     }
                 }
                 // The first real send asks once, in the chat (spec 010, decision 8), so it opens for it too.
