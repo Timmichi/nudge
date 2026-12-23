@@ -160,6 +160,9 @@ struct HomeView: View {
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
                         tray: AnyView(
                             RemindersTray(store: today, photos: photos, friends: friends.all)),
+                        question: today.question.flatMap { asked in
+                            asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
+                        },
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         // Notes, then today's page over it, so back goes to the list.
@@ -192,6 +195,7 @@ struct HomeView: View {
                                 settingsShown = true
                             })
                     }
+                    .endsPromiseQuestion(today, chrome: chrome)
                     // Back from Settings (samples may have been added there), or a change made on Friends: load Today
                     // again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
@@ -381,6 +385,8 @@ struct HomeView: View {
         .onChange(of: scenePhase) { old, new in
             if new == .background {
                 today.wentAway()
+                // Not under its own day picker, which would have nothing left to answer.
+                if today.sheet == nil { today.endQuestion() }
                 wentToBackground = true
             }
             // Only back from the background: iOS's own questions (notifications, say) only make Nudge inactive, and
