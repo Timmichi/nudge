@@ -34,6 +34,15 @@ const write = async (lines: { id: string; text: string }[], note: string = rando
 const change = async (id: string, body: object) => {
   expect((await call(a, "PATCH", `/v1/notes/lines/${id}`, body)).statusCode).toBe(200);
 };
+// A note with a line about nobody, then one whose fact you added and removed: both lines, and the note's version now.
+const removedFact = async (text: string) => {
+  const [above, fact] = [line("Dinner on Monday."), line(text)];
+  const { note } = await write([above, fact]);
+  await change(fact.id, { known: "you" });
+  await change(fact.id, { known: "removed" });
+  const { version } = (await call(a, "GET", `/v1/notes/one/${note}`)).json<{ version: string }>();
+  return { above, fact, note, version };
+};
 const allow = async (version: number) => {
   expect((await call(a, "POST", "/v1/agent/consent", { allow: true, version })).statusCode).toBe(204);
 };
@@ -82,7 +91,32 @@ describe("which lines go to Voyage AI", () => {
       await change(fact.id, { known: "you" });
       await change(fact.id, { known: "removed" });
     }],
+    // "Split a line whose fact you removed, and none of its pieces goes again": by the server, at a line break; by the
+    // phone, which sends the pieces after the first as new lines; and moved whole to a new line.
+    ["a piece of a line whose fact you removed, split by the server", async () => {
+      const { fact, note, version } = await removedFact("Priya is vegetarian. Priya hates mushrooms");
+      await write([{ ...fact, text: "Priya is vegetarian.\nPriya can't stand mushrooms" }], note, version);
+    }],
+    ["a piece of a line whose fact you removed, split on the phone", async () => {
+      const { fact, note, version } = await removedFact("Priya is vegetarian. Priya hates mushrooms");
+      await write([{ ...fact, text: "Priya is vegetarian." }, line("Priya hates mushrooms")], note, version);
+    }],
+    ["a line whose fact you removed, cut and pasted as a new line", async () => {
+      const { above, fact, note, version } = await removedFact("Priya is vegetarian");
+      await write([line(fact.text), above], note, version);
+    }],
     ["a line with crisis words", () => write([line("Priya said she wants to die")])],
+    // "A note with crisis words on any line sends none of its lines", whether that line is about a friend or not.
+    ["a harmless line of a note with crisis words", () => write([line("Noah is suicidal"), line("Priya brought Noah soup")])],
+    ["the lines of a note whose crisis words run from one line to the next", () => write([line("Priya said she wants to"), line("die and I don't know what to do")])],
+    ["a line added to a note with crisis words", async () => {
+      const bad = line("I want to die");
+      const first = await write([bad]);
+      await write([bad, line("Priya came by")], first.note, first.version);
+    }],
+    ["a note whose title has crisis words", async () => {
+      await call(a, "PUT", "/v1/notes/2026-01-05", { title: "Noah is suicidal", version: null, lines: [line("Priya rang about it")] });
+    }],
     ["a note in Recently deleted", async () => {
       const { note } = await write([line("Priya got the job")]);
       expect((await call(a, "DELETE", `/v1/notes/one/${note}`)).statusCode).toBe(204);
@@ -100,6 +134,20 @@ describe("which lines go to Voyage AI", () => {
     expect(await fill()).toBe(false);
     expect(sent).toEqual([["Priya loves ramen"]]);
     expect(await saved()).toEqual([[goes.id, 17]]);
+  });
+
+  // Only the removed fact's own words are held back, and only as you split its line. Break: other new lines of that
+  // note never found by meaning, or words you write again on purpose, or the pieces of any line you split.
+  it("sends what else you write beside a line whose fact you removed, and the pieces of other lines", async () => {
+    const { fact, note, version } = await removedFact("Priya is vegetarian. Priya hates mushrooms");
+    const split = [{ ...fact, text: "Priya is vegetarian." }, line("Priya hates mushrooms"), line("Priya rang")];
+    const second = await write(split, note, version);
+    await write([...split, line("Priya hates mushrooms, she says")], note, second.version);
+    const other = line("Priya loves ramen. Priya likes tea");
+    const third = await write([other]);
+    await write([{ ...other, text: "Priya loves ramen." }, line("Priya likes tea")], third.note, third.version);
+    await fill();
+    expect(sent.flat().toSorted()).toEqual(["Priya hates mushrooms, she says", "Priya likes tea", "Priya loves ramen.", "Priya rang"]);
   });
 
   // "Phone numbers and emails are masked first." Break: a friend's number sent to Voyage AI.
@@ -155,15 +203,32 @@ describe("keeping the numbers true to the words", () => {
     expect(await saved()).toEqual([]);
   });
 
-  // Break: the pass waiting on a save that hasn't finished (or the save on it), or saving the old words' numbers past it.
-  it("skips a line that is being saved at that moment", async () => {
+  // "The same rules": a line that may no longer go when the answer comes gets no numbers. Break: numbers kept for a line
+  // after you turned Nudge's AI off, took its tag off or removed its fact.
+  const gone: [string, (id: string) => Promise<unknown>][] = [
+    ["you took your Allow back", () => call(a, "POST", "/v1/agent/consent", { allow: false })],
+    ["you took its tag off", (id) => change(id, { tags: { remove: [priya] } })],
+    ["you removed its fact", (id) => change(id, { known: "removed" })],
+  ];
+  it.each(gone)("never saves numbers when %s while Voyage AI was answering", async (_what, act) => {
+    const ramen = line("Priya loves ramen");
+    await write([ramen]);
+    meanwhile = () => act(ramen.id);
+    // It asks for another pass, which finds nothing to send.
+    const asked = [await fill(), await fill()];
+    expect([asked, sent.length, await saved()]).toEqual([[true, false], 1, []]);
+  });
+
+  // Break: the pass waiting on a save that hasn't finished (or the save on it), or saving the old words' numbers past it, or
+  // the line left waiting for the next save.
+  it("skips a line that is being saved at that moment, and asks for another pass", async () => {
     const ramen = line("Priya loves ramen");
     await write([ramen]);
     const editing = await pool.connect();
     try {
       await editing.query("begin");
       await editing.query("update note_lines set text = 'Priya hates ramen now' where id = $1 and user_id = $2", [ramen.id, a.id]);
-      await fill();
+      expect(await fill()).toBe(true);
       await editing.query("commit");
     } finally {
       editing.release();

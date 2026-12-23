@@ -87,8 +87,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   and tags by code (`mentionedIn` plus `other_names`; two Sams give one `unsure` tag each). Changed words are tagged as a
   new line's would be: Nudge's own tags and Me (`auto`, `unsure`) go, code tags the words again, and the reading call
   tags them if neither code nor you did, so a split's first piece doesn't keep the paragraph's people. Tags you set or
-  removed stay. On a line with crisis words, which the reading call never reads, Nudge's tags stay. Never logs the
-  words.
+  removed stay. A fact you removed stays removed on every piece of its line when you split it. On a line with
+  crisis words, which the reading call never reads, Nudge's tags stay. Never logs the words.
 - **The reading call** (`modules/ai/read-lines.ts`): a pg-boss job per person, at most once a minute, reads every line
   of theirs not yet read, in one call, and only with Allow given, the agent on, and under 100 `read_lines` calls that
   day and the month's cap. Lines with crisis words are marked read without being sent. Sent per line: `{ ref, text }`

@@ -14,6 +14,8 @@ describe("the job queue", () => {
   it("starts against the same Postgres, keeps its own schema, and stops", async () => {
     const errors: Error[] = [];
     const read: string[] = [];
+    // Someone with more lines than one run takes.
+    const many = randomUUID();
     const jobs = await startJobs(
       assertTestDatabase(process.env.DATABASE_URL),
       (error) => errors.push(error),
@@ -23,7 +25,7 @@ describe("the job queue", () => {
       () => Promise.resolve(),
       (userId) => {
         read.push(userId);
-        return Promise.resolve(false);
+        return Promise.resolve(userId === many);
       },
     );
     expect(jobs.running()).toBe(true);
@@ -71,6 +73,12 @@ describe("the job queue", () => {
     ]);
     for (let tries = 0; tries < 50 && read.length === 0; tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
     expect(read).toEqual([someone]);
+    // A run with lines left asks for the next (specs/015-notes, "When"). Break: the rest waiting for another save.
+    await jobs.readSoon(many);
+    const next = async () =>
+      (await client.query("select 1 from pgboss.job where name = $1 and singleton_key = $2 and state = 'created'", [READ_LINES_JOB, many])).rowCount;
+    for (let tries = 0; tries < 50 && !(read.includes(many) && (await next()) === 1); tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
+    expect([read, await next()]).toEqual([[someone, many], 1]);
 
     await jobs.stop();
     expect(jobs.running()).toBe(false);
