@@ -1090,7 +1090,8 @@ interface Called {
 }
 
 // Asks Nudge, with the safety check beside it, and logs every call by the message's actionId. A crisis keeps no words;
-// a harmful message is one strike (gate.ts, strike). `trace`, never on production, gets the message's steps.
+// a harmful message is one strike (gate.ts, strike). `trace`, never on production, gets the message's steps; `looks` gets
+// the look-ups the answer was made with.
 export async function tell(
   ai: Ai,
   db: pg.Pool,
@@ -1099,6 +1100,7 @@ export async function tell(
   actionId: string,
   now: Date,
   trace?: (steps: TellTrace) => void,
+  looks?: (ran: Look[]) => void,
 ): Promise<Told> {
   // Phone numbers and emails never go (decision 11): yours come back in the answer, the notes' never do.
   // The friend's bubble titles and notes are masked too, never put back.
@@ -1170,6 +1172,7 @@ export async function tell(
   const read = answer === null ? null : parsed(answer, Form);
   // An answer tried again without look-ups never read what they found.
   const looked = empty === null ? rounds.flatMap((round) => round.looks) : [];
+  looks?.(looked);
   const joined = sent.friends.slice(listed.length).flatMap(({ ref, id }) => ask.friends.filter((f) => f.id === id).map((f) => ({ ...f, ref })));
   const seen: Seen = {
     listed: [...listed, ...joined],
