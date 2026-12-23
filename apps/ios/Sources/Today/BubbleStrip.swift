@@ -31,6 +31,8 @@ struct BubbleStrip {
     /// Landing on a bubble after a scroll: a spring of 0.2 s, damping 0.7 (spec F3).
     static let landResponse = 0.2
     static let landDamping = 0.7
+    /// How far each row is from the middle, as a share of the zone's height.
+    static let row: CGFloat = 0.285
 
     init(zone: CGSize) { self.zone = zone }
 
@@ -199,10 +201,11 @@ struct BubbleStrip {
         let h = zone.height
         let d = Double(k) - scroll
         let ad = abs(d)
-        // Two rows, each bubble keeping its own (odd up, even down), so scrolling slides them sideways. The front one is
-        // biggest and drifts part-way to the middle height. The next one sits half off the right edge at its own
-        // height (and, once scrolled, the one behind half off the left), so it's clear there's more.
-        let row: CGFloat = (k % 2 == 1 ? -0.33 : 0.24) * h
+        // Two rows, each bubble keeping its own (odd up, even down), so scrolling slides them sideways, and as far above
+        // the middle as below it (Tim, 2026-12-23). The front one is biggest and drifts part-way to the middle height.
+        // The next one sits half off the right edge at its own height (and, once scrolled, the one behind half off the
+        // left), so it's clear there's more.
+        let row = (k % 2 == 1 ? -Self.row : Self.row) * h
         let toMiddle = CGFloat(max(0, 1 - ad)) * 0.5
         var x = w * CGFloat(0.39 + 0.195 * d)
         // The peeking bubble nudges in every few seconds and settles back, as if asking to be pulled in.
@@ -232,6 +235,6 @@ struct BubbleStrip {
     /// same each time for the same bubble (the prototype picked it at random, once).
     static func peekHeight(_ id: String) -> CGFloat {
         let hash = id.unicodeScalars.reduce(UInt32(2_166_136_261)) { ($0 ^ $1.value) &* 16_777_619 }
-        return 0.17 + 0.57 * CGFloat(hash % 1000) / 999
+        return 0.5 - row + 2 * row * CGFloat(hash % 1000) / 999
     }
 }

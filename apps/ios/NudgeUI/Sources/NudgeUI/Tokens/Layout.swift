@@ -402,6 +402,8 @@ public enum NudgeChrome {
     public static let keyboardInset: CGFloat = 8
     /// The header's side margin.
     public static let headerSide: CGFloat = 22
+    /// Clear space under the day strip, before the board (Tim, 2026-12-23).
+    public static let underDays: CGFloat = 22
     /// What the bottom takes on every tab, above the home indicator: the row and the tabs. Today's board keeps clear of
     /// it.
     public static let bottomHeight: CGFloat = rowHeight + gap + tabsHeight

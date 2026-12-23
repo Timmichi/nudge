@@ -332,8 +332,9 @@ struct BubblePhysicsTests {
     /// left part cut off by the screen's edge. Spec F3: "a still cluster with the most important in the middle". With 1
     /// to 4 bubbles, big and small, drifting for 10 s: every bubble stays wholly on the 402 pt wide board, between its
     /// top and the floor, and a lone one stays in the middle, within its 4 pt bob.
-    /// Also with the line under the bubbles showing (the floor 60 pt higher).
-    @Test(arguments: [80, 110] as [CGFloat], [8, 60] as [CGFloat])
+    /// The middle changed on 2026-12-23, which Tim approved: it was the board's (239), and is now halfway down to the
+    /// floor (232), which is as far above the reminders tray as the board's top is below the day strip.
+    @Test(arguments: [80, 110] as [CGFloat], [14, 67] as [CGFloat])
     func aClusterSitsWhollyOnTheBoardWithTheFirstInTheMiddle(radius: CGFloat, under: CGFloat) {
         let board = TodayView.board
         let floor = board.height - under
@@ -356,7 +357,7 @@ struct BubblePhysicsTests {
                     #expect(b.position.y + b.radius <= floor + 0.5, "\(count) bubbles: \(b.id) under the tray")
                 }
                 if count == 1, let lone = physics.bodies.first {
-                    #expect(hypot(lone.position.x - board.width / 2, lone.position.y - board.height / 2) <= 5)
+                    #expect(hypot(lone.position.x - board.width / 2, lone.position.y - floor / 2) <= 5)
                 }
             }
         }

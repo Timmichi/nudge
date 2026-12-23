@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Today (spec F3): the header, the day strip and the bubbles scattered across the board, above the app frame's bottom
 /// (spec 009: the action bar, the reminders button and the tabs, drawn by `HomeView`). Bubbles come in the server's order (what it costs to leave them): four or fewer sit in a cluster,
-/// the first in the biggest spot top left; five or more scroll sideways, the next one peeking in off the right edge.
+/// the first in its middle; five or more scroll sideways, the next one peeking in off the right edge.
 struct TodayView: View {
     let date: String
     /// The open bubbles, in the server's order.
@@ -125,11 +125,10 @@ struct TodayView: View {
         let to: CGPoint
     }
 
-    /// Four or fewer: the board's spots, most important first, each bubble's centre on a 402 × 478 pt board: the first
-    /// in the middle (spec F3: "a still cluster with the most important in the middle"; Tim, 2026-12-14: a lone bubble
-    /// "should gravitate towards the middle of the screen"), the next two high on the left and right, the fourth below
-    /// the middle. The motion prototype's spots (0.5, 0.5), (0.25, 0.18), (0.76, 0.19) and (0.5, 0.84) of the board.
-    /// Each bubble is as big as its words, and the physics keeps all of it on the board.
+    /// Four or fewer: the arrangement, most important first, each bubble's centre on a 402 × 478 pt board: the first in
+    /// the middle, the next two high on the left and right, the fourth below the middle. The motion prototype's spots
+    /// (0.5, 0.5), (0.25, 0.18), (0.76, 0.19) and (0.5, 0.84) of the board. Each bubble is as big as its words, and the
+    /// physics moves the whole group to the middle of the clear space.
     static let spots: [CGPoint] = [
         CGPoint(x: 201, y: 239), CGPoint(x: 100.5, y: 86), CGPoint(x: 305.5, y: 91), CGPoint(x: 201, y: 401.5),
     ]
