@@ -291,6 +291,10 @@ describe("days on the edges", () => {
     expect(agreedTime("twelve", null)).toBe("12:00");
     // 11:45 in the morning, never 11:45 PM.
     expect(agreedTime("quarter to 12 pm", "11:45")).toBe("11:45");
+    // 4:45 PM, never 4:45 AM (from /code-review).
+    expect(agreedTime("quarter to five at night", "16:45")).toBe("16:45");
+    expect(agreedTime("quarter to five tonight", null)).toBeNull();
+    expect(agreedTime("quarter to five", "16:45")).toBe("16:45");
     expect(agreedTime("five to seven", "18:55")).toBe("18:55");
     // Not one clock time: the model's reading, shown with a "?".
     expect(agreedTime("after seven", "19:00")).toBe("19:00");
