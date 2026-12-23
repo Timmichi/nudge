@@ -146,9 +146,10 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
   `friends`: labels, "me" for promises to yourself, or [] for all. `when`: your words for the days, or "" for all
   time. `states`: any of `open`, `kept`, `called_off`, `broken`, `they_cancelled`, `moved`, or [] for all. `kinds`:
   Counts as kinds, or []. `words`: words in the title, or "". `count_by`: `none`, `friend`, `month`, `state` or `kind`.
-- Days come from code: `when` is read against today with `lineDate` (`rules/line-dates.ts`), plus "since …" (that day
-  to today) and "before …", which it gains. Words code can't read are an error that says so: 'Couldn't read "around
-  the holidays" as days. Ask which days, or look with when "".'
+- Days come from code: `when` is read against today by `askedDays` (`rules/asked-days.ts`), with "since …", "before …",
+  "the last 30 days" and "this year". With no "next" or year, words mean the latest gone by here and in `find_notes`
+  ("in November" on Dec 22 is last month), and the nearest in `days`, where a weekday is the one to come. Words code can't
+  read are an error that says so: 'Couldn't read "around the holidays" as days. Ask which days, or look with when "".'
 - States by your row for that friend (`rules/promises.ts`): kept is `done`, called off is `cancelled`, broken is
   `missed` or `expired`, they cancelled is `friend_cancelled`, moved is any promise with `moved_at`. With friends [] each
   promise counts once, by its state across friends (`bubbleState`). Promises in Recently deleted never count.
