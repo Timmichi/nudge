@@ -602,7 +602,9 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("Water the plants\n")
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "With no ping, it should still be in today's tray")
-        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        // "Reminder set", or "Reminder saved" once #895 is in too.
+        let pill = app.staticTexts.matching(NSPredicate(format: "label IN {'Reminder set', 'Reminder saved'}"))
+        XCTAssertTrue(pill.firstMatch.waitForNonExistence(timeout: 10))
         button.tap()
 
         let when = app.buttons.matching(identifier: "reminder-row-time").firstMatch
