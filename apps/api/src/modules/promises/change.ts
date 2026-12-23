@@ -19,7 +19,7 @@ export interface PromiseChanges {
   day?: string | undefined;
   time?: string | null | undefined;
   place?: string | null | undefined;
-  // Everyone on it after the change; [] is just you.
+  // Everyone on it after the change, at least one; the route refuses none.
   friendIds?: string[] | undefined;
   // The app's id for this action; a move needs one, and a resend with it changes nothing.
   actionId?: string | undefined;
@@ -86,20 +86,16 @@ export async function writeBubble(db: Db, id: string, fields: Record<string, unk
   await db.query(`update bubbles set ${sets} where id = $1`, [id, ...Object.values(fields)]);
 }
 
-// Who's on it, as setFriends compares them: a friend's id, or "" for you alone.
-const onIt = (friendIds: string[]): string[] => (friendIds.length === 0 ? [""] : friendIds);
-
-// Everyone on it becomes `friendIds` ([] is just you): new rows first, so the bubble is never left with nobody in it
-// (the delete_empty_bubble trigger), then the rows of those taken off. A friend in Recently deleted keeps their hidden
-// row, so restoring them brings their part back, unless it's still open and the promise becomes "Just you".
+// Everyone on it becomes `friendIds`: new rows first, so the bubble is never left with nobody in it (the
+// delete_empty_bubble trigger), then the rows of those taken off. A friend in Recently deleted keeps their hidden row,
+// so restoring them brings their part back.
 export async function setFriends(db: Db, userId: string, bubble: YourBubble, friendIds: string[], today: string): Promise<void> {
   await addRows(db, userId, bubble.id, friendIds, today);
   await db.query(
     `delete from bubble_members p where bubble_id = $1 and user_id = $2
-     and not (coalesce(friend_id::text, '') = any($3::text[]))
-     and not (exists (select 1 from friends f where f.id = p.friend_id and f.user_id = p.user_id and f.deleted_at is not null)
-              and (p.state <> 'open' or $3::text[] <> array['']))`,
-    [bubble.id, userId, onIt(friendIds)],
+     and not (friend_id = any($3::uuid[]))
+     and not exists (select 1 from friends f where f.id = p.friend_id and f.user_id = p.user_id and f.deleted_at is not null)`,
+    [bubble.id, userId, friendIds],
   );
 }
 
@@ -135,9 +131,8 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (changes.friendIds !== undefined && !(await allYourFriends(db, userId, changes.friendIds))) {
           return { status: "not_found" };
         }
-        // Taking someone off, you alone included: "Just you" swapped for Sam is a swap too.
-        const after = changes.friendIds === undefined ? null : onIt(changes.friendIds);
-        const removed = after === null ? [] : bubble.rows.filter((r) => !after.includes(r.friend?.id ?? ""));
+        const after = changes.friendIds;
+        const removed = after === undefined ? [] : bubble.rows.filter((r) => !after.includes(r.friend?.id ?? ""));
         const removesFriend = removed.length > 0;
         // Only someone whose part is still open can be taken off: a part kept or called off stays, stars and all.
         if (removed.some((r) => r.state !== "open")) return { status: "not_open" };
@@ -172,8 +167,8 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           retimed && changes.reminder !== "keep"
             ? await movePromiseReminder(db, userId, now, bubble.id, { day: bubble.day, time: bubble.time }, to)
             : null;
-        if (changes.friendIds !== undefined && after !== null) {
-          await setFriends(db, userId, bubble, changes.friendIds, today);
+        if (after !== undefined) {
+          await setFriends(db, userId, bubble, after, today);
           // Who's on it changing is an edit too: the bubble's last-changed time moves (the trigger sets it to now()), so
           // a one-tap promise's Undo sees it even when the same friends come back later (specs/011-one-tap-promise).
           const before = new Set(bubble.rows.map((r) => r.friend?.id ?? ""));

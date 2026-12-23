@@ -20,7 +20,8 @@ const Text = z.string().refine((s) => !s.includes("\u0000"));
 export const Title = Text.trim().normalize("NFC").refine(titleFits);
 export const Details = Text.max(2000);
 export const Place = Text.trim().min(1).max(200);
-// At most 5 friends on a promise (decision 17). Lowercase, so the same id twice is seen as twice.
+// 1 to 5 friends on a promise (decision 17; a promise is always for a friend, Tim 2026-12-22). None is answered no_friend
+// by the routes. Lowercase, so the same id twice is seen as twice.
 export const FriendIds = z.array(z.string().toLowerCase()).max(5);
 const MakePromise = z.object({
   id: z.uuid(),
@@ -39,8 +40,8 @@ const MakePromise = z.object({
   fromReminderId: z.uuid().optional(),
 });
 export const NotFound = z.object({ error: z.literal("not_found") });
-// past_day: a day before today in your time zone.
-export const BadRequest = z.object({ error: z.enum(["bad_request", "past_day"]) });
+// past_day: a day before today in your time zone. no_friend: a promise with nobody on it.
+export const BadRequest = z.object({ error: z.enum(["bad_request", "past_day", "no_friend"]) });
 const IdTaken = z.object({ error: z.literal("id_taken") });
 
 // A list that names the same id twice.
@@ -61,9 +62,9 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
       {
         schema: {
           operationId: "makePromise",
-          summary: "Make a promise, for friends or for yourself",
+          summary: "Make a promise, for 1 to 5 friends",
           description:
-            "friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend " +
+            "friendIds: 1 to 5 friends (400 no_friend with none). A place only with help or meet_up. Each friend " +
             "is promised today. Sending the same id again answers the promise already made (200), so a resend after " +
             "a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, " +
             "on with a time and off without; on true is on at the default pings, on false switches it off, pings " +
@@ -81,6 +82,7 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
       async (request, reply) => {
         const { id, text, countsAs, day, friendIds } = request.body;
         const place = request.body.place ?? null;
+        if (friendIds.length === 0) return reply.code(400).send({ error: "no_friend" });
         if (!placeFits(countsAs, place) || hasDuplicates(friendIds)) {
           return reply.code(400).send({ error: "bad_request" });
         }

@@ -62,7 +62,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           summary: "Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words",
           description:
             "Only the fields sent change; remove clears time or place. Before its day anything changes; on its day " +
-            "(or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A " +
+            "(or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. " +
+            "friendIds names everyone on it, 1 to 5 (400 no_friend with none). A " +
             "move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first " +
             "day (not on a make-up). A place only with " +
             "help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known " +
@@ -80,6 +81,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const { remove = [], friendIds, ...sent } = request.body;
         const removing = new Set(remove);
+        if (friendIds?.length === 0) return reply.code(400).send({ error: "no_friend" });
         const both = Removable.options.some((field) => removing.has(field) && sent[field] !== undefined);
         if (both || (friendIds !== undefined && hasDuplicates(friendIds))) {
           return reply.code(400).send({ error: "bad_request" });

@@ -81,8 +81,9 @@ const promise = (column: string, fallback: string): string =>
 // Your bubbles matching `where`, a condition on your row `p` and its bubble `b`, written in code (never from a
 // request); its values are `params`, numbered from $2 ($1 is you). Every row read is one of yours on bubble_members,
 // so someone else's bubble is never read. A friend in Recently deleted is hidden with their rows (specs/005-promises,
-// "Deleting"): a promise also with Leo shows Leo alone, and one with only them isn't read at all. Dates and times come
-// as text, so pg never moves them into the server's time zone.
+// "Deleting"): a promise also with Leo shows Leo alone, and one with only them isn't read at all. Nor is a promise to
+// yourself from before every promise was for a friend (Tim, 2026-12-22). Dates and times come as text, so pg never
+// moves them into the server's time zone.
 export async function readBubbles(db: Db, userId: string, where: string, params: unknown[] = []): Promise<YourBubble[]> {
   const result = await db.query<Row>(
     `select b.id, b.kind, b.nudge_type as "nudgeType", b.text, b.details, b.counts_as as "countsAs", b.day::text as day,
@@ -104,10 +105,10 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
      from bubble_members p
      join bubbles b on b.id = p.bubble_id
      join users u on u.id = p.user_id
-     left join friends f on f.id = p.friend_id and f.user_id = p.user_id
+     join friends f on f.id = p.friend_id and f.user_id = p.user_id
      where p.user_id = $1 and f.deleted_at is null
        and b.id in (select b.id from bubble_members p join bubbles b on b.id = p.bubble_id
-                    left join friends f on f.id = p.friend_id and f.user_id = p.user_id
+                    join friends f on f.id = p.friend_id and f.user_id = p.user_id
                     where p.user_id = $1 and f.deleted_at is null and (${where}))
      order by b.id, p.created_at, f.first_name, f.last_name, p.id`,
     [userId, ...params],

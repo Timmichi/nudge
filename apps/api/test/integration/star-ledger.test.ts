@@ -103,17 +103,17 @@ describe("the star ledger", () => {
   });
 
   // Break: the award passed on in stars_earned but not in the ledger (still 0 there).
-  it("follows a promise to yourself's award when Undo passes it on", async () => {
-    const run = idOf(await make(a, { text: "Go for a run", countsAs: "play", day: "2026-12-11", friendIds: [] }));
-    const again = idOf(await make(a, { text: "go for a run", countsAs: "play", day: "2026-12-10", friendIds: [] }));
-    const paid = await keep(a, run);
+  it("follows an award Undo passes on to the next one kept", async () => {
+    const first = idOf(await make(a, { text: "Say hi", countsAs: "text", day: "2026-12-11", friendIds: [sam] }));
+    const again = idOf(await make(a, { text: "Ask about work", countsAs: "text", day: "2026-12-10", friendIds: [sam] }));
+    const paid = await keep(a, first);
     await keep(a, again);
-    // Run kept a day early: its 10, no bonus (Tim, 2026-12-16); the same words again pay nothing.
+    // Kept a day early: a Text's 10, no bonus (Tim, 2026-12-16); a second Text to Sam that day pays nothing.
     expect((await ledger(a)).ledger).toBe(10);
-    await undo(a, run, changeOf(paid));
+    await undo(a, first, changeOf(paid));
     // The second was made on its day, so its own award is 10, no bonus.
     expect(await ledger(a)).toEqual({
-      rows: [{ friend: null, bubble: again, reason: "kind", amount: 10, kind: "play", day: "2026-12-10" }],
+      rows: [{ friend: sam, bubble: again, reason: "kind", amount: 10, kind: "text", day: "2026-12-10" }],
       ledger: 10,
       counter: 10,
     });

@@ -140,13 +140,13 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
       const a = first.id;
       const b = friends.rows[1]?.id ?? a;
       const c = friends.rows[2]?.id ?? b;
-      // No title holds a name: the chip shows who (decision D). The first is a promise to yourself (decision B).
-      type Sample = [string, string | null, string, string, string | null, string | null, string | null, string?];
+      // No title holds a name: the chip shows who (decision D).
+      type Sample = [string, string | null, string, string, string | null, string | null, string, string?];
       const playlist = (friendId: string): Sample =>
         ["nudge", "rhythm", "Send that playlist", "text", today, null, friendId, addDays(today, 3)];
       const samples: Sample[] = [
         // kind, nudge type, text, counts as, day, time, friend, and a rhythm nudge's due day when it isn't its day
-        ["promise", null, "Go for a run", "play", today, "07:00", null],
+        ["promise", null, "Go for a run", "play", today, "07:00", a],
         ["promise", null, "Basketball", "meet_up", today, "18:00", a],
         ["nudge", "birthday", "Wish a happy birthday", "text", today, null, c],
         // The rhythm nudges are for friends with no promise by their due day, which would hide them (specs/006-nudges);
@@ -210,7 +210,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
         );
         const keyTaken = new Set(taken.rows.map((row) => row.friend_id));
         const toAdd = samples.filter(
-          ([, nudgeType, , , , , friendId]) => nudgeType !== "rhythm" || friendId === null || !keyTaken.has(friendId),
+          ([, nudgeType, , , , , friendId]) => nudgeType !== "rhythm" || !keyTaken.has(friendId),
         );
         // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival. A
         // promise is promised today, on its day as first set, as what it counts as (specs/005-promises). A nudge

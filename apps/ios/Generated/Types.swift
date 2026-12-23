@@ -111,16 +111,16 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
     func getToday(_ input: Operations.getToday.Input) async throws -> Operations.getToday.Output
-    /// Make a promise, for friends or for yourself
+    /// Make a promise, for 1 to 5 friends
     ///
-    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time and off without; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
+    /// friendIds: 1 to 5 friends (400 no_friend with none). A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time and off without; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
     ///
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
     func makePromise(_ input: Operations.makePromise.Input) async throws -> Operations.makePromise.Output
     /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
     ///
-    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open.
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open.
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -489,7 +489,7 @@ internal protocol APIProtocol: Sendable {
     func streakSeen(_ input: Operations.streakSeen.Input) async throws -> Operations.streakSeen.Output
     /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///
-    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
+    /// Seven bubbles for your first three friends: two promises today, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/sample-today`.
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
@@ -757,9 +757,9 @@ extension APIProtocol {
     internal func getToday(headers: Operations.getToday.Input.Headers = .init()) async throws -> Operations.getToday.Output {
         try await getToday(Operations.getToday.Input(headers: headers))
     }
-    /// Make a promise, for friends or for yourself
+    /// Make a promise, for 1 to 5 friends
     ///
-    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time and off without; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
+    /// friendIds: 1 to 5 friends (400 no_friend with none). A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is at the default pings, on with a time and off without; on true is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. fromReminderId: the reminder it replaces, moved to Recently deleted in the same step. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or the reminder isn't yours or is deleted already (and then no promise is made), or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
     ///
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
@@ -774,7 +774,7 @@ extension APIProtocol {
     }
     /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
     ///
-    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open.
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open.
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -1581,7 +1581,7 @@ extension APIProtocol {
     }
     /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///
-    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
+    /// Seven bubbles for your first three friends: two promises today, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/sample-today`.
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.

@@ -94,14 +94,4 @@ describe("Today's live star numbers", () => {
     expect(await shown(a, meetUp)).toEqual({ stars: 80, bonusStars: 40 });
     expect(paid(await keep(a, meetUp))).toEqual(expect.objectContaining({ kind: 10, weekFull: true }));
   });
-
-  // Break: a promise to yourself showing ★10 once the day's 30 are paid, or after the same words were.
-  it("show nothing for yourself past the 30, or for the same words", async () => {
-    for (const text of ["Run", "Read"]) await keep(a, await today(a, "play", [], text));
-    const run = await today(a, "play", [], "run");
-    const swim = await today(a, "play", [], "Swim");
-    expect([await shown(a, run), await shown(a, swim)]).toEqual([{ stars: 0, bonusStars: 0 }, { stars: 10, bonusStars: 0 }]);
-    await keep(a, swim);
-    expect(await shown(a, await today(a, "play", [], "Walk"))).toEqual({ stars: 0, bonusStars: 0 });
-  });
 });
