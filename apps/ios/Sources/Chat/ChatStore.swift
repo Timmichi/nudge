@@ -3,7 +3,8 @@ import NudgeUI
 import Observation
 
 /// The chat with Nudge (specs/010-nudge-agent, tasks I5): what you sent, Nudge's lines and the cards it proposed, kept
-/// on the phone until New chat or 3 AM (spec, "One running chat"). Sending goes through the server, which alone calls
+/// on the phone until Clear chat, with a divider where each Nudge day starts (spec, "History"). Only today's part goes
+/// back to Nudge. Sending goes through the server, which alone calls
 /// the AI; saving a card goes through the same routes as making it by hand.
 @MainActor @Observable final class ChatStore {
     private(set) var items: [ChatItem] = []
@@ -52,9 +53,9 @@ import Observation
 
     /// Where the chat is kept: one per account, so another account on this phone never sees it.
     private let key: String
-    /// The Nudge day the chat started on.
-    private var day = ""
-    /// Bumped by New chat, so an answer to a message sent before it is dropped.
+    /// The Nudge day the chat is on: past 3 AM it moves on, and the next message starts the day's part.
+    private(set) var day = ""
+    /// Bumped by Clear chat, so an answer to a message sent before it is dropped.
     private var generation = 0
     /// When you last sent Nudge a message: within the hour the action bar opens the whole chat.
     private var lastSent: Date?
@@ -82,13 +83,14 @@ import Observation
         var lastSent: Date?
     }
 
-    /// The chat as it was, unless it's from before 3 AM today.
+    /// The chat as it was, every day of it. A chat kept before the dividers was all one day, `kept.day`: it gets its
+    /// divider.
     private func load() {
         day = ChatDay.of(now())
-        guard let data = defaults.data(forKey: key), let kept = try? JSONDecoder().decode(Kept.self, from: data),
-            kept.day == day
+        guard let data = defaults.data(forKey: key), let kept = try? JSONDecoder().decode(Kept.self, from: data)
         else { return }
         items = kept.items
+        if !items.isEmpty, !items.contains(where: \.isDay) { items.insert(ChatItem(body: .day(kept.day)), at: 0) }
         draft = kept.draft ?? ""
         lastSent = kept.lastSent
     }
@@ -104,23 +106,55 @@ import Observation
         }
     }
 
-    /// New chat: starts fresh. Also at sign-out.
-    func newChat() {
-        generation += 1
+    /// Clear chat, from the menu after its confirm: every message on this phone goes, with the words not sent yet; what
+    /// was saved stays. Also at sign-out.
+    func clear() {
+        dropWaiting()
         items = []
-        unanswered = nil
-        problems = [:]
-        cooking = false
-        waitingOnConsent = nil
+        draft = ""
+        edit = nil
+        editWords = ""
         lastSent = nil
         day = ChatDay.of(now())
         defaults.removeObject(forKey: key)
     }
 
-    /// Past 3 AM since the chat started: it starts fresh (spec 010, "One running chat"), even with the app open all
-    /// night (from /code-review).
+    /// Past 3 AM: a new Nudge day, even with the app open all night (from /code-review). What's there stays, as the
+    /// days before; Nudge starts fresh, reading only what comes after the new day's divider (spec 010, "What the AI
+    /// reads"). An answer still on its way, or the OK still waiting, belongs to yesterday and is dropped.
     func startFreshIfNewDay() {
-        if day != ChatDay.of(now()) { newChat() }
+        let today = ChatDay.of(now())
+        guard day != today else { return }
+        leave()
+        day = today
+        dropWaiting()
+        keep()
+    }
+
+    /// An answer on its way is dropped when it comes, and nothing waits to be sent.
+    private func dropWaiting() {
+        generation += 1
+        unanswered = nil
+        problems = [:]
+        cooking = false
+        waitingOnConsent = nil
+    }
+
+    /// Today's part of the chat: after today's divider. Nothing before it goes back to Nudge.
+    var todays: ArraySlice<ChatItem> {
+        guard let divider = items.lastIndex(where: \.isDay) else { return items[...] }
+        guard case .day(day) = items[divider].body else { return items[items.endIndex...] }
+        return items[(divider + 1)...]
+    }
+
+    /// The chat's items from days before today: their cards show as one line.
+    var earlier: Set<UUID> { Set(items[..<todays.startIndex].map(\.id)) }
+
+    /// The day's divider goes in before its first message.
+    private func startTheDay() {
+        let last = items.last { $0.isDay }
+        if case .day(day) = last?.body { return }
+        items.append(ChatItem(body: .day(day)))
     }
 
     /// Tapping the action bar opens the whole chat where you left it within an hour of your last message, and the
@@ -130,7 +164,8 @@ import Observation
         startFreshIfNewDay()
         // Words put back in the box ("Your words are still here.") reopen it too, so the bar never hides them.
         if !draft.isEmpty { return true }
-        guard let lastSent, !items.isEmpty else { return false }
+        // Sent before 3 AM is yesterday's, however short ago.
+        guard let lastSent, !items.isEmpty, ChatDay.of(lastSent) == day else { return false }
         return now().timeIntervalSince(lastSent) < Self.wholeChatFor
     }
 
@@ -143,7 +178,7 @@ import Observation
     /// refused (can't help, off topic, crisis) never goes back. An offer you turned down goes back as you saying "not
     /// now" to it, read from the card as it is now, so Nudge doesn't offer it again (talk first).
     var turns: [ChatCalls.Turn] {
-        items.compactMap { item in
+        todays.compactMap { item in
             switch item.body {
             case .you(let text, true, _): .init(from: .you, text: text)
             case .nudge(_, _, let turn?), .ideas(_, _, _, let turn): .init(from: .nudge, text: turn)
@@ -157,7 +192,7 @@ import Observation
     /// The chat's open promises and reminders, not yet saved, each with its chat item's id as its ref: a change comes
     /// back naming the card it replaces (Tim, 2026-12-17).
     var openCards: [ChatCalls.OpenCard] {
-        items.compactMap { item in
+        todays.compactMap { item in
             guard case .card(let card, nil) = item.body, card.kind != .note else { return nil }
             return .init(ref: item.id.uuidString, card: card)
         }
@@ -193,6 +228,7 @@ import Observation
         let sentCards = openCards
         let mine = shown ? items.lastIndex { if case .you = $0.body { true } else { false } } : nil
         let you = mine.map { items[$0].id } ?? UUID()
+        if mine == nil { startTheDay() }
         if mine == nil { items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil))) }
         unanswered = nil
         cooking = true
@@ -200,7 +236,7 @@ import Observation
         let answer = await ChatCalls.tell(
             api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: sentTurns,
             cards: sentCards)
-        // New chat, or a sign-out, while Nudge answered: the answer belongs to a chat that's gone.
+        // Clear chat, a sign-out or 3 AM while Nudge answered: the answer belongs to a chat that's gone.
         guard asked == generation else { return }
         cooking = false
         switch answer {
@@ -269,6 +305,8 @@ import Observation
         case .crisis:
             // No line and no card, and the words aren't kept (spec 010, decision 5).
             items.removeAll { $0.id == you }
+            // The day's divider goes too when these were its first words.
+            if items.last?.isDay == true { items.removeLast() }
             crisisShown = true
         case .dailyLimit: giveBack(message.text, why: ChatWords.cantAnswerNow)
         case .noConsent: waitingOnConsent = message
@@ -291,7 +329,9 @@ import Observation
     /// moves down under this answer's line, so the line is never left alone with its card out of sight ("Here's the
     /// updated reminder." with the reminder four cards up; Tim on staging, 2026-12-16 and 2026-12-22).
     private func place(_ cards: [ProposedCard], you: UUID, actionId: String) {
-        // Only cards from earlier answers: two cards for Noah in one answer are two cards (from /code-review).
+        // Only today's cards (Nudge starts fresh each day), and only from earlier answers: two cards for Noah in one
+        // answer are two cards (from /code-review).
+        let start = todays.startIndex
         var earlier = items.count
         // Each earlier card answers to one card of this answer at most.
         var claimed: Set<UUID> = []
@@ -305,9 +345,11 @@ import Observation
             }
             // The same kind only: a promise made a reminder is a new card, as by matching (from /code-review).
             let named = answered.ref.flatMap { ref in
-                items[..<earlier].lastIndex { item in item.id.uuidString == ref && unclaimed(item)?.kind == card.kind }
+                items[start..<earlier].lastIndex { item in
+                    item.id.uuidString == ref && unclaimed(item)?.kind == card.kind
+                }
             }
-            let found = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
+            let found = named ?? items[start..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
             guard let found, case .card(let before, _) = items[found].body else {
                 items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil), proposed: proposed))
                 continue
@@ -385,6 +427,9 @@ import Observation
         items[at].body = .ideas(heading: heading, ideas: ideas, picked: picked + [index], turn: turn)
         let card = ideas[index]
         let actionId = items[at].actionId
+        // An idea from a day before, tapped today: it starts today's part, so its card goes back to Nudge with it.
+        startFreshIfNewDay()
+        startTheDay()
         items.append(ChatItem(body: .you(text: card.what, answered: true, change: nil)))
         items.append(
             ChatItem(
@@ -402,6 +447,8 @@ import Observation
         allowing = true
         let answer = await ChatCalls.consent(api, allow: true)
         allowing = false
+        // Clear chat, a sign-out or 3 AM meanwhile: the message is gone, and nothing is sent.
+        guard waitingOnConsent == waiting else { return }
         guard case .saved = answer else {
             waitingOnConsent = nil
             unanswered = waiting

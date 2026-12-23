@@ -6,7 +6,7 @@ import XCTest
 final class ChatReopenJourneyTests: XCTestCase {
     /// Tim, 2026-12-16: "Every time I close the chat, when I try to open it, it just opens the text bubble, and so I
     /// can't see the previous history of the chat." Break: the bar opening the bare box over a chat that has
-    /// something in it, or the chat opening again after New chat.
+    /// something in it, or the chat opening again after Clear chat.
     @MainActor
     func testTheActionBarReopensTodaysChat() throws {
         let app = XCUIApplication()
@@ -34,16 +34,17 @@ final class ChatReopenJourneyTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The chat's box should be ready to type")
         attachScreenshot(named: "chat-reopened")
 
-        // New chat and an empty box clear it: the bar is back to the bare box. (Words left in the chat's box would
+        // Clear chat and an empty box clear it: the bar is back to the bare box. (Words left in the chat's box would
         // reopen it, so they go first.)
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
-        app.buttons["New chat"].tap()
+        clearChat(app)
+        XCTAssertTrue(said.waitForNonExistence(timeout: 5), "Clear chat should empty the chat")
         app.buttons["Done"].tap()
         bar.tap()
-        XCTAssertFalse(app.buttons["New chat"].waitForExistence(timeout: 3), "An empty chat shouldn't reopen")
+        XCTAssertFalse(app.buttons["More"].waitForExistence(timeout: 3), "An empty chat shouldn't reopen")
         XCTAssertTrue(
             app.keyboards.firstMatch.waitForExistence(timeout: 5), "The bare box should open with the keyboard")
-        attachScreenshot(named: "bare-box-after-new-chat")
+        attachScreenshot(named: "bare-box-after-clear-chat")
     }
 
     /// Tim, 2026-12-18: "Please fix the animation for the chat it should be a smooth transition opening up from the
@@ -62,14 +63,13 @@ final class ChatReopenJourneyTests: XCTestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 20), "Today should show the action bar")
 
         // The first send asks for the OK, which puts the keyboard away on purpose. Allow it once (the local API has no
-        // AI key, so Nudge can't answer), and start a new chat, so the bar opens the bare box again.
+        // AI key, so Nudge can't answer), and clear the chat, so the bar opens the bare box again.
         type("Dinner with Noah Friday at 7", in: app, from: bar)
         app.buttons["Send"].firstMatch.tap()
         let allow = app.buttons["Allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 10), "The first send should ask for the OK")
         allow.tap()
-        let newChat = app.buttons["New chat"]
-        XCTAssertTrue(newChat.waitForExistence(timeout: 10), "After Allow the chat can start again")
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10), "After Allow the chat can be cleared")
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Nudge can't answer right now"))
                 .firstMatch.waitForExistence(timeout: 10), "With no AI here, the chat should say Nudge can't answer")
@@ -78,7 +78,7 @@ final class ChatReopenJourneyTests: XCTestCase {
         app.textFields.matching(NSPredicate(format: "value BEGINSWITH %@", "Dinner with Noah")).firstMatch
             .coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
-        newChat.tap()
+        clearChat(app)
         app.buttons["Done"].tap()
 
         let keyboard = type("Lunch with Sam on Sunday", in: app, from: bar)
@@ -124,6 +124,20 @@ final class ChatReopenJourneyTests: XCTestCase {
         while !(keyboard.exists && keyboard.isHittable) && Date.now < back { usleep(100_000) }
         XCTAssertTrue(keyboard.isHittable, "The box should have the keyboard before sending")
         return keyboard
+    }
+
+    /// ⋯, Clear chat, then Clear chat again on iOS's confirm.
+    @MainActor
+    private func clearChat(_ app: XCUIApplication) {
+        app.buttons["More"].tap()
+        let item = app.buttons["Clear chat"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "The menu should have Clear chat")
+        item.tap()
+        XCTAssertTrue(
+            app.staticTexts["Deletes every message on this phone. What you saved stays."].waitForExistence(timeout: 5),
+            "Clear chat should ask first")
+        let confirm = app.buttons.matching(identifier: "Clear chat")
+        confirm.element(boundBy: confirm.count - 1).tap()
     }
 
     @MainActor

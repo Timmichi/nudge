@@ -376,7 +376,10 @@ import Testing
         #expect(server.requests.map(\.path) == ["/v1/agent/messages", "/v1/agent/consent"])
         #expect(try sent(server, 1)["allow"] as? Bool == false)
         #expect(store.draft == "Noah got the job")
-        #expect(store.items.map(\.body) == [.nudge(line: ChatWords.needsYourOK, fromAI: false, turn: nil)])
+        #expect(
+            store.items.filter { !$0.isDay }.map(\.body) == [
+                .nudge(line: ChatWords.needsYourOK, fromAI: false, turn: nil)
+            ])
     }
 
     /// Not now tapped while Allow is on its way does nothing: the message is sent once, never also given back. Break:
@@ -425,7 +428,10 @@ import Testing
 
         #expect(server.requests.map(\.path) == ["/v1/agent/messages"])
         #expect(store.draft == "J")
-        #expect(store.items.map(\.body) == [.nudge(line: ChatWords.cantAnswerNow, fromAI: false, turn: nil)])
+        #expect(
+            store.items.filter { !$0.isDay }.map(\.body) == [
+                .nudge(line: ChatWords.cantAnswerNow, fromAI: false, turn: nil)
+            ])
     }
 
     /// Promise it saves through the same route as by hand, with the card's id, and the card becomes one line (spec
@@ -845,35 +851,78 @@ import Testing
         #expect(server.requests.count == 1)
     }
 
-    /// New chat (or a sign-out) while Nudge answers: the answer is dropped, so nothing comes back into the new chat.
+    /// Clear chat (or a sign-out) while Nudge answers: the answer is dropped, so nothing comes back into the new chat.
     /// Break: the old answer written into the fresh chat (from /code-review).
     @Test func anAnswerAfterNewChatIsDropped() async {
         let held = FakeServer.Held(Self.dinner(on: "2026-12-18"))
         let (store, _) = store([.held(held)])
         let sending = Task { await store.send("Dinner with Noah Fri 7") }
         await held.sent()
-        store.newChat()
+        store.clear()
         held.release()
         await sending.value
         #expect(store.items.isEmpty)
     }
 
-    /// With the app open all night, the chat still starts fresh at 3 AM. Break: last night's cards and turns carried
-    /// into today (from /code-review).
-    @Test func theChatStartsFreshAt3AMWithTheAppOpen() async {
-        let now = Now()
+    /// With the app open all night, Nudge still starts fresh at 3 AM: yesterday stays in the chat under its divider,
+    /// and only today's part goes back (spec 010, "What the AI reads"). Break: last night's cards and turns sent today
+    /// (from /code-review), yesterday's messages gone, or today's first message without its divider.
+    @Test func nudgeStartsFreshAt3AMAndYesterdayStays() async throws {
+        let now = Now(atNoon: true)
+        let server = FakeServer([Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-20")])
         let store = ChatStore(
-            api: APIClient.make(
-                config: config, transport: FakeServer([Self.dinner(on: "2026-12-18")]), accessToken: { realToken }),
-            defaults: defaults, now: { now.date }, clock: ManualClock())
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
+            now: { now.date }, clock: ManualClock())
         await store.send("Dinner with Noah Fri 7")
+        let yesterday = store.items
         now.date = now.date.addingTimeInterval(24 * 3600)
         store.startFreshIfNewDay()
-        #expect(store.items.isEmpty)
+        #expect(store.items == yesterday)
+        #expect(store.turns.isEmpty)
+        #expect(store.openCards.isEmpty)
+
+        await store.send("Lunch with Noah Sun")
+        let sent = try sent(server, 1)
+        #expect((sent["turns"] as? [Any])?.isEmpty ?? true)
+        #expect(sent["cards"] == nil || (sent["cards"] as? [Any])?.isEmpty == true)
+        let days = store.items.compactMap { if case .day(let day) = $0.body { day } else { nil } }
+        #expect(days == [ChatDay.of(now.date.addingTimeInterval(-24 * 3600)), ChatDay.of(now.date)])
+        #expect(store.items.prefix(yesterday.count) == yesterday[...])
+    }
+
+    /// Yesterday's cards as one line each, and only yesterday's (spec 010, "History"). Break: a saved card's line losing
+    /// its status, a not-saved one losing its kind, or today's cards shrunk.
+    @Test func yesterdaysCardsShowAsOneLine() async throws {
+        let now = Now(atNoon: true)
+        let server = FakeServer([Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-20")])
+        let store = ChatStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
+            now: { now.date }, clock: ManualClock())
+        await store.send("Dinner with Noah Fri 7")
+        let yesterdays = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        now.date = now.date.addingTimeInterval(24 * 3600)
+        await store.send("Lunch with Noah Sun")
+        let todays = try #require(store.items.last { if case .card = $0.body { true } else { false } })
+        #expect(store.earlier.contains(yesterdays.id))
+        #expect(!store.earlier.contains(todays.id))
+
+        guard case .card(let card, _) = yesterdays.body else { return }
+        #expect(ChatWords.historyLine(card, saved: nil) == ("Not saved", "Promise · \(card.what)"))
+        #expect(
+            ChatWords.historyLine(card, saved: "Promised · Dinner with Noah · Fri 7:00 PM")
+                == ("Promised", "Dinner with Noah · Fri 7:00 PM"))
+    }
+
+    /// The dividers' words. Break: "Yesterday" on a day two days back, or a date moved a day by the time zone.
+    @Test func dividersSayTodayYesterdayThenTheDate() {
+        #expect(ChatWords.dayTitle("2026-12-22", today: "2026-12-22") == "Today")
+        #expect(ChatWords.dayTitle("2026-12-21", today: "2026-12-22") == "Yesterday")
+        #expect(ChatWords.dayTitle("2026-12-20", today: "2026-12-22") == "Sun, Dec 20")
+        #expect(ChatWords.dayTitle("2026-11-30", today: "2026-12-01") == "Yesterday")
     }
 
     /// Tapping the action bar opens the whole chat within an hour of your last message, and the light open (the box
-    /// alone) the first time, after an hour with no message, after New chat and after 3 AM (spec 010, "Light or the
+    /// alone) the first time, after an hour with no message, after Clear chat and after 3 AM (spec 010, "Light or the
     /// whole chat"); words waiting in the chat's box reopen it. Break: the bar always opening the box, the whole chat
     /// after an hour or from yesterday, or waiting words hidden behind the box (from /code-review).
     @Test func theActionBarOpensTheWholeChatWithinTheHour() async {
@@ -892,7 +941,7 @@ import Testing
         now.date = now.date.addingTimeInterval(2 * 60)
         #expect(!store.reopens(), "An hour with no message: the light open")
         await store.send("Dinner with Noah Fri 7")
-        store.newChat()
+        store.clear()
         #expect(!store.reopens())
     }
 
@@ -914,9 +963,62 @@ import Testing
         #expect(!again.reopens())
     }
 
-    /// Closing and reopening keeps the chat; after 3 AM it starts fresh (spec 010, "One running chat"). Break: the
-    /// chat lost when the app closes, or yesterday's shown today.
-    @Test func theChatIsKeptUntil3AM() async {
+    /// A message at 2:40 AM, the bar tapped at 3:10: a new Nudge day, so the light open, with the app left open or
+    /// reopened (spec 010, "Light or the whole chat"). Break: last night's whole chat opening within its hour.
+    @Test func theActionBarOpensTheBoxAfter3AM() async throws {
+        let now = Now()
+        now.date = try #require(Calendar.current.date(bySettingHour: 2, minute: 40, second: 0, of: now.date))
+        let open = { (answers: [FakeServer.Answer]) in
+            ChatStore(
+                api: APIClient.make(config: config, transport: FakeServer(answers), accessToken: { realToken }),
+                defaults: defaults, now: { now.date }, clock: ManualClock())
+        }
+        let store = open([Self.dinner(on: "2026-12-18")])
+        await store.send("Dinner with Noah Fri 7")
+        now.date = now.date.addingTimeInterval(10 * 60)
+        #expect(store.reopens())
+        now.date = now.date.addingTimeInterval(20 * 60)
+        #expect(!open([]).reopens(), "Reopened after 3 AM")
+        #expect(!store.reopens(), "Left open past 3 AM")
+    }
+
+    /// Clear chat (and a sign-out) takes the words not sent yet too, and a card still being saved writes nothing back.
+    /// Break: the box's words still there, or on the phone again once the save finishes.
+    @Test func clearChatTakesTheWordsNotSentYet() async throws {
+        let held = FakeServer.Held(.json(.created, Self.bubble))
+        let (store, _) = store([Self.dinner(on: "2026-12-18"), .held(held), .json(.noContent, "{}")])
+        await store.send("Dinner with Noah Fri 7")
+        let card = try #require(store.items.last)
+        let saving = Task { await store.save(card.id, savedWords: "Promised") }
+        await held.sent()
+        store.draft = "Something private"
+        store.clear()
+        #expect(store.draft.isEmpty)
+        held.release()
+        await saving.value
+        let (reopened, _) = self.store([])
+        #expect(reopened.draft.isEmpty)
+        #expect(reopened.items.isEmpty)
+    }
+
+    /// Clear chat while Allow is on its way: the message that waited is gone, so it's never sent. Break: the cleared
+    /// words sent, and back in the chat.
+    @Test func clearChatWhileAllowingSendsNothing() async {
+        let held = FakeServer.Held(.json(.noContent, ""))
+        let (store, server) = store([Self.outcome("no_consent"), .held(held), Self.dinner(on: "2026-12-18")])
+        await store.send("Dinner with Noah Fri 7")
+        let allowing = Task { await store.allow() }
+        await held.sent()
+        store.clear()
+        held.release()
+        await allowing.value
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages", "/v1/agent/consent"])
+        #expect(store.items.isEmpty)
+    }
+
+    /// Closing and reopening keeps the chat, the next day too (spec 010, "History"); only Clear chat empties it.
+    /// Break: the chat lost when the app closes or at 3 AM, or Clear chat leaving it on the phone.
+    @Test func theChatIsKeptAcrossDaysUntilCleared() async {
         let (first, _) = store([Self.dinner(on: "2026-12-18")])
         await first.send("Dinner with Noah Fri 7")
         let reopened = ChatStore(
@@ -926,7 +1028,13 @@ import Testing
         let tomorrow = ChatStore(
             api: APIClient.make(config: config, transport: FakeServer([]), accessToken: { realToken }),
             defaults: defaults, now: { .now.addingTimeInterval(24 * 3600) })
-        #expect(tomorrow.items.isEmpty)
+        #expect(tomorrow.items == first.items)
+        #expect(tomorrow.turns.isEmpty)
+        tomorrow.clear()
+        let cleared = ChatStore(
+            api: APIClient.make(config: config, transport: FakeServer([]), accessToken: { realToken }),
+            defaults: defaults)
+        #expect(cleared.items.isEmpty)
     }
 }
 
