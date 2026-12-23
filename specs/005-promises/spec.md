@@ -35,8 +35,6 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
 8. **Delete** a promise before its day; it waits 30 days in Settings → Recently deleted, where it can be restored or
    deleted now.
 9. **Coming up**: All · Promises · Reminders, the next 14 days, then one line per later month; search on the phone.
-   The small line above its title counts what's ahead ("3 promises ahead", "Nothing planned yet"), like Today's date
-   and Friends' count, so the title and the gear sit in the same place on every tab (2026-12-14).
 
 Not in F4: reminders ("Make it a reminder instead" shows with a small "Soon" tag; tapping it shows the title-only
 pill "Reminders are coming soon" under the day strip and changes nothing until F11; placed as the final frame shows), the check-in and midnight (F7), repeating promises (F12), rhythm marks (F5), hold and drop

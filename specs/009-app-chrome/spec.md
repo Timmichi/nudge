@@ -9,8 +9,8 @@ taken from that build, and what is left open. No server change: it is iOS only.
 1. **A menu instead of the gear.** ≡ at the top left of every tab (or a swipe in from the left edge) opens the
    drawer: you, your streak and stars, Invite a friend (later), Help and feedback, Settings.
 2. **Today's bottom:** "Tell Nudge anything…" and the reminders button beside it, then the tabs.
-3. **Friends, Coming up and Notes:** the soft page; nothing to tap at the top; the title shrinks into the bar as you
-   scroll; at the bottom right, Nudge's orb and search above the tabs; the tabs shrink to one circle while you
+3. **Friends, Coming up and Notes:** the soft page; the page's name beside the menu, on a bar that frosts
+   over as you scroll; at the bottom right, Nudge's orb and search above the tabs; the tabs shrink to one circle while you
    scroll down.
 4. **Typing** happens in a box docked on the keyboard, with "＋ Promise", "＋ Reminder" and "＋ Note" above it. On
    Today those chips sit above the action bar all the time (Tim, 2026-12-16; `specs/014-quick-promise`).
@@ -27,10 +27,7 @@ taken from that build, and what is left open. No server change: it is iOS only.
   scroll and state, and coming back shows what was there, never a loading state. A hidden page takes no taps, is
   hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art). Friends, Coming up and Notes
   share one header bar; Today keeps its own, with its chips. Going between any two tabs, Today included, the menu
-  stays put and the small line rolls over to the next tab's letter by letter ("TUE, DEC 15" to "14 FRIENDS" to "3
-  PROMISES AHEAD") on the same spring. The big title stays with its page and swaps with it, as do Today's chips, day
-  strip and bubbles (Tim, 2026-12-15, after trying both in the prototype; the big title no longer rolls as it did from
-  2026-12-14). The bar collapses with the list showing. With Reduce Motion the small line only crossfades.
+  stays put and the page's name changes in the same frame as the page. The bar frosts over with the list showing.
 - **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink
   at 8%, 0.75 pt. The bottom pieces share one glass group (spacing 12) with a shadow (black 10% on the soft page, 5%
   on Today; radius 14, y 4), so they morph into each other: the pill, the orb and the typing box are one piece; the
@@ -62,13 +59,16 @@ taken from that build, and what is left open. No server change: it is iOS only.
   morph as its own close, and goes no further; the bottom's buttons still work (rule in `nudge-rebuild-spec.md`). The
   pill under Today's day strip isn't outside: a tap on it, or on its Undo, reaches it and the tray stays open (Tim,
   2026-12-21).
-- **Header:** sides 22. First row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the small line
-  (13.5 bold, letter spacing 1.1, a dark blue), and on Today the streak and stars chips (44 tall). Title 32 bold
-  rounded. On the other tabs the title is the list's first line: over the first 50 pt of scroll it shrinks to 55%
-  and slides 54 pt toward the menu, the small line fades over the first half, and the bar's one-line title (17
-  semibold) fades in over the last 45%, rising 6 pt. The bar frosts in with it (regular material, black over it in
-  dark, reaching 14 pt below the bar and fading over its last 22 pt). A pushed page's Back sits on the same frost, and
-  a list's rows fade out behind the bottom tabs (2026-12-22). With Reduce Motion the titles only crossfade.
+- **Header:** sides 22, one row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the page's name
+  (28 bold rounded, ink). There is no big title under it and no count. As a list scrolls 50 pt the bar frosts over
+  (regular material, black over it in dark, reaching 14 pt below the bar and fading over its last 22 pt). A pushed
+  page's Back sits on the same frost, and a list's rows fade out behind the bottom tabs (2026-12-22).
+  - Today's name is the day showing: "Today", with its date on the strip's dark card ("Tue, Nov 24"), or another day's
+    date ("Wed, Nov 25"), with today's small pill in the strip still saying "Today". Where the date doesn't fit beside
+    the streak and stars it is "Wed 25". As the strip moves, the old name fades out before the new one fades in, so
+    they never overlap; today's wide card and small pill in the strip swap the same way.
+  - The streak and stars, at the right on Today, are the art and the number with no glass, so they don't read as more
+    days above the strip; each is still a 42 pt tall button.
 - **Drawer:** 300 wide; the page slides 280 right with rounded corners (44), a shadow and a dim of black 22% at
   most. An edge swipe starts in the left 20 pt; it opens past 35% of the way or on a fling past 70%, and closes the
   same way back (30%, 60%). Your photo (72, glass), name (22 bold rounded), the streak and stars chips (34 tall),

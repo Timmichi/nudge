@@ -380,6 +380,8 @@ public enum NudgeCount {
     public static let chipGap: CGFloat = 6
     /// Inside a chip, before the art and after the number.
     public static let chipSide: CGFloat = 16
+    /// The same on a plain chip, which has no glass edge to keep clear of.
+    public static let plainSide: CGFloat = 6
     /// The stars chip's star, across at the standard text size: where flying stars land.
     public static let chipStar: CGFloat = 20
     /// Between a bubble's star and its number.

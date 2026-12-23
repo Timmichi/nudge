@@ -25,6 +25,14 @@ struct ChipRoomTests {
         #expect(abs(width(streak, in: 40) - width(streak)) < 0.5)
     }
 
+    // Break: today's date is written only on the strip's card, so a label without it means VoiceOver never reads it.
+    @Test func voiceOverReadsTodaysDate() {
+        let some = DayStrip.todayLabel(date: "Tue, Nov 24", done: 1, total: 7, friends: 5)
+        #expect(some == "Today, 1 of 7 done, 5 friends, Tue, Nov 24")
+        let none = DayStrip.todayLabel(date: "Tue, Nov 24", done: 0, total: 0, friends: 0)
+        #expect(none == "Today, nothing today, Tue, Nov 24")
+    }
+
     // Break: chips that never shrink at the accessibility sizes, pushing the stars chip off the right edge of an iPhone
     // 13 mini (375 pt) with a long streak and many stars, beside the menu and the date.
     @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5])

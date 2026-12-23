@@ -155,16 +155,15 @@ public struct DayStrip: View {
                 HStack(spacing: 6) {
                     day(
                         0,
-                        label: todayFaces.isEmpty
-                            ? "Today, nothing today"
-                            : "Today, \(done) of \(total) done, \(Self.friends(todayFaces.count))"
+                        label: Self.todayLabel(date: date, done: done, total: total, friends: todayFaces.count)
                     ) { on in
                         // Both stay drawn, one faded out: the slot's width moves from one to the other in the same
                         // spring as the fade, so the days after it slide along with it. Swapped with a fade, the
-                        // slot kept the card's width until the fade ended, then jumped (Tim, 2026-12-22).
+                        // slot kept the card's width until the fade ended, then jumped (Tim, 2026-12-22). One is gone
+                        // before the other comes in, so the date never shows through "Today".
                         CardOrPill(card: on ? 1 : 0) {
-                            todayCard.opacity(on ? 1 : 0).accessibilityHidden(!on)
-                            todayPill.opacity(on ? 0 : 1).accessibilityHidden(on)
+                            todayCard.modifier(SecondHalfFade(shown: on ? 1 : 0)).accessibilityHidden(!on)
+                            todayPill.modifier(SecondHalfFade(shown: on ? 0 : 1)).accessibilityHidden(on)
                         }
                         .clipShape(RoundedRectangle(cornerRadius: NudgeRadius.card))
                     }
@@ -292,6 +291,12 @@ public struct DayStrip: View {
         .frame(minWidth: 62, maxHeight: .infinity)
     }
 
+    /// What VoiceOver reads for today: its date too, which is written only on the card.
+    public static func todayLabel(date: String, done: Int, total: Int, friends: Int) -> String {
+        friends == 0
+            ? "Today, nothing today, \(date)" : "Today, \(done) of \(total) done, \(Self.friends(friends)), \(date)"
+    }
+
     private static func friends(_ count: Int) -> String {
         count == 1 ? "1 friend" : "\(count) friends"
     }
@@ -323,6 +328,19 @@ private struct CardOrPill: Layout {
             subview.place(at: at, anchor: index == 0 ? .leading : .center, proposal: ProposedViewSize(size))
         }
     }
+}
+
+/// Clear until halfway through the change, then in; and the other way, gone by halfway. Two of these passing from one to
+/// the other never show together.
+private struct SecondHalfFade: ViewModifier, Animatable {
+    var shown: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { shown }
+        set { shown = newValue }
+    }
+
+    func body(content: Content) -> some View { content.opacity(min(max(shown * 2 - 1, 0), 1)) }
 }
 
 /// A day's glass in the strip, as the motion prototype draws it: Liquid Glass on each day, tinted night on the picked
