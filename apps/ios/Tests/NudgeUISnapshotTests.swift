@@ -46,16 +46,16 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// A day's note in the Notes list (spec 015; frame `Notes/list`): title, first words, and up to 3 faces; a renamed
-    /// note with its day in ink before the first words; a day about nobody with no faces. Break: the first words wrapping
-    /// to a second line, a fourth face showing, the day lost from a renamed note, or the lines between rows gone.
+    /// A day's note in the Notes list (spec 015; frame `Notes/list`): its day, first words, and up to 3 faces; a day
+    /// about nobody with no faces. Break: the first words wrapping to a second line, a fourth face showing, or the lines
+    /// between rows gone.
     @Test(arguments: [ColorScheme.light, .dark])
     func noteDayRow(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             NoteDayRowStates(), named: "note-day-row-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The same at the largest text size. Break: a title cut short instead of wrapping, or the faces squeezed out.
+    /// The same at the largest text size. Break: a day cut short instead of wrapping, or the faces squeezed out.
     @Test func noteDayRowLargeText() async throws {
         try await assertSnapshot(
             NoteDayRowStates(), named: "note-day-row-large-text", .light, typeSize: .accessibility2)

@@ -382,7 +382,7 @@ Product rules below come from the board. The numbers that do not (time limits, f
 - The rules above (one star award per friend a day, the weekly cap, cleared days, never miss twice, time zones and the 3 AM day end) are tested as properties with fast-check, not hand-picked dates (section 9, "Testing by stage").
 
 **F8 Notes**
-- One note per day. Opening Notes on a new day creates today's note titled with the date.
+- One note per day. Opening Notes on a new day creates today's note. It has no title: the date names it.
 - Tags appear on a line as you write: code tags names it knows, and the AI tags the rest once; one tap removes a wrong tag (Tim 2026-12-20, `specs/015-notes`). The note's words are never changed by the app.
 - A day's note holds up to 20,000 characters, drawn line by line so long notes stay smooth; the Notes mic records up to 10 minutes (Tim 2026-12-14).
 - A note can be about anything. A line about nobody is stored and searchable, goes to the AI only the one time it's tagged, and never produces a bubble.

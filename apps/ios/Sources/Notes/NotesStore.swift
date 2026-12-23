@@ -7,8 +7,6 @@ import os
 struct NoteDay: Identifiable, Equatable {
     /// YYYY-MM-DD.
     let day: String
-    /// "Monday, Dec 21", or the name you gave it.
-    let title: String
     /// The start of its first line.
     let firstWords: String
     /// The friends its lines are tagged to.
@@ -147,7 +145,7 @@ struct NoteDay: Identifiable, Equatable {
     }
 
     private static func day(_ day: Operations.listNotes.Output.Ok.Body.jsonPayload.daysPayloadPayload) -> NoteDay {
-        NoteDay(day: day.day, title: day.title, firstWords: day.firstWords, faces: day.faces)
+        NoteDay(day: day.day, firstWords: day.firstWords, faces: day.faces)
     }
 
     /// Today on this phone as Nudge counts it, YYYY-MM-DD: the day starts at 3 AM, so at 1 AM it's still yesterday.

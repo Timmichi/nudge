@@ -19,7 +19,10 @@ final class NotesJourneyTests: XCTestCase {
         let note = app.buttons["New note"]
         XCTAssertTrue(note.waitForExistence(timeout: 10), "＋ Note should show on Today")
         note.tap()
-        XCTAssertTrue(app.staticTexts["Monday, Dec 21"].exists || app.textFields.count > 0, "Today's page should open")
+        // Its day heads it. The day starts at 3 AM.
+        let day = Date.now.addingTimeInterval(-3 * 3600)
+            .formatted(.dateTime.weekday(.wide).month(.abbreviated).day().locale(Locale(identifier: "en_US")))
+        XCTAssertTrue(app.staticTexts[day].waitForExistence(timeout: 10), "Today's page should be headed \(day)")
         sleep(1)
         app.typeText("Priya got the Figma job, starts Jan 4\n")
         app.typeText("Noah has an interview next week\n")

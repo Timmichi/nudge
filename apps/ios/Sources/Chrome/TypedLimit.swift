@@ -16,8 +16,6 @@ struct TypedLimit: Equatable {
     static let place = TypedLimit(most: 200, counterFrom: 180)
     /// A friend's first, middle or last name.
     static let name = TypedLimit(most: 60, counterFrom: 50)
-    /// A note's title.
-    static let noteTitle = TypedLimit(most: 100, counterFrom: 90)
 
     /// `text` cut to the limit, at a whole character.
     func fitted(_ text: String) -> String {

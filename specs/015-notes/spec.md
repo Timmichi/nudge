@@ -349,8 +349,9 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
 
 ## What you can do when F8 is done
 
-1. **Open Notes and write today's page.** Opening Notes on a new day makes today's note, titled with the date
-   ("Sunday, Dec 20"); you can rename it ("Camping plan"). A line ends at a line break. Earlier days can be edited.
+1. **Open Notes and write today's page.** Opening Notes on a new day makes today's note. It has no title:
+   the date ("Sunday, Dec 20") heads its page, its row in the list and its row in Recently deleted. A line ends at a
+   line break. Earlier days can be edited.
 2. **Write "Priya got the Figma job"** and Priya's tag appears on the line. Tap a tag to remove or change it. Tap the
    empty tag spot at the end of a line to add one: your friends, with **Me** at the top for a line about yourself.
    Nudge's reading call can also tag a line Me; one tap removes it.

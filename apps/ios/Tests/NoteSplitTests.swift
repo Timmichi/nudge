@@ -38,7 +38,7 @@ import Testing
     }
 
     private static let page =
-        #"{"day":"2026-12-21","title":"Monday, Dec 21","version":"v1","lines":[{"id":"a","text":"P","#
+        #"{"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"P","#
         + #""writtenOn":"2026-12-21","tags":[],"unsure":[],"me":null,"dates":[],"known":null}],"crisis":CRISIS}"#
 
     /// A page with the paragraph on line "a", loaded, then split.
@@ -110,7 +110,7 @@ import Testing
     // Break: splitting a line whose words about self-harm showed the crisis screen when typed showing it again,
     // because the server reads the pieces as new lines.
     @Test func splittingDoesntShowTheCrisisScreenAgain() async throws {
-        let server = FakeServer([.json(.ok, #"{"day":"2026-12-21","title":"","version":null,"lines":[]}"#)])
+        let server = FakeServer([.json(.ok, #"{"day":"2026-12-21","version":null,"lines":[]}"#)])
         let store = Self.store(server)
         await store.load()
         let id = try #require(store.lines.first).id

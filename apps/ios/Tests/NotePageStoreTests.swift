@@ -19,7 +19,7 @@ import Testing
 
     /// The page as the server answers it: each line an (id, text, tagged friend or nil).
     private static func page(
-        version: String?, _ lines: [(String, String, String?)], crisis: Bool = false, title: String = "Monday, Dec 21"
+        version: String?, _ lines: [(String, String, String?)], crisis: Bool = false
     ) -> String {
         let lines = lines.map { id, text, friend in
             let tags = friend.map { #"[{"friendId":"\#($0)","state":"auto"}]"# } ?? "[]"
@@ -27,7 +27,7 @@ import Testing
                 + #""me":null,"dates":[],"known":null}"#
         }
         let version = version.map { #""\#($0)""# } ?? "null"
-        return #"{"day":"2026-12-21","title":"\#(title)","version":\#(version),"#
+        return #"{"day":"2026-12-21","version":\#(version),"#
             + #""lines":[\#(lines.joined(separator: ","))],"crisis":\#(crisis)}"#
     }
 
@@ -49,8 +49,8 @@ import Testing
         #expect(await eventually { server.requests.count >= requests })
     }
 
-    // Break: saving on every keystroke (a request per letter), never saving, or sending the day's own title so the
-    // page is renamed to its date. Plan: "The app saves a moment after typing stops".
+    // Break: saving on every keystroke (a request per letter), or never saving. Plan: "The app saves a moment after
+    // typing stops".
     @Test func savesOnceAfterTypingStops() async throws {
         let server = FakeServer([.json(.ok, Self.empty)])
         let notes = store(server)
@@ -63,7 +63,6 @@ import Testing
         await pauseEnds(server, until: 2)
         #expect(server.requests.count == 2)
         let body = try sent(server.bodies[1])
-        #expect(body["title"] == nil)
         #expect(body["version"] == nil)
         #expect(try sentLines(server.bodies[1]) == ["Priya got the Figma job"])
         #expect(await eventually { notes.page?.lines.first?.tags.map(\.friendId) == ["priya"] })
@@ -230,23 +229,6 @@ import Testing
         #expect(server.requests.filter { $0.path?.hasSuffix("/restore") == true }.count == 1)
     }
 
-    // Break: a page renamed on another phone getting its old title back from this phone's next save, when the title
-    // here was never touched. Plan: "409 changed (another phone saved since `version`)".
-    @Test func aSaveFromElsewhereKeepsItsTitle() async throws {
-        let server = FakeServer([.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)]))])
-        let notes = store(server)
-        await notes.load()
-        notes.type("Noah is sick, flu", into: "a")
-        server.answers += [
-            .json(.conflict, #"{"error":"changed"}"#),
-            .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil)], title: "Noah's week")),
-            .json(.ok, Self.page(version: "v3", [("a", "Noah is sick, flu", nil)], title: "Noah's week")),
-        ]
-        await notes.flush()
-        #expect(try sent(server.bodies[3])["title"] as? String == "Noah's week")
-        #expect(notes.title == "Noah's week")
-    }
-
     // Break: a full page or crisis words passing silently. Spec item 7: "Today's note is full. Delete some lines to add
     // more."; the crisis card shows once when a save says so.
     @Test func aFullPageSaysSoAndCrisisWordsShowTheCrisisScreen() async throws {
@@ -340,15 +322,6 @@ import Testing
         server.then(.json(.ok, Self.page(version: "v2", [(id, "A hard day, still", nil)], crisis: true)))
         await notes.flush()
         #expect(!notes.crisisShown)
-    }
-
-    // Break: the title cut at 100 characters rather than the server's 100 UTF-16 units, so a title of emoji is refused
-    // and the page never saves again.
-    @Test func aTitleFitsTheServersLimit() {
-        let notes = store(FakeServer([]))
-        notes.rename(String(repeating: "🎉", count: 60))
-        #expect(notes.title.utf16.count <= 100)
-        #expect(notes.title.hasPrefix("🎉🎉"))
     }
 
     // Break: a second day that couldn't save replacing the first on the list, so the first day's words are gone.

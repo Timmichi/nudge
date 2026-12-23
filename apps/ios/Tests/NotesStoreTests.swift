@@ -14,7 +14,7 @@ import Testing
 
     /// GET /v1/notes's answer for these days.
     private static func list(_ days: [String], more: Bool) -> String {
-        let days = days.map { #"{"day":"\#($0)","title":"","firstWords":"Coffee with Noah","faces":[]}"# }
+        let days = days.map { #"{"day":"\#($0)","firstWords":"Coffee with Noah","faces":[]}"# }
         return #"{"days":[\#(days.joined(separator: ","))],"more":\#(more)}"#
     }
 
@@ -86,6 +86,7 @@ import Testing
         APIClient.make(config: config, transport: server, accessToken: { realToken })
     }
 
+    /// With the title a server still sends, which the app leaves alone.
     private func page(_ version: String, _ text: String) -> FakeServer.Answer {
         .json(
             .ok,

@@ -34,7 +34,7 @@ import Testing
         + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}],"#
         + #""notes":[{"day":"2026-12-07","title":"Camping plan","firstWords":"Big Basin","#
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
-        + #"{"day":"2026-12-06","title":"","firstWords":"Noah has a cold","#
+        + #"{"day":"2026-12-06","firstWords":"Noah has a cold","#
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
 
     // Break: a list that hides who a deleted promise was with, or names them apart from the server's line ("Text them
@@ -53,8 +53,8 @@ import Testing
         #expect(friends.map(\.title) == ["Sam Lee"])
         #expect(friends.first?.line.hasSuffix("gone for good Jan 7") == true)
         #expect(reminders.map(\.title) == ["Call the dentist", "Book Sam's train"])
-        // A deleted note (spec 015, item 9) by its name, or its day when it has none.
-        #expect(notes.map(\.title) == ["Camping plan", "Sunday, Dec 6"])
+        // A deleted note (spec 015, item 9) by its day, whether or not the server still sends a title.
+        #expect(notes.map(\.title) == ["Monday, Dec 7", "Sunday, Dec 6"])
     }
 
     // Break: a friend's Restore or Delete now sent to the promise routes (404, so it looks like nothing happened), or
@@ -67,7 +67,7 @@ import Testing
         let reminder = DeletedThing(
             kind: .reminder, thingId: "r1", title: "Call the dentist", deletedAt: .now, wipedOn: "2027-01-07")
         let note = DeletedThing(
-            kind: .note, thingId: "2026-12-07", title: "Camping plan", deletedAt: .now, wipedOn: "2027-01-07")
+            kind: .note, thingId: "2026-12-07", title: "Monday, Dec 7", deletedAt: .now, wipedOn: "2027-01-07")
 
         let restoring = StubTransport(json: #"{"error":"unused"}"#)
         _ = await store(restoring).restore(friend)
