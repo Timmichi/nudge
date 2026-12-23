@@ -2,10 +2,9 @@ import NudgeUI
 import SwiftUI
 
 /// The bottom of every tab (spec 009), one glass group so its pieces morph into each other: one tab bar for every tab;
-/// above it on Today the action bar's pill and the reminders button with the make chips over them, the reminders tray
-/// rising from the button; on the
-/// other tabs Nudge's orb and search, or all in one row once the list has condensed. The box and search ride up on the
-/// keyboard; the rest stays at the bottom.
+/// above it on Today the action bar's pill and the reminders button, the reminders tray rising from the button; on the
+/// other tabs Nudge's orb and search, or all in one row once the list has condensed. The box, with the suggestions over
+/// it (spec 010, "The light open"), and search ride up on the keyboard; the rest stays at the bottom.
 struct BottomChrome: View {
     @Bindable var chrome: ChromeState
     /// The mic's listening; nil in the samples, where the mic does nothing.
@@ -16,6 +15,8 @@ struct BottomChrome: View {
     let tray: AnyView
     /// What Nudge asks after a new reminder, in the make chips' place; nil when nothing is asked.
     let question: AnyView?
+    /// Your friends' first names, for the suggestions over the box.
+    let friendNames: [String]
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
     /// "＋ Reminder": the reminder card.
@@ -32,6 +33,8 @@ struct BottomChrome: View {
     var reopenChat: () -> Bool = { false }
     @Namespace private var glass
     @FocusState private var typing: Bool
+    /// The 3 suggestions over the box, picked again each time it opens.
+    @State private var suggestions: [String] = []
     /// The page's height with nothing docked, and the room above the keyboard last time it was up: the box grows to
     /// half of that room (Tim, 2026-12-15), or half the page while no keyboard has come up (a hardware keyboard).
     @State private var page: CGFloat?
@@ -154,7 +157,10 @@ struct BottomChrome: View {
         .animation(motion, value: question == nil)
         .animation(NudgeMotion.keyboard(), value: chrome.trayTyping)
         .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
-        .onChange(of: chrome.boxOpen) { _, open in typing = open }
+        .onChange(of: chrome.boxOpen) { _, open in
+            typing = open
+            if open { suggestions = ChatWords.suggestions(friends: friendNames) }
+        }
         .onChange(of: searching) { _, now in chrome.searchTyping = now }
         .onChange(of: chrome.searchTyping) { _, now in searching = now }
         .sensoryFeedback(.selection, trigger: chrome.tab)
@@ -324,7 +330,12 @@ struct BottomChrome: View {
 
     private var box: some View {
         VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
-            makeChips
+            // Tapping one fills the box; it doesn't send. They go once you type your own words, which a tap would replace.
+            SuggestionRow(chrome.draft.isEmpty || suggestions.contains(chrome.draft) ? suggestions : []) {
+                chrome.draft = $0
+            }
+            // Across the screen, to its edges, as it scrolls.
+            .padding(.horizontal, -NudgeChrome.keyboardInset)
             if let speaking, speaking.listeningIn == .today {
                 ListeningBar(
                     levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: !onToday,

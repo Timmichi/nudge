@@ -872,12 +872,12 @@ import Testing
         #expect(store.items.isEmpty)
     }
 
-    /// Tapping the action bar reopens today's chat where you left it (spec 010, "One running chat"; Tim, 2026-12-16:
-    /// "when I try to open it, it just opens the text bubble"). With nothing in it today, after New chat, or after
-    /// 3 AM, it's the bare box; words waiting in the chat's box reopen it. Break: the bar always opening the bare box,
-    /// a cleared or yesterday's chat reopened, or waiting words hidden behind the bare box (from /code-review).
-    @Test func theActionBarReopensTodaysChat() async {
-        let now = Now()
+    /// Tapping the action bar opens the whole chat within an hour of your last message, and the light open (the box
+    /// alone) the first time, after an hour with no message, after New chat and after 3 AM (spec 010, "Light or the
+    /// whole chat"); words waiting in the chat's box reopen it. Break: the bar always opening the box, the whole chat
+    /// after an hour or from yesterday, or waiting words hidden behind the box (from /code-review).
+    @Test func theActionBarOpensTheWholeChatWithinTheHour() async {
+        let now = Now(atNoon: true)
         let server = FakeServer([Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-18")])
         let store = ChatStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
@@ -887,12 +887,31 @@ import Testing
         #expect(store.reopens())
         store.draft = ""
         await store.send("Dinner with Noah Fri 7")
+        now.date = now.date.addingTimeInterval(59 * 60)
         #expect(store.reopens())
+        now.date = now.date.addingTimeInterval(2 * 60)
+        #expect(!store.reopens(), "An hour with no message: the light open")
+        await store.send("Dinner with Noah Fri 7")
         store.newChat()
         #expect(!store.reopens())
-        await store.send("Dinner with Noah Fri 7")
-        now.date = now.date.addingTimeInterval(24 * 3600)
-        #expect(!store.reopens())
+    }
+
+    /// The hour counts from the last message even after the app closes. Break: a reopened app always opening the box,
+    /// or always the whole chat.
+    @Test func theHourIsKeptWithTheChat() async {
+        let now = Now(atNoon: true)
+        let first = ChatStore(
+            api: APIClient.make(
+                config: config, transport: FakeServer([Self.dinner(on: "2026-12-18")]), accessToken: { realToken }),
+            defaults: defaults, now: { now.date }, clock: ManualClock())
+        await first.send("Dinner with Noah Fri 7")
+        now.date = now.date.addingTimeInterval(30 * 60)
+        let again = ChatStore(
+            api: APIClient.make(config: config, transport: FakeServer([]), accessToken: { realToken }),
+            defaults: defaults, now: { now.date }, clock: ManualClock())
+        #expect(again.reopens())
+        now.date = now.date.addingTimeInterval(31 * 60)
+        #expect(!again.reopens())
     }
 
     /// Closing and reopening keeps the chat; after 3 AM it starts fresh (spec 010, "One running chat"). Break: the
@@ -914,4 +933,9 @@ import Testing
 /// A clock a test can move forward.
 private final class Now: @unchecked Sendable {
     var date = Date.now
+
+    init(atNoon: Bool = false) {
+        // Noon, so an hour forward never crosses 3 AM.
+        if atNoon, let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: date) { date = noon }
+    }
 }

@@ -45,15 +45,20 @@ final class ActionBoxJourneyTests: XCTestCase {
         bar.tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "The box should bring the keyboard up")
-        let chip = app.buttons["New promise"]
+        let chip = app.buttons.matching(identifier: "suggestion").firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         sleep(1)
         attachScreenshot(named: "box-empty")
 
-        // The box runs from 8 pt under "＋ Promise" to 8 pt under its button, which sits in its bottom-right corner.
+        // The box runs from 8 pt under the suggestions to 8 pt under its button, which sits in its bottom-right corner.
+        // The suggestions go once you type, so its top is measured from its words, which start as far below it as now.
         let button = app.buttons.matching(NSPredicate(format: "label IN {'Talk instead', 'Send'}")).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5))
-        func boxHeight() -> CGFloat { button.frame.maxY - chip.frame.maxY }
+        // Not by its placeholder, which goes once there are words in the box.
+        let field = app.textFields.firstMatch
+        let above = field.frame.minY - chip.frame.maxY
+        XCTAssertGreaterThan(above, 0, "The words should start under the suggestions")
+        func boxHeight() -> CGFloat { button.frame.maxY - field.frame.minY + above }
         XCTAssertGreaterThanOrEqual(boxHeight(), 76, "Empty, the box should be about two lines tall")
 
         // Half the room above the keyboard: from the status bar down to the box's bottom, 8 pt above the keyboard.
