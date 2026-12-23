@@ -16,6 +16,7 @@ import { createLineFinder } from "./modules/notes/find.js";
 import { createKnowsStore } from "./modules/notes/knows.js";
 import { createLineChanger } from "./modules/notes/line-change.js";
 import { createNoteStore } from "./modules/notes/lines.js";
+import { createNoteList } from "./modules/notes/list.js";
 import { createPageStore } from "./modules/notes/pages.js";
 import { createPageSaver } from "./modules/notes/save-page.js";
 import { createReminderStore } from "./modules/reminders/store.js";
@@ -79,7 +80,7 @@ const app = buildApp(
     users,
     friends,
     bubbles: createBubbleStore(pool, ai),
-    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createKnowsStore(pool) },
+    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
     agent: createAgent(pool, ai, {
       on: { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") },

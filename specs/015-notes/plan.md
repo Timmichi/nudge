@@ -52,6 +52,9 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 - `DELETE /notes/:day` (204), `POST /notes/:day/restore` (the page; 404 once its 30 days are up). `GET
   /recently-deleted` gains `notes: [{ day, title, firstWords, deletedAt, wipedOn }]`, with `DELETE
   /recently-deleted/notes/:day` (Delete now); the hourly wipe deletes a page 30 days on, as for promises.
+- By note, for the running list: `GET /notes/list?friendId=&before=<note id>` → `{ notes: [{ id, day, version, lines }],
+  more }`, 30 at a time, newest first, and `GET /notes/one/:id`. The by-day routes stay for the app before the list, where a day means its
+  first note.
 - `GET /notes/search?q=&friendId=&before=` and `GET /friends/:id/notes?before=` → `{ lines: [line + day], more }`:
   newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` (`{ facts, patterns, replaced: [{ lineId, text, until,
   byLineId }] }`, the 5 newest replaced facts, struck through) joins the

@@ -27,6 +27,8 @@ import type { KnowsStore } from "./modules/notes/knows.js";
 import type { LineChanger } from "./modules/notes/line-change.js";
 import { lineRoutes } from "./modules/notes/line-routes.js";
 import type { NoteStore } from "./modules/notes/lines.js";
+import type { NoteList } from "./modules/notes/list.js";
+import { noteListRoutes } from "./modules/notes/list-routes.js";
 import { pageRoutes } from "./modules/notes/page-routes.js";
 import type { PageStore } from "./modules/notes/pages.js";
 import type { PageSaver } from "./modules/notes/save-page.js";
@@ -72,7 +74,7 @@ export interface AppConfig {
   bubbles: BubbleStore;
   // Your notes (notes, note_lines, note_tags). The server passes the real store; tests that don't use notes pass one
   // that's never called.
-  notes: NoteStore & PageStore & PageSaver & NoteBin & LineChanger & LineFinder & KnowsStore;
+  notes: NoteStore & PageStore & PageSaver & NoteBin & NoteList & LineChanger & LineFinder & KnowsStore;
   // Your reminders and their pings (reminders, reminder_pings), and the phones that get them (devices). The server
   // passes the real store; tests that don't use reminders pass one that's never called.
   reminders: ReminderStore & ReminderAnswers & DeviceStore;
@@ -183,6 +185,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       rerollRoutes(config.bubbles, config.users, config.now)(signedIn);
       draftRoutes(config.bubbles, config.users, config.now, config.draftsOn ?? true)(signedIn);
       noteRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
+      noteListRoutes(config.notes, config.users)(signedIn);
       pageRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       lineRoutes(config.notes, config.users)(signedIn);
       findRoutes(config.notes, config.users, config.now)(signedIn);
