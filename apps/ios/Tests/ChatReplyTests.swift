@@ -148,6 +148,56 @@ import Testing
         #expect(store.retryable == nil)
     }
 
+    /// A Retry that failed offers Try again only while the old answer could still be replaced: once its card is saved, or
+    /// saving, a new answer would offer the promise again and drop its "Promised" line. Break: Try again still there,
+    /// or doing something.
+    @Test func noTryAgainOnceTheOldAnswersCardIsSaved() async throws {
+        let held = FakeServer.Held(.json(.created, Self.bubble))
+        let (store, server) = store([
+            Self.talk("Sounds fun.", cards: Self.dinner), .offline, .held(held), .json(.noContent, "{}"),
+            Self.talk("How about Friday?", cards: Self.dinner),
+        ])
+        await store.send("Dinner with Priya")
+        let card = try #require(store.items.last)
+        await store.retry()
+        #expect(store.canTryAgain)
+        let saving = Task { await store.save(card.id, savedWords: "Promised · Dinner with Priya") }
+        await held.sent()
+        #expect(!store.canTryAgain)
+        held.release()
+        await saving.value
+        #expect(!store.canTryAgain)
+        await store.tryAgain()
+        let asked = server.requests.filter { $0.path == "/v1/agent/messages" }.count
+        #expect(asked == 2, "Not asked again")
+        let cards = store.items.compactMap { if case .card(_, let saved) = $0.body { saved } else { nil } }
+        #expect(cards == ["Promised · Dinner with Priya"])
+    }
+
+    /// Try again asks your message, though an idea was tapped since, and its answer comes under it. Break: the idea's
+    /// line taken as the message, so it's marked answered or asked again by Retry.
+    @Test func tryAgainAsksYourMessageAfterAnIdea() async throws {
+        let ideas = FakeServer.Answer.json(
+            .ok,
+            """
+            {"outcome":"answered","line":"2 ideas for Priya","answer":{"kind":"ideas","ideas":[
+            {"text":"Call Priya","details":"","countsAs":"call","friendIds":["p1"]},
+            {"text":"Bring Priya lunch","details":"","countsAs":"give","friendIds":["p1"]}]}}
+            """)
+        let (store, server) = store([ideas, .offline, Self.talk("Sounds fun.")])
+        await store.send("Ideas for Priya")
+        let list = try #require(store.items.last)
+        await store.send("Should I bring wine?")
+        store.pickIdea(0, in: list.id)
+        await store.tryAgain()
+        #expect(try sent(server, 2)["text"] as? String == "Should I bring wine?")
+        let turns = try #require(try sent(server, 2)["turns"] as? [[String: Any]])
+        #expect(turns.contains { $0["text"] as? String == "Call Priya" })
+        let last = store.items.suffix(2)
+        #expect(last.first?.body == .you(text: "Should I bring wine?", answered: true, change: nil))
+        #expect(last.last?.isReply == true)
+    }
+
     /// Stop never hides help: a crisis answer that comes after it still shows the screen, and the words go (from
     /// /code-review). Break: nothing shown, or the words kept.
     @Test func helpShowsEvenAfterStop() async {

@@ -34,6 +34,8 @@ import Observation
     /// A message sent and not answered yet: Try again resends it with the same action id.
     struct Waiting: Equatable {
         let actionId: String
+        /// Your words in the chat.
+        var you = UUID()
         let text: String
         let spoken: Bool
         /// Retry: the answer (its action id) this one takes the place of, once it comes.
@@ -238,27 +240,39 @@ import Observation
         }
         startFreshIfNewDay()
         lastSent = now()
-        await ask(Waiting(actionId: UUID().uuidString, text: words, spoken: spoken), shown: false)
+        await ask(Waiting(actionId: UUID().uuidString, text: words, spoken: spoken))
     }
 
-    /// Try again on "Couldn't reach Nudge": the same message, with the same action id.
+    /// Whether "Couldn't reach Nudge" offers Try again. After a Retry, only while the old answer can still be replaced:
+    /// once its card is saved, a new one would offer it twice.
+    var canTryAgain: Bool {
+        guard let old = unanswered?.replacing else { return unanswered != nil }
+        return items.contains { $0.id == retryable && $0.actionId == old }
+    }
+
+    /// Try again on "Couldn't reach Nudge": the same message, with the same action id. Its words move under anything
+    /// you did since (an idea tapped), so the answer comes under them.
     func tryAgain() async {
-        guard let unanswered, !cooking else { return }
+        guard canTryAgain, let unanswered, !cooking else { return }
         removeTryAgain()
-        await ask(unanswered, shown: true)
+        if let index = items.firstIndex(where: { $0.id == unanswered.you }), unanswered.replacing == nil {
+            items.append(items.remove(at: index))
+        }
+        await ask(unanswered)
     }
 
     private func removeTryAgain() {
         items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
     }
 
-    private func ask(_ message: Waiting, shown: Bool) async {
-        let mine = shown ? items.lastIndex { if case .you = $0.body { true } else { false } } : nil
-        let you = mine.map { items[$0].id } ?? UUID()
+    private func ask(_ message: Waiting) async {
+        let you = message.you
         // Asked again, it isn't also an earlier turn, and nor is the answer it replaces.
         let before = todays.filter { $0.id != you && (message.replacing == nil || $0.actionId != message.replacing) }
-        if mine == nil { startTheDay() }
-        if mine == nil { items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil))) }
+        if !items.contains(where: { $0.id == you }) {
+            startTheDay()
+            items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil)))
+        }
         unanswered = nil
         cooking = true
         asking = message
@@ -433,8 +447,9 @@ import Observation
         if typing?.id == id { stopTyping() }
         lastSent = now()
         await ask(
-            Waiting(actionId: UUID().uuidString, text: text, spoken: false, replacing: items[reply].actionId),
-            shown: true)
+            Waiting(
+                actionId: UUID().uuidString, you: items[you].id, text: text, spoken: false,
+                replacing: items[reply].actionId))
     }
 
     /// One of the app's own lines in the chat (never sent back to Nudge).
@@ -574,7 +589,7 @@ import Observation
             return
         }
         waitingOnConsent = nil
-        await ask(waiting, shown: true)
+        await ask(waiting)
     }
 
     /// Not now: Nudge's AI stays off, and nothing is sent or saved. Your message leaves the chat and goes back in the
@@ -601,9 +616,7 @@ import Observation
             return keep()
         }
         let text = message.text
-        if let index = items.lastIndex(where: { if case .you(text, false, _) = $0.body { true } else { false } }) {
-            items.remove(at: index)
-        }
+        items.removeAll { $0.id == message.you }
         draft = draft.isEmpty ? text : text + "\n" + draft
         say(why)
         keep()

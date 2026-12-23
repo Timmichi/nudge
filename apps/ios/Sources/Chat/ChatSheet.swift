@@ -430,7 +430,7 @@ struct ChatSheet: View {
                 change: change.map { change in ChangeLine(change.words, undone: change.undone) { store.undo(item.id) } }
             )
         case .nudge(let line, let fromAI, _):
-            if line == ChatWords.unreachable, store.unanswered != nil {
+            if line == ChatWords.unreachable, store.canTryAgain {
                 Button {
                     Task { await store.tryAgain() }
                 } label: {
@@ -438,7 +438,9 @@ struct ChatSheet: View {
                 }.buttonStyle(.plain)
             } else {
                 NudgeSaid(
-                    line, fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item),
+                    // With nothing left to try again, it says only what happened.
+                    line == ChatWords.unreachable ? ChatWords.notReached : line,
+                    fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item),
                     looked: looked(item),
                     shown: reduceMotion ? nil : store.typing.flatMap { $0.id == item.id ? $0.shown : nil },
                     actions: item.talk == true ? actions(line, id: item.id) : nil
