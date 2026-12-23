@@ -20,7 +20,7 @@ const SavedNote = Note.extend({
 });
 
 // The Notes tab as one running list (specs/015-notes, "One running list"): notes by their id, where page-routes.ts goes
-// by day for the app before it. Needs your account. `readSoon` asks for Notes' reading call after a save.
+// by day for the app before it. Needs your account. `readSoon` asks for Notes' reading call after a save or a restore.
 export function noteListRoutes(notes: NoteList & PageSaver & NoteBin, users: UserStore, clock: () => Date, readSoon: (userId: string) => void) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
@@ -139,6 +139,7 @@ export function noteListRoutes(notes: NoteList & PageSaver & NoteBin, users: Use
         const real = dayAt(account.timeZone, clock()).date;
         const note = await notes.unbinNote(account.id, account.timeZone, real, request.params.id);
         if (note?.id == null) return reply.code(404).send({ error: "not_found" });
+        readSoon(account.id);
         return reply.send({ ...note, id: note.id });
       },
     );

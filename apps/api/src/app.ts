@@ -90,8 +90,8 @@ export interface AppConfig {
   traces?: AgentTraces | null;
   // Text drafts (AGENT_ENABLED, and "draft" in AGENT_JOBS when set). Tests that don't set it: on.
   draftsOn?: boolean;
-  // Asks for Notes' reading call for an account (the job queue's readSoon): after a page or note line is saved, and
-  // after Allow. Never waited on. Tests that don't use it leave it out.
+  // Asks for Notes' reading call for an account (the job queue's readSoon): after a page or note line is saved,
+  // a note or friend restored, and after Allow. Never waited on. Tests that don't use it leave it out.
   readSoon?: (userId: string) => void;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
   now: () => Date;
@@ -186,7 +186,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
     requireSession(createTokenVerifier(config.auth), (signedIn) => {
       answerBadRequests(signedIn);
       meRoutes(config.users, config.deletion, config.now)(signedIn);
-      friendsRoutes(config.friends, config.users, config.now)(signedIn);
+      friendsRoutes(config.friends, config.users, config.now, readSoon)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now, config.checkIns, config.reminders)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
       changeRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
@@ -197,7 +197,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       noteRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       noteListRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       pageRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
-      lineRoutes(config.notes, config.users)(signedIn);
+      lineRoutes(config.notes, config.users, readSoon)(signedIn);
       findRoutes(config.notes, config.users, config.now)(signedIn);
       defaultPingsRoute(config.users, config.now)(signedIn);
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);

@@ -29,7 +29,9 @@ import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createAgent, jobEnabled, tracesFor } from "./modules/agent/agent.js";
 import { forgetOldWords } from "./modules/ai/calls.js";
+import { fillVectors } from "./modules/ai/note-vectors.js";
 import { readLines } from "./modules/ai/read-lines.js";
+import { voyageFrom } from "./modules/ai/voyage.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
 import { checkInStore } from "./modules/checkin/store.js";
@@ -59,6 +61,8 @@ const pool = createDatabasePool(databaseUrl);
 const stagingRoutes = stagingRoutesAllowed(process.env);
 // Without ANTHROPIC_API_KEY every rhythm nudge comes from the hand-written list.
 const ai = anthropicFrom(process.env, reportProblem);
+// Without VOYAGE_API_KEY nothing goes to Voyage AI, and Notes search goes by words alone.
+const voyage = voyageFrom(process.env);
 const nudges = createNudgeMaker(pool, ai, { pretendDays: stagingRoutes });
 const checkIns = checkInStore(pool, { pretendDays: stagingRoutes });
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
@@ -221,16 +225,23 @@ queue.jobs = await startJobs(
     const error = pingsError ?? ownError;
     if (error !== null) throw error;
   },
-  // Notes' reading call for one person. Message and stack only, as above: never the lines.
+  // Notes' reading call for one person, then their lines' numbers for Notes search, each on its own, so one failing never
+  // stops the other. True when either has more to do. Message and stack only, as above: never the lines.
   async (userId) => {
-    try {
-      return (await readLines(ai, pool, userId, new Date(), jobEnabled(process.env, "read"))) === "more";
-    } catch (error) {
-      const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
-      app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "reading note lines failed");
-      reportProblem("reading one person's note lines failed", `${reason} (account ${userId})`);
-      return false;
-    }
+    const more = async (what: string, run: () => Promise<boolean>): Promise<boolean> => {
+      try {
+        return await run();
+      } catch (error) {
+        const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+        app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, `${what} failed`);
+        reportProblem(`${what} failed`, `${reason} (account ${userId})`);
+        return false;
+      }
+    };
+    const toRead = await more("reading one person's note lines", async () =>
+      (await readLines(ai, pool, userId, new Date(), jobEnabled(process.env, "read"))) === "more");
+    const toNumber = await more("getting the numbers for one person's note lines", () => fillVectors(voyage, pool, userId));
+    return toRead || toNumber;
   },
 );
 if (push === null) {
