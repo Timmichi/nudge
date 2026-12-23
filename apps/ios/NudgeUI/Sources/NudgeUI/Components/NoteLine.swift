@@ -1,5 +1,9 @@
 import SwiftUI
 
+/// When a note's chips end in the "+" that adds a tag: on a line about nobody, always (a whole note's chips, on its own
+/// screen), or never (a note in the list, or one being written).
+public enum NoteAddSpot: Sendable { case whenEmpty, always, never }
+
 /// One line of a day's note, with what Nudge read from it underneath (spec 015; board "Notes/today · tags appear",
 /// "which Sam" and "the date chip", approved 2026-12-20): who it's about, as tags that appear by themselves, and up to
 /// 2 dates code read from its words, with a "?" only when the words were vague (Tim, 2026-12-21). A line about nobody
@@ -9,36 +13,42 @@ public struct NoteLine<Words: View>: View {
     let tags: [NoteTag]
     let dates: [NoteDate]
     let offersSplit: Bool
+    let addSpot: NoteAddSpot
     let act: ((NoteLineAction) -> Void)?
 
     /// - Parameters:
     ///   - words: the line itself, as text on a friend's page or a text field on today's page.
-    ///   - tags: friends, Me, and any "Sam?" or "Who?" Nudge couldn't settle, in the line's order. Empty shows the add
-    ///     spot.
-    ///   - dates: code's reading of the line's date words, in the line's order; up to 2 are shown.
+    ///   - tags: friends, Me, and any "Sam?" or "Who?" Nudge couldn't settle, in the line's order.
+    ///   - dates: code's reading of the date words, in the line's order.
+    ///   - addSpot: when the "+" that adds a tag shows.
     ///   - offersSplit: shows Split into lines under the chips. The screen decides: only a line of more than one
     ///     sentence with a "Who?" or more than 2 people (spec 015, item 8; board "Split into lines", 2026-12-21).
     ///   - act: what a tap in a menu, or on the add spot, asks for; nil draws the same chips with no menus, as the
     ///     snapshot test needs, since menus aren't drawn off screen.
     public init(
-        tags: [NoteTag], dates: [NoteDate] = [], offersSplit: Bool = false, act: ((NoteLineAction) -> Void)?,
-        @ViewBuilder words: () -> Words
+        tags: [NoteTag], dates: [NoteDate] = [], offersSplit: Bool = false, addSpot: NoteAddSpot = .whenEmpty,
+        act: ((NoteLineAction) -> Void)?, @ViewBuilder words: () -> Words
     ) {
         self.words = words()
         self.tags = tags
-        self.dates = Array(dates.prefix(2))
+        self.dates = dates
         self.offersSplit = offersSplit
+        self.addSpot = addSpot
         self.act = act
     }
+
+    private var showsSpot: Bool { addSpot == .always || (addSpot == .whenEmpty && tags.isEmpty) }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             // Every word shown, however tall the line grows: never cut short to fit.
             words.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            ChipFlow(spacing: 6) {
-                ForEach(tags) { tag in self.tag(tag) }
-                if tags.isEmpty { addSpot }
-                ForEach(Array(dates.enumerated()), id: \.offset) { place, date in self.date(date, place: place) }
+            if showsSpot || !tags.isEmpty || !dates.isEmpty {
+                ChipFlow(spacing: 6) {
+                    ForEach(tags) { tag in self.tag(tag) }
+                    if showsSpot { spot }
+                    ForEach(Array(dates.enumerated()), id: \.offset) { place, date in self.date(date, place: place) }
+                }
             }
             if offersSplit { splitButton }
         }
@@ -92,7 +102,9 @@ public struct NoteLine<Words: View>: View {
             } label: {
                 pill(person.calledBy) {
                     PersonPhoto(name: person.name, photo: person.photo, size: 22)
-                        .overlay(Circle().strokeBorder(Pips.color(for: pips), lineWidth: 2))
+                        .overlay {
+                            if let pips { Circle().strokeBorder(Pips.color(for: pips), lineWidth: 2) }
+                        }
                 }
             }
         case .me:
@@ -146,7 +158,7 @@ public struct NoteLine<Words: View>: View {
     }
 
     /// The empty spot at the end of a line about nobody: tap it to tag a friend or Me.
-    @ViewBuilder private var addSpot: some View {
+    @ViewBuilder private var spot: some View {
         let spot = Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(NudgeColor.quiet)
             .frame(width: 26, height: 26)
             .overlay(Circle().strokeBorder(NudgeColor.noteTagSpot, style: dotted))
@@ -204,13 +216,16 @@ extension NoteLine where Words == Text {
 /// The words of a note line: 17 pt, regular, as on the board. Also for the text field on today's page.
 public enum NoteLineFont {
     public static let words = NudgeFont.body(17, .regular, relativeTo: .body)
+    /// A note's words on its own screen: a little larger, with more room between lines (`pageSpacing`).
+    public static let page = NudgeFont.body(18.5, .regular, relativeTo: .body)
+    public static let pageSpacing: CGFloat = 3
 }
 
 /// Who a line is tagged to.
 public struct NoteTag: Identifiable, Sendable {
     public enum Kind: Sendable {
-        /// A friend, with their pips for the ring round their face.
-        case friend(Bubble.Person, pips: Int)
+        /// A friend, with their pips for the ring round their face; nil for no ring, as in the running list.
+        case friend(Bubble.Person, pips: Int?)
         /// You: a practical fact about yourself (spec 015, decision 2).
         case me
         /// Nudge couldn't tell which friend the name means ("Sam", with two Sams): the friends it could be.

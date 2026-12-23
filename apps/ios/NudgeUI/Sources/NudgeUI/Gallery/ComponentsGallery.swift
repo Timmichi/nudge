@@ -57,6 +57,10 @@ public struct ComponentsGallery: View {
                 NudgeKnowsStates()
                 Text("Notes list").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NoteDayRowStates()
+                Text("Notes as one list").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                    .padding(.top, NudgeSpace.l)
+                FriendFilterStates()
+                NoteRowStates()
                 Text("Note line").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NoteLineStates { _ in }
                 NoteLineWhoStates { _ in }
