@@ -15,6 +15,7 @@ const { call, signedUp, friend } = promiseHelpers(() => accounts);
 const TOPICS = [/operation|surgery|hospital/i, /ramen|noodles|food/i, /moving|new flat/i];
 const sent: { texts: string[]; kind: string; within: number }[] = [];
 let down = false;
+let tokens = 5;
 const voyage: Voyage = (texts, kind, within) => {
   sent.push({ texts, kind, within });
   if (down) return Promise.reject(new VoyageError("failed", "Voyage AI didn't answer within 1000 ms"));
@@ -25,7 +26,7 @@ const voyage: Voyage = (texts, kind, within) => {
     vector[511] = Number(/off by (\d+)/.exec(text)?.[1] ?? 1);
     return vector;
   };
-  return Promise.resolve({ vectors: texts.map(numbers), tokens: 5 });
+  return Promise.resolve({ vectors: texts.map(numbers), tokens });
 };
 
 let a: Signed;
@@ -53,6 +54,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   down = false;
+  tokens = 5;
   sent.length = 0;
   a = await signedUp("America/Los_Angeles");
   await allow(a, 3);
@@ -100,14 +102,18 @@ it("shows only the friends picked, lines about all of them first", async () => {
 
 // "The same rules pick which lines a search compares." Break: numbers from before still finding a line that may no
 // longer go to Voyage AI, or another person's.
-it("finds nothing by numbers from before a tag, a note or a friend was removed, nor in another account", async () => {
+it("finds nothing by numbers from before a tag, a fact, a note or a friend was removed, nor in another account", async () => {
   const one = await write(["Priya had surgery"]);
   const two = await write(["Priya is in hospital"]);
+  const fact = await write(["Priya hates hospitals"]);
   await write(["Sam had surgery"]);
   const b = await signedUp("America/Los_Angeles");
   await allow(b, 3);
   expect(await texts("operation", [], b)).toEqual([]);
-  expect(await texts("operation")).toHaveLength(3);
+  expect(await texts("operation")).toHaveLength(4);
+  await call(a, "PATCH", `/v1/notes/lines/${fact.ids[0] ?? ""}`, { known: "you" });
+  await call(a, "PATCH", `/v1/notes/lines/${fact.ids[0] ?? ""}`, { known: "removed" });
+  expect(await texts("operation")).not.toContain("Priya hates hospitals");
   await call(a, "PATCH", `/v1/notes/lines/${one.ids[0] ?? ""}`, { tags: { remove: [priya] } });
   await call(a, "DELETE", `/v1/notes/one/${two.note}`);
   expect(await texts("operation")).toEqual(["Sam had surgery"]);
@@ -156,4 +162,13 @@ it("answers with an empty list when Voyage AI fails or there's no key", async ()
   } finally {
     await keyless.app.close();
   }
+});
+
+// Break: a 500 when only our own record of the request couldn't be written, or a problem no one hears of.
+it("answers with an empty list, and reports it, when the request can't be logged", async () => {
+  await write(["Priya had surgery"]);
+  // More than ai_calls can count, so the insert is refused.
+  tokens = 2 ** 31;
+  expect(await close("operation")).toEqual([]);
+  expect(accounts.reported).toEqual([["getting the numbers for a Notes search failed", expect.stringContaining("out of range") as string]]);
 });

@@ -26,14 +26,18 @@ const dot = (a: Int8Array, b: Int8Array): number => {
   return sum;
 };
 
-export function createCloseFinder(pool: pg.Pool, voyage: Voyage | null): CloseFinder {
-  // The search's numbers, or null when Voyage AI didn't give any.
+// `failed` hears of a problem on our side (the request couldn't be logged), which no search shows. Voyage AI's own failures
+// are in ai_calls.
+export function createCloseFinder(pool: pg.Pool, voyage: Voyage | null, failed: (message: string, reason: string) => void): CloseFinder {
+  // The search's numbers, or null when there are none, whatever went wrong.
   const numbersOf = async (voyage: Voyage, userId: string, search: string): Promise<Int8Array | null> => {
     try {
       return (await numbersFor(voyage, pool, userId, [asSent(search)], "query", WAIT_MS))[0] ?? null;
     } catch (error) {
-      if (error instanceof VoyageError) return null;
-      throw error;
+      if (!(error instanceof VoyageError)) {
+        failed("getting the numbers for a Notes search failed", error instanceof Error ? `${error.name}: ${error.message}` : "unknown error");
+      }
+      return null;
     }
   };
   return {

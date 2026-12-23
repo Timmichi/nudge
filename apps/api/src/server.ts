@@ -72,6 +72,11 @@ const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
   app.log.warn({ err: error }, "readiness check failed");
 });
 
+// Never the search's words, only what went wrong.
+const closeFailed = (message: string, reason: string): void => {
+  app.log.error({ reason }, message);
+  reportProblem(message, reason);
+};
 // Filled in once the job queue has started, below; until then /health/ready reports jobs_not_running.
 const queue: { jobs?: Jobs } = {};
 const allowTestUsers = testSignInAllowed(process.env);
@@ -85,7 +90,7 @@ const app = buildApp(
     users,
     friends,
     bubbles: createBubbleStore(pool, ai),
-    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createCloseFinder(pool, voyage), ...createKnowsStore(pool) },
+    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createCloseFinder(pool, voyage, closeFailed), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
     agent: createAgent(pool, ai, {
       on: { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") },
