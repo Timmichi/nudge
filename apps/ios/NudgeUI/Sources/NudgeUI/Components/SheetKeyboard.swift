@@ -115,7 +115,7 @@ struct KeyboardAwayGestures: UIViewRepresentable {
             tap.delegate = self
             return tap
         }()
-        private lazy var drag: UIPanGestureRecognizer = {
+        lazy var drag: UIPanGestureRecognizer = {
             let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
             drag.cancelsTouchesInView = false
             drag.delaysTouchesEnded = false
@@ -134,14 +134,14 @@ struct KeyboardAwayGestures: UIViewRepresentable {
 
         @objc private func tapped() { SheetKeyboard.putAway() }
 
-        /// Only a drag that sets off clearly downward: one that starts sideways (along the faces) never puts the keyboard
+        /// Only a drag that sets off more down than sideways: one that starts sideways (along the faces) never puts the keyboard
         /// away, however far it drifts down (Tim, 2026-12-23).
         override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard recognizer === drag else { return super.gestureRecognizerShouldBegin(recognizer) }
             return Self.setsOffDown(drag.velocity(in: drag.view))
         }
 
-        static func setsOffDown(_ velocity: CGPoint) -> Bool { velocity.y > 1.5 * abs(velocity.x) }
+        static func setsOffDown(_ velocity: CGPoint) -> Bool { velocity.y > 1.2 * abs(velocity.x) }
 
         /// Down by a thumb's width, more down than sideways.
         @objc private func dragged(_ drag: UIPanGestureRecognizer) {

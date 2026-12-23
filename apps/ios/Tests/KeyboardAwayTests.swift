@@ -12,8 +12,25 @@ struct KeyboardAwayTests {
         typealias Catcher = KeyboardAwayGestures.Catcher
         #expect(Catcher.setsOffDown(CGPoint(x: 0, y: 300)))
         #expect(Catcher.setsOffDown(CGPoint(x: -120, y: 300)))
+        #expect(Catcher.setsOffDown(CGPoint(x: 240, y: 300)))
         #expect(!Catcher.setsOffDown(CGPoint(x: 300, y: 120)))
         #expect(!Catcher.setsOffDown(CGPoint(x: -300, y: 310)))
         #expect(!Catcher.setsOffDown(CGPoint(x: 0, y: -300)))
     }
+
+    /// Break: the sheet's drag no longer asking which way it set off.
+    @Test func theSheetsDragAsksWhichWayItSetOff() {
+        let catcher = KeyboardAwayGestures.Catcher()
+        let drag = MovingDrag()
+        catcher.drag = drag
+        drag.speed = CGPoint(x: 300, y: 120)
+        #expect(!catcher.gestureRecognizerShouldBegin(drag))
+        drag.speed = CGPoint(x: 0, y: 300)
+        #expect(catcher.gestureRecognizerShouldBegin(drag))
+    }
+}
+
+private final class MovingDrag: UIPanGestureRecognizer {
+    var speed = CGPoint.zero
+    override func velocity(in view: UIView?) -> CGPoint { speed }
 }
