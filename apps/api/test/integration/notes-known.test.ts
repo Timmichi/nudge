@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { readLines } from "../../src/modules/ai/read-lines.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { allowAi } from "../support/consent.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // What Nudge knows on a line (specs/015-notes, "What Nudge knows"; tasks S6): the reading call adds a lasting line,
@@ -59,7 +60,7 @@ beforeEach(async () => {
   accounts.clock.now = NOW;
   fact = "Priya is vegetarian";
   a = await signedUp("America/Los_Angeles");
-  await call(a, "POST", "/v1/agent/consent", { allow: true });
+  await allowAi(pool, a.id);
   await friend(a, "Priya");
 });
 afterAll(async () => {

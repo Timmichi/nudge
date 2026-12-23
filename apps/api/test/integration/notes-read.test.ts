@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { readLines } from "../../src/modules/ai/read-lines.js";
+import { CONSENT_VERSION } from "../../src/modules/me/users.js";
 import { type Audience, createKnowsStore, factsFor } from "../../src/modules/notes/knows.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
@@ -65,7 +66,7 @@ const page = async (who: Signed) => (await call(who, "GET", `/v1/notes/${DAY}`))
 const save = async (who: Signed, lines: { id: string; text: string }[]) =>
   call(who, "PUT", `/v1/notes/${DAY}`, { title: null, version: (await page(who)).version, lines });
 const read = (who: Signed) => readLines(ai, pool, who.id, NOW, true);
-const allow = (who: Signed) => call(who, "POST", "/v1/agent/consent", { allow: true });
+const allow = (who: Signed, version = CONSENT_VERSION) => call(who, "POST", "/v1/agent/consent", { allow: true, version });
 // What the AI may get about a friend for that audience: each fact's source line and words.
 const factsAbout = async (who: Signed, friendId: string, audience: Audience = { to: "group" }) =>
   factsFor(audience, (await createKnowsStore(pool).knows(who.id, friendId, DAY))?.facts ?? [], DAY).map((f) => [f.lineId, f.text]);
@@ -462,6 +463,17 @@ describe("readLines", () => {
     await pool.query("delete from ai_calls where user_id = $1", [b.id]);
     await read(b);
     expect(requests.map((r) => r.lines.map((l) => l.text))).toEqual([["Noah's new number is [phone 1]"]]);
+  });
+
+  // Spec 010, "Fixed words": an Allow on older words counts as none. Break: lines sent on words that never said they
+  // would be.
+  it("reads nothing on an Allow from before today's words", async () => {
+    const b = await signedUp("America/Los_Angeles");
+    await allow(b, 1);
+    await save(b, [line("Noah is moving")]);
+    expect([await read(b), requests]).toEqual(["not_allowed", []]);
+    await allow(b);
+    expect([await read(b), requests.length]).toEqual(["read", 1]);
   });
 });
 
