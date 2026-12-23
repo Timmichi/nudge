@@ -25,6 +25,20 @@ enum ChatCalls {
         case offTopic, cannotHelp, unclear, crisis, paused, dailyLimit, noConsent
     }
 
+    /// Nudge's answer, and what the server says it looked at for it (spec 010, "What Nudge looked at").
+    struct Told: Equatable, Sendable {
+        let answer: Answer
+        var looked: [Looked] = []
+    }
+
+    /// A line above Nudge's reply: "Looked at your notes about Noah" (with the friend), or "Checked your Saturday" with
+    /// what code found on that day ("Sat, Dec 26: nothing else planned").
+    struct Looked: Codable, Equatable, Sendable {
+        let text: String
+        let details: [String]
+        let friendId: String?
+    }
+
     /// One earlier turn of the open chat, oldest first.
     struct Turn: Equatable, Sendable {
         enum From: String, Sendable { case you, nudge }
@@ -79,7 +93,7 @@ enum ChatCalls {
     /// `.failed`: Nudge couldn't be reached (503, offline) or too many at once (429, `too_many`).
     static func tell(
         _ api: Client, actionId: String, text: String, spoken: Bool, turns: [Turn], cards: [OpenCard] = []
-    ) async -> Saving.Answer<Answer> {
+    ) async -> Saving.Answer<Told> {
         let sent = turns.suffix(turnsSent).map {
             Operations.tellNudge.Input.Body.jsonPayload.turnsPayloadPayload(
                 from: $0.from == .you ? .you : .nudge, text: String($0.text.prefix(utf16: turnLongest)))
@@ -91,7 +105,12 @@ enum ChatCalls {
                         actionId: actionId, text: text, spoken: spoken, turns: Array(sent),
                         cards: cards.isEmpty ? nil : cards.suffix(openCardsSent).map(sentCard))))
             {
-            case .ok(let ok): return .saved(answer(try ok.body.json))
+            case .ok(let ok):
+                let body = try ok.body.json
+                let looked = (body.looked ?? []).map {
+                    Looked(text: $0.text, details: $0.details, friendId: $0.friendId)
+                }
+                return .saved(Told(answer: answer(body), looked: looked))
             case .badRequest: return .refused("bad_request")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")

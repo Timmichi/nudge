@@ -78,7 +78,7 @@ struct ChatCallsTests {
                 """)
         let answer = await ChatCalls.tell(
             api(transport), actionId: UUID().uuidString, text: "Sam's 10K", spoken: false, turns: [])
-        guard case .saved(.cards(let line, let cards, _)) = answer else {
+        guard case .saved(let told) = answer, case .cards(let line, let cards, _) = told.answer else {
             Issue.record("got \(answer)")
             return
         }
@@ -86,6 +86,28 @@ struct ChatCallsTests {
         #expect(cards.map(\.kind) == [.reminder, .note])
         #expect(cards.first?.day == "2026-12-06")
         #expect(cards.last?.what == "His 10K is on Dec 6")
+    }
+
+    /// What Nudge looked at comes with the answer, as the server wrote it; an older server sends none. Break: the lines
+    /// dropped, or the day line's details lost.
+    @Test func lookedComesWithTheAnswer() async throws {
+        let transport = StubTransport(
+            json: """
+                {"outcome":"answered","line":"Sounds good.","answer":{"kind":"talk","cards":[]},
+                "looked":[{"text":"Looked at your notes about Noah","details":[],"friendId":"n1"},
+                {"text":"Checked your Saturday","details":["Sat, Dec 26: nothing else planned"],"friendId":null}]}
+                """)
+        let answer = await ChatCalls.tell(
+            api(transport), actionId: UUID().uuidString, text: "Noah Saturday", spoken: false, turns: [])
+        guard case .saved(let told) = answer else {
+            Issue.record("got \(answer)")
+            return
+        }
+        #expect(
+            told.looked == [
+                .init(text: "Looked at your notes about Noah", details: [], friendId: "n1"),
+                .init(text: "Checked your Saturday", details: ["Sat, Dec 26: nothing else planned"], friendId: nil),
+            ])
     }
 
     /// Tim, 2026-12-18: "Send Jeun a photo" showed "Just you" with "Counts as Text", and a walk alone counted as a meet
@@ -101,7 +123,7 @@ struct ChatCallsTests {
                 """)
         let answer = await ChatCalls.tell(
             api(transport), actionId: UUID().uuidString, text: "What can I do", spoken: false, turns: [])
-        guard case .saved(.ideas(_, let cards)) = answer else {
+        guard case .saved(let told) = answer, case .ideas(_, let cards) = told.answer else {
             Issue.record("got \(answer)")
             return
         }
@@ -110,6 +132,6 @@ struct ChatCallsTests {
     }
 }
 
-extension Saving.Answer where Value == ChatCalls.Answer {
-    fileprivate var offTopic: Bool { if case .saved(.offTopic) = self { true } else { false } }
+extension Saving.Answer where Value == ChatCalls.Told {
+    fileprivate var offTopic: Bool { if case .saved(let told) = self, told.answer == .offTopic { true } else { false } }
 }

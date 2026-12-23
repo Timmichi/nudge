@@ -19,6 +19,8 @@ struct ChatSheet: View {
     @State private var gaveKeyboard = false
     /// "＋ Promise" in the box: the chat closes and the promise card opens.
     let onPromise: () -> Void
+    /// A friend's page, from "Looked at your notes about Noah": the chat closes first.
+    let openFriend: (String) -> Void
     let close: () -> Void
     @FocusState private var typing: Bool
     /// The box as a card's editor has its own focus, so switching from your message to the card's words keeps the
@@ -47,6 +49,7 @@ struct ChatSheet: View {
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Clear chat's confirm is up.
     @State private var clearing = false
     /// The cards from days before that were tapped open, from their one line.
@@ -132,7 +135,9 @@ struct ChatSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: NudgeSpace.m) {
                     if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
-                    ForEach(store.items[..<exchangeStart]) { item in row(item, earlier: earlier).id(item.id) }
+                    ForEach(store.items[..<exchangeStart]) { item in
+                        if !waits(item) { row(item, earlier: earlier).id(item.id) }
+                    }
                     // What came before ends above the fade under the header, so at rest none of it shows. A row of its
                     // own: as the exchange's padding, it came along when the chat scrolled to the exchange.
                     if hasEarlier { Color.clear.frame(height: NudgeSpace.xxl) }
@@ -247,7 +252,9 @@ struct ChatSheet: View {
                     withAnimation(NudgeMotion.settle) { scroll.scrollTo(before, anchor: .bottom) }
                 }
             }
-            ForEach(store.items[exchangeStart...]) { item in row(item, earlier: earlier).id(item.id) }
+            ForEach(store.items[exchangeStart...]) { item in
+                if !waits(item) { row(item, earlier: earlier).id(item.id) }
+            }
             if store.cooking { NudgeCooking().id("cooking") }
             if store.waitingOnConsent != nil { consent.id("consent") }
             Color.clear.frame(height: 1).id(Self.end)
@@ -304,7 +311,7 @@ struct ChatSheet: View {
                 } else {
                     ActionBox(
                         text: $store.draft, listening: false, onSoftPage: true, typing: $typing, onSpeak: speak,
-                        onSend: send, tallest: 160)
+                        onSend: send, tallest: 160, onStop: store.cooking ? { store.stop() } : nil)
                 }
             }
             .padding(NudgeChrome.keyboardInset)
@@ -430,9 +437,13 @@ struct ChatSheet: View {
                     NudgeSaid(line, fromAI: false)
                 }.buttonStyle(.plain)
             } else {
-                NudgeSaid(line, fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item))
-                    .reportable(
-                        line, id: fromAI ? item.actionId : nil, report: report)
+                NudgeSaid(
+                    line, fromAI: fromAI, offer: offer(after: item.id), notes: ChatWords.noteDays(item),
+                    looked: looked(item),
+                    shown: reduceMotion ? nil : store.typing.flatMap { $0.id == item.id ? $0.shown : nil },
+                    actions: item.talk == true ? actions(line, id: item.id) : nil
+                )
+                .reportable(line, id: fromAI ? item.actionId : nil, report: report)
             }
         case .card(let card, let saved) where earlier.contains(item.id) && !opened.contains(item.id):
             // From a day before: one line (spec 010, "History"). Saved, it opens the card in place; not saved, its words
@@ -623,6 +634,26 @@ struct ChatSheet: View {
 
     /// "Add a time?" after Nudge's line while its card has no time, and "Which day works?" after "Here's a plan." while
     /// an idea's card has no day; once it's there, the link goes but keeps its space.
+    /// What Nudge looked at, above its reply: a notes line opens the friend's page; a day line opens in place.
+    private func looked(_ item: ChatItem) -> [LookedLine] {
+        (item.looked ?? []).map { looked in
+            LookedLine(looked.text, details: looked.details, open: looked.friendId.map { id in { openFriend(id) } })
+        }
+    }
+
+    /// Copy under every talk reply; Retry only under the newest, while nothing of it is saved.
+    private func actions(_ line: String, id: UUID) -> NudgeSaid.Actions {
+        NudgeSaid.Actions(
+            copy: { UIPasteboard.general.string = ReplyFormat.plain(line) },
+            retry: store.retryable == id && !store.busy ? { Task { await store.retry() } } : nil)
+    }
+
+    /// While a reply is typed out, what came with it (its cards) waits until the words are done.
+    private func waits(_ item: ChatItem) -> Bool {
+        guard !reduceMotion, let typing = store.typing, item.id != typing.id else { return false }
+        return item.actionId != nil && item.actionId == typing.actionId
+    }
+
     private func offer(after line: UUID) -> NudgeSaid.Offer? {
         if let card = store.dayOffer(after: line) {
             return .init(ChatWords.whichDay) { startEdit(card, .day) }

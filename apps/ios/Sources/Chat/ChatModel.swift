@@ -155,6 +155,10 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
     /// On Nudge's talk reply, the days (YYYY-MM-DD) of the saved notes its words used. Optional, so chats kept before it
     /// still load.
     var notes: [String]?
+    /// On Nudge's reply, what the server says it looked at for it. Optional, so chats kept before it still load.
+    var looked: [ChatCalls.Looked]?
+    /// Nudge's reply is a talk reply: Copy and Retry go under it. Optional, so chats kept before it still load.
+    var talk: Bool?
 }
 
 /// The chat's words that aren't the model's (spec 010, "Fixed words"), and how the app words a change.
@@ -300,6 +304,14 @@ extension StringProtocol {
 extension ChatItem {
     /// A day's divider.
     var isDay: Bool { if case .day = body { true } else { false } }
+
+    /// Nudge's own reply to a message: the model's line, or its ideas.
+    var isReply: Bool {
+        switch body {
+        case .nudge(_, true, _), .ideas: true
+        default: false
+        }
+    }
 }
 
 extension ChatWords {
