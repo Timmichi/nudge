@@ -45,10 +45,8 @@ import Testing
     @Test(arguments: [
         "Pick up Sam", "Pick up Sam at 5", "Get Sam from the airport", "Get Sam home", "Get milk from Sam",
         "Get back to Sam", "Get ready for Sam's party", "Get tickets to Sam's show", "Pick up the kids with Sam",
-        "Pick up Sam's kids from school", "Buy Sam's mom flowers",
-        "Pick up Sam around 5", "Pick up Sam 5pm", "Pick up Sam early", "Pick up Sam tmrw",
-        "Pick up Sam outside school",
-        "Pick up Sam (airport)", "Pick up Sam then get gas", "Get Sam around 5", "Get Sam 5pm", "Get Sam (airport)",
+        "Pick up Sam's kids from school", "Buy Sam's mom flowers", "Pick up Sam around 5", "Pick up Sam 5pm",
+        "Pick up Sam early", "Pick up Sam tmrw", "Pick up Sam outside school", "Pick up Sam (airport)", "Pick up Sam then get gas", "Get Sam around 5", "Get Sam 5pm", "Get Sam (airport)",
         "Get Sam then get gas", "Buy flowers for Sam's mom", "Order a cake for Sam's sister",
         "Buy a present for Sam's kids", "Buy flowers for Sam's mom's birthday", "Buy an outfit for Sam's wedding",
         "Get dressed for Sam's party", "Get a haircut before seeing Sam", "Order tires Sam recommended",
@@ -80,6 +78,7 @@ import Testing
         "Call Sam's mom", "Call mom before Sam lands", "Call the plumber while Sam is at work", "Text mom, then Sam",
         "Call the plumber about Sam", "Call off lunch with Sam", "Callback",
         "Call mom/Sam", "Call the plumber Sam likes", "Pick a gift for Sam", "🏀", "",
+        "Call the bank with Sam", "Call to book Sam a haircut",
     ])
     func anythingElseAsksNothing(_ what: String) {
         #expect(ask(what) == nil)

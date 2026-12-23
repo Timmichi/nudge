@@ -121,8 +121,11 @@ private struct Words {
         }
         let before = rest[..<name.lowerBound]
         guard let last = before.last else { return true }
-        // "Call back Sam", "Meet up with Sam", "Call mom and Sam", "Call to wish Sam luck".
-        return (Self.beforeThem.contains(last.key) || (before.count == 2 && next == "to"))
+        // "Call back Sam", "Meet up with Sam", "Call mom and Sam", "Call to wish Sam luck"; not "Call the bank with Sam" nor
+        // "Call to book Sam a haircut".
+        let calls = ["call", "text"].contains(all[verb].key)
+        return (Self.beforeThem.contains(last.key) && !(calls && last.key == "with" && before.count > 1)
+            || (before.count == 2 && next == "to" && Self.saying.contains(last.key)))
             && !before.contains { $0.ends || Self.elsewhere.contains($0.key) }
     }
 
@@ -208,6 +211,8 @@ private struct Words {
     private static let notAThing: Set<String> = gettingAnywhere.union(["and", "for", "with"])
     /// Right before the friend when it's them you call, text, visit or meet.
     private static let beforeThem: Set<String> = ["with", "back", "up", "and", "&"]
+    /// "Call to wish Sam luck": said to the friend, on the call.
+    private static let saying: Set<String> = ["wish", "thank", "congratulate", "ask", "tell"]
     /// Between "Call" and the friend: the call is to someone else, and Sam only comes up in it.
     private static let elsewhere: Set<String> = [
         "about", "before", "after", "when", "while", "if", "until", "till", "because", "than", "like",
@@ -238,7 +243,6 @@ private struct Words {
         "today", "tomorrow", "tonight", "by", "before", "after", "on", "at", "from", "this", "next", "in", "when",
         "while", "if", "then", "until", "till", "around", "near", "outside", "inside", "early", "late", "later", "soon",
         "now", "asap", "noon", "midnight", "tmrw", "tmr", "tmw", "tonite", "mon", "tue", "tues", "wed", "thu", "thur",
-        "thurs", "fri", "sat", "monday", "tuesday", "wednesday", "thursday", "friday",
-        "saturday", "sunday",
+        "thurs", "fri", "sat", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     ]
 }
