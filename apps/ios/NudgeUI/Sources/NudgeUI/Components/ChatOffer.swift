@@ -84,8 +84,8 @@ public struct ChatTalkStates: View {
         ChatCard(eyebrow: "New promise · Priya", saved: saved) {
             ChatPromiseFields(
                 what: "Dinner to celebrate the new job", details: "The Thai place on Valencia", who: "Priya",
-                day: "Sat, Dec 26", time: "7:00 PM", countsAs: .meetUp, reminder: nil, editing: editing,
-                guessed: guessed, saved: saved != nil
+                day: "Sat, Dec 26", time: "7:00 PM", countsAs: .meetUp, reminder: "Sat 6:00 PM",
+                editing: editing, guessed: guessed, saved: saved != nil
             ) { _ in }
         } footer: {
             ChatOfferButtons("Promise it", notNow: notNow, onSave: {}, onNotNow: {})

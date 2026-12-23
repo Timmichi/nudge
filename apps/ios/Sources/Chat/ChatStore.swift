@@ -21,6 +21,8 @@ import Observation
     /// Cards being saved, and the parts a message just changed (lit for a moment).
     private(set) var saving: Set<UUID> = []
     private(set) var lit: [UUID: Set<ChatPromisePart>] = [:]
+    /// The pings the server gives a promise with none of its own, by its day and time ("2026-12-18 19:00").
+    private var usualPings: [String: [ProposedCard.Ping]] = [:]
     /// Why a card's save didn't go through, shown on it.
     private(set) var problems: [UUID: String] = [:]
     /// The part of a card being changed by hand, while it is (`ChatEditing.swift`).
@@ -473,7 +475,9 @@ import Observation
         switch answer {
         case .saved:
             if let index = items.firstIndex(where: { $0.id == id }) {
-                items[index].body = .card(card, saved: savedWords)
+                var made = card
+                made.savedPings = remindMe(card)
+                items[index].body = .card(made, saved: savedWords)
                 if let proposed = items[index].proposed {
                     let edited = Self.ordered(proposed.byHand + Self.edited(from: proposed.card, to: card))
                     // Never waited on: the card is saved whatever this answers. Tried again as a save is; the server
@@ -494,6 +498,34 @@ import Observation
         }
     }
 
+    /// When a promise card's reminder pings, as its save makes it: its own pings still to come, else the server's usual
+    /// ones, and none with no time. nil while the usual ones aren't read, or once one of them has passed.
+    func remindMe(_ card: ProposedCard) -> [ProposedCard.Ping]? {
+        if let saved = card.savedPings { return saved }
+        let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
+        if !ahead.isEmpty { return ahead }
+        guard let day = card.day, let time = card.time else { return [] }
+        // One that has passed since it was read isn't what the save gets any more.
+        guard let usual = usualPings["\(day) \(time)"], usual.allSatisfy({ Self.isAhead($0, of: now()) }) else {
+            return nil
+        }
+        return usual
+    }
+
+    /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
+    /// the next time the card shows.
+    func readUsualPings(_ card: ProposedCard) async {
+        guard card.kind == .promise, let day = card.day, let time = card.time, remindMe(card) == nil,
+            let read = await ReminderCalls.promiseDefaults(api, day: day, time: time)
+        else { return }
+        usualPings["\(day) \(time)"] = read.map { .init(day: $0.day, time: $0.time) }
+            .filter { Self.isAhead($0, of: now()) }
+    }
+
+    private nonisolated static func isAhead(_ ping: ProposedCard.Ping, of now: Date) -> Bool {
+        ReminderWords.moment(ReminderItem.Ping(day: ping.day, time: ping.time)).map { $0 > now } ?? false
+    }
+
     /// A promise is made as by hand, with the pings Nudge read from what was said ("remind me at 6") still to come, or
     /// else the server's default; a reminder and a note line go to their own routes.
     private nonisolated static func saveOnce(_ api: Client, _ card: ProposedCard, id: String) async
@@ -510,8 +542,8 @@ import Observation
                 text: card.what, details: card.details, countsAs: card.kindOfPromise, day: day, time: card.time,
                 place: "", friendIds: card.friendIds)
             // A ping passed since Nudge answered is left out: the server refuses a ping in the past.
-            let pings = card.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
-                .filter { ping in ReminderWords.moment(ping).map { $0 > .now } ?? false }
+            let pings = card.pings.filter { isAhead($0, of: .now) }
+                .map { ReminderItem.Ping(day: $0.day, time: $0.time) }
             return await PromiseCalls.make(api, id: id, fields, reminder: pings.isEmpty ? nil : .pings(pings))
                 .map { _ in Saving.Saved() }
         }

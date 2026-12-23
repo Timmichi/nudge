@@ -47,6 +47,21 @@ struct ChatTests {
                 == "Moved to Sun 20, Time 8 PM and more")
     }
 
+    /// A promise's Remind me changed by talking gets its words too, as its row shows it. Break: "No change" under
+    /// "remind me at 5 instead".
+    @Test func theChangeLineSaysAPromisesNewReminder() {
+        var before = promise()
+        before.pings = [.init(day: "2026-12-18", time: "18:00")]
+        var after = before
+        let line = { ChatWords.change(from: before, to: after, today: "2026-12-16", name: { _ in "Sam" }) }
+        after.pings = [.init(day: "2026-12-18", time: "17:00")]
+        #expect(line() == "Reminder 5 PM")
+        after.pings = [.init(day: "2026-12-17", time: "18:00")]
+        #expect(line() == "Reminder Thu 17 6 PM")
+        after.pings = []
+        #expect(line() == "Usual reminder")
+    }
+
     /// The chat starts fresh at 3 AM (spec 010, "One running chat"). Break: a chat at 1 AM counted as the new day.
     @Test func theChatsDayStartsAt3AM() throws {
         var calendar = Calendar(identifier: .gregorian)
