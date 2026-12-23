@@ -202,7 +202,7 @@ They/them, set by you on Add a friend or Edit friend, or nothing.
   (Coming up's own list).
 - Gives back: `{ "from": "2026-12-26", "to": "2026-12-27", "of": 2, "days": [{ "day": "2026-12-26", "items": [{
   "ref": "p4", "type": "promise", "line": "Dinner with Priya", "time": "19:00", "state": "open", "friends": ["f2"] },
-  { "ref": "r2", "type": "reminder", "line": "Get Priya a card", "time": "", "friends": ["f2"] }] }] }`. At most 30
+  { "ref": "r2", "type": "reminder", "line": "Get Priya a card", "time": "", "state": "open", "friends": ["f2"] }] }] }`. At most 30
   things; today's open nudges too, as `"type": "nudge"`.
 - Never: birthdays (spec decision 11), details, pings.
 
