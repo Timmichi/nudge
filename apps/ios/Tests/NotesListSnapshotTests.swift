@@ -22,4 +22,22 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(
             FriendFilterStates(), named: "friend-filter-\(scheme == .dark ? "dark" : "light")", scheme)
     }
+
+    /// Break: Save as strong with nothing to save, the chips missing under the words, or the mic on both rows.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteBox(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(NoteBoxStates(), named: "note-box-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: the question under the mic, or "42 left" pushing Save off the box.
+    @Test func noteBoxLargeText() async throws {
+        try await assertSnapshot(NoteBoxStates(), named: "note-box-large-text", .light, typeSize: .accessibility2)
+    }
+
+    /// Break: an example stretched across the page, or its words cut.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteExamples(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NoteExamplesStates(), named: "note-examples-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
 }
