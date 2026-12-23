@@ -124,6 +124,15 @@ describe("POST /v1/bubbles/:id/undo", () => {
     expect((await keep(a, lunch)).json()).toMatchObject({ stars: { kind: 160, keptYourWord: 80 } });
   });
 
+  // Break: someone the move took off coming back last instead of in their old place.
+  it("brings back someone the move took off in their old place", async () => {
+    const priya = await friend(a, "Priya");
+    const mom = await friend(a, "Mom");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya, mom] })).json<{ id: string }>().id;
+    const moved = changeOf(await call(a, "PATCH", `/v1/bubbles/${lunch}`, { day: "2026-12-13", friendIds: [sam, mom], actionId: randomUUID() }));
+    expect((await undo(a, lunch, moved)).json()).toMatchObject({ friends: [{ id: sam }, { id: priya }, { id: mom }] });
+  });
+
   // Break: the award lost when the promise it was passed on to is undone too (A paid, then B, then C).
   it("passes the award on again when the one it went to is undone", async () => {
     const priya = await friend(a, "Priya");

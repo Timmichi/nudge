@@ -11,6 +11,12 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 })
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const patch = (who: Signed, id: string, body: object) => call(who, "PATCH", `/v1/bubbles/${id}`, body);
+// Who's on a promise as Coming up lists them, read again.
+const friendsOn = async (id: string) => {
+  type Listed = { items: { promise: { id: string; friends: { id: string }[] } }[] };
+  const listed = (await call(a, "GET", "/v1/coming-up")).json<{ days: Listed[] }>().days.flatMap((d) => d.items);
+  return listed.find((i) => i.promise.id === id)?.promise.friends.map((f) => f.id);
+};
 
 // Thursday 10 December 2026, 10 am in Paris; Basketball with Sam is on Saturday the 12th.
 const thursday = new Date("2026-12-10T09:00:00Z");
@@ -142,6 +148,29 @@ describe("PATCH /v1/bubbles/:id", () => {
     await patch(a, basketball, { friendIds: [sam, priya] });
     await pool.query("update bubble_members set state = 'cancelled' where bubble_id = $1 and friend_id = $2", [basketball, sam]);
     expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "not_open" });
+  });
+
+  // The app's "Saved · Undo" sends everyone again, in the old order. Break: a friend put back coming last once it's read
+  // again, instead of in their old place.
+  it("puts a friend taken off and put back in their old place", async () => {
+    const priya = await friend(a, "Priya");
+    const mom = await friend(a, "Mom");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya, mom] })).json<{ id: string }>().id;
+    await patch(a, lunch, { friendIds: [sam, mom] });
+    await patch(a, lunch, { friendIds: [sam, priya, mom] });
+    expect(await friendsOn(lunch)).toEqual([sam, priya, mom]);
+  });
+
+  // Break: a friend back from Recently deleted jumping to the front, because who's on it was changed meanwhile.
+  it("keeps the place of a friend in Recently deleted", async () => {
+    const priya = await friend(a, "Priya");
+    const mom = await friend(a, "Mom");
+    const leo = await friend(a, "Leo");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya, mom] })).json<{ id: string }>().id;
+    await call(a, "DELETE", `/v1/friends/${priya}`);
+    await patch(a, lunch, { friendIds: [sam, mom, leo] });
+    await call(a, "POST", `/v1/friends/${priya}/restore`);
+    expect(await friendsOn(lunch)).toEqual([sam, priya, mom, leo]);
   });
 
   // Break: the last friend taken off, which leaves a promise for nobody (or deletes it).
