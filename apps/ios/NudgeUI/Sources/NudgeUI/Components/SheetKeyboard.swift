@@ -8,6 +8,23 @@ enum SheetKeyboard {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
+    /// Scrolls the fields `field` is in so the line with its cursor shows above `visibleBottom` (on screen), with room
+    /// for the "9 left" under it, when it has grown below it. Only down, and no further than the fields go.
+    @MainActor
+    static func showCaret(of field: UITextView, above visibleBottom: CGFloat) {
+        guard field.isFirstResponder, let end = field.selectedTextRange?.end else { return }
+        // The scroll view the field sits in (a field of several lines is a scroll view of its own).
+        var view = field.superview
+        while let next = view, !(next is UIScrollView) { view = next.superview }
+        guard let scroller = view as? UIScrollView else { return }
+        let caret = field.convert(field.caretRect(for: end), to: nil)
+        let under = caret.maxY + NudgeSpace.xxl - visibleBottom
+        guard under > 0 else { return }
+        let furthest = scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height
+        let y = min(scroller.contentOffset.y + under, max(furthest, scroller.contentOffset.y))
+        scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: y), animated: true)
+    }
+
     /// Runs `change` once the field has drawn what was typed. Set back in the same frame, the field never sees the
     /// words change, and keeps showing what wasn't kept (a Return the sheet ran).
     @MainActor
@@ -200,9 +217,15 @@ public struct SheetTitleReturn {
 
 extension EnvironmentValues {
     @Entry var sheetTitleReturn: SheetTitleReturn?
+    @Entry var sheetTitleLines = 1
 }
 
 extension View {
+    /// The sheet's title keeps room for `lines` lines and its "9 left", typed in or not, so nothing under it moves as
+    /// its words wrap or near the limit: a new promise's title, typed in as it opens (text-field sweep, 2026-12-22).
+    /// Put it on the `NudgeSheet` itself.
+    public func sheetTitleLines(_ lines: Int) -> some View { environment(\.sheetTitleLines, lines) }
+
     /// Return in this sheet's title says `label` and runs `action`, with the keyboard kept up; `typing` gives the title
     /// the keyboard and says when it has it; `findsNames` while the title finds a person by name, so it isn't
     /// autocorrected. Put it on the `NudgeSheet` itself: every sheet title under it takes it.

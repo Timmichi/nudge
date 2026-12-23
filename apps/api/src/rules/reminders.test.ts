@@ -6,8 +6,8 @@ import {
   defaultReminderPings,
   inTray,
   momentOf,
+  movedPings,
   newDayDate,
-  newDayPing,
   promiseMoment,
   reminderDay,
   shiftPings,
@@ -101,8 +101,8 @@ describe("a promise's default pings", () => {
 });
 
 describe("a reminder's default pings", () => {
-  // F11: "With no time picked it pings at 9 AM, or an hour from now if 9 AM has passed." Break: a 9 AM in the past
-  // offered, or "an hour from now" not rounded to a minute the card can show.
+  // A ping asked for on a day with no time ("ping me Friday") is at 9 AM, or an hour from now once 9 AM has passed.
+  // Break: a 9 AM in the past offered, or "an hour from now" not rounded to a minute the card can show.
   it("is 9 AM on the day picked, or an hour from now once 9 AM has passed", () => {
     expect(defaultReminderPings(NY, MON_10AM, { day: "2026-12-17" })).toEqual([{ day: "2026-12-17", time: "09:00" }]);
     expect(defaultReminderPings(NY, at(NY, "2026-12-14", "08:00"), { day: "2026-12-14" })).toEqual([
@@ -113,20 +113,20 @@ describe("a reminder's default pings", () => {
     ]);
   });
 
-  // The day Today shows ends at 3 AM: at 1:30 AM on Tuesday it's still Monday, so a blank card for today pings an hour
-  // from now, not Tuesday at 9 AM. Break: the calendar date used for today.
+  // One-tap Remind me ("Smaller rules": today at the default time). The day Today shows ends at 3 AM: at 1:30 AM on
+  // Tuesday it's still Monday, so it pings an hour from now, not Tuesday at 9 AM. Break: the calendar date used for
+  // today.
   it("reads today as the day the app shows, until 3 AM", () => {
     expect(defaultReminderPings(NY, at(NY, "2026-12-15", "01:30"), {})).toEqual([{ day: "2026-12-15", time: "02:30" }]);
   });
 
-  // F11a and spec 1: "With WHEN IT HAPPENS set ('Noah leaves for Indonesia', Mar 28), it pings a week before at 9 AM";
-  // "less than a week away pings today at 9 AM (or an hour from now)". Break: the week counted from today, not back
-  // from the day, or a ping before today offered.
-  it("is a week before WHEN IT HAPPENS at 9 AM, or today when that's sooner", () => {
-    expect(defaultReminderPings(NY, MON_10AM, { happensOn: "2027-03-28" })).toEqual([{ day: "2027-03-21", time: "09:00" }]);
-    expect(defaultReminderPings(NY, MON_10AM, { happensOn: "2026-12-18" })).toEqual([{ day: "2026-12-14", time: "11:00" }]);
-    expect(defaultReminderPings(NY, at(NY, "2026-12-14", "07:00"), { happensOn: "2026-12-18" })).toEqual([
-      { day: "2026-12-14", time: "09:00" },
+  // Spec 1 (Tim, 2026-12-22): "A reminder pings only when it has a time"; "No ping is ever added by itself", never a
+  // week before. Break: the old week-before default ("Noah leaves for Indonesia", Mar 28, pinging Mar 21) coming back.
+  it("is none for a day with no time, and that day at the time with one", () => {
+    expect(defaultReminderPings(NY, MON_10AM, { happensOn: "2027-03-28" })).toEqual([]);
+    expect(defaultReminderPings(NY, MON_10AM, { happensOn: "2026-12-18" })).toEqual([]);
+    expect(defaultReminderPings(NY, MON_10AM, { happensOn: "2026-12-24", time: "18:00" })).toEqual([
+      { day: "2026-12-24", time: "18:00" },
     ]);
   });
 });
@@ -148,8 +148,8 @@ describe("the tray", () => {
   const photos = { day: "2026-12-20", pings: [{ day: "2026-12-18", time: "09:00" }] };
 
   // Spec 2 and 4: "Friday's ping comes, it's in the tray from Friday, marked 'Sun'", and stays until ticked; No day
-  // yet is never in it. Break: the tray reading the reminder's day instead of its first ping's, or dropping it after
-  // its day.
+  // yet is in it every day (Tim, 2026-12-22). Break: the tray reading the reminder's day instead of its first ping's
+  // when that is earlier, dropping it after its day, or leaving out one with no day.
   it("holds a reminder from its first ping's day until it's ticked", () => {
     expect(["2026-12-17", "2026-12-18", "2026-12-20", "2026-12-30"].map((d) => inTray(photos, d))).toEqual([
       false,
@@ -157,7 +157,14 @@ describe("the tray", () => {
       true,
       true,
     ]);
-    expect(inTray({ day: null, pings: [] }, "2026-12-18")).toBe(false);
+    expect(inTray({ day: null, pings: [] }, "2026-12-18")).toBe(true);
+  });
+
+  // Spec 1 and 4 (Tim, 2026-12-22): a day with no ping "waits quietly in the tray on its day", from its day, "ping or
+  // not". Break: the tray still asking for a first ping, so a day-only reminder never shows.
+  it("holds a reminder with no ping from its day", () => {
+    const jersey = { day: "2026-12-24", pings: [] };
+    expect(["2026-12-23", "2026-12-24", "2026-12-28"].map((d) => inTray(jersey, d))).toEqual([false, true, true]);
   });
 });
 
@@ -186,9 +193,24 @@ describe("New day", () => {
     expect(newDayDate("next_week", today)).toBe(dates.next_week);
   });
 
-  // Spec 5: "A day moves the reminder there with one ping that day at 9 AM."
-  it("pings that day at 9 AM", () => {
-    expect(newDayPing("2026-12-19")).toEqual({ day: "2026-12-19", time: "09:00" });
+});
+
+describe("a reminder's day moving", () => {
+  // "The day and its pings": "Noah's moves to Sat Apr 3, so 'a week before' at 9 AM moves from Mar 21 to Mar 27. A
+  // ping that would then be in the past is left off." Break: pings left where they were, a moved ping changing its
+  // clock time, or a ping in the past kept.
+  it("moves each ping as many days as the day, at the same time, leaving off any in the past", () => {
+    const noah = [
+      { day: "2027-03-21", time: "09:00" },
+      { day: "2027-03-27", time: "18:00" },
+    ];
+    expect(movedPings(NY, MON_10AM, noah, "2027-03-28", "2027-04-03")).toEqual([
+      { day: "2027-03-27", time: "09:00" },
+      { day: "2027-04-02", time: "18:00" },
+    ]);
+    // "Send Sam the photos", Sun Dec 20 with a ping Friday Dec 18 at 9 AM, moved on Mon Dec 14 to Tue Dec 15: Sunday
+    // 9 AM the 13th is gone, so no ping.
+    expect(movedPings(NY, MON_10AM, [{ day: "2026-12-18", time: "09:00" }], "2026-12-20", "2026-12-15")).toEqual([]);
   });
 });
 

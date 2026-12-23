@@ -155,24 +155,58 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ChatLinesStates(), named: "chat-lines-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
+    /// A reply's light formatting (spec 010, "How replies look"): paragraphs, a list whose bold leads sit on their own
+    /// lines, a mark it doesn't use shown as written, and the reply halfway typed out with the rest keeping its place.
+    /// Break: "**" or "- " showing, a bold lead joining the words under it, or the unseen words taking no room.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func replyText(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(ReplyTextStates(), named: "reply-text-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Nudge's replies (spec 010, "The chat feels like an agent"; board frames 2 and 3): plain text across the sheet with
+    /// a short list whose bold leads sit on their own lines, "Looked at your notes about Noah" above, the AI tag, Copy
+    /// and Retry under it; your long message in its soft bubble; a reply being typed out with "Checked your Saturday"
+    /// open. Break: the reply back in a bubble or beside a mark, the list marks showing as "**" or "-", the unseen
+    /// words of a typed-out reply showing or taking no room, or Copy and Retry showing before the words are done.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatReplies(_ scheme: ColorScheme) async throws {
+        let mode = scheme == .dark ? "dark" : "light"
+        try await assertSnapshot(ChatReplyStates([.reply]), named: "chat-replies-\(mode)", scheme)
+        try await assertSnapshot(ChatReplyStates([.typing]), named: "chat-replies-typing-\(mode)", scheme)
+    }
+
+    /// The chat's history and its light open (spec 010, "History", "The light open"; board frames 1 and 4): Earlier, a
+    /// day divider, older cards shrunk to one line (promised in maroon, not saved quiet, a long one's words cut, its day and time whole),
+    /// today's divider with the line that Nudge starts fresh, and the suggestions in one row. Break: a one-line card
+    /// growing to two lines or losing its day and time, "Not saved" in maroon, the fresh line under every divider, or the suggestions wrapping.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatHistory(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatHistoryStates(), named: "chat-history-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The chat's page (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
     /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
-    /// soft page, the sky gone from behind it, or the white thinned so ink soft drops under 4.5:1. Dark mode draws
-    /// nothing here (the sheet's own glass), so it has no picture.
-    @Test func chatPage() async throws {
+    /// soft page, the sky gone from behind it, the white thinned so ink soft drops under 4.5:1, or what's under
+    /// the page (maroon here) showing through it, as Today did in dark.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatPage(_ scheme: ColorScheme) async throws {
         let lines = VStack(alignment: .leading, spacing: NudgeSpace.m) {
             Text("Here's a plan for Noah.").foregroundStyle(NudgeColor.ink)
             Text("Moved to Sunday · Undo").foregroundStyle(NudgeColor.inkSoft)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(NudgeSpace.l)
-        try await assertSnapshot(lines.frame(height: 200).background { NudgeChatPage() }, named: "chat-page", .light)
+        try await assertSnapshot(
+            lines.frame(height: 200).background { NudgeChatPage() }.background(NudgeColor.maroon),
+            named: scheme == .dark ? "chat-page-dark" : "chat-page", scheme)
     }
 
     /// The chat's promise cards (frames `Tell/review`, `Tell/one-thing`; spec 010, items 1 and 5, and "Changing a card by
     /// hand"): one with everything filled and its day lit after a change; one with no time or details, its words being
     /// changed. Break: the AI tag leaving a card, a needed part losing
     /// "Needed", an empty time or details row leaving the card (it would change size), "Add a time" in strong ink, long
-    /// words wrapping to a second line, or the part being changed losing its pink.
+    /// words or pings wrapping to a second line, a Change link on Remind me (the chat can't change it), or the part
+    /// being changed losing its pink.
     @Test(arguments: [ColorScheme.light, .dark])
     func chatCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -181,7 +215,8 @@ struct NudgeUISnapshotTests {
 
     /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
     /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
-    /// waiting day losing "Needed" or its pink, or the note losing "Goes in today's note".
+    /// waiting day losing "Needed" or its pink, a card with no pings losing its quiet "No reminder" row (the card would
+    /// change size when pings come), or the note losing "Goes in today's note".
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
@@ -215,7 +250,8 @@ struct NudgeUISnapshotTests {
     }
 
     /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
-    /// …", the Change links go and an empty part says "No time" or "No details"; and sent feedback as one line. Break:
+    /// …", the Change links go and an empty part says "No time", "No reminder" or "No details"; and sent feedback as one
+    /// line. Break:
     /// the saved card shrinking to one line again (everything under it would jump), the button still showing, or a
     /// Change link left on a saved card.
     @Test(arguments: [ColorScheme.light, .dark])

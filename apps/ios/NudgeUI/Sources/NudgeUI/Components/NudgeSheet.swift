@@ -57,6 +57,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// with the keyboard already up (presenting it puts the keyboard away), so its frame-change notifications are
     /// enough.
     @State private var keyboardTop: CGFloat = .infinity
+    /// Where the strip on the keyboard's top edge starts, on screen: what's typed shows above it. Infinite while the
+    /// keyboard is away.
+    @State private var stripTop: CGFloat = .infinity
     /// The screen keeps the sheet open (`nudgeSheetStaysOpen`), as while a save is on its way.
     @Environment(\.nudgeSheetStaysOpen) private var staysOpen
     /// A drag that put the keyboard away is still under the finger: the sheet stays open until it lets go.
@@ -141,7 +144,15 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                 // The strip with the hide-keyboard icon, or what the sheet shows there, on the keyboard's top edge while
                 // it's up.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if keyboardTop.isFinite { KeyboardStrip(content: stripContent) }
+                    if keyboardTop.isFinite {
+                        KeyboardStrip(content: stripContent)
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.frame(in: .global).minY
+                            } action: {
+                                stripTop = $0
+                            }
+                            .onDisappear { stripTop = .infinity }
+                    }
                 }
                 .task(id: heldHeight > 0) {
                     // Once it's laid out, so the scroll knows where the content starts.
@@ -205,6 +216,12 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardTop = .infinity
+        }
+        // A field of several lines (Details) growing under the keyboard: the fields scroll so its new line shows above
+        // the strip. SwiftUI scrolls a field into view as it gets the keyboard, but not as it grows.
+        .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { changed in
+            guard let field = changed.object as? UITextView, stripTop.isFinite else { return }
+            Task { await SheetKeyboard.afterAFrame { SheetKeyboard.showCaret(of: field, above: stripTop) } }
         }
         // While the keyboard is up a drag on the fields scrolls them and puts it away, as on every sheet; otherwise a
         // swipe up on a sheet with `more` opens it.
@@ -395,6 +412,7 @@ private struct SheetTitleField: View {
     let buttons: AnyView?
     @FocusState private var typing: Bool
     @Environment(\.sheetTitleReturn) private var onReturn
+    @Environment(\.sheetTitleLines) private var lines
     /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ (a Return, a
     /// 41st character). Without it a Return the sheet ran stayed on screen as a blank line.
     @State private var shown = ""
@@ -418,10 +436,13 @@ private struct SheetTitleField: View {
                     }
                 }
             }
-            // A promise's "9 left" from 30 characters on, as on What.
-            if limit == .promise, let counter = WhatField.counter(for: text) {
+            // A promise's "9 left" from 30 characters on, as on What; not while the title finds a friend by name, which
+            // isn't What. A title with room kept for its lines keeps the counter's line too, so it never moves the card.
+            if limit == .promise, onReturn?.findsNames != true, let counter = WhatField.counter(for: text) {
                 Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
                     .accessibilityLabel("\(max(0, WhatField.limit - text.count)) characters left")
+            } else if lines > 1 {
+                Text(" ").font(NudgeFont.caption).hidden()
             }
             if WhatField.namesFound(in: text, names: names) {
                 RemoveTheName { text = WhatField.removingNames(names, from: text) }
@@ -485,6 +506,8 @@ private struct SheetTitleField: View {
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
+        // Always this tall, typed in or not: the field stays under the words while they show.
+        .lineLimit(lines...)
         .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
         .submitLabel(onReturn?.label ?? .done)
         // A name typed to find someone isn't corrected: autocorrect would change "Jeun" to "Jean", and the word it

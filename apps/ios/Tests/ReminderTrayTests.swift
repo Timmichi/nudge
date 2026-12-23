@@ -47,6 +47,8 @@ import Testing
         #expect(ReminderWords.rowTime(photos, today: "2026-12-14", now: tenAM) == "Sun")
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
         #expect(ReminderWords.rowTime(gym, today: "2026-12-14", now: tenAM) == "6 PM")
+        // Tim, 2026-12-22: one with no day is in the tray every day, its grey line saying so.
+        #expect(ReminderWords.rowTime(reminder(day: nil, pings: []), today: "2026-12-14", now: tenAM) == "No day")
     }
 
     // Spec 4: ticking one with a ping still to come asks "It still pings you Fri at 9 AM" and sends nothing; Keep the ping
@@ -56,7 +58,7 @@ import Testing
         let (store, server) = await store(with: [photos], then: [])
         let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
         #expect(store.tick(photos, now: tenAM) == false)
-        guard case .keepReminder(_, let ping, promiseId: nil) = store.sheet else {
+        guard case .keepReminder(_, let ping) = store.sheet else {
             Issue.record("no question")
             return
         }

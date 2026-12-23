@@ -153,8 +153,8 @@ struct EditFriendSheet: View {
     var body: some View {
         FriendSheetFrame(
             eyebrow: "Edit · \(plainName(friend.name))", title: friend.fullName, button: "Save",
-            enabled: !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 }, save: save,
-            close: close
+            // Each name stops at the server's 60 (`NameField`).
+            enabled: !first.isEmpty, save: save, close: close
         ) {
             if linkedUnreadable {
                 UnreadableContactNote()
@@ -163,9 +163,21 @@ struct EditFriendSheet: View {
                     photoTask = Task { await addPhoto() }
                 }
             }
-            NudgeField("First name") { TextField("First name", text: $firstName).textContentType(.givenName) }
-            NudgeField("Middle name") { TextField("Optional", text: $middleName).textContentType(.middleName) }
-            NudgeField("Last name") { TextField("Optional", text: $lastName).textContentType(.familyName) }
+            NudgeField("First name") {
+                NameField(text: $firstName) {
+                    TextField("First name", text: $firstName).textContentType(.givenName)
+                }
+            }
+            NudgeField("Middle name") {
+                NameField(text: $middleName) {
+                    TextField("Optional", text: $middleName).textContentType(.middleName)
+                }
+            }
+            NudgeField("Last name") {
+                NameField(text: $lastName) {
+                    TextField("Optional", text: $lastName).textContentType(.familyName)
+                }
+            }
             BirthdayField(birthday: $birthday)
         }
         .task { await checkLink() }

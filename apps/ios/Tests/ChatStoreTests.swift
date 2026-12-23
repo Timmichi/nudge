@@ -21,15 +21,15 @@ import Testing
         return (store, server)
     }
 
-    private static func dinner(on day: String, time: String = "19:00", line: String = "Here's a plan for Noah.")
-        -> FakeServer.Answer
-    {
+    private static func dinner(
+        on day: String, time: String = "19:00", line: String = "Here's a plan for Noah.", pings: String? = nil
+    ) -> FakeServer.Answer {
         .json(
             .ok,
             """
             {"outcome":"answered","line":"\(line)","answer":{"kind":"cards","cards":[{"kind":"promise",
             "what":"Dinner with Noah","day":"\(day)","time":"\(time)","countsAs":"meet_up","friendIds":["n1"],
-            "unknownNames":[],"pings":[{"day":"\(day)","time":"18:00"}]}]}}
+            "unknownNames":[],"pings":\(pings ?? #"[{"day":"\#(day)","time":"18:00"}]"#)}]}}
             """)
     }
 
@@ -457,6 +457,51 @@ import Testing
         #expect(reminder["pings"] as? [[String: String]] == [["day": "2099-12-18", "time": "18:00"]])
     }
 
+    /// A promise with a time and no pings of its own shows the server's usual ones, since its save gets them, and keeps
+    /// them once saved. Break: "No reminder" on a card that will ping.
+    @Test func aPromiseShowsTheUsualPings() async throws {
+        let (store, server) = store([
+            Self.dinner(on: "2099-12-18", pings: "[]"),
+            .json(.ok, #"{"pings":[{"day":"2020-01-01","time":"18:00"},{"day":"2099-12-18","time":"18:00"}]}"#),
+            .json(.created, Self.bubble),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        let card = try #require(cards(store).first?.0)
+        #expect(store.remindMe(card) == nil)
+        await store.readUsualPings(card)
+        #expect(server.requests.last?.path?.hasPrefix("/v1/reminders/default-pings") == true)
+        let usual = [ProposedCard.Ping(day: "2099-12-18", time: "18:00")]
+        #expect(store.remindMe(card) == usual)
+        var noTime = card
+        noTime.time = nil
+        #expect(store.remindMe(noTime) == [])
+
+        await store.save(try #require(store.items.last?.id), savedWords: "Promised")
+        #expect(cards(store).first?.0.savedPings == usual)
+    }
+
+    /// A usual ping that passes while the card waits is no longer shown as the one its save gets. Break: "6 PM" kept on
+    /// a card promised at 6:10.
+    @Test func aUsualPingThatPassedIsReadAgain() async throws {
+        let server = FakeServer([
+            Self.dinner(on: "2099-12-18", pings: "[]"),
+            .json(.ok, #"{"pings":[{"day":"2099-12-18","time":"18:00"}]}"#),
+            .json(.ok, #"{"pings":[{"day":"2099-12-18","time":"19:00"}]}"#),
+        ])
+        var now = try #require(ReminderWords.moment(.init(day: "2099-12-18", time: "17:50")))
+        let store = ChatStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
+            now: { now }, clock: ManualClock())
+        await store.send("Dinner with Noah today at 7")
+        let card = try #require(cards(store).first?.0)
+        await store.readUsualPings(card)
+        #expect(store.remindMe(card)?.map(\.time) == ["18:00"])
+        now += 20 * 60
+        #expect(store.remindMe(card) == nil)
+        await store.readUsualPings(card)
+        #expect(store.remindMe(card)?.map(\.time) == ["19:00"])
+    }
+
     /// A note card saved while today's page is in Recently deleted: the server's 409 `in_recently_deleted` shows what
     /// happened and what to do, not "Couldn't save · Try again" (a retry fails the same way). Break: the general line.
     @Test func aNoteCardSaysTodaysPageIsDeleted() async throws {
@@ -589,6 +634,115 @@ import Testing
             if case .nudge("Here's a plan for Noah.", true, _) = $0.body { true } else { false }
         }
         #expect(lines.count == 1)
+    }
+
+    /// A message that changes one card of an earlier answer of several (Tim on staging, 2026-12-22: "Here's the updated
+    /// reminder." with the reminder four cards up, never saved) brings that card down under the new line; the others
+    /// stay under their own line, and Undo still finds it. Break: the line shown alone with its card out of sight, the
+    /// other cards moved, or the earlier answer's line dropped while its cards are still there.
+    @Test func aChangedEarlierCardMovesUnderTheNewLine() async throws {
+        let card = { (what: String, day: String) in
+            #"{"kind":"promise","what":"\#(what)","day":"\#(day)","time":"19:00","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}"#
+        }
+        let (store, server) = store([
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here are 3 plans for Noah.","answer":{"kind":"cards","cards":["#
+                    + [
+                        card("Dinner with Noah", "2026-12-18"), card("Run with Noah", "2026-12-19"),
+                        card("Call Noah", "2026-12-20"),
+                    ].joined(separator: ",") + "]}}")
+        ])
+        await store.send("Dinner Fri, run Sat, call Sun, all with Noah")
+        let run = try #require(
+            store.items.first { if case .card(let c, _) = $0.body { c.what == "Run with Noah" } else { false } })
+        server.then(
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here's the updated plan.","answer":{"kind":"cards","cards":[{"kind":"promise","ref":"\#(run.id.uuidString)","what":"Run with Noah","day":"2026-12-19","time":"08:00","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}]}}"#
+            ))
+        await store.send("make the run 8 AM")
+
+        let lastTwo = store.items.suffix(2)
+        guard case .nudge("Here's the updated plan.", true, _)? = lastTwo.first?.body,
+            case .card(let moved, nil)? = lastTwo.last?.body
+        else {
+            Issue.record("the changed card isn't under the new line")
+            return
+        }
+        #expect(lastTwo.last?.id == run.id)
+        #expect(moved.time == "08:00")
+        #expect(cards(store).map(\.0.what) == ["Dinner with Noah", "Call Noah", "Run with Noah"])
+        #expect(
+            store.items.contains {
+                if case .nudge("Here are 3 plans for Noah.", true, _) = $0.body { true } else { false }
+            })
+
+        let you = try #require(store.items.last { if case .you = $0.body { true } else { false } })
+        store.undo(you.id)
+        #expect(cards(store).last?.0.time == "19:00")
+    }
+
+    /// When the changed card was the first of two with no time, the earlier line keeps its words and its turn, and its
+    /// "Add a time?" doesn't jump to the card that's now under it; the offer goes with the moved card (from
+    /// /code-review). Break: Nudge's earlier reply deleted, its turn missing from the next message, or two offers.
+    @Test func aMovedCardTakesItsOfferAndLeavesTheEarlierLine() async throws {
+        let card = { (what: String, ref: String?) in
+            let named = ref.map { #""ref":"\#($0)","# } ?? ""
+            return
+                #"{"kind":"promise",\#(named)"what":"\#(what)","day":"2026-12-18","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}"#
+        }
+        let (store, server) = store([
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here are 2 plans for Noah.","answer":{"kind":"cards","cards":["#
+                    + [card("Dinner with Noah", nil), card("Run with Noah", nil)].joined(separator: ",") + "]}}")
+        ])
+        await store.send("Dinner and a run with Noah Fri")
+        let earlier = try #require(store.items.first { if case .nudge = $0.body { true } else { false } })
+        let dinner = try #require(store.items.first { if case .card = $0.body { true } else { false } }?.id)
+        #expect(store.timeOffer(after: earlier.id) == dinner)
+        server.then(
+            .json(
+                .ok,
+                #"{"outcome":"answered","line":"Here's the plan for Sat.","answer":{"kind":"cards","cards":["#
+                    + card("Dinner with Noah", dinner.uuidString).replacingOccurrences(
+                        of: "2026-12-18", with: "2026-12-19")
+                    + "]}}"))
+        await store.send("make dinner Saturday")
+
+        #expect(store.items.contains { $0.id == earlier.id }, "the earlier line stays")
+        #expect(store.timeOffer(after: earlier.id) == nil, "no offer moves onto the run")
+        #expect(!store.isUnder(earlier.id, card: dinner), "nor a used-up link left under the earlier line")
+        let line = try #require(store.items.last { if case .nudge = $0.body { true } else { false } })
+        #expect(store.timeOffer(after: line.id) == dinner)
+        server.then(Self.outcome("cannot_help"))
+        await store.send("thanks")
+        let turns = try #require(try sent(server, 2)["turns"] as? [[String: String]])
+        #expect(turns.contains { $0["text"]?.hasPrefix("Here are 2 plans for Noah.") == true })
+    }
+
+    /// The second card of an answer, said again with nothing changed, comes down under the new line and that line can
+    /// offer it a time (Claude on #847). Break: a card with no time right under Nudge's line and no "Add a time?".
+    @Test func aSecondCardSaidAgainIsOfferedATime() async throws {
+        let card = { (what: String) in
+            #"{"kind":"promise","what":"\#(what)","day":"2026-12-18","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],"pings":[]}"#
+        }
+        let answer = { (line: String, cards: [String]) in
+            FakeServer.Answer.json(
+                .ok,
+                #"{"outcome":"answered","line":"\#(line)","answer":{"kind":"cards","cards":["#
+                    + cards.joined(separator: ",") + "]}}")
+        }
+        let (store, server) = store([
+            answer("Here are 2 plans for Noah.", [card("Dinner with Noah"), card("Run with Noah")])
+        ])
+        await store.send("Dinner and a run with Noah Fri")
+        server.then(answer("Here's the run again.", [card("Run with Noah")]))
+        await store.send("show me the run")
+        let line = try #require(store.items.last { if case .nudge = $0.body { true } else { false } })
+        let run = try #require(store.items.last)
+        #expect(store.timeOffer(after: line.id) == run.id)
     }
 
     /// Two cards for Noah in one answer are two cards. Break: the second card overwriting the first (from

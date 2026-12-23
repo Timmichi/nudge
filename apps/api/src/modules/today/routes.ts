@@ -103,8 +103,8 @@ const Today = z.object({
     })
     .nullable()
     .optional(),
-  // Today's reminders tray, soonest first (specs/012-reminders): each from its first ping's day until ticked or
-  // deleted; then those ticked today, done, soonest first, until the day ends at 3 AM. Never on the board or in its
+  // Today's reminders tray, soonest first (specs/012-reminders): each from its day (or first ping's day) until ticked
+  // or deleted, with No day yet ones after them every day; then those ticked today, done, soonest first, until the day ends at 3 AM. Never on the board or in its
   // counts. Always sent, but optional here so the app's existing Today fixtures
   // keep building until the tray reads it (I4).
   reminders: z.array(TrayReminder).optional(),

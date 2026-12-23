@@ -21,6 +21,8 @@ import Observation
     /// Cards being saved, and the parts a message just changed (lit for a moment).
     private(set) var saving: Set<UUID> = []
     private(set) var lit: [UUID: Set<ChatPromisePart>] = [:]
+    /// The pings the server gives a promise with none of its own, by its day and time ("2026-12-18 19:00").
+    private var usualPings: [String: [ProposedCard.Ping]] = [:]
     /// Why a card's save didn't go through, shown on it.
     private(set) var problems: [UUID: String] = [:]
     /// The part of a card being changed by hand, while it is (`ChatEditing.swift`).
@@ -207,12 +209,13 @@ import Observation
         // the message never changes a card under your hands.
         leave()
         answered(you)
-        let changes = place(cards, you: you, actionId: message.actionId)
+        place(cards, you: you, actionId: message.actionId)
         let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
         let said = ChatItem(
             actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn),
             notes: notes.isEmpty ? nil : notes)
-        items.insert(said, at: items.count - (cards.count - changes))
+        // Every card of the answer is at the end now, new, changed or the same again: the line goes over them.
+        items.insert(said, at: items.count - cards.count)
     }
 
     private func show(_ answer: ChatCalls.Answer, to message: Waiting, you: UUID) async {
@@ -271,13 +274,13 @@ import Observation
     func say(_ line: String) { items.append(ChatItem(body: .nudge(line: line, fromAI: false, turn: nil))) }
 
     /// Each card changes the open card from before this answer that it names by ref, or else that it's the same thing
-    /// as (an answer with no ref), in place; any other is added. The first change gets the line under your words, for
-    /// its Undo. A new or changed card takes the message's `actionId`, for Report. The same card again, unchanged,
-    /// moves down under this answer's line. Answers how many matched.
-    private func place(_ cards: [ProposedCard], you: UUID, actionId: String) -> Int {
+    /// as (an answer with no ref); any other is added. The first change gets the line under your words, for its Undo.
+    /// A new or changed card takes the message's `actionId`, for Report. A changed card, or the same card again,
+    /// moves down under this answer's line, so the line is never left alone with its card out of sight ("Here's the
+    /// updated reminder." with the reminder four cards up; Tim on staging, 2026-12-16 and 2026-12-22).
+    private func place(_ cards: [ProposedCard], you: UUID, actionId: String) {
         // Only cards from earlier answers: two cards for Noah in one answer are two cards (from /code-review).
         var earlier = items.count
-        var matched = 0
         // Each earlier card answers to one card of this answer at most.
         var claimed: Set<UUID> = []
         for (place, answered) in cards.enumerated() {
@@ -292,37 +295,25 @@ import Observation
             let named = answered.ref.flatMap { ref in
                 items[..<earlier].lastIndex { item in item.id.uuidString == ref && unclaimed(item)?.kind == card.kind }
             }
-            let open = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
-            guard let open, case .card(let before, _) = items[open].body else {
+            let found = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
+            guard let found, case .card(let before, _) = items[found].body else {
                 items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil), proposed: proposed))
                 continue
             }
-            claimed.insert(items[open].id)
+            claimed.insert(items[found].id)
             let changed = parts(changedFrom: before, to: card)
+            // An unchanged card's earlier line goes with it (the new line says it again); a changed card's stays, so the
+            // chat still shows how the card got here, and its turn still goes back (from /code-review).
+            let open = moveDown(found, earlier: &earlier, dropLine: changed.isEmpty)
             guard !changed.isEmpty else {
-                // Nothing to change: the card comes down to sit under the new line, as a new one would, so the line is
-                // never left alone with its card out of sight (Tim on staging, 2026-12-16). It takes the answer's guess:
-                // "sometime this weekend" for the same Sat shows the "?" (from /code-review).
-                var kept = items.remove(at: open)
-                if case .card(var shown, let saved) = kept.body, shown.guessed != card.guessed {
+                // Nothing to change. It takes the answer's guess: "sometime this weekend" for the same Sat shows the
+                // "?" (from /code-review).
+                if case .card(var shown, let saved) = items[open].body, shown.guessed != card.guessed {
                     shown.guessed = card.guessed
-                    kept.body = .card(shown, saved: saved)
-                }
-                items.append(kept)
-                earlier -= 1
-                // Its earlier line, left with no card under it, goes too: the new line says it again (from
-                // /code-review).
-                let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
-                // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
-                if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,
-                    fromAI || [ChatWords.plan, ChatWords.planForYou].contains(line), !nextIsCard
-                {
-                    items.remove(at: open - 1)
-                    earlier -= 1
+                    items[open].body = .card(shown, saved: saved)
                 }
                 continue
             }
-            matched += 1
             // A change keeps the card an offer, and keeps its Not now.
             card.offered = card.offered ?? before.offered
             card.notNow = card.notNow ?? before.notNow
@@ -350,7 +341,24 @@ import Observation
                         words: words, cardId: id, before: before, after: card, beforeActionId: beforeActionId))
             }
         }
-        return matched
+    }
+
+    /// Moves the card at `open`, from before this answer, to the end, under the answer's line; answers where it is now.
+    /// With `dropLine`, its earlier line, left with no card under it, goes too: the new line says it again (from
+    /// /code-review).
+    private func moveDown(_ open: Int, earlier: inout Int, dropLine: Bool) -> Int {
+        items.append(items.remove(at: open))
+        earlier -= 1
+        guard dropLine else { return items.count - 1 }
+        let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
+        // A tapped idea's "Here's a plan." too: left alone it would offer a "Which day works?" that's done.
+        if open > 0, case .nudge(let line, let fromAI, _) = items[open - 1].body,
+            fromAI || [ChatWords.plan, ChatWords.planForYou].contains(line), !nextIsCard
+        {
+            items.remove(at: open - 1)
+            earlier -= 1
+        }
+        return items.count - 1
     }
 
     // MARK: Ideas
@@ -467,7 +475,9 @@ import Observation
         switch answer {
         case .saved:
             if let index = items.firstIndex(where: { $0.id == id }) {
-                items[index].body = .card(card, saved: savedWords)
+                var made = card
+                made.savedPings = remindMe(card)
+                items[index].body = .card(made, saved: savedWords)
                 if let proposed = items[index].proposed {
                     let edited = Self.ordered(proposed.byHand + Self.edited(from: proposed.card, to: card))
                     // Never waited on: the card is saved whatever this answers. Tried again as a save is; the server
@@ -488,6 +498,34 @@ import Observation
         }
     }
 
+    /// When a promise card's reminder pings, as its save makes it: its own pings still to come, else the server's usual
+    /// ones, and none with no time. nil while the usual ones aren't read, or once one of them has passed.
+    func remindMe(_ card: ProposedCard) -> [ProposedCard.Ping]? {
+        if let saved = card.savedPings { return saved }
+        let ahead = card.pings.filter { Self.isAhead($0, of: now()) }
+        if !ahead.isEmpty { return ahead }
+        guard let day = card.day, let time = card.time else { return [] }
+        // One that has passed since it was read isn't what the save gets any more.
+        guard let usual = usualPings["\(day) \(time)"], usual.allSatisfy({ Self.isAhead($0, of: now()) }) else {
+            return nil
+        }
+        return usual
+    }
+
+    /// Reads the usual pings for a card with none of its own, once for each day and time. A failed read is tried again
+    /// the next time the card shows.
+    func readUsualPings(_ card: ProposedCard) async {
+        guard card.kind == .promise, let day = card.day, let time = card.time, remindMe(card) == nil,
+            let read = await ReminderCalls.promiseDefaults(api, day: day, time: time)
+        else { return }
+        usualPings["\(day) \(time)"] = read.map { .init(day: $0.day, time: $0.time) }
+            .filter { Self.isAhead($0, of: now()) }
+    }
+
+    private nonisolated static func isAhead(_ ping: ProposedCard.Ping, of now: Date) -> Bool {
+        ReminderWords.moment(ReminderItem.Ping(day: ping.day, time: ping.time)).map { $0 > now } ?? false
+    }
+
     /// A promise is made as by hand, with the pings Nudge read from what was said ("remind me at 6") still to come, or
     /// else the server's default; a reminder and a note line go to their own routes.
     private nonisolated static func saveOnce(_ api: Client, _ card: ProposedCard, id: String) async
@@ -504,8 +542,8 @@ import Observation
                 text: card.what, details: card.details, countsAs: card.kindOfPromise, day: day, time: card.time,
                 place: "", friendIds: card.friendIds)
             // A ping passed since Nudge answered is left out: the server refuses a ping in the past.
-            let pings = card.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time) }
-                .filter { ping in ReminderWords.moment(ping).map { $0 > .now } ?? false }
+            let pings = card.pings.filter { isAhead($0, of: .now) }
+                .map { ReminderItem.Ping(day: $0.day, time: $0.time) }
             return await PromiseCalls.make(api, id: id, fields, reminder: pings.isEmpty ? nil : .pings(pings))
                 .map { _ in Saving.Saved() }
         }

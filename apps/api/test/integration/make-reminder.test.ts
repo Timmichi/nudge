@@ -52,12 +52,19 @@ describe("POST /v1/bubbles/:id/make-reminder", () => {
     expect([again.reminder.id, count.rows]).toEqual([made.reminder.id, [{ n: 1 }]]);
   });
 
-  // "Smaller rules": with no ping still to come (the row switched off), 9 AM on its day. Break: a reminder with no ping.
-  it("pings 9 AM on its day when none is to come", async () => {
+  // "Smaller rules" (Tim, 2026-12-22, no ping added by itself): with Remind me switched off, the reminder has no ping,
+  // with a time or without, and waits on its day (from /code-review: a ping at its time ignored the switch). Break:
+  // the old 9 AM ping, or a ping the user switched off brought back.
+  it("has no ping when Remind me was off", async () => {
     const a = await signedUp("America/New_York");
     const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-17", reminder: { on: false } })).json<{ id: string }>();
     const made = (await call(a, "POST", `/v1/bubbles/${gym.id}/make-reminder`, { actionId: randomUUID() })).json<Made>();
-    expect(made.reminder).toMatchObject({ friendId: null, pings: [{ day: "2026-12-17", time: "09:00", sent: false }] });
+    expect(made.reminder).toMatchObject({ friendId: null, day: "2026-12-17", pings: [] });
+    const swim = (
+      await make(a, { text: "Swim", friendIds: [], day: "2026-12-17", time: "19:00", reminder: { on: false } })
+    ).json<{ id: string }>();
+    const timed = (await call(a, "POST", `/v1/bubbles/${swim.id}/make-reminder`, { actionId: randomUUID() })).json<Made>();
+    expect(timed.reminder).toMatchObject({ day: "2026-12-17", pings: [] });
   });
 
   // Spec 8: before its day only (on it, calling off breaks the promise); and only your own (two accounts). Break: a

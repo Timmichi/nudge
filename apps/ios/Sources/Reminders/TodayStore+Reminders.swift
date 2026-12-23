@@ -178,7 +178,7 @@ extension TodayStore {
         )
     }
 
-    /// New day on "Still need it?" (spec 5): one ping that day at 9 AM, or No day yet, out of the tray to Coming up.
+    /// New day on "Still need it?" (spec 5): its pings move to that day; No day yet keeps it in the tray, "No day".
     func newDay(_ reminder: ReminderItem, _ choice: ReminderNewDay) async {
         let today = board?.days.first?.date ?? NudgeDay.of(.now)
         let day = choice.day(from: today)
@@ -187,7 +187,7 @@ extension TodayStore {
         await save("Reminder new day", hiding: reminder.id) { [api] in
             await ReminderCalls.newDay(api, id: reminder.id, actionId: actionId, day: day)
         } then: { [weak self] _ in
-            let title = day.map { "Moved to \(MoveCost.words($0, today: today))" } ?? "Moved to No day yet in Coming up"
+            let title = day.map { "Moved to \(MoveCost.words($0, today: today))" } ?? "Moved to No day yet"
             self?.show(.note(title, detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
         }
     }

@@ -17,6 +17,9 @@ export type Toward = "past" | "nearest";
 // Before anything in Nudge: where "before November" starts.
 const EARLIEST = "2020-01-01";
 const WEEK_AHEAD = 7;
+// The longest count read, about 100 years: past it a day's year could fall outside 0001 to 9999, which no date column takes.
+const MOST_DAYS = 36_600;
+const DAYS_IN: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
 
 const one = (day: string): DayRange => ({ from: day, to: day });
 const yearOf = (year: number): DayRange => ({ from: `${String(year)}-01-01`, to: `${String(year)}-12-31` });
@@ -60,24 +63,27 @@ function named(words: string, today: string, toward: Toward): DayRange | null {
 
 // "the last 30 days", "past week", "next 2 weeks", "3 days ago", "rest of the week"; both ends counted.
 function counted(words: string, today: string): DayRange | null {
-  const many = (word: string | undefined) => (word === undefined ? 1 : /^(few|couple|couple of)$/.test(word) ? (word === "few" ? 3 : 2) : countOf(word));
+  const many = (word: string | undefined, unit = "day"): number | undefined => {
+    const count = word === undefined ? 1 : /^(few|couple|couple of)$/.test(word) ? (word === "few" ? 3 : 2) : countOf(word);
+    return count === undefined || count * (DAYS_IN[unit] ?? 1) > MOST_DAYS ? undefined : count;
+  };
   const by = (count: number, unit: string): string =>
     unit === "day" ? addDays(today, count) : unit === "week" ? addDays(today, 7 * count) : addMonths(today, count * (unit === "year" ? 12 : 1));
   const UNIT = "(day|week|month|year)s?";
   // "Last week" is the week before this one, but "the last week" and "past week" are the 7 days up to today.
   const back = new RegExp(`^(?:the )?(?:past|last) (?:([a-z]+|\\d+|couple of) )?${UNIT}$`).exec(words);
   if (back !== null && (back[1] !== undefined || /^the |past/.test(words))) {
-    const count = many(back[1]);
+    const count = many(back[1], back[2]);
     return count === undefined || count < 1 ? null : { from: addDays(by(-count, back[2] ?? "day"), 1), to: today };
   }
   const next = new RegExp(`^(?:the )?next ([a-z]+|\\d+|couple of) ${UNIT}$`).exec(words);
   if (next !== null) {
-    const count = many(next[1]);
+    const count = many(next[1], next[2]);
     return count === undefined || count < 1 ? null : { from: today, to: addDays(by(count, next[2] ?? "day"), -1) };
   }
   const ago = new RegExp(`^(?:an? )?([a-z]+|\\d+|couple of) ${UNIT} ago$`).exec(words);
   if (ago !== null) {
-    const count = many(ago[1]);
+    const count = many(ago[1], ago[2]);
     if (count === undefined) return null;
     const day = by(-count, ago[2] ?? "day");
     if (ago[2] === "day") return one(day);

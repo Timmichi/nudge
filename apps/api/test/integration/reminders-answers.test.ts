@@ -118,10 +118,12 @@ describe("Undo after something else", () => {
 });
 
 describe("New day", () => {
-  // Tasks S3: "New day then Undo gives back the old day and pings". Spec 5: New day moves it with one ping that day at
-  // 9 AM, and WHEN IT HAPPENS moves with it; a ping already sent stays sent. Break: the old pings kept, the sent ping
-  // deleted, WHEN IT HAPPENS left behind, or Undo not putting the pings back.
-  it("moves it to the day with a 9 AM ping, and Undo gives back the old day and pings", async () => {
+  // Tasks S3: "New day then Undo gives back the old day and pings". Spec 5 and "The day and its pings": New day moves
+  // it and its pings, each as early as before, and WHEN IT HAPPENS moves with it; a ping already sent stays sent, and
+  // one that would land in the past is left off. Sunday to Saturday: Friday's 9 AM moves to Thursday's, Monday's sent
+  // 6 PM would be Sunday's. Break: the old pings kept, the sent ping deleted, WHEN IT HAPPENS left behind, or Undo not
+  // putting the pings back.
+  it("moves it and its pings to the day, and Undo gives back the old day and pings", async () => {
     const a = await signedUp("America/New_York");
     const r = await photos(a);
     await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1 and day = '2026-12-14'", [r.id]);
@@ -133,7 +135,7 @@ describe("New day", () => {
       day: "2026-12-19",
       pings: [
         { day: "2026-12-14", time: "18:00", sent: true },
-        { day: "2026-12-19", time: "09:00", sent: false },
+        { day: "2026-12-17", time: "09:00", sent: false },
       ],
     });
     expect((await answer(a, r, "undo", { actionId })).json()).toMatchObject({

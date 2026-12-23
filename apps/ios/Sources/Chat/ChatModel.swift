@@ -42,6 +42,9 @@ struct ProposedCard: Codable, Equatable, Sendable {
         var time: String?
     }
     var guessed: Guessed? = nil
+    /// The pings a saved promise got, its own or the usual ones, so its row stays true once they've passed. Optional, so
+    /// chats kept before it still load.
+    var savedPings: [Ping]? = nil
     /// In an answer only: the open card this one replaces, as the app sent it (its chat item's id). Never kept.
     var ref: String? = nil
     /// The id its save sends (a promise's id, or an action id). New whenever the card changes, so a save that got no
@@ -217,9 +220,16 @@ enum ChatWords {
         if before.countsAs != after.countsAs && after.kind == .promise {
             parts.append("Now a \(after.kindOfPromise.title.lowercased())")
         }
-        // Only a reminder card shows its pings (a promise's wait for spec 012), and a new time is worth words.
-        if after.kind == .reminder, before.pings.map(\.time) != after.pings.map(\.time), let ping = after.pings.first {
-            parts.append("Reminder \(PromiseItem.clock(ping.time))")
+        // A reminder that only moved with its card's day gets no words of its own.
+        let sameDay = before.day == after.day
+        if before.pings.map(\.time) != after.pings.map(\.time) || (sameDay && before.pings != after.pings) {
+            if let ping = after.pings.first {
+                let newDay = sameDay && before.pings.first?.day != ping.day
+                let on = newDay ? "\(dayWords(ping.day, today: today)) " : ""
+                parts.append("Reminder \(on)\(PromiseItem.clock(ping.time))")
+            } else if after.kind == .promise {
+                parts.append(after.time == nil ? "No reminder" : "Usual reminder")
+            }
         }
         if before.what != after.what { parts.append("New words") }
         if before.details != after.details { parts.append("New details") }

@@ -151,8 +151,8 @@ enum PromiseCalls {
 
     /// POST /bubbles with the app's id, so a resend answers with the promise already made. Answers whether this call
     /// made it (201), or found it made by an earlier try (200), maybe with that try's fields.
-    /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (the chat's card,
-    ///   which has no row), `.on` is on at the default pings, `.off` switches it off, `.pings` replaces the default.
+    /// - Parameter reminder: its Remind me row as set on the card: nil leaves the server's default (a chat card
+    ///   with no pings of its own), `.on` is on at the default pings, `.off` switches it off, `.pings` replaces the default.
     static func make(_ api: Client, id: String, _ fields: Fields, reminder: NewReminder? = nil) async
         -> Saving.Answer<Bool>
     {

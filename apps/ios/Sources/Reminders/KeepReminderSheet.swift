@@ -3,32 +3,22 @@ import SwiftUI
 
 /// Ticking a reminder with a ping still to come (spec 4, Tim 2026-12-16): the sheet says why it came up ("It still
 /// pings you at 6 PM", Tim 2026-12-22). Mark it done leaves the tray and the ping won't come; Keep the ping changes
-/// nothing, so it stays in the tray and that ping still comes. After a promise is done early, the same question about
-/// its reminder (spec 7), with "Mark it done too".
+/// nothing, so it stays in the tray and that ping still comes. A promise done early asks nothing: its pings stop with
+/// it (Tim, 2026-12-22).
 struct KeepReminderSheet: View {
     let reminder: ReminderItem
     let ping: ReminderItem.Ping
-    /// Its promise, just done: the question is about the promise's reminder.
-    var promiseId: String?
     let store: TodayStore
 
     var body: some View {
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         NudgeSheet(
             eyebrow: reminder.what, title: "It still pings you \(Self.when(ping, today: today))",
-            message: promiseId == nil
-                ? "Done already? Mark it done and the ping won't come."
-                : "You finished the promise before this ping. Mark it done too and the ping won't come."
+            message: "Done already? Mark it done and the ping won't come."
         ) {
-            NudgeButton(promiseId == nil ? "Mark it done" : "Mark it done too", systemImage: "checkmark") {
+            NudgeButton("Mark it done", systemImage: "checkmark") {
                 store.sheet = nil
-                Task {
-                    if let promiseId {
-                        await store.markDone(reminder, of: promiseId)
-                    } else {
-                        await store.markDone(reminder)
-                    }
-                }
+                Task { await store.markDone(reminder) }
             }
             NudgeButton("Keep the ping", kind: .soft) { store.sheet = nil }
         }

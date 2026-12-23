@@ -36,9 +36,9 @@ struct ChatSheet: View {
     /// A card whose words were tapped with the keyboard down: shown from its top once the keyboard is up, so the
     /// words being changed aren't pushed out of sight.
     @State private var revealCard: UUID?
-    /// Nudge's lines that offered "Add a time?" or "Which day works?", and the words: once it's there the link goes
-    /// but keeps its space.
-    @State private var offered: [UUID: String] = [:]
+    /// Nudge's lines that offered "Add a time?" or "Which day works?", the words, and for which card: once
+    /// it's there the link goes but keeps its space, until the card moves down under a later line.
+    @State private var offered: [UUID: (words: String, card: UUID)] = [:]
     @State private var latest = LatestRule()
     /// Bumped by the ⌄ in the chips row, which sits outside the chat's scroll reader.
     @State private var toNewest = 0
@@ -70,8 +70,12 @@ struct ChatSheet: View {
                 } action: { _, sizes in
                     latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
                 }
-                .onChange(of: store.items.count) { before, now in
-                    if latest.arrived(store.items.suffix(max(0, now - before))) { scrollToEnd(scroll) }
+                // What came in, by id: a changed card moving down under a new line leaves the count as it was, or adds
+                // only the line before the card (from /code-review).
+                .onChange(of: store.items.map(\.id)) { before, _ in
+                    let old = Set(before)
+                    let new = store.items.filter { !old.contains($0.id) }
+                    if !new.isEmpty, latest.arrived(new) { scrollToEnd(scroll) }
                     noteOffers()
                 }
                 // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
@@ -313,14 +317,17 @@ struct ChatSheet: View {
         return ChatCard(eyebrow: words.eyebrow, saved: saved) {
             switch card.kind {
             case .promise:
-                // No Remind me row yet: a promise's reminder comes with spec 012's I6, linked to the promise.
+                // Remind me shows when it will ping once saved; a tap can't change it yet.
                 ChatPromiseFields(
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
                     whoNeeded: !card.unknownNames.isEmpty || card.needed.contains("friends"), day: words.day,
                     time: card.time.map(PromiseItem.clock),
-                    countsAs: card.shownCountsAs, reminder: nil, changed: store.lit[id] ?? [], editing: open,
+                    countsAs: card.shownCountsAs, reminder: remindMe(card), changed: store.lit[id] ?? [], editing: open,
                     guessed: card.guessedParts, pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
                 ) { part in startEdit(id, part) }
+                .task(id: "\(card.day ?? "") \(card.time ?? "") \(card.pings.count)") {
+                    if saved == nil { await store.readUsualPings(card) }
+                }
             case .reminder:
                 VStack(alignment: .leading, spacing: NudgeSpace.s) {
                     NudgeField("What") { Text(card.what) }
@@ -353,6 +360,12 @@ struct ChatSheet: View {
                 Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
         }
+    }
+
+    /// A promise's Remind me: "Fri 18 6 PM", nil for none, and "The usual time" while that time isn't read.
+    private func remindMe(_ card: ProposedCard) -> String? {
+        guard let pings = store.remindMe(card) else { return "The usual time" }
+        return ChatCardWords.reminder(pings, today: store.today())
     }
 
     /// Feedback about the app (spec 010, item 10): your words, yours to change, and Send feedback opens iOS's mail sheet
@@ -418,15 +431,16 @@ struct ChatSheet: View {
         if let card = store.timeOffer(after: line) {
             return .init(ChatWords.addATime) { startEdit(card, .time) }
         }
-        return offered[line].map { .init($0, done: true) {} }
+        guard let was = offered[line], store.isUnder(line, card: was.card) else { return nil }
+        return .init(was.words, done: true) {}
     }
 
     private func noteOffers() {
         for item in store.items {
-            if store.dayOffer(after: item.id) != nil {
-                offered[item.id] = ChatWords.whichDay
-            } else if store.timeOffer(after: item.id) != nil {
-                offered[item.id] = ChatWords.addATime
+            if let card = store.dayOffer(after: item.id) {
+                offered[item.id] = (ChatWords.whichDay, card)
+            } else if let card = store.timeOffer(after: item.id) {
+                offered[item.id] = (ChatWords.addATime, card)
             }
         }
     }
@@ -520,10 +534,7 @@ struct ChatCardWords {
         let nobody = card.needed.contains("friends") ? "Who's it for?" : "Just you"
         who = people.isEmpty ? nobody : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
-        reminder = card.pings.first.map { ping in
-            let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"
-            return card.pings.count > 1 ? "\(first) +\(card.pings.count - 1)" : first
-        }
+        reminder = Self.reminder(card.pings, today: today)
         let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
             .compactMap { $0 }.joined(separator: ", ")
         switch card.kind {
@@ -539,6 +550,14 @@ struct ChatCardWords {
             eyebrow = "New note line" + with
             button = "Add to notes"
             saved = "Added to today's note · \(card.what)"
+        }
+    }
+
+    /// The first ping, and how many more: "Fri 18 6 PM +1". nil for none.
+    static func reminder(_ pings: [ProposedCard.Ping], today: String) -> String? {
+        pings.first.map { ping in
+            let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"
+            return pings.count > 1 ? "\(first) +\(pings.count - 1)" : first
         }
     }
 }

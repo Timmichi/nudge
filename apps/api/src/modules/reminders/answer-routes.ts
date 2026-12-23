@@ -12,8 +12,8 @@ const ReminderId = z.object({ id: z.string() });
 // The app's id for this answer: a resend answers it as it is, and Undo names it.
 const Action = z.object({ actionId: z.uuid() });
 const Done = Action.extend({
-  // "Mark it done too" on a promise just kept: done with its promise, so it isn't listed under the tray's Done, where
-  // it never was (spec 4).
+  // Done with its promise, from "Mark it done too" in app builds before a promise's pings stopped with it (Tim,
+  // 2026-12-22); the app no longer sends it. A promise's reminder never lists in the tray anyway.
   withPromise: z.boolean().optional(),
 });
 const NewDay = Action.extend({
@@ -88,10 +88,11 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
           operationId: "reminderNewDay",
           summary: "New day on \"Still need it?\": move a reminder to a day, or to No day yet",
           description:
-            "With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if " +
-            "it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never " +
-            "asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day " +
-            "for a day before today, past_ping when that day's 9 AM has passed.",
+            "With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many " +
+            "days before it as before the old day, in place of those not sent yet; one that would be in the past is " +
+            "left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: " +
+            "No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a " +
+            "resend answers it as it is. 400 past_day for a day before today.",
           security: [{ bearerAuth: [] }],
           params: ReminderId,
           body: NewDay,

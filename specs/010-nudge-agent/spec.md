@@ -104,7 +104,7 @@ me still has to send; at most 10, from today on), and says where to change it, s
 second copy of a saved promise").
 
 **The commit moment** (decided, below). When Nudge offers ("Want me to save that as a
-note?", "Make it a promise for Sat?", "Remind you a week before he leaves?"), the filled card shows under its question
+note?", "Make it a promise for Sat?", "Want a reminder for the day he leaves?"), the filled card shows under its question
 with its button: one tap saves, as today, and anything on the card can still be changed by talking or by hand first.
 "Yes" or "do it" changes nothing more: the card is already there, and the tap is still the only save. "Not now" or
 carrying on talking leaves it, and Nudge doesn't ask about that thing again in this chat. Nudge never says something
@@ -184,7 +184,7 @@ card when you're ready, you tap. Nothing is saved, sent or changed until you tap
    the button's row becomes one line ("Promised · Dinner with Noah · Fri 7:00 PM") and the card keeps its size.
 2. **Make a reminder.** "Remind me to send Sam the photos on Sunday" → a reminder card (F11a) → **Remind me**.
 3. **Tell Nudge news.** "Noah is going to Indonesia in 4 months" → "Two things: a note, and a reminder." A note line
-   tagged to Noah (**Add to notes**) and a reminder a week before he leaves (**Remind me**), each saved on its own.
+   tagged to Noah (**Add to notes**) and a reminder for the day he leaves, with no ping (**Remind me**), each saved on its own.
    With talk first, Nudge replies in a sentence or two and offers both, with their cards under its question.
 4. **Several things at once.** "Call Mom tomorrow and remind me about Ana's birthday on the 3rd" → one card each.
 5. **Change it by talking, in place.** "Make it Sunday", "add Sam", "make it a call", "remind me the day before" →
@@ -800,8 +800,9 @@ is reported to Sentry by name.
   and HH:MM it read them as. The server reads the words itself in the user's time zone. When the two dates differ, or
   the server can't read the words, the card has no day and asks "Which day…?" like any card without one; never one of
   the two picked quietly. A time the words can't mean is left off the same way. A promise's day is today or later; a
-  ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
-  reminder?", so one past ping never costs the whole answer. The card shows the day it chose ("Today", "Sun 27",
+  ping or a reminder's day already past is left off, and a reminder left with no day, or with a time the user gave lost this way, asks "When do you want the
+  reminder?", so one past ping never costs the whole answer (a reminder with a day and no time has no ping and
+  asks nothing). The card shows the day it chose ("Today", "Sun 27",
   "Sat, Jan 3").
 - A guessed day or time (Tim, 2026-12-20, board "Guessed day marker"). When the words cover more than one day ("this
   weekend", "next weekend", "in March", "in 2 weeks", "in 4 months"), the day on a promise card is Nudge's guess: it
@@ -816,7 +817,7 @@ is reported to Sentry by name.
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are
   that day with no time; "this weekend" is Saturday; a day with no time stays without one. A reminder with a day and
-  no time pings as one made by hand (9 AM that day). Dates are copied as said too ("Jan 3", "the 3rd", "1/3", "Friday Dec
+  no time has no ping, as one made by hand: it waits in the tray on its day (Tim, 2026-12-22). Dates are copied as said too ("Jan 3", "the 3rd", "1/3", "Friday Dec
   18", "Jan 3, 2027"): without a year the next one to come, and a weekday that isn't the date's makes it no day. A day word with a typo the model copied ("tomorow", "wensday") is read as the one day word
   it's a letter or two off. Words the server can't read leave the day empty, and the card asks which day.
   The written rules for the cases that could go either way: a weekday that is today ("call June Sunday" typed on a
