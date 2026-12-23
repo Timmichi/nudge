@@ -30,7 +30,12 @@ reminders tray and Nudge's own notifications.
    give it a day; its grey line says "No day" (Tim, 2026-12-22: "a reminder with no day should still show up in the
    Reminders tab"). It counts in the button's number like the others, and "Still need it?" never asks about it. Ticked, it moves under "Done · N" (folded until tapped), faded and struck through, until the
    day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
-   2026-12-22), and a ping whose time came while it was done isn't sent late. Each row has its friend's face (none for Just me),
+   2026-12-22), and a ping whose time came while it was done isn't sent late. The latest swipe always wins and shows at
+   once, however quick (Tim, 2026-12-23): swiped to done and straight back, or swiped again while the row is still green,
+   it shows what the last swipe asked for, and the saving follows behind, one at a time. If it can't be saved, the row
+   goes back to how the server has it, and Try again sends what the last swipe asked for. Undo of a tick shows at once
+   too. Deleted, moved to a new day or made a promise, it leaves the tray at once, and that is saved after its swipes.
+   Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
    Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom", "Just me" or "No day · Just me"), and a
    box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you

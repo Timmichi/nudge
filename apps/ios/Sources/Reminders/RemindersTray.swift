@@ -366,9 +366,15 @@ private struct TrayRow: View {
     let changeDay: () -> Void
     /// Its words, time, name or face, or pencil were tapped.
     let open: (ReminderRow.Part) -> Void
-    @State private var ticked = false
-    /// A done one swiped back: green for a moment before it moves up with the others.
-    @State private var unticking = false
+    /// Just ticked (true), or a done one swiped back (false): green for a moment, still in its place, before it moves.
+    /// Another swipe meanwhile takes it back.
+    @State private var turned: Bool?
+    /// It has moved: the tray's list has it the new way.
+    @State private var moved = false
+    /// The wait before that move; a finger swiping the row holds it.
+    @State private var moving: Task<Void, Never>?
+    /// The swipe under way is on a done one, or one turning done: its icon is the way back.
+    @State private var swipesBack = false
     @State private var offset: CGFloat = 0
     /// Which way it was last swiped, kept while it springs home.
     @State private var right = true
@@ -400,7 +406,7 @@ private struct TrayRow: View {
                 ReminderRow.Late(
                     days: days, newDay: { choice in Task { await store.newDay(reminder, choice) } },
                     delete: { Task { await store.delete(reminder) } })
-            }, done: reminder.done || ticked, tick: { if taps.take() { tick() } },
+            }, done: reminder.done || turning == true, tick: { if taps.take() { tick() } },
             peek: hasMark ? { if taps.take() { peek() } } : nil,
             // A done one doesn't change; a swipe right brings it back first.
             open: reminder.done ? nil : { part in if taps.take() { open(part) } }, changing: changing, swiping: swiping
@@ -409,7 +415,7 @@ private struct TrayRow: View {
         .geometryGroup()
         .offset(x: offset)
         // Under the row and staying put as it slides, at the row's own size.
-        .background { Uncovered(offset: offset, right: right, armed: armed, done: reminder.done) }
+        .background { Uncovered(offset: offset, right: right, armed: armed, done: swipesBack) }
         // The row slides inside its own place, so it never goes past the tray's edge.
         .clipShape(shape)
         // Its details bubble hangs under it, its tail at the note mark. The bottom draws it (`TrayPeek`), over the
@@ -459,7 +465,7 @@ private struct TrayRow: View {
 
     /// How far it's swiped right: green fills it up to the line, and all of it once ticked.
     private var swiping: ReminderRow.Swiping {
-        if ticked || unticking { return .init(fill: 1, flips: unticking) }
+        if let turning { return .init(fill: 1, flips: (turning == false) != (armed && offset > 0)) }
         let progress = offset > 0 ? min(offset / Swipe.completeAt, 1) : 0
         return .init(fill: progress * (reminder.done ? Swipe.fillBack : Swipe.fill), flips: armed && offset > 0)
     }
@@ -473,27 +479,59 @@ private struct TrayRow: View {
         return friend.map { plainName($0.name) }
     }
 
-    private func tick() {
-        // Ticked already: its done is on its way, so a second tap or swipe sends nothing.
-        guard !ticked, store.tick(reminder, pause: .milliseconds(450)) else { return }
-        ReminderFeedback.shared.ticked()
-        withAnimation(Swipe.ticked) { ticked = true }
+    /// `turned`, until the list has it the old way again: swiped straight back, this row can return while it's still
+    /// on its way out, and it isn't green then.
+    private var turning: Bool? {
+        guard moved, let now = store.board?.reminders.first(where: { $0.id == reminder.id }) else { return turned }
+        return now.done == turned ? turned : nil
     }
 
-    /// A done one swiped right: it flashes green, then is back with the others (the prototype's 0.2 s).
+    private func tick() {
+        // Ticked already: its done is on its way, so a second tap sends nothing.
+        guard turning == nil, !store.asksFirst(reminder) else { return }
+        ReminderFeedback.shared.ticked()
+        turn(done: true)
+    }
+
+    /// A done one swiped right: it flashes green, then is back with the others.
     private func untick() {
-        guard reminder.done, !unticking else { return }
+        guard reminder.done, turning == nil else { return }
         DoneHaptics.shared.play(.tick)
+        turn(done: false)
+    }
+
+    /// Green in its place for a moment (the prototype's 0.45 s ticked, 0.2 s back), then it moves.
+    private func turn(done: Bool) {
         withAnimation(Swipe.ticked) {
-            unticking = true
+            turned = done
+            moved = false
             offset = 0
         }
-        Task {
-            try? await Task.sleep(for: .milliseconds(200))
-            // Back, it's with the others in a row of its own. Not saved, or its tick still being saved, it stays here
-            // under Done, and no longer green.
-            if !(await store.notDone(reminder)) { withAnimation(Swipe.back) { unticking = false } }
+        moves(to: done, after: .milliseconds(done ? 450 : 200))
+    }
+
+    private func moves(to done: Bool, after pause: Duration) {
+        moving = Task {
+            try? await Task.sleep(for: pause)
+            guard !Task.isCancelled else { return }
+            moved = true
+            if done { await store.markDone(reminder) } else { await store.notDone(reminder) }
         }
+    }
+
+    /// Swiped right again while still green: it stays as it was, and nothing is sent. Moved while the finger was on it,
+    /// it goes back.
+    private func takeBack() {
+        let ticked = turning == true
+        if ticked { DoneHaptics.shared.play(.tick) } else { ReminderFeedback.shared.ticked() }
+        withAnimation(Swipe.ticked) { turned = nil }
+        guard moved else { return }
+        Task { if ticked { await store.notDone(reminder) } else { await store.markDone(reminder) } }
+    }
+
+    /// The finger that held a green row's move let go without changing it: it moves now.
+    private func moveOn() {
+        if let turning, !moved { moves(to: turning, after: .zero) }
     }
 
     /// Right past the line ticks it, left past the line deletes it; short of it the row springs back. Only a sideways
@@ -505,7 +543,11 @@ private struct TrayRow: View {
                 let move = drag.translation
                 if sideways == nil {
                     sideways = abs(move.width) > abs(move.height) * 1.2
-                    if sideways == true { taps.began() }
+                    if sideways == true {
+                        taps.began()
+                        if !moved { moving?.cancel() }
+                        swipesBack = turning ?? reminder.done
+                    }
                 }
                 guard sideways == true else { return }
                 right = move.width > 0
@@ -513,7 +555,7 @@ private struct TrayRow: View {
                 offset =
                     move.width > Swipe.completeAt
                     ? Swipe.completeAt + (move.width - Swipe.completeAt) * Swipe.pull : move.width
-                let past = move.width > 0 ? move.width >= Swipe.completeAt : !ticked && -move.width >= deleteAt
+                let past = move.width > 0 ? move.width >= Swipe.completeAt : -move.width >= deleteAt
                 if past != armed {
                     armed = past
                     if past { ReminderFeedback.shared.crossedLine() }
@@ -531,15 +573,14 @@ private struct TrayRow: View {
                     try? await Task.sleep(for: .milliseconds(300))
                     taps.noTap(after: swipe)
                 }
-                if wasArmed && offset > 0 && reminder.done {
-                    untick()
-                } else if wasArmed && offset > 0 {
+                if wasArmed && offset > 0 {
                     withAnimation(Swipe.ticked) { offset = 0 }
-                    tick()
+                    if turning != nil { takeBack() } else if reminder.done { untick() } else { tick() }
                 } else if wasArmed && offset < 0 {
                     leave()
                 } else {
                     withAnimation(Swipe.back) { offset = 0 }
+                    moveOn()
                 }
             }
     }
@@ -548,7 +589,10 @@ private struct TrayRow: View {
     private func leave() {
         leaving = true
         ReminderFeedback.shared.deleted()
-        withAnimation(Swipe.out) { offset = -width - Swipe.outPast }
+        withAnimation(Swipe.out) {
+            offset = -width - Swipe.outPast
+            turned = nil
+        }
         Task {
             try? await Task.sleep(for: Swipe.outTime)
             // Deleted, the row has left the tray. If the delete didn't go through, it comes back into its place.
@@ -561,11 +605,13 @@ private struct TrayRow: View {
 
     /// A drag iOS cancelled: back into place, ready for the next one.
     private func settle() {
+        let wasSideways = sideways == true
         sideways = nil
         armed = false
         taps.noTap(after: taps.swipes)
         guard !leaving else { return }
         withAnimation(Swipe.back) { offset = 0 }
+        if wasSideways { moveOn() }
     }
 }
 

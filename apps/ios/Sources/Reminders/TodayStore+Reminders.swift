@@ -136,27 +136,19 @@ extension TodayStore {
         if let afterSave { Task { await afterSave() } }
     }
 
-    /// Ticked, or Done on "Still need it?" (spec 4): with a ping still to come it asks "It still pings you Fri
-    /// at 9 AM" first; else it's done, with Undo. Answers whether it's being done, so the row can show its tick for the
-    /// `pause` before it leaves.
-    @discardableResult
-    func tick(_ reminder: ReminderItem, now: Date = .now, pause: Duration = .zero) -> Bool {
-        // Its un-tick is still being saved: this tick waits until it's in.
-        guard !answeringReminders.contains(reminder.id) else { return false }
-        if let ping = reminder.pingToCome(now: now) {
-            sheet = .keepReminder(reminder, ping)
-            return false
-        }
-        Task {
-            if pause > .zero { try? await clock.sleep(for: pause) }
-            await markDone(reminder)
-        }
+    /// Before a tick: one with a ping still to come asks "It still pings you Fri at 9 AM" first (spec 4). Answers
+    /// whether it's asking, so the row isn't ticked yet.
+    func asksFirst(_ reminder: ReminderItem, now: Date = .now) -> Bool {
+        guard let ping = reminder.pingToCome(now: now) else { return false }
+        sheet = .keepReminder(reminder, ping)
         return true
     }
 
     /// Mark it done: under Done in the tray at once, and no more pings; back if it can't be saved. Refused, or with an
     /// answer that couldn't be read, Today read again shows which.
     func markDone(_ reminder: ReminderItem) async {
+        // Its un-tick is still being saved: this tick could get there first.
+        guard !answeringReminders.contains(reminder.id) else { return }
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         answeringReminders.insert(reminder.id)
