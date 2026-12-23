@@ -146,6 +146,66 @@ import Testing
         #expect(try sent(transport) == ["removeBirthday": true])
     }
 
+    // Break: a choice sent as another one or not at all, or as its words ("He/him"), which the server refuses
+    // (specs/003-friends, "Pronouns": she, he or they).
+    @Test(arguments: [(FriendItem.Pronouns.she, "she"), (.he, "he"), (.they, "they")])
+    func addingSendsThePickedPronouns(picked: FriendItem.Pronouns, value: String) async throws {
+        let transport = StubTransport(status: .created, json: Self.friend)
+        #expect(await store(transport).add(.init(firstName: "Noah", pronouns: picked)) == .added)
+        #expect(try sent(transport) == ["firstName": "Noah", "pronouns": value])
+    }
+
+    // Break: a saved pick not read back, so Edit opens with nothing picked and Save can't clear it.
+    @Test(arguments: [(#""she""#, FriendItem.Pronouns.she), (#""he""#, .he), (#""they""#, .they), ("null", nil)])
+    func theListReadsTheirPronouns(json: String, expected: FriendItem.Pronouns?) async {
+        let friend = Self.friend.dropLast() + #","pronouns":\#(json)}"#
+        let transport = StubTransport(json: #"{"groups":[{"group":"everyone_else","friends":[\#(friend)]}]}"#)
+        let store = store(transport)
+        await store.load()
+        #expect(store.all.map(\.pronouns) == [expected])
+    }
+
+    // Break: the second tap on the picked choice doing nothing, so a pick could never be cleared.
+    @Test func tappingThePickedPronounsAgainClearsThem() {
+        #expect(PronounsField.tapping(.he, picked: nil) == .he)
+        #expect(PronounsField.tapping(.they, picked: .he) == .they)
+        #expect(PronounsField.tapping(.he, picked: .he) == nil)
+    }
+
+    /// Noah Lee, he/him, as Edit friend opens with him.
+    private static let noah = FriendItem(
+        id: "f1", name: "Noah", firstName: "Noah", middleName: nil, lastName: "Lee", contactId: "C1", rhythmDays: 14,
+        birthday: .init(month: 3, day: 14, year: nil), pronouns: .he, pips: 3, onBreak: nil, status: "")
+
+    /// What Save on Edit friend would send for Noah with only these different.
+    private func edited(lastName: String = "Lee", pronouns: FriendItem.Pronouns?) -> FriendsStore.Change? {
+        .editing(
+            Self.noah, firstName: "Noah", middleName: "", lastName: lastName, contactId: "C1",
+            birthday: Self.noah.birthday, pronouns: pronouns)
+    }
+
+    // Break: Save sending the whole form, or a pick on its own counted as no change and lost; clearing sent as a null or
+    // left out, which changes nothing (specs/003-friends, "Pronouns": remove clears them).
+    @Test func editingSendsOnlyThePronounsThatChanged() async throws {
+        let picked = StubTransport(json: Self.friend)
+        #expect(await store(picked).change("f1", try #require(edited(pronouns: .they))))
+        #expect(try sent(picked) == ["pronouns": "they"])
+
+        let cleared = StubTransport(json: Self.friend)
+        #expect(await store(cleared).change("f1", try #require(edited(pronouns: nil))))
+        #expect(try sent(cleared) == ["remove": ["pronouns"]])
+
+        let renamed = StubTransport(json: Self.friend)
+        #expect(await store(renamed).change("f1", try #require(edited(lastName: "Kim", pronouns: .he))))
+        #expect(try sent(renamed) == ["lastName": "Kim"])
+    }
+
+    // Break: Save with nothing changed still calling the server (tasks.md, P2).
+    @Test func editingNothingSendsNothing() {
+        #expect(edited(pronouns: .he) == nil)
+        #expect(edited(lastName: " Lee ", pronouns: .he) == nil)
+    }
+
     // Break: a break with no end sending anything but an empty body would be refused or given an end.
     @Test func aBreakUntilYoureReadyHasNoEnd() async throws {
         let transport = StubTransport(json: Self.friend)

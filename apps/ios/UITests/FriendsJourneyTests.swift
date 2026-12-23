@@ -142,6 +142,76 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "Nudges a day should still be 2")
     }
 
+    // specs/003-friends, "Pronouns": the last row on Add a friend and Edit friend, saved, changed and cleared through the
+    // real server. Break: the pick not saved or not read back, a second tap not clearing it, or the sheet jumping when a
+    // choice is picked (the board: "The row never changes height").
+    @MainActor
+    func testPronounsOnAddAndEdit() { pronounsJourney(first: "Noah", last: "Lee") }
+
+    // The same with a name that wraps the sheets' titles.
+    @MainActor
+    func testPronounsWithALongName() { pronounsJourney(first: "Alexandria-Rose", last: "Montgomery-Whitfield") }
+
+    @MainActor
+    private func pronounsJourney(first: String, last: String) {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addAFriendOnToday(app)
+        app.textFields["First name"].typeText(first)
+        app.textFields["Optional"].tap()
+        app.textFields["Optional"].typeText("\(last)\n")
+        let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+        close.tap()
+        attachScreenshot(named: "pronouns-\(first)-add-1-opens")
+        app.swipeUp()
+        pickEachPronoun(app, footer: "Add \(first)", shots: "pronouns-\(first)-add")
+        app.buttons["He/him"].tap()
+        app.buttons["Add \(first)"].tap()
+
+        let row = app.buttons[first]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(first) should be in the list")
+        row.tap()
+        let edit = app.buttons["Edit \(first)"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "Tapping a friend should open their page")
+        edit.tap()
+        let he = app.buttons["He/him"]
+        XCTAssertTrue(he.waitForExistence(timeout: 5), "Edit should have the Pronouns row")
+        XCTAssertTrue(he.isSelected, "Edit should show what was picked while adding")
+        attachScreenshot(named: "pronouns-\(first)-edit-1-opens")
+        app.swipeUp()
+        he.tap()
+        pickEachPronoun(app, footer: "Save", shots: "pronouns-\(first)-edit")
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(he.waitForNonExistence(timeout: 10), "Save should close the sheet")
+        edit.tap()
+        XCTAssertTrue(he.waitForExistence(timeout: 5), "Edit should open again")
+        for choice in ["She/her", "He/him", "They/them"] {
+            XCTAssertFalse(app.buttons[choice].isSelected, "\(choice) should be cleared after Save")
+        }
+    }
+
+    /// Starting and ending with nothing picked: taps each choice, then the last one again to clear it. The row and the
+    /// sheet's main button stay where they are throughout.
+    @MainActor
+    private func pickEachPronoun(_ app: XCUIApplication, footer: String, shots: String) {
+        attachScreenshot(named: "\(shots)-2-empty")
+        let choices = ["She/her", "He/him", "They/them"]
+        let frames = { (choices + [footer]).map { app.buttons[$0].frame } }
+        let before = frames()
+        for (index, choice) in (choices + ["They/them"]).enumerated() {
+            app.buttons[choice].tap()
+            attachScreenshot(named: "\(shots)-\(index + 3)-\(index == 3 ? "cleared" : String(choice.prefix(3)))")
+            XCTAssertEqual(
+                choices.filter { app.buttons[$0].isSelected }, index == 3 ? [] : [choice],
+                "Only the tapped choice should be picked, and a second tap should clear it")
+            XCTAssertEqual(frames(), before, "Nothing should move when \(choice) is tapped")
+        }
+    }
+
     /// Taps the empty Today's "Add a friend" once Today shows. Every tab's page stays loaded (spec 009) and UI tests see
     /// the hidden ones too, so Friends has its own "Add a friend" in the list: this is the one on screen.
     @MainActor
