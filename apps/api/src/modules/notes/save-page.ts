@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { soundsLikeCrisis } from "../../rules/crisis.js";
-import { linePieces } from "../../rules/note-lines.js";
+import { linePieces, piecesCut } from "../../rules/note-lines.js";
 import { codeTags, type TaggableFriend } from "../../rules/note-tags.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { dateByCode } from "./dates.js";
@@ -90,8 +90,11 @@ async function saveLines(
   find: (db: Db) => Promise<FoundNote | null>,
   place: (db: Db, note: FoundNote | null) => Promise<string | null>,
 ): Promise<Saved> {
-  // Pasted text split into lines; the first piece keeps the line's id, the rest get new ones.
-  const lines = sent.lines.flatMap((line) => linePieces(line.text).map((text, i) => ({ id: i === 0 ? line.id.toLowerCase() : randomUUID(), text })));
+  // Pasted text split into lines; the first piece keeps the line's id, the rest get new ones. `from` is the line sent.
+  const lines = sent.lines.flatMap(({ id, text }) => {
+    const from = id.toLowerCase();
+    return linePieces(text).map((piece, i) => ({ id: i === 0 ? from : randomUUID(), from, text: piece }));
+  });
   if (lines.reduce((sum, l) => sum + Array.from(l.text).length, 0) > NOTE_MAX) return Promise.resolve({ status: "note_full" });
   return inTransaction(pool, async (db): Promise<Saved> => {
     await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
@@ -110,12 +113,19 @@ async function saveLines(
     if (noteId === null) return { status: "bad_request" };
     const before = new Map(
       (
-        await db.query<{ id: string; text: string; written_on: string }>("select id::text, text, written_on::text from note_lines where note_id = $1", [
-          noteId,
-        ])
+        await db.query<{ id: string; text: string; known: string | null; written_on: string }>(
+          "select id::text, text, known, written_on::text from note_lines where note_id = $1",
+          [noteId],
+        )
       ).rows.map((l) => [l.id, l]),
     );
     await db.query("delete from note_lines where note_id = $1 and not (id = any($2::uuid[]))", [noteId, lines.map((l) => l.id)]);
+    // A fact you removed stays removed on every piece of its line, split here (`from`) or by the app, which sends the later
+    // pieces as new lines.
+    const added = lines.filter((l) => !before.has(l.id));
+    const removed = [...before.values()].filter((l) => l.known === "removed");
+    const pieces = new Set(removed.flatMap((l) => [...piecesCut(l.text, lines.find((x) => x.id === l.id)?.text ?? "", added)]));
+    const factRemoved = (line: { id: string; from: string }) => pieces.has(line.id) || removed.some((l) => l.id === line.from);
     const friends = await yourFriends(db, userId);
     // Nothing new in it: the app sends the same words again when a save's answer never reached it, so they're all checked
     // for crisis words. Otherwise an unchanged line was answered for when it was saved.
@@ -129,8 +139,8 @@ async function saveLines(
       }
       if (was === undefined) {
         await db.query(
-          "insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, $6)",
-          [line.id, noteId, userId, position, line.text, today],
+          "insert into note_lines (id, note_id, user_id, position, text, written_on, known) values ($1, $2, $3, $4, $5, $6, $7)",
+          [line.id, noteId, userId, position, line.text, today, factRemoved(line) ? "removed" : null],
         );
       } else {
         // New words are tagged as a new line's would be: Nudge's own tags and Me go with the old words, and code

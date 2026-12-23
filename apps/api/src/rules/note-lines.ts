@@ -26,3 +26,28 @@ function fitted(text: string): string[] {
   const cut = ends.at(-1) ?? head.length;
   return [text.slice(0, cut).trimEnd(), ...fitted(text.slice(cut).trimStart())];
 }
+
+// Which of `added`, the new lines of one save, are pieces of the line `was`, cut in that save to `now` ("" when it's gone):
+// those with a whole sentence it lost, or the rest of it, on one of them or across several. Sharing a few words isn't
+// enough, so "Priya" typed below a line about her is no piece of it.
+export function piecesCut(was: string, now: string, added: readonly { id: string; text: string }[]): Set<string> {
+  const [old, kept] = [wordsOf(was), wordsOf(now)];
+  const lines = added.map((l) => ({ id: l.id, words: wordsOf(l.text) })).filter((l) => l.words !== " ");
+  const lost = was.replace(SENTENCE_END, "$&\n").split("\n").map(wordsOf).filter((sentence) => !kept.includes(sentence));
+  const holding = new Set(lines.filter((l) => lost.some((sentence) => has(l.words, sentence))).map((l) => l.id));
+  let rest = old.startsWith(kept) ? old.slice(kept.length - 1) : " ";
+  const pieces: string[] = [];
+  for (const line of lines) {
+    if (has(line.words, rest)) return new Set([...holding, ...pieces, line.id]);
+    if (!rest.startsWith(line.words)) continue;
+    pieces.push(line.id);
+    rest = rest.slice(line.words.length - 1);
+  }
+  return holding;
+}
+
+// One word has to be the whole line: "tea" cut from a line isn't in "Bought tea for Leo".
+const has = (line: string, part: string): boolean => line === part || (part.trim().includes(" ") && line.includes(part));
+
+// A text's words with a space around each, so one text is found in another only at whole words: " priya hates tea ".
+const wordsOf = (text: string): string => [" ", ...(text.toLowerCase().match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? []).map((word) => `${word} `)].join("");

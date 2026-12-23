@@ -30,6 +30,7 @@ import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createAgent, jobEnabled, tracesFor } from "./modules/agent/agent.js";
 import { forgetOldWords } from "./modules/ai/calls.js";
+import { createLinesJob } from "./modules/ai/lines-job.js";
 import { fillVectors } from "./modules/ai/note-vectors.js";
 import { readLines } from "./modules/ai/read-lines.js";
 import { voyageFrom } from "./modules/ai/voyage.js";
@@ -231,24 +232,15 @@ queue.jobs = await startJobs(
     const error = pingsError ?? ownError;
     if (error !== null) throw error;
   },
-  // Notes' reading call for one person, then their lines' numbers for Notes search, each on its own, so one failing never
-  // stops the other. True when either has more to do. Message and stack only, as above: never the lines.
-  async (userId) => {
-    const more = async (what: string, run: () => Promise<boolean>): Promise<boolean> => {
-      try {
-        return await run();
-      } catch (error) {
-        const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
-        app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, `${what} failed`);
-        reportProblem(`${what} failed`, `${reason} (account ${userId})`);
-        return false;
-      }
-    };
-    const toRead = await more("reading one person's note lines", async () =>
-      (await readLines(ai, pool, userId, new Date(), jobEnabled(process.env, "read"))) === "more");
-    const toNumber = await more("getting the numbers for one person's note lines", () => fillVectors(voyage, pool, userId));
-    return toRead || toNumber;
-  },
+  createLinesJob({
+    read: async (userId) => (await readLines(ai, pool, userId, new Date(), jobEnabled(process.env, "read"))) === "more",
+    number: (userId) => fillVectors(voyage, pool, userId),
+    log: (details, message) => {
+      app.log.error(details, message);
+    },
+    report: reportProblem,
+    now: Date.now,
+  }),
 );
 if (push === null) {
   app.log.warn("APNs is off: APNS_KEY_ID, APNS_PRIVATE_KEY, APPLE_TEAM_ID or APPLE_CLIENT_ID is missing. Pings aren't sent.");
