@@ -17,9 +17,10 @@ public struct ReminderSheetSample: View {
             titleLimit: .reminder
         ) {
             ReminderFields(
-                details: $details, time: "Sat, Mar 21 · 9 AM", happens: nil, who: .friend(.noah),
-                showsDetails: showsDetails, detailsTyping: $detailsTyping, changeTime: {}, changeHappens: {},
-                changeWho: {},
+                details: $details, day: "Sun, Mar 28",
+                pings: [ReminderPingLine(sentence: "Pings you a week before", when: "Sun, Mar 21 at 9 AM")], lit: nil,
+                who: .friend(.noah), showsDetails: showsDetails, detailsTyping: $detailsTyping, changeDay: {},
+                changePing: { _ in }, addPing: {}, changeWho: {},
                 addDetails: {
                     showsDetails = true
                     detailsTyping = true

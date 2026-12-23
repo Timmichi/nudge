@@ -1,11 +1,10 @@
 import NudgeUI
 import SwiftUI
 
-/// A picker over the reminder card.
+/// A page over the reminder card.
 enum ReminderPage: Equatable {
-    /// The time chip: every ping.
-    case times
-    case happens
+    /// The day it's for.
+    case day
     case who
 }
 
@@ -28,30 +27,30 @@ struct PingEdit: Equatable {
     }
 }
 
-/// The reminder card made by hand (spec F11a; board "Exploring · quick reminders", Tim 2026-12-21), from ＋ Reminder or
-/// a friend's menu: the words as the card's big title, as a promise card has them (Tim, 2026-12-22), the time and who
-/// chips, "+ Details" and "+ When it happens", then Save reminder. A blank card opens as a new promise does, straight to
+/// The reminder card made by hand (spec F11a; design A, board "Exploring · when a reminder pings", Tim 2026-12-22),
+/// from ＋ Reminder or a friend's menu: the words as the card's big title, who it's for and "+ Details", then the day and
+/// each ping as a sentence counted from it, then Save reminder. A blank card opens as a new promise does, straight to
 /// full height, then the keyboard in the title; Return saves once the title has words. It opens on the day ＋ Promise
-/// would and shows the server's default ping before saving; changing WHEN IT HAPPENS asks for the default again until a
-/// ping is picked by hand. Each chip's picker slides in over the card, as on the promise card. Saved, the card closes
-/// and the pill says so; if it can't be saved it stays as you left it, with the reason. Opened on a reminder in the
-/// tray, the same card changes it: Save reminder sends only what you changed.
+/// would, with no ping: a reminder pings only when it has a time (Tim, 2026-12-22). Tapping a ping, or "+ Another
+/// ping", opens the picker tray in the keyboard's place: how early, the time wheel, Remove this ping. Changing the day
+/// moves the pings with it. The card's day is saved as WHEN IT HAPPENS. Saved, the card closes and the pill says so; if
+/// it can't be saved it stays as you left it, with the reason. Opened on a reminder in the tray, the same card changes
+/// it: Save reminder sends only what you changed.
 struct ReminderSheet: View {
     let store: TodayStore
     let photos: ContactPhotos
     let friends: FriendsStore
     let close: () -> Void
-    /// The server's today, and the day the card starts on.
+    /// The server's today.
     private let today: String
-    private let startDay: String
     /// The reminder this card changes; nil for a new one.
     private let editing: ReminderItem?
     @State private var draft: ReminderDraft
-    /// The server's default pings, shown until a ping is picked by hand; nil until read (or when it can't be).
-    @State private var defaults: [ReminderItem.Ping]?
-    /// Reading the default: the time chip waits for it, so a time added now can't drop the one the card shows.
-    @State private var reading: Bool
+    @State private var plan: ReminderCardPlan
     @State private var page: ReminderPage?
+    @State private var pingEdit: PingEdit?
+    /// ✓ on a ping whose time has passed.
+    @State private var pingProblem: String?
     @State private var showsDetails: Bool
     /// The title has the keyboard (`sheetTitleReturn`).
     @State private var whatTyping = false
@@ -82,16 +81,17 @@ struct ReminderSheet: View {
         self.close = close
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         self.today = today
-        startDay = day.flatMap { $0 > today ? $0 : nil } ?? today
         editing = nil
-        opened = ReminderDraft(what: what, details: details, friendId: friendId, fromBubbleId: fromBubbleId)
+        let start = day.flatMap { $0 > today ? $0 : nil } ?? today
+        opened = ReminderDraft(
+            what: what, details: details, friendId: friendId, happensOn: start, pings: [], fromBubbleId: fromBubbleId)
         _draft = State(initialValue: opened)
-        _reading = State(initialValue: true)
+        _plan = State(initialValue: ReminderCardPlan(day: start, pings: []))
         _showsDetails = State(initialValue: !details.isEmpty)
     }
 
-    /// The card on a reminder already made, as it is: its pings stay as they are until you change one. From the tray,
-    /// with the words typed there (More), or on the picker for what was tapped (Tim, 2026-12-21).
+    /// The card on a reminder already made, as it is. Its day is the one it has (WHEN IT HAPPENS, or its last ping's),
+    /// saved as WHEN IT HAPPENS from now on.
     init(
         editing reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil, store: TodayStore,
         photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
@@ -102,7 +102,6 @@ struct ReminderSheet: View {
         self.close = close
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         self.today = today
-        startDay = reminder.day.flatMap { $0 > today ? $0 : nil } ?? today
         editing = reminder
         opened = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId,
@@ -110,40 +109,45 @@ struct ReminderSheet: View {
         var typed = opened
         if let what { typed.what = what }
         _draft = State(initialValue: typed)
+        _plan = State(initialValue: ReminderCardPlan(day: reminder.day, pings: reminder.pings))
         _page = State(initialValue: page)
-        _reading = State(initialValue: false)
         _showsDetails = State(initialValue: !reminder.details.isEmpty)
     }
 
-    /// The pings as the card shows them: picked by hand, or the server's default.
-    private var pings: [ReminderItem.Ping] { draft.pings ?? defaults ?? [] }
+    /// The day it's for; nil for No day yet.
+    private var day: String? { plan.day }
+    /// Its pings to come, soonest first: the ones the card shows and changes.
+    private var toCome: [ReminderItem.Ping] { plan.toCome }
 
     var body: some View {
         ZStack {
             switch page {
-            case .times: timesPage.transition(.sheetPage(reduceMotion: reduceMotion))
-            case .happens: happensPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            case .day: dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case .who: whoPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case nil: card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
             }
         }
-        // The server's default for the card's day, or a week before WHEN IT HAPPENS, until a ping is picked by hand.
-        .task(id: draft.happensOn) {
-            guard draft.pings == nil else { return }
-            defaults = nil
-            reading = true
-            let read = await ReminderCalls.defaultPings(store.api, day: startDay, happensOn: draft.happensOn)
-            guard !Task.isCancelled else { return }
-            defaults = read
-            reading = false
+        .overlay(alignment: .bottom) {
+            if let pingEdit, let day, page == nil {
+                ReminderPingTray(
+                    edit: Binding {
+                        pingEdit
+                    } set: {
+                        self.pingEdit = $0
+                    }, day: day, today: today,
+                    problem: pingProblem, cancel: cancelPing, keep: keepPing, remove: removePing
+                )
+                .ignoresSafeArea(edges: .bottom)
+                .transition(.move(edge: .bottom))
+            }
         }
         .task { if friends.all.isEmpty { await friends.load() } }
-        // Opened on a picker: full height, as `open` makes it.
+        // Opened on a page: full height, as `open` makes it.
         .onAppear { if page != nil { expanded?.wrappedValue = true } }
         // ＋ Reminder opens ready to type (Tim, 2026-12-21), with the new promise's motion (Tim, 2026-12-22).
-        // Not if a picker opened meanwhile, or Details has the keyboard (from /code-review).
+        // Not if a page or the ping tray opened meanwhile, or Details has the keyboard (from /code-review).
         .opensReadyToType(editing == nil && opened.what.isEmpty, typing: $whatTyping) {
-            page == nil && !detailsTyping
+            page == nil && pingEdit == nil && !detailsTyping
         }
     }
 
@@ -154,10 +158,10 @@ struct ReminderSheet: View {
             titlePrompt: reminderWhatPrompt, titleLimit: .reminder
         ) {
             ReminderFields(
-                details: $draft.details, time: time, happens: draft.happensOn.map(ReminderWords.happens), who: who,
-                showsDetails: showsDetails, detailsTyping: $detailsTyping,
-                changeTime: { if !reading { open(.times) } }, changeHappens: { open(.happens) },
-                changeWho: { open(.who) },
+                details: $draft.details, day: day.map { ReminderCardPings.dayRow($0, today: today) },
+                pings: shownPings.map { ReminderCardPings.line($0, day: day ?? today, today: today) },
+                lit: pingEdit?.index, who: who, showsDetails: showsDetails, detailsTyping: $detailsTyping,
+                changeDay: { open(.day) }, changePing: changePing, addPing: addPing, changeWho: { open(.who) },
                 addDetails: {
                     showsDetails = true
                     detailsTyping = true
@@ -176,24 +180,23 @@ struct ReminderSheet: View {
         .sheetTitleReturn(.done, typing: $whatTyping, action: returned)
         // Saving, the card can't be closed: a failure would go unseen, or a late success close another sheet.
         .disabled(saving)
-        .nudgeSheetStaysOpen(saving || draft != opened)
+        .nudgeSheetStaysOpen(saving || draft != opened || pingEdit != nil)
     }
 
-    /// On a new card, before the default is read, the server picks it, so a quick Return still saves. A reminder already
-    /// made waits for it: a day given to a No day yet reminder needs the default the card shows (from /code-review).
-    private var canSave: Bool { draft.canSave && !saving && !(reading && editing != nil) }
+    /// The pings the card shows: those to come, and while the tray is open the one being changed as it stands.
+    private var shownPings: [ReminderItem.Ping] {
+        guard let pingEdit, let day else { return toCome }
+        var shown = toCome
+        let ping = Self.ping(pingEdit, day: day)
+        if pingEdit.index < shown.count { shown[pingEdit.index] = ping } else { shown.append(ping) }
+        return shown
+    }
+
+    private var canSave: Bool { draft.canSave && !saving && pingEdit == nil }
 
     /// Return in the title saves, once it has words (Tim, 2026-12-21); before, it does nothing and the keyboard stays.
     private func returned() {
         if canSave { Task { await save() } }
-    }
-
-    /// The time chip's words. Before the default is read, the card's day alone, so the chip has its width from the start.
-    private var time: String {
-        if draft.pings == nil, defaults == nil {
-            return startDay == today ? "Today" : ReminderWords.happens(startDay)
-        }
-        return ReminderWords.chip(pings, today: today)
     }
 
     private var who: ReminderFor {
@@ -215,23 +218,11 @@ struct ReminderSheet: View {
         return words.isEmpty ? "New reminder" : words
     }
 
-    private var timesPage: some View {
-        ReminderTimesPage(
-            start: pings, startDay: startDay, today: today, back: back, canBeNoDay: draft.happensOn == nil,
+    private var dayPage: some View {
+        ReminderDayPage(
+            start: day ?? today, today: today, back: back,
             done: { picked in
-                draft.pings = picked
-                shut()
-            }, close: shut)
-    }
-
-    private var happensPage: some View {
-        ReminderHappensPage(
-            start: draft.happensOn ?? pings.last?.day ?? startDay, today: today, plans: [:], back: back,
-            removable: draft.happensOn != nil,
-            done: { day in
-                draft.happensOn = day
-                // A day needs a ping: from No day yet, the server's default comes back.
-                if day != nil, draft.pings == [] { draft.pings = nil }
+                moveDay(to: picked)
                 shut()
             }, close: shut)
     }
@@ -251,6 +242,74 @@ struct ReminderSheet: View {
         }
     }
 
+    /// The day changed: its pings move with it, each as early as before; No day yet has none (spec, "The day and its
+    /// pings").
+    private func moveDay(to picked: String?) {
+        plan.move(to: picked)
+        syncDraft()
+    }
+
+    /// What Save sends: the day as WHEN IT HAPPENS, and every ping (the sent ones stay as they rang).
+    private func syncDraft() {
+        draft.happensOn = day
+        draft.pings = plan.sent + toCome
+    }
+
+    private func changePing(_ index: Int) {
+        guard let day, index < toCome.count else { return }
+        let ping = toCome[index]
+        openTray(
+            PingEdit(
+                index: index, was: ping, howEarly: ReminderCardPings.howEarly(ping, day: day), picked: ping.day,
+                time: ping.time))
+    }
+
+    private func addPing() {
+        guard let day else { return }
+        let ping = ReminderCardPings.new(day: day)
+        openTray(
+            PingEdit(
+                index: toCome.count, was: nil, howEarly: ReminderCardPings.howEarly(ping, day: day), picked: ping.day,
+                time: ping.time))
+    }
+
+    private func openTray(_ edit: PingEdit) {
+        whatTyping = false
+        detailsTyping = false
+        pingProblem = nil
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pingEdit = edit }
+    }
+
+    private func closeTray() {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pingEdit = nil }
+    }
+
+    private func cancelPing() { closeTray() }
+
+    /// ✓: the ping as picked, unless its time has passed.
+    private func keepPing() {
+        guard let pingEdit, let day else { return }
+        let ping = Self.ping(pingEdit, day: day)
+        if ReminderWords.moment(ping).map({ $0 <= .now }) ?? true {
+            pingProblem = "That time has passed. Pick a later one."
+            return
+        }
+        var pings = toCome
+        if pingEdit.index < pings.count { pings[pingEdit.index] = ping } else { pings.append(ping) }
+        plan.set(pings)
+        syncDraft()
+        closeTray()
+    }
+
+    private func removePing() {
+        guard let pingEdit else { return }
+        var pings = toCome
+        if pingEdit.index < pings.count { pings.remove(at: pingEdit.index) }
+        plan.set(pings)
+        syncDraft()
+        closeTray()
+    }
+
     static func ping(_ edit: PingEdit, day: String) -> ReminderItem.Ping {
         ReminderItem.Ping(
             day: ReminderCardPings.pingDay(edit.howEarly, day: day, picked: edit.picked), time: edit.time)
@@ -258,10 +317,11 @@ struct ReminderSheet: View {
 
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.
     private func open(_ next: ReminderPage) {
-        // Back from the picker, the title doesn't take the keyboard again.
+        // Back from the page, the title doesn't take the keyboard again; a ping being changed is left as it was.
         whatTyping = false
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
             expanded?.wrappedValue = true
+            pingEdit = nil
             page = next
         }
     }
@@ -270,7 +330,7 @@ struct ReminderSheet: View {
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { page = nil }
     }
 
-    /// Makes the reminder, or changes the one it's on. With the default not yet read, the server picks it.
+    /// Makes the reminder, or changes the one it's on.
     private func save() async {
         // Return pressed twice: one save.
         guard !saving else { return }
@@ -280,12 +340,8 @@ struct ReminderSheet: View {
         }
         saving = true
         problem = nil
-        var fields = draft
-        // The default, if read. On a later day not read yet, 9 AM that day: left out, the server would pick today.
-        if fields.pings == nil {
-            fields.pings = defaults ?? (startDay > today ? [.init(day: startDay, time: "09:00")] : nil)
-        }
-        // A new id only when you changed the card: a retry with the default filled in since is still the same reminder.
+        let fields = draft
+        // A new id only when you changed the card: a retry is still the same reminder.
         if let sentDraft, sentDraft != draft { actionId = UUID().uuidString }
         sentDraft = draft
         // Remind me instead: the nudge's own changes go first, so none lands on it after it's Skipped.
@@ -324,9 +380,7 @@ struct ReminderSheet: View {
         guard draft != opened else { return close() }
         saving = true
         problem = nil
-        var fields = draft
-        // A day given to a No day yet reminder: the default the card shows is what's sent.
-        if fields.pings == nil { fields.pings = defaults }
+        let fields = draft
         let changed = await Saving.send("Change reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
             [api = store.api, fields] in
             await ReminderCalls.change(api, reminder, to: fields)

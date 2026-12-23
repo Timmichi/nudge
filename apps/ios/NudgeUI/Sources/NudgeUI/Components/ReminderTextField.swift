@@ -5,18 +5,20 @@ public let reminderWhatLimit = 140
 
 extension ReminderFields where Details == ReminderTextField {
     /// - Parameters:
-    ///   - time: the time chip's words ("10:41 AM", "Fri · 9 AM +1", "No day yet").
-    ///   - happens: WHEN IT HAPPENS ("Sat, Mar 28"), or nil when it isn't set: "+ When it happens" shows.
+    ///   - day: the day it's for ("Thu, Dec 24", "Today, Tue Dec 22"); nil for No day yet, which shows no ping rows.
+    ///   - pings: each ping in words, soonest first; [] shows "No ping" and "+ Add a ping".
+    ///   - lit: the ping being changed in the picker tray; nil for none.
     ///   - showsDetails: Details is open; otherwise "+ Details" shows, and `addDetails` opens it.
     ///   - detailsTyping: give Details the keyboard, and say when it has it.
     public init(
-        details: Binding<String>, time: String, happens: String?, who: ReminderFor, showsDetails: Bool,
-        detailsTyping: FocusState<Bool>.Binding, changeTime: @escaping () -> Void,
-        changeHappens: @escaping () -> Void, changeWho: @escaping () -> Void, addDetails: @escaping () -> Void
+        details: Binding<String>, day: String?, pings: [ReminderPingLine], lit: Int?, who: ReminderFor,
+        showsDetails: Bool, detailsTyping: FocusState<Bool>.Binding, changeDay: @escaping () -> Void,
+        changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, changeWho: @escaping () -> Void,
+        addDetails: @escaping () -> Void
     ) {
         self.init(
-            time: time, happens: happens, who: who, showsDetails: showsDetails, changeTime: changeTime,
-            changeHappens: changeHappens, changeWho: changeWho, addDetails: addDetails,
+            day: day, pings: pings, lit: lit, who: who, showsDetails: showsDetails, changeDay: changeDay,
+            changePing: changePing, addPing: addPing, changeWho: changeWho, addDetails: addDetails,
             details: ReminderTextField(text: details, prompt: "Optional", typing: detailsTyping))
     }
 }
