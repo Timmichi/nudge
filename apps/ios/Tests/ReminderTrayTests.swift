@@ -1,5 +1,5 @@
-import Foundation
 import NudgeUI
+import SwiftUI
 import Testing
 
 @testable import Nudge
@@ -23,39 +23,62 @@ import Testing
         #expect(ReminderNewDay.noDayYet.day(from: "2026-12-14") == nil)
     }
 
-    // Spec 2 and 4: a row shows its time, or its day when that isn't today ("Sun"). Today's time is the next ping still
-    // to come; a 1 AM Tuesday ping is Monday's (the day ends at 3 AM). Break: Sam's photos showing "6 PM" though it's
-    // Sunday's, or a ping already gone by showing over the one still to come.
-    @Test func aRowsTimeOrDay() throws {
-        let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
-        let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "18:00"), ("2026-12-18", "09:00")])
-        #expect(ReminderWords.when(photos, today: "2026-12-14", now: tenAM) == "Sun")
-        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "09:00"), ("2026-12-14", "18:00")])
-        #expect(ReminderWords.when(gym, today: "2026-12-14", now: tenAM) == "6 PM")
-        let bins = reminder(day: "2026-12-14", pings: [("2026-12-15", "01:00")])
-        #expect(ReminderWords.when(bins, today: "2026-12-14", now: tenAM) == "1 AM")
-    }
-
-    // Frame A6 (Tim, 2026-12-22): "🔔 Pings 6 PM · Sam" with a ping; "Pinged 9 AM · for Sun" once its last ping
-    // has rung before its day; with none, just its day as before. Break: a bell on a reminder that never pings, a ping
-    // gone by read as still to come, or the reminder's own day lost.
+    // Spec 012, item 4 (Tim, 2026-12-23): when it's due, then its ping. Worked examples from the spec. Break: the due
+    // day left out, a ping on a reminder that never pings, or one gone by read as still to come.
     @Test func aRowsQuietLine() throws {
         let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
         let line = { (r: ReminderItem) in ReminderWords.rowLine(r, today: "2026-12-14", now: tenAM) }
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
-        #expect(line(gym) == ("Pings 6 PM", true))
+        #expect(line(gym) == ("Due today", "Pings 6 PM"))
         let card = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00")])
-        #expect(line(card) == ("Pinged 9 AM · for Sun", true))
+        #expect(line(card) == ("Due Sun", "Pinged 9 AM"))
         let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00"), ("2026-12-18", "09:00")])
-        #expect(line(photos) == ("Pings Fri 9 AM · for Sun", true))
+        #expect(line(photos) == ("Due Sun", "Pings Fri 9 AM"))
+        // A 1 AM Tuesday ping is Monday's (the day ends at 3 AM). Break: "Pings Tue 1 AM".
+        let bins = reminder(day: "2026-12-14", pings: [("2026-12-14", "09:00"), ("2026-12-15", "01:00")])
+        #expect(line(bins) == ("Due today", "Pings 1 AM"))
+        let gift = reminder(day: "2026-12-28", pings: [("2026-12-21", "09:00")])
+        #expect(line(gift) == ("Due Dec 28", "Pings Dec 21 9 AM"))
         let plants = reminder(day: "2026-12-14", pings: [])
-        #expect(line(plants) == ("Today", false))
+        #expect(line(plants) == ("Due today", nil))
         // Tim, 2026-12-22: one with no day is in the tray every day, its grey line saying so.
-        #expect(line(reminder(day: nil, pings: [])) == ("No day", false))
+        #expect(line(reminder(day: nil, pings: [])) == ("No day yet", nil))
+        // Its ping rang, then its day was taken off. Break: "No day yet · Pinged 9 AM".
+        #expect(line(reminder(day: nil, pings: [("2026-12-14", "09:00")])) == ("No day yet", nil))
         // Ticked at 10 AM: its 6 PM ping won't come. Break: "Pings 6 PM" under Done.
         var ticked = gym
         ticked.done = true
-        #expect(line(ticked) == ("Today", false))
+        #expect(line(ticked) == ("Due today", nil))
+    }
+
+    // Spec 012, item 4 (Tim, 2026-12-23): a day gone by says so, by its weekday for 6 days back and its date before
+    // that. Break: "Due Sun" on one that was due yesterday, "yesterday" for the day before, or a weekday 7 days on.
+    @Test func aRowWhoseDayHasGoneBySaysWasDue() throws {
+        let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
+        let line = { (r: ReminderItem) in ReminderWords.rowLine(r, today: "2026-12-14", now: tenAM) }
+        // Dec 14, 2026 is a Monday.
+        let book = reminder(day: "2026-12-13", pings: [("2026-12-13", "17:00")])
+        #expect(line(book) == ("Was due Sun", "Pinged Sun 5 PM"))
+        #expect(line(reminder(day: "2026-12-08", pings: [])) == ("Was due Tue", nil))
+        #expect(line(reminder(day: "2026-12-07", pings: [])) == ("Was due Dec 7", nil))
+        #expect(line(reminder(day: "2025-11-12", pings: [])) == ("Was due Nov 12", nil))
+        // Ticked, it's no longer late, and its ping is behind it. Break: "Due Sun · Pinged Sun 5 PM" under Done.
+        var ticked = book
+        ticked.done = true
+        #expect(line(ticked) == ("Due Sun", nil))
+    }
+
+    // Spec 012, item 4: a name with no room in the line goes, and VoiceOver still reads it and can change it. Break: who
+    // it's for left out of what VoiceOver reads, or its action.
+    @Test func aNameWithNoRoomIsStillRead() async throws {
+        let (due, ping) = ("Was due Nov 12", "Pinged Nov 12 11:30 PM")
+        let row = ReminderRow(
+            what: "Send the photos", due: due, ping: ping, who: "Sam", person: nil, tick: {}, open: { _ in })
+        try await VoiceOver.onScreen(row.frame(width: 600)) { _ = try await VoiceOver.find("Sam", in: $0) }
+        try await VoiceOver.onScreen(row.frame(width: 240)) {
+            let time = try await VoiceOver.find("\(due), \(ping), Sam", in: $0)
+            #expect(time.accessibilityCustomActions?.map(\.name) == ["Change who it's for"])
+        }
     }
 
     // Spec 4: ticking one with a ping still to come asks "It still pings you Fri at 9 AM" and sends nothing; Keep the ping

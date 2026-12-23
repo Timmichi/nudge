@@ -507,6 +507,16 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ReminderTrayStates(.lateRow), named: "reminder-row-still-need-it", .light)
     }
 
+    /// A late row at large text, as wide as on an iPhone 18 Pro: its ping wraps under the due day. Break: the ping losing
+    /// its time ("Pinged Nov 13…"), or a gap over "Still need it?".
+    @Test func reminderRowLateLargeText() async throws {
+        let row = ReminderRow(
+            what: "Send Sam the photos", due: "Was due Nov 13", ping: "Pinged Nov 13 5 PM", who: "Sam", person: .sam,
+            late: ReminderRow.Late(days: 41, newDay: { _ in }, delete: {}), tick: {}, open: { _ in })
+        try await assertSnapshot(
+            row.frame(width: 338), named: "reminder-row-late-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// Reminders in Coming up (spec 012, point 6 and decision 5; frame `ComingUp/reminders · month open`, redrawn):
     /// No day yet shut and open, rows with a face or Just me's bell, the next ping or none, beside a promise. Break: a
     /// reminder row drawn as heavy as a promise's white card, the next ping or its bell lost, Just me getting a face,
@@ -707,8 +717,8 @@ struct NudgeUISnapshotTests {
     /// small for the tray's own picture to notice), which is a different grey in each.
     @Test func everythingOnASwipedRowTurnsWhite() async throws {
         let row = ReminderRow(
-            what: "Gym", time: "7 PM", bell: true, who: "Sam", person: nil, tick: {}, peek: {}, open: { _ in },
-            swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true)
+            what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Sam", person: nil, tick: {}, peek: {},
+            open: { _ in }, swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true)
         )
         .frame(width: 354).environment(\.dynamicTypeSize, .large)
         let light = try #require(try await Self.draw(row.environment(\.colorScheme, .light)))

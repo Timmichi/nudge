@@ -322,7 +322,7 @@ extension TodayStore {
         return undo
     }
 
-    /// New day on "Still need it?" (spec 5): its pings move to that day; No day yet keeps it in the tray, "No day".
+    /// New day on "Still need it?" (spec 5): its pings move to that day; No day yet keeps it in the tray.
     func newDay(_ reminder: ReminderItem, _ choice: ReminderNewDay) async {
         let today = board?.days.first?.date ?? NudgeDay.of(.now)
         let day = choice.day(from: today)

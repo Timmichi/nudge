@@ -34,37 +34,24 @@ enum ReminderWords {
             + " " + time
     }
 
-    /// A tray row's right side (spec 4): its day when that isn't today ("Sun", or "Dec 28" past the week ahead);
-    /// today, the time of its next ping still to come today, or of its last one today ("6 PM"), or "Today" with none
-    /// today (WHEN IT HAPPENS is today, its pings were earlier).
-    static func when(_ reminder: ReminderItem, today: String, now: Date = .now) -> String {
-        // In the tray every day with no day yet (Tim, 2026-12-22).
-        guard let day = reminder.day else { return "No day" }
-        if day != today {
-            let near = day >= LocalDay.adding(-6, to: today) && day <= LocalDay.adding(6, to: today)
-            return LocalDay.words(day, near ? .dateTime.weekday(.abbreviated) : .dateTime.month(.abbreviated).day())
-        }
-        let todays = reminder.pings.filter { NudgeDay.of(ping: $0) == today }
-        let next = todays.first { moment($0).map { $0 > now } ?? false } ?? todays.last
-        return next.map { PromiseItem.clock($0.time) } ?? "Today"
-    }
-
-    /// When, on a tray row's quiet line before who it's for (design A, frame A6, Tim 2026-12-22), with a bell when it
-    /// has a ping: its next ping still to come, "Pings 6 PM", or else its last, "Pinged 9 AM"; "Sat" before the time
-    /// for a ping on another day, and " · for Sun" when the reminder's day isn't today. With no ping, just its day
-    /// ("Today", "Sun", "No day"), no bell. Ticked, a ping still to come won't ring, so it isn't named (from
-    /// /code-review).
-    static func rowLine(_ reminder: ReminderItem, today: String, now: Date = .now) -> (time: String, bell: Bool) {
-        let next = reminder.done ? nil : reminder.pingToCome(now: now)
-        let gone = reminder.done ? reminder.pings.last(where: \.sent) : reminder.pings.last
-        guard let ping = next ?? gone else {
-            return (reminder.day.map { $0 == today ? "Today" : shortDay($0, today: today) } ?? "No day", false)
-        }
+    /// A tray row's quiet line, before who it's for (spec 012, item 4, Tim 2026-12-23): when it's due, then its next
+    /// ping still to come, "Pings 6 PM", or else its last, "Pinged 9 AM", with "Sat" before the time on another day than
+    /// today; no ping, nil. Ticked, only when it was due; No day yet names no ping, not even one that rang.
+    static func rowLine(_ reminder: ReminderItem, today: String, now: Date = .now) -> (due: String, ping: String?) {
+        let due = due(reminder, today: today)
+        let next = reminder.pingToCome(now: now)
+        guard !reminder.done, reminder.day != nil, let ping = next ?? reminder.pings.last else { return (due, nil) }
         let pingDay = NudgeDay.of(ping: ping)
         let clock = PromiseItem.clock(ping.time)
         let at = pingDay == today ? clock : "\(shortDay(pingDay, today: today)) \(clock)"
-        let forDay = reminder.day.flatMap { $0 == today ? nil : " · for \(shortDay($0, today: today))" } ?? ""
-        return ("\(next == nil ? "Pinged" : "Pings") \(at)\(forDay)", true)
+        return (due, "\(next == nil ? "Pinged" : "Pings") \(at)")
+    }
+
+    /// "Due today", "Due Sun", "Due Dec 28", or "No day yet"; "Was due Mon" for one not ticked whose day has gone by.
+    private static func due(_ reminder: ReminderItem, today: String) -> String {
+        guard let day = reminder.day else { return "No day yet" }
+        let words = day == today ? "today" : shortDay(day, today: today)
+        return day < today && !reminder.done ? "Was due \(words)" : "Due \(words)"
     }
 
     /// "Sun" within a week of today, else "Dec 28".
