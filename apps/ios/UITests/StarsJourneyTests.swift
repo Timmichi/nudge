@@ -67,6 +67,12 @@ final class StarsJourneyTests: XCTestCase {
             app.descendants(matching: .any)["0 day streak"].waitForExistence(timeout: 3),
             "With no streak there should be no streak chip")
         attachScreenshot(named: "3-no-streak")
+
+        app.buttons["Menu"].firstMatch.tap()
+        let drawerStars = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' stars'")).firstMatch
+        XCTAssertTrue(drawerStars.waitForExistence(timeout: 5), "The drawer should show the stars")
+        XCTAssertFalse(app.descendants(matching: .any)["0 day streak"].exists, "The drawer should show no streak")
+        attachScreenshot(named: "4-no-streak-drawer")
     }
 
     /// Tim, 2026-12-16: after a done, the pill with Undo "keeps showing up on these other pages", sliding in again on

@@ -596,10 +596,11 @@ public struct NotificationsOffLine: View {
     }
 }
 
-#Preview("Header, today and another day") {
+#Preview("Header, today, another day and no streak") {
     VStack {
         TodayHeader(streak: 41, stars: 45)
         TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 41, stars: 45)
+        TodayHeader(streak: 0, stars: 45)
     }
     .padding(.vertical).background(NudgeColor.sky)
 }
