@@ -185,7 +185,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       rerollRoutes(config.bubbles, config.users, config.now)(signedIn);
       draftRoutes(config.bubbles, config.users, config.now, config.draftsOn ?? true)(signedIn);
       noteRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
-      noteListRoutes(config.notes, config.users)(signedIn);
+      noteListRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       pageRoutes(config.notes, config.users, config.now, readSoon)(signedIn);
       lineRoutes(config.notes, config.users)(signedIn);
       findRoutes(config.notes, config.users, config.now)(signedIn);

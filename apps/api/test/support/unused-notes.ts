@@ -14,6 +14,7 @@ export const unusedNotes: NoteStore & PageStore & PageSaver & NoteBin & NoteList
   pages: () => Promise.reject(new Error("notes are not used here")),
   page: () => Promise.reject(new Error("notes are not used here")),
   savePage: () => Promise.reject(new Error("notes are not used here")),
+  saveNote: () => Promise.reject(new Error("notes are not used here")),
   deleteNote: () => Promise.reject(new Error("notes are not used here")),
   restoreNote: () => Promise.reject(new Error("notes are not used here")),
   deleteNoteNow: () => Promise.reject(new Error("notes are not used here")),

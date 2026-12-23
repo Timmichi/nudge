@@ -1,4 +1,4 @@
-// Saving a day's page as typed (specs/015-notes, plan.md "Saving and tagging"): keeps line ids, gives new lines today as
+// Saving a note as typed, by its id or by its day (specs/015-notes, plan.md "Saving and tagging"): keeps line ids, gives new lines today as
 // their written day, splits pasted text into lines (linePieces), tags names code knows (codeTags) and dates new and
 // changed lines (dateByCode). Never logs the words.
 import { randomUUID } from "node:crypto";
@@ -10,7 +10,7 @@ import { codeTags, type TaggableFriend } from "../../rules/note-tags.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { dateByCode } from "./dates.js";
 import { newNote, NOTE_MAX } from "./lines.js";
-import { type Db, dayNote, type Page, readNote, titleFor } from "./pages.js";
+import { type Db, dayNote, type FoundNote, type Page, readNote, titleFor, yourNote } from "./pages.js";
 
 export type Saved =
   | { status: "saved"; page: Page; crisis: boolean }
@@ -19,13 +19,21 @@ export type Saved =
   | { status: "in_recently_deleted" }
   | { status: "bad_request" };
 
+interface Sent {
+  version: string | null;
+  lines: { id: string; text: string }[];
+}
+
 export interface PageSaver {
+  // Saves your note as typed, if `version` is still the note's. A null version makes it, with the id the app gave it,
+  // on `today`; bad_request when that id is taken.
+  saveNote(userId: string, noteId: string, today: string, sent: Sent): Promise<Saved>;
   // Saves the page as typed, written `today`, if `version` is still the page's.
   savePage(
     userId: string,
     day: string,
     today: string,
-    sent: { title: string | null; version: string | null; lines: { id: string; text: string }[] },
+    sent: Sent & { title: string | null },
   ): Promise<Saved>;
 }
 
@@ -72,80 +80,125 @@ async function tagByCode(db: Db, userId: string, noteId: string, lineId: string,
   }
 }
 
+// Saves the lines into the note `find` answers, under the note lock. `place` makes that note when there's none, or marks
+// it changed, and answers its id; null when it can't be made.
+async function saveLines(
+  pool: pg.Pool,
+  userId: string,
+  today: string,
+  sent: Sent,
+  find: (db: Db) => Promise<FoundNote | null>,
+  place: (db: Db, note: FoundNote | null) => Promise<string | null>,
+): Promise<Saved> {
+  // Pasted text split into lines; the first piece keeps the line's id, the rest get new ones.
+  const lines = sent.lines.flatMap((line) => linePieces(line.text).map((text, i) => ({ id: i === 0 ? line.id.toLowerCase() : randomUUID(), text })));
+  if (lines.reduce((sum, l) => sum + Array.from(l.text).length, 0) > NOTE_MAX) return Promise.resolve({ status: "note_full" });
+  return inTransaction(pool, async (db): Promise<Saved> => {
+    await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
+    const note = await find(db);
+    // The note is in Recently deleted: writing into it would hide the new lines and drop its own (from
+    // /code-review). It has to be restored first (S3).
+    if (note?.deleted === true) return { status: "in_recently_deleted" };
+    if ((note?.version ?? null) !== sent.version) return { status: "changed" };
+    // A line of yours on another note can't move here.
+    const elsewhere = await db.query(
+      "select 1 from note_lines where user_id = $1 and id = any($2::uuid[]) and ($3::uuid is null or note_id <> $3::uuid)",
+      [userId, lines.map((l) => l.id), note?.id ?? null],
+    );
+    if (elsewhere.rowCount !== 0) return { status: "bad_request" };
+    const noteId = await place(db, note);
+    if (noteId === null) return { status: "bad_request" };
+    const before = new Map(
+      (
+        await db.query<{ id: string; text: string; written_on: string }>("select id::text, text, written_on::text from note_lines where note_id = $1", [
+          noteId,
+        ])
+      ).rows.map((l) => [l.id, l]),
+    );
+    await db.query("delete from note_lines where note_id = $1 and not (id = any($2::uuid[]))", [noteId, lines.map((l) => l.id)]);
+    const friends = await yourFriends(db, userId);
+    let crisis = false;
+    for (const [position, line] of lines.entries()) {
+      const was = before.get(line.id);
+      if (was?.text === line.text) {
+        await db.query("update note_lines set position = $2 where id = $1 and user_id = $3", [line.id, position, userId]);
+        continue;
+      }
+      if (was === undefined) {
+        await db.query(
+          "insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, $6)",
+          [line.id, noteId, userId, position, line.text, today],
+        );
+      } else {
+        // New words are tagged as a new line's would be: Nudge's own tags and Me go with the old words, and code
+        // (here) and the reading call tag them again, so a split's first piece doesn't keep the paragraph's
+        // people. Tags you set or removed stay. The reading call never reads crisis words, so on those lines
+        // Nudge's tags stay; an old "Sam?" goes either way, for code to ask again.
+        const retag = !soundsLikeCrisis(line.text);
+        // A date whose words are gone goes with them, in dateByCode. Until the new words are read they count as
+        // private, and Nudge's fact goes with the old words (spec decision 22): the reading call adds it back when
+        // the new words are lasting. A fact you added stays, in the new words. A line struck by a newer one is
+        // current again: what replaced it was its old words.
+        await db.query(
+          `update note_lines set position = $2, text = $3, read_at = null, share = null, known_text = null, replaced_by = null,
+           known = nullif(known, 'nudge'),
+           about_me = case when $5 then nullif(about_me, 'auto') else about_me end
+           where id = $1 and user_id = $4`,
+          [line.id, position, line.text, userId, retag],
+        );
+        const gone = retag ? ["unsure", "auto"] : ["unsure"];
+        await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = any($3::text[])", [line.id, userId, gone]);
+        // And facts the old words replaced are current again; the reading call may replace them from the new words.
+        await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [line.id, userId]);
+      }
+      crisis ||= soundsLikeCrisis(line.text);
+      await tagByCode(db, userId, noteId, line.id, line.text, friends);
+      // Dates count from the day the line was written, never the day of the edit.
+      await dateByCode(db, userId, line.id, line.text, was?.written_on ?? today);
+    }
+    const page = await readNote(db, userId, noteId);
+    if (page === null) throw new Error("a saved note couldn't be read back");
+    return { status: "saved", page, crisis };
+  });
+}
+
 export function createPageSaver(pool: pg.Pool): PageSaver {
   return {
+    saveNote(userId, noteId, today, sent) {
+      return saveLines(
+        pool,
+        userId,
+        today,
+        sent,
+        (db) => yourNote(db, userId, noteId),
+        async (db, note) => {
+          if (note === null) {
+            // Nothing is made when the id is someone else's note, so the answer is a 400 and never an error.
+            const made = await db.query<{ id: string }>(
+              "insert into notes (id, user_id, day, title) values ($1, $2, $3, $4) on conflict do nothing returning id::text as id",
+              [noteId, userId, today, titleFor(today)],
+            );
+            return made.rows[0]?.id ?? null;
+          }
+          await db.query("update notes set updated_at = now() where id = $1 and user_id = $2", [note.id, userId]);
+          return note.id;
+        },
+      );
+    },
     savePage(userId, day, today, sent) {
-      // Pasted text split into lines; the first piece keeps the line's id, the rest get new ones.
-      const lines = sent.lines.flatMap((line) => linePieces(line.text).map((text, i) => ({ id: i === 0 ? line.id.toLowerCase() : randomUUID(), text })));
-      if (lines.reduce((sum, l) => sum + Array.from(l.text).length, 0) > NOTE_MAX) return Promise.resolve({ status: "note_full" });
-      return inTransaction(pool, async (db): Promise<Saved> => {
-        await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
-        const note = await dayNote(db, userId, day);
-        // The day's note is in Recently deleted: writing into it would hide the new lines and drop its own (from
-        // /code-review). It has to be restored first (S3).
-        if (note?.deleted === true) return { status: "in_recently_deleted" };
-        if ((note?.version ?? null) !== sent.version) return { status: "changed" };
-        // A line of yours on another note can't move here.
-        const elsewhere = await db.query(
-          "select 1 from note_lines where user_id = $1 and id = any($2::uuid[]) and ($3::uuid is null or note_id <> $3::uuid)",
-          [userId, lines.map((l) => l.id), note?.id ?? null],
-        );
-        if (elsewhere.rowCount !== 0) return { status: "bad_request" };
-        const title = sent.title ?? titleFor(day);
-        const noteId = note?.id ?? (await newNote(db, userId, day, title));
-        if (note !== null) await db.query("update notes set title = $3, updated_at = now() where id = $1 and user_id = $2", [noteId, userId, title]);
-        const before = new Map(
-          (
-            await db.query<{ id: string; text: string; written_on: string }>("select id::text, text, written_on::text from note_lines where note_id = $1", [
-              noteId,
-            ])
-          ).rows.map((l) => [l.id, l]),
-        );
-        await db.query("delete from note_lines where note_id = $1 and not (id = any($2::uuid[]))", [noteId, lines.map((l) => l.id)]);
-        const friends = await yourFriends(db, userId);
-        let crisis = false;
-        for (const [position, line] of lines.entries()) {
-          const was = before.get(line.id);
-          if (was?.text === line.text) {
-            await db.query("update note_lines set position = $2 where id = $1 and user_id = $3", [line.id, position, userId]);
-            continue;
-          }
-          if (was === undefined) {
-            await db.query(
-              "insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, $4, $5, $6)",
-              [line.id, noteId, userId, position, line.text, today],
-            );
-          } else {
-            // New words are tagged as a new line's would be: Nudge's own tags and Me go with the old words, and code
-            // (here) and the reading call tag them again, so a split's first piece doesn't keep the paragraph's
-            // people. Tags you set or removed stay. The reading call never reads crisis words, so on those lines
-            // Nudge's tags stay; an old "Sam?" goes either way, for code to ask again.
-            const retag = !soundsLikeCrisis(line.text);
-            // A date whose words are gone goes with them, in dateByCode. Until the new words are read they count as
-            // private, and Nudge's fact goes with the old words (spec decision 22): the reading call adds it back when
-            // the new words are lasting. A fact you added stays, in the new words. A line struck by a newer one is
-            // current again: what replaced it was its old words.
-            await db.query(
-              `update note_lines set position = $2, text = $3, read_at = null, share = null, known_text = null, replaced_by = null,
-               known = nullif(known, 'nudge'),
-               about_me = case when $5 then nullif(about_me, 'auto') else about_me end
-               where id = $1 and user_id = $4`,
-              [line.id, position, line.text, userId, retag],
-            );
-            const gone = retag ? ["unsure", "auto"] : ["unsure"];
-            await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = any($3::text[])", [line.id, userId, gone]);
-            // And facts the old words replaced are current again; the reading call may replace them from the new words.
-            await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [line.id, userId]);
-          }
-          crisis ||= soundsLikeCrisis(line.text);
-          await tagByCode(db, userId, noteId, line.id, line.text, friends);
-          // Dates count from the day the line was written, never the day of the edit.
-          await dateByCode(db, userId, line.id, line.text, was?.written_on ?? today);
-        }
-        const page = await readNote(db, userId, noteId);
-        if (page === null) throw new Error("a saved note couldn't be read back");
-        return { status: "saved", page, crisis };
-      });
+      return saveLines(
+        pool,
+        userId,
+        today,
+        sent,
+        (db) => dayNote(db, userId, day),
+        async (db, note) => {
+          const title = sent.title ?? titleFor(day);
+          if (note === null) return newNote(db, userId, day, title);
+          await db.query("update notes set title = $3, updated_at = now() where id = $1 and user_id = $2", [note.id, userId, title]);
+          return note.id;
+        },
+      );
     },
   };
 }
