@@ -523,9 +523,7 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "13-nudge-answered")
 
         // "Bring some soup" is two days ahead: its pill on the strip, then its card.
-        let inTwoDays = Calendar.current.date(byAdding: .day, value: 2, to: .now) ?? .now
-        let dayName = inTwoDays.formatted(.dateTime.weekday(.abbreviated))
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", dayName)).firstMatch.tap()
+        tapDay(inDays: 2, app)
         let soup = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Bring some soup"))
             .firstMatch
         XCTAssertTrue(soup.waitForExistence(timeout: 10), "The strip's day should show Bring some soup")
@@ -572,9 +570,7 @@ final class ReminderJourneyTests: XCTestCase {
         app.buttons["Promise it"].tap()
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it")
 
-        let tomorrow = (Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
-            .formatted(.dateTime.weekday(.abbreviated))
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", tomorrow)).firstMatch.tap()
+        tapDay(inDays: 1, app)
         let dinner = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Dinner"))
             .firstMatch
         XCTAssertTrue(dinner.waitForExistence(timeout: 10), "Tomorrow should show Dinner")
@@ -762,6 +758,15 @@ final class ReminderJourneyTests: XCTestCase {
         app.buttons["Back"].tap()
         app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
             .max { $0.frame.minY < $1.frame.minY }?.tap()
+    }
+
+    /// Taps a day's pill on Today's strip. "Fri" is also how the Friends tab starts, so that one is left out.
+    @MainActor
+    private func tapDay(inDays days: Int, _ app: XCUIApplication) {
+        let day = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
+        let name = day.formatted(.dateTime.weekday(.abbreviated))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != 'Friends'", name))
+            .firstMatch.tap()
     }
 
     /// Taps once `element` has stopped moving: a tap on a tray still sliding in lands where the button was.
