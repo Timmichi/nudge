@@ -14,37 +14,41 @@ public enum ReminderFor: Sendable {
     }
 }
 
-/// The reminder card's fields (spec F11a; board "Exploring · quick reminders", approved by Tim on 2026-12-21): under
-/// the card's title, which holds its words as a promise card's does (Tim, 2026-12-22), one line of chips, the time (every ping, "+ Add another time" and No day yet are on its page) and who it's for.
-/// Details and When it happens wait behind "+ Details" and "+ When it happens" until used (shown from the start when
-/// they have something). The card keeps one height from the start, with room for Details, so nothing jumps when it
-/// opens. Repeats comes with regular promises (spec 016), on the time chip's page. Made by hand it sits in a
-/// `NudgeSheet`, its words the sheet's `editableTitle` (`titleLimit: .reminder`), with `ReminderCardButtons` as its
-/// footer. The chips are drawn only: each tap goes to its closure, and
-/// the screen opens the picker.
+/// The reminder card's fields (spec F11a; design A, board "Exploring · when a reminder pings", approved by Tim on
+/// 2026-12-22): under the card's title, which holds its words as a promise card's does, who it's for beside "+ Details",
+/// then one card with the day and its pings. Each ping is a sentence counted from the day ("Pings you the day before",
+/// its date and time under it); with none, "No ping" and "+ Add a ping"; with No day yet, the day row alone. Details
+/// waits behind "+ Details" until used (shown from the start when it has something). The card keeps one height from the
+/// start, with room for Details, so nothing jumps when it opens. Made by hand it sits in a `NudgeSheet`, its words the
+/// sheet's `editableTitle` (`titleLimit: .reminder`), with `ReminderCardButtons` as its footer. The rows are drawn
+/// only: each tap goes to its closure, and the screen opens the picker tray.
 public struct ReminderFields<Details: View>: View {
     let details: Details
-    let time: String
-    let happens: String?
+    let day: String?
+    let pings: [ReminderPingLine]
+    let lit: Int?
     let who: ReminderFor
     let showsDetails: Bool
-    let changeTime: () -> Void
-    let changeHappens: () -> Void
+    let changeDay: () -> Void
+    let changePing: (Int) -> Void
+    let addPing: () -> Void
     let changeWho: () -> Void
     let addDetails: () -> Void
 
     init(
-        time: String, happens: String?, who: ReminderFor, showsDetails: Bool, changeTime: @escaping () -> Void,
-        changeHappens: @escaping () -> Void, changeWho: @escaping () -> Void, addDetails: @escaping () -> Void,
-        details: Details
+        day: String?, pings: [ReminderPingLine], lit: Int?, who: ReminderFor, showsDetails: Bool,
+        changeDay: @escaping () -> Void, changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void,
+        changeWho: @escaping () -> Void, addDetails: @escaping () -> Void, details: Details
     ) {
         self.details = details
-        self.time = time
-        self.happens = happens
+        self.day = day
+        self.pings = pings
+        self.lit = lit
         self.who = who
         self.showsDetails = showsDetails
-        self.changeTime = changeTime
-        self.changeHappens = changeHappens
+        self.changeDay = changeDay
+        self.changePing = changePing
+        self.addPing = addPing
         self.changeWho = changeWho
         self.addDetails = addDetails
     }
@@ -52,41 +56,43 @@ public struct ReminderFields<Details: View>: View {
     public var body: some View {
         // Underneath, hidden: the card with Details open, which sets the height from the start (Tim, 2026-12-21).
         ZStack(alignment: .top) {
-            fields(details: Text(" \n "), showsDetails: true, happens: nil)
-                .hidden().accessibilityHidden(true)
-            fields(details: details, showsDetails: showsDetails, happens: happens)
+            fields(details: Text(" \n "), showsDetails: true).hidden().accessibilityHidden(true)
+            fields(details: details, showsDetails: showsDetails)
         }
     }
 
-    private func fields(details: some View, showsDetails: Bool, happens: String?) -> some View {
+    private func fields(details: some View, showsDetails: Bool) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            FlowLine(spacing: NudgeSpace.s) {
-                CardChip(time, hint: "Change when it reminds you", action: changeTime) {
-                    Image(systemName: "calendar").foregroundStyle(NudgeColor.inkSoft)
-                }
-                .accessibilityLabel("Remind me").accessibilityValue(time)
+            HStack(spacing: NudgeSpace.l) {
                 whoChip
+                if !showsDetails { more("+ Details", action: addDetails) }
             }
             if showsDetails { NudgeField("Details") { details } }
-            if let happens {
-                Button(action: changeHappens) {
-                    LabelledBox("When it happens", trailing: "Change") { Text(happens).foregroundStyle(NudgeColor.ink) }
+            FieldGroup {
+                Button(action: changeDay) {
+                    FieldRow(systemImage: "calendar", value: day ?? "No day yet", empty: day == nil)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("The day it happens. It doesn't send a ping.")
-            }
-            if !showsDetails || happens == nil {
-                HStack(spacing: NudgeSpace.xl) {
-                    if !showsDetails { more("+ Details", action: addDetails) }
-                    if happens == nil {
-                        more("+ When it happens", action: changeHappens)
-                            .accessibilityHint("Optional. The day it happens. It doesn't send a ping.")
+                .accessibilityHint("Change the day it's for")
+                if day != nil {
+                    if pings.isEmpty {
+                        ReminderPingRow(.none)
+                    } else {
+                        ForEach(Array(pings.enumerated()), id: \.offset) { index, ping in
+                            Button {
+                                changePing(index)
+                            } label: {
+                                ReminderPingRow(.ping(ping), lit: index == lit)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                    Button(action: addPing) { ReminderPingRow(.add(pings.isEmpty ? "Add a ping" : "Another ping")) }
+                        .buttonStyle(.plain)
                 }
-                .padding(.horizontal, NudgeSheetSpace.insideField)
             }
         }
-        // The full width, chips from the left, as What's box made it before the words moved to the title.
+        // The full width, the chip from the left.
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -157,10 +163,11 @@ private struct CardChip<Lead: View>: View {
 
 extension ReminderFields where Details == Text {
     /// The details drawn as they are, for the snapshot tests, which can't draw a text field.
-    init(details: String, time: String, happens: String?, who: ReminderFor, showsDetails: Bool) {
+    init(details: String, day: String?, pings: [ReminderPingLine], lit: Int? = nil, who: ReminderFor) {
         self.init(
-            time: time, happens: happens, who: who, showsDetails: showsDetails, changeTime: {}, changeHappens: {},
-            changeWho: {}, addDetails: {}, details: Text(details))
+            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, changeDay: {},
+            changePing: { _ in },
+            addPing: {}, changeWho: {}, addDetails: {}, details: Text(details))
     }
 }
 
@@ -286,20 +293,21 @@ public struct ReminderCardButtons: View {
     }
 }
 
-/// Every state of the card, for previews, the gallery and the snapshot tests (board "Exploring · quick reminders"):
-/// for a friend with Details and When it happens open, two pings with the time page's choices, a blank card for Just
-/// me, No day yet, and the chat's footer. (Saving's spinner is in the preview: the snapshot can't draw it.)
+/// Every state of the card, for previews, the gallery and the snapshot tests (board "Exploring · when a reminder
+/// pings", A1 to A4): for a friend with Details and its ping that day, two pings with one being changed and the ping
+/// tray's choices, a blank card for Just me with no ping, No day yet, and the chat's footer. (Saving's spinner is in the
+/// preview: the snapshot can't draw it.)
 public struct ReminderCardStates: View {
     /// Which states: all of them, or one part, so each snapshot picture stays small.
     public enum Part: CaseIterable, Sendable {
         case all
-        /// For a friend, with Details and When it happens, and the sheet's footer.
+        /// For a friend, with Details and one ping that day, and the sheet's footer.
         case friend
-        /// Two pings, and the time page's choices.
+        /// Two pings, the second being changed.
         case twoPings
-        /// The ping tray's choices.
+        /// The ping tray's choices, for the second.
         case howEarly
-        /// Just me on a blank card, No day yet, and the chat's footer.
+        /// Just me on a blank card with no ping, No day yet, and the chat's footer.
         case justMe
     }
 
@@ -311,22 +319,25 @@ public struct ReminderCardStates: View {
         VStack(alignment: .leading, spacing: NudgeSheetSpace.toButtons) {
             if part == .all || part == .friend {
                 card(
-                    .friend(.noah), what: "See Noah before he leaves",
-                    details: "He leaves for Indonesia around Mar 28.",
-                    time: "Sat, Mar 21 · 9 AM", happens: "Sat, Mar 28")
+                    .friend(.sam), what: "Pick up Sam's jersey", details: "The shop on Elm St, open until 6 PM.",
+                    day: "Thu, Dec 24", pings: [ReminderPingLine(sentence: "Pings you that day at 9 AM")])
                 ReminderCardButtons(place: .sheet, save: {}, other: {})
             }
             if part == .all || part == .twoPings {
-                card(.friend(.sam), what: "Send Sam the photos", details: "", time: "Fri · 9 AM +1", happens: nil)
-                ReminderTimeChoices(times: ["Fri · 9 AM", "Sun · 9 AM"], lit: 1, pick: { _ in }, add: {})
+                card(
+                    .friend(.noah), what: "Noah leaves for Indonesia", details: "", day: "Sun, Mar 28",
+                    pings: [
+                        ReminderPingLine(sentence: "Pings you a week before", when: "Sun, Mar 21 at 9 AM"),
+                        ReminderPingLine(sentence: "Pings you the day before", when: "Sat, Mar 27 at 6 PM"),
+                    ], lit: 1)
             }
             if part == .all || part == .howEarly {
                 ReminderPingChoices(from: "Sun, Mar 28", picked: .dayBefore, pick: { _ in })
             }
             if part == .all || part == .justMe {
-                card(.justMe, what: "", details: "", time: "10:41 AM", happens: nil)
+                card(.justMe, what: "", details: "", day: "Today, Tue Dec 22", pings: [])
                 ReminderCardButtons(place: .sheet, canSave: false, save: {}, other: {})
-                card(.justMe, what: "Find a new dentist", details: "", time: "No day yet", happens: nil)
+                card(.justMe, what: "Find a new dentist", details: "", day: nil, pings: [])
                 ReminderCardButtons(place: .chat, save: {}, other: {})
             }
         }
@@ -334,15 +345,15 @@ public struct ReminderCardStates: View {
 
     /// As `NudgeSheet` lays it out: the eyebrow, the words as the title with its pencil (as when the keyboard is
     /// away: the snapshot can't draw the field), then the fields.
-    private func card(_ who: ReminderFor, what: String, details: String, time: String, happens: String?)
-        -> some View
-    {
+    private func card(
+        _ who: ReminderFor, what: String, details: String, day: String?, pings: [ReminderPingLine], lit: Int? = nil
+    ) -> some View {
         VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
             VStack(alignment: .leading, spacing: NudgeSheetSpace.eyebrowToTitle) {
                 Text(who.eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 TitleWithButtons(what, prompt: reminderWhatPrompt, edit: {}) { PencilButton {} }
             }
-            ReminderFields(details: details, time: time, happens: happens, who: who, showsDetails: !details.isEmpty)
+            ReminderFields(details: details, day: day, pings: pings, lit: lit, who: who)
         }
     }
 }

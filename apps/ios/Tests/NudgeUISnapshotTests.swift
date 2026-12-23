@@ -351,9 +351,10 @@ struct NudgeUISnapshotTests {
             ReminderCardStates(part), named: "reminder-card-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    @Test func reminderCardLargestText() async throws {
+    @Test(arguments: [ReminderCardStates.Part.twoPings, .howEarly])
+    func reminderCardLargestText(_ part: ReminderCardStates.Part) async throws {
         try await assertSnapshot(
-            ReminderCardStates(.twoPings), named: "reminder-card-largest-text", .light, typeSize: .accessibility3)
+            ReminderCardStates(part), named: "reminder-card-largest-text-\(part)", .light, typeSize: .accessibility3)
     }
 
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
