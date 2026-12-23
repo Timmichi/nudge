@@ -1,27 +1,27 @@
 import NudgeUI
 import SwiftUI
 
-/// A note on its own screen (frame `Notes/today`): back, the day, then its lines, each with what Nudge read from it.
-/// Every line is typed in place; Return starts a new line, and the page saves a moment after typing stops.
+/// A note on its own screen (spec 015, "One running list"; board "Notes as one list", 4): back, the day as a small
+/// label, its words, then who it's about and its dates. Every line is typed in place; Return starts a new line, and the
+/// note saves a moment after typing stops.
 struct NotePageView: View {
     @State var store: NotePageStore
     let friends: FriendsStore
     let photos: ContactPhotos
-    /// Back to the list: what was typed is sent, the list reads again, and a page that couldn't save is kept.
+    /// Back to the list: what was typed is sent, and a note that couldn't save is kept.
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     /// The line with the keyboard, by id.
     @FocusState private var typing: String?
-    /// The friend or day tray a line's menu opened.
+    /// The note is being written. Follows `typing` in an animation of its own: the keyboard's focus changes without one.
+    @State private var writing = false
+    /// The friend or day tray a chip's menu opened.
     @State private var tray: NoteLineTray.Pick?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: NudgeSpace.l) {
-                content
-            }
-            .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
+            content.padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
         }
         .scrollDismissesKeyboard(.interactively)
         .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
@@ -30,7 +30,7 @@ struct NotePageView: View {
             Menu {
                 Button("Delete note", systemImage: "trash", role: .destructive) {
                     typing = nil
-                    Task { if await store.delete() { dismiss() } }
+                    Task { await delete() }
                 }
             } label: {
                 Chip(systemImage: "ellipsis", label: "More")
@@ -46,64 +46,125 @@ struct NotePageView: View {
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .task { await store.load() }
-        .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
+        .onChange(of: typing) { left, now in
+            if let left { store.leave(left) }
+            withAnimation(NudgeMotion.settle) { writing = now != nil }
+        }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
-        .onDisappear { Task { await left(store) } }
+        .onDisappear { if !store.deleted { Task { await left(store) } } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { Task { await store.flush() } } }
     }
 
-    @ViewBuilder private var content: some View {
-        Text(NotePage.heading(store.day)).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-            .accessibilityAddTraits(.isHeader)
-        VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            ForEach(store.lines) { line in self.line(line) }
-        }
+    /// The list drops the note before it's back on screen, so nothing moves under the reader.
+    private func delete() async {
+        guard await store.delete() else { return }
+        Task { await left(store) }
+        dismiss()
     }
 
-    /// A line being typed: its words in a field, and under them the tags and dates the server last sent for it. An
-    /// empty line is only the field. The field stays the same view as the chips come and go, so the keyboard stays on
-    /// it; `NoteLine` draws the chips under no words of its own, at its usual gap.
-    private func line(_ typed: NotePageStore.Typed) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            TextField(placeholder(typed), text: words(typed.id), axis: .vertical)
-                .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
-                .focused($typing, equals: typed.id)
-            if !typed.isBlank {
-                let saved = store.saved(typed.id)
-                let offered = offered(saved)
-                let tags = tags(saved, offered: offered)
-                // A line the server doesn't have yet has no menus: a change to it would find no line.
-                let known = store.page.lines.contains { $0.id == typed.id }
-                NoteLine(
-                    tags: tags, dates: dates(saved), offersSplit: offersSplit(typed, tags),
-                    act: known ? acting(on: saved, offered: offered.mapValues { $0.map(\.id) }) : nil
-                ) { EmptyView() }
+    private var content: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.l) {
+            NoteDayLabel(NoteDays.label(store.day, today: NudgeDay.of(.now)))
+            VStack(alignment: .leading, spacing: NudgeSpace.xxl) {
+                ForEach(store.lines) { line in
+                    if shows(line) {
+                        TextField(placeholder(line), text: words(line.id), axis: .vertical)
+                            .font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing)
+                            .foregroundStyle(NudgeColor.ink)
+                            .focused($typing, equals: line.id)
+                            .transition(typing == line.id ? .identity : Self.lastLine)
+                    }
+                }
             }
+            whole
+            // The empty room under a short note: a tap goes on writing it.
+            Color.clear.frame(height: 200).contentShape(Rectangle()).accessibilityHidden(true)
+                .onTapGesture { typing = store.lines.last { !$0.isBlank }?.id ?? store.lines.last?.id }
+        }
+        .animation(NudgeMotion.settle, value: store.page.lines)
+    }
+
+    /// The empty last line, where new words go, shows only while the note is being written, or when it has no others.
+    private func shows(_ line: NotePageStore.Typed) -> Bool {
+        writing || !line.text.isEmpty || store.lines.count == 1
+    }
+
+    /// "Add a line" shows once the chips under it have moved down, and goes before they move up.
+    private static let lastLine = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.16)),
+        removal: .opacity.animation(.easeOut(duration: 0.08)))
+
+    private func placeholder(_ typed: NotePageStore.Typed) -> String {
+        guard store.lines.count > 1 else { return "What's new?" }
+        return typed.id == store.lines.last?.id ? "Add a line" : ""
+    }
+
+    // MARK: Who it's about, and its dates
+
+    /// The lines still here, as the server last sent them. One not saved yet has no chips.
+    private var lines: [NotePage.Line] {
+        store.page.lines.filter { saved in store.lines.contains { $0.id == saved.id && !$0.isBlank } }
+    }
+
+    /// Every line's chips in one place, under the words.
+    @ViewBuilder private var whole: some View {
+        let lines = lines
+        if !lines.isEmpty {
+            NoteLine(
+                tags: chips.tags(lines, asksWho: true), dates: chips.dates(lines, most: .max),
+                offersSplit: toSplit != nil, addSpot: .always, act: act
+            ) { EmptyView() }
         }
     }
 
-    private func acting(on line: NotePage.Line, offered: [String: [String]]) -> (NoteLineAction) -> Void {
-        { act($0, on: line, offered: offered) }
+    private var chips: NoteChips { NoteChips(friends: friends, photos: photos) }
+
+    /// Split into lines shows for a line of more than one sentence with a "Who?" or more than 2 people (spec 015, item
+    /// 8).
+    private var toSplit: String? {
+        store.lines.first { typed in
+            let tags = chips.tags([store.saved(typed.id)], asksWho: true)
+            let who = tags.contains { if case .who = $0.kind { true } else { false } }
+            let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
+            return (who || people > 2) && NotePageStore.sentences(typed.text).count > 1
+        }?.id
     }
 
-    /// A tap in a line's menu: sent at once, or a tray to pick from first.
-    private func act(_ action: NoteLineAction, on line: NotePage.Line, offered: [String: [String]]) {
+    /// A tap in a chip's menu: sent at once for every line it's about, or a tray to pick from first.
+    private func act(_ action: NoteLineAction) {
         if action == .split {
             typing = nil
-            Task { await store.splitLine(line.id) }
+            if let line = toSplit { Task { await store.splitLine(line) } }
             return
         }
-        switch line.ask(action, offered: offered) {
-        case .send(let change): Task { await store.change([.init(line: line.id, change: change)]) }
+        let lines = lines
+        let asked = NotePage.Line.ask(
+            action, of: lines, dates: chips.dates(lines, most: .max).map(\.shown),
+            offered: chips.offered(lines).mapValues { $0.map(\.id) })
+        switch asked.first?.ask {
+        case .send:
+            send(
+                asked.compactMap { line, ask in
+                    if case .send(let change) = ask { .init(line: line, change: change) } else { nil }
+                })
         case .pickWho(let replacing):
             typing = nil
-            tray = .who(line: line.id, replacing: replacing)
+            tray = .who(lines: asked.map(\.line), replacing: replacing)
         case .pickDay(let place):
             typing = nil
-            tray = .day(line: line.id, place: place, from: line.dates.first { $0.place == place }?.on ?? store.day)
+            let from = lines.first { $0.id == asked[0].line }?.dates.first { $0.place == place }?.on ?? store.day
+            tray = .day(
+                asked.compactMap { line, ask in
+                    if case .pickDay(let place) = ask { .init(line: line, place: place) } else { nil }
+                }, from: from)
         case nil: break
         }
+    }
+
+    private func send(_ changes: [NotePageStore.LineChange]) {
+        guard !changes.isEmpty else { return }
+        Task { await store.change(changes) }
     }
 
     @ViewBuilder private var trayShown: some View {
@@ -113,12 +174,17 @@ struct NotePageView: View {
             } keep: { picked in
                 self.tray = nil
                 switch tray {
-                case .who(let line, let replacing):
-                    guard let change = store.saved(line).picked(picked, replacing: replacing) else { return }
-                    Task { await store.change([.init(line: line, change: change)]) }
-                case .day(let line, let place, _):
-                    let change = NoteLineChange(date: .init(place: place, to: .on(picked)))
-                    Task { await store.change([.init(line: line, change: change)]) }
+                case .who(let lines, let replacing):
+                    send(
+                        lines.compactMap { line in
+                            store.saved(line).picked(picked, replacing: replacing).map { .init(line: line, change: $0) }
+                        })
+                case .day(let dates, _):
+                    send(
+                        dates.map {
+                            .init(
+                                line: $0.line, change: NoteLineChange(date: .init(place: $0.place, to: .on(picked))))
+                        })
                 }
             }
             .id(tray.id)
@@ -135,20 +201,7 @@ struct NotePageView: View {
         }
     }
 
-    private func placeholder(_ typed: NotePageStore.Typed) -> String {
-        guard store.lines.count == 1 else { return typed.id == store.lines.last?.id ? "Add a line" : "" }
-        return "Write anything. Type a friend's name to tag that line to them."
-    }
-
-    /// Split into lines shows on a line of more than one sentence with a "Who?" or more than 2 people (spec 015, item
-    /// 8).
-    private func offersSplit(_ typed: NotePageStore.Typed, _ tags: [NoteTag]) -> Bool {
-        let who = tags.contains { if case .who = $0.kind { true } else { false } }
-        let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
-        return (who || people > 2) && NotePageStore.sentences(typed.text).count > 1
-    }
-
-    /// The split's Undo, or why the page isn't saved, over the bottom of the page.
+    /// The split's Undo, or why the note isn't saved, over the bottom of the page.
     @ViewBuilder private var problem: some View {
         // A save that failed says so over Undo. Undo shows over a menu change that failed earlier, which comes back
         // once Undo goes.
@@ -158,7 +211,7 @@ struct NotePageView: View {
             switch store.problem {
             case .couldntDelete:
                 Button {
-                    Task { if await store.delete() { dismiss() } }
+                    Task { await delete() }
                 } label: {
                     Toast("Couldn't delete this note · Try again", systemImage: "arrow.clockwise")
                 }
@@ -183,54 +236,5 @@ struct NotePageView: View {
                 EmptyView()
             }
         }
-    }
-
-    /// Each "Sam?" or "Who?"'s friends, by its words: the ones in the friends list, in the server's order.
-    private func offered(_ line: NotePage.Line) -> [String: [FriendItem]] {
-        Dictionary(
-            line.unsure.map { unsure in
-                (unsure.said, unsure.friendIds.compactMap { id in friends.all.first { $0.id == id } })
-            },
-            uniquingKeysWith: { first, _ in first })
-    }
-
-    /// The line's tags in NudgeUI's words: its friends, Me, then each "Sam?" or "Who?".
-    private func tags(_ line: NotePage.Line, offered: [String: [FriendItem]]) -> [NoteTag] {
-        var tags: [NoteTag] = line.tags.compactMap { tag in
-            guard let friend = friends.all.first(where: { $0.id == tag.friendId }) else { return nil }
-            return NoteTag(id: tag.friendId, .friend(person(friend), pips: friend.pips))
-        }
-        if line.me != nil { tags.append(NoteTag(id: "me", .me)) }
-        for unsure in line.unsure {
-            let choices = (offered[unsure.said] ?? []).map(person)
-            let named = Self.isName(unsure.said, of: choices.map(\.name))
-            tags.append(
-                NoteTag(
-                    id: NotePage.Line.unsureTag(unsure.said),
-                    named ? .unsure(said: unsure.said, choices: choices) : .who(said: unsure.said, choices: choices)))
-        }
-        return tags
-    }
-
-    /// Two friends whose names start with the word ("Sam" for Sam Kim and Sam Ortiz) is "Sam?"; any other word ("she",
-    /// "her sister"), even one a name starts with ("he" for Henry), is "Who?".
-    static func isName(_ said: String, of names: [String]) -> Bool {
-        let word = said.lowercased()
-        guard !names.isEmpty, let first = word.split(separator: " ").first, !pronouns.contains(String(first)) else {
-            return false
-        }
-        return names.allSatisfy { $0.lowercased().hasPrefix(word) }
-    }
-
-    private static let pronouns: Set<String> = ["he", "she", "they", "him", "her", "them", "his", "hers", "their"]
-
-    private func dates(_ line: NotePage.Line) -> [NoteDate] {
-        line.dates.sorted { $0.place < $1.place }.map {
-            NoteDate(shown: $0.shown, reading: $0.reading(writtenOn: line.writtenOn), sure: $0.sure)
-        }
-    }
-
-    private func person(_ friend: FriendItem) -> Bubble.Person {
-        Bubble.Person(name: friend.name, shortName: friend.name, photo: photos.photo(for: friend.contactId))
     }
 }
