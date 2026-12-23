@@ -261,7 +261,7 @@ Drawn: the check-in as each tap counts (row "Row · morning check-in", 2026-12-2
 "superseded" row): `Sheet/check-in · did it another day`, `· can't count`, `· reopened`, `UpNext/after closing the
 check-in`, `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, `· welcome back, several days`, `Toast · to settle`,
 `Notify/check-in-closing` (F11), `Sheet/streak`, `Sheet/streak · missed day`, `Streak/lost`, `Sheet/stars`,
-`Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0`, `Tell/welcome-back · what happened`.
+`Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0` (superseded 2026-12-23: no chip at 0), `Tell/welcome-back · what happened`.
 
 Not drawn yet: the full-screen moment when the flame changes colour (day 7, 30, 100 and 365), the header chip at risk and on hold, the evening pulse, and the month ring on the chip. They're
 motion, so they're tried in the motion prototype first, like Today was, then drawn on a board for the Components page.

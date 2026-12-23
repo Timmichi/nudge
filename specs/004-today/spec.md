@@ -83,7 +83,7 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
   your time zone, like F2's status line (decision D): "Promise · 6 PM", "Rhythm · due Fri" with the line "This, or
   any catch-up by Fri", "Rhythm · 3 days overdue", "Birthday · today", "Nudge · today only" (a just-in-time nudge with
   no day of its own, as in the frames), "Nudge · Thu".
-- The header's streak and stars chips show, reading 0 until F7 counts them (decision F); the Header stays as approved.
+- The header's stars chip always shows, and its streak chip once there's a streak (decision F); the Header stays as approved.
 - The words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so the app also reloads Today at 6 pm.
 
 ## How a bubble looks (approved by the founder, 2026-12-06)
