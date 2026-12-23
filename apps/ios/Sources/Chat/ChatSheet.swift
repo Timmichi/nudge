@@ -50,6 +50,69 @@ struct ChatSheet: View {
     @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
+        VStack(spacing: 0) {
+            header
+            messages
+            bottom
+        }
+        // The tray rises over the chat from the bottom of the screen, so the chat never reflows under it.
+        .overlay(alignment: .bottom) { tray }
+        .background {
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.safeAreaInsets.bottom, initial: true) { _, inset in
+                    bottomInset = inset
+                    if inset > Self.keyboardFloor { lastKeyboard = inset }
+                }
+            }
+        }
+        // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
+        .nudgeChatPage()
+        // Closing the chat while talking, or while the mic starts, throws the recording away. Today's is left alone.
+        .onDisappear {
+            Task { await speaking.cancel(in: .chat) }
+            store.leave()
+        }
+        .onAppear {
+            store.startFreshIfNewDay()
+            suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+            noteOffers()
+            if startTyping && !gaveKeyboard {
+                gaveKeyboard = true
+                typing = true
+            }
+        }
+        .task { plans = await loadPlans() }
+        // Closing, the keyboard goes down as the chat shrinks into the action bar, so the box rides down with it.
+        // Opened again while it shrank, it gets the keyboard back as an opening would.
+        .onChange(of: closing) { _, closing in
+            if closing {
+                typing = false
+                editing = false
+            } else if startTyping {
+                typing = true
+            }
+        }
+        // The words stop at 40, as the card's do: the box is cut to match once each change lands.
+        .onChange(of: store.editWords) { store.fitBox() }
+        .onChange(of: store.edit == nil) { _, closed in
+            guard closed else { return }
+            heldKeyboard = nil
+            revealCard = nil
+        }
+        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+        .supportMail($mail) { if let id = mailFor { store.feedbackSent(id) } }
+    }
+
+    /// Anything under this is the home bar, not a keyboard.
+    private static let keyboardFloor: CGFloat = 100
+
+    /// Where the newest exchange starts: your newest message (spec 010, "After you send"). Everything before it is
+    /// history, above.
+    private var exchangeStart: Int {
+        store.items.lastIndex(where: \.isYourLine) ?? 0
+    }
+
+    private var messages: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: NudgeSpace.m) {
@@ -60,8 +123,6 @@ struct ChatSheet: View {
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.vertical, NudgeSpace.m)
             }
             .defaultScrollAnchor(.bottom)
-            // Messages soften into a gentle blur under the header and the box (spec 010, "Soft glass at the edges").
-            .scrollEdgeEffectStyle(.soft, for: .all)
             // Read as the chat first shows, too: the scroll view reports only changes, so with the keyboard already down
             // the first exchange sat at the bottom and moved up as the answer came.
             .onGeometryChange(for: CGFloat.self) {
@@ -122,65 +183,7 @@ struct ChatSheet: View {
                         .accessibilityHidden(true)
                 }
             }
-            // The header and the box sit over the chat, which scrolls under them.
-            .safeAreaBar(edge: .top) { header }
-            .safeAreaBar(edge: .bottom) { bottom }
         }
-        // The tray rises over the chat from the bottom of the screen, so the chat never reflows under it.
-        .overlay(alignment: .bottom) { tray }
-        .background {
-            GeometryReader { proxy in
-                Color.clear.onChange(of: proxy.safeAreaInsets.bottom, initial: true) { _, inset in
-                    bottomInset = inset
-                    if inset > Self.keyboardFloor { lastKeyboard = inset }
-                }
-            }
-        }
-        // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
-        .nudgeChatPage()
-        // Closing the chat while talking, or while the mic starts, throws the recording away. Today's is left alone.
-        .onDisappear {
-            Task { await speaking.cancel(in: .chat) }
-            store.leave()
-        }
-        .onAppear {
-            store.startFreshIfNewDay()
-            suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
-            noteOffers()
-            if startTyping && !gaveKeyboard {
-                gaveKeyboard = true
-                typing = true
-            }
-        }
-        .task { plans = await loadPlans() }
-        // Closing, the keyboard goes down as the chat shrinks into the action bar, so the box rides down with it.
-        // Opened again while it shrank, it gets the keyboard back as an opening would.
-        .onChange(of: closing) { _, closing in
-            if closing {
-                typing = false
-                editing = false
-            } else if startTyping {
-                typing = true
-            }
-        }
-        // The words stop at 40, as the card's do: the box is cut to match once each change lands.
-        .onChange(of: store.editWords) { store.fitBox() }
-        .onChange(of: store.edit == nil) { _, closed in
-            guard closed else { return }
-            heldKeyboard = nil
-            revealCard = nil
-        }
-        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .supportMail($mail) { if let id = mailFor { store.feedbackSent(id) } }
-    }
-
-    /// Anything under this is the home bar, not a keyboard.
-    private static let keyboardFloor: CGFloat = 100
-
-    /// Where the newest exchange starts: your newest message (spec 010, "After you send"). Everything before it is
-    /// history, above.
-    private var exchangeStart: Int {
-        store.items.lastIndex(where: \.isYourLine) ?? 0
     }
 
     /// Your newest message and what answered it, at least a screen tall, so after you send it shows alone with
