@@ -20,7 +20,7 @@ import { addDates, foundAt } from "../notes/dates.js";
 import { currentFacts, factsFor } from "../notes/knows.js";
 import { yourFriends } from "../notes/save-page.js";
 import { capHit, logCall, MODEL } from "./calls.js";
-import { hasOtherMarker } from "./contact-details.js";
+import { hasOtherMarker, withoutOthers } from "./contact-details.js";
 import { askOnce, formatOf, hiding, parsed, type Ai, type Wait } from "./nudges.js";
 
 // Lines a call reads; the rest wait for the next one.
@@ -207,8 +207,14 @@ function requestFor(
       .map((p) => ({ text: p.text, about: [...p.friendIds.flatMap((id) => refOf.get(id) ?? []), ...(p.me ? ["me"] : [])] }));
   // One set of markers for every text and name sent; none are put back.
   const hide = hiding();
+  // "Lena 415 555 0142" goes as "Lena": a marker copied from her name would cost her facts (saveAnswers). A name that's
+  // only a number goes as its marker.
+  const nameSent = (shortName: string) => {
+    const hidden = hide(plainName(shortName));
+    return withoutOthers(hidden, new Map()) || hidden;
+  };
   const sent = {
-    friends: friends.map((f) => ({ ref: f.ref, name: hide(plainName(f.shortName)) })),
+    friends: friends.map((f) => ({ ref: f.ref, name: nameSent(f.shortName) })),
     lines: lines.map((line, i) => ({
       ref: `l${String(i + 1)}`,
       text: hide(line.text),
