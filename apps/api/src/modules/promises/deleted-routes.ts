@@ -23,8 +23,8 @@ const DeletedPromise = BubbleShape.extend({ deletedAt: z.iso.datetime(), wipedOn
 const DeletedFriend = FriendShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
 // A reminder in Recently deleted, the same way (F11).
 const DeletedReminder = ReminderShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
-// A day's page in Recently deleted (specs/015-notes, item 9), the same way.
-const DeletedNote = z.object({ day: z.string(), title: z.string().optional(), firstWords: z.string(), deletedAt: z.iso.datetime(), wipedOn: z.string() });
+// A note in Recently deleted (specs/015-notes, item 9), the same way.
+const DeletedNote = z.object({ id: z.string(), day: z.string(), title: z.string().optional(), firstWords: z.string(), deletedAt: z.iso.datetime(), wipedOn: z.string() });
 const RecentlyDeleted = z.object({
   promises: z.array(DeletedPromise),
   friends: z.array(DeletedFriend),
@@ -182,6 +182,24 @@ export function deletedRoutes(
       },
       async (request, reply) => {
         if (!(await friends.deleteNow(request.userId, request.params.id))) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
+    routes.delete(
+      "/v1/recently-deleted/notes/one/:id",
+      {
+        schema: {
+          operationId: "deleteOneNoteNow",
+          summary: "Delete now: a note in Recently deleted, gone for good with its lines",
+          description: "404 when it isn't yours or isn't in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          params: z.object({ id: z.uuid() }),
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null || !(await notes.wipeNote(account.id, request.params.id))) return reply.code(404).send({ error: "not_found" });
         return reply.code(204).send(null);
       },
     );

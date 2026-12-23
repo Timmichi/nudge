@@ -98,3 +98,38 @@ describe("PUT /v1/notes/one/:id", () => {
     expect((await write(a, "I want to kill myself")).crisis).toBe(true);
   });
 });
+
+describe("deleting a note", () => {
+  // Spec item 9: a deleted note waits 30 days in Recently deleted. Break: still listed, saved into while hidden, or
+  // back after its 30 days.
+  it("moves it to Recently deleted, brings it back, and deletes it for good", async () => {
+    const note = await write(a, "Noah is moving");
+    const url = `/v1/notes/one/${note.id}`;
+    expect((await call(a, "DELETE", url)).statusCode).toBe(204);
+    expect([await words(a), (await call(a, "GET", url)).statusCode]).toEqual([[], 404]);
+    expect((await save(a, note.id, note.version, [line("More")])).json()).toEqual({ error: "in_recently_deleted" });
+    const bin = (await call(a, "GET", "/v1/recently-deleted")).json<{ notes: object[] }>().notes;
+    expect(bin).toMatchObject([{ id: note.id, day: "2026-12-21", firstWords: "Noah is moving" }]);
+    expect((await call(a, "POST", `${url}/restore`)).json<Note>()).toMatchObject({ id: note.id, lines: note.lines });
+    expect(await words(a)).toEqual(["Noah is moving"]);
+    // Delete now is only for one in Recently deleted.
+    expect((await call(a, "DELETE", `/v1/recently-deleted/notes/one/${note.id}`)).statusCode).toBe(404);
+    await call(a, "DELETE", url);
+    accounts.clock.now = la("2027-01-21T10:00:00");
+    expect((await call(a, "POST", `${url}/restore`)).statusCode).toBe(404);
+    expect((await call(a, "DELETE", `/v1/recently-deleted/notes/one/${note.id}`)).statusCode).toBe(204);
+    expect((await pool.query("select 1 from notes where id = $1", [note.id])).rowCount).toBe(0);
+  });
+
+  // Break: someone else's note deleted, brought back or wiped by its id.
+  it("touches only your own", async () => {
+    const note = await write(a, "Noah is planning a surprise");
+    const other = await signedUp("America/Los_Angeles");
+    const url = `/v1/notes/one/${note.id}`;
+    expect((await call(other, "DELETE", url)).statusCode).toBe(404);
+    await call(a, "DELETE", url);
+    expect((await call(other, "POST", `${url}/restore`)).statusCode).toBe(404);
+    expect((await call(other, "DELETE", `/v1/recently-deleted/notes/one/${note.id}`)).statusCode).toBe(404);
+    expect((await call(a, "POST", `${url}/restore`)).statusCode).toBe(200);
+  });
+});
