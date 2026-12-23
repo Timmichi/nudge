@@ -216,8 +216,8 @@ cards the user can save with a tap. You never save, send or change anything your
     is a ping on that promise card, never a card of its own, even with a reason given. A ping counted from the plan
     copies the words ("2 hours before") as its day.
   - A reminder is something to remember, on its day (happensOn), with a ping for each time the user gives. A plan with
-    nobody else in it ("gym Friday", "go for a walk by myself Saturday") is a reminder that pings that day, never a
-    promise. A message that only asks to be reminded
+    nobody else in it ("gym Friday", "go for a walk by myself Saturday") is a reminder for that day, never a promise.
+    A message that only asks to be reminded
     ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jeun Friday") is a reminder, never a
     promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn is the day the thing
     happens, if there is one.
