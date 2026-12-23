@@ -85,14 +85,16 @@ struct FriendsTab: View, Equatable {
 
 /// Notes' page.
 struct NotesTab: View, Equatable {
-    let notes: NotesStore
+    let notes: NoteListStore
     let friends: FriendsStore
     let photos: ContactPhotos
-    /// Opens a day's page, by its day (YYYY-MM-DD).
-    let open: (String) -> Void
+    /// Opens a new note that starts with these words.
+    let write: (String) -> Void
+    /// Opens a note on its own page.
+    let open: (Note) -> Void
 
     var body: some View {
-        NotesView(store: notes, friends: friends, photos: photos, onOpen: open)
+        NoteListView(store: notes, friends: friends, photos: photos, write: write, onOpen: open)
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {

@@ -21,7 +21,7 @@ struct HomeView: View {
     @State private var friends: FriendsStore
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
-    @State private var notes: NotesStore
+    @State private var notes: NoteListStore
     /// The note page open, by its day (YYYY-MM-DD).
     @State private var noteDay: String?
     /// The page opened from "＋ Note": the keyboard comes up on its last line.
@@ -76,7 +76,7 @@ struct HomeView: View {
         _today = State(initialValue: today)
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
-        _notes = State(initialValue: NotesStore(api: api))
+        _notes = State(initialValue: NoteListStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -115,9 +115,11 @@ struct HomeView: View {
                                     .equatable()
                             }
                             tabPage(.notes) {
-                                NotesTab(notes: notes, friends: friends, photos: photos) {
+                                NotesTab(notes: notes, friends: friends, photos: photos) { _ in
+                                    writeNote()
+                                } open: {
                                     noteTyping = false
-                                    noteDay = $0
+                                    noteDay = $0.day
                                 }
                                 .equatable()
                             }
@@ -170,12 +172,7 @@ struct HomeView: View {
                         friendNames: friends.all.map(\.firstName),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
-                        // Notes, then today's page over it, so back goes to the list.
-                        onNote: {
-                            chrome.select(.notes)
-                            noteTyping = true
-                            noteDay = NotesStore.today()
-                        },
+                        onNote: writeNote,
                         onSend: { text in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
@@ -225,8 +222,12 @@ struct HomeView: View {
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(item: $noteDay) { day in
                         NotePageView(
-                            store: notes.page(day), friends: friends, photos: photos, startsTyping: noteTyping
-                        ) { page in await notes.left(page) }
+                            store: NotePageStore(api: api, day: day), friends: friends, photos: photos,
+                            startsTyping: noteTyping
+                        ) {
+                            await $0.finish()
+                            await notes.load()
+                        }
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
@@ -427,6 +428,13 @@ struct HomeView: View {
             NSTimeZone.resetSystemTimeZone()
             attempt += 1
         }
+    }
+
+    /// Notes, then today's page over it, so back goes to the list.
+    private func writeNote() {
+        chrome.select(.notes)
+        noteTyping = true
+        noteDay = NudgeDay.of(.now)
     }
 
     /// Signing out clears the chat, so the next account never sees it.
