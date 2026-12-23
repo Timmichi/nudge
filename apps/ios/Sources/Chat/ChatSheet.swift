@@ -236,7 +236,7 @@ struct ChatSheet: View {
             .onChange(of: viewport) { before, _ in
                 // Opens at the newest, again: only now has the newest exchange its height. Before, a short history fit
                 // the screen, and the chat stayed at its oldest message.
-                if before == 0, hasEarlier { Task { scroll.scrollTo(Self.end, anchor: .bottom) } }
+                if before == 0, hasEarlier { Task { scroll.scrollTo(Self.exchange, anchor: .bottom) } }
                 guard let card = revealCard, heldKeyboard != nil else { return }
                 revealCard = nil
                 let fits = cardHeights[card, default: 0] <= viewport + 3 * NudgeSpace.xxl
@@ -287,10 +287,11 @@ struct ChatSheet: View {
             if store.waitingOnConsent != nil {
                 consent.id("consent").transition(Self.comesIn)
             }
-            Color.clear.frame(height: 1).id(Self.end)
         }
+        // Room between the last line and the box where the chat comes to rest.
+        .padding(.bottom, NudgeSpace.m)
         .frame(minHeight: max(0, viewport - 2 * NudgeSpace.xxl), alignment: .top)
-        .id(Self.exchangeTop)
+        .id(Self.exchange)
     }
 
     /// Something shows before the newest exchange. A lone day's divider hides, so it's nothing to go back to.
@@ -325,9 +326,8 @@ struct ChatSheet: View {
 
     private static func head(_ card: UUID) -> String { "head-\(card)" }
     private static func foot(_ card: UUID) -> String { "foot-\(card)" }
-    private static let end = "end"
     private static let top = "top"
-    private static let exchangeTop = "exchange"
+    private static let exchange = "exchange"
 
     /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
     /// while a tray is open they keep their place under it, so nothing above moves.
@@ -344,6 +344,8 @@ struct ChatSheet: View {
                 )
                 .opacity(typed ? 0 : 1)
                 .allowsHitTesting(!typed)
+                // Under a tray their glass lit up as a finger took its ×.
+                .environment(\.nudgeGlassReacts, store.edit == nil)
                 .accessibilityHidden(typed)
                 // Gone before the editor is over them: fading as it came, they showed through it.
                 .animation(typed ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: typed)
@@ -361,10 +363,11 @@ struct ChatSheet: View {
             .fixedSize(horizontal: false, vertical: true)
             .offset(y: toRise)
             .accessibilityHidden(store.edit?.typed == false)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
+            // Read again as a part closes: a spoken message's tidied words can change the box under a tray.
+            .onGeometryChange(for: CGFloat?.self) { [open = store.edit != nil] in
+                open ? nil : $0.size.height
             } action: {
-                if store.edit == nil { boxHeight = $0 }
+                if let height = $0 { boxHeight = height }
             }
             // The editor grows upward past the chips as its words wrap (spec 010, "Changing a card by hand"). The room
             // kept for the box stays as it was, so the chat doesn't move.
@@ -449,11 +452,15 @@ struct ChatSheet: View {
         .nudgeSheet(isPresented: $knowsShown, height: .full) {
             KnowsSheet(
                 store: KnowsStore(api: store.api), friends: friends, photos: photos, openFriend: openFriend,
-                tellMore: { typing = true })
+                tellMore: {
+                    // To Nudge, not onto a card left open.
+                    store.leave()
+                    typing = true
+                })
         }
         .confirmationDialog("Clear chat?", isPresented: $clearing, titleVisibility: .visible) {
             Button("Clear chat", role: .destructive) {
-                store.leave()
+                leaveEdit(toBox: true, store.leave)
                 withAnimation(NudgeMotion.settle) {
                     store.clear()
                     opened = []
@@ -697,9 +704,10 @@ struct ChatSheet: View {
         }
     }
 
-    /// Every way out of an open part (✓, ×, Return, a tap or drag on the chat): the box or the tray goes the way it came.
-    /// `toBox`: the keyboard stays for your message, if that's what you were typing.
+    /// Every way out of an open part (✓, ×, Return, a tap or drag on the chat, Clear chat): the box or the tray goes the
+    /// way it came. `toBox`: the keyboard stays for your message, if that's what you were typing.
     private func leaveEdit(toBox: Bool, _ how: () -> Void) {
+        guard store.edit != nil else { return }
         withAnimation(NudgeMotion.settle, how)
         if !toBox || !wasTyping { typing = false }
     }
@@ -815,7 +823,7 @@ struct ChatSheet: View {
 
     private func scrollToEnd(_ scroll: ScrollViewProxy) {
         latest.reset()
-        withAnimation(NudgeMotion.settle) { scroll.scrollTo(Self.end, anchor: .bottom) }
+        withAnimation(NudgeMotion.settle) { scroll.scrollTo(Self.exchange, anchor: .bottom) }
     }
 
     /// The newest exchange from its top: your message, then Nudge's answer under it, however long (spec 010, "After you
@@ -823,7 +831,7 @@ struct ChatSheet: View {
     private func scrollToExchange(_ scroll: ScrollViewProxy) {
         latest.reset()
         following = true
-        withAnimation(NudgeMotion.settle) { scroll.scrollTo(Self.exchangeTop, anchor: .top) }
+        withAnimation(NudgeMotion.settle) { scroll.scrollTo(Self.exchange, anchor: .top) }
     }
 }
 
