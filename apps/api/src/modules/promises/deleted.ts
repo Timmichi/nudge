@@ -3,7 +3,7 @@ import { deleteRefusal, restoredState } from "../../rules/promises.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { dayAt } from "../../rules/day.js";
 import { lockWithFriends, lockYours } from "./change.js";
-import { isBubbleId, readBubble, readBubbles, type YourBubble } from "./read.js";
+import { isBubbleId, readBubble, readBubbles, type Db, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
 
@@ -30,6 +30,17 @@ export interface DeletedStore {
   deleteNow(userId: string, id: string): Promise<boolean>;
 }
 
+// Into Recently deleted. A make-up that's deleted no longer makes its promise up, so that one can be made up again.
+// Its Text draft goes too (specs/007-hold-drop): restoring it brings no old words back.
+export async function hide(db: Db, bubbleId: string, now: Date): Promise<void> {
+  await db.query(
+    `update bubbles set deleted_at = $2, makes_up_for_bubble_id = null, draft_text = null, draft_friend_id = null,
+                        draft_action_id = null, draft_before = null
+     where id = $1`,
+    [bubbleId, now],
+  );
+}
+
 export function deletedStore(pool: pg.Pool): DeletedStore {
   return {
     remove(userId, today, now, id) {
@@ -41,14 +52,7 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         if (bubble.state === "open" && bubble.day < today) return { status: "in_check_in" };
         const refusal = deleteRefusal(bubble.day, today, bubble.state === "open");
         if (refusal !== null) return { status: refusal };
-        // A make-up that's deleted no longer makes its promise up, so that one can be made up again.
-        // Its Text draft goes too (specs/007-hold-drop): restoring it brings no old words back.
-        await db.query(
-          `update bubbles set deleted_at = $2, makes_up_for_bubble_id = null, draft_text = null, draft_friend_id = null,
-                              draft_action_id = null, draft_before = null
-           where id = $1`,
-          [bubble.id, now],
-        );
+        await hide(db, bubble.id, now);
         return { status: "deleted" };
       });
     },
