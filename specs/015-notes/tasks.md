@@ -75,7 +75,7 @@ How you talk (spec, "How you talk", 2026-12-22). In this order; each a small PR.
 
 Searching notes (spec, "Searching notes"; 2026-12-23)
 Nothing goes to Voyage AI until there's a key and an Allow on version 3, so every task here is safe to merge before both.
-- [ ] **M1. Several friends in the word search.** Shows: notes about both come before notes about one, page after page;
+- [x] **M1. Several friends in the word search.** Shows: notes about both come before notes about one, page after page;
   a friend with no words lists their lines; an app that sends one friend gets what it always did.
 - [ ] **M2. The table, the Voyage client and the pass that fills it** (the client faked in tests). Shows, each seen
   failing first: lines about nobody, only about you, on a deleted page, in a note with crisis words, or whose fact you

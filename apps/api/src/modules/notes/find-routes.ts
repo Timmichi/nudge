@@ -16,7 +16,13 @@ const Found = z.object({
   // Older lines left: ask again with `before` set to the last line's day.
   more: z.boolean(),
 });
+// `noteId` is the note to open: a day can hold several. Lines about every friend picked come first, then lines about
+// only some of them; `aboutAll` says which group a line is in (always true with one friend or none).
+const SearchFound = Found.extend({ lines: z.array(PageLine.extend({ noteId: z.string(), day: z.string(), aboutAll: z.boolean() })) });
 const Before = z.iso.date().optional();
+const TrueOrFalse = z.preprocess((said) => (said === "true" ? true : said === "false" ? false : said), z.boolean());
+// In a URL one friend is text and several are a list, so one is made a list of one.
+const PickedFriends = z.preprocess((ids) => (typeof ids === "string" ? [ids] : ids), z.array(z.uuid()).max(50)).optional();
 const FriendPage = Found.extend({
   // What Nudge knows about them, on the first page only (empty when `before` is sent).
   knows: z.object({
@@ -37,7 +43,11 @@ const Known = z.object({
   friends: z.array(z.object({ friendId: z.string(), count: z.int(), newest: z.string() })),
 });
 
-// Finding lines across your pages (specs/015-notes, spec items 4 and 5). Needs your account.
+// The first 10 words typed.
+const wordsIn = (q = "") => q.split(/\s+/).filter((word) => word !== "").slice(0, 10);
+const eachOnce = (ids: string[] = []) => [...new Set(ids.map((id) => id.toLowerCase()))];
+
+// Finding lines across your pages (specs/015-notes, "Searching notes" and spec item 4). Needs your account.
 export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
@@ -45,21 +55,32 @@ export function findRoutes(notes: LineFinder & KnowsStore, users: UserStore, clo
       {
         schema: {
           operationId: "searchNotes",
-          summary: "Search all notes: lines with every word typed",
+          summary: "Search all notes by words, friends or both",
           description:
-            "Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when " +
-            "given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in " +
-            "Recently deleted are left out.",
+            "Every line, tagged or not, holding each word of `q` in any case; only lines tagged to at least one " +
+            "`friendId` when any are given (up to 50). Lines tagged to all of them come first, newest day first, then " +
+            "the others, newest day first; `aboutAll` on each line says which, and `noteId` which note it's on. 50 lines a page in whole days: for the " +
+            "next, send the last line's `day` as `before` and its `aboutAll` as `aboutAll` (true when left out). " +
+            "400 with neither words nor a friend. Pages in Recently deleted are left out.",
           security: [{ bearerAuth: [] }],
-          querystring: z.object({ q: z.string().trim().min(1).max(100), friendId: z.uuid().optional(), before: Before }),
-          response: { 200: Found, 401: Unauthorized, 404: NotFound },
+          querystring: z.object({
+            q: z.string().trim().max(100).optional(),
+            friendId: PickedFriends,
+            before: Before,
+            aboutAll: TrueOrFalse.optional(),
+          }),
+          response: { 200: SearchFound, 400: BadRequest, 401: Unauthorized, 404: NotFound },
         },
       },
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { q, friendId, before } = request.query;
-        return reply.send(await notes.search(account.id, q.split(/\s+/).slice(0, 10), friendId?.toLowerCase() ?? null, before ?? null));
+        const { before, aboutAll } = request.query;
+        const words = wordsIn(request.query.q);
+        const friendIds = eachOnce(request.query.friendId);
+        if (words.length === 0 && friendIds.length === 0) return reply.code(400).send({ error: "bad_request" });
+        const after = before === undefined ? null : { day: before, aboutAll: aboutAll ?? true };
+        return reply.send(await notes.search(account.id, words, friendIds, after));
       },
     );
 

@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { buildApp, logRedaction } from "./app.js";
+import { buildApp, logRedaction, logSerializers } from "./app.js";
 import { createDatabasePool } from "./db.js";
 import { secureSupabaseUrl } from "./modules/auth/supabase-url.js";
 import { testSignInAllowed } from "./modules/auth/verify.js";
@@ -117,7 +117,7 @@ const app = buildApp(
       return missing;
     },
   },
-  { logger: { redact: logRedaction } },
+  { logger: { redact: logRedaction, serializers: logSerializers } },
 );
 
 // An idle connection the database drops (restart, failover) must not crash the server: log it, and

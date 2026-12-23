@@ -21972,9 +21972,9 @@ internal enum Operations {
             }
         }
     }
-    /// Search all notes: lines with every word typed
+    /// Search all notes by words, friends or both
     ///
-    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out.
+    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to at least one `friendId` when any are given (up to 50). Lines tagged to all of them come first, newest day first, then the others, newest day first; `aboutAll` on each line says which, and `noteId` which note it's on. 50 lines a page in whole days: for the next, send the last line's `day` as `before` and its `aboutAll` as `aboutAll` (true when left out). 400 with neither words nor a friend. Pages in Recently deleted are left out.
     ///
     /// - Remark: HTTP `GET /v1/notes/search`.
     /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
@@ -21984,25 +21984,30 @@ internal enum Operations {
             /// - Remark: Generated from `#/paths/v1/notes/search/GET/query`.
             internal struct Query: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/notes/search/GET/query/q`.
-                internal var q: Swift.String
+                internal var q: Swift.String?
                 /// - Remark: Generated from `#/paths/v1/notes/search/GET/query/friendId`.
-                internal var friendId: Swift.String?
+                internal var friendId: [Swift.String]?
                 /// - Remark: Generated from `#/paths/v1/notes/search/GET/query/before`.
                 internal var before: Swift.String?
+                /// - Remark: Generated from `#/paths/v1/notes/search/GET/query/aboutAll`.
+                internal var aboutAll: Swift.Bool?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - q:
                 ///   - friendId:
                 ///   - before:
+                ///   - aboutAll:
                 internal init(
-                    q: Swift.String,
-                    friendId: Swift.String? = nil,
-                    before: Swift.String? = nil
+                    q: Swift.String? = nil,
+                    friendId: [Swift.String]? = nil,
+                    before: Swift.String? = nil,
+                    aboutAll: Swift.Bool? = nil
                 ) {
                     self.q = q
                     self.friendId = friendId
                     self.before = before
+                    self.aboutAll = aboutAll
                 }
             }
             internal var query: Operations.searchNotes.Input.Query
@@ -22024,7 +22029,7 @@ internal enum Operations {
             ///   - query:
             ///   - headers:
             internal init(
-                query: Operations.searchNotes.Input.Query,
+                query: Operations.searchNotes.Input.Query = .init(),
                 headers: Operations.searchNotes.Input.Headers = .init()
             ) {
                 self.query = query
@@ -22170,8 +22175,12 @@ internal enum Operations {
                             internal typealias datesPayload = [Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload]
                             /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/dates`.
                             internal var dates: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
+                            /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/noteId`.
+                            internal var noteId: Swift.String
                             /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/day`.
                             internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/aboutAll`.
+                            internal var aboutAll: Swift.Bool
                             /// Creates a new `linesPayloadPayload`.
                             ///
                             /// - Parameters:
@@ -22183,7 +22192,9 @@ internal enum Operations {
                             ///   - me:
                             ///   - known:
                             ///   - dates:
+                            ///   - noteId:
                             ///   - day:
+                            ///   - aboutAll:
                             internal init(
                                 id: Swift.String,
                                 text: Swift.String,
@@ -22193,7 +22204,9 @@ internal enum Operations {
                                 me: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
                                 dates: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload,
-                                day: Swift.String
+                                noteId: Swift.String,
+                                day: Swift.String,
+                                aboutAll: Swift.Bool
                             ) {
                                 self.id = id
                                 self.text = text
@@ -22203,7 +22216,9 @@ internal enum Operations {
                                 self.me = me
                                 self.known = known
                                 self.dates = dates
+                                self.noteId = noteId
                                 self.day = day
+                                self.aboutAll = aboutAll
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case id
@@ -22214,7 +22229,9 @@ internal enum Operations {
                                 case me
                                 case known
                                 case dates
+                                case noteId
                                 case day
+                                case aboutAll
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/lines`.
@@ -22283,6 +22300,76 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/400/content/json/error`.
+                        internal var error: Operations.searchNotes.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.searchNotes.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/400/content/application\/json`.
+                    case json(Operations.searchNotes.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.searchNotes.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.searchNotes.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.searchNotes.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.searchNotes.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.searchNotes.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
                             response: self
                         )
                     }
