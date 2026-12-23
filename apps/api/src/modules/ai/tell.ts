@@ -8,11 +8,12 @@ import { plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
-import { dayFor, timesIn } from "../../rules/day-words.js";
+import { dayFor } from "../../rules/day-words.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { claimsSave, fittedTalk, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedClash, savedTwin, type SavedPromise } from "../../rules/same-promise.js";
+import { eachOnce, placeNow, placesIn, type Place } from "../../rules/places.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import type pg from "pg";
@@ -174,9 +175,10 @@ cards the user can save with a tap. You never save, send or change anything your
     a wish with no plan in it ("I should call Noah sometime", "maybe dinner with Leo soon?", "what if I called Noah
     Sunday?"). Answer talk.
   - Unsure or weighing it up is talk too, even with a plan in it: "I'm not really sure", "anytime before 9", "what do
-    you think?", "7 or 8?", several options. Help them decide in 2 or 3 sentences: lay out the choice, suggest one, and
-    ask ("7 leaves time for a walk after. Want 7, with a reminder at 5?"). No card while they're deciding; offer it once
-    they pick ("8 works", "yes", after your question).
+    you think?", "7 or 8?", a time zone to think about ("she's in Philly"), several options. Help them decide in 2 or 3
+    sentences: lay out the choice with the times worked out, suggest one, and ask ("12 AM in Philly is 9 PM for you, so
+    7 or 8 PM your time is 10 or 11 PM for her. Want 8 PM, with a reminder at 4 PM?"). No card while they're deciding;
+    offer it once they pick ("8 works", "yes", after your question).
   - One concrete plan put as a question or a maybe ("what if I called Noah Sunday?", "dinner probably, maybe Saturday
     at 7?") is talk with its card offered in cards. Choosing between options, or "I'm not really sure", gets no card.
 - Every answer has all its fields: leave the ones its kind doesn't use empty ("" or none).
@@ -256,6 +258,14 @@ cards the user can save with a tap. You never save, send or change anything your
   changed. A message about one ("can I get a reminder for this", "make it 8", "move it to Sunday") is talk: help with
   what they asked, working out the time with them, then say they can change its time and Remind me on the promise
   itself.
+- "places" are places named in the chat, each with the time there now and hoursAhead (hours ahead of the user, behind
+  when below 0), worked out by the app; yours is true where the user said they are. "changes" are the days its
+  hoursAhead changes, for a plan on or after them. Use these for every time in another place, never your own idea of
+  time zones.
+  A place not in "places" you may talk about, but give no time there. A card's time is on the user's clock; for a time
+  the user gave on someone else's clock ("10 PM her time", "9 Philly time"), copy those words as timeWords and give time
+  on the user's clock: the app works it out and checks yours. A time in a place the user will be in themselves
+  ("I'll be in Chicago, dinner at 7 PM Chicago time") stays as they said it.
 - "about" is background on the one friend the message names: use it to talk, for ideas and to fill a card, never to
   make a card the user didn't ask for or you didn't offer. "alsoAbout" is background on other friends named earlier in
   the chat: use it to talk and to fill a card, never to choose who ideas are for. Each friend's saved notes come in
@@ -735,6 +745,29 @@ function spelled<T extends { what?: string; details?: string; line?: string }>(c
 
 const IDEA_FRIENDS_MAX = 5; // as a card's friends (tell-cards.ts)
 
+// Names that are never a place ("Charlotte", "Austin"; from /code-review): your friends', whole and word by word.
+const peopleNamed = (ask: TellAsk): string[] =>
+  ask.friends.flatMap((f) => [f.shortName, f.fullName ?? ""].flatMap((name) => [name, ...name.split(/\s+/u)])).filter((n) => n !== "");
+
+// The places named in the chat whose time zone code knows, nearest first (spec 010, "Times in another place"): your
+// message's, then the turns', then those in the notes of the friend it's about. "Her time" is read from the first with
+// one, so an old "Paris trip" never stands in for where she is now (from /code-review).
+const nearestPlaces = (ask: TellAsk): Place[][] => {
+  const names = peopleNamed(ask);
+  const [friend, ...more] = chatFriends(ask);
+  const notes = ask.about?.notes ?? (more.length === 0 ? friend?.notes : undefined) ?? [];
+  const texts = [ask.text, ask.turns.map((t) => t.text).join("\n"), notes.map((n) => n.text).join("\n")];
+  return texts.map((text) => placesIn(text, names));
+};
+
+// The places Nudge is told about, each with the time there and how far ahead it is: those, then any in the other notes
+// sent, at most 5.
+const PLACES_MOST = 5;
+const placesSent = (ask: TellAsk): Place[] => {
+  const all = [...nearestPlaces(ask).flat(), ...placesIn(chatNotes(ask).map((n) => n.text).join("\n"), peopleNamed(ask))];
+  return eachOnce(all).slice(0, PLACES_MOST);
+};
+
 // Your open promises with the chat's friends, from today on, soonest first, at most 10. `at`: its place in ask.saved.
 const SAVED_SENT = 10;
 function savedAbout(ask: TellAsk) {
@@ -797,6 +830,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     ...(f.fullName === undefined ? {} : { fullName: friendTexts[2 * i + 1] ?? "" }),
   }));
   const saved = savedSent(ask, savedTitles, listed);
+  const places = placesSent(ask).map((place) => placeNow(place, ask.timeZone, ask.clock));
   const sent = {
     today: ask.today,
     date: ask.date,
@@ -810,6 +844,7 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     ...(ask.about === null ? {} : { about: aboutSent(ask.about, about[0]?.titles ?? []) }),
     ...(ask.alsoAbout.length === 0 ? {} : { alsoAbout: about.slice(ask.about === null ? 0 : 1).map(({ friend, titles }) => aboutSent(friend, titles)) }),
     ...(saved.length === 0 ? {} : { saved }),
+    ...(places.length === 0 ? {} : { places }),
     message,
     spoken: ask.spoken,
   };
@@ -1049,12 +1084,12 @@ function shownCards(
     const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
     const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
-    return "friends" in card ? { ...spelled(card, pairs, listed), friends: after } : { ...spelled(card, pairs, listed), friend: after[0] ?? null };
+    return "friends" in card ? { ...spelled(asOpen(card, ask), pairs, listed), friends: after } : { ...spelled(card, pairs, listed), friend: after[0] ?? null };
   });
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
   const noteDays = notes.map((n) => n.written);
-  const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays };
+  const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays, places: nearestPlaces(ask), names: peopleNamed(ask) };
   const cards = checkedCards(checkedForms, context, (text) => putBack(text, kept), now, [...kept.values()]);
   if (cards === null) return null;
   const sent = new Map(ask.cards.map((card, i) => [String(i + 1), card]));
@@ -1072,7 +1107,7 @@ function shownCards(
     // name it in this message: "make it Saturday" on a "this weekend" card for Sat makes Saturday yours.
     if (plain.kind !== "promise" || form?.kind !== "promise" || open?.guessed === undefined) return { ...plain, ref };
     const namedDay = form.day !== null && typed(ask.text, form.day) && dayFor(form.day, ask.today) === plain.day;
-    const namedTime = plain.time !== null && typed(ask.text, form.timeWords) && timesIn(form.timeWords).includes(plain.time);
+    const namedTime = plain.time !== null && typed(ask.text, form.timeWords) && plain.guessed?.time === undefined;
     const kept = {
       ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay ? { day: open.guessed.day } : {}),
       ...(open.guessed.time !== undefined && plain.time === open.time && !namedTime ? { time: open.guessed.time } : {}),
@@ -1080,6 +1115,15 @@ function shownCards(
     };
     return Object.keys(kept).length === 0 ? { ...plain, ref } : { ...plain, ref, guessed: kept };
   });
+}
+
+// An open card's day and time given back as they were ("add Sam") are already on your clock: without its words, the time
+// isn't put on your clock a second time (from /code-review).
+type ReadPromise = Extract<ReturnType<typeof readCard>, { kind: "promise" }>;
+function asOpen(card: ReadPromise, ask: TellAsk): ReadPromise {
+  const open = card.ref == null ? undefined : ask.cards[Number(card.ref) - 1];
+  const same = open?.kind === "promise" && open.time === card.time && card.day !== null && (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day);
+  return same && !typed(ask.text, card.timeWords) ? { ...card, timeWords: "" } : card;
 }
 
 // Whether words the model gave for a day or time are in what you typed ("Saturday" in "make it Saturday"), as words of

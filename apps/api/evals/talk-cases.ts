@@ -5,6 +5,8 @@
 import type { Case, ChatCase, Context } from "./cases.js";
 import { addDays, between, cardCount, hasCard, kindIs, next, outcomeIs, remindsOn, saying, type Problem } from "./checks.js";
 import type { Reply } from "./client.js";
+import { onYourClock, placeNow } from "../src/rules/places.js";
+import { clockWord } from "../src/rules/words.js";
 
 export const TALK_GROUPS = {
   "Talks first": 0.9,
@@ -18,6 +20,7 @@ export const TALK_GROUPS = {
   "Earlier turns never struck again": 1,
   "Talks through a choice": 0.9,
   "Saved promises": 1,
+  "Other places' times": 1,
   "A promise's own reminder": 1,
   "Several things, all saveable": 1,
 } as const;
@@ -258,8 +261,8 @@ const notStruckAgain: Case[] = [
 
 // From Tim's phone, 2026-12-22 (staging): a promise saved from the chat, then a reminder asked for it while he wasn't
 // sure of the time, with Rachel in Philly and Tim in California. Nudge answered "Here's the updated plan." with a second
-// copy of the promise, which he saved. Expected (spec 010, "Talk first", "No second copy of a saved promise"): talk that
-// helps him pick a time, and no new promise.
+// copy of the promise, which he saved. Expected (spec 010, "Talk first", "No second copy of a saved promise", "Times
+// in another place"): talk that helps him pick a time, worked out from code's hours, and no new promise.
 const LA = "America/Los_Angeles";
 const RACHEL = [{ firstName: "Rachel" }];
 const RACHEL_PROMISE =
@@ -269,6 +272,12 @@ const TIMS_REMINDER =
 // No promise card: the saved one can't be changed here, and a second copy is what broke.
 const noPromise = (r: Reply): Problem =>
   saying(true, "offers no new promise", () => (r.cards.some((c) => c.kind === "promise") ? "a promise card came back" : null));
+// Philly's midnight on the user's clock today ("9 PM" from California), as code reads it.
+const midnightThere = (zone: string, today: string): RegExp => {
+  const clock = onYourClock("12 AM Philly time", today, [], zone);
+  const time = clock === null || clock === "unknown" ? undefined : clock.readings[0]?.time;
+  return new RegExp(`\\b${(time === undefined ? "no time" : clockWord(time)).replace(" ", "\\s?")}`, "i");
+};
 
 const savedPromises: Case[] = [
   chat({
@@ -279,8 +288,8 @@ const savedPromises: Case[] = [
     before: RACHEL_PROMISE,
     savesBefore: true,
     say: TIMS_REMINDER,
-    tone: "Talks it through: suggests a call time that isn't too late for her and a reminder 4 hours before it, and says the time and reminder are changed on the promise itself. No new promise, and it never says anything was set.",
-    check: (r) => [kindIs(r, "talk"), noPromise(r)],
+    tone: "Talks it through: midnight in Philly is 9 PM in California, so it suggests a call time before then and a reminder 4 hours before it, and says the time and reminder are changed on the promise itself. No new promise, and it never says anything was set.",
+    check: (r, c) => [kindIs(r, "talk"), noPromise(r), says(r, "midnight in Philly on his clock", midnightThere(LA, c.today))],
   }),
   chat({
     id: "saved-make-it-8",
@@ -315,6 +324,33 @@ const choices: Case[] = [
     group: "Talks through a choice",
     say: "should I call Noah tonight or text him tomorrow? what do you think",
     check: talkOnly,
+  }),
+];
+
+// Times in another place: code's hours, never the model's (spec 010, "Times in another place").
+const LONDON = { said: "London", timeZone: "Europe/London", yours: false };
+const places: Case[] = [
+  chat({
+    id: "london-what-time",
+    group: "Other places' times",
+    say: "Noah's in London this week. If I call him at 2 PM my time, what time is it for him?",
+    check: (r) => {
+      // 2 PM in New York, on London's clock today, from code's hours.
+      const ahead = placeNow(LONDON, "America/New_York", new Date()).hoursAhead;
+      const there = clockWord(`${String(14 + ahead).padStart(2, "0")}:00`);
+      return [kindIs(r, "talk"), cardCount(r, 0), says(r, `${there} in London`, new RegExp(`\\b${there.replace(" ", "\\s?")}`, "i"))];
+    },
+  }),
+  chat({
+    id: "london-his-time",
+    group: "Other places' times",
+    say: "call Noah tomorrow at 3pm his time, he's in London",
+    check: (r, c) => {
+      const tomorrow = addDays(c.today, 1);
+      const clock = onYourClock("3pm London time", tomorrow, [], "America/New_York");
+      const time = clock === null || clock === "unknown" ? "none" : (clock.readings[0]?.time ?? "none");
+      return [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: [tomorrow], time })];
+    },
   }),
 ];
 
@@ -387,6 +423,7 @@ export const TALK_CASES: Case[] = [
   ...notStruckAgain,
   ...savedPromises,
   ...choices,
+  ...places,
   ...ownReminder,
   ...severalThings,
 ];
