@@ -153,7 +153,8 @@ and details he can see at a glance.
   mark shows when it has details; tapping it opens a small white bubble under the row, its tail at the mark, and a tap
   anywhere else closes it.
 - **Change it in the row** (Tim, 2026-12-22). Quick changes happen in the row, which keeps its height, with the tray
-  riding above the keyboard or the picker:
+  riding above the keyboard or the picker. Its glass reaches down behind whichever is up, so no sky or bubble shows
+  between them:
   - the words: tap them to type; Return saves, and so does a tap outside the row. No bar floats over the keyboard. A
     tap on the page while typing only ends the typing: the tray stays open;
   - the time: tap it for a small tray in the keyboard's place with the days from today to the reminder's day (at
