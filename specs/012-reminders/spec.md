@@ -165,6 +165,10 @@ and details he can see at a glance.
   A small pencil ends the quiet line ("11 AM · Just me ✎", after the note mark when there is one): it opens the
   reminder's whole card over the tray, for more than one quick change (Tim, 2026-12-22). A swipe that starts on it
   only swipes.
+  Moved to another day from its row, the pill has Undo, as New day's has (Tim, 2026-12-23). Undo gives back the old day
+  and the pings not sent yet, also when the old day has gone by: "Return the library book" pinged Tue at 5 PM and is
+  moved on Wed to Thu; Undo puts it back on Tue, "Pinged Tue 5 PM" showing again. It takes back the last change only:
+  moved to Thu, then to Fri, Undo gives back Thu.
   Holding a row still offers Make it a promise, Done, Edit (the words, in the row), Add details (with none yet),
   Change the day (the same small tray, with no time wheel; the pings move with the day) and Delete. The hint reads "Tap the
   words to change them · swipe right when done".

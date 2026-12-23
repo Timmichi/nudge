@@ -12,8 +12,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   made and never changed, Q33; wiped with the promise), `switched_off_at` (null = on; the promise card's Remind me
   row switched off keeps the reminder and its pings), `switched_by_hand` (default false; true once the user switches
   Remind me, so a change of the promise's time leaves the switch as it is; migration 0032), `day` (date, null = No day yet: WHEN IT HAPPENS, or with none
-  the last ping's day, worked out on each save; set directly by New day), `undo` (jsonb, null: what the last done
-  or New day replaced, for Undo within 10 s; and `movedAt`, when it last moved to a later day, after
+  the last ping's day, worked out on each save; set directly by New day), `undo` (jsonb, null: what the last done,
+  New day or change sent with an `actionId` replaced, for Undo within 10 s; and `movedAt`, when it last moved to a later day, after
   which the pings sent before no longer show, hold it in the tray or move again), `action_id` (unique per user: a resend makes nothing twice), `done_at`, `deleted_at`. No
   `repeats` until F12 (spec, decision 6).
 - **`reminder_pings`**: `id`, `reminder_id` (ON DELETE CASCADE), `day` (the calendar date the clock shows, not the
@@ -33,10 +33,13 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   just-in-time or birthday nudge it answers in the same transaction, Remind me instead). `pings` left out = the
   default (`happensOn` alone: no ping; otherwise today, or the day, at 9 AM or an hour from now); `pings: []` with no
   `happensOn` = No day yet, with one = that day with no ping (Tim, 2026-12-22). A `happensOn` before today is 400.
-- `PATCH /reminders/:id` (any field; `pings` replaces the ones not yet sent; `on` for a promise's reminder).
+- `PATCH /reminders/:id` (any field; `pings` replaces the ones not yet sent; `on` for a promise's reminder; optional
+  `actionId`, on one made by hand: the old day, WHEN IT HAPPENS and pings not sent yet are kept in `undo`, so `POST /reminders/:id/undo` gives
+  them back within 10 s, Tim, 2026-12-23. Without it, a change has no Undo and ends the last one's).
 - `POST /reminders/:id/done` (with a ping still to come the app asks first: Keep it sends nothing, so the reminder
   stays in the tray with its next ping, Tim, 2026-12-16; Mark it done sends this), `POST /reminders/:id/new-day` (`day`: a date, or null for
-  No day yet; its pings move with it, each as early as before, Tim 2026-12-22), `POST /reminders/:id/undo` (the last of those, within 10 s, as a bubble's).
+  No day yet; its pings move with it, each as early as before, Tim 2026-12-22), `POST /reminders/:id/undo` (the last of those, or of
+  the changes sent with an `actionId`, within 10 s, as a bubble's).
 - `DELETE /reminders/:id`, `POST /reminders/:id/restore`, `DELETE /recently-deleted/reminders/:id`;
   `GET /recently-deleted` lists reminders too.
 - `GET /reminders/default-pings?for=&day=&time=&happensOn=` → `{ pings }` (`for`: `promise` or `reminder`, required:
