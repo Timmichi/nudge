@@ -69,8 +69,9 @@ final class StarsJourneyTests: XCTestCase {
         attachScreenshot(named: "3-no-streak")
 
         app.buttons["Menu"].firstMatch.tap()
-        let drawerStars = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' stars'")).firstMatch
-        XCTAssertTrue(drawerStars.waitForExistence(timeout: 5), "The drawer should show the stars")
+        // Today's own stars, still there behind the drawer, are a button; the drawer's aren't.
+        XCTAssertTrue(
+            app.otherElements["0 stars"].waitForExistence(timeout: 5), "The drawer should show the stars")
         XCTAssertFalse(app.descendants(matching: .any)["0 day streak"].exists, "The drawer should show no streak")
         attachScreenshot(named: "4-no-streak-drawer")
     }

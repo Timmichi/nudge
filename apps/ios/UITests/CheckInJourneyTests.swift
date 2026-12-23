@@ -25,8 +25,10 @@ final class CheckInJourneyTests: XCTestCase {
         attachScreenshot(named: "1-open")
 
         app.buttons["No"].firstMatch.tap()
+        // "Still want to go for a run…?", or "Still want basketball…?" when the title isn't a verb (docs/copy.md): which
+        // promise comes first isn't fixed.
         XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Still want to'")).firstMatch
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Still want '")).firstMatch
                 .waitForExistence(timeout: 5),
             "A No on a promise should ask what happens to it")
         XCTAssertTrue(app.staticTexts["Broken"].waitForExistence(timeout: 10), "The No should save at once")
