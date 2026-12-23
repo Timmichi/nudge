@@ -35,6 +35,8 @@ reminders tray and Nudge's own notifications.
    it shows what the last swipe asked for, and the saving follows behind, one at a time. If it can't be saved, the row
    goes back to how the server has it, and Try again sends what the last swipe asked for. Undo of a tick shows at once
    too. Deleted, moved to a new day or made a promise, it leaves the tray at once, and that is saved after its swipes.
+   The tray shows four rows and scrolls the rest: a drag that sets off up or down scrolls them wherever on a row it
+   starts, and only one that sets off sideways swipes the row (Tim, 2026-12-23).
    Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
    Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom", "Just me" or "No day · Just me"), and a
