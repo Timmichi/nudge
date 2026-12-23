@@ -2283,6 +2283,14 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday`.
                     internal var birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload?
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/pronouns`.
+                    internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case she = "she"
+                        case he = "he"
+                        case they = "they"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/pronouns`.
+                    internal var pronouns: Operations.addFriend.Input.Body.jsonPayload.pronounsPayload?
                     /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/startFresh`.
                     internal var startFresh: Swift.Bool?
                     /// Creates a new `jsonPayload`.
@@ -2294,6 +2302,7 @@ internal enum Operations {
                     ///   - contactId:
                     ///   - rhythmDays:
                     ///   - birthday:
+                    ///   - pronouns:
                     ///   - startFresh:
                     internal init(
                         firstName: Swift.String,
@@ -2302,6 +2311,7 @@ internal enum Operations {
                         contactId: Swift.String? = nil,
                         rhythmDays: Swift.Int? = nil,
                         birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
+                        pronouns: Operations.addFriend.Input.Body.jsonPayload.pronounsPayload? = nil,
                         startFresh: Swift.Bool? = nil
                     ) {
                         self.firstName = firstName
@@ -2310,6 +2320,7 @@ internal enum Operations {
                         self.contactId = contactId
                         self.rhythmDays = rhythmDays
                         self.birthday = birthday
+                        self.pronouns = pronouns
                         self.startFresh = startFresh
                     }
                     internal enum CodingKeys: String, CodingKey {
@@ -2319,6 +2330,7 @@ internal enum Operations {
                         case contactId
                         case rhythmDays
                         case birthday
+                        case pronouns
                         case startFresh
                     }
                 }
@@ -2982,9 +2994,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change a friend's name, contact, rhythm, birthday or nudges
+    /// Change a friend's name, contact, rhythm, birthday, pronouns or nudges
     ///
-    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName or contactId; sending one and removing it at once is 400. nudgesADay (1 to 3) counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing no answer); true brings them back, ending any whose birthday has passed. A birthday change moves that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its nudge at once. 404 for an id that isn't one of your friends.
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName, contactId or pronouns; sending one and removing it at once is 400. nudgesADay (1 to 3) counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing no answer); true brings them back, ending any whose birthday has passed. A birthday change moves that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its nudge at once. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
@@ -3078,11 +3090,20 @@ internal enum Operations {
                     internal var birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload?
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/removeBirthday`.
                     internal var removeBirthday: Swift.Bool?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/pronouns`.
+                    internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case she = "she"
+                        case he = "he"
+                        case they = "they"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/pronouns`.
+                    internal var pronouns: Operations.changeFriend.Input.Body.jsonPayload.pronounsPayload?
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/removePayload`.
                     internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case middleName = "middleName"
                         case lastName = "lastName"
                         case contactId = "contactId"
+                        case pronouns = "pronouns"
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/remove`.
                     internal typealias removePayload = [Operations.changeFriend.Input.Body.jsonPayload.removePayloadPayload]
@@ -3102,6 +3123,7 @@ internal enum Operations {
                     ///   - rhythm:
                     ///   - birthday:
                     ///   - removeBirthday:
+                    ///   - pronouns:
                     ///   - remove:
                     ///   - nudgesADay:
                     ///   - birthdayNudges:
@@ -3113,6 +3135,7 @@ internal enum Operations {
                         rhythm: Operations.changeFriend.Input.Body.jsonPayload.rhythmPayload? = nil,
                         birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
                         removeBirthday: Swift.Bool? = nil,
+                        pronouns: Operations.changeFriend.Input.Body.jsonPayload.pronounsPayload? = nil,
                         remove: Operations.changeFriend.Input.Body.jsonPayload.removePayload? = nil,
                         nudgesADay: Swift.Int? = nil,
                         birthdayNudges: Swift.Bool? = nil
@@ -3124,6 +3147,7 @@ internal enum Operations {
                         self.rhythm = rhythm
                         self.birthday = birthday
                         self.removeBirthday = removeBirthday
+                        self.pronouns = pronouns
                         self.remove = remove
                         self.nudgesADay = nudgesADay
                         self.birthdayNudges = birthdayNudges
@@ -3136,6 +3160,7 @@ internal enum Operations {
                         case rhythm
                         case birthday
                         case removeBirthday
+                        case pronouns
                         case remove
                         case nudgesADay
                         case birthdayNudges
@@ -25240,6 +25265,14 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthday`.
                             internal var birthday: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/pronouns`.
+                            internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case she = "she"
+                                case he = "he"
+                                case they = "they"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/pronouns`.
+                            internal var pronouns: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.pronounsPayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/pips`.
                             internal var pips: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/lastCaughtUpOn`.
@@ -25294,6 +25327,7 @@ internal enum Operations {
                             ///   - contactId:
                             ///   - rhythmDays:
                             ///   - birthday:
+                            ///   - pronouns:
                             ///   - pips:
                             ///   - lastCaughtUpOn:
                             ///   - onBreak:
@@ -25313,6 +25347,7 @@ internal enum Operations {
                                 contactId: Swift.String? = nil,
                                 rhythmDays: Swift.Int? = nil,
                                 birthday: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload? = nil,
+                                pronouns: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.pronounsPayload? = nil,
                                 pips: Swift.Int,
                                 lastCaughtUpOn: Swift.String? = nil,
                                 onBreak: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload? = nil,
@@ -25332,6 +25367,7 @@ internal enum Operations {
                                 self.contactId = contactId
                                 self.rhythmDays = rhythmDays
                                 self.birthday = birthday
+                                self.pronouns = pronouns
                                 self.pips = pips
                                 self.lastCaughtUpOn = lastCaughtUpOn
                                 self.onBreak = onBreak
@@ -25352,6 +25388,7 @@ internal enum Operations {
                                 case contactId
                                 case rhythmDays
                                 case birthday
+                                case pronouns
                                 case pips
                                 case lastCaughtUpOn
                                 case onBreak

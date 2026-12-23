@@ -156,7 +156,9 @@ and no change on PATCH. `remove: ["pronouns"]` clears it; sending `pronouns` and
 `bad_request`, as for the name parts. Any other value is 400 `bad_request`. Every friend reads with `pronouns: "she" |
 "he" | "they" | null` (`GET /friends`, `GET /friends/:id`, and every route that answers with a friend). In code one
 Zod enum, `Pronouns = z.enum(["she", "he", "they"])`, used by `AddFriend`, `ChangeFriend` (`Removable` gains
-`"pronouns"`) and `FriendShape` (`.nullable()`), so the generated Swift client gets one `Pronouns` enum.
+`"pronouns"`) and `FriendShape` (`.nullable()`). It is written into `openapi.json` where it's used, like the other enums
+(a shared one would come out twice, `Pronouns` and `PronounsInput`), so the app has its own `Pronouns` with the same
+three values.
 
 **Migration** `0034_friend_pronouns` (the next number on main on 2026-12-22; if another migration merges first, it
 takes the next free one):
