@@ -37,7 +37,8 @@ reminders tray and Nudge's own notifications.
    Sat at 9 AM" with "Done already? Mark it done and the ping won't come." (Keep the ping: it isn't
    done after all, it stays in the tray and that ping still comes; Mark it done: it moves under Done and the ping
    won't come) (Tim, 2026-12-16; the title says why the question came up, Tim, 2026-12-22). The tray
-   is on Today only, and reminders never count toward stars, the streak or Today's count.
+   is on Today only, and reminders never count toward the streak or Today's count. Being built next: "The day's bonus
+   and Anytime" below changes where No day yet reminders sit and what the button counts.
 5. **"Still need it?"** A reminder still unticked 3 days after its day changes its row in the tray to "Send Sam the
    photos · 3 days late" with "Still need it? New day · Done · Delete" (Tim, 2026-12-16). No notification: Nudge
    doesn't nag. Each tap acts at once, with the Undo toast; there is no Submit, and it's not the check-in.
@@ -81,6 +82,23 @@ reminders tray and Nudge's own notifications.
 
 Wording (F11): a title names the friend and the thing and fits on one line; the stakes go in the body; at most one
 emoji, for the activity; never "free" or "cost" ("won't count against you").
+
+
+## The day's bonus and Anytime
+
+DECIDED (Tim, 2026-12-23), not built; how it looks still needs his OK, and so does the row in the star ledger.
+
+- **Two parts in one tray, no new tab.** On top, today's: every reminder there for its day or its ping, late ones
+  included, soonest first. Below a line, **Anytime**: the No day yet ones. Given a day, one moves up when that day
+  comes. "Done · N" stays last. The button counts today's only.
+- **One bonus a day, ★10,** the same for one reminder or ten, when the last of today's is finished. At least one has
+  to be done that day: moving or deleting them all earns nothing. The top then says "All done for today ★ +10".
+- **What counts as today's:** reminders whose day is today, and late ones. One that is only there early, for a ping
+  before its day, doesn't hold the bonus back, and nor does Anytime. A late one does, until it's done, moved or deleted.
+- **It never touches the streak,** pips or any friend's stars for the day. It counts in the week's 800.
+- **Undo, or a new reminder for today after the bonus:** Undo of a Done that leaves one of today's open takes the
+  bonus back, and finishing again pays it again. A reminder added later that day doesn't take it back, and the day
+  never pays twice.
 
 ## Acceptance criteria
 
