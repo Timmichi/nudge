@@ -62,6 +62,8 @@ public struct TodayHeader: View {
             }
             .animation(.easeOut(duration: 0.2), value: title)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // It stops growing too, a size later, so "Wed 25" still fits beside them.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             HStack(spacing: 2) {
                 Chip(text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow, plain: true)
                 {
@@ -77,6 +79,8 @@ public struct TodayHeader: View {
                 .accessibilityIdentifier("stars-chip")
                 .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
             }
+            // Past this size the row has no room for them, and "41" was cut to "4".
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             // With no glass round them, the last number ends where the strip and the board do.
             .padding(.trailing, -NudgeCount.plainSide)
         }

@@ -41,4 +41,17 @@ struct ChipRoomTests {
             .environment(\.dynamicTypeSize, size)
         #expect(width(header, in: 375) <= 375.5)
     }
+
+    // Break: counts that keep growing with the text size, so at the accessibility sizes "41" and "45" are cut to "4".
+    // Everything beside the name at its full width, and the short name at the smallest it may shrink to, fit a 13 mini.
+    @Test(arguments: [DynamicTypeSize.xxxLarge, .accessibility1, .accessibility3, .accessibility5])
+    func noCountIsCutOff(_ size: DynamicTypeSize) {
+        func full(_ title: String) -> CGFloat {
+            width(
+                TodayHeader(title: title, streak: 365, stars: 2140).fixedSize().environment(\.dynamicTypeSize, size))
+        }
+        let besideName = full("")
+        let name = full("Wed 25") - besideName
+        #expect(besideName + name * 0.6 <= 375.5, "beside \(besideName), name \(name)")
+    }
 }
