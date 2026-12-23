@@ -114,10 +114,10 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
       {
         schema: {
           operationId: "undoReminderAnswer",
-          summary: "Undo a reminder's done, not done or New day, from the toast",
+          summary: "Undo a reminder's done, not done, New day or a change sent with an actionId, from the toast",
           description:
             "Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds " +
-            "(409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already " +
+            "(409 too_late), and only for the latest one, with no change since (409 nothing_to_undo). Already " +
             "undone: answered as it is. A delete's Undo is restore.",
           security: [{ bearerAuth: [] }],
           params: ReminderId,

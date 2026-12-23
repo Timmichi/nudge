@@ -6,23 +6,7 @@ import { dayAt } from "../../rules/day.js";
 import { UNDO_SECONDS } from "../../rules/promises.js";
 import { movedLater, movedPings, type Ping } from "../../rules/reminders.js";
 import { addPings, read, shown, unique, type Db, type Reminder } from "./store.js";
-
-// What an answer replaced: the reminder's done, day and WHEN IT HAPPENS, and its pings not sent yet.
-interface Undo {
-  actionId: string;
-  // When the answer was made (ISO), for the 10 seconds.
-  at: string;
-  // When Undo gave it back (ISO); null until then.
-  undoneAt: string | null;
-  // Set by a change or a delete since (store.ts): Undo would put back what that change replaced.
-  ended?: true;
-  // Done with its promise (kept, or "Mark it done too" from older app builds): never in the tray, so not under Done.
-  withPromise?: true;
-  // When it last moved to a later day (ISO), by New day or by a change (store.ts); every answer keeps it. The pings sent
-  // before it no longer count as the reminder's (shape.ts).
-  movedAt?: string | undefined;
-  old: { doneAt: string | null; day: string | null; happensOn: string | null; pings: Ping[]; movedAt?: string | undefined };
-}
+import { lastUndo, undoOf, type LastUndo } from "./undo.js";
 
 export type Answered = { status: "answered"; reminder: Reminder } | { status: "not_found" };
 export type NewDayAnswered = Answered | { status: "past_day" | "past_ping" };
@@ -38,46 +22,25 @@ export interface ReminderAnswers {
   // Moves it to `day`, as its WHEN IT HAPPENS, and its pings with it, each as early as before (those that would be in
   // the past are left off; with none it waits in the tray on that day); null is No day yet: no pings, no day.
   newDay(userId: string, timeZone: string, now: Date, id: string, actionId: string, day: string | null): Promise<NewDayAnswered>;
-  // Gives back the answer made with `actionId`, within 10 seconds, if it's the reminder's latest.
+  // Gives back the answer or the change made with `actionId`, within 10 seconds, if it's the reminder's latest.
   undo(userId: string, now: Date, id: string, actionId: string): Promise<Undone>;
 }
 
-interface Locked {
+interface Locked extends LastUndo {
   reminder: Reminder;
-  undo: Undo | null;
-  doneAt: Date | null;
 }
 
 // Your reminder, locked for the answer, with its undo and when it was done; null when it isn't yours or is deleted.
 async function locked(db: Db, userId: string, id: string): Promise<Locked | null> {
   const found = await read(db, userId, id, true);
   if (found === null || found.deleted) return null;
-  const extra = await db.query<{ undo: Undo | null; done_at: Date | null }>(
-    "select undo, done_at from reminders where id = $1",
-    [id],
-  );
-  return { reminder: shown(found), undo: extra.rows[0]?.undo ?? null, doneAt: extra.rows[0]?.done_at ?? null };
+  return { reminder: shown(found), ...(await lastUndo(db, id)) };
 }
 
 async function answered(db: Db, userId: string, id: string): Promise<Answered> {
   const reminder = await read(db, userId, id);
   if (reminder === null) throw new Error("a reminder just answered can't be read");
   return { status: "answered", reminder: shown(reminder) };
-}
-
-const toCome = (reminder: Reminder): Ping[] => reminder.pings.filter((p) => !p.sent).map(({ day, time }) => ({ day, time }));
-
-function undoOf(found: Locked, actionId: string, now: Date): Undo {
-  const { reminder, doneAt } = found;
-  const movedAt = found.undo?.movedAt;
-  const old = {
-    doneAt: doneAt?.toISOString() ?? null,
-    day: reminder.day,
-    happensOn: reminder.happensOn,
-    pings: toCome(reminder),
-    movedAt,
-  };
-  return { actionId, at: now.toISOString(), undoneAt: null, movedAt, old };
 }
 
 // Replaces the pings not sent yet with `pings`.
@@ -95,7 +58,7 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
         if (found.undo?.actionId === actionId) return { status: "answered", reminder: found.reminder };
         // Already done (ticked on another phone): kept done, and this tick's Undo un-ticks it, back in the tray as this
         // phone showed it.
-        const undo = undoOf(found, actionId, now);
+        const undo = undoOf(found.reminder, found, actionId, now);
         await db.query("update reminders set done_at = coalesce(done_at, $2), undo = $3 where id = $1", [
           id,
           now,
@@ -120,7 +83,7 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
           [id, found.doneAt, now, userId],
         );
         const gone = new Set(skipped.rows.map((p) => `${p.day} ${p.time}`));
-        const undo = undoOf(found, actionId, now);
+        const undo = undoOf(found.reminder, found, actionId, now);
         const old = { ...undo.old, pings: undo.old.pings.filter((p) => !gone.has(`${p.day} ${p.time}`)) };
         await db.query("update reminders set done_at = null, undo = $2 where id = $1", [id, { ...undo, old }]);
         return answered(db, userId, id);
@@ -136,7 +99,7 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
         const from = found.reminder.day;
         const all = found.reminder.pings.map(({ day: on, time }) => ({ day: on, time }));
         const pings = day === null || from === null ? [] : unique(movedPings(timeZone, now, all, from, day));
-        const undo = undoOf(found, actionId, now);
+        const undo = undoOf(found.reminder, found, actionId, now);
         await replacePings(db, id, pings);
         await db.query(
           `update reminders set day = $2, happens_on = $2, undo = $3

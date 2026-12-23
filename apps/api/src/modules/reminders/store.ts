@@ -10,6 +10,7 @@ import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
 import { reminderColumns, savedNames, shown, type StoredName } from "./shape.js";
+import { lastUndo, undoOf } from "./undo.js";
 import type { CountsAs } from "../../rules/stars.js";
 
 export type Db = Pick<pg.PoolClient, "query">;
@@ -56,6 +57,8 @@ export interface NewReminder {
 }
 
 export interface ReminderChange {
+  // The app's id for this change, so Undo gives back the day, WHEN IT HAPPENS and pings it replaced; none: no Undo.
+  actionId?: string | undefined;
   what?: string | undefined;
   details?: string | undefined;
   // null: Just me.
@@ -76,9 +79,10 @@ export type Made =
   | { status: "made" | "resent"; reminder: Reminder }
   | Refused
   | { status: "not_open" | "not_skippable" | "bad_request" };
-// not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row; past_day: WHEN IT HAPPENS sent for a
-// day before today.
-export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" | "past_day" };
+// not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row; no_undo: an actionId sent for a
+// promise's own reminder, whose Remind me Undo wouldn't switch back; past_day: WHEN IT HAPPENS sent for a day before
+// today.
+export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" | "no_undo" | "past_day" };
 
 // A day before today (your Nudge day): with no ping needed, it would land in the tray days late as it's made.
 const beforeToday = (timeZone: string, now: Date, day: string | null | undefined): boolean =>
@@ -273,8 +277,13 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       return inTransaction(pool, async (db) => {
         const before = await read(db, userId, id, true);
         if (before === null || before.deleted) return { status: "not_found" };
+        const { actionId } = sent;
+        const last = actionId === undefined ? null : await lastUndo(db, id);
+        // Sent again because its answer never came: answered as it is, also once undone.
+        if (last?.undo != null && last.undo.actionId === actionId) return { status: "changed", reminder: shown(before) };
         if (sent.friendId != null && !(await allYourFriends(db, userId, [sent.friendId]))) return { status: "not_found" };
         if (sent.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
+        if (actionId !== undefined && before.promiseId !== null) return { status: "no_undo" };
         if (beforeToday(timeZone, now, sent.happensOn)) return { status: "past_day" };
         // A promise's row switched on with its default passed gets the default for now, as new pings.
         const fresh =
@@ -284,8 +293,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         const change = fresh === null ? sent : { ...sent, pings: fresh };
         const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
         const toCome = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
-        // A change ends the last answer's Undo (reminders/answers.ts), so Undo never puts back what it replaced; its
-        // actionId stays, so a resend of that answer is still seen as one.
+        // A change ends the last Undo (reminders/undo.ts), so Undo never puts back what it replaced. One sent with an
+        // actionId has its own; without one, the last actionId stays, so a resend of that answer is still seen as one.
         // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
         // IT HAPPENS: No day yet). Any other change keeps the day, so No day yet stays. WHEN IT HAPPENS alone, on one
         // that has a day, counts its sent pings too (spec 2: "Send Sam the photos" is in the tray after Friday's ping,
@@ -303,9 +312,19 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         // A first WHEN IT HAPPENS on its own, on one with a day, isn't a move: it stays in the tray after its first ping.
         const firstDay = before.day !== null && before.happensOn === null && change.pings === undefined;
         const moved = change.happensOn != null && !firstDay && movedLater(before.day, day);
+        const undo =
+          actionId === undefined || last === null
+            ? null
+            : {
+                ...undoOf(before, last, actionId, now),
+                ...(moved ? { movedAt: now.toISOString() } : {}),
+                // Done with its promise, it stays out of the tray.
+                ...(last.undo?.withPromise ? { withPromise: true } : {}),
+              };
         await db.query(
           `update reminders set what = coalesce($3, what), details = coalesce($4, details),
-             undo = case when $11::text is null then undo || '{"ended": true}'
+             undo = case when $12::jsonb is not null then $12
+                         when $11::text is null then undo || '{"ended": true}'
                          else coalesce(undo, '{}') || jsonb_build_object('ended', true, 'movedAt', $11::text) end,
              friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8,
              switched_off_at = case when $9::boolean is null then switched_off_at when $9 then null
@@ -325,6 +344,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
             change.on ?? null,
             now,
             moved ? now.toISOString() : null,
+            undo,
           ],
         );
         const reminder = await read(db, userId, id);
