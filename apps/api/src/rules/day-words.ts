@@ -273,7 +273,7 @@ function inDigits(words: string): string {
   const before = part?.[2] === "to";
   // The hour before 12 and 5 is in another half of the day ("quarter to 12 pm" is in the morning, "quarter to five at
   // night" isn't 4 AM). Those, "half to seven" and "quarter past 15" are left for timeGuessed.
-  const crosses = before && ((hour === 12 && !plain.endsWith(part?.[0] ?? "")) || (hour === 5 && /night$/.test(plain)));
+  const crosses = before && ((hour === 12 && !plain.endsWith(part[0])) || (hour === 5 && /night$/.test(plain)));
   if (part !== null && hour >= 1 && hour <= 12 && !(before && part[1] === "half") && !crosses) {
     return plain.replace(part[0], `${String(before ? (hour === 1 ? 12 : hour - 1) : hour)}:${part[1] === "half" ? "30" : before ? "45" : "15"}`);
   }
