@@ -23,14 +23,18 @@ export const Me = z.object({
   timeZone: z.string(),
   // Allow tapped on the consent sheet's current words: Nudge's AI may be used (specs/010-nudge-agent, decision 8).
   agentConsent: z.boolean(),
+  // Allow tapped on words that name Voyage AI (version 3): Notes search may find notes by meaning (specs/015-notes).
+  // Always sent; optional so an app that expects it can still read an answer from a server older than it.
+  searchConsent: z.boolean().optional(),
   // Nudge paused for you until then (decision 9); left out when it never was.
   agentPausedUntil: z.iso.datetime().optional(),
   notifications: Notifications,
 });
-const present = ({ id, timeZone, agentConsent, agentPausedUntil, notifications }: Account): z.infer<typeof Me> => ({
+const present = ({ id, timeZone, agentConsent, searchConsent, agentPausedUntil, notifications }: Account): z.infer<typeof Me> => ({
   id,
   timeZone,
   agentConsent,
+  searchConsent,
   notifications,
   ...(agentPausedUntil === null ? {} : { agentPausedUntil: agentPausedUntil.toISOString() }),
 });

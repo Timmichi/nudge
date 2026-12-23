@@ -33,18 +33,18 @@ describe("your account", () => {
 
     const made = await put(a.authorization, "America/Los_Angeles");
     expect(made.statusCode).toBe(200);
-    expect(made.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", agentConsent: false, notifications });
+    expect(made.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", agentConsent: false, searchConsent: false, notifications });
 
     const read = await get(a.authorization);
     expect(read.statusCode).toBe(200);
-    expect(read.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", agentConsent: false, notifications });
+    expect(read.json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", agentConsent: false, searchConsent: false, notifications });
   });
 
   it("follows the phone to a new time zone", async () => {
     const a = await accounts.account();
     await put(a.authorization, "America/Los_Angeles");
     expect((await put(a.authorization, "Europe/Paris")).statusCode).toBe(200);
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris", agentConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris", agentConsent: false, searchConsent: false, notifications });
   });
 
   it("refuses a time zone that doesn't exist, and keeps the one it had", async () => {
@@ -53,7 +53,7 @@ describe("your account", () => {
     const bad = await put(a.authorization, "Mars/Olympus_Mons");
     expect(bad.statusCode).toBe(400);
     expect(bad.json()).toEqual({ error: "bad_time_zone" });
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", agentConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", agentConsent: false, searchConsent: false, notifications });
   });
 
   it("never lets account B change account A", async () => {
@@ -61,8 +61,8 @@ describe("your account", () => {
     const b = await accounts.account();
     await put(a.authorization, "America/Los_Angeles");
     await put(b.authorization, "Europe/Paris");
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", agentConsent: false, notifications });
-    expect((await get(b.authorization)).json()).toEqual({ id: b.id, timeZone: "Europe/Paris", agentConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "America/Los_Angeles", agentConsent: false, searchConsent: false, notifications });
+    expect((await get(b.authorization)).json()).toEqual({ id: b.id, timeZone: "Europe/Paris", agentConsent: false, searchConsent: false, notifications });
   });
 
   it("answers 401 to PUT without a sign-in, and makes nothing", async () => {
@@ -100,7 +100,7 @@ describe("your account", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: "bad_request" });
-    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", agentConsent: false, notifications });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo", agentConsent: false, searchConsent: false, notifications });
   });
 });
 

@@ -95,4 +95,18 @@ describe("POST /v1/agent/consent", () => {
     await allow(a, false);
     expect(await me()).toMatchObject({ agentConsent: false });
   });
+
+  // Spec 015, "Who": Voyage AI needs an Allow on version 3's words; the rest of Nudge's AI still needs version 2.
+  // Break: a version 2 Allow taken as yes to Voyage AI, or no longer enough for the chat.
+  it("says yes to Voyage AI only from an Allow on the words that name it", async () => {
+    const a = await signedUp("America/New_York");
+    const said = async (body: object) => {
+      expect((await call(a, "POST", "/v1/agent/consent", body)).statusCode).toBe(204);
+      const { agentConsent, searchConsent } = (await call(a, "GET", "/v1/me")).json<Record<string, unknown>>();
+      return [agentConsent, searchConsent];
+    };
+    expect(await said({ allow: true, version: 2 })).toEqual([true, false]);
+    expect(await said({ allow: true, version: 3 })).toEqual([true, true]);
+    expect(await said({ allow: false })).toEqual([false, false]);
+  });
 });

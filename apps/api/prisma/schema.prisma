@@ -60,6 +60,7 @@ model User {
   noteTags         NoteTag[]
   noteLines        NoteLine[]
   noteLineDates    NoteLineDate[]
+  noteLineVectors  NoteLineVector[]
   reminders        Reminder[]
   devices          Device[]
 
@@ -306,8 +307,9 @@ model AiCall {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Empty once the account is deleted: the call still counts towards the month (question G).
   userId       String?  @map("user_id") @db.Uuid
-  // nightly_nudges, reroll, text_draft, tell, tidy, screen (the safety check beside tell and a draft), read_lines, or
-  // look_up (a chat call that asked for look-ups; the one that answers is a tell).
+  // nightly_nudges, reroll, text_draft, tell, tidy, screen (the safety check beside tell and a draft), read_lines,
+  // look_up (a chat call that asked for look-ups; the one that answers is a tell), or embed (Voyage AI's numbers for
+  // Notes search: never any words).
   purpose      String
   model        String
   inputTokens  Int      @map("input_tokens")
@@ -476,12 +478,32 @@ model NoteLine {
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   tags       NoteTag[]
   dates      NoteLineDate[]
+  vector     NoteLineVector?
 
   // Yours by id: another account's line may carry the same one.
   @@id([id, userId])
   @@index([noteId, position])
   @@index([userId])
   @@map("note_lines")
+}
+
+// 512 numbers for what a line means, from Voyage AI (spec 015, "Searching notes"): only for a line about a friend. A
+// trigger (migration 0040) deletes them when the line's words change.
+model NoteLineVector {
+  lineId    String   @map("line_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  // A byte each, from -128 to 127.
+  vector    Bytes
+  // What made them (voyage-4-lite/512): numbers from another model can't be compared.
+  model     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  line      NoteLine @relation(fields: [lineId, userId], references: [id, userId], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([lineId, userId])
+  @@index([userId])
+  @@map("note_line_vectors")
 }
 
 // A date code read from a line's words, up to 2 a line (place 1 or 2).
