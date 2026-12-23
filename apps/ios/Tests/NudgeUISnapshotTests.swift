@@ -343,9 +343,9 @@ struct NudgeUISnapshotTests {
     /// The reminder card (spec F11a, frame `Sheet/new-reminder · for a friend`): a friend with WHEN IT HAPPENS, two
     /// pings, Just me, No day yet, and the sheet's and the chat's footers; and at the largest text size, where its rows
     /// must wrap rather than cut. Break: "Change" or "+ Add another time" turning maroon, No day yet offering another
-    /// time, the For row losing the face, or the chat's footer showing Cancel.
+    /// time, a friend's face or its × missing, or the chat's footer showing Cancel.
     /// In parts, so each picture stays under the 200 KB image limit.
-    @Test(arguments: [ColorScheme.light, .dark], [ReminderCardStates.Part.friend, .twoPings, .howEarly, .justMe])
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderCardStates.Part.friend, .twoPings, .howEarly, .nobody])
     func reminderCard(_ scheme: ColorScheme, _ part: ReminderCardStates.Part) async throws {
         try await assertSnapshot(
             ReminderCardStates(part), named: "reminder-card-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)

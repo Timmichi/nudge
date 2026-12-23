@@ -820,13 +820,13 @@ enum TodaySheet {
     case addTime(PromiseItem)
     /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
     case promiseDay(String)
-    /// The reminder card, new: for a friend or Just me (nil), starting on `day` (nil for today). From Remind me instead,
+    /// The reminder card, new: for a friend or nobody (nil), starting on `day` (nil for today). From Remind me instead,
     /// with the nudge's words and the nudge it answers.
     case reminder(friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil)
     /// A reminder ticked with a ping still to come: "It still pings you Fri at 9 AM".
     case keepReminder(ReminderItem, ReminderItem.Ping)
     /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu. From the tray's words, with what
-    /// was typed there; from its time or who, on that picker.
+    /// was typed there; from its time, on the day picker.
     case editReminder(ReminderItem, what: String? = nil, page: ReminderPage? = nil)
 
     /// How tall: every sheet on Today is as tall as what's on it; a promise's, new or not, keeps the rest a swipe up
