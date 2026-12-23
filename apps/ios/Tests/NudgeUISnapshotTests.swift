@@ -119,7 +119,7 @@ struct NudgeUISnapshotTests {
     }
 
     /// A new promise's day and time picks on the keyboard's edge (`specs/014-quick-promise`, board frame 6): who's on
-    /// each day, the lit one maroon. Break: the faces, the "+2" or the dot lost, or the lit chip not maroon.
+    /// each day, the lit one maroon. Break: the faces or the "+2" lost, or the lit chip not maroon.
     @Test(arguments: [ColorScheme.light, .dark])
     func quickPicks(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(

@@ -271,16 +271,12 @@ public struct DayPicker: View {
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
-    /// Two faces, then "+3" for everyone else on that day; a dot when only promises to yourself are on it.
+    /// Two faces, then "+3" for everyone else on that day.
     @ViewBuilder
     private func faces(_ onDay: [Plan], picked: Bool) -> some View {
         var seen = Set<String>()
         let people = onDay.flatMap(\.people).filter { seen.insert($0.name).inserted }
-        if people.isEmpty {
-            if !onDay.isEmpty {
-                Circle().fill(picked ? .white : NudgeColor.inkSoft).frame(width: 5, height: 5)
-            }
-        } else {
+        if !people.isEmpty {
             HStack(spacing: -5) {
                 ForEach(Array(people.prefix(2).enumerated()), id: \.offset) { index, person in
                     PersonPhoto(name: person.name, photo: person.photo, size: 16)

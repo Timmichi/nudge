@@ -276,7 +276,7 @@ extension ComponentsGallery {
         }
     }
 
-    /// Each kind of bubble, sized by its words: with a chip (initials, and a photo), and a promise to yourself.
+    /// Each kind of bubble, sized by its words: with a chip (initials, and a photo).
     fileprivate var bubbles: some View {
         let sample: [Bubble] = [
             Bubble(
@@ -297,7 +297,6 @@ extension ComponentsGallery {
             Bubble(
                 id: "bt", kind: .birthdayToday, eyebrow: "Birthday · today", title: "Text happy birthday", stars: 10,
                 person: .init(name: "Mom", photo: SampleFace.named("mom"))),
-            Bubble(id: "y", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil),
         ]
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: NudgeSpace.l)], spacing: NudgeSpace.l) {
             ForEach(sample) { bubble in BubbleView(bubble) }

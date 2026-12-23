@@ -225,21 +225,14 @@ public enum CountsAs: String, CaseIterable, Sendable {
 }
 
 /// The done moment (spec F7, the done pills, 2026-12-07): the first pill says what you did, with its stars and Undo
-/// ("Met up with Sam ★ +80"; a promise to yourself, "Go for a run · done ★ +10"). When Kept your word is earned, a gold
+/// ("Met up with Sam ★ +80"). When Kept your word is earned, a gold
 /// pill slides in 8 pt under it 0.4 s later ("Kept your word ★ +40"). When no stars were added the first pill says why
 /// on a second line, never a bare zero. Under the one that reaches the week's 800 ("Met up with Sam ★ +30") a gold
 /// "Full week ★" slides in, with Kept your word's beat (main spec F7: the limit reads as a win, not a wall; it alone
 /// says the week is full, Tim 2026-12-15). Like `Toast`, the screen gives each one its own `.id`.
 public struct DoneToast: View {
-    /// What was done.
-    public enum Done: Sendable {
-        /// For a friend: the kind and the friend's short name.
-        case friend(CountsAs, String)
-        /// A promise to yourself: its own words.
-        case yourself(String)
-    }
-
-    let done: Done
+    let kind: CountsAs
+    let name: String
     let stars: Int?
     let noStarsBecause: String?
     let keptYourWord: Int?
@@ -249,14 +242,17 @@ public struct DoneToast: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
+    ///   - kind: what was done.
+    ///   - name: the friend's short name, or the friends' ("Noah & Priya").
     ///   - stars: the stars it earned; nil when none were added, with `noStarsBecause` saying why.
     ///   - keptYourWord: the bonus, only when earned.
     ///   - weekFull: this one reached the week's 800.
     public init(
-        _ done: Done, stars: Int?, noStarsBecause: String? = nil, keptYourWord: Int? = nil, weekFull: Bool = false,
-        undo: @escaping () -> Void
+        _ kind: CountsAs, with name: String, stars: Int?, noStarsBecause: String? = nil, keptYourWord: Int? = nil,
+        weekFull: Bool = false, undo: @escaping () -> Void
     ) {
-        self.done = done
+        self.kind = kind
+        self.name = name
         self.stars = stars
         self.noStarsBecause = noStarsBecause
         self.keptYourWord = keptYourWord
@@ -266,16 +262,8 @@ public struct DoneToast: View {
 
     /// The first pill: what was done, its stars and Undo.
     var first: Toast {
-        switch done {
-        case .friend(let kind, let name):
-            Toast(
-                kind.done(with: name), detail: noStarsBecause, systemImage: kind.systemImage, stars: stars,
-                undo: undo)
-        case .yourself(let title):
-            Toast(
-                "\(title) · done", detail: noStarsBecause, systemImage: "person", stars: stars,
-                undo: undo)
-        }
+        Toast(
+            kind.done(with: name), detail: noStarsBecause, systemImage: kind.systemImage, stars: stars, undo: undo)
     }
 
     public var body: some View {
@@ -302,13 +290,12 @@ public struct DoneToast: View {
 struct ToastStates: View {
     var body: some View {
         VStack(spacing: NudgeSpace.m) {
-            DoneToast(.friend(.meetUp, "Sam"), stars: 80, keptYourWord: 40) {}
-            DoneToast(.friend(.meetUp, "Sam"), stars: 80, keptYourWord: 5) {}
-            DoneToast(.friend(.text, "Priya"), stars: 10) {}
-            DoneToast(.friend(.call, "Leo"), stars: 40) {}
-            DoneToast(.yourself("Go for a run"), stars: 10) {}
-            DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Already got stars for Noah today") {}
-            DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Full week of stars") {}
+            DoneToast(.meetUp, with: "Sam", stars: 80, keptYourWord: 40) {}
+            DoneToast(.meetUp, with: "Sam", stars: 80, keptYourWord: 5) {}
+            DoneToast(.text, with: "Priya", stars: 10) {}
+            DoneToast(.call, with: "Leo", stars: 40) {}
+            DoneToast(.call, with: "Noah", stars: nil, noStarsBecause: "Already got stars for Noah today") {}
+            DoneToast(.call, with: "Noah", stars: nil, noStarsBecause: "Full week of stars") {}
             // The one that reaches the week's 800, then "Full week ★" under it (shown here at once).
             Toast("Met up with Sam", systemImage: CountsAs.meetUp.systemImage, stars: 30) {}
             Toast("Full week", star: true, style: .gold)

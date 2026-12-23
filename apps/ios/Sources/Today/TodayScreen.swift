@@ -328,7 +328,7 @@ struct TodayPill: View {
         switch pill.kind {
         case .done(let kind, let words, let stars, let bonus, let noStars, let weekFull):
             DoneToast(
-                .friend(kind, words), stars: stars > 0 ? stars : nil, noStarsBecause: noStars,
+                kind, with: words, stars: stars > 0 ? stars : nil, noStarsBecause: noStars,
                 keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)
