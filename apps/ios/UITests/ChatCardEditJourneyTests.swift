@@ -32,8 +32,10 @@ final class ChatCardEditJourneyTests: XCTestCase {
             chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
                 .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "A drag should drop the keyboard")
-            // The drag also scrolled the chat up: back to the newest, where the card is.
-            for _ in 0..<5 where !(dayRow.exists && dayRow.isHittable) { chat.swipeUp() }
+            // The drag also scrolled the chat up: back to the newest, where the card is. The chat runs on behind the
+            // chips and the box, where a row still counts as hittable but the box gets the tap.
+            let chips = app.buttons["New promise"].firstMatch
+            for _ in 0..<5 where !(dayRow.exists && dayRow.frame.maxY < chips.frame.minY) { chat.swipeUp() }
         }
         dayRow.tap()
         let trayBar = app.staticTexts["Changing the day"]
@@ -62,6 +64,9 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Jeun"].firstMatch.waitForExistence(timeout: 3), "The tray should show your friends")
         attachScreenshot(named: "3-who-tray")
+        let who = app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch.frame
+        XCTAssertGreaterThanOrEqual(who.minY, app.buttons["Done"].firstMatch.frame.maxY, "Its row should stay in sight")
+        XCTAssertLessThanOrEqual(who.maxY, app.staticTexts["Changing who it's for"].frame.minY, "Not under the tray")
         app.buttons["Jeun"].firstMatch.tap()
         app.buttons["Keep it"].firstMatch.tap()
         XCTAssertEqual(cardHeight(app), height, accuracy: 1, "Picking who shouldn't change the card's height")

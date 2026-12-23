@@ -36,6 +36,8 @@ struct ChatSheet: View {
     /// A card whose words were tapped with the keyboard down: shown from its top once the keyboard is up, so the
     /// words being changed aren't pushed out of sight.
     @State private var revealCard: UUID?
+    /// Each card's height, to tell whether it fits over a tray.
+    @State private var cardHeights: [UUID: CGFloat] = [:]
     /// Nudge's lines that offered "Add a time?" or "Which day works?", the words, and for which card: once
     /// it's there the link goes but keeps its space, until the card moves down under a later line.
     @State private var offered: [UUID: (words: String, card: UUID)] = [:]
@@ -203,12 +205,23 @@ struct ChatSheet: View {
                     scrollToEnd(scroll)
                 }
             }
-            // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as
-            // the card needs to stay in sight (spec 010, "No jumping").
-            .onChange(of: heldKeyboard) {
+            // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as the card's
+            // foot, its button included, needs to stay in sight (spec 010, "No jumping"). At most the card's title and
+            // What go under the header for it, never the row being changed: a card too tall for that shows from its top.
+            // A turn later: iOS drops a scroll asked for as the chat changes size.
+            .onChange(of: viewport) {
                 guard let card = revealCard, heldKeyboard != nil else { return }
                 revealCard = nil
-                withAnimation(NudgeMotion.settle) { scroll.scrollTo(card) }
+                let fits = cardHeights[card, default: 0] <= viewport + 3 * NudgeSpace.xxl
+                Task {
+                    withAnimation(NudgeMotion.settle) {
+                        if fits {
+                            scroll.scrollTo(Self.foot(card))
+                        } else {
+                            scroll.scrollTo(Self.head(card), anchor: .top)
+                        }
+                    }
+                }
             }
             // While a part is open, a tap or drag on the chat leaves it: the words are kept, a tray's pick goes
             // back (spec 010, "Keep or put back").
@@ -268,6 +281,8 @@ struct ChatSheet: View {
             .accessibilityHidden(true)
     }
 
+    private static func head(_ card: UUID) -> String { "head-\(card)" }
+    private static func foot(_ card: UUID) -> String { "foot-\(card)" }
     private static let end = "end"
     private static let exchangeTop = "exchange"
 
@@ -431,7 +446,21 @@ struct ChatSheet: View {
             // One from a day before has its day worded for today.
             let past = earlier.contains(item.id) ? pastSaved(card, saved: saved) : saved
             cardView(card, id: item.id, saved: past).reportable(
-                ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
+                ChatWords.turn(card, name: store.name), id: item.actionId, report: report
+            )
+            // Where a tray scrolls to. Both sit inside the card's edges: at rest the chat keeps room for its fades, which
+            // here would push rows out of sight.
+            .overlay(alignment: .top) {
+                Color.clear.frame(height: 1).id(Self.head(item.id)).padding(.top, NudgeSpace.xxl)
+            }
+            .overlay(alignment: .bottom) {
+                Color.clear.frame(height: 1).id(Self.foot(item.id)).padding(.bottom, NudgeSpace.xxl - NudgeSpace.s)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                cardHeights[item.id] = $0
+            }
         case .suggestions(let list):
             SuggestionChips(list, pick: fill)
         case .ideas(let heading, let ideas, let picked, let turn):
