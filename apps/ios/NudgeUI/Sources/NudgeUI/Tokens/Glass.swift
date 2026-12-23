@@ -186,9 +186,11 @@ private struct OutsideShadow<S: InsettableShape>: View {
     }
 }
 
-/// The light bubble, as the motion prototype draws it ("the board's drawn glass"): no frosting, so the sky and its
-/// circles show through. A faint white body, a white-to-blue radial lit from the top left, a white inner light at the top
-/// left and a blue inner shade at the bottom right, a thin bright rim, and a shine at the top left.
+/// The light bubble, as clear as the motion prototype's ("the board's drawn glass"): no frosting, so the sky and its
+/// circles show through. Its whites are weaker than the prototype's numbers, because the prototype's shadow also
+/// darkens the inside of the bubble and ours is outside only. A faint white body, a white-to-blue radial lit from the
+/// top left, a white inner light at the top left and a blue inner shade at the bottom right, a thin bright rim, and a
+/// shine at the top left.
 private struct PrototypeBubble<S: InsettableShape>: View {
     let shape: S
 
@@ -196,12 +198,12 @@ private struct PrototypeBubble<S: InsettableShape>: View {
         GeometryReader { geo in
             let size = min(geo.size.width, geo.size.height)
             ZStack {
-                shape.fill(.white.opacity(0.35))
+                shape.fill(.white.opacity(0.1))
                 shape.fill(
                     RadialGradient(
                         stops: [
-                            .init(color: .white.opacity(0.72), location: 0),
-                            .init(color: .white.opacity(0.28), location: 0.55),
+                            .init(color: .white.opacity(0.55), location: 0),
+                            .init(color: .white.opacity(0.12), location: 0.55),
                             .init(color: Color(hex: 0xCFE3FA).opacity(0.2), location: 1),
                         ],
                         center: UnitPoint(x: 0.3, y: 0.24), startRadius: 0, endRadius: size * 0.78
