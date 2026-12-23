@@ -175,17 +175,30 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ChatReplyStates([.typing]), named: "chat-replies-typing-\(mode)", scheme)
     }
 
-    /// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
+    /// The chat's history and its light open (spec 010, "History", "The light open"; board frames 1 and 4): Earlier, a
+    /// day divider, older cards shrunk to one line (promised in maroon, not saved quiet, a long one's words cut, its day and time whole),
+    /// today's divider with the line that Nudge starts fresh, and the suggestions in one row. Break: a one-line card
+    /// growing to two lines or losing its day and time, "Not saved" in maroon, the fresh line under every divider, or the suggestions wrapping.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatHistory(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatHistoryStates(), named: "chat-history-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The chat's page (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
     /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
-    /// soft page, the sky gone from behind it, or the white thinned so ink soft drops under 4.5:1. Dark mode draws
-    /// nothing here (the sheet's own glass), so it has no picture.
-    @Test func chatPage() async throws {
+    /// soft page, the sky gone from behind it, the white thinned so ink soft drops under 4.5:1, or what's under
+    /// the page (maroon here) showing through it, as Today did in dark.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatPage(_ scheme: ColorScheme) async throws {
         let lines = VStack(alignment: .leading, spacing: NudgeSpace.m) {
             Text("Here's a plan for Noah.").foregroundStyle(NudgeColor.ink)
             Text("Moved to Sunday · Undo").foregroundStyle(NudgeColor.inkSoft)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(NudgeSpace.l)
-        try await assertSnapshot(lines.frame(height: 200).background { NudgeChatPage() }, named: "chat-page", .light)
+        try await assertSnapshot(
+            lines.frame(height: 200).background { NudgeChatPage() }.background(NudgeColor.maroon),
+            named: scheme == .dark ? "chat-page-dark" : "chat-page", scheme)
     }
 
     /// The chat's promise cards (frames `Tell/review`, `Tell/one-thing`; spec 010, items 1 and 5, and "Changing a card by

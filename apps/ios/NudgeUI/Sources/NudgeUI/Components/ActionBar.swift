@@ -136,6 +136,7 @@ public struct ActionBox: View {
     let onSend: () -> Void
     let tallest: CGFloat?
     let editing: Editing?
+    let onStop: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
@@ -151,9 +152,11 @@ public struct ActionBox: View {
     ///   - onSend: send, or stop while listening.
     ///   - tallest: the most the box grows to: half the room above the keyboard. `nil` until that's known: five lines.
     ///   - editing: the box is the editor of a part of a chat card; nil for talking to Nudge.
+    ///   - onStop: while Nudge works on an answer, Send is Stop (spec 010, "Word by word"); nil the rest of the time.
     public init(
         text: Binding<String>, listening: Bool, onSoftPage: Bool, typing: FocusState<Bool>.Binding,
-        onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil, editing: Editing? = nil
+        onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil, editing: Editing? = nil,
+        onStop: (() -> Void)? = nil
     ) {
         _text = text
         self.listening = listening
@@ -163,6 +166,7 @@ public struct ActionBox: View {
         self.onSend = onSend
         self.tallest = tallest
         self.editing = editing
+        self.onStop = onStop
     }
 
     /// One line of the box's words: DM Sans 17's own line height, at the reader's text size.
@@ -251,7 +255,22 @@ public struct ActionBox: View {
         }
     }
 
-    private var button: some View {
+    @ViewBuilder private var button: some View {
+        if let onStop, !listening { stopButton(onStop) } else { sendButton }
+    }
+
+    /// Stop while Nudge works: ink, with a square, as the board draws it.
+    private func stopButton(_ stop: @escaping () -> Void) -> some View {
+        Button(action: stop) {
+            Image(systemName: "stop.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(NudgeColor.onFill)
+                .frame(width: 36, height: 36)
+                .background(NudgeColor.toast, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Stop")
+    }
+
+    private var sendButton: some View {
         Button(action: talks ? onSpeak : onSend) {
             Image(systemName: listening ? "stop.fill" : talks ? "mic.fill" : "arrow.up")
                 .font(.system(size: 15, weight: .bold))
@@ -341,7 +360,7 @@ public struct RemindersButton: View {
     .padding().frame(maxHeight: .infinity, alignment: .bottom).nudgeSky()
 }
 
-#Preview("The box: empty, words, long words (to 220 pt), listening") {
+#Preview("The box: empty, words, long words (to 220 pt), listening, Stop") {
     @Previewable @State var empty = ""
     @Previewable @State var words = "Dinner with Priya Friday"
     @Previewable @State var long = String(
@@ -356,6 +375,9 @@ public struct RemindersButton: View {
         ActionBox(
             text: $empty, listening: true, onSoftPage: true, typing: $typing, onSpeak: {},
             onSend: {})
+        // While Nudge works: Stop.
+        ActionBox(
+            text: $empty, listening: false, onSoftPage: true, typing: $typing, onSpeak: {}, onSend: {}, onStop: {})
         ActionOrb {}
     }
     .padding(NudgeChrome.keyboardInset).nudgeSoftPage()
