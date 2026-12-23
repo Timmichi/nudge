@@ -62,6 +62,7 @@ struct ChatSheet: View {
         Group {
             // The header and the box sit over the chat, which scrolls under them.
             messages
+                .mask { fade }
                 .safeAreaBar(edge: .top) { header.background { barTaps } }
                 .safeAreaBar(edge: .bottom) { bottom.background { barTaps } }
         }
@@ -223,8 +224,7 @@ struct ChatSheet: View {
     /// "Earlier" over it; scrolling up shows the history.
     private func exchange(_ scroll: ScrollViewProxy, earlier: Set<UUID>) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            // A lone day's divider hides, so it's nothing to go back to.
-            if store.items[..<exchangeStart].contains(where: { !$0.isDay }) {
+            if hasEarlier {
                 let before = store.items[exchangeStart - 1].id
                 EarlierPill {
                     following = false
@@ -238,12 +238,26 @@ struct ChatSheet: View {
         }
         .frame(minHeight: max(0, viewport - 2 * NudgeSpace.xxl), alignment: .top)
         .id(Self.exchangeTop)
-        // Room for the header, so what came before is out of sight behind it, not blurred there.
-        .padding(.top, exchangeStart > 0 ? Self.underHeader : 0)
+        // What came before ends above the fade under the header, so at rest none of it shows.
+        .padding(.top, hasEarlier ? NudgeSpace.xxl + NudgeSpace.m : 0)
     }
 
-    /// The header's height and the room under it, less the gap every line has.
-    private static let underHeader = NudgeSpace.l + 44 + NudgeSpace.xxl - NudgeSpace.m
+    /// Something shows before the newest exchange. A lone day's divider hides, so it's nothing to go back to.
+    private var hasEarlier: Bool {
+        store.items[..<exchangeStart].contains { !$0.isDay }
+    }
+
+    /// The words are gone before they reach the title or the chips: iOS's soft edge alone left them readable there.
+    private var fade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: NudgeSpace.xxl)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: NudgeSpace.xxl)
+        }
+        .padding(.vertical, -NudgeSpace.s)
+    }
 
     /// The gaps in the header and the box's bar take the tap, so nothing scrolled under them is pressed by accident;
     /// with a part of a card open, the tap leaves it, as on the chat.
