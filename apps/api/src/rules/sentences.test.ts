@@ -156,7 +156,7 @@ describe("a promise or reminder's line", () => {
   });
 
   // Break: "with" and nobody, or "them" swapped for nothing.
-  it("is the title alone for a promise to yourself", () => {
+  it("is the title alone for a reminder that's Just me", () => {
     expect([sentenceOf("go for a run", [], null), sentenceOf("Gym", [], "play")]).toEqual([
       { sentence: "Go for a run", shortSentence: "Go for a run" },
       { sentence: "Gym", shortSentence: "Gym" },

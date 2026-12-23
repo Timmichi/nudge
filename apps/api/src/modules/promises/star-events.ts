@@ -1,12 +1,12 @@
 // The star ledger (specs/008-stars-streak, "The tables"): what every done row was worth and paid, read for the limits
 // and the total. Every write of a row's stars_earned writes that row's star_events too, in the same transaction, so a
 // rollback to task 1 (which reads stars_earned) sees the same total.
-import { sameWords } from "../../rules/promises.js";
 import { addDays } from "../../rules/today.js";
 import { award, earlierFor, repay, weekOf, type Award, type CountsAs, type NoneBecause, type Part, type Stars } from "../../rules/stars.js";
 import type { Db } from "./read.js";
 
-// One of your rows on a bubble: the friend it's for, or null for a promise to yourself.
+// One of your rows on a bubble: the friend it's for (null: a promise to yourself, from before
+// every promise was for a friend).
 interface Row {
   userId: string;
   bubbleId: string;
@@ -17,8 +17,8 @@ interface Row {
 export interface Stored extends Part {
   bubbleId: string | null;
   key: string;
-  // Its bubble or its row was wiped (Delete now, a friend deleted for good): there's no stars_earned left to write, so
-  // Undo leaves what it paid as it is.
+  // Its bubble or its row was wiped (Delete now, a friend deleted for good), so there's no stars_earned left to write,
+  // or it's from a promise to yourself, which is never read any more: Undo leaves what it paid as it is.
   stays: boolean;
 }
 
@@ -34,13 +34,12 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
     worth: number;
     amount: number;
     day: string;
-    text: string | null;
     created_at: string;
     stays: boolean;
   }>(
-    `select e.id, e.bubble_id, e.friend_id, e.reason, e.worth, e.amount, e.day::text as day, b.text,
-            e.created_at::text as created_at, m.user_id is null as stays
-     from star_events e left join bubbles b on b.id = e.bubble_id
+    `select e.id, e.bubble_id, e.friend_id, e.reason, e.worth, e.amount, e.day::text as day,
+            e.created_at::text as created_at, m.user_id is null or e.friend_id is null as stays
+     from star_events e
        left join bubble_members m on m.bubble_id = e.bubble_id and m.user_id = e.user_id and m.friend_id is not distinct from e.friend_id
      where e.user_id = $1 and e.day between $2::date and $3::date
      order by e.created_at, e.id`,
@@ -49,7 +48,6 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
   const parts = new Map<string, Stored>();
   for (const r of rows.rows) {
     const key = r.bubble_id === null ? `wiped ${r.friend_id ?? ""} ${r.day} ${r.created_at}` : `${r.bubble_id} ${r.friend_id ?? ""}`;
-    const words = r.friend_id === null && r.text !== null ? sameWords(r.text) : null;
     const part = parts.get(key) ?? {
       key,
       bubbleId: r.bubble_id,
@@ -57,7 +55,6 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
       day: r.day,
       worth: { kind: 0, keptYourWord: 0 },
       paid: { kind: 0, keptYourWord: 0 },
-      words,
       stays: r.stays,
     };
     const field = r.reason === "kind" ? "kind" : "keptYourWord";
@@ -73,12 +70,11 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
 export async function payStars(
   db: Db,
   row: Row,
-  done: { worth: Stars; kind: CountsAs; day: string; text: string },
+  done: { worth: Stars; kind: CountsAs; day: string },
   week: Stored[],
 ): Promise<Award> {
-  const words = row.friendId === null ? sameWords(done.text) : null;
-  const paid = award(done.worth, row.friendId === null, earlierFor(row.friendId, done.day, words, week));
-  week.push({ key: `${row.bubbleId} ${row.friendId ?? ""}`, bubbleId: row.bubbleId, friendId: row.friendId, day: done.day, worth: done.worth, paid: paid.paid, words, stays: false });
+  const paid = award(done.worth, earlierFor(row.friendId, done.day, week));
+  week.push({ key: `${row.bubbleId} ${row.friendId ?? ""}`, bubbleId: row.bubbleId, friendId: row.friendId, day: done.day, worth: done.worth, paid: paid.paid, stays: false });
   await recordStars(db, row, { ...done, paid: paid.paid });
   return paid;
 }

@@ -129,7 +129,7 @@ async function resent(db: Db, userId: string, bubble: YourBubble, request: Draft
 // held to the count: it was counted the first time.
 async function refusal(db: Db, bubble: YourBubble, friendId: string, again: boolean): Promise<DraftAnswer | null> {
   if (!isOpen(bubble)) return { status: "not_open" };
-  // Text only, and only for a friend on it (so never a promise to yourself).
+  // Text only, and only for a friend on it.
   if (bubble.countsAs !== "text" || !bubble.rows.some((r) => r.friend?.id === friendId)) return { status: "bad_request" };
   return !again && (await used(db, bubble.id)) >= DRAFTS ? { status: "no_drafts_left" } : null;
 }

@@ -22,7 +22,7 @@ export interface Due {
   time: string;
   what: string;
   details: string;
-  // The friend it's for, or a promise's friends; [] for Just me or a promise to yourself.
+  // The friend it's for, or a promise's friends; [] for Just me.
   names: StoredName[];
   // A promise's Counts as, for "Flowers for Rachel"; null for a reminder made by hand.
   countsAs: CountsAs | null;

@@ -31,13 +31,12 @@ describe("rows and answers", () => {
     expect(answersFor({ kind: "nudge", nudgeType: "just_in_time" })).toEqual(["yes", "skip"]);
   });
 
-  // "A promise to yourself, and a nudge Nudge itself made, re-dated or reopened after that day had started … can be
+  // "A nudge Nudge itself made, re-dated or reopened after that day had started … can be
   // left unanswered." Break (review of #366): a rhythm nudge the check-in moved to today required on today.
-  it("needs no answer for a promise to yourself or a nudge made or re-dated after the day started", () => {
+  it("needs an answer for every promise, and none for a nudge made or re-dated after the day started", () => {
     const started = at("2026-12-14T11:00:00Z");
     const row = { kind: "promise" as const, nudgeType: null, friendId: "sam", createdAt: at("2026-12-10T00:00:00Z"), movedAt: null };
     expect(needsAnswer(row, started)).toBe(true);
-    expect(needsAnswer({ ...row, friendId: null }, started)).toBe(false);
     const nudge = { ...row, kind: "nudge" as const, nudgeType: "rhythm" as const };
     expect(needsAnswer(nudge, started)).toBe(true);
     expect(needsAnswer({ ...nudge, createdAt: at("2026-12-14T15:00:00Z") }, started)).toBe(false);

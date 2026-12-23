@@ -26,8 +26,7 @@ const Person = z.object({ id: z.string(), name: z.string(), contactId: z.string(
 // A friend in the strip, with how many of that day's bubbles are theirs.
 const Face = Person.extend({ count: z.int() });
 
-// The shared bubble (src/modules/promises/shape.ts), plus F3's single friend: the first still on it, or null for a
-// promise to yourself. Kept so the app builds unchanged until it reads `friends` (specs/005-promises/plan.md, step 8).
+// The shared bubble (src/modules/promises/shape.ts), plus F3's single friend: the first still on it. Kept so the app builds unchanged until it reads `friends` (specs/005-promises/plan.md, step 8).
 // F5 adds (specs/006-nudges "A bubble reads"): whose words the title is, a rhythm nudge's rerolls left, and whether
 // Not today is on offer (locked on its due day). Left out where they don't apply. writtenBy is always sent, but
 // optional here so the app's existing Today fixtures and readers keep working until it reads it (iOS task 12).
@@ -225,7 +224,7 @@ function personOf({ id, shortName, contactId }: FriendOn): z.infer<typeof Person
   return contactId === null ? { id, name: shortName } : { id, name: shortName, contactId };
 }
 
-// Each friend once, in the order given, with how many of the bubbles are theirs. A promise to yourself adds no one.
+// Each friend once, in the order given, with how many of the bubbles are theirs.
 function faces(bubbles: YourBubble[]): z.infer<typeof Face>[] {
   const byFriend = new Map<string, z.infer<typeof Face>>();
   for (const friend of bubbles.flatMap(friendsOn)) {

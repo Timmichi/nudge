@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bonusOnOffer, bonusStars, memberStates, sameWords, type PromiseFacts } from "../../rules/promises.js";
+import { bonusOnOffer, bonusStars, memberStates, type PromiseFacts } from "../../rules/promises.js";
 import { sentenceOf, type Sentences } from "../../rules/sentences.js";
 import { award, countsAsKinds, earlierFor, starsFor, type Stars } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
@@ -35,9 +35,9 @@ export const BubbleShape = z
     shortSentence: z.string().optional(),
     details: z.string(),
     countsAs: z.enum(countsAsKinds),
-    // What it's worth per friend (a promise to yourself: 10), before Kept your word. On Today, what it would still add
-    // if done now (F7): the most any one friend on it would, after what was already done for them today (or your 30
-    // for yourself), the week's 800 left out; 0 when it would add nothing.
+    // What it's worth per friend, before Kept your word. On Today, what it would still add
+    // if done now (F7): the most any one friend on it would, after what was already done for them today, the
+    // week's 800 left out; 0 when it would add nothing.
     stars: z.int(),
     day: z.string().nullable(),
     time: z.string().nullable(),
@@ -56,7 +56,7 @@ export const BubbleShape = z
     bonusStars: z.int(),
     // The broken or friend-cancelled promise this one makes up for (Pick a new day), or null.
     makesUpForBubbleId: z.string().nullable(),
-    // Everyone it's for or with, in the order they were put on it; [] for a promise to yourself.
+    // Everyone it's for or with, in the order they were put on it.
     friends: z.array(FriendOnShape),
     // A promise's reminder, for the bell and the Remind me row (specs/012-reminders): on, and its pings. null on a
     // nudge, and on a promise made before reminders (its row starts off).
@@ -72,11 +72,9 @@ function liveStars(bubble: YourBubble, facts: PromiseFacts, today: string, parts
   let most: Stars = { kind: 0, keptYourWord: 0 };
   // Still open, only the rows still to do: a part already kept adds nothing more.
   const rows = bubble.state === "open" ? bubble.rows.filter((r) => r.state === "open") : bubble.rows;
+  const worth = { kind: starsFor(bubble.countsAs), keptYourWord: bubble.firstDay === null ? 0 : bonusStars(facts) };
   for (const row of rows) {
-    const forYourself = row.friend === null;
-    const worth = { kind: starsFor(bubble.countsAs, forYourself), keptYourWord: bubble.firstDay === null ? 0 : bonusStars({ ...facts, forYourself }) };
-    const words = forYourself ? sameWords(bubble.text) : null;
-    const { paid } = award(worth, forYourself, { ...earlierFor(row.friend?.id ?? null, today, words, others), weekSoFar: 0 });
+    const { paid } = award(worth, { ...earlierFor(row.friend?.id ?? null, today, others), weekSoFar: 0 });
     if (paid.kind + paid.keptYourWord > most.kind + most.keptYourWord) most = paid;
   }
   return most;
@@ -103,7 +101,7 @@ export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleA
     ...bubbleSentences(bubble),
     details,
     countsAs,
-    stars: live?.kind ?? starsFor(countsAs, facts.forYourself),
+    stars: live?.kind ?? starsFor(countsAs),
     day,
     time,
     state,

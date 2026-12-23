@@ -10,7 +10,6 @@ import {
   lockedOnItsDay,
   promisedKindAfter,
   restoredState,
-  sameWords,
   starsOf,
   type PromiseFacts,
 } from "./promises.js";
@@ -21,15 +20,14 @@ import { localThreeAM } from "../../test/support/local-time.js";
 // Every expected answer below is the spec's (specs/005-promises "The rules", nudge-rebuild-spec F4 and F7), written
 // out by hand. Its day as first set is Sat Dec 12, 2026.
 const firstDay = "2026-12-12";
-const basketball: PromiseFacts = { firstDay, moved: false, promisedCountsAs: "meet_up", countsAs: "meet_up", forYourself: false };
+const basketball: PromiseFacts = { firstDay, moved: false, promisedCountsAs: "meet_up", countsAs: "meet_up" };
 
 describe("stars", () => {
   // Break: a value left at the old (halved) amount.
-  it("are doubled: Text 10, think of them 20, call, play and give 40, help and meet up 80, yourself 10", () => {
+  it("are doubled: Text 10, think of them 20, call, play and give 40, help and meet up 80", () => {
     expect(["text", "think_of_them", "call", "play", "give", "help", "meet_up"].map((k) => starsFor(k as never))).toEqual([
       10, 20, 40, 40, 40, 80, 80,
     ]);
-    expect(starsFor("meet_up", true)).toBe(10);
   });
 });
 
@@ -46,8 +44,6 @@ describe("Kept your word", () => {
     ["counts as changed on its day", { ...basketball, countsAs: "text" }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 5 }],
     // Promised a Text, made it Meet up on its day: 80, plus half of the Text's 10.
     ["counts as raised on its day", { ...basketball, promisedCountsAs: "text" }, "2026-12-10", firstDay, { kind: 80, keptYourWord: 5 }],
-    // "That one was for you. +15 stars" with Kept your word.
-    ["a promise to yourself", { ...basketball, forYourself: true }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 5 }],
   ] as const)("%s", (_case, facts, promisedOn, doneOn, stars) => {
     expect(starsOf(facts, { promisedOn, doneOn })).toEqual(stars);
   });
@@ -59,14 +55,6 @@ describe("Kept your word", () => {
     expect(bonusOnOffer(basketball, made, "2026-12-13")).toBe(false);
     expect(bonusOnOffer({ ...basketball, moved: true }, made, "2026-12-11")).toBe(false);
     expect(bonusOnOffer(basketball, { promisedOn: firstDay, doneOn: null }, firstDay)).toBe(false);
-  });
-});
-
-describe("the same words", () => {
-  // Break: "Go  for a RUN" and "go for a run" treated as different, so a promise to yourself pays twice in a day.
-  it("ignore capitals and extra spaces", () => {
-    expect(sameWords(" Go  for a RUN ")).toBe(sameWords("go for a run"));
-    expect(sameWords("Go for a walk")).not.toBe(sameWords("go for a run"));
   });
 });
 

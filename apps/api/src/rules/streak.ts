@@ -4,8 +4,7 @@
 
 export type DayResult = "showed_up" | "quiet" | "missed";
 
-// What settling a day found. Promises to yourself, and nudges Nudge made, re-dated or reopened after the day started,
-// are left out before this: they never stop a day clearing.
+// What settling a day found. Nudges Nudge made, re-dated or reopened after the day started are left out before this: they never stop a day clearing.
 export interface DayFacts {
   // Things on the day that still needed an answer when it settled.
   unanswered: number;
