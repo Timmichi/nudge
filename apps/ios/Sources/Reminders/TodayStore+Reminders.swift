@@ -68,8 +68,9 @@ extension TodayStore {
     func reminderBecamePromise(_ reminder: ReminderItem) async {
         dropPromise(insteadOf: reminder.id)
         dropRetries(of: reminder.id)
-        await save("Reminder made a promise", hiding: reminder.id) { [api] in
-            await ReminderCalls.delete(api, id: reminder.id)
+        await save("Reminder made a promise", hiding: reminder.id) { [api, weak self] in
+            await self?.swipesSent(reminder.id)
+            return await ReminderCalls.delete(api, id: reminder.id)
         } then: { _ in
         }
     }
@@ -156,8 +157,8 @@ extension TodayStore {
     func notDone(_ reminder: ReminderItem) async { await answer(reminder, done: false) }
 
     /// The latest swipe wins (spec 012, point 4): it shows at once, and is sent once any before it has its answer, so
-    /// the server never gets them in the wrong order.
-    func answer(_ reminder: ReminderItem, done: Bool) async {
+    /// the server never gets them in the wrong order. `undoing`: the tick Undo takes back.
+    func answer(_ reminder: ReminderItem, done: Bool, undoing: String? = nil) async {
         // An older Undo or Try again would no longer fit.
         dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
@@ -166,29 +167,33 @@ extension TodayStore {
             redraw()
             return await sending.value
         }
-        let sending = Task { await send(reminder, done) }
+        let sending = Task { await send(reminder, done, undoing: undoing) }
         answering[reminder.id] = ReminderAnswer(done: done, sending: sending)
         redraw()
         await sending.value
     }
 
-    private func send(_ reminder: ReminderItem, _ done: Bool) async {
+    private func send(_ reminder: ReminderItem, _ done: Bool, undoing: String? = nil) async {
         let id = reminder.id
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         let saved = await save(
             done ? "Reminder done" : "Reminder not done", hiding: nil, bubble: id,
             again: { [weak self] in await self?.answer(reminder, done: done) },
+            wanted: { answering[id]?.done == done && !saving.contains(id) },
             { [api] in
-                done
+                if let undoing { return await ReminderCalls.undo(api, id: id, actionId: undoing) }
+                return done
                     ? await ReminderCalls.done(api, id: id, actionId: actionId)
                     : await ReminderCalls.notDone(api, id: id, actionId: actionId)
             },
             then: { [weak self] _ in
                 guard let self else { return }
                 self.savedDone(id, done)
-                guard self.settled(reminder, done), done else { return }
-                self.show(.note("Done", detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
+                guard self.settled(reminder, done), done, !self.saving.contains(id) else { return }
+                var undo = Self.undo(id, actionId, since: started)
+                undo?.reminder = .done
+                self.show(.note("Done", detail: reminder.what), undo: undo)
             }
         )
         // Not saved, the row goes back to how the server has it.
@@ -206,19 +211,31 @@ extension TodayStore {
         return false
     }
 
+    /// Waits for a reminder's swipes to be sent, so what's done to it next reaches the server after them.
+    private func swipesSent(_ id: String) async {
+        while let sending = answering[id]?.sending { await sending.value }
+    }
+
     /// New day on "Still need it?" (spec 5): its pings move to that day; No day yet keeps it in the tray, "No day".
     func newDay(_ reminder: ReminderItem, _ choice: ReminderNewDay) async {
         let today = board?.days.first?.date ?? NudgeDay.of(.now)
         let day = choice.day(from: today)
         let actionId = UUID().uuidString
-        let started = ContinuousClock.now
+        // Its Undo is good from when it's first sent, which can be a while after a swipe on a slow connection.
+        let sent = Task {
+            await swipesSent(reminder.id)
+            return ContinuousClock.now
+        }
         dropPromise(insteadOf: reminder.id)
         dropRetries(of: reminder.id)
         await save("Reminder new day", hiding: reminder.id) { [api] in
-            await ReminderCalls.newDay(api, id: reminder.id, actionId: actionId, day: day)
-        } then: { [weak self] _ in
+            let started = await sent.value
+            return await ReminderCalls.newDay(api, id: reminder.id, actionId: actionId, day: day).map { _ in started }
+        } then: { [weak self] started in
+            var undo = Self.undo(reminder.id, actionId, since: started)
+            undo?.reminder = .newDay
             let title = day.map { "Moved to \(MoveCost.words($0, today: today))" } ?? "Moved to No day yet"
-            self?.show(.note(title, detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
+            self?.show(.note(title, detail: reminder.what), undo: undo)
         }
     }
 
@@ -228,22 +245,15 @@ extension TodayStore {
     func delete(_ reminder: ReminderItem) async -> Bool {
         dropPromise(insteadOf: reminder.id)
         dropRetries(of: reminder.id)
-        return await save("Delete reminder", hiding: reminder.id) { [api] in
-            await ReminderCalls.delete(api, id: reminder.id)
+        return await save("Delete reminder", hiding: reminder.id) { [api, weak self] in
+            await self?.swipesSent(reminder.id)
+            return await ReminderCalls.delete(api, id: reminder.id)
         } then: { [weak self] _ in
             self?.show(
                 .note("Deleted", detail: "In Settings → Recently deleted for 30 days"),
                 // The pill's own id: deleting it again after an Undo gets a new pill with its full 6 s.
                 undo: Undo(bubbleId: reminder.id, changeId: UUID().uuidString, reminder: .delete))
         }
-    }
-
-    private static func undo(_ reminder: ReminderItem, _ actionId: String, since started: ContinuousClock.Instant)
-        -> Undo?
-    {
-        var change = Self.undo(reminder.id, actionId, since: started)
-        change?.reminder = .answer
-        return change
     }
 }
 

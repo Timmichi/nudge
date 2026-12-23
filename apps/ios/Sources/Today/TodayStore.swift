@@ -51,7 +51,7 @@ import SwiftUI
     }
 
     /// `promised`: a promise made from its question, whose Undo also brings back the reminder it replaced.
-    enum ReminderUndo: Equatable { case answer, delete, made, promised }
+    enum ReminderUndo: Equatable { case done, newDay, delete, made, promised }
 
     /// A moment to play over Today (spec F3 and F7): a bubble just done, with the stars it shows; then, once the keep
     /// is saved, its Kept your word bonus. Each has its own id, so the same one twice plays twice.
@@ -143,7 +143,7 @@ import SwiftUI
     /// Today as the server last sent it. What shows is this less the bubbles answered since: those still being saved,
     /// and those saved but not yet on a board read since.
     private var serverBoard: TodayBoard?
-    private var saving: Set<String> = []
+    private(set) var saving: Set<String> = []
     /// Times an answer given here took the last open bubble off Today: the all-clear moment plays for these, not for a
     /// board read again with nothing left (a new day, another phone).
     private(set) var clears = 0
@@ -634,10 +634,14 @@ import SwiftUI
         pill = nil
         undos += 1
         starMoves += 1
+        // A tick's shows at once, like a swipe back.
+        if change.reminder == .done, let ticked = board?.reminders.first(where: { $0.id == change.bubbleId }) {
+            return await answer(ticked, done: false, undoing: change.changeId)
+        }
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
             switch change.reminder {
-            case .answer:
+            case .done, .newDay:
                 await ReminderCalls.undo(api, id: change.bubbleId, actionId: change.changeId).map { _ in Saving.Saved()
                 }
             case .delete: await ReminderCalls.restore(api, id: change.bubbleId).map { _ in Saving.Saved() }
@@ -715,12 +719,12 @@ import SwiftUI
     /// bubble drops an older one still waiting for Try again.
     /// `stars` moves the header's total at once, by this save's own amount, and back if it's refused or can't be
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
-    /// `again` is what Try again does instead of resending this very save. `toTomorrow` (Not today): the bubble `hiding`
-    /// shows on tomorrow's board and in its pill while it saves.
+    /// `again` is what Try again does instead of resending this very save; one no longer `wanted` when it fails says
+    /// nothing. `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it saves.
     @discardableResult
     func save<Value: Sendable>(
         _ name: String, hiding: String?, toTomorrow: Bool = false, bubble: String? = nil, stars: Int = 0,
-        again: (() async -> Void)? = nil,
+        again: (() async -> Void)? = nil, wanted: () -> Bool = { true },
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
@@ -773,11 +777,12 @@ import SwiftUI
             // An answer the phone couldn't read may well have saved: Today, read again, shows which, and Coming up
             // reads again too, where a promise for a later day shows.
             if reason == Saving.unreadable, let afterSave { Task { await afterSave() } }
-            if reason != Saving.unreadable { show(.note("Couldn't save that", detail: Self.why(reason))) }
+            if reason != Saving.unreadable, wanted() { show(.note("Couldn't save that", detail: Self.why(reason))) }
             return false
         case .failed:
             moveStars(by: -stars)
             redraw()
+            guard wanted() else { return false }
             retries.append(
                 (
                     bubble ?? hiding, nil,
