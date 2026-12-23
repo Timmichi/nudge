@@ -49,6 +49,9 @@ struct ChatSheet: View {
     @State private var height: CGFloat = 0
     /// The height the newest exchange fills: `height`, but smaller only once the chat has made room for the keyboard.
     @State private var viewport: CGFloat = 0
+    /// The chat is scrolling itself to the newest exchange. On the way it's briefly far from its end, which is no
+    /// reason for ⌄, or for counting the answer as new.
+    @State private var following = false
     @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
@@ -147,9 +150,12 @@ struct ChatSheet: View {
                 // Until it's short, its empty end is no reason for ⌄.
                 if viewport > height {
                     viewport = height
-                } else {
+                } else if !following {
                     latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
                 }
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .idle || phase == .interacting { following = false }
             }
             // What came in, by id: a changed card moving down under a new line leaves the count as it was, or adds
             // only the line before the card (from /code-review).
@@ -204,7 +210,10 @@ struct ChatSheet: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             if exchangeStart > 0 {
                 let before = store.items[exchangeStart - 1].id
-                EarlierPill { withAnimation(NudgeMotion.settle) { scroll.scrollTo(before, anchor: .bottom) } }
+                EarlierPill {
+                    following = false
+                    withAnimation(NudgeMotion.settle) { scroll.scrollTo(before, anchor: .bottom) }
+                }
             }
             ForEach(store.items[exchangeStart...]) { item in row(item).id(item.id) }
             if store.cooking { NudgeCooking().id("cooking") }
@@ -580,12 +589,8 @@ struct ChatSheet: View {
     /// send").
     private func scrollToExchange(_ scroll: ScrollViewProxy) {
         latest.reset()
-        // On the way up from the older messages the chat is briefly far from its end; that's no reason for ⌄.
-        withAnimation(NudgeMotion.settle) {
-            scroll.scrollTo(Self.exchangeTop, anchor: .top)
-        } completion: {
-            latest.reset()
-        }
+        following = true
+        withAnimation(NudgeMotion.settle) { scroll.scrollTo(Self.exchangeTop, anchor: .top) }
     }
 }
 
