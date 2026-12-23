@@ -117,7 +117,10 @@ async function saveLines(
     );
     await db.query("delete from note_lines where note_id = $1 and not (id = any($2::uuid[]))", [noteId, lines.map((l) => l.id)]);
     const friends = await yourFriends(db, userId);
-    let crisis = false;
+    // Nothing new in it: the app sends the same words again when a save's answer never reached it, so they're all checked
+    // for crisis words. Otherwise an unchanged line was answered for when it was saved.
+    const again = lines.length === before.size && lines.every((l) => before.get(l.id)?.text === l.text);
+    let crisis = again && lines.some((l) => soundsLikeCrisis(l.text));
     for (const [position, line] of lines.entries()) {
       const was = before.get(line.id);
       if (was?.text === line.text) {
