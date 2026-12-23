@@ -607,6 +607,8 @@ import Observation
         /// `-sample-chat`: a chat with Nudge's "Dinner with Noah" card, two days from today, with no time, so the
         /// journey test can change a card without the AI (the local API has no AI key).
         func showSample() {
+            // Sent just now, so the bar opens the whole chat.
+            lastSent = now()
             if CommandLine.arguments.contains("-sample-ideas") { return showSampleIdeas() }
             let card = ProposedCard(
                 kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
