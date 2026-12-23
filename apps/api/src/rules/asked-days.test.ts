@@ -82,4 +82,17 @@ describe("askedDays", () => {
   it.each(["around the holidays", "a while back", "from Friday", "since next week", "Feb 30", "the last zillion days"])("can't read %s", (said) => {
     expect(read(said, "nearest")).toBeNull();
   });
+
+  // Break: a count so large that the day's year is below 1 or above 9999, which the database refuses.
+  it.each(["the last 9999 years", "last 3000 years", "next 9999 years", "9999 years ago", "2026 years ago", "since 9999 years ago", "the last 9999 months"])(
+    "can't read %s",
+    (said) => {
+      expect(read(said)).toBeNull();
+      expect(read(said, "nearest")).toBeNull();
+    },
+  );
+  it("reads a long count that is still a real day", () => {
+    expect(read("the last 100 years")).toBe("1926-12-23 2026-12-22");
+    expect(read("the last 5000 days")).toBe("2013-04-15 2026-12-22");
+  });
 });
