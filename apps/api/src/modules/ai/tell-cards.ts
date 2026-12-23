@@ -327,25 +327,27 @@ function pingsFrom(
 
 // A reminder pings only when it has a time (Tim, 2026-12-22), so a ping with no time that is only the reminder's day
 // ("remind me Sunday to…" written as a ping, or in both places) is taken off. With no day of its own, or one gone by,
-// the latest day said is its day. A ping asked for beside its day ("the day before", a second day) or for a morning
-// ("tomorrow morning") stays, at 9 AM.
+// the latest day said is its day. A ping asked for beside its day ("the day before", a second day) stays, at 9 AM, and
+// so does a morning ("tomorrow morning"), also when it's only written as the day.
 type ReminderForm = Extract<CardForm, { kind: "reminder" }>;
 function withoutDayPings(card: ReminderForm, from: string, today: string): ReminderForm {
-  const untimed = card.pings.filter((p) => given(p.time) === null && given(p.timeWords) === null);
   let day = dayRead(given(card.happensOn), card.happensOnAsDate, from, today);
   let { happensOn, happensOnAsDate } = card;
+  const morning = happensOn !== null && /morning/i.test(happensOn) ? [{ day: happensOn, dayAsDate: happensOnAsDate ?? null, time: null }] : [];
+  const pings: PingForm[] = card.pings.length === 0 ? morning : card.pings;
+  const untimed = pings.filter((p) => given(p.time) === null && given(p.timeWords) === null);
   // A day of its own that can't be read is never swapped for a ping's: the pings stay as they are.
   const own = given(card.happensOnAsDate) ?? given(card.happensOn);
-  if (untimed.length > 0 && (own === null || (isDay(own) && own < today))) {
-    for (const ping of card.pings) {
+  if (day === null && untimed.length > 0 && (own === null || (isDay(own) && own < today))) {
+    for (const ping of pings) {
       const said = dayRead(ping.day, ping.dayAsDate, from, today);
       if (said !== null && (day === null || said > day)) [day, happensOn, happensOnAsDate] = [said, ping.day, ping.dayAsDate];
     }
   }
   if (day === null) return card;
   const onlyItsDay = (p: PingForm) =>
-    !/morning|before/i.test(p.day) && agreedDay(pingDayFor(p.day, from, day), given(p.dayAsDate), monthFirstIfThisMonth(p.day, from)) === day;
-  return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: card.pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)) };
+    !/morning|before/i.test(`${p.day} ${happensOn ?? ""}`) && agreedDay(pingDayFor(p.day, from, day), given(p.dayAsDate), monthFirstIfThisMonth(p.day, from)) === day;
+  return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)) };
 }
 
 function checkedCard(form: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
@@ -422,10 +424,12 @@ function checkedCard(form: CardForm, context: Context, put: (text: string) => st
   // A reminder with a day and no ping ("Remind me Sunday to…", the day put in happensOn) has no ping, as one made by
   // hand: it waits in the tray on Sunday (Tim, 2026-12-22: a reminder pings only when it has a time).
   // No ping left, when the user gave one (its time read two ways, gone by, or a day that can't be read) or a day that
-  // couldn't be read: the card asks when, so a time asked for is never dropped quietly (from /code-review). With its
-  // day and nothing lost, it never asks for a ping.
+  // couldn't be read: the card asks when, so a time asked for is never dropped quietly (from /code-review). A time that
+  // can't be read ("after lunch") is asked for beside another good ping too. With its day and nothing lost, it never
+  // asks for a ping.
   const lost = card.pings.length > 0 || (given(card.happensOn) !== null && happensOn === null);
-  const asksWhen = pings.length === 0 && (lost || (happensOn === null && asked.includes("pings")));
+  const unread = card.pings.some((p) => given(p.timeWords) !== null && timeRead(p) === null);
+  const asksWhen = unread || (pings.length === 0 && (lost || (happensOn === null && asked.includes("pings"))));
   const needed = [...asked.filter((field) => field !== "pings"), ...(asksWhen ? ["pings" as const] : [])];
   return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };
 }

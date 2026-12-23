@@ -478,7 +478,7 @@ function need(card: Card, { friends }: TellAsk): string | null {
     return what === "" ? "Which day do you want to do it?" : fit(`Which day do you want to ${what}?`, "Which day do you want to do it?");
   }
   // A reminder with a day and no ping is whole (it waits in the tray that day), unless a time asked for was lost.
-  if (card.kind === "reminder" && card.pings.length === 0 && (card.happensOn === null || card.needed.includes("pings"))) {
+  if (card.kind === "reminder" && (card.needed.includes("pings") || (card.pings.length === 0 && card.happensOn === null))) {
     return "When do you want the reminder?";
   }
   return null;

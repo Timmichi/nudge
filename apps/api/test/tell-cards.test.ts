@@ -262,12 +262,26 @@ describe("a reminder pings only when it has a time", () => {
       pings: [{ day: "2031-07-18", time: "09:00" }, { day: "2031-07-20", time: "17:00" }],
     });
     // A morning asked for is 9 AM, as "that morning" is (from /code-review).
+    const at9 = { happensOn: "2031-07-17", pings: [{ day: "2031-07-17", time: "09:00" }], needed: [] };
     for (const happensOn of [null, "tomorrow"]) {
-      expect(check({ ...reminder, happensOn, pings: [untimed("tomorrow morning")] })?.[0]).toMatchObject({
-        happensOn: "2031-07-17",
-        pings: [{ day: "2031-07-17", time: "09:00" }],
-      });
+      expect(check({ ...reminder, happensOn, pings: [untimed("tomorrow morning")] })?.[0]).toMatchObject(at9);
     }
+    expect(check({ ...reminder, happensOn: "tomorrow morning", pings: [] })?.[0]).toMatchObject(at9);
+    expect(check({ ...reminder, happensOn: "Sunday morning", pings: [untimed("Sunday")] })?.[0]).toMatchObject({
+      happensOn: "2031-07-20",
+      pings: [{ day: "2031-07-20", time: "09:00" }],
+    });
+    // A day code did read is never swapped for a later ping's, even when the model reads the month as its 1st, gone by.
+    expect(check({ ...reminder, happensOn: "in July", happensOnAsDate: "2031-07-01", pings: [untimed("Friday")] })?.[0]).toMatchObject({
+      happensOn: "2031-07-16",
+      pings: [{ day: "2031-07-18", time: "09:00" }],
+    });
+    // A time code can't read is asked for, even with another good ping on the card (from /code-review).
+    const afterLunch = { ...untimed("Sunday"), timeWords: "after lunch" };
+    expect(check({ ...reminder, happensOn: null, pings: [untimed("Friday"), afterLunch] })?.[0]).toMatchObject({
+      pings: [{ day: "2031-07-18", time: "09:00" }],
+      needed: ["pings"],
+    });
     // Counted back past today is today, and still a ping that was asked for (from /code-review).
     expect(check({ ...reminder, happensOn: "today", pings: [untimed("the day before")] })?.[0]).toMatchObject({
       happensOn: "2031-07-16",

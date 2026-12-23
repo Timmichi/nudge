@@ -299,6 +299,11 @@ describe("tell", () => {
         ],
       },
     });
+    // A time code can't read is asked for, even with another good ping on the card. Break: "after lunch" lost quietly.
+    const friday = { day: "Friday", time: "", dayAsDate: "", timeWords: "" };
+    const twice = { ...sunday, pings: [friday, { ...friday, day: "Sunday", timeWords: "after lunch" }] };
+    const asked = await tell(fakeAnthropic(message(cards(twice))).ai, pool, user, ask("…"), randomUUID(), NOW);
+    expect(asked).toMatchObject({ line: "When do you want the reminder?", answer: { cards: [{ pings: [{ day: "2031-07-18", time: "09:00" }], needed: ["pings"] }] } });
   });
 
   // A change names the open card it replaces by the ref the app sent (Tim, 2026-12-17), so a new title or one friend
