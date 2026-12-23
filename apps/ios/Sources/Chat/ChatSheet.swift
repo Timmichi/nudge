@@ -317,14 +317,17 @@ struct ChatSheet: View {
         return ChatCard(eyebrow: words.eyebrow, saved: saved) {
             switch card.kind {
             case .promise:
-                // Remind me shows the card's pings; the chat can't change them yet.
+                // Remind me shows when it will ping once saved; a tap can't change it yet.
                 ChatPromiseFields(
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
                     whoNeeded: !card.unknownNames.isEmpty || card.needed.contains("friends"), day: words.day,
                     time: card.time.map(PromiseItem.clock),
-                    countsAs: card.shownCountsAs, reminder: words.reminder, changed: store.lit[id] ?? [], editing: open,
+                    countsAs: card.shownCountsAs, reminder: remindMe(card), changed: store.lit[id] ?? [], editing: open,
                     guessed: card.guessedParts, pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
                 ) { part in startEdit(id, part) }
+                .task(id: "\(card.day ?? "") \(card.time ?? "") \(card.pings.count)") {
+                    if saved == nil { await store.readUsualPings(card) }
+                }
             case .reminder:
                 VStack(alignment: .leading, spacing: NudgeSpace.s) {
                     NudgeField("What") { Text(card.what) }
@@ -357,6 +360,12 @@ struct ChatSheet: View {
                 Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
         }
+    }
+
+    /// A promise's Remind me: "Fri 18 6 PM", nil for none, and "The usual time" while that time isn't read.
+    private func remindMe(_ card: ProposedCard) -> String? {
+        guard let pings = store.remindMe(card) else { return "The usual time" }
+        return ChatCardWords.reminder(pings, today: store.today())
     }
 
     /// Feedback about the app (spec 010, item 10): your words, yours to change, and Send feedback opens iOS's mail sheet
@@ -525,10 +534,7 @@ struct ChatCardWords {
         let nobody = card.needed.contains("friends") ? "Who's it for?" : "Just you"
         who = people.isEmpty ? nobody : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
-        reminder = card.pings.first.map { ping in
-            let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"
-            return card.pings.count > 1 ? "\(first) +\(card.pings.count - 1)" : first
-        }
+        reminder = Self.reminder(card.pings, today: today)
         let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
             .compactMap { $0 }.joined(separator: ", ")
         switch card.kind {
@@ -544,6 +550,14 @@ struct ChatCardWords {
             eyebrow = "New note line" + with
             button = "Add to notes"
             saved = "Added to today's note · \(card.what)"
+        }
+    }
+
+    /// The first ping, and how many more: "Fri 18 6 PM +1". nil for none.
+    static func reminder(_ pings: [ProposedCard.Ping], today: String) -> String? {
+        pings.first.map { ping in
+            let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"
+            return pings.count > 1 ? "\(first) +\(pings.count - 1)" : first
         }
     }
 }

@@ -161,7 +161,9 @@ public struct ChatPromiseFields: View {
                 countsAsRow
                 FieldRow(
                     systemImage: "bell", label: "Remind me", value: reminder ?? "No reminder", trailing: .none,
-                    oneLine: true, empty: reminder == nil)
+                    oneLine: true, empty: reminder == nil
+                )
+                .chatChanged(lit(.reminder))
                 row(.details) {
                     FieldRow(
                         systemImage: "text.alignleft",
@@ -387,7 +389,7 @@ public struct ChatCardsStates: View {
                 ChatCard(eyebrow: "New promise · Noah", saved: "Promised · Dinner with Noah · Fri 7:00 PM") {
                     ChatPromiseFields(
                         what: "Dinner with Noah", details: "", who: "Noah", day: "Fri, Dec 18", time: "7:00 PM",
-                        countsAs: .meetUp, reminder: nil, saved: true
+                        countsAs: .meetUp, reminder: "Fri 6:00 PM", saved: true
                     ) { _ in }
                 } footer: {
                     NudgeButton("Promise it", systemImage: "checkmark") {}

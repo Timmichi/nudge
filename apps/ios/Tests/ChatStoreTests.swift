@@ -21,15 +21,15 @@ import Testing
         return (store, server)
     }
 
-    private static func dinner(on day: String, time: String = "19:00", line: String = "Here's a plan for Noah.")
-        -> FakeServer.Answer
-    {
+    private static func dinner(
+        on day: String, time: String = "19:00", line: String = "Here's a plan for Noah.", pings: String? = nil
+    ) -> FakeServer.Answer {
         .json(
             .ok,
             """
             {"outcome":"answered","line":"\(line)","answer":{"kind":"cards","cards":[{"kind":"promise",
             "what":"Dinner with Noah","day":"\(day)","time":"\(time)","countsAs":"meet_up","friendIds":["n1"],
-            "unknownNames":[],"pings":[{"day":"\(day)","time":"18:00"}]}]}}
+            "unknownNames":[],"pings":\(pings ?? #"[{"day":"\#(day)","time":"18:00"}]"#)}]}}
             """)
     }
 
@@ -455,6 +455,29 @@ import Testing
         await store.save(card.id, savedWords: "Promised")
         let reminder = try #require(try sent(server, 1)["reminder"] as? [String: Any])
         #expect(reminder["pings"] as? [[String: String]] == [["day": "2099-12-18", "time": "18:00"]])
+    }
+
+    /// A promise with a time and no pings of its own shows the server's usual ones, since its save gets them, and keeps
+    /// them once saved. Break: "No reminder" on a card that will ping.
+    @Test func aPromiseShowsTheUsualPings() async throws {
+        let (store, server) = store([
+            Self.dinner(on: "2099-12-18", pings: "[]"),
+            .json(.ok, #"{"pings":[{"day":"2020-01-01","time":"18:00"},{"day":"2099-12-18","time":"18:00"}]}"#),
+            .json(.created, Self.bubble),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        let card = try #require(cards(store).first?.0)
+        #expect(store.remindMe(card) == nil)
+        await store.readUsualPings(card)
+        #expect(server.requests.last?.path?.hasPrefix("/v1/reminders/default-pings") == true)
+        let usual = [ProposedCard.Ping(day: "2099-12-18", time: "18:00")]
+        #expect(store.remindMe(card) == usual)
+        var noTime = card
+        noTime.time = nil
+        #expect(store.remindMe(noTime) == [])
+
+        await store.save(try #require(store.items.last?.id), savedWords: "Promised")
+        #expect(cards(store).first?.0.savedPings == usual)
     }
 
     /// A note card saved while today's page is in Recently deleted: the server's 409 `in_recently_deleted` shows what
