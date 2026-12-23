@@ -78,7 +78,7 @@ public struct FaceRow: View {
         } action: {
             width = $0
         }
-        .animation(NudgeMotion.settle, value: faces.map(\.id))
+        .animation(reduceMotion ? nil : NudgeMotion.settle, value: faces.map(\.id))
     }
 
     private func column(_ face: Face) -> some View {

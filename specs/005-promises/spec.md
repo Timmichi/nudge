@@ -21,7 +21,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    locks it) says so first and waits for "Move to Sat" (2026-12-16,
    `specs/013-edit-in-place`, "Moving the day"). On its day the day is locked; everything else can change (the "Counts as · Meet up · Change" row), and you can add a person but not
    swap one. Who's on it is the row of faces under the title (2026-12-21, `nudge-rebuild-spec.md` F4 "Everyone on a promise"):
-   tap a face on the swiped-up card for "Remove", and ＋ Add for friends not on it yet.
+   tap a face on the swiped-up card for "Remove". ＋ Add shows your closest four who aren't on it, then "+37 More" for
+   the whole list with search (2026-12-23).
 4. **Keep it**, on its day or early: stars once, counted on the day you did it. The bonus only on its day: before it,
    the sheet says "Doing it today ends the Kept your word bonus (+40 ★)." while it's on offer (Tim, 2026-12-16).
 5. **Call it off** before its day (no cost), or **"I can't make it"** on its day (counts as broken; Keep the promise,
