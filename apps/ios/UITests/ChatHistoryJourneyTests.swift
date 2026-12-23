@@ -57,6 +57,15 @@ final class ChatHistoryJourneyTests: XCTestCase {
             "The opened card shows it was promised")
         attachScreenshot(named: "history-opened-card")
 
+        app.buttons["More"].tap()
+        app.buttons["What Nudge knows"].firstMatch.tap()
+        XCTAssertTrue(
+            app.staticTexts["About you"].waitForExistence(timeout: 10)
+                || app.staticTexts["Nothing here yet. Nudge learns from your notes."].exists,
+            "The page opens over the chat")
+        attachScreenshot(named: "knows-page")
+        app.buttons["Done"].firstMatch.tap()
+
         // Clear chat asks first, then empties the chat; what was saved stays (it's on the server).
         app.buttons["More"].tap()
         app.buttons["Clear chat"].firstMatch.tap()

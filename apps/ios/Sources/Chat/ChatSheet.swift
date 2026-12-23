@@ -52,6 +52,7 @@ struct ChatSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Clear chat's confirm is up.
     @State private var clearing = false
+    @State private var knowsShown = false
     /// The cards from days before that were tapped open, from their one line.
     @State private var opened: Set<UUID> = []
     /// The chat's visible height between the header and the box.
@@ -375,27 +376,37 @@ struct ChatSheet: View {
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
             Spacer(minLength: 0)
             // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
-            // Unseen rather than gone, so the confirm it holds up stays put.
+            // Unseen rather than gone, so what it opened stays put.
             let waiting = store.waitingOnConsent != nil
-            if !store.items.isEmpty {
-                menu.opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
-            }
+            menu.opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
             Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
                 .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
         }
         .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
     }
 
-    /// ⋯ beside Done (spec 010, "The menu"): Clear chat, after iOS's confirm. No New chat: each day starts fresh.
+    /// ⋯ beside Done (spec 010, "The menu"): What Nudge knows, and Clear chat after iOS's confirm. No New chat: each
+    /// day starts fresh.
     private var menu: some View {
         Menu {
-            Button("Clear chat", systemImage: "trash", role: .destructive) { clearing = true }
+            Button("What Nudge knows", systemImage: "person.text.rectangle") {
+                typing = false
+                knowsShown = true
+            }
+            if !store.items.isEmpty {
+                Button("Clear chat", systemImage: "trash", role: .destructive) { clearing = true }
+            }
         } label: {
             Image(systemName: "ellipsis").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("More")
+        .nudgeSheet(isPresented: $knowsShown, height: .full) {
+            KnowsSheet(
+                store: KnowsStore(api: store.api), friends: friends, photos: photos, openFriend: openFriend,
+                tellMore: { typing = true })
+        }
         .confirmationDialog("Clear chat?", isPresented: $clearing, titleVisibility: .visible) {
             Button("Clear chat", role: .destructive) {
                 store.leave()
