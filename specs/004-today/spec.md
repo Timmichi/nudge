@@ -129,7 +129,7 @@ Someone else's bubble never appears; the two-account test checks B's board never
 - **D.** The server writes the label and line ("the backend should hold all that text"). Nudge's own titles never
   name the friend; the chip shows who. Your own words stay as written (F4 offers "Remove the name").
 - **E.** All 7 days in one answer, with the strip; no `?date=`. Days beyond these 7 belong to Coming up.
-- **F.** Show the streak and stars chips (0 until F7), the Header as approved.
+- **F.** Show the stars chip, and the streak chip once there's a streak (main spec F7), the Header as approved.
 - **G.** The staging-only samples button.
 - **H.** Today's card never changes colour after 6 pm (Q23 c: "I don't think the Today card should turn any color").
 
