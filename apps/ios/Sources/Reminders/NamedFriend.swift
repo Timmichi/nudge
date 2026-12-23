@@ -32,7 +32,7 @@ struct NamedFriend: Equatable {
     }
 
     /// The ways a friend is written: "Sam", "Sam K", "Sam Kim", "Samuel Lee Kim". A name of only emoji has none.
-    private static func names(of friend: FriendItem) -> Set<[String]> {
+    static func names(of friend: FriendItem) -> Set<[String]> {
         let first = plainName(friend.firstName)
         let last = plainName(friend.lastName ?? "")
         let written = [first, plainName(friend.name), "\(first) \(last)", plainName(friend.fullName)]
