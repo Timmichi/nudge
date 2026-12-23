@@ -110,6 +110,105 @@ describe("the tray", () => {
     expect(whats(await today(a))).toEqual(["Pick up Sam's jersey"]);
   });
 
+  // Spec 4: moved to a later day, it leaves today's tray, and is back on that day or on the day of a ping that comes
+  // before it; the ping sent before the move no longer holds it there. "Photos", Mon Dec 14, pinged at 6 PM, moved on
+  // Thursday to Mon Dec 28. Break: the old ping keeping it in the tray every day until the 28th.
+  describe("moved to a later day", () => {
+    const at = (iso: string) => new Date(iso);
+    const photos = async (a: Signed, happensOn = "2026-12-14") => {
+      accounts.clock.now = day(0);
+      const id = await remind(a, { what: "Photos", happensOn, pings: [{ day: "2026-12-14", time: "18:00" }] });
+      await pool.query("update reminder_pings set sent_at = $2 where reminder_id = $1", [id, at("2026-12-14T23:00:20Z")]);
+      accounts.clock.now = day(3);
+      expect(whats(await today(a))).toEqual(["Photos"]);
+      return id;
+    };
+    const newDay = (a: Signed, id: string, to: string, actionId: string = randomUUID()) =>
+      call(a, "POST", `/v1/reminders/${id}/new-day`, { actionId, day: to });
+    const patch = async (a: Signed, id: string, body: object) => {
+      expect((await call(a, "PATCH", `/v1/reminders/${id}`, body)).statusCode).toBe(200);
+    };
+    const moved = { happensOn: "2026-12-28", pings: [{ day: "2026-12-28", time: "18:00" }] };
+
+    it("leaves the tray with New day until its new day, and Undo puts it back", async () => {
+      const a = await signedUp("America/New_York");
+      const id = await photos(a);
+      const actionId = randomUUID();
+      await newDay(a, id, "2026-12-28", actionId);
+      expect(whats(await today(a))).toEqual([]);
+      await call(a, "POST", `/v1/reminders/${id}/undo`, { actionId });
+      expect(whats(await today(a))).toEqual(["Photos"]);
+      await newDay(a, id, "2026-12-28");
+      accounts.clock.now = at("2026-12-27T15:00:00Z");
+      expect(whats(await today(a))).toEqual([]);
+      accounts.clock.now = at("2026-12-28T15:00:00Z");
+      expect(whats(await today(a))).toEqual(["Photos"]);
+    });
+
+    it("leaves the tray with Change the day, and stays out through a later answer or change", async () => {
+      const a = await signedUp("America/New_York");
+      const id = await photos(a);
+      await patch(a, id, moved);
+      expect(whats(await today(a))).toEqual([]);
+      await call(a, "POST", `/v1/reminders/${id}/done`, { actionId: randomUUID() });
+      await call(a, "POST", `/v1/reminders/${id}/not-done`, { actionId: randomUUID() });
+      await patch(a, id, { details: "The ones from the beach" });
+      await patch(a, id, { ...moved, happensOn: "2026-12-26" });
+      expect(whats(await today(a))).toEqual([]);
+    });
+
+    it("comes back on the day of a ping before its new day, and stays once that ping has gone", async () => {
+      const a = await signedUp("America/New_York");
+      const id = await photos(a, "2026-12-21");
+      await newDay(a, id, "2026-12-28");
+      expect(whats(await today(a))).toEqual([]);
+      accounts.clock.now = at("2026-12-21T15:00:00Z");
+      expect(whats(await today(a))).toEqual(["Photos"]);
+      await pool.query("update reminder_pings set sent_at = $2 where reminder_id = $1 and sent_at is null", [
+        id,
+        at("2026-12-21T23:00:20Z"),
+      ]);
+      accounts.clock.now = at("2026-12-23T15:00:00Z");
+      expect(whats(await today(a))).toEqual(["Photos"]);
+    });
+
+    // From /code-review: 9 AM in New York reads as noon there once you're in Los Angeles, after the 10 AM move. Break:
+    // telling the pings from before the move by their clock time instead of when they were sent.
+    it("stays out of the tray when you fly west after moving it", async () => {
+      const a = await signedUp("America/New_York");
+      accounts.clock.now = day(0);
+      const id = await remind(a, { what: "Photos", happensOn: "2026-12-17", pings: [{ day: "2026-12-17", time: "09:00" }] });
+      await pool.query("update reminder_pings set sent_at = $2 where reminder_id = $1", [id, at("2026-12-17T14:00:20Z")]);
+      accounts.clock.now = at("2026-12-17T15:00:00Z");
+      await newDay(a, id, "2026-12-28");
+      await pool.query("update users set time_zone = 'America/Los_Angeles' where id = (select user_id from reminders where id = $1)", [id]);
+      accounts.clock.now = at("2026-12-18T20:00:00Z");
+      expect(whats(await today(a))).toEqual([]);
+    });
+
+    // Not a move: a new ping on the same day, an earlier day, or a first WHEN IT HAPPENS on its own (spec 2: after
+    // Friday's ping it can still get Sunday). Break: any change of the pings or the day taking it out of the tray.
+    it.each([
+      ["another ping", { happensOn: "2026-12-21", pings: [{ day: "2026-12-20", time: "09:00" }] }],
+      ["an earlier day", { happensOn: "2026-12-19", pings: [] }],
+    ])("stays in the tray with %s", async (_, body) => {
+      const a = await signedUp("America/New_York");
+      const id = await photos(a, "2026-12-21");
+      await patch(a, id, body);
+      expect(whats(await today(a))).toEqual(["Photos"]);
+    });
+
+    it("stays in the tray when it gets its first WHEN IT HAPPENS", async () => {
+      const a = await signedUp("America/New_York");
+      accounts.clock.now = day(0);
+      const id = await remind(a, { what: "Photos", pings: [{ day: "2026-12-14", time: "18:00" }] });
+      await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [id]);
+      accounts.clock.now = day(1);
+      await patch(a, id, { happensOn: "2026-12-20" });
+      expect(whats(await today(a))).toEqual(["Photos"]);
+    });
+  });
+
   // Spec 4 and 11: deleted, it leaves the tray; ticked, it moves under the others, done. Undo of the tick or a restore
   // brings it back as it was. Break: the tray reading done_at or deleted_at wrong.
   it("leaves out a deleted reminder, keeps a ticked one under the others, and has both back after Undo or a restore", async () => {

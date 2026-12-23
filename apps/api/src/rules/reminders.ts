@@ -150,6 +150,11 @@ export function inTray(reminder: { day: string | null; pings: Ping[] }, today: s
   return first !== null && first <= today;
 }
 
+// Whether a reminder's day has moved later, from `before` to `after`, or been given after No day yet: it then leaves the
+// tray until its new day, or the day of a ping before it.
+export const movedLater = (before: string | null, after: string | null): boolean =>
+  after !== null && (before === null || after > before);
+
 // How late a reminder is on `today`, from the 3rd day after its day ("· 3 days late", "Still need it?"); null before.
 export function daysLate(day: string | null, today: string): number | null {
   if (day === null) return null;
