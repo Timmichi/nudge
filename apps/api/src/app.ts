@@ -1,5 +1,5 @@
 import fastifySwagger from "@fastify/swagger";
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from "fastify";
 import {
   jsonSchemaTransform,
   jsonSchemaTransformObject,
@@ -60,6 +60,10 @@ import type { UserStore } from "./modules/me/users.js";
 export const logRedaction = {
   paths: ["req.headers.authorization", "headers.authorization", "*.headers.authorization"],
   censor: "[redacted]",
+};
+// Each request's log line, without its query string: that holds what you typed in Notes search.
+export const logSerializers = {
+  req: ({ method, url, host, ip }: FastifyRequest) => ({ method, url: url.replace(/\?.*$/s, ""), host, remoteAddress: ip }),
 };
 
 export interface AppConfig {

@@ -6394,9 +6394,9 @@ internal struct Client: APIProtocol {
             }
         )
     }
-    /// Search all notes: lines with every word typed
+    /// Search all notes by words, friends or both
     ///
-    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out.
+    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to at least one `friendId` when any are given (up to 50). Lines tagged to all of them come first, newest day first, then the others, newest day first; `aboutAll` on each line says which, and `noteId` which note it's on. 50 lines a page in whole days: for the next, send the last line's `day` as `before` and its `aboutAll` as `aboutAll` (true when left out). 400 with neither words nor a friend. Pages in Recently deleted are left out.
     ///
     /// - Remark: HTTP `GET /v1/notes/search`.
     /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
@@ -6435,6 +6435,13 @@ internal struct Client: APIProtocol {
                     name: "before",
                     value: input.query.before
                 )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "aboutAll",
+                    value: input.query.aboutAll
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept
@@ -6465,6 +6472,28 @@ internal struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.searchNotes.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.searchNotes.Output.BadRequest.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
                 case 401:
                     let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
                     let body: Operations.searchNotes.Output.Unauthorized.Body

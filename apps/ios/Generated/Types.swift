@@ -328,9 +328,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
     func changeNoteLine(_ input: Operations.changeNoteLine.Input) async throws -> Operations.changeNoteLine.Output
-    /// Search all notes: lines with every word typed
+    /// Search all notes by words, friends or both
     ///
-    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out.
+    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to at least one `friendId` when any are given (up to 50). Lines tagged to all of them come first, newest day first, then the others, newest day first; `aboutAll` on each line says which, and `noteId` which note it's on. 50 lines a page in whole days: for the next, send the last line's `day` as `before` and its `aboutAll` as `aboutAll` (true when left out). 400 with neither words nor a friend. Pages in Recently deleted are left out.
     ///
     /// - Remark: HTTP `GET /v1/notes/search`.
     /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
@@ -1298,14 +1298,14 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Search all notes: lines with every word typed
+    /// Search all notes by words, friends or both
     ///
-    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to `friendId` when given (Search Noah's notes). 50 lines a page in whole days, before `before` when given. Pages in Recently deleted are left out.
+    /// Every line, tagged or not, holding each word of `q` in any case; only lines tagged to at least one `friendId` when any are given (up to 50). Lines tagged to all of them come first, newest day first, then the others, newest day first; `aboutAll` on each line says which, and `noteId` which note it's on. 50 lines a page in whole days: for the next, send the last line's `day` as `before` and its `aboutAll` as `aboutAll` (true when left out). 400 with neither words nor a friend. Pages in Recently deleted are left out.
     ///
     /// - Remark: HTTP `GET /v1/notes/search`.
     /// - Remark: Generated from `#/paths//v1/notes/search/get(searchNotes)`.
     internal func searchNotes(
-        query: Operations.searchNotes.Input.Query,
+        query: Operations.searchNotes.Input.Query = .init(),
         headers: Operations.searchNotes.Input.Headers = .init()
     ) async throws -> Operations.searchNotes.Output {
         try await searchNotes(Operations.searchNotes.Input(
