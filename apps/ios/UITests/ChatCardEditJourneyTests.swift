@@ -81,7 +81,8 @@ final class ChatCardEditJourneyTests: XCTestCase {
     /// Typed with the on-screen keys, as a person does (typeText hides the simulator's keyboard): the words stop at 40,
     /// as the card's do; Details grows upward to 5 lines with its whole first line under the bar. Break: the box
     /// showing more words than the card keeps, or Details staying 2 lines tall with its top line cut in half (QA text
-    /// sweep, 2026-12-22, bugs 4 and 7).
+    /// sweep, 2026-12-22, bugs 4 and 7). Then from typing to a tray and back. Break: the keyboard coming up again by
+    /// itself as the tray closes.
     @MainActor
     func testTheWordsStopAt40AndDetailsGrows() throws {
         let app = XCUIApplication()
@@ -112,6 +113,13 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(details.frame.minY, title.frame.maxY, "Its first line should sit under the bar")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up")
         attachScreenshot(named: "details-grown")
+
+        app.buttons["Keep it"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS \"Who's it for?\"")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Changing who it's for"].waitForExistence(timeout: 3), "The tray should open")
+        app.buttons["Put it back"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard should stay down after a tray")
     }
 
     /// The same promise twice in one chat: the second Promise it says you already promised this, in the buttons' place,

@@ -77,6 +77,8 @@ final class ChatHistoryJourneyTests: XCTestCase {
         confirm.element(boundBy: confirm.count - 1).tap()
         XCTAssertTrue(notSaved.waitForNonExistence(timeout: 5), "Clear chat empties the chat")
         XCTAssertFalse(app.buttons["New chat"].exists, "No New chat")
+        XCTAssertTrue(
+            app.buttons["Go to the newest"].waitForNonExistence(timeout: 3), "An empty chat has nothing further down")
     }
 
     @MainActor

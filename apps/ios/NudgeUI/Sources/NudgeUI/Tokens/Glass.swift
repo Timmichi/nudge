@@ -32,9 +32,12 @@ extension View {
     /// The app's frame's glass (spec 009): the menu, the tabs, the action bar, the reminders and search buttons and the
     /// docked box. Real Liquid Glass that flexes under a finger, so pieces sharing a `GlassEffectContainer` morph into
     /// each other. Over the soft page it gets a faint grey tint and a hairline rim, so it still reads as glass on a pale
-    /// page; Obsidian keeps the hairline. With Reduce Transparency, solid paper with a hairline.
-    public func nudgeChromeGlass(in shape: some Shape, onSoftPage: Bool, interactive: Bool = true) -> some View {
-        modifier(ChromeGlassModifier(shape: shape, onSoftPage: onSoftPage, interactive: interactive))
+    /// page; Obsidian keeps the hairline. With Reduce Transparency, solid paper with a hairline. `shown`: off while the
+    /// view wears something else, so it stays the same view (the docked box as a card's editor).
+    public func nudgeChromeGlass(
+        in shape: some Shape, onSoftPage: Bool, interactive: Bool = true, shown: Bool = true
+    ) -> some View {
+        modifier(ChromeGlassModifier(shape: shape, onSoftPage: onSoftPage, interactive: interactive, shown: shown))
     }
 
     /// The soft shadow under the bottom's glass group (spec 009): black 10% over the soft page, 5% over Today's sky.
@@ -47,6 +50,7 @@ private struct ChromeGlassModifier<S: Shape>: ViewModifier {
     let shape: S
     let onSoftPage: Bool
     let interactive: Bool
+    let shown: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -55,9 +59,9 @@ private struct ChromeGlassModifier<S: Shape>: ViewModifier {
         let tinted = onSoftPage && !dark ? Glass.regular.tint(Color(white: 0.5).opacity(0.12)) : Glass.regular
         let glass = interactive ? tinted.interactive() : tinted
         content
-            .background(reduceTransparency ? NudgeColor.paper : .clear, in: shape)
-            .glassEffect(reduceTransparency ? .identity : glass, in: shape)
-            .overlay(shape.stroke(rim(dark: dark), lineWidth: 0.75).allowsHitTesting(false))
+            .background(reduceTransparency && shown ? NudgeColor.paper : .clear, in: shape)
+            .glassEffect(reduceTransparency || !shown ? .identity : glass, in: shape)
+            .overlay(shape.stroke(shown ? rim(dark: dark) : .clear, lineWidth: 0.75).allowsHitTesting(false))
     }
 
     private func rim(dark: Bool) -> Color {
