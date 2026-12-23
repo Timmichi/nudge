@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The top of Today (spec 009): the menu, the day's name, and the streak and stars, all on one row.
+/// The top of Today (spec 009): the menu, the day's name, and the streak and stars, all on one row. With no streak
+/// there's no streak chip (Tim, 2026-12-23).
 public struct TodayHeader: View {
     /// "Today", or another day's date ("Wed, Nov 25").
     let title: String
@@ -16,6 +17,7 @@ public struct TodayHeader: View {
     let onStreak: (() -> Void)?
     let onStars: (() -> Void)?
     let streakGlow: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
     ///   - week: the week's stars and its limit, when the chip shows the week (main spec F7: within 100 of the limit);
@@ -65,11 +67,17 @@ public struct TodayHeader: View {
             // It stops growing too, a size later, so "Wed 25" still fits beside them.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             HStack(spacing: 2) {
-                Chip(text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow, plain: true)
-                {
-                    StreakFlame(days: streak)
+                if streak > 0 {
+                    Chip(
+                        text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow,
+                        plain: true
+                    ) {
+                        StreakFlame(days: streak)
+                    }
+                    .accessibilityIdentifier("streak-chip")
+                    .transition(
+                        reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                 }
-                .accessibilityIdentifier("streak-chip")
                 Chip(
                     text: starsText, after: week.map { " / \($0.limit)" }, label: starsLabel, action: onStars,
                     plain: true
@@ -79,6 +87,8 @@ public struct TodayHeader: View {
                 .accessibilityIdentifier("stars-chip")
                 .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
             }
+            // The first day of a streak brings the flame in beside the stars, which stay where they are.
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: streak > 0)
             // Past this size the row has no room for them, and "41" was cut to "4".
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             // With no glass round them, the last number ends where the strip and the board do.
@@ -586,10 +596,11 @@ public struct NotificationsOffLine: View {
     }
 }
 
-#Preview("Header, today and another day") {
+#Preview("Header, today, another day and no streak") {
     VStack {
         TodayHeader(streak: 41, stars: 45)
         TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 41, stars: 45)
+        TodayHeader(streak: 0, stars: 45)
     }
     .padding(.vertical).background(NudgeColor.sky)
 }

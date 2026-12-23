@@ -40,7 +40,7 @@ as it is today), the "closes in 1 hour" notification (F11), pausing (none in v1:
 |---|---|
 | Stars per kind, doubled (`rules/stars.ts`); the Kept your word bonus and its second beat (`rules/promises.ts`) | Once per friend a day (the biggest counts), 800 a week; the done pill's "why no stars" line from the server |
 | The done pills and Undo (F4); Today's "done of what's still for today" count | The star ledger (`star_events`) and a total computed from it |
-| The living flame in five colours, the drawn rainbow star (#260, #285); the faded flame at 0 | A real streak number; the at-risk, on-hold and evening-pulse states; the month ring; the flame rolling up by one each time it goes up, full screen when it changes colour; haptics and the fire sound |
+| The living flame in five colours, the drawn rainbow star (#260, #285) (at 0 the chip is hidden since 2026-12-23) | A real streak number; the at-risk, on-hold and evening-pulse states; the month ring; the flame rolling up by one each time it goes up, full screen when it changes colour; haptics and the fire sound |
 | `friends.pips` (a new friend starts at 3) and the `pip_changes` history (only `new_friend` so far); pips on the hold stage | Every other pip rule, written by the settling code only |
 | Rhythm renewal and overdue (F5) | A rhythm running out costs a pip when its day settles |
 | Next day and Start over (F5) | Next day moves the check-in's clocks too (below) |
@@ -261,7 +261,7 @@ Drawn: the check-in as each tap counts (row "Row · morning check-in", 2026-12-2
 "superseded" row): `Sheet/check-in · did it another day`, `· can't count`, `· reopened`, `UpNext/after closing the
 check-in`, `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, `· welcome back, several days`, `Toast · to settle`,
 `Notify/check-in-closing` (F11), `Sheet/streak`, `Sheet/streak · missed day`, `Streak/lost`, `Sheet/stars`,
-`Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0`, `Tell/welcome-back · what happened`.
+`Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0` (superseded 2026-12-23: no chip at 0), `Tell/welcome-back · what happened`.
 
 Not drawn yet: the full-screen moment when the flame changes colour (day 7, 30, 100 and 365), the header chip at risk and on hold, the evening pulse, and the month ring on the chip. They're
 motion, so they're tried in the motion prototype first, like Today was, then drawn on a board for the Components page.

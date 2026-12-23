@@ -247,7 +247,7 @@ struct TodayScreen: View {
 
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
-    /// the streak is the server's (0 shown, not hidden: question F); the stars are your total, or this week's
+    /// the streak is the server's (at 0 the header has no streak chip); the stars are your total, or this week's
     /// against its limit near it (`week`). `asking` is the promise a question is about, faint until it's promised.
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,

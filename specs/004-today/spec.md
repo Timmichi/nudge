@@ -83,7 +83,7 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
   your time zone, like F2's status line (decision D): "Promise · 6 PM", "Rhythm · due Fri" with the line "This, or
   any catch-up by Fri", "Rhythm · 3 days overdue", "Birthday · today", "Nudge · today only" (a just-in-time nudge with
   no day of its own, as in the frames), "Nudge · Thu".
-- The header's streak and stars chips show, reading 0 until F7 counts them (decision F); the Header stays as approved.
+- The header's stars chip always shows, and its streak chip once there's a streak (decision F); the Header stays as approved.
 - The words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so the app also reloads Today at 6 pm.
 
 ## How a bubble looks (approved by the founder, 2026-12-06)
@@ -129,7 +129,7 @@ Someone else's bubble never appears; the two-account test checks B's board never
 - **D.** The server writes the label and line ("the backend should hold all that text"). Nudge's own titles never
   name the friend; the chip shows who. Your own words stay as written (F4 offers "Remove the name").
 - **E.** All 7 days in one answer, with the strip; no `?date=`. Days beyond these 7 belong to Coming up.
-- **F.** Show the streak and stars chips (0 until F7), the Header as approved.
+- **F.** Show the stars chip, and the streak chip once there's a streak (main spec F7), the Header as approved.
 - **G.** The staging-only samples button.
 - **H.** Today's card never changes colour after 6 pm (Q23 c: "I don't think the Today card should turn any color").
 
