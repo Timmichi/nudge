@@ -670,6 +670,47 @@ extension Components {
             internal var outcome: Components.Schemas.AgentAnswerInput.outcomePayload
             /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/line`.
             internal var line: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/lookedPayload`.
+            internal struct lookedPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/lookedPayload/text`.
+                internal var text: Swift.String
+                /// What code found, shown when the line is opened ("Sat, Dec 26: nothing else planned")
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/lookedPayload/details`.
+                internal var details: [Swift.String]
+                /// The friend whose notes went, whose page the line opens; null for a day
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/lookedPayload/friendId`.
+                internal var friendId: Swift.String?
+                /// Creates a new `lookedPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - text:
+                ///   - details: What code found, shown when the line is opened ("Sat, Dec 26: nothing else planned")
+                ///   - friendId: The friend whose notes went, whose page the line opens; null for a day
+                internal init(
+                    text: Swift.String,
+                    details: [Swift.String],
+                    friendId: Swift.String? = nil
+                ) {
+                    self.text = text
+                    self.details = details
+                    self.friendId = friendId
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case text
+                    case details
+                    case friendId
+                }
+            }
+            /// answered: what Nudge looked at, written by the server, never the model ("Looked at your notes about Noah", "Checked your Saturday"), shown above the reply; empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/looked`.
+            internal typealias lookedPayload = [Components.Schemas.AgentAnswerInput.lookedPayloadPayload]
+            /// answered: what Nudge looked at, written by the server, never the model ("Looked at your notes about Noah", "Checked your Saturday"), shown above the reply; empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/looked`.
+            internal var looked: Components.Schemas.AgentAnswerInput.lookedPayload?
             /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer`.
             internal struct answerPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/kind`.
@@ -965,19 +1006,23 @@ extension Components {
             /// - Parameters:
             ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///   - line:
+            ///   - looked: answered: what Nudge looked at, written by the server, never the model ("Looked at your notes about Noah", "Checked your Saturday"), shown above the reply; empty for none.
             ///   - answer:
             internal init(
                 outcome: Components.Schemas.AgentAnswerInput.outcomePayload,
                 line: Swift.String? = nil,
+                looked: Components.Schemas.AgentAnswerInput.lookedPayload? = nil,
                 answer: Components.Schemas.AgentAnswerInput.answerPayload? = nil
             ) {
                 self.outcome = outcome
                 self.line = line
+                self.looked = looked
                 self.answer = answer
             }
             internal enum CodingKeys: String, CodingKey {
                 case outcome
                 case line
+                case looked
                 case answer
             }
         }
@@ -1647,6 +1692,47 @@ extension Components {
             internal var outcome: Components.Schemas.AgentAnswer.outcomePayload
             /// - Remark: Generated from `#/components/schemas/AgentAnswer/line`.
             internal var line: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/lookedPayload`.
+            internal struct lookedPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/lookedPayload/text`.
+                internal var text: Swift.String
+                /// What code found, shown when the line is opened ("Sat, Dec 26: nothing else planned")
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/lookedPayload/details`.
+                internal var details: [Swift.String]
+                /// The friend whose notes went, whose page the line opens; null for a day
+                ///
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/lookedPayload/friendId`.
+                internal var friendId: Swift.String?
+                /// Creates a new `lookedPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - text:
+                ///   - details: What code found, shown when the line is opened ("Sat, Dec 26: nothing else planned")
+                ///   - friendId: The friend whose notes went, whose page the line opens; null for a day
+                internal init(
+                    text: Swift.String,
+                    details: [Swift.String],
+                    friendId: Swift.String? = nil
+                ) {
+                    self.text = text
+                    self.details = details
+                    self.friendId = friendId
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case text
+                    case details
+                    case friendId
+                }
+            }
+            /// answered: what Nudge looked at, written by the server, never the model ("Looked at your notes about Noah", "Checked your Saturday"), shown above the reply; empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/looked`.
+            internal typealias lookedPayload = [Components.Schemas.AgentAnswer.lookedPayloadPayload]
+            /// answered: what Nudge looked at, written by the server, never the model ("Looked at your notes about Noah", "Checked your Saturday"), shown above the reply; empty for none.
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/looked`.
+            internal var looked: Components.Schemas.AgentAnswer.lookedPayload?
             /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer`.
             internal struct answerPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/kind`.
@@ -1942,19 +2028,23 @@ extension Components {
             /// - Parameters:
             ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///   - line:
+            ///   - looked: answered: what Nudge looked at, written by the server, never the model ("Looked at your notes about Noah", "Checked your Saturday"), shown above the reply; empty for none.
             ///   - answer:
             internal init(
                 outcome: Components.Schemas.AgentAnswer.outcomePayload,
                 line: Swift.String? = nil,
+                looked: Components.Schemas.AgentAnswer.lookedPayload? = nil,
                 answer: Components.Schemas.AgentAnswer.answerPayload? = nil
             ) {
                 self.outcome = outcome
                 self.line = line
+                self.looked = looked
                 self.answer = answer
             }
             internal enum CodingKeys: String, CodingKey {
                 case outcome
                 case line
+                case looked
                 case answer
             }
         }
