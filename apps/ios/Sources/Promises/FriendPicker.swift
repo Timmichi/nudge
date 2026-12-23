@@ -1,10 +1,10 @@
 import NudgeUI
 import SwiftUI
 
-/// Who a promise is with, picked from your friends (board "Exploring · F4 promises", a, round 2 option 3, from the +
-/// beside the chip): a search, every friend with a round check, and "Done · Sam & Priya". At most 5 (the server's
-/// limit); on its day the friends already on it stay (a person can be added, not swapped). A reminder is for one friend
-/// or Just me (`most` 1): tapping another friend picks them in place of the first.
+/// Who a promise is with, picked from your friends (board "Exploring · F4 promises", a, round 2 option 3, from ＋ Add
+/// at the end of its row of faces): a search, every friend with a round check, and "Done · Sam & Priya". At most 5 (the
+/// server's limit); on its day the friends already on it stay (a person can be added, not swapped). A reminder is for
+/// one friend or Just me (`most` 1): tapping another friend picks them in place of the first.
 struct FriendPicker: View {
     let friends: FriendsStore
     let photos: ContactPhotos

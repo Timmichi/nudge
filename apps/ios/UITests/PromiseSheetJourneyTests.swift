@@ -97,15 +97,22 @@ final class PromiseSheetJourneyTests: XCTestCase {
         opened.tap()
         XCTAssertTrue(wheel.waitForNonExistence(timeout: 5), "Done should close the wheel")
 
-        // Frame F: a swipe up shows Details and who's on it.
+        // Frame F: a swipe up shows Details and who's on it. Quick, since the card, with its faces, is nearly as tall as
+        // the screen once the wheel has grown it, so a slow drag this short doesn't open it.
         let grabber = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
-        grabber.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        grabber.press(
+            forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)),
+            withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 5), "Swiping up should show Details")
         sleep(1)
         attachScreenshot(named: "swiped-up")
         XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].isHittable, "Who should show")
         XCTAssertTrue(app.buttons["Add a friend"].isHittable)
+        // On its day a friend already on it can't come off (spec F4, "Everyone on a promise"): a tap shows no menu.
+        app.otherElements["promise-faces"].buttons["Jeun"].tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Remove Jeun"].exists, "On its day Jeun's face shouldn't offer Remove")
 
         // A new sheet in the same place opens at its own height: New promise, swiped up to full height, then "Open it"
         // on the Basketball already on today opens that promise short again.
@@ -157,6 +164,63 @@ final class PromiseSheetJourneyTests: XCTestCase {
         attachScreenshot(named: "opened-from-new-promise")
         XCTAssertFalse(
             app.staticTexts["Details"].exists, "The promise's sheet should open short, Details below the fold")
+    }
+
+    /// Tim, 2026-12-21 (spec F4, "Everyone on a promise"): before its day, a tap on a face on the swiped-up card shows
+    /// Remove above it; Remove takes the friend off with Saved · Undo, and Undo puts them back where they were. The only
+    /// friend on a promise can't come off, and on the short card a tap does nothing. Break: the menu on the short card or
+    /// on the only friend, Remove not taking them off, or Undo not bringing them back.
+    @MainActor
+    func testTapAFaceToRemoveAndUndo() throws {
+        let app = try launchWithJeun()
+        try addFriend(app, "Mia")
+        _ = try openLunchTomorrow(app)
+        let faces = app.otherElements["promise-faces"]
+        let jeun = faces.buttons["Jeun"]
+        let mia = faces.buttons["Mia"]
+        let remove = app.buttons["Remove Jeun"]
+        XCTAssertTrue(jeun.waitForExistence(timeout: 5), "Jeun's face should be on the short card")
+        XCTAssertFalse(
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Promise · Jeun'")).firstMatch.exists,
+            "The top line should have no names")
+        swipeUp(app)
+        jeun.tap()
+        sleep(1)
+        XCTAssertFalse(remove.exists, "The only friend on a promise can't come off")
+        attachScreenshot(named: "faces-only-friend")
+
+        // Add Mia, then open the card again: short, with both faces, where a tap does nothing.
+        faces.buttons["Add a friend"].tap()
+        app.buttons["Mia"].tap()
+        app.buttons["Done · Jeun & Mia"].tap()
+        XCTAssertTrue(mia.waitForExistence(timeout: 5), "Mia's face should join the row")
+        let undo = app.buttons["saved-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Adding Mia should save, with Undo")
+        let title = app.descendants(matching: .any)["title-words"]
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(waitUntil { !title.exists }, "Dragging the sheet down should close it")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lunch'")).firstMatch.tap()
+        XCTAssertTrue(mia.waitForExistence(timeout: 5), "Both faces should be on the short card")
+        sleep(1)
+        jeun.tap()
+        sleep(1)
+        XCTAssertFalse(remove.exists, "The short card's faces shouldn't offer Remove")
+        attachScreenshot(named: "faces-short")
+
+        swipeUp(app)
+        jeun.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+        attachScreenshot(named: "faces-menu")
+        remove.tap()
+        XCTAssertTrue(waitUntil { !jeun.exists }, "Remove should take Jeun off")
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Remove should save, with Undo")
+        attachScreenshot(named: "faces-removed")
+        undo.tap()
+        XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Undo should put Jeun back")
+        sleep(1)
+        XCTAssertLessThan(jeun.frame.minX, mia.frame.minX, "Jeun should be back in the old place, before Mia")
+        attachScreenshot(named: "faces-undone")
     }
 
     /// Code review, 2026-12-16: once a move saves in place the sheet goes by the new day. Break: a promise moved to
@@ -316,6 +380,16 @@ final class PromiseSheetJourneyTests: XCTestCase {
         return day
     }
 
+    /// Swipes the open card up from its short height, to show Details.
+    @MainActor
+    private func swipeUp(_ app: XCUIApplication) {
+        let title = app.descendants(matching: .any)["title-words"]
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 5), "Swiping up should show Details")
+        sleep(1)
+    }
+
     /// Types in New promise's title: tapped first unless the keyboard is already on it (spec 014 puts it there).
     @MainActor
     private func typeTitle(_ app: XCUIApplication, _ text: String) {
@@ -330,12 +404,20 @@ final class PromiseSheetJourneyTests: XCTestCase {
         return done()
     }
 
+    @MainActor
     private func launchWithJeun() throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
-        // The empty Today's Add a friend: the one on screen (another can sit off it, behind the frame).
+        try addFriend(app, "Jeun")
+        return app
+    }
+
+    /// Adds a close friend from the empty Today or from Friends.
+    @MainActor
+    private func addFriend(_ app: XCUIApplication, _ name: String) throws {
+        // The Add a friend on screen (another can sit off it, behind the frame).
         let addFriend = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
         let deadline = Date.now.addingTimeInterval(20)
         var onScreen: XCUIElement?
@@ -343,14 +425,13 @@ final class PromiseSheetJourneyTests: XCTestCase {
             onScreen = addFriend.allElementsBoundByIndex.first { $0.isHittable }
             if onScreen == nil { sleep(1) }
         }
-        try XCTUnwrap(onScreen, "Should land on Today, with Add a friend").tap()
-        app.textFields["First name"].typeText("Jeun\n")
+        try XCTUnwrap(onScreen, "Add a friend should be on screen, for \(name)").tap()
+        app.textFields["First name"].typeText("\(name)\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
-        app.buttons["Add Jeun"].tap()
-        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
-        return app
+        app.buttons["Add \(name)"].tap()
+        XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 10), "\(name) should be in the list")
     }
 
     private func attachScreenshot(named name: String) {

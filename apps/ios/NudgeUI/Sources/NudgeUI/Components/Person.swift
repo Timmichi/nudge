@@ -50,9 +50,6 @@ public struct PersonChip: View {
     let people: [Bubble.Person]
     let size: Size
 
-    /// The height of the chip on a card, so the + beside it can match.
-    public static let cardHeight: CGFloat = 34
-
     /// - Parameter people: the friends, in the promise's order; the first leads. Empty draws nothing.
     public init(_ people: [Bubble.Person], size: Size = .bubble) {
         self.people = people
@@ -121,38 +118,6 @@ public struct PersonChip: View {
     }
 }
 
-/// The round + beside the person chip on a promise's card, which adds a friend. With nobody on the promise yet it
-/// says what it does: "Add a friend". A control, so ink soft at medium weight (2026-12-07), not maroon.
-public struct AddFriendButton: View {
-    let showsLabel: Bool
-    let action: () -> Void
-
-    public init(showsLabel: Bool = false, action: @escaping () -> Void) {
-        self.showsLabel = showsLabel
-        self.action = action
-    }
-
-    public var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "person.badge.plus").accessibilityHidden(true)
-                if showsLabel { Text("Add a friend") }
-            }
-            .font(NudgeFont.link)
-            .foregroundStyle(NudgeColor.inkSoft)
-            .padding(.horizontal, showsLabel ? NudgeSpace.m : 0)
-            .frame(minWidth: PersonChip.cardHeight, minHeight: PersonChip.cardHeight)
-            .background(NudgeColor.paper, in: Capsule())
-            .overlay(Capsule().strokeBorder(NudgeColor.chipEdge, lineWidth: 1))
-            // Drawn 34 pt tall; the tap area is the full 44.
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Add a friend")
-    }
-}
-
 /// Sample people for previews and the gallery.
 extension Bubble.Person {
     static let sam = Bubble.Person(name: "Sam Lee", photo: SampleFace.named("sam"))
@@ -169,12 +134,8 @@ struct PersonChipStates: View {
             HStack(spacing: NudgeSpace.s) {
                 PersonChip([.sam], size: .card)
                 PersonChip([.leo], size: .card)
-                AddFriendButton {}
             }
-            HStack(spacing: NudgeSpace.s) {
-                PersonChip([.sam, .priya], size: .card)
-                AddFriendButton {}
-            }
+            PersonChip([.sam, .priya], size: .card)
             PersonChip([.sam, .priya, .leo], size: .card)
             PersonChip([.sam, .priya, .leo, .noah, .mom], size: .card)
             PersonChip(
@@ -188,7 +149,6 @@ struct PersonChipStates: View {
                 .frame(maxWidth: 170, alignment: .leading)
             PersonChip([Bubble.Person(name: "Bartholomew Featherstonehaugh"), .priya], size: .card)
                 .frame(maxWidth: 120, alignment: .leading)
-            AddFriendButton(showsLabel: true) {}
             // On a bubble: smaller.
             HStack(spacing: NudgeSpace.s) {
                 PersonChip([.sam])

@@ -40,7 +40,12 @@ struct PromiseSheet: View {
     @State private var typing = false
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
+    /// Who is it with? shows, from ＋ Add.
     @State private var pickingFriends = false
+    /// The face whose Remove menu shows.
+    @State private var menuFace: String?
+    /// The part below the fold shows: swiped up, on a screen too short to fold it away, or with VoiceOver.
+    @State private var detailsShown = false
     /// The Remind me row's ping page, over the card.
     @State private var pickingPing: PromiseRemindMe.Pick?
     /// The reminder as this card last saved it: a promise past Today's 7 days has no fresher copy to read back.
@@ -172,12 +177,11 @@ struct PromiseSheet: View {
         guard let promise else { return nil }
         return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
     }
-    /// The friends whose rhythm keeping it renews ("Sam"): those still on it, while it covers their rhythm (until a
-    /// day past the due day is picked).
-    private var renewing: [String] {
-        let ids = (onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? []
+    /// The friends whose rhythm keeping it renews, for their faces' ↻: those still on it, while it covers their
+    /// rhythm (until a day past the due day is picked).
+    private var renewing: Set<String> {
         guard moveWarning(for: draft.day) == nil else { return [] }
-        return friends.filter { ids.contains($0.id) }.map { plainName($0.shortName) }
+        return Set((onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? [])
     }
 
     /// The move warning for `day`, about the friends still on it.
@@ -267,10 +271,13 @@ struct PromiseSheet: View {
         // Who is it with? opens the sheet to full height first, so going there and back never changes its height under
         // the buttons (a fitted sheet never shrinks while it's open). The Day page does it in its own motion.
         .onChange(of: pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
+        // Swiped back down, the short card's faces take no taps: the menu goes too.
+        .onChange(of: detailsShown) { _, shown in if !shown { menuFace = nil } }
     }
 
     /// The board's promise sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G): the
-    /// words as the title, then the day, time and Counts as in one card; swiped up, Details and Place, and who's on it.
+    /// words as the title, who's on it as a row of faces, then the day, time and Counts as in one card; swiped up,
+    /// Details and Place.
     /// The title is edited in place, by tapping it or its pencil; a new promise's says "What will you do?" until then,
     /// with "Remove the name" under it when it names who it's with.
     private var card: some View {
@@ -290,7 +297,7 @@ struct PromiseSheet: View {
                     who: whoPick, typed: whoTyped, people: whoCanBeOnIt, friends: friendList.state, photos: photos,
                     onTap: tapFace)
             }
-            if !renewing.isEmpty { RenewsRhythmLine(names: renewing) }
+            if promise != nil { faceRow }
             FieldGroup {
                 if step == .day {
                     TypedFieldRow(
@@ -403,8 +410,10 @@ struct PromiseSheet: View {
                     }
                 }
             }
-            // A new promise's who is the faces under its title.
-            if promise != nil { who }
+            // A new promise says it under its faces.
+            if promise != nil {
+                whoLine.onAppear { detailsShown = true }.onDisappear { detailsShown = false }
+            }
         } footer: {
             footer
         }
@@ -417,6 +426,9 @@ struct PromiseSheet: View {
         .sheetTitleLines(promise == nil ? 2 : 1)
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
         .keyboardStrip(step != nil) { picks }
+        .faceMenu(open: $menuFace, label: { id in "Remove \(name(of: id))" }) { id in
+            draft.friendIds.removeAll { $0 == id }
+        }
         .disabled(saving)
         // A promise's changes are already saving; a new one's words would be lost.
         .nudgeSheetStaysOpen(promise == nil && (saving || changed))
@@ -448,20 +460,40 @@ struct PromiseSheet: View {
         }
     }
 
-    /// "New promise", or "Promise · Sam" before the day ("· Sat 28"), which always shows whole.
+    /// "New promise", or "Promise" before the day ("· Sat 28"), which always shows whole: the faces say who.
     private var eyebrow: String {
-        guard let promise else { return whoPick.eyebrow(names: friends.map { plainName($0.shortName) }) }
-        return (["Promise"] + promise.friends.map { plainName($0.shortName) }.prefix(1)).joined(separator: " · ")
+        guard promise != nil else { return whoPick.eyebrow(names: friends.map { plainName($0.shortName) }) }
+        return "Promise"
     }
 
-    /// The person chip: the friends on it.
-    @ViewBuilder private var who: some View {
-        HStack(spacing: NudgeSpace.s) {
-            PersonChip(people(friends), size: .card)
-            AddFriendButton(showsLabel: true) { pickingFriends = true }
-        }
+    /// Who's on it, as the row of faces (spec F4, "Everyone on a promise").
+    private var faceRow: some View {
+        FaceRow(
+            faces: PromiseFaces.faces(friends, renewing: renewing) { photos.photo(for: $0) },
+            // On the short card a tap does nothing, so a stray tap there can't take anyone off.
+            onTap: detailsShown ? { openMenu($0) } : nil, add: { pickingFriends = true }
+        )
+        .accessibilityElement(children: .contain).accessibilityIdentifier("promise-faces")
+    }
+
+    /// Under the details: who sees it.
+    private var whoLine: some View {
         Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
             .foregroundStyle(NudgeColor.inkSoft)
+    }
+
+    /// A tap on a face: its Remove menu, unless they can't come off.
+    private func openMenu(_ id: String) {
+        guard let promise,
+            PromiseFaces.removable(
+                id, friendIds: draft.friendIds, savedFriends: promise.friends, fromItsDay: (day ?? draft.day) <= today)
+        else { return }
+        menuFace = id
+    }
+
+    /// A friend on the card, named as a sentence says it ("Priya").
+    private func name(of id: String) -> String {
+        known.first { $0.id == id }.map { plainName($0.shortName) } ?? ""
     }
 
     /// An optional time: tap to set it on a wheel, open under its row; Done closes it, "Remove the time" takes it off.
@@ -912,8 +944,8 @@ struct PromiseSheet: View {
     }
 }
 
-/// "↻ Renews your rhythm with Sam" under a sheet's title: doing this would renew their rhythm (spec F5), on a promise's
-/// sheet and a nudge's alike.
+/// "↻ Renews your rhythm with Sam" under a nudge's title: doing it would renew their rhythm (spec F5). A promise's sheet
+/// shows it as a ↻ on the friend's face instead.
 struct RenewsRhythmLine: View {
     let names: [String]
 

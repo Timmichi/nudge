@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// A promise's sheet as the board draws it (frames `Sheet/details · promise`, `· swiped up` and `· editing`), for
-/// previews and the gallery: the maroon eyebrow, the words as the title, the grouped card, then the details and who
-/// below the fold. Turning the time opens the wheel's row; a change shows "Saved · Undo", and the buttons stay (edit
-/// in place, Tim 2026-12-16).
+/// previews and the gallery: the maroon eyebrow, the words as the title, who's on it as a row of faces (2026-12-21),
+/// the grouped card, then the details below the fold. Turning the time opens the wheel's row; a change shows
+/// "Saved · Undo", and the buttons stay (edit in place, Tim 2026-12-16).
 public struct PromiseSheetSample: View {
     @State private var title = "Basketball with Sam"
     @State private var timeOpen = false
@@ -15,12 +15,11 @@ public struct PromiseSheetSample: View {
 
     public var body: some View {
         NudgeSheet(
-            eyebrow: "Promise · Sam", eyebrowEnd: "· Today", eyebrowTint: NudgeColor.maroon, editableTitle: $title,
+            eyebrow: "Promise", eyebrowEnd: "· Today", eyebrowTint: NudgeColor.maroon, editableTitle: $title,
             titlePrompt: "What will you do?",
             saveLine: time == Self.sixPM ? nil : .saved(undo: { time = Self.sixPM })
         ) {
-            Label("Renews your rhythm with Sam", systemImage: "arrow.triangle.2.circlepath")
-                .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.blueText)
+            FaceRow(faces: [.init(id: "sam", person: .sam, renews: true)], add: {})
             FieldGroup {
                 FieldRow(systemImage: "calendar", value: "Today", trailing: .locked)
                 Button {
@@ -40,10 +39,6 @@ public struct PromiseSheetSample: View {
             FieldGroup {
                 NudgeField("Details") { Text("Bring the good ball. Court by the library.") }
                 NudgeField("Place") { Text("Optional").foregroundStyle(NudgeColor.quiet) }
-            }
-            HStack(spacing: NudgeSpace.s) {
-                PersonChip([.sam], size: .card)
-                AddFriendButton(showsLabel: true) {}
             }
             Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
