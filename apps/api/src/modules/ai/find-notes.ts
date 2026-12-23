@@ -67,7 +67,7 @@ function quote(line: FoundLine, today: string, sent: SentSoFar): object {
   const { written, fact } = line;
   const reach = reachOf(line, line.friend.id, today);
   const on = fact ? null : line.on;
-  sent.notes.push({ written, text: line.text, on, fact, reach });
+  sent.notes.push({ written, text: line.text, on, fact, reach, friendId: line.friend.id });
   const said = cut(sent.masked(line.text));
   return { note: sent.notes.length, written, ...(fact ? { fact: said } : { text: said, on: null, ...dateSent(on) }), share: shareWords(reach, sent.masked(line.friend.shortName)) };
 }

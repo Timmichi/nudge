@@ -27,7 +27,7 @@ import {
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { Account, UserStore } from "../me/users.js";
-import { type AiLine, chatLinesAbout, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
+import { type AiLine, chatLinesAbout, countLines, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
 import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { RECENT } from "../nudges/night.js";
@@ -416,9 +416,16 @@ export function createAgent(
     const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
     const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
     // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
-    const sent = await Promise.all(
-      chatFriends(yours, message.text, message.turns, friend).map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text)),
-    );
+    const theirs = chatFriends(yours, message.text, message.turns, friend);
+    const [about, all] = await Promise.all([
+      Promise.all(theirs.map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text))),
+      // Every line find_notes would search, so Claude knows how many weren't sent. An answer can do without the count.
+      theirs.length === 0 ? null : countLines(pool, userId, theirs.map((f) => f.id)).catch((error: unknown) => {
+        ai?.report("Counting a friend's notes failed", error instanceof Error ? error.name : "unknown");
+        return null;
+      }),
+    ]);
+    const sent = about.map((f) => ({ ...f, notesInAll: all?.get(f.id) }));
     return { today, yours, friend, sent };
   }
 }

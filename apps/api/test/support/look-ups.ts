@@ -32,6 +32,7 @@ export async function promised(pool: pg.Pool, who: Signed, day: string, text: st
 export const sentWith = (...friends: [string, string][]): SentSoFar => ({
   friends: friends.map(([shortName, id], i) => ({ ref: `f${String(i + 1)}`, id, shortName })),
   notes: [],
+  found: new Set(),
   refs: new Map(),
   masked: (text) => mask([text], 0).texts[0] ?? "",
 });

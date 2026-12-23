@@ -19,28 +19,33 @@ export interface Masked {
   kept: Map<string, string>;
 }
 
-// Masks every text with one set of markers, so a detail in two of them gets the same marker. Only the details first
-// seen in the first `keep` texts are put back after the call.
-export function mask(texts: string[], keep: number): Masked {
+// One set of markers for a whole message, so a detail seen again gets the same one, in the notes sent first and in what
+// a look-up finds after. Only the details first seen in a text said to be kept (`keep`) are put back after the call.
+export function masker(): { kept: Map<string, string>; masked: (text: string, keep: boolean) => string } {
   const markers = new Map<string, string>();
   const kept = new Map<string, string>();
   let emails = 0;
   let phones = 0;
-  const swap = (value: string, kind: "email" | "phone", index: number): string => {
+  const swap = (value: string, kind: "email" | "phone", keep: boolean): string => {
     let marker = markers.get(value);
     if (marker === undefined) {
       marker = kind === "email" ? `[email ${String((emails += 1))}]` : `[phone ${String((phones += 1))}]`;
       markers.set(value, marker);
-      if (index < keep) kept.set(marker, value);
+      if (keep) kept.set(marker, value);
     }
     return marker;
   };
-  const masked = texts.map((text, index) =>
-    text
-      .replace(EMAIL, (email) => swap(email, "email", index))
-      .replace(PHONE, (run) => (isPhone(run) ? swap(run, "phone", index) : run)),
-  );
-  return { texts: masked, kept };
+  return {
+    kept,
+    masked: (text, keep) =>
+      text.replace(EMAIL, (email) => swap(email, "email", keep)).replace(PHONE, (run) => (isPhone(run) ? swap(run, "phone", keep) : run)),
+  };
+}
+
+// Masks every text with one set of markers (a new one unless given). The first `keep` texts' details are put back after
+// the call.
+export function mask(texts: string[], keep: number, markers = masker()): Masked {
+  return { texts: texts.map((text, index) => markers.masked(text, index < keep)), kept: markers.kept };
 }
 
 // The answer with your details put back, and any other marker (one from the change, or made up) taken out; null when
