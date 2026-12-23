@@ -12,7 +12,8 @@ struct InspectorSignInTests {
     // dropped so a clipboard history keeps a live token, or "Copied" while the clipboard is empty.
     @Test func copiesYourTokenAndSaysWhereToPasteIt() async throws {
         let board = try #require(UIPasteboard(name: UIPasteboard.Name("inspector-\(UUID())"), create: true))
-        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        // The real time, in whole seconds: iOS drops clipboard items whose expiry has passed, so a fixed date stops working.
+        let now = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded())
         let said = await InspectorSignIn.copy(
             { ("eyJ.your.token", now.addingTimeInterval(50 * 60)) }, to: board, now: now)
         #expect(board.string == "eyJ.your.token")
