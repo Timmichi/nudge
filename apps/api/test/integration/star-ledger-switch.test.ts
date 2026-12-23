@@ -22,6 +22,8 @@ async function inCopies(run: (client: pg.PoolClient) => Promise<void>): Promise<
     for (const table of ["users", "bubbles", "bubble_members", "star_events"]) {
       await client.query(`create table star_switch.${table} (like public.${table} including all)`);
     }
+    // Until 0038 a promise to yourself had a row with no friend.
+    await client.query("alter table star_switch.bubble_members alter column friend_id drop not null");
     await run(client);
   } finally {
     await client.query("rollback");
