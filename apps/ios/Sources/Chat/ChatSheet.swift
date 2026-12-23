@@ -337,8 +337,13 @@ struct ChatSheet: View {
                             systemImage: "calendar", value: words.reminderDay ?? "No day yet",
                             empty: words.reminderDay == nil)
                         if let question = words.pingQuestion {
-                            // Remind me waits for this, so the row says so.
-                            FieldRow(systemImage: "bell", value: question, trailing: .link("Needed"))
+                            // Remind me waits for this, so the row says so; you answer in the box.
+                            Button {
+                                typing = true
+                            } label: {
+                                FieldRow(systemImage: "bell", value: question, trailing: .link("Needed"))
+                            }
+                            .buttonStyle(.plain)
                         } else if words.reminderDay != nil {
                             if words.pings.isEmpty {
                                 FieldRow(systemImage: "bell.slash", value: "No ping", empty: true)
