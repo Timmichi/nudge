@@ -36,7 +36,7 @@ struct ChatCardTray: View {
         }
     }
 
-    /// "Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM", "Was Noah", or "A guess from “this weekend”".
+    /// "Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM", "Was Noah", "Nobody picked yet", or "A guess from “this weekend”".
     private var detail: String {
         if let guess = Self.guessLine(edit, now: card) { return guess }
         switch edit.part {
@@ -48,9 +48,17 @@ struct ChatCardTray: View {
             guard let before = edit.before.time else { return card.time.map(PromiseItem.clock) ?? "Optional" }
             return "Was \(PromiseItem.clock(before))"
         default:
-            let words = ChatCardWords(edit.before, name: store.name, today: store.today())
-            return "Was \(words.who)"
+            return Self.whoLine(before: edit.before, now: card, name: store.name)
         }
+    }
+
+    /// "Was Noah"; with nobody on the card before, who you've picked, or "Nobody picked yet".
+    static func whoLine(before: ProposedCard, now card: ProposedCard, name: (String) -> String) -> String {
+        func people(_ card: ProposedCard) -> [String] { card.friendIds.map(name) + card.unknownNames }
+        let was = people(before)
+        guard was.isEmpty else { return "Was \(PromiseItem.joined(was))" }
+        let picked = people(card)
+        return picked.isEmpty ? "Nobody picked yet" : PromiseItem.joined(picked)
     }
 
     /// "A guess from “this weekend”" (spec 010, "A guessed day or time"), while the tray still shows the day or time

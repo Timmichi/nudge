@@ -329,4 +329,17 @@ import Testing
         store.keepEdit()
         #expect(try card(store).card.guessedParts.isEmpty)
     }
+
+    /// The tray's line about who the card is for. Break: "Was Who's it for?" when the card had nobody, or "Nobody
+    /// picked yet" once you've picked someone.
+    @Test func theTraySaysWhoItWasFor() async throws {
+        let (store, _) = await chat(friends: [], needed: ["friends"])
+        let (id, nobody) = try card(store)
+        store.startEditing(id, .friends)
+        #expect(ChatCardTray.whoLine(before: nobody, now: nobody, name: store.name) == "Nobody picked yet")
+        store.tapFace("s1")
+        let picked = try card(store).card
+        #expect(ChatCardTray.whoLine(before: nobody, now: picked, name: store.name) == "Sam")
+        #expect(ChatCardTray.whoLine(before: picked, now: nobody, name: store.name) == "Was Sam")
+    }
 }
