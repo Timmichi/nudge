@@ -10,13 +10,14 @@ struct QuickPromiseRulesTests {
         ("june", "June"),
     ].map { (id: $0.0, name: $0.1) }
 
-    // Spec 2: with nothing typed, every friend shows and the first has the ring, so Return picks Noah. Break: a face for
-    // yourself among them, or no ring, so Return picks nothing.
-    @Test func returnPicksTheFirstFriendWhenNothingIsTyped() {
+    // Spec 2: with nothing typed, every friend shows and none has the ring, so Return picks nobody. Break: a face for
+    // yourself among them, or Noah ringed as if he were already picked, a space typed included.
+    @Test func nobodyIsRingedWhenNothingIsTyped() {
         let who = WhoPick()
         let shown = who.shown(friends, typed: "")
         #expect(shown == ["noah", "sam", "priya", "leo", "mom", "june"])
-        #expect(who.ringed(shown) == "noah")
+        #expect(who.ringed(friends, typed: "") == nil)
+        #expect(who.ringed(friends, typed: " ") == nil)
         #expect(who.prompt(names: []) == "Who's it for?")
     }
 
@@ -25,9 +26,18 @@ struct QuickPromiseRulesTests {
     @Test func typingNarrowsTheFaces() {
         let who = WhoPick()
         #expect(who.shown(friends, typed: "pri") == ["priya"])
-        #expect(who.ringed(who.shown(friends, typed: "pri")) == "priya")
+        #expect(who.ringed(friends, typed: "pri") == "priya")
         #expect(who.shown(friends, typed: "o") == ["noah", "leo", "mom"])
-        #expect(who.shown(friends, typed: "me") == [])
+        #expect(who.ringed(friends, typed: "o") == "noah")
+    }
+
+    // Spec 2: when no name matches, every friend shows again and none has the ring, so Return picks nobody. Break: an
+    // empty row under "Tap a face.", or Return picking Noah for a name that isn't his.
+    @Test(arguments: ["prz", "me", "Bartholomew Featherstonehaugh"])
+    func noMatchShowsEveryoneAndPicksNobody(typed: String) {
+        let who = WhoPick()
+        #expect(who.shown(friends, typed: typed) == ["noah", "sam", "priya", "leo", "mom", "june"])
+        #expect(who.ringed(friends, typed: typed) == nil)
     }
 
     // Spec 3 and 4: more friends join, a picked face comes off, and a sixth isn't added. Break: 6 friends sent (the
@@ -38,15 +48,15 @@ struct QuickPromiseRulesTests {
         who.tap("priya")
         #expect(who.prompt(names: ["Noah", "Priya"]) == "What will you do for Noah & Priya?")
         #expect(who.eyebrow(names: ["Noah", "Priya"]) == "New promise · Noah & Priya")
-        #expect(who.ringed(who.shown(friends, typed: "")) == nil)
+        #expect(who.ringed(friends, typed: "Dinner") == nil)
         for id in ["sam", "leo", "mom", "june"] { who.tap(id) }
         #expect(who.friendIds == ["noah", "priya", "sam", "leo", "mom"])
         who.tap("noah")
         #expect(who.friendIds == ["priya", "sam", "leo", "mom"])
     }
 
-    // Spec 3: taking the last face off goes back to Who (Tim, 2026-12-16): "Who's it for?", every face back, typing
-    // filters them and Return picks the first. Break: the title kept as What with nobody on it, or an empty row.
+    // Spec 3: taking the last face off goes back to Who (Tim, 2026-12-16): "Who's it for?", every face back with none
+    // ringed, and typing filters them. Break: the title kept as What with nobody on it, an empty row, or a face ringed.
     @Test func takingTheLastFaceOffGoesBackToWho() {
         var who = WhoPick()
         who.tap("noah")
@@ -55,7 +65,8 @@ struct QuickPromiseRulesTests {
         #expect(who.prompt(names: []) == "Who's it for?")
         #expect(who.eyebrow(names: []) == "New promise")
         #expect(who.shown(friends, typed: "").count == 6)
-        #expect(who.ringed(who.shown(friends, typed: "pri")) == "priya")
+        #expect(who.ringed(friends, typed: "") == nil)
+        #expect(who.ringed(friends, typed: "pri") == "priya")
     }
 
     // Spec 5, Day: "fri" is Fri 27, "tom" Wed 25, "27" the 27th, "tue" today, "3" Dec 3, "31" skips November.

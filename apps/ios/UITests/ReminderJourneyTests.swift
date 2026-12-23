@@ -382,7 +382,7 @@ final class ReminderJourneyTests: XCTestCase {
         row.press(forDuration: 1.0)
         app.buttons["Make it a promise"].tap()
         XCTAssertTrue(
-            app.staticTexts["Tap a face or type a name. Return picks Noah."].waitForExistence(timeout: 5),
+            app.staticTexts["Tap a face or type a name."].waitForExistence(timeout: 5),
             "The promise card should open on who")
         app.buttons["Noah"].firstMatch.tap()
         app.buttons["keyboard-strip-hide"].tap()

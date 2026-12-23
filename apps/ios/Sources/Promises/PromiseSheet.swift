@@ -598,11 +598,12 @@ struct PromiseSheet: View {
         whoTyped = ""
     }
 
-    /// Return in the title: picks the ringed face while choosing, then goes from What to Day once there are words.
+    /// Return in the title: picks the ringed face while choosing (nobody without a match), then goes from What to Day
+    /// once there are words.
     private func titleReturn() {
         if whoPick.choosing {
-            let shown = whoPick.shown(whoCanBeOnIt.map { (id: $0.id, name: $0.fullName) }, typed: whoTyped)
-            if let ringed = whoPick.ringed(shown) { tapFace(ringed) }
+            let friends = whoCanBeOnIt.map { (id: $0.id, name: $0.fullName) }
+            if let ringed = whoPick.ringed(friends, typed: whoTyped) { tapFace(ringed) }
         } else if hasWords {
             go(.day)
         }

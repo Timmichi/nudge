@@ -2,7 +2,7 @@ import Foundation
 import NudgeUI
 
 /// The Who step of a new promise (`specs/014-quick-promise`): 1 to 5 friends (the server's limits); typing narrows the
-/// faces; Return picks the first one shown.
+/// faces, and Return picks the first match.
 struct WhoPick: Equatable {
     /// Your own face's id in the reminders tray (Just me). A promise is always for a friend.
     static let me = "me"
@@ -10,8 +10,8 @@ struct WhoPick: Equatable {
     /// In the order picked.
     private(set) var friendIds: [String]
 
-    /// On the Who step: nobody is picked, so the title is the name filter and Return picks. Taking the last face off
-    /// comes back here (Tim, 2026-12-16: "If I unselect June ... it should go back to 'Who will you do it for'").
+    /// On the Who step: nobody is picked, so the title is the name filter. Taking the last face off comes back here
+    /// (Tim, 2026-12-16: "If I unselect June ... it should go back to 'Who will you do it for'").
     var choosing: Bool { friendIds.isEmpty }
 
     /// - Parameter picked: who the sheet opens with (spec 7, a friend's page): then it starts on What.
@@ -28,15 +28,24 @@ struct WhoPick: Equatable {
         }
     }
 
-    /// The faces to show, in order. While choosing, only the ones whose name has what was typed; after that, the
-    /// title's words are What and filter nothing.
+    /// The faces to show, in order. While choosing, only the ones whose name has what was typed, or everyone when no
+    /// name has it, so there's always a face to tap; after that, the title's words are What and filter nothing.
     func shown(_ friends: [(id: String, name: String)], typed: String) -> [String] {
-        let typed = choosing ? typed.trimmingCharacters(in: .whitespaces) : ""
-        return friends.filter { typed.isEmpty || $0.name.localizedCaseInsensitiveContains(typed) }.map(\.id)
+        let matches = matches(friends, typed: typed)
+        return matches.isEmpty ? friends.map(\.id) : matches
     }
 
-    /// The face Return picks: the first one shown, while choosing.
-    func ringed(_ shown: [String]) -> String? { choosing ? shown.first : nil }
+    /// The face Return picks while choosing: the first match of what's typed. Nobody with nothing typed, so no face
+    /// looks picked already, and nobody when no name matches.
+    func ringed(_ friends: [(id: String, name: String)], typed: String) -> String? {
+        matches(friends, typed: typed).first
+    }
+
+    private func matches(_ friends: [(id: String, name: String)], typed: String) -> [String] {
+        let typed = typed.trimmingCharacters(in: .whitespaces)
+        guard choosing, !typed.isEmpty else { return [] }
+        return friends.filter { $0.name.localizedCaseInsensitiveContains(typed) }.map(\.id)
+    }
 
     /// The title's words before anything is typed.
     func prompt(names: [String]) -> String {

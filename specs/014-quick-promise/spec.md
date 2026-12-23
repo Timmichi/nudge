@@ -16,6 +16,8 @@ why: `docs/history.md`, 2026-12-16.
    everyone else, then those taking a break). With nothing typed no face has a ring, so nobody looks picked already
    (2026-12-22): "Tap a face or type a name." sits under the faces, and Return picks nobody and leaves the keyboard up.
    Typing narrows the faces by name; the first match has a ring, the line adds "Return picks Noah.", and Return picks it.
+   When no name matches, every face shows again with no ring: "Nobody by that name. Tap a face.", and Return picks
+   nobody. The rows below stay where they are while you type.
 3. **A promise needs a friend** (Tim, 2026-12-22; there is no Me). Tap more faces to add them, at most 5 (the
    server's limit), and tap a picked face to take it off. The eyebrow says who: "NEW PROMISE · NOAH & PRIYA". Taking the last face off goes back to
    "Who's it for?" as in point 2: no ring until something is typed, and Promise it waits for a pick. Words already typed
