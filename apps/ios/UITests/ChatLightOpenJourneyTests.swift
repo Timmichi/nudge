@@ -71,7 +71,9 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         attachScreenshot(named: "sheet-first-exchange")
 
         // The OK put the keyboard away; the chat's box takes it back.
-        app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Tell Nudge anything…")).firstMatch.tap()
+        let chatBox = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Tell Nudge anything…"))
+            .firstMatch
+        chatBox.tap()
         app.typeText("It's been a busy week, what should I do")
         app.buttons["Send"].firstMatch.tap()
         let second = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "That sounds like a lot"))
@@ -91,6 +93,11 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         bar.tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5), "Within the hour the bar opens the whole chat")
         XCTAssertTrue(second.waitForExistence(timeout: 3), "Where you left off")
+        if !app.keyboards.firstMatch.exists { chatBox.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "The keyboard should be up")
+        XCTAssertTrue(second.waitForHittable(timeout: 3), "The newest exchange stays with the keyboard up")
+        XCTAssertFalse(reply.isHittable, "The keyboard should not bring the first exchange back")
+        attachScreenshot(named: "sheet-keyboard-again")
     }
 
     /// Three taps select a paragraph, and the on-screen key deletes it: a typed delete would hide the keyboard. Again
