@@ -204,6 +204,13 @@ describe("sending pings", () => {
     await call(a, "POST", `/v1/bubbles/${calledOff.id}/call-off`, {
       actionId: randomUUID(),
     });
+    // Kept, its reminder left not done, as an older app's "Keep it" did (from /code-review on #816).
+    const kept = (await make(a, { friendIds: [], day: "2026-12-16", time: "19:00", reminder: ping })).json<{
+      id: string;
+      reminder: { id: string };
+    }>();
+    await call(a, "POST", `/v1/bubbles/${kept.id}/done`, { actionId: randomUUID() });
+    await pool.query("update reminders set done_at = null where id = $1", [kept.reminder.id]);
     await run(at("2026-12-14T16:00:20Z"));
     expect(pushed).toEqual([]);
   });

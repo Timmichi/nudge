@@ -12,8 +12,8 @@ const ReminderId = z.object({ id: z.string() });
 // The app's id for this answer: a resend answers it as it is, and Undo names it.
 const Action = z.object({ actionId: z.uuid() });
 const Done = Action.extend({
-  // "Mark it done too" on a promise just kept: done with its promise, so it isn't listed under the tray's Done, where
-  // it never was (spec 4).
+  // Done with its promise, from "Mark it done too" in app builds before a promise's pings stopped with it (Tim,
+  // 2026-12-22); the app no longer sends it. A promise's reminder never lists in the tray anyway.
   withPromise: z.boolean().optional(),
 });
 const NewDay = Action.extend({

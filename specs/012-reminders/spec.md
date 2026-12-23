@@ -27,8 +27,7 @@ reminders tray and Nudge's own notifications.
    not, until you tick it or delete it, soonest
    first. Ticked, it moves below a line, under "Done · N" (folded until tapped), faded and struck through, until the
    day ends at 3 AM; swiping right on a done one un-ticks it, back with the others and its pings still to come (Tim,
-   2026-12-22), and a ping whose time came while it was done isn't sent late. Done holds only what the tray held: not
-   a promise's reminder done with the promise ("Mark it done too"). Each row has its friend's face (none for Just me),
+   2026-12-22), and a ping whose time came while it was done isn't sent late. Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
    Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom" or "Just me"), and a
    box to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "It still pings you
@@ -57,8 +56,9 @@ reminders tray and Nudge's own notifications.
    switched on"). Example: "Dinner with Noah, Fri 7 PM" pings Fri 6 PM,
    and its bubble shows "7 PM" and a small bell; "Gym, Fri" pings only if you turn it on. Moving it (its day or its time) moves its
    pings by as much, and a quiet line under Remind me says so with a way back: "Reminder moved to Sat 6 PM · Keep
-   the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). Keeping it early with a ping still to come asks "It still pings you Sat at 9 AM" (Keep the ping, Mark it done too);
-   calling it off removes its pings.
+   the old time" puts the old times back; the line stays until the card closes (Tim, 2026-12-20). A promise's pings are notifications on the promise (Tim,
+   2026-12-22): keeping it or calling it off stops them quietly, with nothing asked, even with one still to come;
+   Undo brings them back.
 8. **Turn something into a reminder.** "Make it a reminder instead" on a promise before its day; "Remind me instead"
    on a just-in-time or birthday nudge opens the reminder card filled in (the friend, the nudge's words, the nudge's
    day, and no ping until you add one), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16); Remind me in the
@@ -168,9 +168,10 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 
 ## Decided with the spec (the recommended answers, 2026-12-16)
 
-2. **A promise's own reminder shows only as the bell** on the bubble and the Remind me row on its card, never as a
-   second row in the tray or Coming up; it gets a row only once the promise is kept and you chose Keep it. *Why:*
-   every promise has a reminder, so the tray and Coming up would list everything twice.
+2. **A promise's pings show only as the bell** on the bubble and the Remind me row on its card, never as a row in
+   the tray or Coming up, before or after the promise is kept (Tim, 2026-12-22: they're there only to alert you; the
+   app stores them as a reminder linked to the promise, which never lists). *Why:* the tray and Coming up would list
+   every promise twice.
 5. **In Coming up, a reminder sits on its day** (the day on its card, or with none its last ping's day), the row
    showing the bell and its next ping, or nothing on the right with no ping. *Why:* Coming up lists when things happen, as for promises; Tim's Sunday example
    settles the first half.

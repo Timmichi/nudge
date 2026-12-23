@@ -123,13 +123,14 @@ describe("reminders in Coming up", () => {
     expect((await call(a, "POST", `/v1/reminders/${noDayDone}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
     // Its reminder is on by default (spec 7): the promise shows, its reminder doesn't.
     await make(a, { text: "Dinner", day: "2026-12-12", time: "19:00", friendIds: [sam] });
-    // Kept early with Keep it (the app sends no done for the reminder): now it's a reminder of its own (decision 2).
+    // Kept early with a ping still to come: its pings stop with it, and it never becomes a reminder of its own (Tim,
+    // 2026-12-22).
     const lunch = await make(a, { text: "Lunch", day: "2026-12-12", time: "13:00", friendIds: [sam] });
     const kept = await call(a, "POST", `/v1/bubbles/${lunch.json<{ id: string }>().id}/done`, { actionId: randomUUID() });
     expect(kept.statusCode).toBe(200);
 
     const answer = await comingUp(a);
-    expect(listed(answer.days)).toEqual(["2026-12-12: promise Dinner, reminder Stays, reminder Lunch"]);
+    expect(listed(answer.days)).toEqual(["2026-12-12: promise Dinner, reminder Stays"]);
     expect(answer.noDayYet).toEqual([]);
     expect(await comingUp(b)).toEqual({ days: [], months: [], noDayYet: [] });
   });

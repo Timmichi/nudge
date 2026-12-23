@@ -43,7 +43,9 @@ export function pingNote(due: Due): Note {
 }
 
 // Claims the pings due at `now`, each by one run only (skip locked: a second run at the same moment takes none of
-// them). Never a done, deleted or switched-off reminder's, nor one whose promise is deleted.
+// them). Never a done, deleted or switched-off reminder's, nor a promise's once it's deleted or nothing of yours on it
+// is open (Tim, 2026-12-22: a promise's pings are notifications on it; this also stops one left not done by an older
+// app's "Keep it").
 async function claim(pool: pg.Pool, now: Date): Promise<string[]> {
   const claimed = await pool.query<{ id: string }>(
     `with due as (
@@ -54,7 +56,8 @@ async function claim(pool: pg.Pool, now: Date): Promise<string[]> {
        where p.sent_at is null
          and (p.claimed_at is null or p.claimed_at <= $1::timestamptz - make_interval(mins => $2))
          and r.done_at is null and r.deleted_at is null and r.switched_off_at is null
-         and (r.promise_id is null or b.deleted_at is null)
+         and (r.promise_id is null or (b.deleted_at is null and exists (
+           select 1 from bubble_members m where m.bubble_id = r.promise_id and m.user_id = r.user_id and m.state = 'open')))
          and ((p.day + p.time) at time zone u.time_zone) <= $1
          and ((p.day + p.time) at time zone u.time_zone) > $1::timestamptz - make_interval(mins => $3)
        for update of p skip locked

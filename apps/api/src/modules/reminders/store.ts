@@ -99,8 +99,8 @@ export interface TrayReminder extends Reminder {
 export interface ReminderStore {
   // Today's reminders tray on `today` (a Nudge day), soonest first: from its first ping's day until it's ticked or
   // deleted, never with No day yet. Then those ticked during `ticked.today` (your real Nudge day in `ticked.timeZone`),
-  // done, soonest first, until that day ends. A promise's own reminder shows only as the promise's bell until the
-  // promise is kept and you chose Keep it (spec, decision 2).
+  // done, soonest first, until that day ends. A promise's own pings show only as the promise's bell, never here
+  // (spec, decision 2).
   tray(userId: string, today: string, ticked: { timeZone: string; today: string }): Promise<TrayReminder[]>;
   // Coming up's reminders (spec 6): those after `today` (a Nudge day) by their next ping still to come, and those with
   // No day yet, newest first. Never done or deleted; a promise's own reminder as in the tray.
@@ -153,27 +153,19 @@ const soonest = (a: Reminder, b: Reminder): number => {
 };
 
 // The reminders a list shows (the tray, Coming up), from `reminders r` with your id as $1: not deleted and, by
-// default, not done; its friend not deleted, and a promise's own reminder only once the promise is kept and you chose
-// Keep it (spec, decision 2): nothing of it open, some of it done.
+// default, not done; its friend not deleted. Never a promise's own pings: they are notifications on the promise, shown
+// only as its bell (Tim, 2026-12-22).
 const listed = (done = "r.done_at is null") => `reminders r left join friends f on f.id = r.friend_id
-  where r.user_id = $1 and ${done} and r.deleted_at is null
-    and (r.friend_id is null or f.deleted_at is null)
-    and (r.promise_id is null or (
-      r.switched_off_at is null
-      and exists (select 1 from bubbles b where b.id = r.promise_id and b.deleted_at is null)
-      and exists (select 1 from bubble_members m where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'done')
-      and not exists (select 1 from bubble_members m
-                      where m.bubble_id = r.promise_id and m.user_id = $1 and m.state = 'open')))`;
+  where r.user_id = $1 and ${done} and r.deleted_at is null and r.promise_id is null
+    and (r.friend_id is null or f.deleted_at is null)`;
 const listedReminders = listed();
 
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
     async tray(userId, today, ticked) {
       const found = await pool.query<StoredReminder>(
-        // A promise's reminder joins the tray only once the promise is kept and you chose Keep it (spec, decision 2):
-        // nothing of it open, some of it done. Ticked today, it stays, under the others; not one done with its promise
-        // (`withPromise`: "Mark it done too", or `doneWithPromise`), which was never in the tray. A change since
-        // doesn't move it.
+        // Ticked today, it stays, under the others; not one done with its promise (`withPromise`), which was never in
+        // the tray (a promise's own pings never list, above).
         `select ${reminderColumns}
          from ${listed(`(r.done_at is null or (${daySql("r.done_at", "$2")} = $3::date
                          and not coalesce((r.undo ->> 'withPromise')::boolean, false)))`)}`,

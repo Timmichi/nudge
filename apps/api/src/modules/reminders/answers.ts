@@ -16,7 +16,7 @@ interface Undo {
   undoneAt: string | null;
   // Set by a change or a delete since (store.ts): Undo would put back what that change replaced.
   ended?: true;
-  // Done with its promise ("Mark it done too", or kept with no ping left): never in the tray, so not under its Done.
+  // Done with its promise (kept, or "Mark it done too" from older app builds): never in the tray, so not under Done.
   withPromise?: true;
   old: { doneAt: string | null; day: string | null; happensOn: string | null; pings: Ping[] };
 }
