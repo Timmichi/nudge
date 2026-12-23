@@ -138,16 +138,37 @@ private struct TallestFirst: Layout {
     }
 }
 
-/// A day over its notes, small and grey: "Today", "Sunday, Dec 20". Only a label.
+/// A day over its notes, small and grey: "Today", "Sunday, Dec 20". Only a label. On a note's own page, "Saved" shows at
+/// its right once the words are on the server.
 public struct NoteDayLabel: View {
     let day: String
+    let saved: Bool?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init(_ day: String) { self.day = day }
+    /// - Parameter saved: the note's words are on the server; nil in the list, where nothing is being typed.
+    public init(_ day: String, saved: Bool? = nil) {
+        self.day = day
+        self.saved = saved
+    }
 
     public var body: some View {
-        Text(day).font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.inkSoft)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityAddTraits(.isHeader)
+        // The largest text leaves no room beside the day, which would break inside a word.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: NudgeSpace.xs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: NudgeSpace.s))
+        layout {
+            Text(day).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if let saved {
+                // Its room is always kept, so the day never moves when it shows.
+                Text("\(Image(systemName: "checkmark")) Saved")
+                    .font(NudgeFont.body(13.5, .medium, relativeTo: .subheadline)).fixedSize()
+                    .opacity(saved ? 1 : 0).accessibilityHidden(!saved).accessibilityLabel("Saved")
+            }
+        }
+        .foregroundStyle(NudgeColor.inkSoft)
     }
 }
 
