@@ -602,15 +602,23 @@ interface Seen {
   saved: { promise: boolean; reminder: boolean };
 }
 
+// How many of each kind a days look-up found ("6 reminder"), as the result only has them all together; none when it was cut.
+function kindsCounted(result: unknown): string[] {
+  if (result === null) return [];
+  const { of, days } = result as { of: number; days: { items: { type: string }[] }[] };
+  const types = days.flatMap(({ items }) => items.map((i) => i.type));
+  return types.length < of ? [] : [...new Set(types)].map((type) => `${String(types.filter((t) => t === type).length)} ${type}`);
+}
+
 // What a look-up gave the answer to say: its result, and the days it covered, which Claude asked for itself ("over the
 // last 90 days", "in the last 2 weeks").
-function readFrom({ sent, lookup, input }: Look): string[] {
+function readFrom({ sent, lookup, input, result }: Look): string[] {
   if (lookup === null) return [sent];
   if (lookup.name === "friend_numbers") return [sent, `${String(lookup.days)} days`];
   const { when } = input as { when: string };
   // With no days asked for, days covers 14 from today.
-  if (lookup.name === "days" && lookup.when === null) return [sent, "14 days", "2 weeks"];
-  return [sent, when];
+  if (lookup.name === "days" && lookup.when === null) return [sent, "14 days", "2 weeks", ...kindsCounted(result)];
+  return lookup.name === "days" ? [sent, when, ...kindsCounted(result)] : [sent, when];
 }
 
 // What the look-ups found saved, so "Your reminder is set for Thursday" is no claim of a save. Results are JSON, so a
@@ -908,7 +916,8 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     const words = ofSaved && cards.length === 0 ? withoutTimeOffer(said, ask.saved.map((p) => p.what)) : said;
     const asked = askFor(cards, ask, torn);
     const already = { promise: seen.saved.promise || about.length > 0, reminder: seen.saved.reminder || about.some((p) => p.pings.length > 0) };
-    const untrue = claimsSave(words, already) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(talk, seen.texts).length > 0;
+    const names = seen.listed.flatMap((f) => [f.shortName, f.fullName ?? ""]);
+    const untrue = claimsSave(words, already) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(talk, seen.texts, ask.today, names).length > 0;
     const fits = (text: string) => (untrue ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
@@ -1275,8 +1284,9 @@ export async function tell(
   const looked = empty === null ? rounds.flatMap((round) => round.looks) : [];
   looks?.(looked);
   const joined = sent.friends.slice(listed.length).flatMap(({ ref, id }) => ask.friends.filter((f) => f.id === id).map((f) => ({ ...f, ref })));
+  const all = [...listed, ...joined];
   const seen: Seen = {
-    listed: [...listed, ...joined],
+    listed: all,
     notes: sent.notes,
     found: sent.found,
     looked: looked.length > 0,

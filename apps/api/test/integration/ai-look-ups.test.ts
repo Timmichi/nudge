@@ -244,6 +244,36 @@ describe("an answer made from look-ups", () => {
     expect(await say(fake([uses(days), talk(said)]).ai)).toMatchObject({ line: said });
   });
 
+  // Review of 2026-12-23. Break: "Mike 3" read as a count nobody gave, or as what backs up another.
+  it("knows the names in your list", async () => {
+    const mike = { friends: [{ id: noah, shortName: "Mike 3" }] };
+    expect(await say(fake([talk("Mike 3 likes sushi.")]).ai, "Who likes sushi?", mike)).toMatchObject({ line: "Mike 3 likes sushi." });
+    expect(await say(fake([talk("You've met Noah 3 times.")]).ai, "Who likes sushi?", mike)).toEqual({ outcome: "cannot_help" });
+  });
+
+  // From /code-review. Break: a true count of one kind dropped, as the result only counts everything on those days.
+  it("lets the words count the reminders a look-up found, and no more", async () => {
+    for (const what of ["Buy tape", "Pay rent", "Water the ferns", "Call the vet", "Post the parcel", "Renew the pass"]) {
+      const made = await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what, pings: [{ day: "2036-11-24", time: "09:00" }] });
+      expect(made.statusCode).toBe(201);
+    }
+    const lunch = { id: randomUUID(), kind: "promise", friendIds: [priya], day: "2036-11-24", time: "12:00", text: "Lunch", countsAs: "meet_up" };
+    expect((await call(a, "POST", "/v1/bubbles", lunch)).statusCode).toBe(201);
+    const days: [string, object] = ["days", { when: "on Monday" }];
+    const answer = (words: string) => say(fake([uses(days), talk(words)]).ai, "What's on Monday?");
+    expect(await answer("You have six reminders on Monday.")).toMatchObject({ line: "You have six reminders on Monday." });
+    expect(await answer("You have nine reminders on Monday.")).toEqual({ outcome: "cannot_help" });
+    // It found no nudges. Break: that 0 taken for a count of anything.
+    expect(await answer("You have 0 reminders on Monday.")).toEqual({ outcome: "cannot_help" });
+  });
+
+  // From /code-review. Break: a look-up that failed read as one that found none, so "0 reminders" passes.
+  it("counts nothing in a look-up that failed", async () => {
+    const down = { query: pool.query.bind(pool), connect: () => Promise.reject(new TypeError("down")) } as unknown as pg.Pool;
+    const failed = fake([uses(["days", { when: "" }]), talk("You have 0 reminders.")]);
+    expect(await say(failed.ai, "What's on?", { friends: [] }, down)).toEqual({ outcome: "cannot_help" });
+  });
+
   // Decision 16's sharing rule holds for a note a look-up read. Break: a text to Noah repeating what only you may see.
   it("drops a draft that repeats a note a look-up found, when it's for you only", async () => {
     const ideas = (...texts: string[]) => answers({ kind: "ideas", ideas: texts.map((text) => ({ text, details: "", countsAs: "text", friends: ["f1"] })) });
