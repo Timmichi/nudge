@@ -203,8 +203,8 @@ public struct DayStrip: View {
                         }
                     }
                 }
-                // The prototype's: 10 pt under the title, 5 above the board.
-                .padding(.top, 10).padding(.bottom, 5)
+                // 10 pt under the title, the prototype's.
+                .padding(.top, 10).padding(.bottom, NudgeChrome.underDays)
             }
             // Lined up with the header above it.
             .contentMargins(.horizontal, NudgeChrome.headerSide, for: .scrollContent)

@@ -90,12 +90,21 @@ struct FloatingBubbles: View {
 
     /// The line under the bubbles is as tall as the strip's pill, which grows with larger text.
     @ScaledMetric(relativeTo: .footnote) private var lineHeight: CGFloat = StripPill.height
-    /// The lowest a bubble's bottom comes, in the board's points: above the line under the bubbles, with a clear gap
-    /// above and below it, while something can show there; otherwise just above the reminders tray.
-    private func floor(line: Bool) -> CGFloat {
-        let under = line ? lineHeight + 2 * NudgeSpace.underBubbles : NudgeSpace.s
-        return board.height - under / max(scale, 0.1)
+    /// The lowest a strip bubble's bottom comes, in the board's points: above the "N more" pill, with a clear gap above
+    /// and below it.
+    private var stripFloor: CGFloat { height - (lineHeight + 2 * NudgeSpace.underBubbles) / max(scale, 0.1) }
+
+    /// The lowest a cluster bubble's bottom comes: as far above the reminders tray, or the hint's words while they show,
+    /// as the board's top is below the day strip's buttons. So halfway down the board is halfway down the clear space.
+    private var clusterFloor: CGFloat {
+        // The tray starts `s` below the board. The hint's words reach about `s` above the middle of their line.
+        let under = hint == nil ? -NudgeSpace.s : NudgeSpace.underBubbles + lineHeight / 2 + NudgeSpace.s
+        return height - (under + NudgeChrome.underDays) / max(scale, 0.1)
     }
+
+    /// From the board's top to its end on screen, in the board's points: more than the board's own height on a phone with
+    /// room to spare, where bubbles kept to the board would sit too high.
+    private var height: CGFloat { max(board.height, area.height / max(scale, 0.1)) }
 
     /// The bubble being held and what it's over.
     private struct Hold {
@@ -241,7 +250,7 @@ struct FloatingBubbles: View {
             }
         }
         // Larger text or a new width rescales the board: the floor and the strip move with it.
-        .onChange(of: [scale, width, lineHeight, hint == nil ? 0 : 1]) {
+        .onChange(of: [scale, width, area.height, lineHeight, hint == nil ? 0 : 1]) {
             arrange(bubbles.map(\.id), fresh: false)
         }
         // iOS cancelled the drag (the phone locked): a swipe to another day springs back, a scroll stops.
@@ -269,9 +278,8 @@ struct FloatingBubbles: View {
         .onDisappear { motion.stop() }
     }
 
-    /// A new bubble counts as coming in from off the right edge, at half height. The board ends above the line under
-    /// the bubbles, over the reminders tray: no bubble goes below it. Five or more go on the strip, across the screen's
-    /// whole width.
+    /// A new bubble counts as coming in from off the right edge, at half height. No bubble goes below the floor. Five or
+    /// more go on the strip, across the screen's whole width.
     private func arrange(_ ids: [String], fresh: Bool) {
         let entry = CGPoint(x: board.width * 1.2, y: board.height / 2)
         // From the strip (at the screen's edge) to the centred cluster, or back: the board's points start somewhere
@@ -279,14 +287,13 @@ struct FloatingBubbles: View {
         let next = ids.count > 4 ? 0 : HoldLayout.boardInset(area: area, board: board, scale: scale)
         if next != inset { motion.shift(by: (inset - next) / max(scale, 0.1)) }
         if ids.count > 4 {
-            let floor = floor(line: true)
-            let zone = CGSize(width: max(board.width, width / max(scale, 0.1)), height: floor)
+            let zone = CGSize(width: max(board.width, width / max(scale, 0.1)), height: stripFloor)
             motion.arrangeStrip(
-                ids, zone: zone, entry: entry, floor: floor, fresh: fresh, teasing: !scrolledOnce,
+                ids, zone: zone, entry: entry, floor: stripFloor, fresh: fresh, teasing: !scrolledOnce,
                 inPlace: arrivesInPlace && !placed)
         } else {
             motion.arrange(
-                ids, on: spots, entry: entry, floor: floor(line: hint != nil), width: board.width,
+                ids, on: spots, entry: entry, floor: clusterFloor, width: board.width,
                 inPlace: arrivesInPlace && !placed)
         }
         placed = true
