@@ -4,14 +4,17 @@ import XCTest
 /// "Nudge Journeys" scheme, like the other journeys. The simulator needs its on-screen keyboard (I/O › Keyboard ›
 /// Connect Hardware Keyboard off).
 final class ReminderJourneyTests: XCTestCase {
-    /// Spec 1 and 4, and the quick card (Tim, 2026-12-21): ＋ Reminder opens the card for Just me with the keyboard up
-    /// in WHAT, Save faint until WHAT has words, the server's default ping on the time chip, and Details hidden until
-    /// "+ Details", which opens without the card growing; saved, it's in the tray with the button's count at 1. Its ping is still to come (an hour from now), so ticking it asks
-    /// "It still pings you …"; Mark it done takes it out, with the Undo pill, and the count goes to 0. Undo brings
-    /// it back into the tray, which stays up, and ＋ Reminder made with the tray up comes back to it (Tim, 2026-12-21).
-    /// Break: the card opening without the keyboard, the words back in a WHAT box under a small title (Tim,
-    /// 2026-12-22), the card growing when Details opens, the tray not reading Today's reminders, the tick
-    /// marking it done without asking, the row staying after Mark it done, or Undo or the card closing the tray.
+    /// Spec 1 and 4, and design A (Tim, 2026-12-22): ＋ Reminder opens the card for Just me with the keyboard up in the
+    /// title, Save faint until it has words, the day as Today with "No ping" (a reminder pings only when it has a time),
+    /// and Details hidden until "+ Details", which opens without the card growing. A long title wraps while typing with
+    /// the keyboard up and Save where it was. "+ Add a ping" opens the ping tray; ✓ puts "Pings you today at …" on the
+    /// card. Saved, it's in the tray with the button's count at 1. Its ping is still to come, so ticking it asks "It
+    /// still pings you …"; Mark it done takes it out, with the Undo pill, and the count goes to 0. Undo brings it back
+    /// into the tray, which stays up, and ＋ Reminder made with the tray up comes back to it, with no ping, on today's
+    /// tray (Tim, 2026-12-21). Break: the card opening without the keyboard, a ping made up for a day with no time, the
+    /// card jumping or the keyboard dropping on a long title, the ping tray not adding the ping, the tray not reading
+    /// Today's reminders, the tick marking it done without asking, the row staying after Mark it done, or Undo or the
+    /// card closing the tray.
     @MainActor
     func testMakeAReminderSeeItInTheTrayAndTickIt() throws {
         let app = XCUIApplication()
@@ -36,16 +39,50 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["WHAT"].exists, "No WHAT box under the title")
         XCTAssertFalse(app.buttons["Save reminder"].isEnabled, "Save should wait for WHAT to have words")
         XCTAssertTrue(app.buttons["+ Details"].exists, "Details should wait behind + Details")
+        let saveAt = app.buttons["Save reminder"].frame.minY
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.exists,
+            "The card should start on today")
+        XCTAssertTrue(app.staticTexts["No ping"].exists, "A day with no time has no ping")
+
+        // Tim's rule for every text field: a long title wraps to 2-3 lines while typing, the keyboard stays, and the
+        // card keeps Save where it was.
+        let long = "Call the dentist about moving the cleaning to a morning after the holidays, and ask about the bill"
+        app.typeText(long)
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up while the title wraps")
+        XCTAssertEqual(app.buttons["Save reminder"].frame.minY, saveAt, "A long title shouldn't move Save")
+        XCTAssertEqual(title.value as? String, long, "Every word typed should be in the title")
+        attachScreenshot(named: "1a-long-title")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: long.count))
+        // Pasted words near the 140 limit: all of them land, the card holds, and the keyboard stays.
+        let pasted = String((long + ", and bring the new insurance card and the forms they sent last week").prefix(138))
+        UIPasteboard.general.string = pasted
+        title.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "Holding the title should offer Paste")
+        paste.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"]
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        let landed = expectation(for: NSPredicate(format: "value == %@", pasted), evaluatedWith: title)
+        wait(for: [landed], timeout: 5)
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard should stay up after a paste")
+        XCTAssertEqual(app.buttons["Save reminder"].frame.minY, saveAt, "A pasted title shouldn't move Save")
+        attachScreenshot(named: "1c-pasted-title")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: pasted.count))
         app.typeText("Call the dentist")
-        let time = app.buttons["Remind me"]
-        XCTAssertTrue(time.waitForExistence(timeout: 5), "The card should have the time chip")
-        // "Today" until the server's default is read, then its time.
-        let readDefault = expectation(for: NSPredicate(format: "value ENDSWITH 'M'"), evaluatedWith: time)
-        wait(for: [readDefault], timeout: 5)
         attachScreenshot(named: "1-card")
 
+        // + Add a ping opens the ping tray in the keyboard's place; ✓ keeps the ping it starts on.
+        app.buttons["Add a ping"].tap()
+        XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "The ping tray should open")
+        XCTAssertTrue(app.buttons["That day"].exists, "How early should start on That day")
+        attachScreenshot(named: "1b-ping-tray")
+        tapOnceStill(app.buttons["Keep it"])
+        let ping = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings you today at'")).firstMatch
+        XCTAssertTrue(ping.waitForExistence(timeout: 5), "✓ should put the ping on the card")
+        XCTAssertTrue(app.buttons["Another ping"].exists, "+ Another ping should stay on the card")
+
         // + Details opens the field in room the card already had, so Save doesn't move.
-        let saveAt = app.buttons["Save reminder"].frame.minY
         app.buttons["+ Details"].tap()
         app.typeText("Ask about the cleaning")
         XCTAssertEqual(app.buttons["Save reminder"].frame.minY, saveAt, "The card should keep its height")
@@ -87,6 +124,49 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "Back from the card, the tray should be up again")
         XCTAssertTrue(app.buttons["Buy milk"].waitForExistence(timeout: 5), "The tray should list the new one")
         attachScreenshot(named: "4c-back-from-the-card")
+        // Buy milk has today and no ping: ticking it asks nothing.
+        app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "Mark done", "Buy milk")).firstMatch
+            .tap()
+        XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "With no ping, it's just done")
+    }
+
+    /// Design A: a reminder can ping more than once, each as early as you pick. Break: "The day before" tapped in the
+    /// ping tray and ✓ keeping the ping on that day (2026-12-22: the tap's second change undid its first).
+    @MainActor
+    func testEachPingIsKeptAsEarlyAsPicked() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Which day is it for?"].waitForExistence(timeout: 5), "The day page should open")
+        // A month away, so a week before is still to come.
+        app.buttons["Next month"].tap()
+        let day = try XCTUnwrap(Calendar.current.date(byAdding: .month, value: 1, to: .now))
+        let name = day.formatted(.dateTime.month(.wide).day())
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose'")).firstMatch.tap()
+
+        for (choice, sentence) in [
+            ("That day", "Pings you that day"), ("The day before", "Pings you the day before"),
+            ("A week before", "Pings you a week before"),
+        ] {
+            let add = app.buttons.matching(NSPredicate(format: "label IN {'Add a ping', 'Another ping'}")).firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 5), "The card should offer a ping")
+            add.tap()
+            let pill = app.buttons[choice]
+            XCTAssertTrue(pill.waitForExistence(timeout: 5), "The ping tray should offer \(choice)")
+            tapOnceStill(pill)
+            XCTAssertTrue(pill.isSelected, "\(choice) should be picked once tapped")
+            tapOnceStill(app.buttons["Keep it"])
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", sentence)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "The card should say \(sentence)")
+        }
+        attachScreenshot(named: "5-three-pings")
     }
 
     /// Decision 7: iOS asks to send notifications right after the first save that will ping, not at launch; turned
@@ -105,7 +185,11 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertFalse(dontAllow.exists, "iOS shouldn't ask before a reminder that pings")
         plus.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
-        app.typeText("Call the dentist\n")
+        // Tim, 2026-12-22: a day with no time doesn't ping, so it gets a ping first.
+        app.typeText("Call the dentist")
+        app.buttons["Add a ping"].tap()
+        tapOnceStill(app.buttons["Keep it"])
+        app.buttons["Save reminder"].tap()
 
         XCTAssertTrue(dontAllow.waitForExistence(timeout: 10), "iOS should ask right after the save (uninstall first)")
         attachScreenshot(named: "8-ask")
@@ -306,6 +390,9 @@ final class ReminderJourneyTests: XCTestCase {
         app.typeText("Read the book")
         app.buttons["+ Details"].tap()
         app.typeText("Chapter 3")
+        // A ping, so the row has a time (a day alone has none, Tim 2026-12-22).
+        app.buttons["Add a ping"].tap()
+        tapOnceStill(app.buttons["Keep it"])
         app.buttons["Save reminder"].tap()
         let button = app.buttons["Reminders, 1 left"]
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
@@ -350,7 +437,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(later.exists, "The small tray should offer the days ahead")
         later.tap()
         attachScreenshot(named: "11-time-in-tray")
-        app.buttons["Keep it"].tap()
+        tapOnceStill(app.buttons["Keep it"])
         XCTAssertTrue(
             app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "✓ should move it to that day, off today")
     }
@@ -675,6 +762,18 @@ final class ReminderJourneyTests: XCTestCase {
         app.buttons["Back"].tap()
         app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
             .max { $0.frame.minY < $1.frame.minY }?.tap()
+    }
+
+    /// Taps once `element` has stopped moving: a tap on a tray still sliding in lands where the button was.
+    @MainActor
+    private func tapOnceStill(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) should be there to tap")
+        var before = CGRect.null
+        for _ in 0..<20 where before != element.frame {
+            before = element.frame
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        element.tap()
     }
 
     private func attachScreenshot(named name: String) {
