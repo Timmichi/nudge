@@ -339,10 +339,11 @@ export async function friendRhythms(db: Db, userId: string, bubble: YourBubble):
   return found.rows[0]?.now ?? "[]";
 }
 
-// The latest promise change of a bubble still standing, for a resent tap; null when there's none.
+// The latest promise change of a nudge still standing, for a resent tap; null when there's none (a promise made as
+// one keeps a row too, with no nudge for Undo to give back: take-back.ts).
 async function promisedChange(db: Db, bubbleId: string): Promise<string | null> {
   const found = await db.query<{ id: string }>(
-    `select id from bubble_changes where bubble_id = $1 and kind = 'promised' and undone_at is null
+    `select id from bubble_changes where bubble_id = $1 and kind = 'promised' and undone_at is null and old ? 'nudge'
      order by created_at desc limit 1`,
     [bubbleId],
   );

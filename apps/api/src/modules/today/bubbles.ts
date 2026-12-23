@@ -4,6 +4,7 @@ import { readBubbles, type YourBubble } from "../promises/read.js";
 import { changeStore, type ChangeStore } from "../promises/change.js";
 import { doneStore, type DoneStore } from "../promises/done.js";
 import { undoStore, type UndoStore } from "../promises/undo.js";
+import { takeBackStore, type TakeBackStore } from "../promises/take-back.js";
 import { callOffStore, type CallOffStore } from "../promises/call-off.js";
 import { makeReminderStore, type MakeReminderStore } from "../reminders/make-reminder.js";
 import { newDayStore, type NewDayStore } from "../promises/new-day.js";
@@ -27,6 +28,7 @@ export interface BubbleStore
     ChangeStore,
     DoneStore,
     UndoStore,
+    TakeBackStore,
     CallOffStore,
     MakeReminderStore,
     NewDayStore,
@@ -67,6 +69,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...changeStore(pool),
     ...doneStore(pool),
     ...undoStore(pool),
+    ...takeBackStore(pool),
     ...callOffStore(pool),
     ...makeReminderStore(pool),
     ...newDayStore(pool),

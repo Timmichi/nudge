@@ -5,6 +5,7 @@ import { isFriendId } from "../friends/friends.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
 import { promiseReminderOf, savePromiseReminder, type ReminderChoice } from "../reminders/promise-reminder.js";
 import { hideReminder, read } from "../reminders/store.js";
+import { rememberMade } from "./take-back.js";
 
 // A new promise (POST /v1/bubbles). Dates are your local dates; time is clock time (HH:MM).
 export interface NewPromise {
@@ -73,7 +74,7 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
   return {
     make(userId, today, now, p) {
       return inTransaction(pool, async (db) => {
-        // One swap at a time for you, so two promises can't both replace the same reminder.
+        // One swap or take-back at a time for you, so two promises can't both replace the same reminder.
         if (p.fromReminderId !== null) await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         // A resend of this promise; any other bubble of yours with that id (a nudge) isn't one.
         const already = await readBubble(db, userId, p.id);
@@ -104,7 +105,9 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
         await addRows(db, userId, p.id, p.friendIds, today);
         await savePromiseReminder(db, userId, now, p, reminder);
         if (replaced !== null) await hideReminder(db, userId, replaced.id, now);
-        return { made: "new", bubble: await reread(db, userId, p.id) };
+        const bubble = await reread(db, userId, p.id);
+        await rememberMade(db, userId, now, bubble, replaced?.id ?? null);
+        return { made: "new", bubble };
       });
     },
   };

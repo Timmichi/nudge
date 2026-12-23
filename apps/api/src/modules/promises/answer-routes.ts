@@ -72,6 +72,7 @@ const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
 const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), ...ClearedStreak });
 const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
 const MadeReminderShape = z.object({ bubble: BubbleShape, reminder: ReminderShape });
+const TakenBackShape = z.object({ reminder: ReminderShape.nullable() });
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
 // The new promise's own id (a resend makes one), its day and an optional time.
@@ -331,6 +332,30 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "too_late") return reply.code(409).send({ error: "too_late" });
         return present(result.bubble, todayFor(account, moment));
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/take-back",
+      {
+        schema: {
+          operationId: "takeBackPromise",
+          summary: "Take back a promise just made, and bring back the reminder it replaced",
+          description:
+            "The promise goes to Recently deleted, on its day too, and leaves nothing in stars or the streak. reminder: the " +
+            "one it was made from with fromReminderId, back as it was; null when there was none. Works for about 10 s, " +
+            "and only while nothing has changed the promise (409 too_late, and nothing changes). Already taken back: " +
+            "the same answer.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          response: { 200: TakenBackShape, 401: Unauthorized, 404: NotFound, 409: TooLate },
+        },
+      },
+      async (request, reply) => {
+        const result = await bubbles.takeBack(request.userId, clock(), request.params.id);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "too_late") return reply.code(409).send({ error: "too_late" });
+        return { reminder: result.reminder };
       },
     );
   };

@@ -188,6 +188,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
     func undoChange(_ input: Operations.undoChange.Input) async throws -> Operations.undoChange.Output
+    /// Take back a promise just made, and bring back the reminder it replaced
+    ///
+    /// The promise goes to Recently deleted, on its day too, and leaves nothing in stars or the streak. reminder: the one it was made from with fromReminderId, back as it was; null when there was none. Works for about 10 s, and only while nothing has changed the promise (409 too_late, and nothing changes). Already taken back: the same answer.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/take-back`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/take-back/post(takeBackPromise)`.
+    func takeBackPromise(_ input: Operations.takeBackPromise.Input) async throws -> Operations.takeBackPromise.Output
     /// Skip a nudge: no, for good, at no cost
     ///
     /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
@@ -924,6 +931,21 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Take back a promise just made, and bring back the reminder it replaced
+    ///
+    /// The promise goes to Recently deleted, on its day too, and leaves nothing in stars or the streak. reminder: the one it was made from with fromReminderId, back as it was; null when there was none. Works for about 10 s, and only while nothing has changed the promise (409 too_late, and nothing changes). Already taken back: the same answer.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/take-back`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/take-back/post(takeBackPromise)`.
+    internal func takeBackPromise(
+        path: Operations.takeBackPromise.Input.Path,
+        headers: Operations.takeBackPromise.Input.Headers = .init()
+    ) async throws -> Operations.takeBackPromise.Output {
+        try await takeBackPromise(Operations.takeBackPromise.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Skip a nudge: no, for good, at no cost
