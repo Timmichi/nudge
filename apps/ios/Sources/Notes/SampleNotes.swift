@@ -14,6 +14,7 @@
         @State private var friends: FriendsStore
         @State private var photos = ContactPhotos()
         @State private var page: NotePageStore?
+        @State private var keyboard = EarlyKeyboard()
         @Namespace private var zoom
 
         init() {
@@ -35,7 +36,7 @@
         var body: some View {
             NavigationStack {
                 NotesTab(notes: notes, friends: friends, photos: photos) {
-                    page = notes.newPage($0)
+                    write($0)
                 } open: {
                     page = notes.page($0)
                 }
@@ -49,12 +50,13 @@
                     chrome: chrome, speaking: nil, remindersLeft: 0,
                     tray: AnyView(
                         ReminderTray(count: 0, add: {}, onClose: { chrome.trayOpen = false }) { EmptyView() }),
-                    onPromise: {}, onNote: { page = notes.newPage() }, onSend: { _ in }, onSoon: { _ in },
+                    onPromise: {}, onNote: { write() }, onSend: { _ in }, onSoon: { _ in },
                     drawer: { Drawer(name: "You", initials: nil, streak: 41, stars: 45) { chrome.drawerOpen = false } }
                 )
                 .navigationDestination(item: $page) { page in
                     NotePageView(
-                        store: page, list: notes, friends: friends, photos: photos, speaking: nil, chrome: chrome)
+                        store: page, list: notes, friends: friends, photos: photos, speaking: nil, chrome: chrome,
+                        keyboard: keyboard)
                 }
                 .swipeBack()
             }
@@ -64,6 +66,11 @@
                 await friends.load()
                 await notes.load()
             }
+        }
+
+        private func write(_ words: String = "") {
+            let page = notes.newPage(words)
+            keyboard.raise(for: page) { self.page = page }
         }
     }
 

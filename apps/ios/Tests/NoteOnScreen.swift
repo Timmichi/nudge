@@ -15,13 +15,16 @@ import Testing
         let notes: NoteListStore
         let friends: FriendsStore
         let chrome: ChromeState
+        let keyboard: EarlyKeyboard
 
         var body: some View {
             NavigationStack {
                 Color.clear.navigationDestination(item: $opened.page) { page in
                     NotePageView(
                         store: page, list: notes, friends: friends, photos: ContactPhotos(), speaking: nil,
-                        chrome: chrome)
+                        chrome: chrome, keyboard: keyboard
+                    )
+                    .id(page.id)
                 }
             }
             .environment(\.scenePhase, opened.phase)
@@ -30,6 +33,7 @@ import Testing
 
     let opened = Opened()
     let chrome = ChromeState()
+    let keyboard = EarlyKeyboard()
     let server = FakeServer([.json(.ok, #"{"notes":[],"more":false}"#)])
     let notes: NoteListStore
     let window: UIWindow
@@ -40,7 +44,8 @@ import Testing
         notes = NoteListStore(api: api, account: UUID().uuidString, friends: { [] }, clock: ManualClock())
         window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
         window.rootViewController = UIHostingController(
-            rootView: Screen(opened: opened, notes: notes, friends: FriendsStore(api: api), chrome: chrome))
+            rootView: Screen(
+                opened: opened, notes: notes, friends: FriendsStore(api: api), chrome: chrome, keyboard: keyboard))
         window.makeKeyAndVisible()
         await notes.load()
         try await Task.sleep(for: .milliseconds(200))
@@ -62,6 +67,22 @@ import Testing
         return page.bounds.inset(by: page.adjustedContentInset).contains(
             field.convert(field.caretRect(for: cursor), to: page))
     }
+
+    /// Opens a new note's page as the app does, with the keyboard first.
+    func write(_ words: String = "") -> NotePageStore {
+        let page = notes.newPage(words)
+        keyboard.raise(for: page) { [opened] in opened.page = page }
+        return page
+    }
+
+    /// The field with the keyboard.
+    func typingIn(_ view: UIView? = nil) -> UIView? {
+        let view = view ?? window
+        return view.isFirstResponder ? view : view.subviews.lazy.compactMap { [self] in typingIn($0) }.first
+    }
+
+    /// The page is still growing out of the button or its row, or shrinking back.
+    var isMoving: Bool { Self.pages(window.rootViewController)?.transitionCoordinator != nil }
 
     /// What iOS does when you swipe back from the page: it goes without Done or back being tapped.
     func swipeBack() async throws {
