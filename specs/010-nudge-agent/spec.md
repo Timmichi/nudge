@@ -51,9 +51,9 @@ keeps this list: a new tool, or a new field on one, is a spec change for your OK
 3. **Speed targets for look-ups.** Today a typical reply is under 2 seconds and the 95th percentile under 4. A reply
    that looks something up waits for 2 or 3 calls in a row, so it gets its own targets: typical under 3.5 seconds,
    95th percentile under 6. Messages without a look-up keep today's targets.
-4. **Voyage waits.** Claude picks its own search words ("sushi", "omakase", "Japanese") instead of Nudge finding notes
-   by meaning with Voyage AI (spec 015). Voyage, its table and the new consent words come later, only if the look-up
-   evals show search words missing real notes.
+4. **The chat doesn't use Voyage.** Claude picks its own search words ("sushi", "omakase", "Japanese") instead of Nudge
+   finding notes by meaning. Voyage AI serves only Notes search (spec 015, "Searching notes"); the chat would use it only
+   if the look-up evals show search words missing real notes.
 5. **Write tools next, one at a time.** The order in `tools.md`: change, call off, done, delete, then restore. Each
    needs its card drawn and OK'd, and a new card kind in the chat's answer (an API change), so each comes back to you
    as its own spec change. Not chosen: letting the chat change things without a card.
@@ -644,9 +644,10 @@ way past, and each has a test.
    field, where press and hold already moves the cursor; the founder reads reports within a few days. The support email
    is published in Settings › Help and on the App Store page.
    **Settings › Privacy** (Tim, 2026-12-21): a Privacy group with one switch, "Let Nudge use AI", subtitle "Your
-   words, notes and plans go to Anthropic (Claude)". Off saves Not now at once, with no confirm; under it, "Nothing
-   goes to Anthropic. Nudge asks again the next time you send it a message." (Naming MongoDB (Voyage AI) here waits
-   with spec 015's "Notes found by meaning", now later.) On shows the consent sheet first, and only
+   words, notes and plans go to Anthropic (Claude). Your notes about friends and your note searches also go to Voyage
+   AI." (the second sentence only for an Allow on version 3; Tim, 2026-12-23). Off saves Not now at once, with no
+   confirm; under it, "Nothing goes to Anthropic or Voyage AI. Nudge asks again the next time you send it a message."
+   On shows the consent sheet first, and only
    Allow turns it on ("You can turn it off at any time and still make everything by hand." under it).
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Pasted or spoken text is never cut:
@@ -674,8 +675,13 @@ way past, and each has a test.
 10. **Logs.** Each call's facts (who, when, purpose, result, tokens, cost) live as long as the account. Its words
     (your message and the answer) are kept 14 days for debugging, then cleared by the nightly job, and cleared at
     once when the account is deleted. The privacy policy says: sent to Anthropic to talk with you about your friends and plans, make your cards, ideas, texts and nightly nudges, and sort your notes by who they're about (talk first, spec 015), not used for
-    training, deleted by Anthropic within 30 days unless flagged by their safety systems. MongoDB (Voyage AI) joins
-    the policy only if spec 015's "Notes found by meaning" is built (later, 2026-12-22).
+    training, deleted by Anthropic within 30 days unless flagged by their safety systems. It adds, for Notes search (Tim,
+    2026-12-23): "When you search your notes, Nudge can find ones that mean the same thing in other words. For that,
+    your notes about friends and what you type in Notes search go to Voyage AI, a MongoDB company. Phone numbers and
+    email addresses are taken out first. Notes that aren't about a friend, notes and searches with crisis words, and
+    facts you removed are never sent. Voyage AI doesn't train on them and deletes them right after reading them. It
+    keeps a record that a request was made, without your words. Nudge keeps the numbers Voyage AI sends back for each
+    note until you delete the note or your account."
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets, with every chat message, your friends to pick from: each one's plain short name under a label ("f1"),
     and the full name of a friend whose first name another friend has ("Sam Kim", "Sam Lee"), all of them up to 50,
@@ -734,15 +740,18 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   about your friends and plans, turn what you say into cards, suggest ideas and texts, sort your notes by who they're
   about, and each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first
   names, your notes, and your recent plans with them (what, when, and how they went). Anthropic doesn't train on it
-  and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." (Version 2. The
-  sentence naming MongoDB (Voyage AI), version 3, waits with spec 015's "Notes found by meaning", now later.) Was: "…to turn what you
+  and deletes it within 30 days, unless its safety systems flag it, which it may keep longer. So you can
+  search notes by meaning, Nudge also sends your notes about friends and your note searches to Voyage AI, a MongoDB
+  company. Voyage AI doesn't train on them and deletes them right after reading them." (Version 3, Tim, 2026-12-23;
+  version 2 ends before "So you can search".) Was: "…to turn what you
   say into cards, suggest ideas and texts, and each night to suggest nudges for your friends. For that we send
   Anthropic your words, your friends' first names, what you've noted about them, and your recent plans…". Buttons
   **Allow** and **Not now**. Settings › Privacy can change it later. Allow sends which words the sheet showed, as a
-  number (1 for the words before talk first, 2 for talk first's and these, one more each time the words change;
-  `CONSENT_VERSION` in `modules/me/users.ts` and the app's `AgentConsentSheet.version`), and the server keeps
-  it. An Allow on older words counts as none: the chat answers `no_consent`, so the sheet shows the new words (Tim,
-  2026-12-21).
+  number (1 for the words before talk first, 2 for talk first's, 3 for the ones naming Voyage AI, one more each time the
+  words change; the app's `AgentConsentSheet.version`), and the server keeps it. The chat and the rest of Nudge's AI
+  need 2 or more (`CONSENT_VERSION` in `modules/me/users.ts`): an Allow on older words counts as none, and the chat
+  answers `no_consent`, so the sheet shows the new words (Tim, 2026-12-21). Sending anything to Voyage AI needs 3
+  or more, so an Allow on version 2 keeps the chat and nothing goes to Voyage AI (spec 015, "Searching notes").
 
 **What Allow covers** (Tim, 2026-12-16: "Yeah, this is all fine."; nightly ideas and rerolls added 2026-12-21,
 `docs/decisions/2026-12-21-allow-covers-nightly.md`): the chat, tidying speech, Text drafts, rerolls and the nightly
@@ -953,8 +962,8 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
   rhythm for all 90 days); a look-up listing catch-ups ("what did Noah and I do last month?"), Me lines in
   `find_notes`, and birthdays in `days` (decision 11 keeps the birthday field from the AI today); an index on
   note words once a search takes over 50 ms in `ai_calls.lookups`; a live "Looking at your notes…" while it runs,
-  which needs real streaming (below). Notes found by meaning with Voyage, if the look-up evals show search words
-  missing real notes (`specs/015-notes`).
+  which needs real streaming (below). The chat finding notes by meaning with Voyage, as Notes search
+  does, if the look-up evals show search words missing real notes (`specs/015-notes`).
 - Real streaming (agent feel): the server sends the reply as the model writes it. It needs the answer checks to work
   on a reply still being written, with cards held back until the whole answer passes.
 - The "New" badge in What Nudge knows (board frame 6): needs the day each item joined.

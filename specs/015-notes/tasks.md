@@ -73,25 +73,16 @@ How you talk (spec, "How you talk", 2026-12-22). In this order; each a small PR.
   matching style and never commenting on feelings; eval cases written, run by hand.
 - [ ] **V6. The How you talk group** on the What Nudge knows page (after spec 010's A7), with its line under it.
 
-Later
-Notes found by meaning (spec, "Notes found by meaning (later)"). Moved here on 2026-12-22: the chat's notes look-up
-(spec 010, tasks L0 to L9) comes first, and these are built only if its evals show search words missing real notes.
-In this order: nothing goes to Voyage until M4's consent words are allowed, so M2 and M3 are safe to merge before it.
-- [ ] **M0. F: OK `note_line_vectors` and `ai_calls` `embed`** (spec, "For Tim's OK"). Then, before M2 is switched on
-  in production: the Atlas setup steps, and a check that production's Supabase offers `vector` 0.8 or later
-  (staging offers 0.8.2).
-- [ ] **M1. pgvector everywhere, and the table.** The local and CI Postgres images gain pgvector (today
-  `postgres:17-alpine`, which has none; CI pulls from Amazon's mirror since Docker Hub refused GitHub on 2026-12-16,
-  so find a mirror with pgvector first), the migration (`vector` in Supabase's `extensions` schema), `embed`.
-  Shows: deleting a line or an account deletes its vector.
-- [ ] **M2. Lines get their vector in the reading pass** (a Voyage client, faked in tests). Shows: a tagged line gets
-  one vector, once; an edit replaces it; a stale answer after a fast edit is dropped; crisis, untagged, Me-only and
-  known lines are never sent; nothing is sent before an Allow on version 3; Voyage down leaves the lines for the next
-  pass and nothing else fails.
-- [ ] **M3. The backfill job.** Shows: every waiting line of an allowed user gets a vector; a second run sends nothing.
-- [ ] **M4. The consent words, version 3** (spec 010 "Fixed words", the Settings subtitle, `CONSENT_VERSION` and
-  `AgentConsentSheet.version` to 3; a NudgeUI copy change, F's OK on the screenshot).
-- [ ] **M5. The chat's lookup by meaning, and the golden set.** Shows: the golden pairs found from stored vectors;
-  "Mom loves gardening" kept out by the floor; Voyage slow past 1 second still answers by words; a friend with 40
-  lines or fewer sends nothing to Voyage.
-- [ ] **M6. F (or an agent): the live golden run by hand**, which sets the floor and checks 512 against 1024.
+Searching notes (spec, "Searching notes"; 2026-12-23)
+Nothing goes to Voyage AI until there's a key and an Allow on version 3, so every task here is safe to merge before both.
+- [ ] **M1. Several friends in the word search.** Shows: notes about both come before notes about one, page after page;
+  a friend with no words lists their lines; an app that sends one friend gets what it always did.
+- [ ] **M2. The table, the Voyage client and the pass that fills it** (the client faked in tests). Shows, each seen
+  failing first: lines about nobody, only about you, on a deleted page, with crisis words, or whose fact you removed are
+  never sent; a phone number goes as "[phone]"; an Allow on version 2 sends nothing and keeps the chat; new words get
+  new numbers and stale ones are never saved; deleting a line or the account deletes its numbers; no key, no request.
+- [ ] **M3. Close in meaning** (`/v1/notes/search/close`). Shows: no note in both lists; an unrelated note stays out; a
+  search with crisis words is never sent; Voyage AI slow, down or without a key is an empty list. Timed at 5,000 lines.
+- [ ] **M4. F: Voyage AI's setup** (spec, "Setup for Tim"), once M1 to M3 are live and the iPhone has the version 3 sheet.
+- [ ] **M5. F (or an agent): one live run by hand**, which sets the floor with real notes.
+- [ ] **M6. The chat message says which friends were picked with @** (after the chat redesign, #902 to #964).

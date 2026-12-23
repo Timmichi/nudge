@@ -6,3 +6,4 @@ Founder's words: "No, we should search by meaning. It's to be a semantic search 
 Was: lines sharing a word with the message (Postgres's English words), so "Did Mom have an operation?" missed "Mom has surgery next week".
 Still for Tim's OK: the table and the `embed` purpose (the spec's "For Tim's OK").
 Changed 2026-12-22 (`2026-12-22-chat-look-ups.md`): later. The chat's notes look-up, with search words Claude picks, comes first; Voyage, `note_line_vectors`, `embed` and consent version 3 wait until the look-up evals show search words missing real notes.
+Changed 2026-12-23 (`2026-12-23-searching-notes.md`): built for Notes search only, without pgvector. The chat still waits.
