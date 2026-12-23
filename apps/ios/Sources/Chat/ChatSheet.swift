@@ -921,7 +921,7 @@ struct ChatCardWords {
         case .note:
             eyebrow = "New note line" + with
             button = "Add to notes"
-            saved = "Added to today's note · \(card.what)"
+            saved = "Added to your notes · \(card.what)"
         }
     }
 

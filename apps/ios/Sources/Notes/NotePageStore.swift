@@ -103,15 +103,22 @@ import os
         seen = Set(note.lines.map(\.id))
     }
 
-    /// The note as it stands here, with the words typed since the last save: what the list shows once it's left.
+    /// Every word was cleared. It's never saved like that: its last words stay on the server, and leaving it deletes it
+    /// with Undo (`NoteListStore.left`).
+    var emptied: Bool { !page.lines.isEmpty && lines.allSatisfy(\.isBlank) }
+
+    /// The note as it stands here, with the words typed since the last save: what the list shows once it's left. An
+    /// emptied one has its last words.
     var note: Note {
         Note(
             id: id, day: day, version: page.version,
-            lines: lines.filter { !$0.isBlank }.map { typed in
-                var line = saved(typed.id)
-                line.text = typed.text
-                return line
-            })
+            lines: emptied
+                ? page.lines
+                : lines.filter { !$0.isBlank }.map { typed in
+                    var line = saved(typed.id)
+                    line.text = typed.text
+                    return line
+                })
     }
 
     /// A line as the server last sent it; one not saved yet has no tags or dates.
@@ -265,13 +272,15 @@ import os
     }
 
     /// Delete note (spec 015, item 9): what's typed is saved first, so it waits in Recently deleted with the rest, then
-    /// the page goes there for 30 days. Answers whether it did; words that couldn't be saved stop it.
+    /// the page goes there for 30 days. Answers whether it did; words that couldn't be saved stop it. An emptied one goes
+    /// with its last words.
     func delete() async -> Bool {
         deleting = true
         defer { deleting = false }
         await finish()
-        // Words that couldn't be saved would be lost for good: the page keeps them, with its Try again.
-        guard !edited else { return false }
+        // Words that couldn't be saved would be lost for good: the page keeps them, with its Try again. A note already in
+        // Recently deleted goes, as it was when it got there.
+        guard !edited || emptied || problem == .inRecentlyDeleted else { return false }
         rereading?.cancel()
         do {
             guard case .noContent = try await api.deleteOneNote(path: .init(id: id)) else { throw Refused() }
@@ -354,6 +363,12 @@ import os
 
     private func send(tries: Int) async {
         let sent = lines.filter { !$0.isBlank }
+        guard !sent.isEmpty else {
+            // What couldn't be saved is gone too, so there's nothing to try again.
+            if problem == .couldntSave || problem == .full { problem = nil }
+            edited = true
+            return
+        }
         guard sent.count <= Self.mostLines else {
             problem = .full
             edited = true

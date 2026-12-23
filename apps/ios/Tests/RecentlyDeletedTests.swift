@@ -67,7 +67,7 @@ import Testing
         let reminder = DeletedThing(
             kind: .reminder, thingId: "r1", title: "Call the dentist", deletedAt: .now, wipedOn: "2027-01-07")
         let note = DeletedThing(
-            kind: .note, thingId: "2026-12-07", title: "Monday, Dec 7", deletedAt: .now, wipedOn: "2027-01-07")
+            kind: .note, thingId: "n1", title: "Monday, Dec 7", deletedAt: .now, wipedOn: "2027-01-07")
 
         let restoring = StubTransport(json: #"{"error":"unused"}"#)
         _ = await store(restoring).restore(friend)
@@ -78,7 +78,7 @@ import Testing
         #expect(
             restored == [
                 "/v1/friends/f1/restore", "/v1/bubbles/p1/restore", "/v1/reminders/r1/restore",
-                "/v1/notes/2026-12-07/restore",
+                "/v1/notes/one/n1/restore",
             ])
 
         let wiping = StubTransport(status: .noContent, json: "")
@@ -90,8 +90,19 @@ import Testing
         #expect(
             wiped == [
                 "/v1/recently-deleted/friends/f1", "/v1/recently-deleted/bubbles/p1",
-                "/v1/recently-deleted/reminders/r1", "/v1/recently-deleted/notes/2026-12-07",
+                "/v1/recently-deleted/reminders/r1", "/v1/recently-deleted/notes/one/n1",
             ])
+    }
+
+    // Break: a note restored here missing from the Notes tab until the list is read whole again.
+    @Test func aRestoredNoteGoesBackToNotes() async {
+        let deleted = store(StubTransport(json: #"{"id":"n1","day":"2026-12-07","version":"v1","lines":[]}"#))
+        var back: [String] = []
+        deleted.noteRestored = { back.append($0.id) }
+        let note = DeletedThing(
+            kind: .note, thingId: "n1", title: "Monday, Dec 7", deletedAt: .now, wipedOn: "2027-01-07")
+        #expect(await deleted.restore(note))
+        #expect(back == ["n1"])
     }
 
     // Break: a wipe day read as a moment and moved a day by the phone's time zone.

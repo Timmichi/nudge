@@ -130,6 +130,19 @@ import Testing
             })
     }
 
+    // Break: a deleted note coming back from Undo in the wrong place.
+    @Test func aNotePutBackGoesWhereItWas() async throws {
+        let notes = store(FakeServer([Self.list(["c", "b", "a"].map { Self.note($0) })]))
+        await notes.load()
+        guard case .loaded(let list) = notes.state else { return #expect(Bool(false)) }
+        // The last one too, with none below it to go above.
+        for note in list.notes {
+            notes.remove(note.id)
+            notes.put(note)
+            #expect(ids(notes) == ["c", "b", "a"])
+        }
+    }
+
     // Break: a note saved before the list was first read dropping that read, so the tab spins for good.
     @Test func aNoteWrittenBeforeTheListIsReadStillReadsIt() async {
         let first = FakeServer.Held(Self.list([Self.note("a")]))

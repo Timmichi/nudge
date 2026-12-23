@@ -143,7 +143,7 @@ struct HomeView: View {
                         if !boardDrawsPill {
                             PillPlace(chrome: chrome).padding(.top, underStrip).padding(.horizontal, NudgeSpace.l)
                         }
-                        if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
+                        if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
                             let here = pill.tab == chrome.tab
                             // Under Today's strip, or under a list's filters.
                             let top = pill.tab == .today ? underStrip : NudgeSpace.xxl * 4
@@ -158,6 +158,7 @@ struct HomeView: View {
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
+                    .notesPill(notes, today: today, chrome: chrome) { notePage = notes.page($0.note) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -253,6 +254,7 @@ struct HomeView: View {
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
+                    recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
                     today.afterSave = { [comingUp, friends] in
                         await comingUp.load()
                         await friends.load()

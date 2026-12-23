@@ -4,7 +4,7 @@ import Testing
 
 @testable import Nudge
 
-/// Leaving a note's own page (spec 015, "One running list").
+/// Leaving a note's own page, and Delete note with Undo on the list (spec 015, item 9).
 @MainActor struct NoteLeftTests {
     private let clock = ManualClock()
 
@@ -74,6 +74,106 @@ import Testing
         await b.save()
         await store.left(b)
         #expect(store.unsaved.map(\.id) == ["a"])
+    }
+
+    // Break: the note deleted before the words still waiting for the pause are saved, or left trying to save into it,
+    // so the list says "Couldn't save your note" where it should say "Deleted"; or Undo putting it back elsewhere.
+    @Test func deletingSavesFirstAndUndoPutsItBackInItsPlace() async {
+        let server = FakeServer([Self.list, Self.saved("b", "Priya got the job"), .json(.noContent, "")])
+        let (store, page) = await opened(server)
+        page.type("Priya got the job", into: "line-b")
+        #expect(await page.delete())
+        await store.left(page)
+        #expect(sent(server).suffix(2) == ["PUT /v1/notes/one/b", "DELETE /v1/notes/one/b"])
+        #expect(store.message?.kind == .deleted("b"))
+        #expect(store.unsaved.isEmpty)
+        #expect(notes(store).map(\.id) == ["a", "c"])
+        server.then(.json(.ok, Self.json("b", "Priya got the job") + "}"))
+        await store.undoDelete()
+        #expect(sent(server).last == "POST /v1/notes/one/b/restore")
+        #expect(notes(store).map(\.id) == ["a", "b", "c"])
+        #expect(store.message == nil)
+    }
+
+    // Break: Delete note sent while the typed words couldn't be saved, so Restore can't bring them back; or a delete
+    // that didn't get through left on the list as "Couldn't save your note".
+    @Test func aDeleteThatFailsIsSaidOnTheNoteOnly() async {
+        let server = FakeServer([Self.list, .offline])
+        let (store, page) = await opened(server)
+        page.type("Priya got the job", into: "line-b")
+        #expect(await page.delete() == false)
+        #expect(!sent(server).contains("DELETE /v1/notes/one/b"))
+        #expect(page.problem == .couldntSave)
+        server.answers = [Self.saved("b", "Priya got the job"), .offline]
+        #expect(await page.delete() == false)
+        #expect(page.problem == .couldntDelete)
+        await store.left(page)
+        #expect(store.unsaved.isEmpty)
+        #expect(store.message == nil)
+    }
+
+    // Break: a note deleted while the list is first read dropping that read, so the tab spins for good.
+    @Test func aNoteDeletedBeforeTheListIsReadStillReadsIt() async {
+        let first = FakeServer.Held(Self.list)
+        let server = FakeServer([.held(first), .json(.noContent, ""), Self.list])
+        let store = store(server)
+        let reading = Task { await store.load() }
+        await first.sent()
+        let page = store.page(Note(id: "d", day: "2026-12-21", version: "v1", lines: []))
+        #expect(await page.delete())
+        await store.left(page)
+        first.release()
+        await reading.value
+        #expect(notes(store).map(\.id) == ["a", "b", "c"])
+    }
+
+    // Break: "Couldn't restore your note" staying for good, or its Try again doing nothing.
+    @Test func aFailedUndoCanBeTriedAgainAndGoesAway() async {
+        let server = FakeServer([Self.list, .json(.noContent, ""), .offline, .offline])
+        let (store, page) = await opened(server)
+        #expect(await page.delete())
+        await store.left(page)
+        await store.undoDelete()
+        #expect(store.message?.kind == .couldntRestore("b"))
+        await store.undoDelete()
+        #expect(sent(server).filter { $0.hasPrefix("POST ") }.count == 2)
+        await clock.waitForSleepers(3)
+        clock.advance(by: NudgeMotion.undoWindow)
+        #expect(await eventually { store.message == nil })
+    }
+
+    // Break: a cleared note saved with no words a moment later, so they're gone for good with nothing to bring them
+    // back; or left as an empty row, or gone without Undo.
+    @Test func aNoteLeftWithNoWordsIsDeletedWithUndo() async {
+        let server = FakeServer([Self.list, .json(.noContent, "")])
+        let (store, page) = await opened(server)
+        page.type("", into: "line-b")
+        await page.flush()
+        #expect(sent(server).count == 1)
+        #expect(page.problem == nil)
+        await store.left(page)
+        #expect(sent(server).suffix(1) == ["DELETE /v1/notes/one/b"])
+        #expect(!sent(server).contains { $0.hasPrefix("PUT ") })
+        #expect(store.message?.kind == .deleted("b"))
+        #expect(notes(store).map(\.id) == ["a", "c"])
+        server.then(.json(.ok, Self.json("b", "Words of b") + "}"))
+        await store.undoDelete()
+        #expect(notes(store).map { $0.lines[0].text } == ["Words of a", "Words of b", "Words of c"])
+    }
+
+    // Break: a cleared note that couldn't be deleted gone from the list, or still said as "Couldn't save your note".
+    @Test func aClearedNoteThatCantBeDeletedComesBackWithItsWords() async {
+        let server = FakeServer([Self.list, .offline])
+        let (store, page) = await opened(server)
+        page.type("", into: "line-b")
+        await store.left(page)
+        #expect(notes(store).map { $0.lines[0].text } == ["Words of a", "Words of b", "Words of c"])
+        #expect(store.unsaved.isEmpty)
+        #expect(store.page(notes(store)[1]).lines.first?.text == "Words of b")
+        server.then(.json(.noContent, ""))
+        await store.deleteAgain()
+        #expect(store.message?.kind == .deleted("b"))
+        #expect(notes(store).map(\.id) == ["a", "c"])
     }
 
     // Break: words typed on a note's screen whose save got through while its answer was lost, so the crisis screen
