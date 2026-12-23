@@ -32,9 +32,9 @@ import Testing
         + #"{"id":"r3","friendId":"f1","what":"Book Sam's train","details":"","happensOn":null,"#
         + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
         + #""deletedAt":"2026-12-07T09:00:00.000Z","wipedOn":"2027-01-06"}],"#
-        + #""notes":[{"day":"2026-12-07","title":"Camping plan","firstWords":"Big Basin","#
+        + #""notes":[{"id":"n1","day":"2026-12-07","title":"Camping plan","firstWords":"Big Basin","#
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
-        + #"{"day":"2026-12-06","firstWords":"Noah has a cold","#
+        + #"{"id":"n2","day":"2026-12-06","firstWords":"Noah has a cold","#
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
 
     // Break: a list that hides who a deleted promise was with, or names them apart from the server's line ("Text them
