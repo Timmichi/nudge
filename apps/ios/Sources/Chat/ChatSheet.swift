@@ -62,8 +62,8 @@ struct ChatSheet: View {
         Group {
             // The header and the box sit over the chat, which scrolls under them.
             messages
-                .safeAreaBar(edge: .top) { header }
-                .safeAreaBar(edge: .bottom) { bottom }
+                .safeAreaBar(edge: .top) { header.background { barTaps } }
+                .safeAreaBar(edge: .bottom) { bottom.background { barTaps } }
         }
         // The tray rises over the chat from the bottom of the screen, so the chat never reflows under it.
         .overlay(alignment: .bottom) { tray }
@@ -155,7 +155,7 @@ struct ChatSheet: View {
                 [
                     geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY,
                     // Only to hear when the keyboard's room is there.
-                    geometry.containerSize.height,
+                    geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom,
                 ]
             } action: { _, sizes in
                 // Any sooner, the exchange gets short before the keyboard's room is there, and the chat slides back.
@@ -238,6 +238,19 @@ struct ChatSheet: View {
         }
         .frame(minHeight: max(0, viewport - 2 * NudgeSpace.xxl), alignment: .top)
         .id(Self.exchangeTop)
+        // Room for the header, so what came before is out of sight behind it, not blurred there.
+        .padding(.top, exchangeStart > 0 ? Self.underHeader : 0)
+    }
+
+    /// The header's height and the room under it, less the gap every line has.
+    private static let underHeader = NudgeSpace.l + 44 + NudgeSpace.xxl - NudgeSpace.m
+
+    /// The gaps in the header and the box's bar take the tap, so nothing scrolled under them is pressed by accident;
+    /// with a part of a card open, the tap leaves it, as on the chat.
+    private var barTaps: some View {
+        Color.clear.contentShape(Rectangle())
+            .onTapGesture { if store.edit != nil { leaveEdit() } }
+            .accessibilityHidden(true)
     }
 
     private static let end = "end"
