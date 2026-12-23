@@ -131,6 +131,9 @@ struct ChatSheet: View {
                 LazyVStack(alignment: .leading, spacing: NudgeSpace.m) {
                     if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
                     ForEach(store.items[..<exchangeStart]) { item in row(item, earlier: earlier).id(item.id) }
+                    // What came before ends above the fade under the header, so at rest none of it shows. A row of its
+                    // own: as the exchange's padding, it came along when the chat scrolled to the exchange.
+                    if hasEarlier { Color.clear.frame(height: NudgeSpace.xxl) }
                     exchange(scroll, earlier: earlier)
                 }
                 .padding(.horizontal, NudgeSheetSpace.side)
@@ -238,8 +241,6 @@ struct ChatSheet: View {
         }
         .frame(minHeight: max(0, viewport - 2 * NudgeSpace.xxl), alignment: .top)
         .id(Self.exchangeTop)
-        // What came before ends above the fade under the header, so at rest none of it shows.
-        .padding(.top, hasEarlier ? NudgeSpace.xxl + NudgeSpace.m : 0)
     }
 
     /// Something shows before the newest exchange. A lone day's divider hides, so it's nothing to go back to.
