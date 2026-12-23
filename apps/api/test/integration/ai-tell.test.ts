@@ -246,6 +246,15 @@ describe("tell", () => {
       if (!("guessed" in want)) expect(shown, text).not.toHaveProperty("guessed");
       expect(shown, text).not.toHaveProperty("movedFrom");
     }
+
+    // From the review of #958: a card with no time has none to move. Break: the model's made-up time shown as certain.
+    const timeless = { ...open, time: undefined };
+    const onTimeless = async (text: string, card: object) => {
+      const told = await tell(fakeAnthropic(message(cards({ ...back, ...card }))).ai, pool, user, { ...ask(text), cards: [timeless] }, randomUUID(), NOW);
+      return told.outcome === "answered" && told.answer.kind === "cards" ? told.answer.cards[0] : undefined;
+    };
+    expect(await onTimeless("Move it an hour later", { time: "20:00", timeWords: "an hour later" })).toMatchObject({ ref: "card-1", time: null });
+    expect(await onTimeless("Move it 2 hours later", { time: "21:00", timeWords: "2 hours later" })).toMatchObject({ ref: "card-1", time: "21:00", guessed: { time: "2 hours later" } });
   });
 
   // From /code-review on #709: naming the day or time in the change makes it yours, even when it's the date Nudge
