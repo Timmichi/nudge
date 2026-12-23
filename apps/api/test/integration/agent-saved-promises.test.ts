@@ -114,6 +114,33 @@ describe("an answer about a saved promise", () => {
   });
 });
 
+describe("words saying something is saved", () => {
+  // Reviews of 2026-12-23. Basketball with Noah is saved for Friday, with a 4 PM reminder. Break: asking for something new
+  // answered as if it were saved, because something else was.
+  it("never show, true or not, and plain words about the promise do", async () => {
+    const who = await signedUp("America/Los_Angeles");
+    await allowAi(pool, who.id);
+    const noah = await friend(who, "Noah");
+    const reminder = { on: true, pings: [{ day: "2033-09-16", time: "16:00" }] };
+    const made = await make(who, { friendIds: [noah], day: "2033-09-16", time: "18:00", text: "Basketball", countsAs: "meet_up", reminder });
+    expect(made.statusCode).toBe(201);
+    const said = async (text: string, talk: string) => {
+      next.cards = [];
+      next.talk = talk;
+      const back = await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text, spoken: false, turns: [{ from: "you", text: "Basketball with Noah" }] });
+      next.talk = null;
+      return back.json<{ line?: string }>().line ?? null;
+    };
+    const at4 = "Your reminder is set for 4 PM.";
+    expect(await said("When's my reminder for basketball with Noah?", at4)).toBeNull();
+    expect(await said("Is there a way to get a reminder at 4 PM on Saturday?", at4)).toBeNull();
+    expect(await said("Basketball with Ana on Friday", "Your promise is saved for Friday: basketball with Ana.")).toBeNull();
+    for (const plain of ["You have a reminder at 4 PM.", "You have basketball with Noah on Friday at 6 PM."]) {
+      expect(await said("When's my reminder for basketball with Noah?", plain)).toBe(plain);
+    }
+  });
+});
+
 describe("a promise card at about the time of a saved promise", () => {
   // Tim, golden set #2: dinner at 8 with dinner at 7 already saved. Break: the card shown with no word about it, the
   // card itself lost, or its save refused because the answer talks.

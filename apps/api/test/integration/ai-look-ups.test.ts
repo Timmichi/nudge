@@ -234,14 +234,13 @@ describe("an answer made from look-ups", () => {
     expect(await say(fake([uses(["days", { when: "" }]), talk("Nothing planned for the next 16 days.")]).ai)).toEqual({ outcome: "cannot_help" });
   });
 
-  // From /code-review. Break: "Your reminder is set" about a reminder a look-up found dropped as a false claim of a save.
-  it("lets the words say a reminder it found is set", async () => {
-    const said = "Your reminder is set for Thursday.";
-    const days: [string, object] = ["days", { when: "" }];
-    expect(await say(fake([uses(days), talk(said)]).ai)).toEqual({ outcome: "cannot_help" });
+  // Break: a claim of a save let through because a look-up found something saved; or the plain answer dropped with it.
+  it("drops words saying a reminder it found is set, and keeps the ones saying you have it", async () => {
     const made = await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "See the dentist", pings: [{ day: "2036-11-20", time: "09:00" }] });
     expect(made.statusCode).toBe(201);
-    expect(await say(fake([uses(days), talk(said)]).ai)).toMatchObject({ line: said });
+    const answer = (words: string) => say(fake([uses(["days", { when: "" }]), talk(words)]).ai, "When's my dentist reminder?");
+    expect(await answer("Your reminder is set for Thursday.")).toEqual({ outcome: "cannot_help" });
+    expect(await answer("You have a reminder on Thursday.")).toMatchObject({ line: "You have a reminder on Thursday." });
   });
 
   // Review of 2026-12-23. Break: "Mike 3" read as a count nobody gave, or as what backs up another.

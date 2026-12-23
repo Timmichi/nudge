@@ -84,13 +84,23 @@ describe("a talk reply that claims a save", () => {
     expect(claimsSave(reply)).toBe(false);
   });
 
-  // From /code-review. Break: a true answer about a saved promise thrown away, or "Your reminder is set" let through
-  // when the promise has none.
-  it("lets through what a saved promise already has, and nothing else", () => {
-    const reminder = "Your reminder is set for 4 PM.";
-    expect(claimsSave(reminder, { promise: true, reminder: true })).toBe(false);
-    expect(claimsSave(reminder, { promise: true, reminder: false })).toBe(true);
-    expect(claimsSave("I've added your reminder.", { promise: true, reminder: true })).toBe(true);
+  // Reviews of 2026-12-23: a true one can't be told from a false one, so all of them go. Break: any let through for what
+  // is saved, or for how its day or time is written.
+  it.each([
+    "Your reminder is set for 4 PM.",
+    "Your promise is saved for Friday: basketball with Ana.",
+    "Your promise is set for 7 PM.",
+    "It's set for 5 p.m., so you're good.",
+    "Reminder set for Dec. 28, so you're good.",
+    "It's saved for Sat. with Noah, have fun!",
+    "You have basketball with Noah. It's set for Friday at 6 PM.",
+  ])("catches %s, saved or not", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
+  });
+
+  // Break: a plain answer about what's saved taken for a claim, so asking about your plans gets can't help.
+  it.each(["You have a reminder at 4 PM.", "You have dinner with Noah on Friday at 7 PM."])("lets through %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
   });
 });
 
