@@ -90,13 +90,16 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 3), "Where you left off")
     }
 
+    /// Three taps select the paragraph, and the on-screen key deletes it: a typed delete would hide the keyboard. The
+    /// second delete takes a line break left behind.
     @MainActor
     private func clear(_ box: XCUIElement, in app: XCUIApplication) {
-        box.press(forDuration: 1.0)
-        let all = app.menuItems["Select All"].firstMatch
-        XCTAssertTrue(all.waitForExistence(timeout: 5), "Select All should show")
-        all.tap()
-        app.keyboards.keys["delete"].firstMatch.tap()
+        let before = box.value as? String
+        box.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        let delete = app.keyboards.keys["delete"].firstMatch
+        delete.tap()
+        delete.tap()
+        XCTAssertNotEqual(box.value as? String, before, "The box's words should be gone")
     }
 
     @MainActor
