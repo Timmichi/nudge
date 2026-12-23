@@ -46,6 +46,8 @@ struct ChatSheet: View {
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
     /// The chat's visible height between the header and the box.
+    @State private var height: CGFloat = 0
+    /// The height the newest exchange fills: `height`, but smaller only once the chat has made room for the keyboard.
     @State private var viewport: CGFloat = 0
     @Environment(\.nudgePageClosing) private var closing
 
@@ -131,7 +133,8 @@ struct ChatSheet: View {
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
             } action: {
-                viewport = $0
+                height = $0
+                viewport = max(viewport, height)
             }
             .scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: [CGFloat].self) { geometry in
@@ -140,7 +143,13 @@ struct ChatSheet: View {
                     geometry.containerSize.height,
                 ]
             } action: { _, sizes in
-                latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
+                // Any sooner, the exchange gets short before the keyboard's room is there, and the chat slides back.
+                // Until it's short, its empty end is no reason for ⌄.
+                if viewport > height {
+                    viewport = height
+                } else {
+                    latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
+                }
             }
             // What came in, by id: a changed card moving down under a new line leaves the count as it was, or adds
             // only the line before the card (from /code-review).
