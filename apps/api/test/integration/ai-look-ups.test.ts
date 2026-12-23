@@ -249,7 +249,7 @@ describe("an answer made from look-ups", () => {
     const ideas = (...texts: string[]) => answers({ kind: "ideas", ideas: texts.map((text) => ({ text, details: "", countsAs: "text", friends: ["f1"] })) });
     const job = uses(["find_notes", { words: ["job"], friends: [], when: "" }]);
     const told = await say(fake([job, ideas("Priya hates her job, ask her", "Text Noah hi", "Send Noah a song")]).ai, "3 texts for Noah");
-    expect(told).toEqual({ outcome: "cannot_help" });
+    expect(told).toMatchObject({ outcome: "answered", line: "2 texts", answer: { ideas: [{ text: "Text Noah hi" }, { text: "Send Noah a song" }] } });
     const fine = await say(fake([job, ideas("Ask how work is", "Text Noah hi", "Send Noah a song")]).ai, "3 texts for Noah");
     expect(fine).toMatchObject({ outcome: "answered" });
   });

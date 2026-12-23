@@ -78,8 +78,8 @@ async function main(): Promise<void> {
     watch: true,
   });
   started.push(api.stop);
-  const newChat = async (): Promise<Chat> => {
-    const account = await signUp(api.url, supabase.signIn, pool);
+  const newChat = async (names?: string[]): Promise<Chat> => {
+    const account = await signUp(api.url, supabase.signIn, pool, names?.map((firstName) => ({ firstName })));
     return { account, turns: [], open: [], entries: [], today: account.today() };
   };
   const local = { chat: await newChat() };
@@ -179,7 +179,7 @@ async function main(): Promise<void> {
     }
     if (request.method === "GET" && request.url === "/state") return [200, state()];
     if (request.method !== "POST" || request.headers["content-type"] !== "application/json") return [404, { error: "not_found" }];
-    const body = JSON.parse(await read(request)) as { text?: unknown; mode?: unknown; token?: unknown };
+    const body = JSON.parse(await read(request)) as { text?: unknown; mode?: unknown; token?: unknown; names?: string[] };
     const now = chat();
     if (request.url === "/say" && typeof body.text === "string" && body.text.trim() !== "") await say(body.text.trim());
     else if (request.url === "/mode" && (body.mode === "local" || body.mode === "staging")) {
@@ -187,7 +187,7 @@ async function main(): Promise<void> {
       const token = savedToken();
       if (mode === "staging" && staging === null && token !== null) await useToken(token);
     } else if (request.url === "/staging-sign-in" && typeof body.token === "string" && body.token.trim() !== "") await useToken(body.token.trim());
-    else if (request.url === "/new" && mode === "local") local.chat = await newChat();
+    else if (request.url === "/new" && mode === "local") local.chat = await newChat(body.names);
     else if (request.url === "/new" && staging !== null) staging.chat = { ...staging.chat, turns: [], open: [], entries: [] };
     else if (request.url === "/next-day" && now !== null && stillSignedIn()) {
       const moved = await now.account.call("POST", "/v1/debug/next-day");

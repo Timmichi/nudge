@@ -68,6 +68,10 @@ export function hasOtherMarker(answer: string, kept: Map<string, string>): boole
   return text.replace(MARKER, "") !== text;
 }
 
+// A masked text with every marker taken out but yours, for a log that keeps no one else's number or email.
+export const withoutOthers = (text: string, kept: Map<string, string>): string =>
+  text.replace(MARKER, (marker) => (kept.has(marker.trim()) ? marker : "")).trim();
+
 // A field of an answer that needn't keep every detail (one card of several): the details it has put back, any other
 // marker taken out.
 export function putBack(answer: string, kept: Map<string, string>): string {

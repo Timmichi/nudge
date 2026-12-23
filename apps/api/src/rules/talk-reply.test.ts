@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimsSave, fittedTalk, TALK_MAX } from "./talk-reply.js";
+import { claimsSave, fittedTalk, TALK_MAX, withoutTimeOffer, withPlainDates } from "./talk-reply.js";
 
 // Spec 010, "Talk first": Nudge's own words are at most 400 characters, and code drops any that claim something was
 // saved, sent or done ("I've added…", "Saved"). Nothing is saved until the user taps the card's button. A dropped reply
@@ -129,5 +129,31 @@ describe("a talk reply over 400 characters", () => {
   // Break: an empty reply shown as Nudge's line.
   it("is dropped when empty", () => {
     expect(fittedTalk("   ")).toBeNull();
+  });
+});
+
+describe("a look-up's answer that ends with an offer", () => {
+  // Break: the chat offers to set a time on a saved promise, which it can't do.
+  it("loses an offer to change a saved plan", () => {
+    const found = "Saturday you have brunch with Ana. Neither has a time set yet.";
+    for (const offer of ["Do you want to add a time to either one?", "Want a reminder for brunch with Ana?", "Would you like me to move one?"]) {
+      expect(withoutTimeOffer(`${found} ${offer}`, ["Brunch with Ana"])).toBe(found);
+    }
+  });
+
+  // Break: an offer to plan something new, a question about who you mean, or a whole answer cut with it.
+  it("keeps every other question", () => {
+    for (const line of ["Nothing with Ana since Sep 25. Want to plan something with Ana?", "Nothing with Ana since Sep 25. Want a reminder to call her?", "I found two. Which Sam do you mean?", "Do you want to pick a time?"]) {
+      expect(withoutTimeOffer(line, ["Brunch with Ana"])).toBe(line);
+    }
+  });
+});
+
+describe("a date in a talk answer", () => {
+  // Break: "last on 2026-12-16" shown as it is, or read as the counts 12 and 16, which throws a true answer away.
+  it("is written as people say it, with the year only when it's another one", () => {
+    expect(withPlainDates("11 times, last on 2026-12-16.", "2026-12-23")).toBe("11 times, last on Dec 16.");
+    expect(withPlainDates("Since 2025-09-01.", "2026-12-23")).toBe("Since Sep 1, 2025.");
+    expect(withPlainDates("Order 2026-13-40 and 2026-02-30.", "2026-12-23")).toBe("Order 2026-13-40 and 2026-02-30.");
   });
 });

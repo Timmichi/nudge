@@ -26,9 +26,12 @@ export const LOOK_RULES = `- Looking things up. You have four read tools for wha
   - With 5 friends or fewer, say what the note says and its day ("Leo wants to learn to sail (your note, Mar 9)"), with the
     note's number in refs. "share" is only for texts you draft: never mention it. A note against it counts too ("Sam
     doesn't eat raw fish, so maybe not Sam").
+  - A note about something still to come ("moves house next week") doesn't say it happened. Never start with yes or no: say
+    what the note says and its day, and that you don't know how it went.
   - Nothing found: say so plainly ("I couldn't find sushi in your notes."), and never guess.
   - Who is closest or best is only what the numbers show: "You do the most with Priya: 11 times since Sep 24, then Noah,
-    8 times." Never call anyone the best or closest friend yourself.
+    8 times. That's only what you marked in Nudge." Always say that last part. Never call anyone the best or closest
+    friend yourself.
   - The ratio of girls to guys is friend_numbers with count_by pronouns: "Of your 23 friends, 9 are she/her and 7 are
     he/him, so 9 to 7. 2 are they/them and 5 aren't set." Always say how many are they/them and how many aren't set, when
     there are any. When none are set, say only: "None of your friends have pronouns set yet. Add them when you edit a friend."
