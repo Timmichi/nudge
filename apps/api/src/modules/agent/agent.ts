@@ -169,7 +169,8 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
   return friends.map((f) => {
     const shared = f.lastName !== null && friends.some((other) => other.id !== f.id && first(other) === first(f));
     const fullName = shared ? plainName(`${f.firstName} ${f.lastName ?? ""}`) : undefined;
-    return { id: f.id, shortName: plainName(f.shortName), ...(fullName === undefined ? {} : { fullName }) };
+    const shortName = plainName(f.shortName);
+    return { id: f.id, shortName, ...(fullName === undefined ? {} : { fullName }), ...(shortName === f.shortName ? {} : { saved: f.shortName }) };
   });
 }
 
