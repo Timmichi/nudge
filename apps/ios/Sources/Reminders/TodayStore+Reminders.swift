@@ -67,6 +67,7 @@ extension TodayStore {
     /// Settings → Recently deleted for 30 days like any deleted reminder.
     func reminderBecamePromise(_ reminder: ReminderItem) async {
         dropPromise(insteadOf: reminder.id)
+        dropRetries(of: reminder.id)
         await save("Reminder made a promise", hiding: reminder.id) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)
         } then: { _ in
@@ -144,44 +145,65 @@ extension TodayStore {
         return true
     }
 
-    /// Mark it done: under Done in the tray at once, and no more pings; back if it can't be saved. Refused, or with an
-    /// answer that couldn't be read, Today read again shows which.
+    /// Mark it done: under Done in the tray at once, and no more pings.
     func markDone(_ reminder: ReminderItem) async {
-        // Its un-tick is still being saved: this tick could get there first.
-        guard !answeringReminders.contains(reminder.id) else { return }
-        let actionId = UUID().uuidString
-        let started = ContinuousClock.now
-        answeringReminders.insert(reminder.id)
-        defer { answeringReminders.remove(reminder.id) }
-        showDone(reminder.id, true)
         dropPromise(insteadOf: reminder.id)
-        await save(
-            "Reminder done", hiding: nil, bubble: reminder.id,
-            ifFailed: { [weak self] in self?.showDone(reminder.id, false) },
-            { [api] in await ReminderCalls.done(api, id: reminder.id, actionId: actionId) },
-            then: { [weak self] _ in
-                self?.show(.note("Done", detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
-            }
-        )
+        await answer(reminder, done: true)
     }
 
     /// A done one swiped right (spec 012, point 4): back with the others at once, its pings still to come ringing again.
-    /// No pill, as in the motion prototype: swiping it right again ticks it again. The tick's Undo goes with it. While
-    /// its tick is still being saved, nothing is sent (the tick's Done pill comes after). Answers whether it's back.
-    @discardableResult
-    func notDone(_ reminder: ReminderItem) async -> Bool {
-        guard !answeringReminders.contains(reminder.id) else { return false }
-        answeringReminders.insert(reminder.id)
-        defer { answeringReminders.remove(reminder.id) }
-        let actionId = UUID().uuidString
+    /// No pill, as in the motion prototype: swiping it right again ticks it again.
+    func notDone(_ reminder: ReminderItem) async { await answer(reminder, done: false) }
+
+    /// The latest swipe wins (spec 012, point 4): it shows at once, and is sent once any before it has its answer, so
+    /// the server never gets them in the wrong order.
+    func answer(_ reminder: ReminderItem, done: Bool) async {
+        // An older Undo or Try again would no longer fit.
         dropUndo(for: reminder.id)
-        showDone(reminder.id, false)
-        return await save(
-            "Reminder not done", hiding: nil, bubble: reminder.id,
-            ifFailed: { [weak self] in self?.showDone(reminder.id, true) },
-            { [api] in await ReminderCalls.notDone(api, id: reminder.id, actionId: actionId) },
-            then: { _ in }
+        dropRetries(of: reminder.id)
+        if let sending = answering[reminder.id]?.sending {
+            answering[reminder.id]?.done = done
+            redraw()
+            return await sending.value
+        }
+        let sending = Task { await send(reminder, done) }
+        answering[reminder.id] = ReminderAnswer(done: done, sending: sending)
+        redraw()
+        await sending.value
+    }
+
+    private func send(_ reminder: ReminderItem, _ done: Bool) async {
+        let id = reminder.id
+        let actionId = UUID().uuidString
+        let started = ContinuousClock.now
+        let saved = await save(
+            done ? "Reminder done" : "Reminder not done", hiding: nil, bubble: id,
+            again: { [weak self] in await self?.answer(reminder, done: done) },
+            { [api] in
+                done
+                    ? await ReminderCalls.done(api, id: id, actionId: actionId)
+                    : await ReminderCalls.notDone(api, id: id, actionId: actionId)
+            },
+            then: { [weak self] _ in
+                guard let self else { return }
+                self.savedDone(id, done)
+                guard self.settled(reminder, done), done else { return }
+                self.show(.note("Done", detail: reminder.what), undo: Self.undo(reminder, actionId, since: started))
+            }
         )
+        // Not saved, the row goes back to how the server has it.
+        if !saved, settled(reminder, done) { redraw() }
+    }
+
+    /// `done` was sent, and its answer is in or never came. Settled when it's still what the last swipe asked for; if
+    /// not, that's sent next.
+    private func settled(_ reminder: ReminderItem, _ done: Bool) -> Bool {
+        guard let last = answering[reminder.id]?.done, last != done else {
+            answering[reminder.id] = nil
+            return true
+        }
+        answering[reminder.id]?.sending = Task { await send(reminder, last) }
+        return false
     }
 
     /// New day on "Still need it?" (spec 5): its pings move to that day; No day yet keeps it in the tray, "No day".
@@ -191,6 +213,7 @@ extension TodayStore {
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
         dropPromise(insteadOf: reminder.id)
+        dropRetries(of: reminder.id)
         await save("Reminder new day", hiding: reminder.id) { [api] in
             await ReminderCalls.newDay(api, id: reminder.id, actionId: actionId, day: day)
         } then: { [weak self] _ in
@@ -204,6 +227,7 @@ extension TodayStore {
     @discardableResult
     func delete(_ reminder: ReminderItem) async -> Bool {
         dropPromise(insteadOf: reminder.id)
+        dropRetries(of: reminder.id)
         return await save("Delete reminder", hiding: reminder.id) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)
         } then: { [weak self] _ in
@@ -221,4 +245,12 @@ extension TodayStore {
         change?.reminder = .answer
         return change
     }
+}
+
+/// A reminder's tick, or its un-tick, that the server doesn't have yet.
+struct ReminderAnswer {
+    /// What the last swipe asked for: Today shows it.
+    var done: Bool
+    /// The answer on its way, which can be an older one.
+    var sending: Task<Void, Never>
 }

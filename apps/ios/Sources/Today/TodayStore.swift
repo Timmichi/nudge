@@ -114,9 +114,8 @@ import SwiftUI
     var question: PromiseQuestion?
     /// A promise just made for tomorrow from its question: its bubble floats into tomorrow's pill.
     var flying: String?
-    /// Reminders whose done or not done is being saved: another for the same one waits until it's in, so the server
-    /// never gets them in the wrong order.
-    var answeringReminders: Set<String> = []
+    /// Reminders ticked, or brought back, that the server doesn't have yet: Today shows each as last swiped.
+    var answering: [String: ReminderAnswer] = [:]
     /// The Show up now welcome back will ask about, kept on the phone.
     private let showUps: ShowUpMemory
     /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
@@ -322,9 +321,9 @@ import SwiftUI
         redraw()
     }
 
-    /// Shows a reminder ticked, or not, before it's saved, so it moves under Done (or back) at once.
-    func showDone(_ id: String, _ done: Bool) {
-        // A read started before this has it the old way: its answer no longer counts.
+    /// The server has a reminder ticked, or not, before Today is read again.
+    func savedDone(_ id: String, _ done: Bool) {
+        // A read started before this may have it the old way: its answer no longer counts.
         guard var board = serverBoard else { return }
         readShown = readsStarted
         board.reminders = board.reminders.map { reminder in
@@ -344,12 +343,17 @@ import SwiftUI
     func isOnToday(_ id: String) -> Bool { board?.days.first?.open.contains { $0.id == id } == true }
 
     /// Shows the server's board less the bubbles answered since, and those sent to another day (Not today) already on
-    /// it. A send that wasn't saved is neither saving nor saved, so it's back where it was.
-    private func redraw() {
+    /// it. A send that wasn't saved is neither saving nor saved, so it's back where it was. A reminder's tick shows as
+    /// last swiped, whatever a read says, until the server has it.
+    func redraw() {
         guard let serverBoard else { return }
         let answered = saving.union(saved)
         let sent = sentTo.filter { answered.contains($0.key) }
-        result = .loaded(serverBoard.moving(sent).hiding(answered.subtracting(sent.keys)))
+        var board = serverBoard.moving(sent).hiding(answered.subtracting(sent.keys))
+        for (at, reminder) in board.reminders.enumerated() {
+            if let answer = answering[reminder.id] { board.reminders[at].done = answer.done }
+        }
+        result = .loaded(board)
     }
 
     /// Forgets the board, so the screen shows it loading again (Try again).
@@ -693,6 +697,14 @@ import SwiftUI
         if retries.isEmpty, pill?.kind == .couldntSave { pill = nil }
     }
 
+    /// A reminder was swiped again: an older tick or delete of it waiting to be tried again would undo that.
+    func dropRetries(of reminderId: String) {
+        resending.removeAll { $0.bubble == reminderId }
+        guard retries.contains(where: { $0.bubble == reminderId }) else { return }
+        retries.removeAll { $0.bubble == reminderId }
+        if retries.isEmpty, pill?.kind == .couldntSave { pill = nil }
+    }
+
     /// What such a save is known by.
     static func promise(insteadOf reminderId: String) -> String { "\(reminderId)/promise" }
 
@@ -703,13 +715,12 @@ import SwiftUI
     /// bubble drops an older one still waiting for Try again.
     /// `stars` moves the header's total at once, by this save's own amount, and back if it's refused or can't be
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
-    /// `ifFailed` puts back what the caller showed at once, for a save that got no answer; a refused one shows Today as
-    /// read again. `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it
-    /// saves.
+    /// `again` is what Try again does instead of resending this very save. `toTomorrow` (Not today): the bubble `hiding`
+    /// shows on tomorrow's board and in its pill while it saves.
     @discardableResult
     func save<Value: Sendable>(
         _ name: String, hiding: String?, toTomorrow: Bool = false, bubble: String? = nil, stars: Int = 0,
-        ifFailed: (() -> Void)? = nil,
+        again: (() async -> Void)? = nil,
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
@@ -766,15 +777,14 @@ import SwiftUI
             return false
         case .failed:
             moveStars(by: -stars)
-            ifFailed?()
             redraw()
             retries.append(
                 (
                     bubble ?? hiding, nil,
-                    { [weak self] in
+                    again ?? { [weak self] in
                         await self?.save(
                             name, hiding: hiding, toTomorrow: toTomorrow, bubble: bubble, stars: stars,
-                            ifFailed: ifFailed, attempt, then: then)
+                            attempt, then: then)
                     }
                 ))
             show(.couldntSave)
