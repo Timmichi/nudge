@@ -23,7 +23,7 @@ import { LOOK_RULES } from "./look-rules.js";
 import { LOOKUPS } from "./lookups.js";
 import { runLookup } from "./run-lookup.js";
 import { SCREEN_TURNS, screened, screenOnce } from "./screen.js";
-import { formatOf, parsed, sentAbout, type Ai, type RecentBubble, type Wait } from "./nudges.js";
+import { formatOf, parsed, sentAbout, type Ai, type Asked, type RecentBubble, type Wait } from "./nudges.js";
 import { mentionedIn } from "../../rules/friend-names.js";
 import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
@@ -1074,12 +1074,16 @@ export function withYourDetails(output: string, yours: string[]): string {
 // tracesFor); production never does.
 export interface TellTrace {
   sent: MessageCreateParamsNonStreaming;
+  // Each call that asked for look-ups, before the answer's: what Claude filled in, and the exact result it got back.
+  rounds: (Called & { looks: { name: string; input: unknown; sent: string; end: Look["end"]; ms: number }[] })[];
+  // A call that came back empty, so the answer is from one more try without look-ups.
+  empty: Called | null;
   answer: Called & { text: string | null; stopReason: string | null };
   screen: Called & { result: CallResult };
   result: CallResult;
   told: Told;
 }
-interface Called {
+export interface Called {
   model: string | null;
   // As ai_calls logs them (calls.ts): read fresh, written to the cache and read from it.
   inputTokens: number;
@@ -1195,16 +1199,16 @@ export async function tell(
   const words = told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, durationMs: asked.durationMs, ...tokens(answer) }, now);
   // A crisis keeps no words (decision 5), so no trace either.
+  const called = ({ message, durationMs: ms }: Asked): Called => ({ model: message?.model ?? null, ...tokens(message), ms });
   if (told.outcome !== "crisis") trace?.({
     sent: request,
-    answer: {
-      model: answer?.model ?? null,
-      ...tokens(answer),
-      ms: asked.durationMs,
-      text: answer?.content.find((block) => block.type === "text")?.text ?? null,
-      stopReason: answer?.stop_reason ?? null,
-    },
-    screen: { model: check?.model ?? null, ...tokens(check), ms: screenAsked.durationMs, result: safety.result },
+    rounds: rounds.map(({ asked: call, looks: asks }) => ({
+      ...called(call),
+      looks: asks.map(({ name, input, sent: back, end, ms }) => ({ name, input, sent: back, end, ms })),
+    })),
+    empty: empty === null ? null : called(empty),
+    answer: { ...called(asked), text: answer?.content.find((block) => block.type === "text")?.text ?? null, stopReason: answer?.stop_reason ?? null },
+    screen: { ...called(screenAsked), result: safety.result },
     result,
     told,
   });

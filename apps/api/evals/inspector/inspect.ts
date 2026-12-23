@@ -14,11 +14,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { join } from "node:path";
 import pg from "pg";
 import { signUp, turnsAfter, type Account, type Card, type Reply, type Turn } from "../client.js";
-import { pricesFor } from "../../src/modules/ai/calls.js";
-import type { TellTrace } from "../../src/modules/ai/tell.js";
+import type { Called, TellTrace } from "../../src/modules/ai/tell.js";
 import { apiDir, evalKey, fakeSupabase, prepareDatabase, startApi } from "../harness.js";
 import { forgetToken, RAN_OUT, saveToken, savedToken, signInToStaging, type StagingSignIn } from "./staging.js";
-import { stepsOf } from "./steps.js";
+import { costOf, stepsOf } from "./steps.js";
 
 const PAGE_PORT = 3150;
 const API_PORT = 3151;
@@ -33,6 +32,8 @@ interface Entry {
   trace: TellTrace | null;
   // What our code did with the AI's form, one line a step (steps.ts); null with no trace.
   steps: string[] | null;
+  // What each call in the trace cost, in its order.
+  costs: { rounds: string[]; empty: string | null; answer: string; screen: string } | null;
   // Each call's tokens and cost: as ai_calls logged them on the Mac; worked out from the trace's tokens on staging,
   // whose database this Mac can't read.
   calls: { purpose: string; result: string; inputTokens: number; outputTokens: number; costUsd: string }[];
@@ -138,8 +139,16 @@ async function main(): Promise<void> {
       return;
     }
     const traced = await now.account.call("GET", `/v1/debug/agent-trace/${reply.actionId}`);
-    const trace = traced.status === 200 ? (traced.json as unknown as TellTrace) : null;
+    // A staging from before the look-ups sends no rounds, and nothing about an empty call.
+    const kept = traced.json as unknown as Omit<TellTrace, "rounds" | "empty"> & Partial<TellTrace>;
+    const trace: TellTrace | null = traced.status === 200 ? { ...kept, rounds: kept.rounds ?? [], empty: kept.empty ?? null } : null;
     const steps = trace === null ? null : stepsOf(trace, now.account.names);
+    const costs = trace === null ? null : {
+      rounds: trace.rounds.map(costOf),
+      empty: trace.empty === null ? null : costOf(trace.empty),
+      answer: costOf(trace.answer),
+      screen: costOf(trace.screen),
+    };
     const calls = mode === "local" ? (await pool.query<Entry["calls"][number]>(
       `select purpose, result, input_tokens as "inputTokens", output_tokens as "outputTokens", cost_usd::text as "costUsd"
        from ai_calls where action_id = $1 order by purpose`,
@@ -147,7 +156,7 @@ async function main(): Promise<void> {
     )).rows : costsOf(trace);
     now.turns = [...now.turns, ...turnsAfter(text, reply, now.account.names)].slice(-TURNS_MAX);
     now.open = placed(now.open, reply.cards);
-    now.entries.push({ said: text, reply, trace, steps, calls });
+    now.entries.push({ said: text, reply, trace, steps, costs, calls });
   }
 
   const server = createServer((request, response) => {
@@ -221,12 +230,19 @@ function placed(open: Card[], answered: Card[]): Card[] {
 // ai_calls. None without a trace (staging not yet running the trace route, or the gate stopped it first).
 function costsOf(trace: TellTrace | null): Entry["calls"] {
   if (trace === null) return [];
-  return (["tell", "screen"] as const).map((purpose) => {
-    const call = purpose === "tell" ? trace.answer : trace.screen;
-    const price = pricesFor(call.inputTokens);
-    const costUsd = (call.inputTokens * Number(price.input) + call.outputTokens * Number(price.output)) / 1_000_000;
-    return { purpose, result: purpose === "tell" ? trace.result : trace.screen.result, inputTokens: call.inputTokens, outputTokens: call.outputTokens, costUsd: costUsd.toFixed(6) };
+  const row = (purpose: string, result: string, call: Called) => ({
+    purpose,
+    result,
+    inputTokens: call.inputTokens + call.cacheWriteTokens + call.cacheReadTokens,
+    outputTokens: call.outputTokens,
+    costUsd: costOf(call),
   });
+  return [
+    ...trace.rounds.map((round) => row("look_up", "ok", round)),
+    ...(trace.empty === null ? [] : [row("look_up", "bad_answer", trace.empty)]),
+    row("tell", trace.result, trace.answer),
+    row("screen", trace.screen.result, trace.screen),
+  ];
 }
 
 // After a saved change the API restarts: wait for it, up to 20 seconds, before sending.

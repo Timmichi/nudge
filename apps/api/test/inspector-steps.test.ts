@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stepsOf } from "../evals/inspector/steps.js";
+import { costOf, stepsOf } from "../evals/inspector/steps.js";
 import type { TellTrace, Told } from "../src/modules/ai/tell.js";
 
 // Step 3 of the chat inspector (evals/inspector/steps.ts): what code did with the AI's form, read off a trace. The
@@ -8,6 +8,8 @@ const names = new Map([["noah-id", "Noah"], ["sam-id", "Sam"]]);
 const trace = (form: unknown, told: Told, screen = "ok", result = "ok"): TellTrace =>
   ({
     sent: { messages: [{ role: "user", content: [{ type: "text", text: "{}" }] }] },
+    rounds: [],
+    empty: null,
     answer: { text: JSON.stringify(form) },
     screen: { result: screen },
     result,
@@ -42,5 +44,24 @@ describe("stepsOf", () => {
     const steps = stepsOf(trace({ answer: { kind: "off_topic" } }, { outcome: "cannot_help" }, "blocked", "cannot_help"), names);
     expect(steps.some((s) => s.includes("off topic"))).toBe(false);
     expect(steps).toContain("The safety check found it harmful: one strike, and 3 in a day pause Nudge until 3 AM.");
+  });
+
+  // Break: a look-up the server turned away read as one that ran, or the second try after an empty answer left out.
+  it("says each look-up that was asked for, and an answer that came back empty", () => {
+    const look = { name: "days", input: { when: "" }, sent: "{}", ms: 3 };
+    const told: Told = { outcome: "cannot_help" };
+    const rounds = [{ looks: [{ ...look, end: "ran" }] }, { looks: [{ ...look, end: "wrong" }] }];
+    const steps = stepsOf({ ...trace({}, told), rounds, empty: {} } as unknown as TellTrace, names);
+    expect(steps).toContain("Look-up, round 1: days ran.");
+    expect(steps).toContain("Look-up, round 2: days was turned away for its input.");
+    expect(steps).toContain("The AI's answer came back empty, so it was asked once more, without look-ups.");
+  });
+});
+
+describe("costOf", () => {
+  // Break: tokens from the cache left out, or priced as new ones ($0.10, $0.125, $0.01 and $0.50 a million).
+  it("prices the cache's tokens as their own", () => {
+    const call = { model: null, ms: 1, inputTokens: 1000, cacheWriteTokens: 1000, cacheReadTokens: 10_000, outputTokens: 100 };
+    expect(costOf(call)).toBe("0.000375");
   });
 });

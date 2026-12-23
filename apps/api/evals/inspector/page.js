@@ -98,13 +98,20 @@ function sentStep(trace) {
   ];
 }
 
-// Step 2: what the AI wrote, as it wrote it, and what each call cost.
+// A look-up's result, exactly as sent: a long one folded.
+const lookedUp = (text) => (text.length < 600 ? marked(text) : el("details", {}, el("summary", {}, `Show (${text.length} characters)`), marked(text)));
+
+// Step 2: each call in turn, with its cost: the look-ups it asked for and what they gave back, then what the AI wrote,
+// as it wrote it.
 function answerStep(entry) {
-  const { trace, calls } = entry;
+  const { trace, costs } = entry;
   if (trace === null) return [pre("Nothing: the AI wasn't called.")];
-  const cost = (purpose) => calls.find((c) => c.purpose === purpose);
-  const facts = (call, logged) =>
-    pre(`${call.model ?? "no answer"} · ${call.ms} ms · ${call.inputTokens} in, ${call.outputTokens} out · $${logged?.costUsd ?? "0"}`);
+  const facts = (call, cost) =>
+    pre(
+      `${call.model ?? "no answer"} · ${call.ms} ms · $${cost}\n` +
+        `${call.inputTokens} in, ${call.cacheReadTokens} from the cache, ${call.cacheWriteTokens} written to it, ${call.outputTokens} out`,
+    );
+  const last = trace.rounds.length + (trace.empty === null ? 1 : 2);
   let form = trace.answer.text;
   try {
     form = JSON.stringify(JSON.parse(form), null, 2);
@@ -112,10 +119,18 @@ function answerStep(entry) {
     // Not JSON: shown as the model wrote it.
   }
   return [
-    labelled("Nudge's answer", facts(trace.answer, cost("tell"))),
+    ...trace.rounds.map((round, i) => [
+      labelled(`Call ${i + 1}: asked to look things up`, facts(round, costs.rounds[i])),
+      round.looks.map((look) => [
+        labelled(`${look.name}, as the AI filled it in`, json(look.input)),
+        labelled(look.end === "ran" ? `What it got back (${look.ms} ms)` : `Error it got back (${look.end})`, lookedUp(look.sent)),
+      ]),
+    ]),
+    trace.empty === null ? null : labelled(`Call ${last - 1}: came back empty`, facts(trace.empty, costs.empty)),
+    labelled(`Call ${last}: Nudge's answer`, facts(trace.answer, costs.answer)),
     trace.answer.stopReason !== "end_turn" ? labelled("Stopped because", pre(String(trace.answer.stopReason))) : null,
     labelled("The form it filled in", pre(form ?? "(no answer)")),
-    labelled(`Safety check, beside it: ${trace.screen.result}`, facts(trace.screen, cost("screen"))),
+    labelled(`Safety check, beside it: ${trace.screen.result}`, facts(trace.screen, costs.screen)),
   ];
 }
 
@@ -159,6 +174,7 @@ function cardView(card) {
 function phoneStep({ reply }) {
   if (reply.outcome !== "answered") return [el("div", { class: "line" }, FIXED[reply.outcome] ?? reply.outcome)];
   return [
+    (reply.raw.looked ?? []).map((look) => el("div", { class: "label" }, [look.text, ...look.details].join(" · "))),
     el("div", { class: "line" }, reply.line),
     reply.cards.map(cardView),
     reply.ideas.map((idea) =>
