@@ -7,7 +7,7 @@ import SwiftUI
 /// once. The + opens the reminder card. A card opened from the tray opens over it, so the tray is still open when the
 /// card closes (Tim, 2026-12-21: it closed too easily). A row changes right where it is (spec 012, "Change it in the
 /// row"; Tim, 2026-12-22): its words with the keyboard, saved by Return or a tap outside the row; its time or who in a
-/// small tray in the keyboard's place; its details in their bubble. No full card opens from a row.
+/// small tray in the keyboard's place; its details in their bubble. Its pencil opens its whole card over the tray.
 struct RemindersTray: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -28,6 +28,8 @@ struct RemindersTray: View {
     @State private var detailsTyping = false
     /// Words saved from the tray, on their row until Today reads them back.
     @State private var sent: [String: String] = [:]
+    /// Each row's changes still being saved, the latest last: whether they all were. The pencil waits for them.
+    @State private var saves: [String: Task<Bool, Never>] = [:]
     /// The done ones show under "Done · N"; folded until it's tapped.
     @State private var showDone = false
 
@@ -183,7 +185,7 @@ struct RemindersTray: View {
         guard let reminder = store.board?.reminders.first(where: { $0.id == id }) else { return }
         let words = details.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words != reminder.details else { return }
-        Task { await store.changeInRow(reminder) { $0.details = words } }
+        save(reminder) { await store.changeInRow(reminder) { $0.details = words } }
     }
 
     private var pickerTray: TrayPicker? {
@@ -230,14 +232,14 @@ struct RemindersTray: View {
                 ? TodayStore.Pill.Kind.note(
                     "Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what)
                 : nil
-            Task {
+            save(picking.reminder) {
                 await store.changeInRow(picking.reminder, saved: moved) { fields in
                     fields.pings = picking.pings(with: ping)
                 }
             }
         case .who(let friendId):
             endPicking()
-            Task { await store.changeInRow(picking.reminder) { $0.friendId = friendId } }
+            save(picking.reminder) { await store.changeInRow(picking.reminder) { $0.friendId = friendId } }
         }
     }
 
@@ -245,11 +247,15 @@ struct RemindersTray: View {
         withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.trayOpen = false }
     }
 
-    /// The words change in the row with the keyboard; the time, the name or the face in the small tray.
+    /// The words change in the row with the keyboard; the time, the name or the face in the small tray; the pencil
+    /// opens the whole card over the tray.
     private func open(_ reminder: ReminderItem, _ part: ReminderRow.Part) {
         closePeek()
         finishChanging()
         switch part {
+        case .card:
+            endPicking()
+            openCard(reminder)
         case .words:
             endPicking()
             changing = (reminder, sent[reminder.id] ?? reminder.what)
@@ -270,10 +276,38 @@ struct RemindersTray: View {
         let shown = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !shown.isEmpty, shown != was else { return }
         sent[reminder.id] = shown
-        Task {
-            await store.changeWords(reminder, from: was, to: words)
+        save(reminder) {
+            let saved = await store.changeWords(reminder, from: was, to: words)
             // A newer change on its way keeps its words on the row.
             if sent[reminder.id] == shown { sent[reminder.id] = nil }
+            return saved
+        }
+    }
+
+    /// Sends a change made in the row, after any before it.
+    private func save(_ reminder: ReminderItem, _ send: @escaping () async -> Bool) {
+        let before = saves[reminder.id]
+        let now = Task {
+            let earlier = await before?.value ?? true
+            return await send() && earlier
+        }
+        saves[reminder.id] = now
+        Task {
+            _ = await now.value
+            if saves[reminder.id] == now { saves[reminder.id] = nil }
+        }
+    }
+
+    /// The pencil's card, once the row's own changes are saved, so it opens on the reminder as saved (from
+    /// /code-review). It doesn't open when one couldn't be saved (the pill says so, with Try again), when the reminder
+    /// has left the tray, or when something else was opened meanwhile.
+    private func openCard(_ reminder: ReminderItem) {
+        guard let saving = saves[reminder.id] else { return store.editReminder(reminder) }
+        Task {
+            guard await saving.value, chrome.trayOpen, store.sheet == nil, changing == nil, picking == nil,
+                peeking == nil, let now = store.board?.reminders.first(where: { $0.id == reminder.id && !$0.done })
+            else { return }
+            store.editReminder(now)
         }
     }
 }
@@ -301,7 +335,7 @@ private struct TrayRow: View {
     let peek: () -> Void
     /// Add details in its menu, for one with none.
     let addDetails: () -> Void
-    /// Its words, time, or name or face were tapped.
+    /// Its words, time, name or face, or pencil were tapped.
     let open: (ReminderRow.Part) -> Void
     @State private var ticked = false
     /// A done one swiped back: green for a moment before it moves up with the others.

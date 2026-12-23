@@ -126,8 +126,8 @@ and details he can see at a glance.
   quiet line under them. A note
   mark shows when it has details; tapping it opens a small white bubble under the row, its tail at the mark, and a tap
   anywhere else closes it.
-- **Change it in the row** (Tim, 2026-12-22: no full card from the tray). Everything changes in the row, which keeps
-  its height, with the tray riding above the keyboard or the picker:
+- **Change it in the row** (Tim, 2026-12-22). Quick changes happen in the row, which keeps its height, with the tray
+  riding above the keyboard or the picker:
   - the words: tap them to type; Return saves, and so does a tap outside the row. No bar floats over the keyboard. A
     tap on the page while typing only ends the typing: the tray stays open;
   - the time: tap it for a small tray in the keyboard's place with the days from today to the reminder's day (at
@@ -138,6 +138,9 @@ and details he can see at a glance.
   - who it's for: tap the name or face for the same small tray with Me and your friends' faces;
   - the details: tap the note mark, then the words in the bubble to change them; Done saves. One with none gets them
     from Add details in its hold menu: the empty bubble opens with the keyboard.
+  A small pencil ends the quiet line ("11 AM · Just me ✎", after the note mark when there is one): it opens the
+  reminder's whole card over the tray, for more than one quick change (Tim, 2026-12-22). A swipe that starts on it
+  only swipes.
   Holding a row still offers Make it a promise, Done, Edit (the words, in the row), Add details (with none yet),
   Change the day (the same small tray, with no time wheel; the pings move with the day) and Delete. The hint reads "Tap the
   words to change them · swipe right when done".

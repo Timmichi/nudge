@@ -40,9 +40,10 @@ private struct RowFill: View, Animatable {
 
 /// One reminder in Today's tray (the approved `ReminderRow` design, 2026-11-28; board "Exploring · quick reminders",
 /// 2026-12-21): a box to tick, the friend's face (none for Just me), what, with the full width, and under it one quiet
-/// line with when and who it's for ("6 PM · Sam"), then a note mark when it has details. The words, the time, the name
-/// and the face each say when they're tapped; while the words change, they're a field in a white row at the same
-/// height. The tray's screen adds the swipes, the details bubble (`ReminderDetailsPeek`) and the menu
+/// line with when and who it's for ("6 PM · Sam"), then a note mark when it has details, then a pencil that opens its
+/// whole card (Tim, 2026-12-22). The words, the time, the name, the face and the pencil each say when they're tapped;
+/// while the words change, they're a field in a white row at the same height, and Return saves them. The tray's screen
+/// adds the swipes, the details bubble (`ReminderDetailsPeek`) and the menu
 /// (`ReminderRowMenu`). Ticking acts at once; the screen shows the Undo toast.
 ///
 /// As it's swiped right, the row fills with green, its words and icons turn white, and past the line it reads as done
@@ -66,8 +67,8 @@ public struct ReminderRow: View {
         }
     }
 
-    /// What was tapped: the words, the time, or the name or face.
-    public enum Part: Sendable { case words, time, who }
+    /// What was tapped: the words, the time, the name or face, or the pencil (its whole card).
+    public enum Part: Sendable { case words, time, who, card }
 
     /// Where the note mark is, for the screen that draws the details bubble with its tail at the mark. Every row with
     /// details sends its own; read it on the row.
@@ -79,7 +80,6 @@ public struct ReminderRow: View {
         }
     }
 
-    /// The words being changed in the row, and what saves them (Done, Return, or the keyboard going).
     /// How far a swipe to tick it has gone: `fill` is how much green fills the row (0 to 1, all of it once ticked),
     /// `flips` that it's past the line and reads as the other way (done, or not done for a done one).
     public struct Swiping: Equatable, Sendable {
@@ -98,6 +98,7 @@ public struct ReminderRow: View {
     public static let shape = RoundedRectangle(cornerRadius: 27, style: .continuous)
     static let height: CGFloat = 54
 
+    /// The words being changed in the row, and what saves them (Return, or the keyboard going).
     public struct Changing {
         let words: Binding<String>
         let done: () -> Void
@@ -130,7 +131,8 @@ public struct ReminderRow: View {
     ///   - late: how late it is and what New day and Delete do; nil when it isn't late.
     ///   - done: ticked, for the moment before it leaves the tray.
     ///   - peek: it has details: the note mark shows, and tapping it runs this; nil for none.
-    ///   - open: the words, the time, or the name or face was tapped; nil takes no taps there.
+    ///   - open: the words, the time, the name or face, or the pencil was tapped; nil takes no taps there and shows no
+    ///     pencil.
     ///   - changing: the words are being changed; the field gets the keyboard as it shows.
     ///   - swiping: how far a swipe to tick it has gone.
     public init(
@@ -156,7 +158,7 @@ public struct ReminderRow: View {
     init(lateChoosingDay what: String, time: String, who: String, person: Bubble.Person?) {
         self.init(
             what: what, time: time, who: who, person: person, late: Late(days: 3, newDay: { _ in }, delete: {}),
-            tick: {})
+            tick: {}, open: { _ in })
         _choosingDay = State(initialValue: true)
     }
 
@@ -182,12 +184,17 @@ public struct ReminderRow: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    if let changing {
-                        field(changing)
-                    } else {
-                        tappable(.words) { title.frame(maxWidth: .infinity, alignment: .leading) }
-                            .accessibilityHint(open == nil ? "" : "Change the words")
+                    Group {
+                        if let changing {
+                            field(changing)
+                        } else {
+                            tappable(.words) { title.frame(maxWidth: .infinity, alignment: .leading) }
+                                .accessibilityHint(open == nil ? "" : "Change the words")
+                        }
                     }
+                    // Over the quiet line: where the pencil's or note mark's tap area reaches up onto the words, a tap
+                    // there is the words'.
+                    .zIndex(1)
                     HStack(spacing: 5) {
                         HStack(spacing: 0) {
                             tappable(.time) { Text(time) }.accessibilityHint(open == nil ? "" : "Change the time")
@@ -200,6 +207,10 @@ public struct ReminderRow: View {
                             Text("·").accessibilityHidden(true)
                             NoteMark(action: peek)
                                 .anchorPreference(key: NoteMarkKey.self, value: .bounds) { $0 }
+                        }
+                        // Last on the line, at a fixed size: a long name is cut short before it moves.
+                        if let open {
+                            PencilMark(what: what) { open(.card) }.padding(.leading, NudgeSpace.s)
                         }
                     }
                     .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(soft)
@@ -252,13 +263,16 @@ public struct ReminderRow: View {
             }
     }
 
-    /// Tappable when the screen takes taps: drawn as it is, the tap area a little taller than the small words.
+    /// Tappable when the screen takes taps: drawn as it is, the tap area a little taller than the small words. What
+    /// it is doesn't reach down over the quiet line, whose own taps are there (from /code-review).
     @ViewBuilder private func tappable(_ part: Part, @ViewBuilder label: () -> some View) -> some View {
         if let open {
+            let below: CGFloat = part == .words ? 0 : 6
             Button {
                 open(part)
             } label: {
-                label().padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
+                label().padding(.top, 6).padding(.bottom, below).contentShape(Rectangle())
+                    .padding(.top, -6).padding(.bottom, -below)
             }
             .buttonStyle(.plain)
         } else {
@@ -325,6 +339,27 @@ public struct ReminderRow: View {
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The pencil at the end of the quiet line: the whole card, for more than one quick change (Tim, 2026-12-22). Drawn
+/// as a small quiet glyph, no pill, so the row gains no bubble.
+private struct PencilMark: View {
+    let what: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "pencil").font(NudgeFont.body(12, .semibold, relativeTo: .caption))
+                .foregroundStyle(NudgeColor.inkSoft)
+                .frame(width: 22, height: 16)
+                // Drawn 22 by 16; the tap area is the full 44.
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -11).padding(.vertical, -14)
+        .accessibilityLabel("Edit \(what)")
+        .accessibilityHint("Opens the reminder")
     }
 }
 
@@ -531,7 +566,8 @@ public struct ReminderRowMenu: View {
 
 /// Every state of the tray and its rows, for previews, the gallery and the snapshot tests: today's tray with a friend's
 /// reminder at its time and its note mark, one on another day ("Sun 9 AM"), Just me, both "Still need it?" steps, and
-/// one just ticked; a row with its details bubble open; then the empty tray with notifications off. `.lateRow` is the late row alone, for a snapshot small enough to see one
+/// one just ticked, each still to do with its pencil; a row with its details bubble open; long words wrapping; then the
+/// empty tray with notifications off. `.lateRow` is the late row alone, for a snapshot small enough to see one
 /// word's colour.
 public struct ReminderTrayStates: View {
     /// The snapshots take the tray in two parts, so each picture stays under the 200 KB image limit: `rows`, the tray
@@ -561,8 +597,9 @@ public struct ReminderTrayStates: View {
             count: 5, done: 1, add: {}, onClose: {},
             rows: {
                 jersey
-                ReminderRow(what: "Buy a card for Mom", time: "Sun 9 AM", who: "Mom", person: .mom, tick: {})
-                ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {})
+                ReminderRow(
+                    what: "Buy a card for Mom", time: "Sun 9 AM", who: "Mom", person: .mom, tick: {}, open: { _ in })
+                ReminderRow(what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {}, open: { _ in })
                 lateRow
                 ReminderRow(lateChoosingDay: "Water Mom's plants", time: "Sat", who: "Mom", person: .mom)
                 ReminderDoneSection(count: 1, open: .constant(true)) {
@@ -578,6 +615,10 @@ public struct ReminderTrayStates: View {
                 jersey
                 ReminderDetailsPeek(details: "Size M, number 23. The shop on Elm St closes at 7 PM.")
             }
+            // Long words wrap; the quiet line and its pencil stay under them.
+            ReminderRow(
+                what: "Ask Sam which size he wants, and if the shop on Elm St can print his name on the back",
+                time: "Sat 9 AM", who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
             // Swiped right: past the line, and filling with green.
             ReminderRow(
                 what: "Gym", time: "7 PM", who: "Just me", person: nil, tick: {},
@@ -593,11 +634,12 @@ public struct ReminderTrayStates: View {
     private var lateRow: ReminderRow {
         ReminderRow(
             what: "Send Sam the photos", time: "Sat", who: "Sam", person: .sam,
-            late: ReminderRow.Late(days: 3, newDay: { _ in }, delete: {}), tick: {})
+            late: ReminderRow.Late(days: 3, newDay: { _ in }, delete: {}), tick: {}, open: { _ in })
     }
 
     private var jersey: ReminderRow {
-        ReminderRow(what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {}, peek: {})
+        ReminderRow(
+            what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {}, peek: {}, open: { _ in })
     }
 }
 

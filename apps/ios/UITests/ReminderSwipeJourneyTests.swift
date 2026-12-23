@@ -53,6 +53,33 @@ final class ReminderSwipeJourneyTests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists, "A swipe on the mark shouldn't give the keyboard")
     }
 
+    /// Tim, 2026-12-22: the pencil at the end of a row's quiet line opens its card, so a swipe that starts on it must
+    /// only tick. Break: the swipe opening the card as well as, or instead of, ticking it.
+    @MainActor
+    func testASwipeOnThePencilOnlyTicksIt() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Buy milk\n")
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "The reminders button should count it")
+        XCTAssertTrue(app.staticTexts["Reminder set"].waitForNonExistence(timeout: 10))
+        button.tap()
+
+        let pencil = app.buttons["Edit Buy milk"]
+        XCTAssertTrue(pencil.waitForExistence(timeout: 5), "The row should have its pencil")
+        swipeRight(from: pencil.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertFalse(
+            app.buttons["Save reminder"].waitForExistence(timeout: 2), "A swipe on the pencil shouldn't open the card")
+        markItDone(app)
+        XCTAssertTrue(app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "The swipe should tick it")
+    }
+
     /// Spec 012, point 4 (Tim, 2026-12-22): a ticked one moves under "Done · 1", folded; tapped, it shows,
     /// and a swipe right on it brings it back to do. Break: the ticked one leaving the tray, the count still counting
     /// it, or the swipe back doing nothing.
