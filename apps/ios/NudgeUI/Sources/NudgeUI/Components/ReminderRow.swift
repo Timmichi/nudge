@@ -427,13 +427,24 @@ public struct ReminderDetailsPeek: View {
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: NudgeRadius.row)
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-            Text("Details").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+            HStack {
+                Text("Details").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                Spacer()
+                // As on the card: up to 2,000, the server's limit.
+                if let words, let counter = ReminderTextField.counter(for: words.words.wrappedValue) {
+                    Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                }
+            }
             if let words {
                 TextField("Add details", text: words.words, axis: .vertical)
                     // Long details scroll inside it, so it stays on screen and above the keyboard.
                     .lineLimit(1...Self.mostLines)
                     .font(Self.font).foregroundStyle(NudgeColor.ink).tint(NudgeColor.maroon)
                     .focused($focused)
+                    .onChange(of: words.words.wrappedValue) { _, typed in
+                        let fitted = ReminderTextField.fittedDetails(typed)
+                        if fitted != typed { words.words.wrappedValue = fitted }
+                    }
                     .onChange(of: focused) { _, now in
                         if words.typing.wrappedValue != now { words.typing.wrappedValue = now }
                     }

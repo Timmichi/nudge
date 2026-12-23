@@ -21,6 +21,21 @@ struct ReminderCardTests {
                 == String(repeating: "👨‍👩‍👧‍👦", count: 20))
     }
 
+    // QA 2026-12-22: details over 2,000 failed every save with "Couldn't save" (the server keeps at most 2,000 UTF-16
+    // units). They stop at 2,000, a family emoji is never cut in two, and the counter shows from 1,800. Break: a 2,100
+    // paste kept whole, an emoji split into its parts, or the counter missing near the end.
+    @Test func detailsStopAt2000() {
+        let pasted = String(repeating: "a", count: 2100)
+        #expect(ReminderTextField.fittedDetails(pasted).utf16.count == 2000)
+        #expect(ReminderTextField.fittedDetails("Gate code 4521\nRing twice") == "Gate code 4521\nRing twice")
+        let family = "👨‍👩‍👧‍👦"
+        let emoji = ReminderTextField.fittedDetails(String(repeating: "a", count: 1995) + family)
+        #expect(emoji == String(repeating: "a", count: 1995))
+        #expect(ReminderTextField.counter(for: String(repeating: "a", count: 1799)) == nil)
+        #expect(ReminderTextField.counter(for: String(repeating: "a", count: 1880)) == "120 left")
+        #expect(ReminderTextField.counter(for: pasted.prefix(2000).description) == "0 left")
+    }
+
     /// Return in What saves (Tim, 2026-12-21), wherever the cursor is, and when autocorrect swaps the last word as it's
     /// pressed; a paste that ends in a line break brings more than a few letters and doesn't (from /code-review on
     /// #746). Break: Return counted only at the very end of the words, or a pasted line saving the card.

@@ -21,17 +21,49 @@ extension ReminderFields where Details == ReminderTextField {
     }
 }
 
-/// Details typed on the reminder card: any length, Return adds a line, and it wraps when long. The rules for What, one
-/// line of at most 140 code points where Return saves, are here too: the card's title and a tray row's words use them.
+/// Details typed on the reminder card: up to 2,000 characters, Return adds a line, and it wraps when long. Near the
+/// end it says how many are left, and typing or pasting past it stops there (the server refuses more). The rules for
+/// What, one line of at most 140 code points where Return saves, are here too: the card's title and a tray row's words
+/// use them.
 public struct ReminderTextField: View {
     @Binding var text: String
     let prompt: String
     let typing: FocusState<Bool>.Binding
 
+    /// The most details the server keeps: 2,000 UTF-16 units (a JavaScript string's length).
+    public nonisolated static let detailsLimit = 2000
+    nonisolated static let counterFrom = 1800
+
     public var body: some View {
-        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical)
-            .submitLabel(.return)
-            .focused(typing)
+        VStack(alignment: .trailing, spacing: NudgeSpace.xs) {
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical)
+                // Up to five lines, then it scrolls inside: longer would push the counter and the day under the keyboard.
+                .lineLimit(1...5)
+                .submitLabel(.return)
+                .focused(typing)
+                .onChange(of: text, initial: true) { _, typed in
+                    let fitted = Self.fittedDetails(typed)
+                    if fitted != typed { text = fitted }
+                }
+            if let counter = Self.counter(for: text) {
+                Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    .accessibilityLabel(counter.replacingOccurrences(of: "left", with: "characters left"))
+            }
+        }
+    }
+
+    /// "120 left", from 1,800 characters on; nil before.
+    public nonisolated static func counter(for details: String) -> String? {
+        let count = details.utf16.count
+        return count >= counterFrom ? "\(max(0, detailsLimit - count).formatted()) left" : nil
+    }
+
+    /// The details cut to 2,000 UTF-16 units, never in the middle of a character.
+    public nonisolated static func fittedDetails(_ typed: String) -> String {
+        guard typed.utf16.count > detailsLimit else { return typed }
+        var fitted = typed
+        while fitted.utf16.count > detailsLimit { fitted.removeLast() }
+        return fitted
     }
 
     /// Return in What: one line break where there was none, wherever the cursor is, with at most a few letters more.
