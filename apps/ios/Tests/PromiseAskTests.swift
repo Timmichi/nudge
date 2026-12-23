@@ -90,4 +90,28 @@ import Testing
         let oneWord = ask("Call " + String(repeating: "a", count: 90))
         #expect(oneWord?.text == "Call")
     }
+
+    // The promise replaces the reminder, so its details keep the whole line as you typed it. Break: "dinner on Saturday
+    // night" gone, or the reminder's own details dropped or put first.
+    @Test(arguments: [
+        "Call Sam about the birthday dinner on Saturday night",
+        "Remember to call Sam about the birthday dinner on Saturday night",
+    ])
+    func aShortenedPromiseKeepsTheWholeLine(_ what: String) {
+        #expect(ask(what)?.text == "Call Sam about the birthday dinner on")
+        #expect(ask(what)?.details == what)
+        #expect(ask(what, details: "Bring cake")?.details == "\(what)\n\nBring cake")
+    }
+
+    @Test func aLongNameKeepsTheWholeLineToo() {
+        let what = "Call Maximiliana about the birthday dinner on Saturday night"
+        let friend = FriendItem(
+            id: "m", name: "Maximiliana", firstName: "Maximiliana", middleName: nil, lastName: nil, contactId: nil,
+            rhythmDays: nil, birthday: nil, pips: 0, onBreak: nil, status: "")
+        let reminder = ReminderItem(
+            id: "r", friendId: "m", what: what, details: "", happensOn: "2026-12-24", day: "2026-12-24", pings: [])
+        let ask = PromiseAsk(about: reminder, friend: friend)
+        #expect(ask?.text == "Call Maximiliana about the birthday")
+        #expect(ask?.details == what)
+    }
 }

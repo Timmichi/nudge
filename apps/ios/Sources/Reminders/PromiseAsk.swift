@@ -24,7 +24,7 @@ struct PromiseAsk: Equatable {
         {
             let said = words.from(verb)
             let text = Self.cut(said)
-            let details = text == said ? reminder.details : Self.joined(said, reminder.details)
+            let details = text == said ? reminder.details : Self.joined(reminder.what, reminder.details)
             // Never words lost: with no room for them in the details, nothing is asked.
             guard TypedLimit.details.fitted(details) == details else { return nil }
             (kind, self.text, self.details, self.countsAs) = (.instead, text, details, countsAs)
@@ -51,8 +51,9 @@ struct PromiseAsk: Equatable {
         return fitted[..<space].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func joined(_ said: String, _ details: String) -> String {
-        details.isEmpty ? said : "\(said)\n\n\(details)"
+    /// A shortened title's whole line, as you typed it, then the reminder's own details.
+    private static func joined(_ what: String, _ details: String) -> String {
+        details.isEmpty ? what : "\(what)\n\n\(details)"
     }
 }
 
