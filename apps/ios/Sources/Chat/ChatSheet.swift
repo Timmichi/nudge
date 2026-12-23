@@ -143,6 +143,7 @@ struct ChatSheet: View {
             .onScrollGeometryChange(for: [CGFloat].self) { geometry in
                 [
                     geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY,
+                    // Only to hear when the keyboard's room is there.
                     geometry.containerSize.height,
                 ]
             } action: { _, sizes in
@@ -151,7 +152,7 @@ struct ChatSheet: View {
                 if viewport > height {
                     viewport = height
                 } else if !following {
-                    latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
+                    latest.scrolled(fromBottom: sizes[0], screen: height)
                 }
             }
             .onScrollPhaseChange { _, phase in
