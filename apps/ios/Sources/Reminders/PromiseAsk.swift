@@ -3,7 +3,8 @@ import NudgeUI
 
 /// The one question after a new reminder about a friend is saved (Tim, 2026-12-22), worked out on the phone from its
 /// words, with no AI: getting something for them asks "Also promise to give it to Sam?"; calling, texting, visiting or
-/// meeting them asks "Make this a promise instead?"; anything else asks nothing.
+/// meeting them asks "Make this a promise instead?"; anything else asks nothing. When unsure it asks nothing too: a missed
+/// question costs little, and a nonsense one looks broken.
 struct PromiseAsk: Equatable {
     /// `also` keeps the reminder; `instead` replaces it.
     enum Kind { case also, instead }
@@ -14,10 +15,11 @@ struct PromiseAsk: Equatable {
     let details: String
     let countsAs: CountsAs
 
-    /// nil: nothing to ask.
+    /// nil: nothing to ask. A card opened from a friend's menu is about them, but asks only when its words name them too.
     init?(about reminder: ReminderItem, friend: FriendItem) {
         let words = Words(reminder.what)
-        guard let verb = words.verb else { return nil }
+        guard NamedFriend(in: reminder.what, friends: [friend]).only == friend.id, let verb = words.verb
+        else { return nil }
         let friendName = plainName(friend.name)
         if let countsAs = Self.instead[words.all[verb].key], reminder.day != nil,
             words.does(verb, with: friend)
@@ -67,6 +69,11 @@ private struct Words {
         let possessive: Bool
         /// A comma, full stop or new line comes after it: what follows is another thought.
         let ends: Bool
+
+        /// A number or time, brackets, or something nobody hands over.
+        var unsure: Bool {
+            typed.contains { $0.isNumber || "()[]{}".contains($0) } || Words.notGiven.contains(key)
+        }
     }
 
     let all: [Word]
@@ -100,12 +107,12 @@ private struct Words {
     }
 
     /// Whether calling, texting, visiting or meeting is with `friend`: not "Call off the party", "Call Sam's mom", "Call
-    /// the plumber about Sam" nor "Call mom before Sam lands". Words that don't name them are, since the card was opened
-    /// with them.
+    /// the plumber about Sam" nor "Call the plumber Sam likes".
     func does(_ verb: Int, with friend: FriendItem) -> Bool {
         let rest = Array(all[(verb + 1)...])
-        if let next = rest.first?.key, next == "off" || (next == "in" && all[verb].key == "call") { return false }
-        guard let name = Self.find(friend, in: rest) else { return true }
+        guard let name = Self.find(friend, in: rest), let next = rest.first?.key, next != "off",
+            next != "in" || all[verb].key != "call"
+        else { return false }
         // "Visit Sam's" is Sam's place; "Call Sam's mom" is someone else.
         if rest[name.upperBound - 1].possessive, name.upperBound < rest.count, !rest[name.upperBound - 1].ends,
             !Self.stops.contains(rest[name.upperBound].key)
@@ -113,8 +120,10 @@ private struct Words {
             return false
         }
         let before = rest[..<name.lowerBound]
-        if let last = before.last?.key, ["for", "from", "to", "of"].contains(last) { return false }
-        return !before.contains { $0.ends || Self.elsewhere.contains($0.key) }
+        guard let last = before.last else { return true }
+        // "Call back Sam", "Meet up with Sam", "Call mom and Sam", "Call to wish Sam luck".
+        return (Self.beforeThem.contains(last.key) || (before.count == 2 && next == "to"))
+            && !before.contains { $0.ends || Self.elsewhere.contains($0.key) }
     }
 
     /// The words from there on, with a capital.
@@ -124,34 +133,39 @@ private struct Words {
     }
 
     /// What you're getting for `friend`: "the jersey" in "Pick up Sam's jersey", "the cake" in "Order a cake for Sam".
-    /// `.some(nil)` when it's for them but the words don't say it simply ("Get the thing Sam wanted"); nil when it isn't
-    /// something to give them ("Pick up Sam", "Get milk from Sam", "Get back to Sam").
+    /// `.some(nil)` when it's for them but isn't one simple thing ("Get Sam bread and milk"); nil when it isn't something
+    /// to give them ("Pick up Sam", "Get milk from Sam", "Get back to Sam").
     func thing(after verb: Int, for friend: FriendItem) -> String?? {
         guard Self.getting.contains(all[verb].key) else { return nil }
         let rest = Array(all[(verb + 1)...])
-        guard let first = rest.first, all[verb].key != "get" || !Self.gettingAnywhere.contains(first.key) else {
-            return nil
-        }
-        guard let name = Self.find(friend, in: rest) else { return .some(Self.named(rest)) }
-        let last = rest[name.upperBound - 1]
-        if name.lowerBound == 0 {
-            let after = Array(rest[name.upperBound...])
-            // "Pick up Sam", "Pick up Sam at 5", "Get Sam from the airport": it's Sam who's being got.
-            guard let next = after.first, !last.ends, !Self.stops.contains(next.key),
-                last.possessive || !Self.notAThing.contains(next.key)
-            else { return nil }
-            // "Pick up Sam's kids", "Buy Sam's mom flowers": someone else's hands, or someone.
-            let thing = after.prefix { !Self.stops.contains($0.key) }
-            guard !thing.contains(where: { Self.people.contains($0.key) }) else { return nil }
-            return .some(Self.named(after))
-        }
-        let before = rest[name.lowerBound - 1]
-        let earlier = rest[..<name.lowerBound]
-        guard !Self.otherwise.contains(before.key), !earlier.contains(where: { $0.ends || Self.joins.contains($0.key) })
+        guard let first = rest.first, all[verb].key != "get" || !Self.gettingAnywhere.contains(first.key),
+            let name = Self.find(friend, in: rest)
         else { return nil }
-        // "Get tickets to Sam's show" goes nowhere near Sam's hands.
-        if before.key == "to", last.possessive { return nil }
-        return .some(["for", "to"].contains(before.key) ? Self.named(Array(earlier.dropLast())) : nil)
+        let last = rest[name.upperBound - 1]
+        let after = last.ends ? [] : Array(rest[name.upperBound...])
+        // "Sam's jersey", "Sam's mom flowers", "for Sam's birthday": what Sam's is, up to when or where.
+        let theirs = after.prefix { !Self.stops.contains($0.key) }
+        guard !last.possessive || !theirs.contains(where: { Self.people.contains($0.key) }) else { return nil }
+        let thing: [Word]
+        if name.lowerBound == 0 {
+            // "Pick up Sam", "Get Sam at 5", "Get Sam home": it's Sam who's being got, always so for "Pick up Sam".
+            guard let next = theirs.first,
+                last.possessive || (all[verb].key != "up" && !Self.notAThing.contains(next.key))
+            else { return nil }
+            thing = after
+        } else {
+            let earlier = rest[..<(name.lowerBound - 1)]
+            // Only "for Sam" is for Sam: not "tires Sam recommended", "a ride to Sam", nor "stamps to mail a card for Sam".
+            guard rest[name.lowerBound - 1].key == "for",
+                !earlier.contains(where: { $0.ends || $0.key == "to" || Self.notInAThing.contains($0.key) }),
+                // "For Sam's birthday" is for Sam too; "for Sam's party" may be for you to wear.
+                !last.possessive || theirs.contains(where: { Self.occasions.contains($0.key) })
+            else { return nil }
+            thing = Array(earlier)
+        }
+        // "Buy Sam flowers 5pm", "Get Sam's number": a time, a note in brackets, or nothing you'd hand over.
+        guard !thing.prefix(while: { !Self.stops.contains($0.key) }).contains(where: \.unsure) else { return nil }
+        return .some(Self.named(thing))
     }
 
     /// "the jersey", up to when or where; nil when it isn't one simple thing.
@@ -188,24 +202,31 @@ private struct Words {
     /// "Get back to Sam", "Get ready for Sam's party": nothing is being got.
     private static let gettingAnywhere: Set<String> = [
         "back", "to", "together", "ready", "in", "on", "out", "up", "along", "going", "home", "started", "there",
-        "over", "off", "rid", "better",
+        "over", "off", "rid", "better", "dressed", "changed", "excited",
     ]
     /// Right after the friend's name: "Get Sam home", "Get Sam to call".
     private static let notAThing: Set<String> = gettingAnywhere.union(["and", "for", "with"])
-    /// Right before it: the thing comes from Sam, or is about Sam, and isn't for Sam.
-    private static let otherwise: Set<String> = [
-        "from", "at", "with", "by", "of", "about", "than", "like", "near", "before", "after", "when", "if", "until",
-        "till", "because", "in", "on",
-    ]
+    /// Right before the friend when it's them you call, text, visit or meet.
+    private static let beforeThem: Set<String> = ["with", "back", "up", "and", "&"]
     /// Between "Call" and the friend: the call is to someone else, and Sam only comes up in it.
     private static let elsewhere: Set<String> = [
         "about", "before", "after", "when", "while", "if", "until", "till", "because", "than", "like",
+    ]
+    /// Between "Get" and "for Sam": something else is going on than getting one thing.
+    private static let notInAThing = joins.union(elsewhere)
+    private static let occasions: Set<String> = [
+        "birthday", "bday", "christmas", "xmas", "graduation", "anniversary", "housewarming",
+    ]
+    fileprivate static let notGiven: Set<String> = [
+        "number", "address", "email", "advice", "opinion", "thoughts", "permission", "approval", "help", "answer",
+        "attention", "haircut", "ride",
     ]
     private static let people: Set<String> = [
         "mom", "mum", "mother", "dad", "father", "parents", "brother", "sister", "wife", "husband", "partner",
         "boyfriend", "girlfriend", "fiance", "fiancee", "son", "daughter", "kid", "kids", "child", "children", "baby",
         "cousin", "aunt", "uncle", "grandma", "grandpa", "grandmother", "grandfather", "family", "friend", "friends",
-        "roommate", "boss", "dog", "cat",
+        "roommate", "boss", "coworker", "colleague", "teacher", "neighbor", "neighbour", "niece", "nephew",
+        "grandparents", "twins", "dog", "cat",
     ]
     private static let joins: Set<String> = ["and", "&", "", "or", "then"]
     private static let articles: Set<String> = ["a", "an", "some", "the", "his", "her", "their"]
@@ -215,6 +236,9 @@ private struct Words {
     /// Where the thing ends and when or where begins.
     private static let stops: Set<String> = [
         "today", "tomorrow", "tonight", "by", "before", "after", "on", "at", "from", "this", "next", "in", "when",
-        "while", "if", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "while", "if", "then", "until", "till", "around", "near", "outside", "inside", "early", "late", "later", "soon",
+        "now", "asap", "noon", "midnight", "tmrw", "tmr", "tmw", "tonite", "mon", "tue", "tues", "wed", "thu", "thur",
+        "thurs", "fri", "sat", "monday", "tuesday", "wednesday", "thursday", "friday",
+        "saturday", "sunday",
     ]
 }

@@ -25,7 +25,9 @@ import Testing
         ("Buy flowers for Sam's birthday by Friday", "Give Sam the flowers"),
         ("Remember to buy Sam some socks.", "Give Sam the socks"),
         ("Don't forget to get my old bike for Sam", "Give Sam my old bike"),
-        ("Pick up the jersey", "Give Sam the jersey"),
+        ("Buy Sam flowers", "Give Sam the flowers"),
+        ("Buy Sam flowers tmrw", "Give Sam the flowers"),
+        ("Buy flowers for Sam's 21st birthday", "Give Sam the flowers"),
         ("Order it for Sam Kim", "Give it to Sam"),
         ("Get Sam bread and milk", "Give it to Sam"),
         ("Buy Sam the long book about the history of basketball", "Give it to Sam"),
@@ -44,6 +46,14 @@ import Testing
         "Pick up Sam", "Pick up Sam at 5", "Get Sam from the airport", "Get Sam home", "Get milk from Sam",
         "Get back to Sam", "Get ready for Sam's party", "Get tickets to Sam's show", "Pick up the kids with Sam",
         "Pick up Sam's kids from school", "Buy Sam's mom flowers",
+        "Pick up Sam around 5", "Pick up Sam 5pm", "Pick up Sam early", "Pick up Sam tmrw",
+        "Pick up Sam outside school",
+        "Pick up Sam (airport)", "Pick up Sam then get gas", "Get Sam around 5", "Get Sam 5pm", "Get Sam (airport)",
+        "Get Sam then get gas", "Buy flowers for Sam's mom", "Order a cake for Sam's sister",
+        "Buy a present for Sam's kids", "Buy flowers for Sam's mom's birthday", "Buy an outfit for Sam's wedding",
+        "Get dressed for Sam's party", "Get a haircut before seeing Sam", "Order tires Sam recommended",
+        "Get the thing Sam wanted", "Buy stamps to mail Sam a card", "Buy stamps to mail a card for Sam",
+        "Get a ride to Sam", "Get Sam's number", "Buy Sam flowers 5pm",
     ])
     func gettingThatGivesSamNothingAsksNothing(_ what: String) {
         #expect(ask(what) == nil)
@@ -68,9 +78,17 @@ import Testing
     @Test(arguments: [
         "Sam's birthday", "Water the plants", "Send Sam the photos", "Don't call Sam", "Calling Sam", "Remember Sam",
         "Call Sam's mom", "Call mom before Sam lands", "Call the plumber while Sam is at work", "Text mom, then Sam",
-        "Call the plumber about Sam", "Call off lunch with Sam", "Callback", "Pick a gift for Sam", "🏀", "",
+        "Call the plumber about Sam", "Call off lunch with Sam", "Callback",
+        "Call mom/Sam", "Call the plumber Sam likes", "Pick a gift for Sam", "🏀", "",
     ])
     func anythingElseAsksNothing(_ what: String) {
+        #expect(ask(what) == nil)
+    }
+
+    // A card opened from Sam's menu is about Sam, whatever is typed (Tim: ask only when a friend is named). Break: "Call
+    // Noah" promised with Sam, or "Give Sam the Noah flowers".
+    @Test(arguments: ["Call Noah", "Buy Noah flowers", "Pick up the jersey", "Call the dentist", "Visit"])
+    func wordsThatDontNameThemAskNothing(_ what: String) {
         #expect(ask(what) == nil)
     }
 
@@ -87,8 +105,8 @@ import Testing
         #expect(long?.text == "Call Sam about the tickets for the")
         #expect(long?.details == "\(what)\n\nRow 5")
         #expect(ask(what, details: String(repeating: "a", count: 1990)) == nil)
-        let oneWord = ask("Call " + String(repeating: "a", count: 90))
-        #expect(oneWord?.text == "Call")
+        let oneWord = ask("Call Sam " + String(repeating: "a", count: 90))
+        #expect(oneWord?.text == "Call Sam")
     }
 
     // The promise replaces the reminder, so its details keep the whole line as you typed it. Break: "dinner on Saturday
