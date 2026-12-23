@@ -1,17 +1,17 @@
 import SwiftUI
 
-/// The top of Today (spec 009): the menu, the date and the streak and stars chips on the first row, "Today" alone below.
+/// The top of Today (spec 009): the menu, the day's name, and the streak and stars, all on one row.
 public struct TodayHeader: View {
-    let date: String
-    /// "Today", or another day's short name ("Sun").
+    /// "Today", or another day's date ("Wed, Nov 25").
     let title: String
+    /// The same with less room ("Wed 25"), when the streak and stars leave too little for `title`.
+    let shortTitle: String
     let streak: Int
     let stars: Int
     /// The week's stars against its limit, shown in the stars chip instead of the total ("770 / 800"); nil for the
     /// total.
     let week: (stars: Int, limit: Int)?
     let starsLanded: Date?
-    let onTitle: () -> Void
     let onMenu: () -> Void
     let onStreak: (() -> Void)?
     let onStars: (() -> Void)?
@@ -19,26 +19,24 @@ public struct TodayHeader: View {
 
     /// - Parameters:
     ///   - week: the week's stars and its limit, when the chip shows the week (main spec F7: within 100 of the limit);
-    ///     the screen decides when, and then passes the date as the weekday and day alone ("Tue 24", Tim 2026-12-15).
+    ///     the screen decides when.
     ///   - starsLanded: when stars last landed in the stars chip, so its star glows brighter for a moment.
-    ///   - onTitle: tapping "Today" (opens Coming up).
     ///   - onMenu: tapping ≡ (opens the drawer).
     ///   - onStreak: tapping the streak chip (opens the streak sheet); nil for a chip that only shows.
     ///   - onStars: tapping the stars chip (opens the stars sheet); nil for a chip that only shows.
     ///   - streakGlow: the streak chip glows warm while the streak goes up (frame `UpNext/check-in cleared · flame`);
     ///     its number rolls up as `streak` changes.
     public init(
-        date: String, title: String = "Today", streak: Int, stars: Int, week: (stars: Int, limit: Int)? = nil,
-        starsLanded: Date? = nil, onTitle: @escaping () -> Void = {}, onMenu: @escaping () -> Void = {},
+        title: String = "Today", shortTitle: String? = nil, streak: Int, stars: Int,
+        week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, onMenu: @escaping () -> Void = {},
         onStreak: (() -> Void)? = nil, onStars: (() -> Void)? = nil, streakGlow: Bool = false
     ) {
-        self.date = date
         self.title = title
+        self.shortTitle = shortTitle ?? title
         self.streak = streak
         self.stars = stars
         self.week = week
         self.starsLanded = starsLanded
-        self.onTitle = onTitle
         self.onMenu = onMenu
         self.onStreak = onStreak
         self.onStars = onStars
@@ -52,30 +50,37 @@ public struct TodayHeader: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                MenuButton(onSoftPage: false, action: onMenu)
-                Text(date).eyebrow(.header).foregroundStyle(NudgeColor.headerLine).lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: NudgeSpace.xs)
-                Chip(text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow) {
+        HStack(spacing: 10) {
+            MenuButton(onSoftPage: false, action: onMenu)
+            ZStack(alignment: .leading) {
+                ViewThatFits(in: .horizontal) {
+                    PageName(title)
+                    PageName(shortTitle)
+                }
+                .id(title)
+                .transition(.pageName)
+            }
+            .animation(.easeOut(duration: 0.2), value: title)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 2) {
+                Chip(text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow, plain: true)
+                {
                     StreakFlame(days: streak)
                 }
                 .accessibilityIdentifier("streak-chip")
-                Chip(text: starsText, after: week.map { " / \($0.limit)" }, label: starsLabel, action: onStars) {
+                Chip(
+                    text: starsText, after: week.map { " / \($0.limit)" }, label: starsLabel, action: onStars,
+                    plain: true
+                ) {
                     GlowingStar(boostedAt: starsLanded)
                 }
                 .accessibilityIdentifier("stars-chip")
                 .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
             }
-            .frame(minHeight: 46)
-            Button(action: onTitle) {
-                Text(title).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                    .contentTransition(.opacity)
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isHeader)
+            // With no glass round them, the last number ends where the strip and the board do.
+            .padding(.trailing, -NudgeCount.plainSide)
         }
+        .frame(minHeight: 46)
         .padding(.horizontal, NudgeChrome.headerSide)
     }
 }
@@ -115,6 +120,8 @@ public struct StripDay: Identifiable, Sendable {
 /// when empty), then the next days as glass pills with who's on them. A friend's photo on today is grey and faded until
 /// everything for them is answered, then lights up with a check.
 public struct DayStrip: View {
+    /// Today's date on its card ("Tue, Nov 24"): the bar already says "Today".
+    let date: String
     let todayFaces: [StripFace]
     let done: Int
     let total: Int
@@ -137,9 +144,10 @@ public struct DayStrip: View {
     @State private var shown: Int?
 
     public init(
-        todayFaces: [StripFace], done: Int, total: Int, days: [StripDay], selected: Int = 0,
+        date: String, todayFaces: [StripFace], done: Int, total: Int, days: [StripDay], selected: Int = 0,
         onSelect: ((Int) -> Void)? = nil, landed: [String: Int] = [:]
     ) {
+        self.date = date
         self.todayFaces = todayFaces
         self.done = done
         self.total = total
@@ -225,11 +233,12 @@ public struct DayStrip: View {
         .id(index)
     }
 
-    /// Today picked: the wide card, "Today" and done / total on top, its friends' photos below.
+    /// Today picked: the wide card, its date and done / total on top, its friends' photos below.
     private var todayCard: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Text("Today").font(NudgeFont.body(16, .bold, relativeTo: .callout)).foregroundStyle(.white)
+                Text(date).font(NudgeFont.body(16, .bold, relativeTo: .callout)).foregroundStyle(.white)
+                    .lineLimit(1).fixedSize()
                 Spacer(minLength: 4)
                 if total > 0 { count(on: true) }
             }
@@ -575,8 +584,8 @@ public struct NotificationsOffLine: View {
 
 #Preview("Header, today and another day") {
     VStack {
-        TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45)
-        TodayHeader(date: "Thu, Nov 26", title: "Thu", streak: 41, stars: 45)
+        TodayHeader(streak: 41, stars: 45)
+        TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 41, stars: 45)
     }
     .padding(.vertical).background(NudgeColor.sky)
 }
@@ -585,11 +594,13 @@ public struct NotificationsOffLine: View {
     let face = { (name: String) in StripFace(name: name) }
     VStack {
         DayStrip(
+            date: "Tue, Nov 24",
             todayFaces: [
                 StripFace(name: "Sam", count: 2, left: 2), face("Noah"), StripFace(name: "Priya Shah", left: 1),
             ], done: 1, total: 4,
             days: [StripDay(id: "wed", name: "Wed", faces: [face("Leo")])])
-        DayStrip(todayFaces: [], done: 0, total: 0, days: [StripDay(id: "wed", name: "Wed", faces: [])])
+        DayStrip(
+            date: "Tue, Nov 24", todayFaces: [], done: 0, total: 0, days: [StripDay(id: "wed", name: "Wed", faces: [])])
     }
     .background(NudgeColor.sky)
 }
@@ -598,6 +609,7 @@ public struct NotificationsOffLine: View {
     let face = { (name: String) in StripFace(name: name) }
     VStack(spacing: NudgeSpace.l) {
         DayStrip(
+            date: "Tue, Nov 24",
             todayFaces: [
                 StripFace(name: "Sam", count: 2, left: 2), face("Noah"), StripFace(name: "Priya Shah", left: 1),
             ], done: 1, total: 4,

@@ -37,7 +37,8 @@ struct DayStripTests {
         ]
         let heights = (0...days.count).map { selected in
             let strip = DayStrip(
-                todayFaces: today, done: 0, total: today.count, days: days, selected: selected, onSelect: { _ in }
+                date: "Tue, Nov 24", todayFaces: today, done: 0, total: today.count, days: days, selected: selected,
+                onSelect: { _ in }
             )
             .frame(width: 400)
             return UIHostingController(rootView: strip).sizeThatFits(in: CGSize(width: 400, height: 400)).height
@@ -62,7 +63,7 @@ struct DayStripTests {
     private func todayPill(done: Int, text: DynamicTypeSize) -> Pixels? {
         render(
             DayStrip(
-                todayFaces: [StripFace(name: "Jeun", count: 2)], done: done, total: 4,
+                date: "Tue, Nov 24", todayFaces: [StripFace(name: "Jeun", count: 2)], done: done, total: 4,
                 days: [StripDay(id: "wed", name: "Wed", faces: [])], selected: 1, onSelect: { _ in }
             )
             .dynamicTypeSize(text))
@@ -72,7 +73,8 @@ struct DayStripTests {
     private func pixels(faces: [StripFace], picked: Bool) -> Pixels? {
         render(
             DayStrip(
-                todayFaces: [], done: 0, total: 0, days: [StripDay(id: "sat", name: "Sat", faces: faces)],
+                date: "Tue, Nov 24", todayFaces: [], done: 0, total: 0,
+                days: [StripDay(id: "sat", name: "Sat", faces: faces)],
                 selected: picked ? 1 : 0
             ))
     }

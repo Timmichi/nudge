@@ -8,10 +8,7 @@ import SwiftUI
     private(set) var tab = TabBar.Tab.today
     /// The list tab showing, or the last one shown while Today shows (Friends at first).
     private(set) var listTab = TabBar.Tab.friends
-    /// Today's small line ("Tue, Dec 15"), written by Today: while Today shows, the header over the lists says it too,
-    /// so on a tab change the small line rolls from Today's to the list's and back (spec 009).
-    var todayLine = ""
-    /// How far each list has scrolled (0 at the top): the header over the lists collapses with the one showing.
+    /// How far each list has scrolled (0 at the top): the header over the lists frosts over with the one showing.
     var listScroll: [TabBar.Tab: CGFloat] = [:]
     var drawerOpen = false
     /// The box docked on the keyboard (typing to Nudge) is open.
@@ -179,10 +176,4 @@ struct CondenseRule {
         condensed = false
         anchor = offset
     }
-}
-
-extension EnvironmentValues {
-    /// The small line of the list tab showing, for Today's header to roll to while it hides (spec 009). Nil
-    /// outside the tabs (previews).
-    @Entry var listLine: String?
 }

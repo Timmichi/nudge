@@ -1,9 +1,9 @@
 import NudgeUI
 import SwiftUI
 
-/// Friends' and Coming up's page (spec 009): the soft page, the big title as the list's first line, and the bottom
-/// condensing while the list scrolls down. The bar above it is `ListTabsHeader`, one for every list tab, which
-/// collapses with this list's scroll. Room is kept at the bottom for the frame's bottom, which the list runs under.
+/// Friends' and Coming up's page (spec 009): the soft page, and the bottom condensing while the list scrolls
+/// down. The bar above it is `ListTabsHeader`, one for every list tab, which frosts over with this list's scroll. Room
+/// is kept at the bottom for the frame's bottom, which the list runs under.
 struct ListPage<Pinned: View, Content: View>: View {
     let tab: TabBar.Tab
     let pinned: Pinned
@@ -17,7 +17,7 @@ struct ListPage<Pinned: View, Content: View>: View {
     @State private var rule = CondenseRule()
 
     /// - Parameters:
-    ///   - tab: the page's tab, whose name is the big title.
+    ///   - tab: the page's tab.
     ///   - pinned: over the top of the list, under the bar (Friends' done pill).
     init(
         tab: TabBar.Tab, @ViewBuilder pinned: () -> Pinned = { EmptyView() }, @ViewBuilder content: () -> Content
@@ -28,12 +28,8 @@ struct ListPage<Pinned: View, Content: View>: View {
     }
 
     var body: some View {
-        let collapse = HeaderCollapse.progress(scrolled: scrolled)
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                // The page's own title: on a tab change it swaps with its page; only the small line rolls (spec 009,
-                // Tim 2026-12-15).
-                PageTitle(tab.rawValue, collapse: collapse)
                 content
             }
             .padding(.horizontal, NudgeChrome.headerSide)
@@ -69,39 +65,29 @@ struct ListPage<Pinned: View, Content: View>: View {
 }
 
 /// The one header over Friends, Coming up and Notes (spec 009), in their `safeAreaBar`. One bar for every list tab, so
-/// going between them the menu stays put, the small line rolls over to the next tab's letter by letter (with Reduce
-/// Motion it crossfades), and the bar's one-line title crossfades in place. It collapses with the list showing. While
-/// Today shows (it has its own header) it's hidden and its small line says Today's, so it rolls from Today's to the
-/// list's as it shows, and back as it hides; it shows and hides in one frame with the pages (spec 009). Hidden, it's
-/// also at rest with nothing of a list's own (no folded title, frost or Add a friend), so it comes in from that, never
-/// from the last list's, which may not be the one coming (from /code-review).
+/// going between them the menu stays put and only the name changes, in the same frame as the page. It frosts over with
+/// the list showing. While Today shows (it has its own header) it's hidden, and at rest with nothing of a list's own (no
+/// frost or Add a friend), so it comes in from that, never from the last list's (from /code-review).
 struct ListTabsHeader: View {
     let chrome: ChromeState
-    /// Each list tab's small line ("27 friends · 3 need you").
-    let line: (TabBar.Tab) -> String
     let onMenu: () -> Void
     /// Friends' Add a friend, at the right of the bar on Friends only.
     let onAddFriend: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let tab = chrome.listTab
         let shown = chrome.tab != .today
         let collapse = shown ? HeaderCollapse.progress(scrolled: chrome.listScroll[tab] ?? 0) : 0
-        PageHeaderBar(
-            line: shown ? line(tab) : chrome.todayLine, title: tab.rawValue, collapse: collapse, onMenu: onMenu
-        ) {
+        PageHeaderBar(title: tab.rawValue, collapse: collapse, onMenu: onMenu) {
             if shown && tab == .friends {
                 Chip(systemImage: "person.badge.plus", label: "Add a friend", action: onAddFriend)
                     // In and out with the page, not on the tab bar's spring.
                     .transition(.identity)
             }
         }
-        // On a tab change the bar comes in already folded as far as the list under it, with its frost and one-line
-        // title, rather than unfolding on the tab bar's spring after the page is there (from /code-review). Only then
-        // does the small line skip its roll, and a folded bar hides it anyway.
+        // On a tab change the name and the frost come in with the page, not on the tab bar's spring.
+        .animation(nil, value: tab)
         .animation(nil, value: collapse)
-        .contentTransition(reduceMotion ? .opacity : .numericText())
         .animation(nil) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)

@@ -191,11 +191,12 @@ extension ComponentsGallery {
     fileprivate var todayParts: some View {
         let face: (String) -> StripFace = { StripFace(name: $0) }
         return VStack(spacing: NudgeSpace.l) {
-            TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
-            // Within 100 of the week's limit the stars chip shows the week, and the date is the weekday and day alone.
-            TodayHeader(date: "Tue 24", streak: 41, stars: 1210, week: (770, 800)).padding(
-                .horizontal, -NudgeSpace.page)
+            TodayHeader(streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
+            // Within 100 of the week's limit the stars chip shows the week, and another day's name is the weekday and day alone.
+            TodayHeader(title: "Wed, Nov 25", shortTitle: "Wed 25", streak: 41, stars: 1210, week: (770, 800))
+                .padding(.horizontal, -NudgeSpace.page)
             DayStrip(
+                date: "Tue, Nov 24",
                 todayFaces: [
                     StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah"), face("Leo"),
                     StripFace(name: "Mom", photo: SampleFace.named("mom")),
@@ -208,6 +209,7 @@ extension ComponentsGallery {
             ).padding(.horizontal, -NudgeSpace.page)
             // On another day, with all of today answered: today's pill keeps "✓ 4 / 4" on one line.
             DayStrip(
+                date: "Tue, Nov 24",
                 todayFaces: [StripFace(name: "Jeun", count: 2)], done: 4, total: 4,
                 days: [
                     StripDay(id: "wed", name: "Wed", faces: []),

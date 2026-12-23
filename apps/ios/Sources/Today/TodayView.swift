@@ -93,9 +93,6 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
-    /// The list tab's small line: while Today is hidden its header says it, so on a tab change Today's rolls over to it
-    /// as it hides, and back as it shows, in step with the list's header (spec 009).
-    @Environment(\.listLine) private var listLine
     /// The day showing: 0 is today, 1 the first of `nextDays` (spec F3, Q25).
     @State private var selected = 0
     /// How far the board follows a swipe to another day, and the swipe itself while it lasts.
@@ -143,17 +140,13 @@ struct TodayView: View {
         let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
             TodayHeader(
-                date: shown ? ownLine : listLine ?? ownLine,
-                title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak,
+                title: name.full, shortTitle: name.short, streak: streak,
                 stars: max(stars - effects.owed, 0),
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
                 starsLanded: effects.landedAt,
                 onMenu: onMenu, onStreak: onStreak, onStars: onStars, streakGlow: streakGlow
             )
-            // The small line rolls when it changes with an animation: a tab change. A day swipe changes it with animation
-            // off, so it doesn't. Only the line takes this: the title and the chips' numbers keep their own.
-            .contentTransition(reduceMotion ? .opacity : .numericText())
             // On the header, not the body's long chain, which the compiler can't check in time with one more.
             .onChange(of: goToDay, initial: true) { _, day in
                 guard let day else { return }
@@ -165,7 +158,8 @@ struct TodayView: View {
             // The day being gone to from the moment the change starts, so the strip moves with the board sliding out
             // rather than after it (Tim, 2026-12-22).
             DayStrip(
-                todayFaces: todayFaces, done: done, total: total, days: stripDays, selected: going ?? selected,
+                date: date, todayFaces: todayFaces, done: done, total: total, days: stripDays,
+                selected: going ?? selected,
                 onSelect: nextDays.isEmpty ? nil : { go(to: $0) }, landed: landed
             )
             .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
@@ -323,8 +317,7 @@ struct TodayView: View {
             }
         }
         .onChange(of: shown) { _, shown in if !shown { leave() } }
-        // The header over the lists says Today's small line while Today shows, to roll from it on a tab change.
-        .onChange(of: ownLine, initial: true) { _, line in chrome?.todayLine = line }
+        // Tells the frame which day shows.
         .onChange(of: selected, initial: true) { _, day in
             onDayShown(day > 0 && day <= nextDays.count ? nextDays[day - 1].date : nil)
         }
@@ -367,7 +360,7 @@ struct TodayView: View {
                 DoneEffectsLayer(
                     effects: effects,
                     target: chip.map {
-                        CGPoint(x: proxy[$0].minX + NudgeCount.chipSide + NudgeCount.chipStar / 2, y: proxy[$0].midY)
+                        CGPoint(x: proxy[$0].minX + NudgeCount.plainSide + NudgeCount.chipStar / 2, y: proxy[$0].midY)
                     })
             }
         }
@@ -554,27 +547,17 @@ struct TodayView: View {
         }
     }
 
-    /// Today's own small line: the date of the day showing, short while the stars chip shows the week.
-    private var ownLine: String {
-        let weekShown = TodayStore.chipWeek(week, flying: effects.owed) != nil
-        return Self.dateLine(for: selected, today: date, nextDays: nextDays.map(\.date), short: weekShown ? day : nil)
+    /// The day's name in the bar. It changes as the board starts sliding out, together with the strip.
+    private var name: (full: String, short: String) {
+        Self.dayName(for: going ?? selected, nextDays: nextDays.map(\.date))
     }
 
-    /// The small line over the title: the date alone on every day, "Tue, Dec 15" (the header shows it in capitals), as on
-    /// Today. A suffix ("· Planned") cut it off next to the chips, and the title and the strip already say which day it
-    /// is (Tim, 2026-12-14). `today` is Today's own line; `nextDays` the next days' dates ("2026-12-15"). `short` is
-    /// today's date ("2026-12-15") while the stars chip shows the week: then the line is the weekday and day alone
-    /// ("Tue 15"), so it never runs into the wider chip (Tim, 2026-12-15).
-    static func dateLine(for selected: Int, today: String, nextDays: [String], short: String? = nil) -> String {
-        let other = selected > 0 && selected <= nextDays.count ? nextDays[selected - 1] : nil
-        // No closures here: the tests call this off the main actor, and a closure in a view would be held to it.
-        if let short { return headerDate(other ?? short, short: true) }
-        if let other { return headerDate(other) }
-        return today
+    /// "Today", or another day's date: "Wed, Nov 25", and "Wed 25" where that doesn't fit. `nextDays` are dates
+    /// ("2026-11-25").
+    static func dayName(for selected: Int, nextDays: [String]) -> (full: String, short: String) {
+        guard selected > 0, selected <= nextDays.count else { return ("Today", "Today") }
+        return (headerDate(nextDays[selected - 1]), headerDate(nextDays[selected - 1], short: true))
     }
-
-    /// A strip day's short name for the title: "Sun 29" → "Sun".
-    static func shortName(_ name: String) -> String { String(name.split(separator: " ").first ?? Substring(name)) }
 }
 
 /// The board's own space, and `below` points more under it: the hold stage's, while a bubble is held.
