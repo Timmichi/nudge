@@ -1,7 +1,8 @@
 // Step 3 of the chat inspector: what our code did with the AI's form, one line a step, in plain words. Each line is
 // read off the real trace (tell.ts, TellTrace), by comparing the form the AI filled in with what the app got: it
 // describes what changed, never runs the rules again. A step that changes nothing ("Noah" is Noah) isn't listed.
-import type { ShownCard, TellTrace } from "../../src/modules/ai/tell.js";
+import { pricesFor } from "../../src/modules/ai/calls.js";
+import type { Called, ShownCard, TellTrace } from "../../src/modules/ai/tell.js";
 
 // The form's fields as the AI writes them (tell.ts, Form); read loosely, since a bad answer can have anything. The AI
 // writes "" for no ref, day or time; traces from before 2026-12-21 have null.
@@ -60,6 +61,19 @@ function readForm(text: string | null): Form | null {
   }
 }
 
+// One call's cost in dollars, from its tokens at our prices (calls.ts).
+export function costOf(call: Called): string {
+  const price = pricesFor(call.inputTokens + call.cacheWriteTokens + call.cacheReadTokens);
+  const cost =
+    call.inputTokens * Number(price.input) +
+    call.cacheWriteTokens * Number(price.cacheWrite) +
+    call.cacheReadTokens * Number(price.cacheRead) +
+    call.outputTokens * Number(price.output);
+  return (cost / 1_000_000).toFixed(6);
+}
+
+const ENDS = { ran: "ran", wrong: "was turned away for its input", failed: "failed", over: "wasn't run, past the third" };
+
 // `names`: your friends' names by id.
 export function stepsOf(trace: TellTrace, names: Map<string, string>): string[] {
   const steps: string[] = [];
@@ -72,6 +86,10 @@ export function stepsOf(trace: TellTrace, names: Map<string, string>): string[] 
     failed: "The safety check didn't answer, so nothing is shown.",
   };
   steps.push(safety[trace.screen.result] ?? `The safety check answered ${trace.screen.result}.`);
+  trace.rounds.forEach(({ looks }, i) => {
+    for (const { name, end } of looks) steps.push(`Look-up, round ${String(i + 1)}: ${name} ${ENDS[end]}.`);
+  });
+  if (trace.empty !== null) steps.push("The AI's answer came back empty, so it was asked once more, without look-ups.");
   const form = readForm(trace.answer.text);
   if (trace.answer.text === null) steps.push("The AI didn't answer within 15 seconds, so the phone shows Couldn't reach Nudge · Try again.");
   else if (trace.result === "refused") steps.push("Anthropic refused to answer, so the phone shows can't help.");
