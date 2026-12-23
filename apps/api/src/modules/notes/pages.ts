@@ -18,6 +18,8 @@ export interface PageLine {
 }
 
 export interface Page {
+  // The note's id; null for a day with no note yet.
+  id: string | null;
   day: string;
   title: string;
   // The note's last change, to send back with the next save; null before the first save.
@@ -31,7 +33,6 @@ export interface PageSummary {
   firstWords: string;
   faces: string[];
 }
-
 
 export interface PageStore {
   // Your pages before `before`, newest first, 30 at a time; `more` when there are older ones.
@@ -64,20 +65,51 @@ export const LINE_COLUMNS = `l.id::text as id, l.text, l.written_on::text as "wr
                                                         'sure', d.state <> 'guessed') order by d.place)
                       from note_line_dates d where d.line_id = l.id and d.user_id = l.user_id and d.state <> 'removed'), '[]') as dates`;
 
-export async function readPage(db: Db, userId: string, day: string): Promise<Page> {
-  const note = await db.query<{ id: string; title: string; version: string }>(
-    `select id, title, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as version
-     from notes where user_id = $1 and day = $2 and deleted_at is null`,
+// SQL: the note `n`'s last change, as the app sends it back with the next save.
+export const VERSION = `to_char(n.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+export interface FoundNote {
+  id: string;
+  day: string;
+  version: string;
+  deleted: boolean;
+}
+
+// The one note a day's page stands for, on the routes that go by day: a day can hold several notes (spec 015, "One
+// running list"), so it's the day's first note, or its first one in Recently deleted when they're all there. Always
+// the same one, so an app that knows only days never saves into one note and reads another.
+export async function dayNote(db: Db, userId: string, day: string): Promise<FoundNote | null> {
+  const found = await db.query<FoundNote>(
+    `select n.id::text as id, n.day::text as day, ${VERSION} as version, n.deleted_at is not null as deleted
+     from notes n where n.user_id = $1 and n.day = $2
+     order by n.deleted_at is not null, n.created_at, n.id limit 1`,
     [userId, day],
   );
+  return found.rows[0] ?? null;
+}
+
+// Your note with its lines, or null when it isn't yours or is in Recently deleted.
+export async function readNote(db: Db, userId: string, noteId: string): Promise<Page | null> {
+  const note = await db.query<{ id: string; day: string; title: string; version: string }>(
+    `select n.id::text as id, n.day::text as day, n.title, ${VERSION} as version
+     from notes n where n.user_id = $1 and n.id = $2::uuid and n.deleted_at is null`,
+    [userId, noteId],
+  );
   const found = note.rows[0];
-  if (found === undefined) return { day, title: titleFor(day), version: null, lines: [] };
+  if (found === undefined) return null;
   const lines = await db.query<PageLine>(
     `select ${LINE_COLUMNS}
      from note_lines l where l.note_id = $1 order by l.position`,
     [found.id],
   );
-  return { day, title: found.title, version: found.version, lines: lines.rows };
+  return { ...found, lines: lines.rows };
+}
+
+// Your page for `day`; an empty one (version null) when there's no note yet, or it's in Recently deleted.
+export async function readPage(db: Db, userId: string, day: string): Promise<Page> {
+  const note = await dayNote(db, userId, day);
+  const page = note === null ? null : await readNote(db, userId, note.id);
+  return page ?? { id: null, day, title: titleFor(day), version: null, lines: [] };
 }
 
 export function createPageStore(pool: pg.Pool): PageStore {
@@ -87,9 +119,11 @@ export function createPageStore(pool: pg.Pool): PageStore {
         `select n.day::text as day, n.title,
                 coalesce((select left(l.text, $3) from note_lines l where l.note_id = n.id order by l.position limit 1), '') as "firstWords",
                 array(select t.friend_id::text from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
+                      join note_lines l on l.id = t.line_id
                       where t.note_id = n.id and t.state in ('you', 'auto')
-                      group by t.friend_id order by min(t.created_at) limit $4) as faces
-         from notes n where n.user_id = $1 and n.day < $2 and n.deleted_at is null
+                      group by t.friend_id order by min(l.position), min(t.created_at), t.friend_id limit $4) as faces
+         from (select distinct on (day) id, day, title from notes
+               where user_id = $1 and day < $2 and deleted_at is null order by day desc, created_at, id) n
          order by n.day desc limit $5`,
         [userId, before, FIRST_WORDS, FACES, PAGES + 1],
       );

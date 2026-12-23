@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { createNudgeMaker, type Person } from "../../src/modules/nudges/night.js";
 import { allowAi } from "../support/consent.js";
+import { noteOn } from "../support/note-on.js";
 
 // Nudges from notes, overnight (specs/015-notes, "Nudges from notes, overnight"), against the real database; Anthropic
 // and the clock are faked. A New York account; the night prepares Sun Dec 13 2026 unless a test says otherwise.
@@ -40,12 +41,7 @@ async function noteLine(
   friendIds: string[],
   extra: { date?: { on: string; span?: string; until?: string; state?: string }; known?: string; me?: string } = {},
 ): Promise<string> {
-  const note = await pool.query<{ id: string }>(
-    `insert into notes (user_id, day, title) values ($1, $2, 'Notes')
-     on conflict (user_id, day) do update set title = excluded.title returning id`,
-    [userId, writtenOn],
-  );
-  const noteId = note.rows[0]?.id ?? "";
+  const noteId = await noteOn(pool, userId, writtenOn);
   const id = randomUUID();
   await pool.query(
     `insert into note_lines (id, note_id, user_id, position, text, written_on, known, about_me)

@@ -9,8 +9,8 @@ import { linePieces } from "../../rules/note-lines.js";
 import { codeTags, type TaggableFriend } from "../../rules/note-tags.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { dateByCode } from "./dates.js";
-import { NOTE_MAX } from "./lines.js";
-import { type Db, type Page, readPage, titleFor } from "./pages.js";
+import { newNote, NOTE_MAX } from "./lines.js";
+import { type Db, dayNote, type Page, readNote, titleFor } from "./pages.js";
 
 export type Saved =
   | { status: "saved"; page: Page; crisis: boolean }
@@ -80,29 +80,20 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
       if (lines.reduce((sum, l) => sum + Array.from(l.text).length, 0) > NOTE_MAX) return Promise.resolve({ status: "note_full" });
       return inTransaction(pool, async (db): Promise<Saved> => {
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
-        const note = await db.query<{ id: string; version: string; deleted: boolean }>(
-          `select id, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as version, deleted_at is not null as deleted
-           from notes where user_id = $1 and day = $2`,
-          [userId, day],
-        );
+        const note = await dayNote(db, userId, day);
         // The day's note is in Recently deleted: writing into it would hide the new lines and drop its own (from
         // /code-review). It has to be restored first (S3).
-        if (note.rows[0]?.deleted === true) return { status: "in_recently_deleted" };
-        if ((note.rows[0]?.version ?? null) !== sent.version) return { status: "changed" };
-        // A line of yours on another page can't move here.
+        if (note?.deleted === true) return { status: "in_recently_deleted" };
+        if ((note?.version ?? null) !== sent.version) return { status: "changed" };
+        // A line of yours on another note can't move here.
         const elsewhere = await db.query(
-          "select 1 from note_lines l join notes n on n.id = l.note_id where l.user_id = $1 and l.id = any($2::uuid[]) and n.day <> $3",
-          [userId, lines.map((l) => l.id), day],
+          "select 1 from note_lines where user_id = $1 and id = any($2::uuid[]) and ($3::uuid is null or note_id <> $3::uuid)",
+          [userId, lines.map((l) => l.id), note?.id ?? null],
         );
         if (elsewhere.rowCount !== 0) return { status: "bad_request" };
-        const saved = await db.query<{ id: string }>(
-          `insert into notes (user_id, day, title) values ($1, $2, $3)
-           on conflict (user_id, day) do update set title = excluded.title, updated_at = now()
-           returning id`,
-          [userId, day, sent.title ?? titleFor(day)],
-        );
-        const noteId = saved.rows[0]?.id;
-        if (noteId === undefined) throw new Error("saving a page returned no note");
+        const title = sent.title ?? titleFor(day);
+        const noteId = note?.id ?? (await newNote(db, userId, day, title));
+        if (note !== null) await db.query("update notes set title = $3, updated_at = now() where id = $1 and user_id = $2", [noteId, userId, title]);
         const before = new Map(
           (
             await db.query<{ id: string; text: string; written_on: string }>("select id::text, text, written_on::text from note_lines where note_id = $1", [
@@ -151,7 +142,9 @@ export function createPageSaver(pool: pg.Pool): PageSaver {
           // Dates count from the day the line was written, never the day of the edit.
           await dateByCode(db, userId, line.id, line.text, was?.written_on ?? today);
         }
-        return { status: "saved", page: await readPage(db, userId, day), crisis };
+        const page = await readNote(db, userId, noteId);
+        if (page === null) throw new Error("a saved note couldn't be read back");
+        return { status: "saved", page, crisis };
       });
     },
   };

@@ -1,5 +1,5 @@
 // Finding lines across pages (specs/015-notes, spec items 4 and 5): search, and a friend's lines on their page. Pages in
-// Recently deleted are left out. Newest day first, each day's lines in page order, 50 lines at a time in whole days.
+// Recently deleted are left out. Newest day first, a day's newest note first, its lines in order, 50 lines at a time in whole days.
 import type pg from "pg";
 import { LINE_COLUMNS, type PageLine } from "./pages.js";
 
@@ -27,13 +27,13 @@ const anywhere = (word: string) => `%${word.replace(/[\\%_]/g, "\\$&")}%`;
 async function findLines(pool: pg.Pool, userId: string, before: string | null, where: string, params: unknown[]): Promise<Found> {
   const found = await pool.query<FoundLine & { older: boolean }>(
     `with hits as (
-       select l.id, l.position, n.day from note_lines l join notes n on n.id = l.note_id
+       select l.id, l.position, n.id as note_id, n.created_at, n.day from note_lines l join notes n on n.id = l.note_id
        where l.user_id = $1 and n.user_id = $1 and n.deleted_at is null and ($2::date is null or n.day < $2::date) and ${where}),
      days as (select day, sum(count(*)) over (order by day desc) - count(*) as earlier from hits group by day)
      select ${LINE_COLUMNS}, h.day::text as day, exists (select 1 from days where earlier >= $3) as older
      from hits h join note_lines l on l.id = h.id and l.user_id = $1
      where h.day in (select day from days where earlier < $3)
-     order by h.day desc, h.position`,
+     order by h.day desc, h.created_at desc, h.note_id, h.position`,
     [userId, before, LINES, ...params],
   );
   const lines = found.rows.map((r): FoundLine => ({ id: r.id, text: r.text, writtenOn: r.writtenOn, tags: r.tags, unsure: r.unsure, me: r.me, known: r.known, dates: r.dates, day: r.day }));

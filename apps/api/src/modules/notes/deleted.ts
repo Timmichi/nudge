@@ -5,7 +5,7 @@ import { inTransaction } from "../../db.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { endLineNudges } from "./line-nudges.js";
-import { FIRST_WORDS, type Page, readPage } from "./pages.js";
+import { dayNote, FIRST_WORDS, type Page, readNote, readPage } from "./pages.js";
 
 // A page in Recently deleted: its day, title and first words, when it was deleted and that day (your local date).
 export interface DeletedNote {
@@ -28,6 +28,10 @@ export interface NoteBin {
   deletedNotes(userId: string, timeZone: string, realToday: string): Promise<DeletedNote[]>;
 }
 
+// SQL: of the day's notes ($2) in Recently deleted, the one deleted last: what Undo and Restore by day mean.
+const LAST_DELETED =
+  "select id from notes where user_id = $1 and day = $2 and deleted_at is not null order by deleted_at desc, created_at, id limit 1";
+
 export function createNoteBin(pool: pg.Pool): NoteBin {
   return {
     deleteNote(userId, day, now) {
@@ -35,12 +39,9 @@ export function createNoteBin(pool: pg.Pool): NoteBin {
         // Under the note lock, as every save takes it, so a line saved at the same moment lands before the page goes
         // (and goes with it) or is refused after (from /code-review).
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
-        const deleted = await db.query<{ id: string }>(
-          "update notes set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and day = $2 returning id",
-          [userId, day, now],
-        );
-        const note = deleted.rows[0];
-        if (note === undefined) return false;
+        const note = await dayNote(db, userId, day);
+        if (note === null) return false;
+        await db.query("update notes set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and id = $2", [userId, note.id, now]);
         // Its open nudges end at once and stay ended after Restore (spec item 9).
         const lines = await db.query<{ id: string }>("select id from note_lines where note_id = $1 and user_id = $2", [note.id, userId]);
         await endLineNudges(db, userId, lines.rows.map((l) => l.id));
@@ -48,7 +49,7 @@ export function createNoteBin(pool: pg.Pool): NoteBin {
       });
     },
     async deleteNoteNow(userId, day) {
-      const result = await pool.query("delete from notes where user_id = $1 and day = $2 and deleted_at is not null", [userId, day]);
+      const result = await pool.query(`delete from notes where id = (${LAST_DELETED})`, [userId, day]);
       return result.rowCount === 1;
     },
     async deletedNotes(userId, timeZone, realToday) {
@@ -65,17 +66,15 @@ export function createNoteBin(pool: pg.Pool): NoteBin {
       return inTransaction(pool, async (db) => {
         // Under the note lock, as a save takes it, so a save at the same moment sees the page deleted or back.
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
-        const found = await db.query<{ deleted_at: Date | null }>(
-          "select deleted_at from notes where user_id = $1 and day = $2 for update",
+        const found = await db.query<{ id: string; deleted_at: Date }>(
+          `select id, deleted_at from notes where id = (${LAST_DELETED})`,
           [userId, day],
         );
         const row = found.rows[0];
-        if (row === undefined) return null;
-        if (row.deleted_at !== null) {
-          if (realToday >= wipedOn(dayAt(timeZone, row.deleted_at).date)) return null;
-          await db.query("update notes set deleted_at = null where user_id = $1 and day = $2", [userId, day]);
-        }
-        return readPage(db, userId, day);
+        if (row === undefined) return (await dayNote(db, userId, day)) === null ? null : readPage(db, userId, day);
+        if (realToday >= wipedOn(dayAt(timeZone, row.deleted_at).date)) return null;
+        await db.query("update notes set deleted_at = null where user_id = $1 and id = $2", [userId, row.id]);
+        return readNote(db, userId, row.id);
       });
     },
   };

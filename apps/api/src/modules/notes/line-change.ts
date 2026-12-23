@@ -8,7 +8,7 @@ import { inTransaction } from "../../db.js";
 import { learnedName } from "../../rules/note-tags.js";
 import { allYourFriends } from "../promises/store.js";
 import { endLineNudges } from "./line-nudges.js";
-import { type Db, type Page, readPage } from "./pages.js";
+import { type Db, type Page, readNote } from "./pages.js";
 import { yourFriends } from "./save-page.js";
 
 export interface LineChange {
@@ -102,14 +102,14 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         // Under the note lock, as a save takes it, so a save at the same moment doesn't drop the change.
         await db.query("select pg_advisory_xact_lock(hashtext('note:' || $1))", [userId]);
         // A line on a page in Recently deleted is hidden, so it can't be changed.
-        const found = await db.query<{ note_id: string; day: string; text: string }>(
-          `select l.note_id::text, n.day::text, l.text from note_lines l join notes n on n.id = l.note_id
+        const found = await db.query<{ note_id: string; text: string }>(
+          `select l.note_id::text, l.text from note_lines l join notes n on n.id = l.note_id
            where l.user_id = $1 and l.id = $2::uuid and n.deleted_at is null`,
           [userId, lineId],
         );
         const line = found.rows[0];
         if (line === undefined) return { status: "not_found" };
-        const { note_id: noteId, day, text } = line;
+        const { note_id: noteId, text } = line;
 
         // Every check first, so a refused change writes nothing.
         const picked = change.who !== undefined && change.who.answer !== NOT_A_FRIEND ? [change.who.answer] : [];
@@ -176,7 +176,9 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
             ]);
           }
         }
-        return { status: "changed", page: await readPage(db, userId, day) };
+        const page = await readNote(db, userId, noteId);
+        if (page === null) throw new Error("a changed line's note couldn't be read back");
+        return { status: "changed", page };
       });
     },
   };
