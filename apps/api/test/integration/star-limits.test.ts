@@ -7,7 +7,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // The star limits in the done and "We caught up" answers (specs/008-stars-streak "The rules" and "The API"; spec F7).
 // Expected values are the spec's: a Text 10, a Call 40, a Meet up 80; once per friend a day (the biggest counts, a
-// bigger thing pays the difference); 30 a day from promises to yourself; 800 a week, Monday to Sunday.
+// bigger thing pays the difference); 800 a week, Monday to Sunday.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -74,22 +74,6 @@ describe("once per friend a day", () => {
     await caughtUp(a, sam, { countsAs: "call", day: "2026-12-08" });
     expect(starsOf(await caughtUp(a, sam, { countsAs: "text", day: "2026-12-08" }))).toMatchObject({ kind: 0, noneBecause: "friend_today" });
     expect(starsOf(await caughtUp(a, sam, { countsAs: "text", day: "2026-12-09" }))).toMatchObject({ kind: 10, noneBecause: null });
-  });
-});
-
-describe("30 a day from promises to yourself", () => {
-  // Break: the limit missing, or the same words paid twice.
-  it("pays 30 at most, the same words once", async () => {
-    const yours = (text: string) => today(a, "play", [], text);
-    const kept = [];
-    for (const text of ["Run", "run", "Read", "Swim", "Walk"]) kept.push(starsOf(await keep(a, await yours(text))));
-    expect(kept).toEqual([
-      { kind: 10, keptYourWord: 0, noneBecause: null, weekFull: false },
-      { kind: 0, keptYourWord: 0, noneBecause: "yourself_today", weekFull: false },
-      { kind: 10, keptYourWord: 0, noneBecause: null, weekFull: false },
-      { kind: 10, keptYourWord: 0, noneBecause: null, weekFull: false },
-      { kind: 0, keptYourWord: 0, noneBecause: "yourself_today", weekFull: false },
-    ]);
   });
 });
 

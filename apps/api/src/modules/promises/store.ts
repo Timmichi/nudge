@@ -17,7 +17,7 @@ export interface NewPromise {
   day: string;
   time: string | null;
   place: string | null;
-  // [] is a promise to yourself.
+  // 1 to 5; the route refuses none.
   friendIds: string[];
   // Its Remind me row (specs/012-reminders).
   reminder: ReminderChoice;
@@ -50,16 +50,15 @@ export async function allYourFriends(db: Db, userId: string, friendIds: string[]
   return found.rowCount === new Set(friendIds).size;
 }
 
-// Puts friends on a promise (or you alone, with no friends), each promised `today`, a millisecond apart in the order
-// given (one transaction has one now(), and reads list friends in the order they were put on). A friend already on it
-// is left as they are.
+// Puts friends on a promise, each promised `today`, a millisecond apart in the order given (one transaction has one
+// now(), and reads list friends in the order they were put on). A friend already on it is left as they are.
 export async function addRows(db: Db, userId: string, bubbleId: string, friendIds: string[], today: string): Promise<void> {
   await db.query(
     `insert into bubble_members (bubble_id, user_id, friend_id, promised_on, created_at)
      select $1, $2, friend, $4, now() + make_interval(secs => n / 1000.0)
      from unnest($3::uuid[]) with ordinality as given(friend, n)
      on conflict (bubble_id, user_id, friend_id) do nothing`,
-    [bubbleId, userId, friendIds.length === 0 ? [null] : friendIds, today],
+    [bubbleId, userId, friendIds, today],
   );
 }
 

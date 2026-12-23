@@ -106,6 +106,23 @@ describe("POST /v1/bubbles with fromReminderId", () => {
     expect([await promises(a), (await reminder(theirs.id))?.deleted]).toEqual([1, false]);
   });
 
+  // A promise needs a friend (Tim, 2026-12-22), a swap too. A second try with one works, and Undo still brings the
+  // reminder back. Break: the reminder deleted by a promise that was refused, or lost to the try before.
+  it("refuses a swap with no friend and leaves the reminder as it was", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    const from = await remind(a);
+    const before = { row: await reminder(from.id), pings: await pingsOf(from.id) };
+    const body = { id: randomUUID(), friendIds: [] as string[], day: "2026-12-15", fromReminderId: from.id };
+    const refused = await make(a, body);
+    expect([refused.statusCode, refused.json(), await promises(a)]).toEqual([400, { error: "no_friend" }, 0]);
+    expect({ row: await reminder(from.id), pings: await pingsOf(from.id) }).toEqual(before);
+    expect((await make(a, { ...body, friendIds: [sam] })).statusCode).toBe(201);
+    expect((await reminder(from.id))?.deleted).toBe(true);
+    expect((await takeBack(a, body.id)).statusCode).toBe(200);
+    expect({ row: await reminder(from.id), pings: await pingsOf(from.id) }).toEqual(before);
+  });
+
   // A write that fails halfway leaves things as they were. The failure is forced after the promise's own rows are in,
   // by a trigger on the reminder's update. Break: the promise saved without its reminder removed.
   it("leaves the reminder and no promise when saving fails halfway", async () => {

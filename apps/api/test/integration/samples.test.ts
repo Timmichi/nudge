@@ -59,20 +59,16 @@ describe("staging samples", () => {
       days: { bubbles: { text: string; stars: number; friend: { name: string } | null }[]; friends: { name: string }[] }[];
     }>();
     const read = (bubbles: { text: string; friend: { name: string } | null }[] = []) =>
-      bubbles.map((b) => `${b.text} · ${b.friend?.name ?? "just you"}`);
-    // Five on today's board and the soup two days out, not twice as many; no title names the friend, and the run is a
-    // promise to yourself. Break: a sample with a name in its title, or one without a friend dropped by the query.
+      bubbles.map((b) => `${b.text} · ${b.friend?.name ?? "nobody"}`);
+    // Five on today's board and the soup two days out, not twice as many; no title names the friend, and each is for
+    // one. Break: a sample with a name in its title, or one for nobody.
     expect(read(days[0]?.bubbles)).toEqual([
-      "Go for a run · just you",
+      "Go for a run · Sam",
       "Basketball · Sam",
       "Wish a happy birthday · Priya",
       "Ask how the week went · Priya",
       "Ask how the offer went · Priya",
     ]);
-    // A promise to yourself is a flat 10 stars (Q39, doubled 2026-12-07), though it counts as play (40). Break: stars
-    // by kind alone.
-    expect(days[0]?.bubbles[0]?.stars).toBe(10);
-    // A promise to yourself adds no one to the strip.
     expect(days[0]?.friends.map((f) => f.name)).toEqual(["Sam", "Priya"]);
     expect(read(days[2]?.bubbles)).toEqual(["Bring some soup · Sam"]);
   });

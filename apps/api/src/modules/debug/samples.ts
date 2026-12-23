@@ -21,7 +21,7 @@ export function sampleRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           operationId: "addSampleBubbles",
           summary: "Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms",
           description:
-            "Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, " +
+            "Seven bubbles for your first three friends: two promises today, a birthday, " +
             "rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge " +
             "is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, " +
             "in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge " +

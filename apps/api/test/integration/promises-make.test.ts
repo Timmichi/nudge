@@ -29,7 +29,7 @@ afterAll(async () => {
 describe("POST /v1/bubbles", () => {
   it("is 404 before your account exists", async () => {
     const account = await accounts.account();
-    expect((await make(account, { day: "2026-12-12", friendIds: [] })).statusCode).toBe(404);
+    expect((await make(account, { day: "2026-12-12", friendIds: [someone] })).statusCode).toBe(404);
   });
 
   // Break: friends missing from the promise, the first day or promised-on date not set (no bonus on offer), or the
@@ -60,12 +60,13 @@ describe("POST /v1/bubbles", () => {
     });
   });
 
-  // Break: a promise to yourself needing a friend, or paid by its kind instead of the flat 10 (+5 with the bonus).
-  it("makes a promise to yourself", async () => {
+  // "A promise is always for a friend" (Tim, 2026-12-22). Break: a promise with nobody on it saved, by hand or from a
+  // chat card, which is saved here too.
+  it("refuses a promise with nobody on it, and saves nothing", async () => {
     const a = await signedUp("Europe/Paris");
     const res = await make(a, { text: "Go for a run", countsAs: "play", day: "2026-12-11", friendIds: [] });
-    expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ friends: [], stars: 10, bonusStars: 5, keptYourWord: true });
+    expect([res.statusCode, res.json()]).toEqual([400, { error: "no_friend" }]);
+    expect((await call(a, "GET", "/v1/today")).json<{ days: { bubbles: unknown[] }[] }>().days.flatMap((d) => d.bubbles)).toEqual([]);
   });
 
   // Spec F4: "A promise made on its own day earns the normal stars."
@@ -92,8 +93,8 @@ describe("POST /v1/bubbles", () => {
   it("refuses a day already past in your time zone", async () => {
     accounts.clock.now = new Date("2026-12-10T23:30:00Z");
     const a = await signedUp("Asia/Tokyo");
-    expect((await make(a, { day: "2026-12-10", friendIds: [] })).json()).toEqual({ error: "past_day" });
-    expect((await make(a, { day: "2026-12-11", friendIds: [] })).statusCode).toBe(201);
+    expect((await make(a, { day: "2026-12-10" })).json()).toEqual({ error: "past_day" });
+    expect((await make(a, { day: "2026-12-11" })).statusCode).toBe(201);
   });
 
   // Break: a limit from the spec not checked by the server.
@@ -107,7 +108,7 @@ describe("POST /v1/bubbles", () => {
     ["no countsAs", { countsAs: undefined }],
   ])("refuses %s", async (_case, body) => {
     const a = await signedUp("Europe/Paris");
-    expect((await make(a, { day: "2026-12-12", friendIds: [], ...body })).statusCode).toBe(400);
+    expect((await make(a, { day: "2026-12-12", ...body })).statusCode).toBe(400);
   });
 
   // Spec F1, two accounts. Break: a friend check not scoped to you, or an id check that reads or changes A's promise.
@@ -119,7 +120,7 @@ describe("POST /v1/bubbles", () => {
     await make(a, { id, day: "2026-12-12", friendIds: [sam] });
     expect((await make(b, { day: "2026-12-12", friendIds: [sam] })).statusCode).toBe(404);
     expect((await make(b, { day: "2026-12-12", friendIds: ["not-an-id"] })).statusCode).toBe(404);
-    const taken = await make(b, { id, text: "Mine now", day: "2026-12-12", friendIds: [] });
+    const taken = await make(b, { id, text: "Mine now", day: "2026-12-12" });
     // Nor is a nudge's id a resend of a promise. Break: answering 200 with the nudge, as if the promise were saved.
     const nudge = await pool.query<{ id: string }>("insert into bubbles (kind, nudge_type, text, counts_as, due_on) values ('nudge', 'rhythm', 'Hi', 'text', '2026-12-14') returning id");
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [nudge.rows[0]?.id, a.id, sam]);

@@ -42,17 +42,15 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
         if (resent?.deletedAt) return { status: "not_found" };
         if (resent !== null) return resent.makesUpForBubbleId === broken.id ? { status: "again", bubble: resent } : { status: "id_taken" };
         const madeUp = await madeUpParts(db, userId, broken.id);
-        // The parts that didn't happen and aren't made up yet: broken, cancelled by them (and not gone to anyway), or
-        // called off ("" is you, on a promise to yourself).
-        const missed = broken.rows.filter(
-          (r) =>
-            (r.state === "missed" || r.state === "cancelled" || (r.state === "friend_cancelled" && r.doneOn === null)) &&
-            !madeUp.includes(r.friend?.id ?? ""),
-        );
+        // The friends whose part didn't happen and isn't made up yet: broken, cancelled by them (and not gone to anyway),
+        // or called off.
+        const missedFriends = broken.rows.flatMap(({ friend, state, doneOn }) => {
+          const didntHappen = state === "missed" || state === "cancelled" || (state === "friend_cancelled" && doneOn === null);
+          return friend !== null && didntHappen && !madeUp.includes(friend.id) ? [friend.id] : [];
+        });
         if (broken.kind !== "promise") return { status: "nothing_to_make_up" };
-        const missedFriends = missed.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
         if (friendIds !== null && !friendIds.every((f) => missedFriends.includes(f))) return { status: "not_missed" };
-        if (missed.length === 0) return { status: "nothing_to_make_up" };
+        if (missedFriends.length === 0) return { status: "nothing_to_make_up" };
         if (made.day < today) return { status: "past_day" };
         const inserted = await db.query(
           `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as,
@@ -72,12 +70,11 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
   };
 }
 
-// Whose parts of a promise are made up already: the friends on its make-ups not in Recently deleted ("" for you, on a
-// promise to yourself).
+// Whose parts of a promise are made up already: the friends on its make-ups not in Recently deleted.
 export async function madeUpParts(db: Db, userId: string, bubbleId: string): Promise<string[]> {
   const parts = await db.query<{ friend: string }>(
-    `select coalesce(p.friend_id::text, '') as friend from bubbles b join bubble_members p on p.bubble_id = b.id
-     where b.makes_up_for_bubble_id = $2 and p.user_id = $1 and b.deleted_at is null`,
+    `select p.friend_id as friend from bubbles b join bubble_members p on p.bubble_id = b.id
+     where b.makes_up_for_bubble_id = $2 and p.user_id = $1 and b.deleted_at is null and p.friend_id is not null`,
     [userId, bubbleId],
   );
   return parts.rows.map((r) => r.friend);

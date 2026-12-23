@@ -115,9 +115,6 @@ describe("PATCH /v1/bubbles/:id", () => {
     const added = await patch(a, basketball, { friendIds: [sam, priya], text: "Basketball at noon", time: "12:00" });
     expect(added.json()).toMatchObject({ bubble: { text: "Basketball at noon", time: "12:00", friends: [{ id: sam }, { id: priya }] } });
     expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "locked_on_its_day" });
-    // "Just you" swapped for Sam is a swap too.
-    const run = (await make(a, { text: "Run", countsAs: "play", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
-    expect((await patch(a, run, { friendIds: [sam] })).json()).toEqual({ error: "locked_on_its_day" });
   });
 
   // Promised a Text, made it Meet up: on its day the bonus stays half the Text (5); before it, half the Meet up (40).
@@ -139,7 +136,6 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { time: "18:00", remove: ["time"] })).statusCode).toBe(400);
   });
 
-  // Break: a promise to yourself left with a friend's row, or its flat 10 stars not applied.
   // Break: Sam's part (called off, or kept with its stars) deleted by taking him off.
   it("takes off only someone whose part is still open", async () => {
     const priya = await friend(a, "Priya");
@@ -148,9 +144,11 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "not_open" });
   });
 
-  it("turns it into a promise to yourself and back", async () => {
-    expect((await patch(a, basketball, { friendIds: [] })).json()).toMatchObject({ bubble: { friends: [], stars: 10 } });
-    expect((await patch(a, basketball, { friendIds: [sam] })).json()).toMatchObject({ bubble: { friends: [{ id: sam }] } });
+  // Break: the last friend taken off, which leaves a promise for nobody (or deletes it).
+  it("refuses to take off the only friend, and changes nothing", async () => {
+    const res = await patch(a, basketball, { friendIds: [], text: "Shoot hoops" });
+    expect([res.statusCode, res.json()]).toEqual([400, { error: "no_friend" }]);
+    expect((await patch(a, basketball, { friendIds: [sam] })).json()).toMatchObject({ bubble: { text: "Basketball", friends: [{ id: sam }] } });
   });
 
   // Break: a move into the past, or editing a promise already kept.
