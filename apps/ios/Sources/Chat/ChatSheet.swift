@@ -62,10 +62,12 @@ struct ChatSheet: View {
             .defaultScrollAnchor(.bottom)
             // Messages soften into a gentle blur under the header and the box (spec 010, "Soft glass at the edges").
             .scrollEdgeEffectStyle(.soft, for: .all)
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
-            } action: { _, height in
-                viewport = height
+            // Read as the chat first shows, too: the scroll view reports only changes, so with the keyboard already down
+            // the first exchange sat at the bottom and moved up as the answer came.
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                viewport = $0
             }
             .scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: [CGFloat].self) { geometry in
@@ -194,6 +196,8 @@ struct ChatSheet: View {
             if store.waitingOnConsent != nil { consent.id("consent") }
             Color.clear.frame(height: 1).id(Self.end)
         }
+        // Clear of the header's soft edge.
+        .padding(.top, NudgeSpace.s)
         .frame(minHeight: max(0, viewport - 2 * NudgeSpace.m), alignment: .top)
         .id(Self.exchangeTop)
     }
