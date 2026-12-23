@@ -256,15 +256,25 @@ describe("nudges from notes overnight", () => {
     ]);
   });
 
-  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent. Break: a number saved in the
-  // friend's name sent as typed, above their lines.
-  it("hides a phone number saved in the friend's name", async () => {
+  // Spec 010, decision 11: phone numbers and emails are stripped from everything sent, and a name goes without the one
+  // saved in it. Two friends who are then both "Lena" keep their own lines and nudges. Break: a number in a name sent as
+  // typed; "Lena [phone 1]" sent, so a nudge that copies the name is skipped; or one Lena given the other's nudge.
+  it("leaves out a phone number saved in a friend's name, and keeps the nudges that copy the name", async () => {
     const a = await person();
-    const noah = await friendOf(a.id, "Noah 415 555 0132");
-    await noteLine(a.id, "Noah is sick", "2026-12-12", [noah]);
-    const { ai, sent } = fakeAi(() => null);
+    const lena = await friendOf(a.id, "Lena 415 555 0132");
+    const other = await friendOf(a.id, "Lena");
+    await noteLine(a.id, "Lena is sick", "2026-12-12", [lena]);
+    await noteLine(a.id, "Lena got the Figma job", "2026-12-12", [other]);
+    const names: string[] = [];
+    const { ai, sent } = fakeAi((line) => {
+      const name = sent.flatMap(blocksOf).find((b) => b.entries.some((e) => e.ref === line.ref))?.friend ?? "";
+      names.push(name);
+      return { text: line.text === "Lena is sick" ? `Bring ${name} soup` : `Congratulate ${name}`, details: "", countsAs: "give", quote: "Lena" };
+    });
     await createNudgeMaker(pool, ai).prepare(a, DAY, NOW);
-    expect(blocksOf(sent[0] as MessageCreateParamsNonStreaming)[0]?.friend).toBe("Noah [phone 1]");
+    expect(names).toEqual(["Lena", "Lena"]);
+    const made = new Map((await nudgesOf(a.id)).map((n) => [n.friend_id, n.text]));
+    expect(made).toEqual(new Map([[lena, "Bring Lena soup"], [other, "Congratulate Lena"]]));
   });
 
   // "The quote is in the line." Break: trusting the AI's quote, or saving words that fail the title checks.

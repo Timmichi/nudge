@@ -63,14 +63,14 @@ const fromList = { text: "Send them a photo from your day", details: "", countsA
 const nextFromList = { text: "Call just to hear how they are", details: "", countsAs: "call" };
 const tooLong = { text: "Send Noah the playlist from the road trip!", details: "", countsAs: "text" }; // 42 characters
 
-// Anthropic, faked: answers `reply` (or throws it), and keeps what it was sent and what was reported to Sentry.
-function fakeAnthropic(reply: Message | Error): { ai: Ai; sent: MessageCreateParamsNonStreaming[]; reported: string[] } {
+// Anthropic, faked: answers `reply` (or throws it, or works it out from what was sent), and keeps what it was sent and what was reported to Sentry.
+function fakeAnthropic(reply: Message | Error | ((request: MessageCreateParamsNonStreaming) => Message)): { ai: Ai; sent: MessageCreateParamsNonStreaming[]; reported: string[] } {
   const sent: MessageCreateParamsNonStreaming[] = [];
   const reported: string[] = [];
   const ai: Ai = {
     ask: (request) => {
       sent.push(request);
-      return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
+      return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(typeof reply === "function" ? reply(request) : reply);
     },
     report: (problem, reason, tags) => reported.push(`${problem}: ${reason} [${tags?.anthropic_reason ?? ""}]`),
   };
@@ -157,8 +157,27 @@ describe("writeNudges", () => {
     const sent = JSON.stringify(anthropic.sent[0]?.messages);
     expect(sent).toContain("Call Noah on [phone 1]");
     expect(sent).toContain("His mom is on [phone 2], Noah on [phone 1]");
-    expect(sent).toContain("Sam [email 1]");
+    expect(sent).toContain('\\"name\\":\\"Sam\\"');
     expect([sent.includes("555"), sent.includes("example.com")]).toEqual([false, false]);
+  });
+
+  // Spec 010, decision 11: a name goes without the number saved in it. Two friends who are then both "Lena" are told
+  // apart by their number in the call, in their notes too. Break: "Lena [phone 1]" sent, so a nudge that copies the name
+  // is skipped for one from the list; or one Lena given the other's nudge.
+  it("keep a nudge that copies the name of a friend saved with a number, and tell two Lenas apart", async () => {
+    const lena = { ...noah, shortName: "Lena 415 555 0142", notes: { ...NO_NOTES, facts: ["Plays tennis"] } };
+    const other = { ...noah, shortName: "Lena", notes: { ...NO_NOTES, facts: ["Likes ramen"] } };
+    const texts = (request: MessageCreateParamsNonStreaming) => (request.messages[0]?.content as { text: string }[]).map((part) => part.text);
+    const anthropic = fakeAnthropic((request) => {
+      const { friends } = JSON.parse(texts(request)[0] ?? "") as { friends: { friend: number; name: string }[] };
+      const about = (n: number) => ({ text: `Call ${friends[n - 1]?.name ?? ""}`, details: `For friend ${String(n)}`, countsAs: "call" });
+      return message({ friends: [2, 1].map((n) => ({ friend: n, nudges: [about(n)] })) });
+    });
+    const { nudges } = await writeNudges(anthropic.ai, pool, await newUser(), [lena, other], NOW);
+    expect(nudges.map((n) => [n.text, n.details])).toEqual([["Call Lena", "For friend 1"], ["Call Lena", "For friend 2"]]);
+    const [, first, second] = anthropic.sent.flatMap(texts);
+    expect(first).toMatch(/friend="Lena \(friend 1\)"[^]*Plays tennis/);
+    expect(second).toMatch(/friend="Lena \(friend 2\)"[^]*Likes ramen/);
   });
 
   // Break: reading the answer without checking for a refusal, or retrying it.

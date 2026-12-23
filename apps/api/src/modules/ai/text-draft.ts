@@ -4,10 +4,9 @@
 // a bad answer) gives no draft: the app shows an empty bubble to type in, or keeps your words on a change.
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
-import { plainName } from "../../rules/friend-names.js";
 import { MODEL, type AiUser, type Db } from "./calls.js";
 import { asSent, hasOtherMarker, mask, masker, putBack, sameDetail } from "./contact-details.js";
-import { askCounted, formatOf, parsed, type Ai, type Read, type Wait } from "./nudges.js";
+import { askCounted, formatOf, nameSent, parsed, type Ai, type Read, type Wait } from "./nudges.js";
 import type { AiLine } from "../notes/for-ai.js";
 import { notesBlocks, notesTextsOf } from "./saved-notes.js";
 
@@ -105,10 +104,11 @@ export async function draftText(
   const words = masked(asked, false);
   const named = [...mask([asked], 1).kept.values()].map(sameDetail);
   for (const [marker, value] of yours) if (!mustKeep.includes(marker) && named.includes(sameDetail(value))) yours.delete(marker);
+  const hide = (text: string) => masked(text, false);
   // The plain name: the text is a sentence to them (docs/copy.md, "Names in sentences").
-  const friend = masked(plainName(ask.shortName), false);
+  const friend = nameSent(ask.shortName, hide);
   const notes = [{ name: friend, notes: { lines: ask.notes, facts: [], patterns: [] } }];
-  const { blocks } = notesBlocks(notes, notesTextsOf(notes).map((text) => masked(text, false)));
+  const { blocks } = notesBlocks(notes, notesTextsOf(notes).map(hide));
   const change = ask.change === undefined ? {} : { current, change: CHIPS.get(asked) ?? words };
   const request = requestFor({ friend, what, details, kind: ask.countsAs, ...change }, blocks);
   const read = readerFor(yours, mustKeep, ask.change?.current);

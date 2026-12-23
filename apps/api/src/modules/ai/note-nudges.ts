@@ -5,13 +5,12 @@
 // back. Nothing comes from a failed or capped call: a note nudge is only ever the AI's.
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
-import { plainName } from "../../rules/friend-names.js";
 import type { LineDate } from "../../rules/line-dates.js";
 import { checkWritten, quoteIn } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { hasOtherMarker } from "./contact-details.js";
-import { askCounted, formatOf, hiding, HOW_TO_WRITE, parsed, type Ai, type Read } from "./nudges.js";
+import { askCounted, formatOf, hiding, HOW_TO_WRITE, nameSent, parsed, type Ai, type Read } from "./nudges.js";
 import { lineSent, savedNotes } from "./saved-notes.js";
 
 // One line that could be a nudge for one friend tonight: `key` and `dated` as the rules need them.
@@ -102,7 +101,7 @@ function requestFor(day: string, given: FriendNotesToWrite[]): Sent {
       ...friend.patterns.map((pattern) => ({ ref: `p${String((p += 1))}`, pattern: hide(pattern) })),
     ];
     // What Nudge knows after the lines.
-    return { type: "text" as const, text: savedNotes(hide(plainName(friend.shortName)), entries) };
+    return { type: "text" as const, text: savedNotes(nameSent(friend.shortName, hide), entries) };
   });
   return {
     lines,
