@@ -934,7 +934,8 @@ describe("tell", () => {
   });
 
   // From /code-review. Break: a bare Sam never picked, "Lee" after "Which Sam?" not taken, "Call Jeum" left, a full
-  // name left beside the question, an open card's Sam taken for a new one, 4 Sams offered as 3, an unnamed idea friend.
+  // name left beside the question, an open card's Sam taken for a new one, 4 Sams offered as 3, an unnamed idea friend,
+  // or "Sam K. K." for a name already right.
   it("checks picks the way people answer and name friends", async () => {
     const user = await newUser();
     const run = async (a: TellAsk, answer: object) => (await tell(fakeAnthropic(message(answer)).ai, pool, user, a, randomUUID(), NOW)) as unknown as {
@@ -955,9 +956,22 @@ describe("tell", () => {
     );
     const four = { ...ask("call sam friday"), friends: ["A", "B", "C", "D"].map((l) => ({ id: randomUUID(), shortName: `Sam ${l}.` })) };
     expect((await run(four, cards({ ...dinner, what: "Call Sam", friends: [who("sam", "f4")] }))).line).toBe("Which Sam do you mean?");
+    const twice = { ...dinner, what: "Dinner with Sam", details: "Sam K. picks the place", friends: [who("Sam", "f2")] };
+    expect((await run(ask("dinner with Sam K"), cards(twice))).answer.cards[0]).toMatchObject({ what: "Dinner with Sam K.", details: "Sam K. picks the place" });
+    // Two on one card. Break: "Sam K. L. and Sam", the second name looked for inside the first.
+    for (const first of ["Sam", "Sam K."]) {
+      const pair = cards({ ...dinner, what: `Dinner with ${first} and Sam`, friends: [who(first, "f2"), who("Sam", "f3")] });
+      expect((await run(ask("dinner with Sam K. and Sam Lee"), pair)).answer.cards[0]?.what).toBe("Dinner with Sam K. and Sam L.");
+    }
+    const kim = { ...ask("dinner with Sam and Sam Kim"), friends: [{ id: SAM, shortName: "Sammy" }, { id: SAM_K, shortName: "Sam K." }] };
+    expect((await run(kim, cards({ ...dinner, what: "Dinner with Sam Kim and Sam", friends: [who("Sam", "f1"), who("Sam Kim", "f2")] }))).answer.cards[0]?.what).toBe("Dinner with Sam K. and Sammy");
+    // Someone Nudge found no friend for keeps their own name too. Break: "Jeun Park".
+    expect((await run({ ...jeun, text: "dinner with Jeum Park and Jeum" }, cards({ ...dinner, what: "Dinner with Jeum Park and Jeum", friends: [who("Jeum", "f1"), who("Jeum Park")] }))).answer.cards[0]?.what).toBe("Dinner with Jeum Park and Jeun");
     // A friend saved with an emoji is named plainly in the card's words (docs/copy.md, "Names in sentences").
     const rachel = { ...ask("Dinner with Rachel"), friends: [{ id: NOAH, shortName: "Rachel ❤️" }] };
-    expect((await run(rachel, cards({ ...dinner, what: "Dinner with Rachel", friends: [who("Rachel", "f1")] }))).answer.cards[0]?.what).toBe("Dinner with Rachel");
+    for (const name of ["Rachel", "Rachel ❤️"]) {
+      expect((await run(rachel, cards({ ...dinner, what: `Dinner with ${name}`, friends: [who(name, "f1")] }))).answer.cards[0]?.what).toBe("Dinner with Rachel");
+    }
     const idea = { text: "Cook dinner", details: "", countsAs: "meet_up", friends: ["f1"] };
     const unnamed = await run(ask("ideas for this weekend, just me"), formAnswer({ kind: "ideas", ideas: [idea, idea, idea] }));
     expect(unnamed.answer.ideas.map((i) => i.friendIds)).toEqual([[], [], []]);

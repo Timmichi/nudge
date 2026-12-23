@@ -54,10 +54,10 @@ export function withoutNames(text: string, names: string[]): string {
 }
 
 // A pattern for a name as whole words; one with no capitals ("李明") anywhere in the words, as Chinese, Japanese and Thai
-// have no spaces between words ("给李明打电话"). `letters`: the name to judge that by, when `name` has a marker in it.
-export function edged(name: string, letters = name): string {
+// have no spaces between words ("给李明打电话").
+export function edged(name: string): string {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return /\p{L}/u.test(letters) && !/[\p{Lu}\p{Ll}]/u.test(letters) ? escaped : `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`;
+  return /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name) ? escaped : `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`;
 }
 
 // A name for matching: plain (plainName), in lower case.

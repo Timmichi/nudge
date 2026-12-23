@@ -4,7 +4,7 @@
 // (modules/agent/gate.ts) runs first.
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
-import { plainName, shortlist } from "../../rules/friend-names.js";
+import { edged, mentionedIn, plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
@@ -25,7 +25,6 @@ import { LOOKUPS } from "./lookups.js";
 import { runLookup } from "./run-lookup.js";
 import { SCREEN_TURNS, screened, screenOnce } from "./screen.js";
 import { formatOf, parsed, sentAbout, type Ai, type Asked, type RecentBubble, type Wait } from "./nudges.js";
-import { mentionedIn } from "../../rules/friend-names.js";
 import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
 import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
@@ -676,9 +675,6 @@ function basisOf(ask: TellAsk, ref: string | null, found: Set<string>): Basis {
   return { message: ask.text, words, chat, onCards: [...ask.cards.flatMap((card) => card.friendIds), ...chosen], chosen, asked, found };
 }
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const edged = (name: string): string =>
-  /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name) ? escaped(name) : `(?<![\\p{L}\\p{N}])${escaped(name)}(?![\\p{L}\\p{N}])`;
 // Whether the words have this, as whole words in any case; a name with no capitals (Chinese) anywhere in them.
 const written = (words: string, name: string): boolean => name !== "" && new RegExp(edged(name), "iu").test(words);
 
@@ -722,23 +718,35 @@ function grounded(person: PersonForm, listed: Listed[], basis: Basis): PersonFor
 
 // A card's words with each person's name as code took them: a kept pick spelled as the friend is saved, the first
 // time only ("Call Jeum" is "Call Jeun", and a later "June" may be the month); a dropped pick named as you wrote it,
-// wherever Nudge wrote the friend's listed or full name ("Dinner with Sam K." beside "Which Sam do you mean?").
+// wherever Nudge wrote the friend's listed or full name ("Dinner with Sam K." beside "Which Sam do you mean?"). Each name
+// goes in at the end, the longest looked for first, so no name is found inside another ("Sam and Sam", "Sam and Sam Kim",
+// or "Jeum" in "Jeum Park", who Nudge has no friend for).
 function spelled<T extends { what?: string; details?: string; line?: string }>(card: T, people: [PersonForm, PersonForm][], listed: Listed[]): T {
-  const words = { ...card };
-  for (const [before, after] of people) {
+  const named = people.flatMap(([before, after]) => {
     const friend = listed.find((f) => f.ref === before.friend);
     const name = before.name.trim();
-    if (friend === undefined || name === "") continue;
-    const kept = after.friend !== null;
     // The friend as the card's words name them: without the emoji they're saved with (docs/copy.md, "Names in sentences").
-    const plain = plainName(friend.shortName);
-    if (kept && plainName(name).toLowerCase() === plain.toLowerCase() && plainName(name) === name) continue;
-    const from = kept ? new RegExp(edged(name), "iu") : new RegExp([friend.fullName ?? "", friend.shortName].filter((n) => n !== "").map(edged).join("|"), "gu");
-    const to = kept ? plain : name;
-    for (const key of ["what", "details", "line"] as const) {
-      const text = words[key];
-      if (typeof text === "string") Object.assign(words, { [key]: text.replace(from, () => to) });
-    }
+    if (name === "") return [];
+    return [friend === undefined ? { friend, name, plain: name, kept: true } : { friend, name, plain: plainName(friend.shortName), kept: after.friend !== null }];
+  });
+  const inWords = (text: string): string => {
+    const longest = (a: string, b: string) => b.length - a.length;
+    const looks = named
+      .map((p) => ({ ...p, look: [p.name, p.plain].filter((name) => p.kept && written(text, name)).sort(longest)[0] ?? p.name }))
+      .sort((a, b) => longest(a.look, b.look));
+    // Each name found is held by a letter of its own that no words use.
+    const names: string[] = [];
+    const marked = looks.reduce((so, { friend, name, plain, kept, look }) => {
+      const from = kept ? new RegExp(edged(look), "iu") : new RegExp([friend?.fullName ?? "", friend?.shortName ?? ""].filter((n) => n !== "").map((n) => edged(n)).join("|"), "gu");
+      const to = (found: string) => (!kept ? name : found.toLowerCase() === plain.toLowerCase() ? found : plain);
+      return so.replace(from, (found) => String.fromCodePoint(0xe000 + names.push(to(found)) - 1));
+    }, text);
+    return marked.replace(/[\u{E000}-\u{E0FF}]/gu, (at) => names[at.charCodeAt(0) - 0xe000] ?? at);
+  };
+  const words = { ...card };
+  for (const key of ["what", "details", "line"] as const) {
+    const text = words[key];
+    if (typeof text === "string") Object.assign(words, { [key]: inWords(text) });
   }
   return words;
 }
