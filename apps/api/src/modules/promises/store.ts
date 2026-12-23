@@ -4,6 +4,7 @@ import type { CountsAs } from "../../rules/stars.js";
 import { isFriendId } from "../friends/friends.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
 import { promiseReminderOf, savePromiseReminder, type ReminderChoice } from "../reminders/promise-reminder.js";
+import { hideReminder, read } from "../reminders/store.js";
 
 // A new promise (POST /v1/bubbles). Dates are your local dates; time is clock time (HH:MM).
 export interface NewPromise {
@@ -19,12 +20,14 @@ export interface NewPromise {
   friendIds: string[];
   // Its Remind me row (specs/012-reminders).
   reminder: ReminderChoice;
+  // The reminder it replaces, which goes to Recently deleted; null when it replaces none.
+  fromReminderId: string | null;
 }
 
 export type Made =
   | { made: "new" | "again"; bubble: YourBubble }
   // past_ping: a reminder ping sent that isn't still to come.
-  | { made: "past_day" | "not_your_friend" | "id_taken" | "deleted" | "past_ping" };
+  | { made: "past_day" | "not_your_friend" | "not_your_reminder" | "id_taken" | "deleted" | "past_ping" };
 
 // Your promises (specs/005-promises, "The API"). Every write starts from your own rows or your own friends, so one
 // account can never reach another's.
@@ -70,12 +73,20 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
   return {
     make(userId, today, now, p) {
       return inTransaction(pool, async (db) => {
+        // One swap at a time for you, so two promises can't both replace the same reminder.
+        if (p.fromReminderId !== null) await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         // A resend of this promise; any other bubble of yours with that id (a nudge) isn't one.
         const already = await readBubble(db, userId, p.id);
         if (already?.deletedAt) return { made: "deleted" };
         if (already !== null) return already.kind === "promise" ? { made: "again", bubble: already } : { made: "id_taken" };
         if (p.day < today) return { made: "past_day" };
         if (!(await allYourFriends(db, userId, p.friendIds))) return { made: "not_your_friend" };
+        // Locked after the friends, the order deleting a friend takes them in.
+        const replaced = p.fromReminderId === null ? null : await read(db, userId, p.fromReminderId, true);
+        // A promise's own reminder isn't one to replace: it goes with its promise.
+        if (p.fromReminderId !== null && (replaced === null || replaced.deleted || replaced.promiseId !== null)) {
+          return { made: "not_your_reminder" };
+        }
         const reminder = await promiseReminderOf(db, userId, now, p, p.reminder);
         if (reminder === null) return { made: "past_ping" };
         // A promise's day as first set and what it was promised as start as its day and kind.
@@ -92,6 +103,7 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
         }
         await addRows(db, userId, p.id, p.friendIds, today);
         await savePromiseReminder(db, userId, now, p, reminder);
+        if (replaced !== null) await hideReminder(db, userId, replaced.id, now);
         return { made: "new", bubble: await reread(db, userId, p.id) };
       });
     },
