@@ -1,0 +1,6 @@
+# 2026-12-23: Search notes by friend and by meaning
+
+Date: 2026-12-23
+Decision: Notes search takes several friends (notes about all of them first, then about some of them) and words. Notes that say the words come at once; notes close in meaning come a moment later, from Voyage AI (a MongoDB company), with a key from Voyage AI itself. Each line about a friend gets 512 numbers in a new table, `note_line_vectors`, compared in code with no pgvector. Nothing goes to Voyage AI without an Allow on consent version 3, whose words name it; an Allow on version 2 keeps the chat. The chat keeps its own look-up. Rule: `specs/015-notes`, "Searching notes"; the consent, Settings and privacy words: `specs/010-nudge-agent`, decisions 8 and 10 and "Fixed words".
+Founder's words: "Looks good to me." (the picture, the new table, and Voyage AI in the consent and privacy text). Then, to the exact words and a key from Voyage AI itself: "Sure". Then "Yes, all four", to four parts of the API: `noteId` and `aboutAll` on each result, a route of its own for notes close in meaning, and `searchConsent` on `GET /v1/me`.
+Was: one friend at a time, and only notes with the exact words. Finding notes by meaning was a later step for the chat (`2026-12-22-chat-look-ups.md`).
