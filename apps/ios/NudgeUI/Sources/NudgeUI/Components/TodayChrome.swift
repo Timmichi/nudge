@@ -431,6 +431,7 @@ public struct ReminderTray<Rows: View>: View {
         if let rowsShown {
             UpToRows(most: CGFloat(rowsShown) * rowHeight + CGFloat(rowsShown - 1) * NudgeSpace.s) {
                 ScrollView { VStack(spacing: NudgeSpace.s) { rows } }.scrollBounceBehavior(.basedOnSize)
+                    .dissolvingEdges()
             }
         } else {
             VStack(spacing: NudgeSpace.s) { rows }
