@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mask, unmask } from "../src/modules/ai/contact-details.js";
+import { hasOtherMarker, mask, putBack, unmask } from "../src/modules/ai/contact-details.js";
 
 // Phone numbers and emails never go to the AI (specs/010-nudge-agent, decision 11), and your own come back exactly.
 const sent = (text: string): string => mask([text], 1).texts[0] ?? "";
@@ -118,4 +118,12 @@ describe("unmask", () => {
       expect(unmask(texts[0] ?? "", kept)).toBe(typed);
     },
   );
+
+  // Break: a marker the AI starts a sentence with ("[Phone 1] is my number") taken for someone else's, or left in.
+  it("knows a marker written with a capital", () => {
+    const { kept } = mask(["415-555-0132"], 1);
+    const answer = "[Phone 1] is my number.";
+    expect([unmask(answer, kept), putBack(answer, kept)]).toEqual(["415-555-0132 is my number.", "415-555-0132 is my number."]);
+    expect([hasOtherMarker(answer, kept), hasOtherMarker("[Phone 2]", kept)]).toEqual([false, true]);
+  });
 });

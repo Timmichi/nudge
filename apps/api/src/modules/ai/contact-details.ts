@@ -59,7 +59,13 @@ function withoutPhones(run: string, swap: (phone: string) => string): string {
 }
 
 // A marker, with the space before it, to take out.
-const MARKER = / ?\[(?:email|phone) \d+\]/g;
+const MARKER = / ?\[(?:email|phone) \d+\]/gi;
+
+// An answer with its markers as they were sent: one that starts a sentence may come back as "[Phone 1]".
+export const asSent = (answer: string): string => answer.replace(MARKER, (marker) => marker.toLowerCase());
+
+// The same for one phone number or email however it's typed: "+1 (415) 555-0132" and "4155550132", which end alike.
+export const sameDetail = (detail: string): string => (detail.includes("@") ? detail.toLowerCase() : detail.replace(/\D/g, "").slice(-7));
 
 export interface Masked {
   // Each text as it is sent, with markers in place of the details.
@@ -101,7 +107,7 @@ export function mask(texts: string[], keep: number, markers = masker()): Masked 
 // The answer with your details put back, and any other marker (one from the change, or made up) taken out; null when
 // one of yours is missing, so the words can't silently lose a number or an address.
 export function unmask(answer: string, kept: Map<string, string>): string | null {
-  let text = answer;
+  let text = asSent(answer);
   for (const [marker, value] of kept) {
     if (!text.includes(marker)) return null;
     text = text.replaceAll(marker, () => value);
@@ -113,7 +119,7 @@ export function unmask(answer: string, kept: Map<string, string>): string | null
 // Whether the answer has a marker that isn't one of yours: a note's number or email, never put back, so words using it
 // would read "Her number is, from your note."
 export function hasOtherMarker(answer: string, kept: Map<string, string>): boolean {
-  let text = answer;
+  let text = asSent(answer);
   for (const marker of kept.keys()) text = text.replaceAll(marker, "");
   return text.replace(MARKER, "") !== text;
 }
@@ -125,7 +131,7 @@ export const withoutOthers = (text: string, kept: Map<string, string>): string =
 // A field of an answer that needn't keep every detail (one card of several): the details it has put back, any other
 // marker taken out.
 export function putBack(answer: string, kept: Map<string, string>): string {
-  let text = answer;
+  let text = asSent(answer);
   for (const [marker, value] of kept) text = text.replaceAll(marker, () => value);
   return text.replace(MARKER, "").trim();
 }

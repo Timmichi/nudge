@@ -12,8 +12,8 @@ import { firstPassing } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
 import type { FriendNotes } from "../notes/for-ai.js";
-import { hasOtherMarker } from "./contact-details.js";
-import { notesBlocks } from "./saved-notes.js";
+import { hasOtherMarker, masker } from "./contact-details.js";
+import { notesBlocks, notesTextsOf } from "./saved-notes.js";
 import { capHit, logCall, MODEL, type AiUser, type Call, type CallResult, type Cap, type Db, type Purpose } from "./calls.js";
 
 // How long a call may take in all, retries included, and how many times the SDK may try it again when Anthropic
@@ -127,8 +127,9 @@ export interface Written {
   nudges: Nudge[];
 }
 
-// How every nudge is written, for each call (the nightly one and a reroll).
-export const HOW_TO_WRITE = `- text: starts with a verb, about 30 characters and never more than 40, on one line. Leave the name out unless it reads
+// How every nudge is written, for each call (the nightly ones and a reroll).
+export const HOW_TO_WRITE = `- Markers like [phone 1] or [email 1] stand for contact details: never put one in a nudge.
+- text: starts with a verb, about 30 characters and never more than 40, on one line. Leave the name out unless it reads
   better with it: the app already shows who it's for.
 - details: one or two short sentences on how to do it.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands: give. A job
@@ -162,16 +163,32 @@ export const sentAbout = (friend: Omit<FriendToWrite, "notes">) => ({
   recent: friend.recent.slice(0, 10).map(({ title, countsAs, outcome }) => ({ title, countsAs, outcome })),
 });
 
+// Phone numbers and emails never go (specs/010-nudge-agent, decision 11): each becomes a marker, one set for a whole
+// call. None is put back: a nudge holding one is dropped (withoutMarkers).
+export type Hide = (text: string) => string;
+export function hiding(): Hide {
+  const { masked } = masker();
+  return (text) => masked(text, false);
+}
+export const friendHidden = (friend: FriendToWrite, hide: Hide): FriendToWrite => ({
+  ...friend,
+  shortName: hide(plainName(friend.shortName)),
+  recent: friend.recent.map((bubble) => ({ ...bubble, title: hide(bubble.title) })),
+});
+
 // The user turn: `sent` as JSON, then each friend's notes block, named with their number as sent ("Noah (friend
-// 2)") so two friends of the same name stay apart. Just the JSON when nobody has notes, as before notes went.
-export function withNotes(sent: object, friends: FriendToWrite[]): MessageCreateParamsNonStreaming["messages"][number]["content"] {
+// 2)") so two friends of the same name stay apart. Just the JSON when nobody has notes, as before notes went. `friends`
+// come hidden (friendHidden); their notes are hidden here.
+export function withNotes(sent: object, friends: FriendToWrite[], hide: Hide): MessageCreateParamsNonStreaming["messages"][number]["content"] {
   const named = friends.map((f, i) => ({ name: friends.length === 1 ? plainName(f.shortName) : `${plainName(f.shortName)} (friend ${String(i + 1)})`, notes: f.notes }));
-  const { blocks } = notesBlocks(named);
+  const { blocks } = notesBlocks(named, notesTextsOf(named).map(hide));
   const json = JSON.stringify(sent);
   return blocks.length === 0 ? json : [{ type: "text", text: json }, ...blocks.map((text) => ({ type: "text" as const, text }))];
 }
 
-function requestFor(friends: FriendToWrite[]): MessageCreateParamsNonStreaming {
+function requestFor(given: FriendToWrite[]): MessageCreateParamsNonStreaming {
+  const hide = hiding();
+  const friends = given.map((friend) => friendHidden(friend, hide));
   const sent = friends.map((friend, i) => ({ friend: i + 1, ...sentAbout(friend) }));
   return {
     model: MODEL,
@@ -180,7 +197,7 @@ function requestFor(friends: FriendToWrite[]): MessageCreateParamsNonStreaming {
     // Effort low: short answers, fast and cheap (Haiku 5.5's default is medium).
     output_config: { effort: "low", format: formatOf(Answer) },
     system: SYSTEM,
-    messages: [{ role: "user", content: withNotes({ friends: sent }, friends) }],
+    messages: [{ role: "user", content: withNotes({ friends: sent }, friends, hide) }],
   };
 }
 
@@ -202,7 +219,7 @@ export function parsed<T>(message: Message, schema: z.ZodType<T>): Read<T> {
   return answer.success ? { result: "ok", value: answer.data } : { result: "bad_answer", value: null };
 }
 
-// A nudge holding a marker for a phone number or email from a note ("[phone 1]"): never put back, so dropped.
+// A nudge holding a marker for a phone number or email ("[phone 1]"): never put back, so dropped.
 export const withoutMarkers = (nudge: { text: string; details: string }): boolean => !hasOtherMarker(`${nudge.text} ${nudge.details}`, new Map());
 
 // Each friend's first nudge that passes the checks (6a); null for a friend with none. An answer with no nudge that
