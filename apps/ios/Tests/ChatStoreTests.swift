@@ -963,6 +963,59 @@ import Testing
         #expect(!again.reopens())
     }
 
+    /// A message at 2:40 AM, the bar tapped at 3:10: a new Nudge day, so the light open, with the app left open or
+    /// reopened (spec 010, "Light or the whole chat"). Break: last night's whole chat opening within its hour.
+    @Test func theActionBarOpensTheBoxAfter3AM() async throws {
+        let now = Now()
+        now.date = try #require(Calendar.current.date(bySettingHour: 2, minute: 40, second: 0, of: now.date))
+        let open = { (answers: [FakeServer.Answer]) in
+            ChatStore(
+                api: APIClient.make(config: config, transport: FakeServer(answers), accessToken: { realToken }),
+                defaults: defaults, now: { now.date }, clock: ManualClock())
+        }
+        let store = open([Self.dinner(on: "2026-12-18")])
+        await store.send("Dinner with Noah Fri 7")
+        now.date = now.date.addingTimeInterval(10 * 60)
+        #expect(store.reopens())
+        now.date = now.date.addingTimeInterval(20 * 60)
+        #expect(!open([]).reopens(), "Reopened after 3 AM")
+        #expect(!store.reopens(), "Left open past 3 AM")
+    }
+
+    /// Clear chat (and a sign-out) takes the words not sent yet too, and a card still being saved writes nothing back.
+    /// Break: the box's words still there, or on the phone again once the save finishes.
+    @Test func clearChatTakesTheWordsNotSentYet() async throws {
+        let held = FakeServer.Held(.json(.created, Self.bubble))
+        let (store, _) = store([Self.dinner(on: "2026-12-18"), .held(held), .json(.noContent, "{}")])
+        await store.send("Dinner with Noah Fri 7")
+        let card = try #require(store.items.last)
+        let saving = Task { await store.save(card.id, savedWords: "Promised") }
+        await held.sent()
+        store.draft = "Something private"
+        store.clear()
+        #expect(store.draft.isEmpty)
+        held.release()
+        await saving.value
+        let (reopened, _) = self.store([])
+        #expect(reopened.draft.isEmpty)
+        #expect(reopened.items.isEmpty)
+    }
+
+    /// Clear chat while Allow is on its way: the message that waited is gone, so it's never sent. Break: the cleared
+    /// words sent, and back in the chat.
+    @Test func clearChatWhileAllowingSendsNothing() async {
+        let held = FakeServer.Held(.json(.noContent, ""))
+        let (store, server) = store([Self.outcome("no_consent"), .held(held), Self.dinner(on: "2026-12-18")])
+        await store.send("Dinner with Noah Fri 7")
+        let allowing = Task { await store.allow() }
+        await held.sent()
+        store.clear()
+        held.release()
+        await allowing.value
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages", "/v1/agent/consent"])
+        #expect(store.items.isEmpty)
+    }
+
     /// Closing and reopening keeps the chat, the next day too (spec 010, "History"); only Clear chat empties it.
     /// Break: the chat lost when the app closes or at 3 AM, or Clear chat leaving it on the phone.
     @Test func theChatIsKeptAcrossDaysUntilCleared() async {

@@ -106,11 +106,14 @@ import Observation
         }
     }
 
-    /// Clear chat, from the menu after its confirm: every message on this phone goes; what was saved stays. Also at
-    /// sign-out.
+    /// Clear chat, from the menu after its confirm: every message on this phone goes, with the words not sent yet; what
+    /// was saved stays. Also at sign-out.
     func clear() {
         dropWaiting()
         items = []
+        draft = ""
+        edit = nil
+        editWords = ""
         lastSent = nil
         day = ChatDay.of(now())
         defaults.removeObject(forKey: key)
@@ -161,7 +164,8 @@ import Observation
         startFreshIfNewDay()
         // Words put back in the box ("Your words are still here.") reopen it too, so the bar never hides them.
         if !draft.isEmpty { return true }
-        guard let lastSent, !items.isEmpty else { return false }
+        // Sent before 3 AM is yesterday's, however short ago.
+        guard let lastSent, !items.isEmpty, ChatDay.of(lastSent) == day else { return false }
         return now().timeIntervalSince(lastSent) < Self.wholeChatFor
     }
 
@@ -443,6 +447,8 @@ import Observation
         allowing = true
         let answer = await ChatCalls.consent(api, allow: true)
         allowing = false
+        // Clear chat, a sign-out or 3 AM meanwhile: the message is gone, and nothing is sent.
+        guard waitingOnConsent == waiting else { return }
         guard case .saved = answer else {
             waitingOnConsent = nil
             unanswered = waiting
