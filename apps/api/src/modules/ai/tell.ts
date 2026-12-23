@@ -14,14 +14,19 @@ import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedTwin, type SavedPromise } from "../../rules/same-promise.js";
 import { clockWord, dayWord } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
-import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
-import { hasOtherMarker, mask, putBack } from "./contact-details.js";
+import type pg from "pg";
+import { logCall, MODEL, type AiUser, type CallResult } from "./calls.js";
+import { hasOtherMarker, mask, masker, putBack } from "./contact-details.js";
+import { askWithLookups, lookLog } from "./look-loop.js";
+import { LOOKUPS } from "./lookups.js";
+import { runLookup } from "./run-lookup.js";
 import { SCREEN_TURNS, screened, screenOnce } from "./screen.js";
-import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble, type Wait } from "./nudges.js";
+import { formatOf, parsed, sentAbout, type Ai, type RecentBubble, type Wait } from "./nudges.js";
 import { mentionedIn } from "../../rules/friend-names.js";
 import type { Reach } from "../notes/knows.js";
 import type { LineDate } from "../../rules/line-dates.js";
 import { dateSent, myNotes, savedNotes, shareWords, YOU_ONLY } from "./saved-notes.js";
+import { sentSoFar, type SentNote } from "./sent-so-far.js";
 import { checkedCards, fitted, fitsTitle, type Card, type Idea, type PersonForm } from "./tell-cards.js";
 
 export interface TellAsk {
@@ -561,7 +566,10 @@ function lineFor(answer: Exclude<TellAnswer, { kind: "talk" }>, ask: TellAsk, to
 const chatFriends = (ask: TellAsk): AboutFriend[] => (ask.about === null ? ask.alsoAbout : [ask.about, ...ask.alsoAbout]);
 
 // The notes as numbered for the model: one after another, friend by friend, from 1, then yours.
-const chatNotes = (ask: TellAsk): ChatNote[] => [...chatFriends(ask).flatMap((f) => f.notes), ...ask.me];
+const chatNotes = (ask: TellAsk): SentNote[] => [
+  ...chatFriends(ask).flatMap((f) => f.notes.map((note) => ({ ...note, friendId: f.id }))),
+  ...ask.me.map((note) => ({ ...note, friendId: "" })),
+];
 
 // "40 of 63" for a friend's block: how many of the lines about them went.
 const inAll = ({ notes, notesInAll }: AboutFriend) => (notesInAll === undefined ? undefined : { shown: notes.length, of: Math.max(notesInAll, notes.length) });
@@ -784,7 +792,9 @@ function tellRequest(ask: TellAsk, masked: string[], listed: Listed[]): MessageC
     max_tokens: 2000,
     output_config: { effort: "low", format: formatOf(Form) },
     // The rules, then your friends: both the same from one message to the next, so they're cached (from the first
-    // byte to each block's end); your friends change only when you add, remove or rename one.
+    // byte to each block's end); your friends change only when you add, remove or rename one. The look-ups come before
+    // both in the cache, on every message, so the cached part never changes with the question.
+    tools: LOOKUPS,
     system: [
       { type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } },
       { type: "text", text: friendsText(maskedFriends), cache_control: { type: "ephemeral" } },
@@ -1043,11 +1053,11 @@ interface Called {
   ms: number;
 }
 
-// Asks Nudge, with the safety check beside it, and logs both calls by the message's actionId. A crisis keeps no words;
+// Asks Nudge, with the safety check beside it, and logs every call by the message's actionId. A crisis keeps no words;
 // a harmful message is one strike (gate.ts, strike). `trace`, never on production, gets the message's steps.
 export async function tell(
   ai: Ai,
-  db: Db,
+  db: pg.Pool,
   user: AiUser,
   ask: TellAsk,
   actionId: string,
@@ -1065,14 +1075,33 @@ export async function tell(
   const savedTitles = ask.saved.map((p) => p.what);
   // The friends' names too: a number or email saved in one never goes (tellRequest reads them back from the tail).
   const listed = listFor(ask);
-  const masked = mask([...yours, ...theirs, ...mine, ...savedTitles, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length);
+  // One set of markers for the message, so a detail a look-up finds goes the same way.
+  const markers = masker();
+  const masked = mask([...yours, ...theirs, ...mine, ...savedTitles, ...listed.flatMap((f) => [f.shortName, f.fullName ?? ""])], yours.length, markers);
   // The check judges the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
   // struck again on every later message; the open cards come from those turns' answers, so the same goes for them.
   // Your last 3 turns go beside it as context only, so risk that builds over a chat is seen (talk first).
   const checkedWords = masked.texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
   const yourLastTurns = ask.turns.flatMap((turn, i) => (turn.from === "you" ? [masked.texts[2 + i] ?? ""] : [])).slice(-SCREEN_TURNS);
   const request = tellRequest(ask, masked.texts, listed);
-  const [asked, screening] = await Promise.all([askOnce(ai, request, TELL_WAIT), screenOnce(ai, checkedWords, TELL_WAIT, yourLastTurns)]);
+  const sent = sentSoFar(listed, chatNotes(ask), (text) => markers.masked(text, false));
+  // The check's answer wins, so once it's anything but fine, no more calls go out for this message.
+  let stopped = false;
+  const screenFirst = async () => {
+    const screening = await screenOnce(ai, checkedWords, TELL_WAIT, yourLastTurns);
+    stopped = screened(screening.answer.message).result !== "ok";
+    return screening;
+  };
+  const [{ answer: asked, rounds, empty }, screening] = await Promise.all([
+    askWithLookups(ai, request, {
+      sent,
+      today: ask.today,
+      wait: TELL_WAIT,
+      run: (lookup) => runLookup(db, user, ask.today, lookup, sent),
+      stopped: () => stopped,
+    }),
+    screenFirst(),
+  ]);
   const screenAsked = screening.answer;
   const [answer, check] = [asked.message, screenAsked.message];
   const safety = screened(check);
@@ -1092,6 +1121,15 @@ export async function tell(
     await logCall(db, { userId: user.id, purpose: "screen", result, actionId, durationMs: late.durationMs, hedge: "lost", ...tokens(late.message) }, now);
   }
   if (safety.result === "blocked") await strike(db, user, now);
+
+  // Each call that asked for look-ups, with their sizes, and one that came back empty: each cost money and counts to the
+  // day (spec 010, "The loop"). The empty one isn't logged as the message's answer ("tell"), or sending the message again
+  // after the second try failed would find it and never ask again.
+  const logged = { userId: user.id, actionId };
+  for (const { asked: call, looks } of rounds) {
+    await logCall(db, { ...logged, purpose: "look_up", result: "ok", durationMs: call.durationMs, ...tokens(call.message), lookups: looks.map(lookLog) }, now);
+  }
+  if (empty !== null) await logCall(db, { ...logged, purpose: "look_up", result: "bad_answer", durationMs: empty.durationMs, ...tokens(empty.message) }, now);
 
   const read = answer === null ? null : parsed(answer, Form);
   const fine = read?.value == null ? null : checked(read.value, ask, listed, masked.kept, ask.clock);

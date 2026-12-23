@@ -19,6 +19,15 @@ export interface SentSoFar {
   masked(text: string): string;
 }
 
+// What a message starts with, before any look-up: its friends list and its notes, numbered as they went.
+export const sentSoFar = (friends: SentSoFar["friends"], notes: SentNote[], masked: SentSoFar["masked"]): SentSoFar => ({
+  friends: [...friends],
+  notes: [...notes],
+  found: new Set(),
+  refs: new Map(),
+  masked,
+});
+
 // The label a friend goes by, the next one ("f21") if they weren't sent yet.
 export function labelOf(sent: SentSoFar, friend: { id: string; shortName: string }): string {
   sent.found.add(friend.id);

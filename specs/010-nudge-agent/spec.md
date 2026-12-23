@@ -396,8 +396,8 @@ dates from Claude. Write tools (Next) never change anything: they propose a card
 - **The day's caps count each call** (decision 4, look-ups): a message with look-ups uses 2 or 3 of the chat's 100 a
   day and of the month's 20,000. The gate checks before the first call only, so a message is never cut off halfway
   (at most 2 calls over, which the cap's own rule allows). Each call that asked for look-ups is logged as
-  `look_up`, with its tokens, cost and time; the call that answers is logged as `tell`, as today, so a resend still
-  finds it and makes no new call.
+  `look_up`, with its tokens, cost and time, and so is one that came back empty; the call that answers is logged as
+  `tell`, as today, so a resend still finds it and makes no new call.
 - **Grammar.** Anthropic compiles the look-ups and the answer form together, and counts the look-ups whether or not
   they're marked `strict` (probed 2026-12-22). They fit since the form says no friend as "" instead of null, with no
   room for another field (`test/tell-format.test.ts`). The look-ups go without `strict`, and code checks their inputs
