@@ -205,7 +205,7 @@ struct Note: Codable, Equatable, Identifiable {
     /// A blank page to write a new note on, or one that starts with an example's words.
     func newPage(_ words: String = "") -> NotePageStore {
         let page = page(Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []))
-        page.type(words, into: page.lines[0].id)
+        page.type(words)
         return page
     }
 

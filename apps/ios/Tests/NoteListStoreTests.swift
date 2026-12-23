@@ -84,7 +84,7 @@ import Testing
         let reading = Task { await notes.load() }
         await before.sent()
         let page = notes.newPage()
-        page.type("Words of mine", into: page.lines[0].id)
+        page.type("Words of mine")
         let saving = FakeServer.Held(.json(.ok, Self.answer(page)))
         server.answers = [.held(saving), .offline]
         let leaving = Task { await notes.left(page) }
@@ -104,7 +104,7 @@ import Testing
         let notes = store(server)
         await notes.load()
         let page = notes.newPage()
-        page.type("I want to die", into: page.lines[0].id)
+        page.type("I want to die")
         server.answers = [.json(.ok, Self.answer(page, crisis: true)), Self.list([])]
         await notes.left(page)
         #expect(notes.crisisShown)
@@ -117,7 +117,7 @@ import Testing
         let notes = store(server)
         await notes.load()
         let page = notes.newPage()
-        page.type("She got the job", into: page.lines[0].id)
+        page.type("She got the job")
         let read = Self.list([Self.note(page.id, about: ["nova"])])
         server.answers = [.json(.ok, Self.answer(page)), Self.list([Self.note(page.id)]), read, read]
         await notes.left(page)
@@ -151,7 +151,7 @@ import Testing
         let reading = Task { await notes.load() }
         await first.sent()
         let page = notes.newPage()
-        page.type("Words of mine", into: page.lines[0].id)
+        page.type("Words of mine")
         server.answers += [.json(.ok, Self.answer(page)), Self.list([Self.note(page.id), Self.note("a")])]
         await notes.left(page)
         first.release()

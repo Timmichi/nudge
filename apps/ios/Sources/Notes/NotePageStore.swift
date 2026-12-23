@@ -3,11 +3,11 @@ import NudgeUI
 import Observation
 import os
 
-/// One note on its own screen, as you type it (spec 015, "One running list"; plan.md "Saving and tagging"): it opens
+/// One note on its own page, as you type it (spec 015, "One running list"; plan.md "Saving and tagging"): it opens
 /// with the words the list has, reads them again from GET /v1/notes/one/:id, saves with PUT a moment after typing stops,
 /// and is read again a few seconds later so Nudge's tags show.
 @MainActor @Observable final class NotePageStore {
-    /// A line as typed: the server's id, or a new one the app made.
+    /// A line as typed: the server's id, or a new one the app made. An empty one is only shown, never sent.
     struct Typed: Equatable, Identifiable {
         let id: String
         var text: String
@@ -40,20 +40,22 @@ import os
     }
 
     let id: String
-    let day: String
     /// The server's latest answer: each line's tags and dates by id, and the version the next save starts from.
     private(set) var page: NotePage
-    /// The lines as typed, ending with an empty one where new words go.
+    /// The lines as typed: at least one, with the empty ones between them.
     private(set) var lines: [Typed]
     private(set) var problem: Problem?
     /// The last Split into lines, while its Undo shows.
     private(set) var split: Split?
 
-    /// A line split into lines: the line as it was, and the ids of the lines it became (the first keeps its id).
+    /// A line split into lines: the line as it was, and the lines in its place.
     struct Split: Equatable {
         let id = UUID()
         let was: Typed
-        let pieces: [String]
+        /// The ids of the lines now in its place, the first its own, with the empty ones between them.
+        let lines: [String]
+        /// How many it became, for the words over Undo.
+        let count: Int
     }
     /// A save answered that a new or changed line has words about suicide or self-harm: the crisis screen shows once
     /// for a line, not again at each pause while it's typed.
@@ -62,13 +64,6 @@ import os
     private var crisisLines: Set<String> = []
     /// Lines sent in a save whose answer was lost, so nothing said yet whether they need the crisis screen.
     private var unheard: Set<String> = []
-    /// A pasted line came back from the server in pieces: the keyboard goes from the line to its last piece.
-    private(set) var moved: Moved?
-
-    struct Moved: Equatable {
-        let from: String
-        let to: String
-    }
 
     /// The most lines the server takes in one note (PUT /v1/notes/one/:id).
     static let mostLines = 1000
@@ -99,41 +94,49 @@ import os
     private var changing: Task<Void, Never>?
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
+    /// - Parameter note: as the list has it, or one with no lines for a new note.
     init(api: Client, note: Note, clock: any Clock<Duration> = ContinuousClock()) {
         self.api = api
         self.clock = clock
         id = note.id
-        day = note.day
         page = NotePage(note)
-        lines = note.lines.map { Typed($0) } + [Typed()]
+        lines = NoteText.spaced(note.lines.map { Typed($0) })
         seen = Set(note.lines.map(\.id))
     }
 
+    /// The day it was written.
+    var day: String { page.day }
+
+    /// The whole note as one text, a row for each line.
+    var text: String { lines.map(\.text).joined(separator: "\n") }
+
+    var hasWords: Bool { !lines.allSatisfy(\.isBlank) }
+
     /// Every word was cleared. It's never saved like that: its last words stay on the server, and leaving it deletes it
     /// with Undo (`NoteListStore.left`).
-    var emptied: Bool { !page.lines.isEmpty && lines.allSatisfy(\.isBlank) }
+    var emptied: Bool { !page.lines.isEmpty && !hasWords }
 
     /// Words typed here that the server doesn't have yet.
     var unsent: Bool { edited && !emptied }
 
-    /// The note as it stands here, with the words typed since the last save: what the list shows once it's left. An
-    /// emptied one has its last words.
-    var note: Note {
-        Note(
-            id: id, day: day, version: page.version,
-            lines: emptied
-                ? page.lines
-                : lines.filter { !$0.isBlank }.map { typed in
-                    var line = saved(typed.id)
-                    line.text = typed.text
-                    return line
-                })
+    /// The lines with words, as typed, each with the tags and dates the server last sent for it.
+    var typedLines: [NotePage.Line] {
+        lines.filter { !$0.isBlank }.map { typed in
+            var line = saved(typed.id)
+            line.text = typed.text
+            return line
+        }
     }
 
-    /// A line as the server last sent it; one not saved yet has no tags or dates.
+    /// The note as it stands here, with the words typed since the last save: what the list shows once it's left. An
+    /// emptied one has its last words.
+    var note: Note { Note(id: id, day: day, version: page.version, lines: emptied ? page.lines : typedLines) }
+
+    /// A line as the server last sent it; one not saved yet has no words, tags or dates, and is written today.
     func saved(_ line: String) -> NotePage.Line {
         page.lines.first { $0.id == line }
-            ?? NotePage.Line(id: line, text: "", writtenOn: day, tags: [], unsure: [], me: nil, dates: [])
+            ?? NotePage.Line(
+                id: line, text: "", writtenOn: NudgeDay.of(.now), tags: [], unsure: [], me: nil, dates: [])
     }
 
     /// The note as the server has it; what's here stays when it can't be read. While something typed is unsaved, the save
@@ -152,31 +155,15 @@ import os
         }
     }
 
-    /// Words typed into a line. A line break ends the line: what follows it goes on new lines below. Answers the id of
-    /// the line that should take the keyboard, or nil when it stays.
-    @discardableResult func type(_ text: String, into id: String) -> String? {
-        guard let at = lines.firstIndex(where: { $0.id == id }), lines[at].text != text else { return nil }
-        // Typing into a piece ends the split's Undo, which would throw the new words away.
-        if split?.pieces.contains(id) == true { split = nil }
-        let pieces = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
-        lines[at].text = pieces[0]
-        var added = pieces.dropFirst().map { Typed(text: $0) }
-        var next = added.last?.id
-        // Return at the end of the line above the empty last one moves down to it instead of adding another.
-        if added.last?.text == "", at + 1 < lines.count, lines[at + 1].text.isEmpty {
-            added.removeLast()
-            next = added.last?.id ?? lines[at + 1].id
-        }
-        lines.insert(contentsOf: added, at: at + 1)
-        if lines.last?.text.isEmpty != true { lines.append(Typed()) }
+    /// The whole text as typed. Only words are saved: an empty line on its own changes nothing on the server.
+    func type(_ text: String) {
+        guard text != self.text else { return }
+        let words = lines.filter { !$0.isBlank }
+        lines = NoteText.lines(text, from: lines)
+        guard lines.filter({ !$0.isBlank }) != words else { return }
+        // Typing ends the split's Undo, which could throw the new words away.
+        split = nil
         changed()
-        return next
-    }
-
-    /// The keyboard left a line: an emptied one goes, apart from the last, where new words go.
-    func leave(_ id: String) {
-        guard let at = lines.firstIndex(where: { $0.id == id }), at < lines.count - 1, lines[at].isBlank else { return }
-        lines.remove(at: at)
     }
 
     /// A change from the note's menus, on each line it's for (PATCH /v1/notes/lines/:id), once what's typed is saved, so
@@ -218,8 +205,9 @@ import os
         guard let at = lines.firstIndex(where: { $0.id == id }) else { return }
         let pieces = Self.sentences(lines[at].text)
         guard pieces.count > 1 else { return }
-        let typed = [Typed(id: id, text: pieces[0])] + pieces.dropFirst().map { Typed(text: $0) }
-        let shown = Split(was: lines[at], pieces: typed.map(\.id))
+        let typed = NoteText.spaced(
+            pieces.enumerated().map { at, words in at == 0 ? Typed(id: id, text: words) : Typed(text: words) })
+        let shown = Split(was: lines[at], lines: typed.map(\.id), count: pieces.count)
         // Crisis words in the line showed the crisis screen once already: its pieces don't show it again.
         if crisisLines.contains(id) { crisisLines.formUnion(typed.map(\.id)) }
         lines.replaceSubrange(at...at, with: typed)
@@ -239,8 +227,8 @@ import os
         guard let split else { return }
         self.split = nil
         guard let at = lines.firstIndex(where: { $0.id == split.was.id }) else { return }
-        lines.removeAll { split.pieces.dropFirst().contains($0.id) }
         lines[at] = split.was
+        lines.removeAll { split.lines.dropFirst().contains($0.id) }
         edited = true
         await flush()
     }
@@ -333,7 +321,7 @@ import os
 
     private func send(_ changes: [LineChange]) async {
         // A change on a piece ends the split's Undo, which would delete the piece with its change.
-        if let split, changes.contains(where: { split.pieces.contains($0.line) }) { self.split = nil }
+        if let split, changes.contains(where: { split.lines.contains($0.line) }) { self.split = nil }
         await flush()
         // A read out now would land with the tags from before this change.
         sends += 1
@@ -442,8 +430,7 @@ import os
     }
 
     /// The server's answer, and its words when nothing was typed since and they differ from what's here (a pasted
-    /// line over 2,000 characters comes back in pieces, or another phone changed the page). Empty lines being typed
-    /// into are never sent, so the server's words alone would drop them.
+    /// line over 2,000 characters comes back in pieces, or another phone changed the note).
     private func adopt(_ read: NotePage, words: Bool) {
         page = read
         seen.formUnion(read.lines.map(\.id))
@@ -452,33 +439,19 @@ import os
         // Words saved elsewhere into a piece end the split's Undo, which would put the old line back over them.
         if let split,
             theirs.contains(where: { line in
-                split.pieces.contains(line.id) && lines.first { $0.id == line.id }.map { $0.text != line.text } == true
+                split.lines.contains(line.id) && lines.first { $0.id == line.id }?.text != line.text
             })
         {
             self.split = nil
         }
-        moved = Self.lastPiece(of: lines, in: theirs)
-        lines = theirs + [lines.last.flatMap { $0.text.isEmpty ? $0 : nil } ?? Typed()]
-    }
-
-    /// A line here whose words came back cut short, followed by lines new to this phone: the pieces of a long paste.
-    private static func lastPiece(of here: [Typed], in theirs: [Typed]) -> Moved? {
-        let ids = Set(here.map(\.id))
-        for (at, line) in theirs.enumerated() {
-            guard let typed = here.first(where: { $0.id == line.id }), typed.text.count > line.text.count,
-                typed.text.hasPrefix(line.text)
-            else { continue }
-            let pieces = theirs[(at + 1)...].prefix { !ids.contains($0.id) }
-            if let last = pieces.last { return Moved(from: line.id, to: last.id) }
-        }
-        return nil
+        lines = NoteText.spaced(theirs)
     }
 
     /// Another phone, or the chat, saved this page since it was read here. A line typed into here keeps its words;
     /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
     /// never had join after the line they follow there, so the next save keeps both.
     private func catchUp(_ read: NotePage) {
-        lines = Self.sameWords(read, lines) ? read.lines.map { Typed($0) } + [Typed()] : merged(read)
+        lines = Self.sameWords(read, lines) ? NoteText.spaced(read.lines.map { Typed($0) }) : merged(read)
         page = read
         seen.formUnion(read.lines.map(\.id))
         edited = true
@@ -501,10 +474,9 @@ import os
         for (at, line) in read.lines.enumerated() where !seen.contains(line.id) && !here.contains(line.id) {
             let follows = read.lines[..<at].last { earlier in merged.contains { $0.id == earlier.id } }
             let spot = follows.flatMap { earlier in merged.firstIndex { $0.id == earlier.id } }.map { $0 + 1 } ?? 0
-            merged.insert(Typed(line), at: spot)
+            merged.insert(contentsOf: spot == 0 ? [Typed(line), Typed()] : [Typed(), Typed(line)], at: spot)
         }
-        if merged.last?.text.isEmpty != true { merged.append(Typed()) }
-        return merged
+        return merged.isEmpty ? [Typed()] : merged
     }
 
     private func rereadSoon() {

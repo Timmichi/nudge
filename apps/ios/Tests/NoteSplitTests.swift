@@ -31,7 +31,7 @@ import Testing
         let split = try #require(try lines(server.bodies[1]))
         #expect(split.map { $0["text"] } == NotePageStore.sentences(Self.paragraph))
         #expect(split.first?["id"] == "a")
-        #expect(store.split?.pieces.count == 4)
+        #expect(store.split?.count == 4)
         await store.undoSplit()
         #expect(try lines(server.bodies[2]) == [["id": "a", "text": Self.paragraph]])
         #expect(store.split == nil)
@@ -51,11 +51,7 @@ import Testing
     }
 
     private static func split(_ server: FakeServer) async -> NotePageStore {
-        let store = NotePageStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []),
-            clock: ManualClock())
+        let store = store(server)
         await store.load()
         await store.splitLine("a")
         return store
@@ -86,23 +82,19 @@ import Testing
         await store.change([.init(line: "a", change: .init(tags: .init(add: ["noah"])))])
         await store.splitLine("a")
         #expect(server.requests.last?.method == .put)
-        #expect(store.split?.pieces.count == 4)
+        #expect(store.split?.count == 4)
     }
 
     // Break: Undo after typing into a piece putting the line back as it was, so the new words are gone.
-    @Test func typingIntoAPieceEndsUndo() async {
+    @Test func typingIntoAPieceEndsUndo() async throws {
         let saving = FakeServer.Held(Self.answer())
         let server = FakeServer([Self.answer(), .held(saving)])
-        let store = NotePageStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []),
-            clock: ManualClock())
+        let store = Self.store(server)
         await store.load()
         let splitting = Task { await store.splitLine("a") }
         await saving.sent()
-        let piece = store.lines[1].id
-        store.type(store.lines[1].text + " Saturday at 10.", into: piece)
+        let piece = try #require(store.lines.last).id
+        store.type(store.text + " Saturday at 10.")
         #expect(store.split == nil)
         saving.release()
         await splitting.value
@@ -113,11 +105,10 @@ import Testing
     // Break: splitting a line whose words about self-harm showed the crisis screen when typed showing it again,
     // because the server reads the pieces as new lines.
     @Test func splittingDoesntShowTheCrisisScreenAgain() async throws {
-        let server = FakeServer([.json(.ok, #"{"id":"n","day":"2026-12-21","version":null,"lines":[]}"#)])
+        let server = FakeServer([])
         let store = Self.store(server)
-        await store.load()
         let id = try #require(store.lines.first).id
-        store.type(Self.paragraph, into: id)
+        store.type(Self.paragraph)
         server.then(Self.answer(crisis: true, id: id))
         await store.flush()
         #expect(store.crisisShown)
@@ -132,7 +123,7 @@ import Testing
     @Test func aMenuChangeOnAPieceEndsUndo() async throws {
         let server = FakeServer([Self.answer(), Self.answer("Had coffee with Noah today.")])
         let store = await Self.split(server)
-        let piece = try #require(store.split?.pieces[1])
+        let piece = try #require(store.split?.lines[2])
         server.then(Self.answer("Had coffee with Noah today."))
         await store.change([.init(line: piece, change: .init(tags: .init(add: ["noah"])))])
         #expect(store.split == nil)

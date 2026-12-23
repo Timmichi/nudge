@@ -3,8 +3,8 @@ import Testing
 
 @testable import Nudge
 
-/// Typing on a note's own screen (spec 015, "One running list"; plan.md "Saving and tagging"): it saves a moment after typing
-/// stops, and reads the page again a few seconds later for Nudge's tags.
+/// Typing on a note's own page (spec 015, "One running list"; plan.md "Saving and tagging"): it saves a moment after
+/// typing stops, and reads the note again a few seconds later for Nudge's tags.
 @MainActor struct NotePageStoreTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let clock = ManualClock()
@@ -59,9 +59,9 @@ import Testing
         let server = FakeServer([])
         let notes = store(server)
         let first = notes.lines[0].id
-        notes.type("Priya got", into: first)
+        notes.type("Priya got")
         await clock.waitForSleepers(1, dueWithin: NotePageStore.pause)
-        notes.type("Priya got the Figma job", into: first)
+        notes.type("Priya got the Figma job")
         server.then(.json(.ok, Self.page(version: "v1", [(first, "Priya got the Figma job", "priya")])))
         await pauseEnds(server, until: 1)
         #expect(server.requests.count == 1)
@@ -71,21 +71,20 @@ import Testing
         #expect(await eventually { notes.page.lines.first?.tags.map(\.friendId) == ["priya"] })
     }
 
-    // Break: Return keeping one line with a line break in it (the spec: "A line ends at a line break"), or the empty
-    // line where the next words go being sent (the server refuses an empty line).
-    @Test func returnStartsANewLine() async throws {
+    // Break: Return keeping one line with a line break in it (the spec: "A line ends at a line break"), an empty line
+    // sent (the server refuses one), or the answer taking the empty line being written on away.
+    @Test func eachRowWithWordsIsALine() async throws {
         let server = FakeServer([])
         let notes = store(server)
-        let first = notes.lines[0].id
-        let next = notes.type("Coffee with Noah\nHe's moving", into: first)
-        #expect(notes.lines.map(\.text) == ["Coffee with Noah", "He's moving", ""])
-        #expect(next == notes.lines[1].id)
-        // Return at the end of the last line goes to the empty line under it, never a second empty one.
-        #expect(notes.type("He's moving\n", into: notes.lines[1].id) == notes.lines[2].id)
-        #expect(notes.lines.map(\.text) == ["Coffee with Noah", "He's moving", ""])
-        server.then(.json(.ok, Self.page(version: "v1", [])))
-        await pauseEnds(server, until: 1)
+        let typed = "Coffee with Noah\n\nHe's moving\n"
+        notes.type(typed)
+        let ids = notes.lines.map(\.id)
+        server.then(
+            .json(.ok, Self.page(version: "v1", [(ids[0], "Coffee with Noah", nil), (ids[2], "He's moving", nil)])))
+        await notes.flush()
         #expect(try sentLines(server.bodies[0]) == ["Coffee with Noah", "He's moving"])
+        #expect(notes.text == typed)
+        #expect(notes.lines.map(\.id) == ids)
     }
 
     // Break: a line deleted here before its save's answer came back, read later as one another phone wrote, so it's
@@ -93,11 +92,10 @@ import Testing
     @Test func aLineDeletedWhileItsSaveIsOutStaysDeleted() async throws {
         let server = FakeServer([.offline])
         let notes = store(server)
-        notes.type("Noah is back\nSam moved", into: notes.lines[0].id)
+        notes.type("Noah is back\nSam moved")
         let ids = notes.lines.map(\.id)
         await notes.flush()
-        notes.type("", into: ids[1])
-        notes.leave(ids[1])
+        notes.type("Noah is back")
         // That save did get through: only its answer was lost.
         let there = Self.page(version: "v1", [(ids[0], "Noah is back", nil), (ids[1], "Sam moved", nil)])
         server.answers = [
@@ -106,7 +104,7 @@ import Testing
         ]
         await notes.flush()
         #expect(try sentLines(try #require(server.bodies.last)) == ["Noah is back"])
-        #expect(notes.lines.map(\.text) == ["Noah is back", ""])
+        #expect(notes.text == "Noah is back")
     }
 
     // Break: a long paste whose save's answer was lost, which the server had cut in pieces, saved a second time beside
@@ -115,8 +113,8 @@ import Testing
         let server = FakeServer([.offline])
         let notes = store(server)
         let start = String(repeating: "a", count: 2000)
+        notes.type(start + "bbb")
         let id = notes.lines[0].id
-        notes.type(start + "bbb", into: id)
         await notes.flush()
         let there = Self.page(version: "v1", [(id, start, nil), ("rest", "bbb", nil)])
         server.answers = [
@@ -133,7 +131,7 @@ import Testing
         let server = FakeServer([])
         let notes = store(server)
         let id = notes.lines[0].id
-        notes.type("She's been vegetarian since last year", into: id)
+        notes.type("She's been vegetarian since last year")
         server.then(.json(.ok, Self.page(version: "v1", [(id, "She's been vegetarian since last year", nil)])))
         await pauseEnds(server, until: 1)
         server.then(.json(.ok, Self.page(version: "v1", [(id, "She's been vegetarian since last year", "priya")])))
@@ -149,7 +147,7 @@ import Testing
     @Test func aSaveFromElsewhereKeepsBothPagesLines() async throws {
         let server = FakeServer([])
         let notes = store(server, [("a", "Noah is sick")])
-        notes.type("Noah is sick, flu", into: "a")
+        notes.type("Noah is sick, flu")
         server.answers += [
             .json(.conflict, #"{"error":"changed"}"#),
             .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil), ("b", "Sam's moving to Denver", nil)])),
@@ -168,7 +166,8 @@ import Testing
     @Test func aSaveFromElsewhereKeepsItsChangesAndDeletions() async throws {
         let server = FakeServer([])
         let notes = store(server, [("a", "Noah is sick"), ("b", "Sam's moving"), ("c", "Coffee Friday")])
-        notes.type("Noah is sick, flu", into: "a")
+        #expect(notes.text == "Noah is sick\n\nSam's moving\n\nCoffee Friday")
+        notes.type("Noah is sick, flu\n\nSam's moving\n\nCoffee Friday")
         let there: [(String, String, String?)] = [
             ("a", "Noah is sick", nil), ("n", "Lunch with Priya", nil), ("b", "Sam's moving to Denver", nil),
         ]
@@ -186,7 +185,7 @@ import Testing
         let server = FakeServer([.json(.conflict, #"{"error":"in_recently_deleted"}"#)])
         let notes = store(server)
         let id = notes.lines[0].id
-        notes.type("Noah is back from Denver", into: id)
+        notes.type("Noah is back from Denver")
         await pauseEnds(server, until: 1)
         #expect(await eventually { notes.problem == .inRecentlyDeleted })
         server.answers += [
@@ -208,7 +207,7 @@ import Testing
         let notes = store(server, [("a", "Noah is sick")])
         await notes.load()
         let id = notes.lines[0].id
-        notes.type("Coffee Friday", into: id)
+        notes.type("Coffee Friday")
         server.then(.json(.conflict, #"{"error":"in_recently_deleted"}"#))
         await notes.flush()
         #expect(notes.problem == .inRecentlyDeleted)
@@ -224,9 +223,7 @@ import Testing
     @Test func restoringKeepsALineDeletedHere() async throws {
         let server = FakeServer([.json(.conflict, #"{"error":"in_recently_deleted"}"#)])
         let notes = store(server, [("a", "Noah is sick"), ("b", "Coffee Friday")])
-        notes.type("", into: "b")
-        notes.leave("b")
-        notes.type("Noah is sick, flu", into: "a")
+        notes.type("Noah is sick, flu")
         await notes.flush()
         server.answers += [
             .json(.ok, Self.page(version: "v2", [("a", "Noah is sick", nil), ("b", "Coffee Friday", nil)])),
@@ -241,7 +238,7 @@ import Testing
     @Test func restoreTappedTwiceSendsOnce() async throws {
         let server = FakeServer([.json(.conflict, #"{"error":"in_recently_deleted"}"#)])
         let notes = store(server)
-        notes.type("Noah is back from Denver", into: notes.lines[0].id)
+        notes.type("Noah is back from Denver")
         await notes.flush()
         let slow = FakeServer.Held(.json(.ok, Self.page(version: "v1", [("a", "Noah is sick", nil)])))
         server.answers += [.held(slow), .json(.ok, Self.page(version: "v2", []))]
@@ -259,11 +256,11 @@ import Testing
         let server = FakeServer([.json(.conflict, #"{"error":"note_full"}"#)])
         let notes = store(server)
         let id = notes.lines[0].id
-        notes.type("A long day", into: id)
+        notes.type("A long day")
         await pauseEnds(server, until: 1)
         #expect(await eventually { notes.problem == .full })
         server.then(.json(.ok, Self.page(version: "v1", [(id, "A hard day", nil)], crisis: true)))
-        notes.type("A hard day", into: id)
+        notes.type("A hard day")
         await pauseEnds(server, until: 2)
         #expect(await eventually { notes.crisisShown && notes.problem == nil })
     }
@@ -276,7 +273,7 @@ import Testing
         let notes = store(server, [("a", "Noah is sick")])
         let reading = Task { await notes.load() }
         await slow.sent()
-        notes.type("Noah is sick, flu", into: "a")
+        notes.type("Noah is sick, flu")
         server.then(.json(.ok, Self.page(version: "v2", [("a", "Noah is sick, flu", nil)])))
         await notes.flush()
         slow.release()
@@ -285,18 +282,19 @@ import Testing
         #expect(notes.page.version == "v2")
     }
 
-    // Break: the keyboard left on the first piece of a long paste the server cut into lines (2,000 characters each),
-    // so the next words go into the middle of the paste instead of after it.
-    @Test func aLongPasteKeepsTheKeyboardAtItsEnd() async throws {
+    // Break: the pieces the server cut a long paste into (2,000 characters each) sent again under new ids at the next
+    // save, so they lose their tags.
+    @Test func aLongPasteKeepsTheServersPieces() async throws {
         let server = FakeServer([])
         let notes = store(server)
         let id = notes.lines[0].id
         let first = String(repeating: "a", count: 2000)
-        notes.type(first + "bbb", into: id)
+        notes.type(first + "bbb")
         server.then(.json(.ok, Self.page(version: "v1", [(id, first, nil), ("rest", "bbb", nil)])))
-        await pauseEnds(server, until: 1)
-        #expect(await eventually { notes.lines.map(\.id).prefix(2) == [id, "rest"] })
-        #expect(notes.moved == .init(from: id, to: "rest"))
+        await notes.flush()
+        notes.type(notes.text + " and more")
+        #expect(notes.lines.filter { !$0.isBlank }.map(\.id) == [id, "rest"])
+        #expect(notes.lines.last?.text == "bbb and more")
     }
 
     // Break: the crisis screen coming back at every pause while a line with words about self-harm is typed, since the
@@ -305,12 +303,12 @@ import Testing
         let server = FakeServer([])
         let notes = store(server)
         let id = notes.lines[0].id
-        notes.type("A hard day", into: id)
+        notes.type("A hard day")
         server.then(.json(.ok, Self.page(version: "v1", [(id, "A hard day", nil)], crisis: true)))
         await notes.flush()
         #expect(notes.crisisShown)
         notes.crisisShown = false
-        notes.type("A hard day, still", into: id)
+        notes.type("A hard day, still")
         server.then(.json(.ok, Self.page(version: "v2", [(id, "A hard day, still", nil)], crisis: true)))
         await notes.flush()
         #expect(!notes.crisisShown)
