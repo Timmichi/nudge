@@ -29,6 +29,10 @@ struct LatestRule: Equatable {
         return !shown
     }
 
+    /// Nudge is done: whether the chat goes to the top of its answer. Not for the app's own line ("Couldn't reach
+    /// Nudge"), which comes at the end: after a Retry on a long reply, the top would leave it out of sight.
+    func followsAnswer(last: ChatItem?) -> Bool { !shown && last?.isAppLine != true }
+
     /// Back at the newest.
     mutating func reset() {
         shown = false
@@ -45,8 +49,13 @@ extension ChatItem {
         }
     }
 
-    /// One of the app's own lines ("Couldn't reach Nudge"), not Nudge's.
-    var isAppLine: Bool { if case .nudge(_, false, _) = body { true } else { false } }
+    /// One of the app's own lines ("Couldn't reach Nudge"), not Nudge's, or the suggestions under one.
+    var isAppLine: Bool {
+        switch body {
+        case .nudge(_, false, _), .suggestions: true
+        default: false
+        }
+    }
 
     /// A message you sent.
     var isYourLine: Bool { if case .you = body { true } else { false } }

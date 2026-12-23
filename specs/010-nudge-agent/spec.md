@@ -302,9 +302,9 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   friend's page at their notes (`specs/015-notes`, I6); tapping a day line opens it in place, showing what code found
   ("Sat, Dec 26: nothing else planned", "Nothing with Noah since Dec 5").
 - **Copy and Retry** sit quietly under talk replies only, beside the AI tag. Copy copies the reply's words. Retry
-  shows on the newest talk reply while none of its cards is saved; it asks again for the same message, the new reply
-  takes the old one's place, and it counts toward the day's 100. To change a card, you say what to change or tap the
-  part, as today. Report stays on press and hold (decision 8).
+  shows on the newest talk reply while none of its cards is saved and it brought back no earlier card; it asks again
+  for the same message, the new reply takes the old one's place, and it counts toward the day's 100. To change a card,
+  you say what to change or tap the part, as today. Report stays on press and hold (decision 8).
 
 **History** (frame 4).
 - The chat is kept on the phone and never cleared by itself, with day dividers: "Today", "Yesterday", then "Mon,

@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 
 @testable import Nudge
 
@@ -42,5 +44,49 @@ struct LatestRuleTests {
         #expect(follows && !rule.shown)
     }
 
+    /// Nudge's answer shows from its top, unless you're reading further up; the app's own line stays in sight at the end.
+    /// Break: "Couldn't reach Nudge" after a Retry on a long reply left out of sight below it.
+    @Test func theAppsOwnLineStaysInSight() {
+        var rule = LatestRule()
+        #expect(rule.followsAnswer(last: ChatItem(body: .nudge(line: "Sounds fun.", fromAI: true, turn: nil))))
+        #expect(!rule.followsAnswer(last: ChatItem(body: .nudge(line: "No signal.", fromAI: false, turn: nil))))
+        #expect(!rule.followsAnswer(last: ChatItem(body: .suggestions(["Remind me to call Mom"]))))
+        rule.scrolled(fromBottom: 900, screen: 600)
+        #expect(!rule.followsAnswer(last: ChatItem(body: .nudge(line: "Sounds fun.", fromAI: true, turn: nil))))
+    }
+
     private static let nudge = ChatItem(body: .nudge(line: "Done.", fromAI: false, turn: nil))
+}
+
+/// Where the chat opens (spec 010, "The light open": it opens where you left off).
+@MainActor struct ChatOpeningTests {
+    /// A chat with earlier messages opens on your newest one, with "Earlier" over it. That exchange fills the screen, so
+    /// it's the chat's end. Break: the chat opening on its oldest message.
+    @Test func opensOnYourNewestMessage() async throws {
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer([]),
+            accessToken: { realToken })
+        let store = ChatStore(api: api, defaults: UserDefaults(suiteName: "chat-opening-\(UUID().uuidString)")!)
+        store.showSample()
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: ChatSheet(
+                store: store, speaking: Speaking(api: api, listener: SpeakingTests.FakeListener()),
+                friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] }, onPromise: {},
+                openFriend: { _ in }, close: {}))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(500))
+
+        let chat = try #require(Self.chat(in: window))
+        let end = chat.contentSize.height + chat.adjustedContentInset.bottom - chat.bounds.height
+        #expect(end > 100, "The sample should be longer than the screen")
+        #expect(abs(chat.contentOffset.y - end) < 2, "At \(chat.contentOffset.y), its end is \(end)")
+    }
+
+    private static func chat(in view: UIView) -> UIScrollView? {
+        if let scroll = view as? UIScrollView, scroll.bounds.height > 300 { return scroll }
+        return view.subviews.lazy.compactMap { chat(in: $0) }.first
+    }
 }

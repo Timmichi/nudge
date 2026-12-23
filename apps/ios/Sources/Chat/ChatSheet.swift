@@ -213,7 +213,9 @@ struct ChatSheet: View {
                 noteOffers()
             }
             // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
-            .onChange(of: store.cooking) { if store.cooking || !latest.shown { scrollToExchange(scroll) } }
+            .onChange(of: store.cooking) {
+                if store.cooking || latest.followsAnswer(last: store.items.last) { scrollToExchange(scroll) }
+            }
             // The one-time OK needs a tap, not typing: the keyboard goes, so your words and the card both show
             // (from /code-review: it rose over the consent card).
             .onChange(of: store.waitingOnConsent == nil) { _, answered in
@@ -231,7 +233,10 @@ struct ChatSheet: View {
             // foot, its button included, needs to stay in sight (spec 010, "No jumping"). At most the card's title and
             // What go under the header for it, never the row being changed: a card too tall for that shows from its top.
             // A turn later: iOS drops a scroll asked for as the chat changes size.
-            .onChange(of: viewport) {
+            .onChange(of: viewport) { before, _ in
+                // Opens at the newest, again: only now has the newest exchange its height. Before, a short history fit
+                // the screen, and the chat stayed at its oldest message.
+                if before == 0, hasEarlier { Task { scroll.scrollTo(Self.end, anchor: .bottom) } }
                 guard let card = revealCard, heldKeyboard != nil else { return }
                 revealCard = nil
                 let fits = cardHeights[card, default: 0] <= viewport + 3 * NudgeSpace.xxl
@@ -699,10 +704,13 @@ struct ChatSheet: View {
         if !toBox || !wasTyping { typing = false }
     }
 
-    /// What Nudge looked at, above its reply: a notes line opens the friend's page; a day line opens in place.
+    /// What Nudge looked at, above its reply: a notes line opens the friend's page, while they're still a friend; a day
+    /// line opens in place.
     private func looked(_ item: ChatItem) -> [LookedLine] {
         (item.looked ?? []).map { looked in
-            LookedLine(looked.text, details: looked.details, open: looked.friendId.map { id in { openFriend(id) } })
+            let friend = friends.all.first { $0.id == looked.friendId }
+            return LookedLine(
+                looked.text, details: looked.details, open: friend.map { friend in { openFriend(friend.id) } })
         }
     }
 
@@ -770,8 +778,9 @@ struct ChatSheet: View {
     /// A suggestion fills the box (spec 010, item 11), after any words of yours already there; nothing is sent until
     /// Send.
     private func fill(_ words: String) {
-        let yours = store.draft.isEmpty || suggestions.contains(store.draft) ? "" : store.draft + "\n"
-        store.draft = yours + words
+        // One kept in the box since the app was last open goes too.
+        if suggestions.contains(store.draft) { store.draft = "" }
+        store.fill(words)
         typing = true
     }
 

@@ -103,7 +103,9 @@ final class ChatCardEditJourneyTests: XCTestCase {
         attachScreenshot(named: "words-at-40")
         tapKeys("\n", in: app)
 
-        detailsRow(app).tap()
+        let row = detailsRow(app)
+        scrollAboveChips(row, in: app)
+        row.tap()
         let title = app.staticTexts["Adding details"]
         XCTAssertTrue(title.waitForExistence(timeout: 3), "The box should edit Details")
         let oneLine = focused(app).frame.height
@@ -204,7 +206,10 @@ final class ChatCardEditJourneyTests: XCTestCase {
     @MainActor
     private func scrollAboveChips(_ button: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<5 where button.frame.maxY > app.buttons["New promise"].firstMatch.frame.minY {
-            app.scrollViews.firstMatch.swipeUp()
+            // From inside the chat, above the keyboard.
+            let chat = app.scrollViews.firstMatch
+            chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                .press(forDuration: 0.1, thenDragTo: chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
         }
     }
 
@@ -255,10 +260,17 @@ final class ChatCardEditJourneyTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
     }
 
-    /// From the words' top to the Details row's bottom: the card's rows, which keep one height.
+    /// From the words' top to the Details row's bottom: the card's rows, which keep one height. Read once the card is
+    /// still: it slides with a tray that closes, and the two ends are read one after the other.
     @MainActor
     private func cardHeight(_ app: XCUIApplication) -> CGFloat {
-        detailsRow(app).frame.maxY - app.staticTexts["What"].firstMatch.frame.minY
+        let what = app.staticTexts["What"].firstMatch
+        var top = CGFloat.infinity
+        for _ in 0..<10 where what.frame.minY != top {
+            top = what.frame.minY
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return detailsRow(app).frame.maxY - top
     }
 
     /// The card's last row.
