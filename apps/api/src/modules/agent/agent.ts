@@ -330,7 +330,7 @@ export function createAgent(
       // While the answer is kept (14 days), the card must be one it had, of that kind (from /code-review).
       if (row.output_text !== null) {
         const told = JSON.parse(row.output_text) as { answer?: { kind?: string; cards?: { kind: string }[] } };
-        const card = told.answer?.kind === "cards" ? told.answer.cards?.[saved.card] : undefined;
+        const card = told.answer?.kind === "cards" || told.answer?.kind === "talk" ? told.answer.cards?.[saved.card] : undefined;
         if (card?.kind !== saved.kind) return "no_card";
       }
       if (row.saved_cards?.some((c) => c.card === saved.card) === true) return "saved";

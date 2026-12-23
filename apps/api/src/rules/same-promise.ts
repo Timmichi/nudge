@@ -50,3 +50,16 @@ export function savedTwin(card: { what: string; day: string | null; friendIds: s
     }) ?? null
   );
 }
+
+// How close two plans' times are when Nudge says they clash: under 2 hours apart, so dinner at 7 and dinner at 8.
+const CLASH_MINUTES = 120;
+const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+// Your saved plan at about a new card's time, the closest one; null for none, or when either has no time.
+export function savedClash(card: { day: string | null; time: string | null }, saved: SavedPromise[]): (SavedPromise & { time: string }) | null {
+  const { day, time } = card;
+  if (day === null || time === null) return null;
+  const apart = (at: string) => Math.abs(minutesOf(at) - minutesOf(time));
+  const close = saved.flatMap((p) => (p.day === day && p.time !== null && apart(p.time) < CLASH_MINUTES ? [{ ...p, time: p.time }] : []));
+  return close.sort((a, b) => apart(a.time) - apart(b.time))[0] ?? null;
+}

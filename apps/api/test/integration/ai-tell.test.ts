@@ -494,6 +494,8 @@ describe("tell", () => {
       [after("Only texts", "3 ideas for you\nidea: \"Go for a walk\""), "3 ideas for you"],
       // A quick reply under ideas for no one said ("3 texts" for a friend's loss) stays theirs, no question.
       [after("Only calls", "3 texts\nidea: \"Send her a photo\""), "3 ideas"],
+      // Fewer than 3, when one repeated a private note.
+      [after("Only texts", "2 ideas for you\nidea: \"Go for a walk\""), "3 ideas for you"],
     ] as const) {
       expect(await tell(fakeAnthropic(message(three)).ai, pool, user, said, randomUUID(), NOW)).toMatchObject({ line, answer: { ideas: [{}, {}, {}] } });
     }

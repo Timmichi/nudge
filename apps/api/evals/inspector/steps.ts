@@ -116,7 +116,9 @@ export function stepsOf(trace: TellTrace, names: Map<string, string>): string[] 
       steps.push(`Idea ${String(i + 1)}: ${forWho.length === 0 ? "for nobody named, so for you" : `for ${joined(forWho)}, named in the message or its words`}.`);
     });
   }
-  steps.push(`Nudge's line is written by code from the answer, never by the AI: ${quoted(told.line)}`);
+  // A talk answer's words are the AI's, checked by code, which may cut an offer or add a question.
+  const wrote = form?.answer?.kind === "talk" && answer.kind === "talk" ? "Nudge's line is the AI's words, after code checked them" : "Nudge's line is written by code from the answer, never by the AI";
+  steps.push(`${wrote}: ${quoted(told.line)}`);
   return [...steps, `Logged as ${trace.result}.`];
 }
 

@@ -62,12 +62,12 @@ const consented = async (): Promise<Signed> => {
 };
 const tell = async (who: Signed, text: string, actionId = randomUUID()) =>
   (await call(who, "POST", "/v1/agent/messages", { actionId, text, spoken: false, turns: [] })).json<{ looked?: unknown[] }>();
-// One line on Sep 1's page, tagged to the friend.
-const noteAbout = async (who: Signed, friendId: string, text: string) => {
-  const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2031-09-01', 'Notes') returning id", [who.id]);
-  const line = randomUUID();
-  await pool.query("insert into note_lines (id, note_id, user_id, position, text, written_on) values ($1, $2, $3, 0, $4, '2031-09-01')", [line, note.rows[0]?.id, who.id, text]);
-  await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'you')", [note.rows[0]?.id, who.id, line, friendId]);
+// One line on Sep 1's page, saved as the app does; its friend is tagged by name.
+const noteAbout = async (who: Signed, text: string) => {
+  const now = accounts.clock.now;
+  accounts.clock.now = new Date("2031-09-01T19:00:00Z");
+  expect((await call(who, "PUT", "/v1/notes/2031-09-01", { version: null, lines: [{ id: randomUUID(), text }] })).statusCode).toBeLessThan(300);
+  accounts.clock.now = now;
 };
 
 describe("what Nudge looked at", () => {
@@ -83,7 +83,7 @@ describe("what Nudge looked at", () => {
     const first = randomUUID();
     expect((await tell(a, "Dinner with Noah Wednesday at 7", first)).looked).toEqual(before);
 
-    await noteAbout(a, noah, "Noah's leaving for Lisbon in March");
+    await noteAbout(a, "Noah's leaving for Lisbon in March");
     await pool.query("update friends set last_caught_up_on = '2031-09-05' where id = $1", [noah]);
     // Another plan with Noah, so he stays the only friend (f1).
     expect((await make(a, { friendIds: [noah], day: "2031-09-17", text: "Run" })).statusCode).toBe(201);
@@ -105,7 +105,7 @@ describe("what Nudge looked at", () => {
     fake.day = "2031-09-17";
     const a = await consented();
     const noah = await friend(a, "Noah");
-    await noteAbout(a, noah, "Noah loves ramen");
+    await noteAbout(a, "Noah loves ramen");
     expect((await make(a, { friendIds: [noah], day: "2031-09-17", text: "Run 555-123-4567" })).statusCode).toBe(201);
     const actionId = randomUUID();
     const { looked } = await tell(a, "Dinner with Noah Wednesday at 7", actionId);
@@ -133,7 +133,7 @@ describe("what Nudge looked at", () => {
     const a = await consented();
     const noah = await friend(a, "Noah");
     expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([]);
-    await noteAbout(a, noah, "Noah loves ramen");
+    await noteAbout(a, "Noah loves ramen");
     expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([{ text: "Looked at your notes about Noah", details: [], friendId: noah }]);
   });
 
@@ -142,7 +142,7 @@ describe("what Nudge looked at", () => {
     fake.answer = "talk";
     const a = await consented();
     const noah = await friend(a, "Noah ❤️");
-    await noteAbout(a, noah, "Noah loves ramen");
+    await noteAbout(a, "Noah loves ramen");
     expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([{ text: "Looked at your notes about Noah", details: [], friendId: noah }]);
   });
 
@@ -181,7 +181,7 @@ describe("what Nudge looked at", () => {
     fake.day = "2031-09-17";
     const a = await consented();
     const noah = await friend(a, "Noah");
-    await noteAbout(a, noah, "Noah loves ramen, call 555-123-4567");
+    await noteAbout(a, "Noah loves ramen, call 555-123-4567");
     fake.look = [["find_notes", { words: ["ramen"], friends: [], when: "" }], ["days", { when: "Sep 17" }]];
     const actionId = randomUUID();
     const day = { text: "Checked your Wednesday", details: ["Wed, Sep 17: nothing else planned"], friendId: null };
