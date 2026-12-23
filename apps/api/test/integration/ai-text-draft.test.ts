@@ -114,6 +114,17 @@ describe("draftText", () => {
     expect(userContent(anthropic.sent)).toMatchObject({ current: "Call me on [phone 1] or write to [email 1], 2026-12-20, 9.30 - 10.45" });
   });
 
+  // The same with a time right after a number, and with a number typed in pairs, which both used to go out as typed.
+  // Break: either sent, or not put back exactly.
+  it("masks a number before a time and one typed in pairs, and puts both back", async () => {
+    const { user, draft } = await newUser();
+    const anthropic = fakeAnthropic(answer("Ring [phone 1] 2pm or [phone 2], can't wait!"));
+    const current = "Call 415–555–0132 2pm or +33 6 12 34 56 78";
+    const drafted = await draftText(anthropic.ai, pool, user, { ...ask, change: { asked: "warmer", current } }, draft, NOW);
+    expect(drafted).toEqual({ status: "drafted", text: "Ring 415–555–0132 2pm or +33 6 12 34 56 78, can't wait!" });
+    expect(userContent(anthropic.sent)).toMatchObject({ current: "Call [phone 1] 2pm or [phone 2]" });
+  });
+
   // "A marker from change is never put back (dropped if the AI returns it), so 'don't mention ana@x.com' never adds
   // the address." Break: the change's address sent to Anthropic, or put into the draft.
   it("never sends the change's own contact details, and never puts them in the words", async () => {

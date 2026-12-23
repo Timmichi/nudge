@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { mask, unmask } from "../src/modules/ai/contact-details.js";
+
+// Phone numbers and emails never go to the AI (specs/010-nudge-agent, decision 11), and your own come back exactly.
+const sent = (text: string): string => mask([text], 1).texts[0] ?? "";
+
+describe("mask", () => {
+  // Made-up numbers (555-01xx, and France's 06 12 34 56 78), as people type them. Break: any digit of one sent.
+  it.each([
+    ["415-555-0132", "[phone 1]"],
+    ["Call me on (415) 555-0199!", "Call me on [phone 1]!"],
+    ["+1 415.555.0132", "[phone 1]"],
+    ["14155550132", "[phone 1]"],
+    ["555-0132", "[phone 1]"],
+    ["415/555/0132", "[phone 1]"],
+    ["415–555–0132", "[phone 1]"],
+    ["415‑555−0132", "[phone 1]"],
+    ["415\u{a0}555\u{202f}0132", "[phone 1]"],
+    ["415\u{200b}-555-\u{2060}0132", "[phone 1]"],
+    ["06 12 34 56 78", "[phone 1]"],
+    ["06.12.24.26.28", "[phone 1]"],
+    ["06-12-24-26-28", "[phone 1]"],
+    ["06/12 24 26 28", "[phone 1]"],
+    ["+33 6 12 34 56 78", "[phone 1]"],
+    ["+33 (0)6 12 34 56 78", "[phone 1]"],
+    ["612 34 56 78", "[phone 1]"],
+    ["+44 20 7946 0958", "[phone 1]"],
+    ["0470/12 34 56", "[phone 1]"],
+    ["415·555·0132", "[phone 1]"],
+    ["415 • 555 • 0132", "[phone 1]"],
+    ["415_555_0132", "[phone 1]"],
+    ["06 - 12 - 24 - 26 - 28", "[phone 1]"],
+    ["$4155550132", "$[phone 1]"],
+  ])("takes out the number in %j", (typed, words) => {
+    expect(sent(typed)).toBe(words);
+  });
+
+  // Digits right after a number hid the whole of it. Break: the number sent, or your time or count lost with it.
+  it.each([
+    ["415-555-0132 2pm is best", "[phone 1] 2pm is best"],
+    ["415-555-0132 (2 kids)", "[phone 1] (2 kids)"],
+    ["call 415-555-0132 7:30", "call [phone 1] 7:30"],
+    ["dinner at 7 415-555-0132", "dinner at 7 [phone 1]"],
+    ["06 12 34 56 78 2pm", "[phone 1] 2pm"],
+    ["+33 6 12 34 56 78 2pm", "[phone 1] 2pm"],
+    ["07700900123 2pm", "[phone 1] 2pm"],
+    ["555-0132 2pm", "[phone 1] 2pm"],
+    ["2026-12-20 415-555-0132 9.30", "2026-12-20 [phone 1] 9.30"],
+    ["$50 415-555-0132 12/20", "$50 [phone 1] 12/20"],
+    ["$50 - 4155550132", "$50 - [phone 1]"],
+    ["$50 - 415-555-0132", "$50 - [phone 1]"],
+    ["$20 - 06 12 34 56 78", "$20 - [phone 1]"],
+    ["12/20 10-12 415-555-0132", "12/20 10-12 [phone 1]"],
+    ["415-555-0132 415-555-0199", "[phone 1] [phone 2]"],
+    ["415-555-0132 / 415-555-0132", "[phone 1] / [phone 1]"],
+  ])("finds the number in %j", (typed, words) => {
+    expect(sent(typed)).toBe(words);
+  });
+
+  // When it isn't clear where a number ends, every digit goes. Break: part of a number sent.
+  it.each([
+    ["+44 7700 900123 2pm", "[phone 1]pm"],
+    ["415-555-0132 1234", "[phone 1]"],
+    ["+49 30 123 4567", "[phone 1]"],
+    ["020 7946 0958 020 7946 0999", "[phone 1]"],
+    ["4111 1111 1111 1111", "[phone 1]"],
+    ["$20 – 5550132", "[phone 1]"],
+    ["$20 - 555 0132", "[phone 1]"],
+    ["12/20 06-12 34 56 78", "[phone 1]"],
+  ])("takes out all of %j", (typed, words) => {
+    expect(sent(typed)).toBe(words);
+  });
+
+  // A date, a time or a price isn't a number: masked, the AI couldn't use it. Break: one swapped for a marker.
+  it.each([
+    "2026-12-20",
+    "9.30 - 10.45",
+    "9.30-10.45",
+    "2026-12-20, 9.30 - 10.45",
+    "2026-12-20 - 2026-12-25",
+    "12/20/2026",
+    "20.12.2026 19.30",
+    "12/20/2026 - 12/25/2026",
+    "12/20/2026-12/25/2026",
+    "12/20 - 12/27",
+    "12/20-12/27",
+    "01/02/26 09.30",
+    "11/2026 - 01/2027",
+    "$1,250.00",
+    "$1250.00 - $1500.00",
+    "$1200 - 1500",
+    "12500.00",
+    "€12.50 - 14.75",
+    "7:30 to 10:45 for 12",
+    "2026–12–20",
+    "12 / 20 / 2026",
+    "20. 12. 2026",
+    "2026–12–20 – 2026–12–25",
+    "in Lisbon 2019–2023",
+    "2019-2023",
+    "2026-12-20 10-12",
+    "10-12 12/20",
+    "party 12/20 11-1pm",
+    "$50-100 12/20",
+    "12/20 10-12 12/21 11-1",
+  ])("leaves %j as you typed it", (typed) => {
+    expect(sent(typed)).toBe(typed);
+  });
+});
+
+// Tidying and Text drafts put your own details back. Break: a character of one changed, or one lost without a word.
+describe("unmask", () => {
+  it.each(["Call 415-555-0132 2pm, or (415) 555–0199 7:30", "06 12 34 56 78 +33 6 12 34 56 79 / 415/555/0132 x", "Ring +44 7700 900123 2pm, me@example.com"])(
+    "puts back %j exactly",
+    (typed) => {
+      const { texts, kept } = mask([typed], 1);
+      expect(texts[0]).not.toMatch(/\d{3}/);
+      expect(unmask(texts[0] ?? "", kept)).toBe(typed);
+    },
+  );
+});

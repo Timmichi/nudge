@@ -2,15 +2,64 @@
 // swapped for markers ("[email 1]", "[phone 1]"), and after it the ones from your own words are put back
 // (specs/007-hold-drop, "The API"; the same as specs/010-nudge-agent's tidying).
 
-// An email, or a run of 7 to 15 digits with the usual spaces, dots, dashes, brackets and a leading +, ending in a group
-// of 3 or more (so a date like 2026-12-20, or times like 9.30 - 10.45, aren't taken for a number).
 const EMAIL = /[^\s@<>()[\]"',;:]+@[^\s@<>()[\]"',;:]+\.[A-Za-z]{2,}/g;
-const PHONE = /\+?\(?\d[\d\s().-]{5,}\d/g;
+
+// What can stand between a number's digits: spaces, brackets, dots, slashes, underscores, any dash, and characters you
+// can't see.
+const GAP = String.raw`[\s().·•\/_\p{Pd}\p{Cf}−]`;
+// 7 digits or more with only those between them, and a $ in front if there is one.
+const RUN = new RegExp(String.raw`(?:[$€£]\s?)?\+?\(?\d(?:${GAP}*\d){6,}`, "gu");
+
+// What a run can hold that isn't a phone number, and stays as you typed it.
+const DAY = String.raw`(?:3[01]|[12]\d|0?[1-9])`;
+const MONTH = "(?:1[0-2]|0?[1-9])";
+const YEAR = String.raw`(?:19|20)\d\d`;
+const DATE = [
+  // 2026-12-20, 12 / 20 / 2026, 20.12.26
+  ...[String.raw`\p{Pd}`, String.raw`\/`, String.raw`\.`].map((mark) => {
+    const dot = String.raw`\s?${mark}\s?`;
+    const dayAndMonth = `(?:${MONTH}${dot}${DAY}|${DAY}${dot}${MONTH})`;
+    return String.raw`(?<!\d|\d${mark})(?:${YEAR}${dot}${MONTH}${dot}${DAY}|${dayAndMonth}${dot}(?:${YEAR}|\d\d))(?!\d|${mark}\d)`;
+  }),
+  // 12/20, 12/2026
+  String.raw`(?<!\d|\d\/)(?:${MONTH}\s?\/\s?${DAY}|${DAY}\s?\/\s?${MONTH}|${MONTH}\s?\/\s?${YEAR})(?!\d|\/\d)`,
+  // 2026/2027, 2019-2023
+  String.raw`(?<!\d|\d[\/\p{Pd}])${YEAR}\s?[\/\p{Pd}]\s?${YEAR}(?!\d|[\/\p{Pd}]\d)`,
+].join("|");
+const HOURS = String.raw`\d\d?\s?\p{Pd}\s?\d\d?`;
+const NOT_PHONE = [
+  // A date, and the hours beside it: 12/20 10-12
+  String.raw`(?:(?<!\d|\d[.\/\p{Pd}])${HOURS}\s+)?(?:${DATE})(?:\s+${HOURS}(?!\d|[.\/\p{Pd}]\d))?`,
+  // 9.30, 1250.00
+  String.raw`(?<!\d|\d\.)(?:(?:2[0-3]|[01]?\d)\.[0-5]\d|[1-9]\d{2,5}\.\d\d)(?!\d|\.\d)`,
+  // $50, $12.50 - 14.75. At most 6 digits, as more may be a phone number.
+  String.raw`[$€£]\s?\d{1,6}(?:\.\d\d)?(?:\s?\p{Pd}\s?\d{1,6}(?:\.\d\d)?(?:(?!${GAP}*\d)|(?=\s+(?:${DATE}))))?(?!\d)`,
+];
+// Phone numbers whose end is clear, so what comes after one ("2pm") stays.
+const PHONES = [
+  // 415-555-0132, with or without a 1 in front
+  String.raw`(?<!\d)(?:\+?1${GAP}*)?\(?[2-9]\d\d${GAP}*\d{3}${GAP}*\d{4}(?!\d|[.\/\p{Pd}]\d)`,
+  // 06 12 34 56 78, or +33 6 12 34 56 78
+  String.raw`(?<!\d)(?:0|\+\d{1,3}${GAP}*)\d(?<gap>${GAP})\d\d(?:\k<gap>\d\d){3}(?!\d|\k<gap>\d\d)`,
+  // 555-0132, first in its run
+  String.raw`^[2-9]\d\d[.\p{Pd}]\d{4}(?!\d|[.\/\p{Pd}]\d)`,
+  // 07700900123
+  String.raw`(?<!\d)\+?\d{10,}`,
+];
+const KNOWN = new RegExp(`(${NOT_PHONE.join("|")})|${PHONES.join("|")}`, "gu");
+
+// Swaps the phone numbers in a run. When more than two digits are left beside what's known, or a + is, it isn't clear
+// where a number ends, so the whole run goes.
+function withoutPhones(run: string, swap: (phone: string) => string): string {
+  const clear = run
+    .replace(KNOWN, "|")
+    .split("|")
+    .every((rest) => rest.replace(/\D/g, "").length < 3 && !rest.includes("+"));
+  return clear ? run.replace(KNOWN, (part: string, notPhone?: string) => notPhone ?? swap(part)) : swap(run);
+}
+
 // A marker, with the space before it, to take out.
 const MARKER = / ?\[(?:email|phone) \d+\]/g;
-
-const digits = (text: string): number => text.replace(/\D/g, "").length;
-const isPhone = (run: string): boolean => digits(run) >= 7 && digits(run) <= 15 && /\d{3}$/.test(run);
 
 export interface Masked {
   // Each text as it is sent, with markers in place of the details.
@@ -38,7 +87,7 @@ export function masker(): { kept: Map<string, string>; masked: (text: string, ke
   return {
     kept,
     masked: (text, keep) =>
-      text.replace(EMAIL, (email) => swap(email, "email", keep)).replace(PHONE, (run) => (isPhone(run) ? swap(run, "phone", keep) : run)),
+      text.replace(EMAIL, (email) => swap(email, "email", keep)).replace(RUN, (run) => withoutPhones(run, (phone) => swap(phone, "phone", keep))),
   };
 }
 

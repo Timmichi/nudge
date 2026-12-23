@@ -58,6 +58,15 @@ describe("POST /v1/agent/tidy", () => {
     expect(rows.rows).toEqual([{ purpose: "tidy", result: "ok", input_text: null, output_text: null }]);
   });
 
+  // The same for a number said before a time, which used to go out as typed. Break: any of it sent, or the box losing it.
+  it("keeps a phone number before a time through tidying, never sending it", async () => {
+    const a = await signedUp("America/New_York");
+    await allow(a, true);
+    tidiedInto = "Call Noah at [phone 1] 2pm.";
+    expect((await tidy(a, "um call noah at 415-555-0132 2pm")).json()).toEqual({ text: "Call Noah at 415-555-0132 2pm.", tidied: true });
+    expect(JSON.stringify(sent.at(-1))).not.toContain("0132");
+  });
+
   // Spec 010, "The AI calls" (Tim 2026-12-20): the box waits on a tidy as the chat does, at most 10 seconds with one
   // retry. Break: the old 15 seconds with two, or the nightly job's 5 minutes.
   it("waits at most 10 seconds for a tidy, with one retry", async () => {
