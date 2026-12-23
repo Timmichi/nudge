@@ -16468,6 +16468,1000 @@ internal enum Operations {
             }
         }
     }
+    /// The Notes tab: every note, newest first
+    ///
+    /// Whole notes, 30 at a time, only those tagged to `friendId` when given. `more` when there are older ones: ask again with `before` set to the last note's id. 404 when the friend or that note isn't yours.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/list`.
+    /// - Remark: Generated from `#/paths//v1/notes/list/get(listNotesByNote)`.
+    internal enum listNotesByNote {
+        internal static let id: Swift.String = "listNotesByNote"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/notes/list/GET/query`.
+            internal struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/list/GET/query/friendId`.
+                internal var friendId: Swift.String?
+                /// - Remark: Generated from `#/paths/v1/notes/list/GET/query/before`.
+                internal var before: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - friendId:
+                ///   - before:
+                internal init(
+                    friendId: Swift.String? = nil,
+                    before: Swift.String? = nil
+                ) {
+                    self.friendId = friendId
+                    self.before = before
+                }
+            }
+            internal var query: Operations.listNotesByNote.Input.Query
+            /// - Remark: Generated from `#/paths/v1/notes/list/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.listNotesByNote.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.listNotesByNote.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.listNotesByNote.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            internal init(
+                query: Operations.listNotesByNote.Input.Query = .init(),
+                headers: Operations.listNotesByNote.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload`.
+                        internal struct notesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/version`.
+                            internal var version: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload`.
+                            internal struct linesPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/id`.
+                                internal var id: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/text`.
+                                internal var text: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/writtenOn`.
+                                internal var writtenOn: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/tagsPayload`.
+                                internal struct tagsPayloadPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/tagsPayload/friendId`.
+                                    internal var friendId: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/tagsPayload/state`.
+                                    internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                        case you = "you"
+                                        case auto = "auto"
+                                    }
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/tagsPayload/state`.
+                                    internal var state: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                    /// Creates a new `tagsPayloadPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - friendId:
+                                    ///   - state:
+                                    internal init(
+                                        friendId: Swift.String,
+                                        state: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                    ) {
+                                        self.friendId = friendId
+                                        self.state = state
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case friendId
+                                        case state
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/tags`.
+                                internal typealias tagsPayload = [Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.tagsPayloadPayload]
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/tags`.
+                                internal var tags: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.tagsPayload
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/unsurePayload`.
+                                internal struct unsurePayloadPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/unsurePayload/said`.
+                                    internal var said: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/unsurePayload/friendIds`.
+                                    internal var friendIds: [Swift.String]
+                                    /// Creates a new `unsurePayloadPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - said:
+                                    ///   - friendIds:
+                                    internal init(
+                                        said: Swift.String,
+                                        friendIds: [Swift.String]
+                                    ) {
+                                        self.said = said
+                                        self.friendIds = friendIds
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case said
+                                        case friendIds
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/unsure`.
+                                internal typealias unsurePayload = [Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.unsurePayloadPayload]
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/unsure`.
+                                internal var unsure: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.unsurePayload
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/me`.
+                                internal enum mePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case you = "you"
+                                    case auto = "auto"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/me`.
+                                internal var me: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.mePayload?
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/known`.
+                                internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case you = "you"
+                                    case nudge = "nudge"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/known`.
+                                internal var known: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.knownPayload?
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload`.
+                                internal struct datesPayloadPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload/place`.
+                                    internal var place: Swift.Int
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload/on`.
+                                    internal var on: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload/until`.
+                                    internal var until: Swift.String?
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload/span`.
+                                    internal enum spanPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                        case day = "day"
+                                        case days = "days"
+                                        case week = "week"
+                                        case month = "month"
+                                    }
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload/span`.
+                                    internal var span: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.datesPayloadPayload.spanPayload
+                                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload/sure`.
+                                    internal var sure: Swift.Bool
+                                    /// Creates a new `datesPayloadPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - place:
+                                    ///   - on:
+                                    ///   - until:
+                                    ///   - span:
+                                    ///   - sure:
+                                    internal init(
+                                        place: Swift.Int,
+                                        on: Swift.String,
+                                        until: Swift.String? = nil,
+                                        span: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.datesPayloadPayload.spanPayload,
+                                        sure: Swift.Bool
+                                    ) {
+                                        self.place = place
+                                        self.on = on
+                                        self.until = until
+                                        self.span = span
+                                        self.sure = sure
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case place
+                                        case on
+                                        case until
+                                        case span
+                                        case sure
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/dates`.
+                                internal typealias datesPayload = [Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.datesPayloadPayload]
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/dates`.
+                                internal var dates: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.datesPayload
+                                /// Creates a new `linesPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - id:
+                                ///   - text:
+                                ///   - writtenOn:
+                                ///   - tags:
+                                ///   - unsure:
+                                ///   - me:
+                                ///   - known:
+                                ///   - dates:
+                                internal init(
+                                    id: Swift.String,
+                                    text: Swift.String,
+                                    writtenOn: Swift.String,
+                                    tags: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.tagsPayload,
+                                    unsure: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.unsurePayload,
+                                    me: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.mePayload? = nil,
+                                    known: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.knownPayload? = nil,
+                                    dates: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.datesPayload
+                                ) {
+                                    self.id = id
+                                    self.text = text
+                                    self.writtenOn = writtenOn
+                                    self.tags = tags
+                                    self.unsure = unsure
+                                    self.me = me
+                                    self.known = known
+                                    self.dates = dates
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case id
+                                    case text
+                                    case writtenOn
+                                    case tags
+                                    case unsure
+                                    case me
+                                    case known
+                                    case dates
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/lines`.
+                            internal typealias linesPayload = [Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/lines`.
+                            internal var lines: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayload
+                            /// Creates a new `notesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - day:
+                            ///   - version:
+                            ///   - lines:
+                            internal init(
+                                id: Swift.String,
+                                day: Swift.String,
+                                version: Swift.String? = nil,
+                                lines: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayload
+                            ) {
+                                self.id = id
+                                self.day = day
+                                self.version = version
+                                self.lines = lines
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case day
+                                case version
+                                case lines
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notes`.
+                        internal typealias notesPayload = [Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notes`.
+                        internal var notes: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayload
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/more`.
+                        internal var more: Swift.Bool
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - notes:
+                        ///   - more:
+                        internal init(
+                            notes: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayload,
+                            more: Swift.Bool
+                        ) {
+                            self.notes = notes
+                            self.more = more
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case notes
+                            case more
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/application\/json`.
+                    case json(Operations.listNotesByNote.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.listNotesByNote.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.listNotesByNote.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.listNotesByNote.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/list/get(listNotesByNote)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.listNotesByNote.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.listNotesByNote.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/401/content/json/error`.
+                        internal var error: Operations.listNotesByNote.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.listNotesByNote.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/401/content/application\/json`.
+                    case json(Operations.listNotesByNote.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.listNotesByNote.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.listNotesByNote.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.listNotesByNote.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/list/get(listNotesByNote)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.listNotesByNote.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.listNotesByNote.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/404/content/json/error`.
+                        internal var error: Operations.listNotesByNote.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.listNotesByNote.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/404/content/application\/json`.
+                    case json(Operations.listNotesByNote.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.listNotesByNote.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.listNotesByNote.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.listNotesByNote.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/list/get(listNotesByNote)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.listNotesByNote.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.listNotesByNote.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// One note with its lines, tags and dates
+    ///
+    /// 404 when it isn't yours or is in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/get(getOneNote)`.
+    internal enum getOneNote {
+        internal static let id: Swift.String = "getOneNote"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.getOneNote.Input.Path
+            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getOneNote.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getOneNote.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getOneNote.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.getOneNote.Input.Path,
+                headers: Operations.getOneNote.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/id`.
+                        internal var id: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/day`.
+                        internal var day: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/version`.
+                        internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload`.
+                        internal struct linesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/text`.
+                            internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/writtenOn`.
+                            internal var writtenOn: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/tagsPayload`.
+                            internal struct tagsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/tagsPayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/tagsPayload/state`.
+                                internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case you = "you"
+                                    case auto = "auto"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/tagsPayload/state`.
+                                internal var state: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                /// Creates a new `tagsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - state:
+                                internal init(
+                                    friendId: Swift.String,
+                                    state: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload.statePayload
+                                ) {
+                                    self.friendId = friendId
+                                    self.state = state
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case state
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/tags`.
+                            internal typealias tagsPayload = [Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/tags`.
+                            internal var tags: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/unsurePayload`.
+                            internal struct unsurePayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/unsurePayload/said`.
+                                internal var said: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/unsurePayload/friendIds`.
+                                internal var friendIds: [Swift.String]
+                                /// Creates a new `unsurePayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - said:
+                                ///   - friendIds:
+                                internal init(
+                                    said: Swift.String,
+                                    friendIds: [Swift.String]
+                                ) {
+                                    self.said = said
+                                    self.friendIds = friendIds
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case said
+                                    case friendIds
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/unsure`.
+                            internal typealias unsurePayload = [Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/unsure`.
+                            internal var unsure: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/me`.
+                            internal enum mePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case auto = "auto"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/me`.
+                            internal var me: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/known`.
+                            internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/known`.
+                            internal var known: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload`.
+                            internal struct datesPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload/place`.
+                                internal var place: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload/on`.
+                                internal var on: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload/until`.
+                                internal var until: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload/span`.
+                                internal enum spanPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case day = "day"
+                                    case days = "days"
+                                    case week = "week"
+                                    case month = "month"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload/span`.
+                                internal var span: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload.spanPayload
+                                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload/sure`.
+                                internal var sure: Swift.Bool
+                                /// Creates a new `datesPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - place:
+                                ///   - on:
+                                ///   - until:
+                                ///   - span:
+                                ///   - sure:
+                                internal init(
+                                    place: Swift.Int,
+                                    on: Swift.String,
+                                    until: Swift.String? = nil,
+                                    span: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload.spanPayload,
+                                    sure: Swift.Bool
+                                ) {
+                                    self.place = place
+                                    self.on = on
+                                    self.until = until
+                                    self.span = span
+                                    self.sure = sure
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case place
+                                    case on
+                                    case until
+                                    case span
+                                    case sure
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/dates`.
+                            internal typealias datesPayload = [Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/dates`.
+                            internal var dates: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
+                            /// Creates a new `linesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - text:
+                            ///   - writtenOn:
+                            ///   - tags:
+                            ///   - unsure:
+                            ///   - me:
+                            ///   - known:
+                            ///   - dates:
+                            internal init(
+                                id: Swift.String,
+                                text: Swift.String,
+                                writtenOn: Swift.String,
+                                tags: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.tagsPayload,
+                                unsure: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
+                                me: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
+                                known: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                dates: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
+                            ) {
+                                self.id = id
+                                self.text = text
+                                self.writtenOn = writtenOn
+                                self.tags = tags
+                                self.unsure = unsure
+                                self.me = me
+                                self.known = known
+                                self.dates = dates
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case text
+                                case writtenOn
+                                case tags
+                                case unsure
+                                case me
+                                case known
+                                case dates
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/lines`.
+                        internal typealias linesPayload = [Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/lines`.
+                        internal var lines: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - id:
+                        ///   - day:
+                        ///   - version:
+                        ///   - lines:
+                        internal init(
+                            id: Swift.String,
+                            day: Swift.String,
+                            version: Swift.String? = nil,
+                            lines: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayload
+                        ) {
+                            self.id = id
+                            self.day = day
+                            self.version = version
+                            self.lines = lines
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case id
+                            case day
+                            case version
+                            case lines
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/application\/json`.
+                    case json(Operations.getOneNote.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getOneNote.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getOneNote.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getOneNote.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/get(getOneNote)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getOneNote.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getOneNote.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getOneNote.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getOneNote.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/401/content/application\/json`.
+                    case json(Operations.getOneNote.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getOneNote.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getOneNote.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getOneNote.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/get(getOneNote)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getOneNote.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getOneNote.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getOneNote.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getOneNote.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/404/content/application\/json`.
+                    case json(Operations.getOneNote.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getOneNote.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getOneNote.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getOneNote.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/one/{id}/get(getOneNote)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getOneNote.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getOneNote.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// The Notes list: your pages, newest first
     ///
     /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.

@@ -13,6 +13,7 @@ import { createLineFinder } from "../../src/modules/notes/find.js";
 import { createKnowsStore } from "../../src/modules/notes/knows.js";
 import { createLineChanger } from "../../src/modules/notes/line-change.js";
 import { createNoteStore } from "../../src/modules/notes/lines.js";
+import { createNoteList } from "../../src/modules/notes/list.js";
 import { createPageStore } from "../../src/modules/notes/pages.js";
 import { createPageSaver } from "../../src/modules/notes/save-page.js";
 import { createReminderStore } from "../../src/modules/reminders/store.js";
@@ -136,7 +137,7 @@ export async function testAccounts(
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool, ai),
-    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createKnowsStore(pool) },
+    notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
     // On, with Anthropic faked by `ai` (or none: the agent is off).
     agent: createAgent(pool, ai, {

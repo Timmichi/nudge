@@ -251,6 +251,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
     func addNoteLine(_ input: Operations.addNoteLine.Input) async throws -> Operations.addNoteLine.Output
+    /// The Notes tab: every note, newest first
+    ///
+    /// Whole notes, 30 at a time, only those tagged to `friendId` when given. `more` when there are older ones: ask again with `before` set to the last note's id. 404 when the friend or that note isn't yours.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/list`.
+    /// - Remark: Generated from `#/paths//v1/notes/list/get(listNotesByNote)`.
+    func listNotesByNote(_ input: Operations.listNotesByNote.Input) async throws -> Operations.listNotesByNote.Output
+    /// One note with its lines, tags and dates
+    ///
+    /// 404 when it isn't yours or is in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/get(getOneNote)`.
+    func getOneNote(_ input: Operations.getOneNote.Input) async throws -> Operations.getOneNote.Output
     /// The Notes list: your pages, newest first
     ///
     /// Each day's title, first words and the friends tagged on it, 30 days at a time, before `before` (today included when left out). `more` when there are older pages.
@@ -1083,6 +1097,36 @@ extension APIProtocol {
         try await addNoteLine(Operations.addNoteLine.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// The Notes tab: every note, newest first
+    ///
+    /// Whole notes, 30 at a time, only those tagged to `friendId` when given. `more` when there are older ones: ask again with `before` set to the last note's id. 404 when the friend or that note isn't yours.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/list`.
+    /// - Remark: Generated from `#/paths//v1/notes/list/get(listNotesByNote)`.
+    internal func listNotesByNote(
+        query: Operations.listNotesByNote.Input.Query = .init(),
+        headers: Operations.listNotesByNote.Input.Headers = .init()
+    ) async throws -> Operations.listNotesByNote.Output {
+        try await listNotesByNote(Operations.listNotesByNote.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// One note with its lines, tags and dates
+    ///
+    /// 404 when it isn't yours or is in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/notes/one/{id}`.
+    /// - Remark: Generated from `#/paths//v1/notes/one/{id}/get(getOneNote)`.
+    internal func getOneNote(
+        path: Operations.getOneNote.Input.Path,
+        headers: Operations.getOneNote.Input.Headers = .init()
+    ) async throws -> Operations.getOneNote.Output {
+        try await getOneNote(Operations.getOneNote.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// The Notes list: your pages, newest first

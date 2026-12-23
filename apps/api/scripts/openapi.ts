@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { buildApp } from "../src/app.js";
 import type { FriendStore } from "../src/modules/friends/friends.js";
 import type { BubbleStore } from "../src/modules/today/bubbles.js";
+import type { NoteList } from "../src/modules/notes/list.js";
 import type { NoteStore } from "../src/modules/notes/lines.js";
 import type { PageStore } from "../src/modules/notes/pages.js";
 import type { PageSaver } from "../src/modules/notes/save-page.js";
@@ -44,23 +45,9 @@ const noBubbles = new Proxy({} as BubbleStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 
-const noNotes: NoteStore & PageStore & PageSaver & NoteBin & LineChanger & LineFinder & KnowsStore = {
-  remember: () => Promise.reject(new Error("not used")),
-  rememberAll: () => Promise.reject(new Error("not used")),
-  pages: () => Promise.reject(new Error("not used")),
-  page: () => Promise.reject(new Error("not used")),
-  savePage: () => Promise.reject(new Error("not used")),
-  deleteNote: () => Promise.reject(new Error("not used")),
-  restoreNote: () => Promise.reject(new Error("not used")),
-  deleteNoteNow: () => Promise.reject(new Error("not used")),
-  deletedNotes: () => Promise.reject(new Error("not used")),
-  changeLine: () => Promise.reject(new Error("not used")),
-  search: () => Promise.reject(new Error("not used")),
-  friendLines: () => Promise.reject(new Error("not used")),
-  knows: () => Promise.reject(new Error("not used")),
-  knowsAll: () => Promise.reject(new Error("not used")),
-  hidePattern: () => Promise.reject(new Error("not used")),
-};
+const noNotes = new Proxy({} as NoteStore & PageStore & PageSaver & NoteBin & NoteList & LineChanger & LineFinder & KnowsStore, {
+  get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
+});
 const noReminders = new Proxy({} as ReminderStore & ReminderAnswers & DeviceStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
