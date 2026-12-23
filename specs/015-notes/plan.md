@@ -25,6 +25,7 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 - **0027** `notes.body` goes, once no code reads it (a later PR than 0025). First it copies in any body line missing
   from `note_lines` (written by the release before during 0025's deploy). No tag needs turning: 0025's state check
   already refuses `confirmed` and `suggested`.
+- **0039** drops one note per day (unique `user_id`, `day`) for a plain index on the same two, once no code leans on it.
 - **Later PRs**: `friends.hidden_patterns` (with What Nudge knows), `bubbles.from_line` and the
   `note:<friend>:<line>:<date>` key (with nudges from notes).
 

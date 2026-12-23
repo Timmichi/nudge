@@ -37,13 +37,11 @@ const draftCall = (userId: string, values: { purpose?: string; bubbleId?: string
   );
 
 describe("notes", () => {
-  // Break: the unique key missing, so a resent line on a new note makes a second note for the same day.
-  it("hold one note per person per day", async () => {
+  // Break: the old rule (one note per person per day) still there, so the second note of a day is refused.
+  it("hold as many notes a day as you like", async () => {
     const { userId } = await you();
-    await note(userId);
-    await expect(note(userId)).rejects.toThrow(/notes_user_id_day_key/);
-    await note(userId, "2026-12-16");
-    await note((await you()).userId);
+    const [first, second] = [await note(userId), await note(userId)];
+    expect(first.rows[0]?.id).not.toBe(second.rows[0]?.id);
   });
 });
 
