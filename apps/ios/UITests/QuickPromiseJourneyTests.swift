@@ -165,6 +165,51 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertTrue(sevenPM.waitForExistence(timeout: 3), "Return on Time with nothing typed should keep 7 PM")
     }
 
+    /// Tim, 2026-12-23 ("any slight downward movement just takes the keyboard away"): swiping along the day picks moves
+    /// them and leaves the keyboard up, even when the finger drifts down onto the keys. Break: the keyboard, and the
+    /// picks with it, going mid-swipe.
+    @MainActor
+    func testSwipingTheDayPicksKeepsTheKeyboard() throws {
+        let app = try launchWithJeun()
+        tab(app, "Today")
+        app.buttons["New promise"].tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "A new promise should open with the keyboard up")
+        app.typeText("jeu")
+        app.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
+        app.typeText("Dinner\n")
+        let tomorrow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow'")).firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 3), "Return should go to Day, with its picks")
+        // A fixed spot on the screen: a coordinate taken from the pick itself moves away with it.
+        let spot = CGVector(dx: 200, dy: tomorrow.frame.midY - app.frame.minY)
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(spot)
+        for down in [30.0, 70, 140] {
+            for velocity in [XCUIGestureVelocity.slow, .fast] {
+                let before = tomorrow.frame.minX
+                start.press(
+                    forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: -110, dy: down)),
+                    withVelocity: velocity, thenHoldForDuration: 0.1)
+                XCTAssertFalse(
+                    keyboard.waitForNonExistence(timeout: 1), "A swipe \(down) points down should leave the keyboard up"
+                )
+                XCTAssertTrue(app.textFields["Day"].exists, "The Day row should still be typed in")
+                // Only a swipe that goes further across than down has to move them.
+                if down < 110 {
+                    XCTAssertLessThan(tomorrow.frame.minX, before, "The swipe should move the picks")
+                }
+                start.withOffset(CGVector(dx: -120, dy: 0)).press(
+                    forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 160, dy: 0)))
+            }
+        }
+        attachScreenshot(named: "picks-swiped")
+        // Straight down from the title still puts it away.
+        let title = app.descendants(matching: .any)["title-words"].firstMatch
+        let top = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        top.press(forDuration: 0.02, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 160)))
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3), "A drag down the sheet should still put it away")
+    }
+
     @MainActor
     private func launchWithJeun() throws -> XCUIApplication {
         let app = XCUIApplication()

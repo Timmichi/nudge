@@ -674,10 +674,10 @@ struct PromiseSheet: View {
                 picks: NewPromisePicks.days(today: today, plans: allPlans, people: people), lit: litDay,
                 onPick: pickDay
             )
-            .keepsKeyboard()
+            .keepsKeyboard(throughDrags: true)
         case .time:
             QuickPicks(picks: NewPromisePicks.times(timePicks), lit: litTime.map(NewPromisePicks.id), onPick: pickTime)
-                .keepsKeyboard()
+                .keepsKeyboard(throughDrags: true)
         case nil:
             EmptyView()
         }

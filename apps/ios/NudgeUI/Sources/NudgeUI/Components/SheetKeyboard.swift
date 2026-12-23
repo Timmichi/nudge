@@ -115,7 +115,7 @@ struct KeyboardAwayGestures: UIViewRepresentable {
             tap.delegate = self
             return tap
         }()
-        private lazy var drag: UIPanGestureRecognizer = {
+        lazy var drag: UIPanGestureRecognizer = {
             let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
             drag.cancelsTouchesInView = false
             drag.delaysTouchesEnded = false
@@ -133,6 +133,15 @@ struct KeyboardAwayGestures: UIViewRepresentable {
         }
 
         @objc private func tapped() { SheetKeyboard.putAway() }
+
+        /// Only a drag that sets off more down than sideways: one that starts sideways (along the faces) never puts the keyboard
+        /// away, however far it drifts down (Tim, 2026-12-23).
+        override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard recognizer === drag else { return super.gestureRecognizerShouldBegin(recognizer) }
+            return Self.setsOffDown(drag.velocity(in: drag.view))
+        }
+
+        static func setsOffDown(_ velocity: CGPoint) -> Bool { velocity.y > 1.2 * abs(velocity.x) }
 
         /// Down by a thumb's width, more down than sideways.
         @objc private func dragged(_ drag: UIPanGestureRecognizer) {
@@ -152,11 +161,13 @@ struct KeyboardAwayGestures: UIViewRepresentable {
             }
         }
 
-        /// A tap in a text field types there instead; a tap on a `keepsKeyboard()` view leaves the keyboard up.
+        /// A tap in a text field types there instead; a tap on a `keepsKeyboard()` view leaves the keyboard up, and so
+        /// does a drag from one that keeps it through drags too.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard recognizer === tap else { return true }
             let point = touch.location(in: nil)
-            if KeyboardKeepers.frames.values.contains(where: { $0.contains(point) }) { return false }
+            let kept = KeyboardKeepers.kept.values.filter { $0.frame.contains(point) }
+            guard recognizer === tap else { return !kept.contains { $0.throughDrags } }
+            if !kept.isEmpty { return false }
             var view = touch.view
             while let shown = view {
                 if shown is UITextField || shown is UITextView { return false }
@@ -175,26 +186,34 @@ struct KeyboardAwayGestures: UIViewRepresentable {
 /// pick something while you type (spec 014). Every other tap outside a field puts the keyboard away.
 @MainActor
 enum KeyboardKeepers {
-    static var frames: [UUID: CGRect] = [:]
+    static var kept: [UUID: (frame: CGRect, throughDrags: Bool)] = [:]
 }
 
 private struct KeepsKeyboard: ViewModifier {
+    let throughDrags: Bool
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
+            // A row that scrolls sideways takes the sheet's own rule otherwise: a finger drifting onto the keys drags
+            // the keyboard away with it.
+            .scrollDismissesKeyboard(throughDrags ? .never : .interactively)
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: {
-                KeyboardKeepers.frames[id] = $0
+                KeyboardKeepers.kept[id] = ($0, throughDrags)
             }
-            .onDisappear { KeyboardKeepers.frames[id] = nil }
+            .onDisappear { KeyboardKeepers.kept[id] = nil }
     }
 }
 
 extension View {
     /// A tap here leaves the sheet's keyboard up, so its buttons can pick something while you type.
-    public func keepsKeyboard() -> some View { modifier(KeepsKeyboard()) }
+    /// - Parameter throughDrags: a drag that starts here leaves it up too, whichever way it goes: the day and time picks,
+    ///   which sit right on the keys and are swiped along (Tim, 2026-12-23).
+    public func keepsKeyboard(throughDrags: Bool = false) -> some View {
+        modifier(KeepsKeyboard(throughDrags: throughDrags))
+    }
 }
 
 /// Return in a field of one line, which arrives as a new line.
