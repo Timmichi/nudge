@@ -43,7 +43,7 @@ final class StarsJourneyTests: XCTestCase {
         XCTAssertTrue(week.waitForExistence(timeout: 10), "The stars chip should open the stars sheet")
         for row in [
             "Text, 10 stars", "Think of them, 20 stars", "Call, 40 stars", "Play, 40 stars", "Give, 40 stars",
-            "Help, 80 stars", "Meet up, 80 stars", "A promise to yourself, 10 stars",
+            "Help, 80 stars", "Meet up, 80 stars",
         ] {
             XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The sheet should list \(row)")
         }

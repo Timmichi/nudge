@@ -77,12 +77,10 @@ import Testing
                 == .done(.call, "Noah", stars: 0, keptYourWord: 0, noStars: "Already got stars for Noah today"))
     }
 
-    // Break: a promise to yourself past the 30-a-day cap told it was "already earned", though it never was done before
-    // (the server's yourself_today covers the cap and the same words twice).
+    // Break: a reason shown with another reason's words, or one made up when the server sent none.
     @Test func eachReasonHasTrueWords() {
         #expect(
             TodayStore.noStars("friend_today", names: "Sam and Priya") == "Already got stars for Sam and Priya today")
-        #expect(TodayStore.noStars("yourself_today", names: "") == "No more stars for this today")
         #expect(TodayStore.noStars("week_full", names: "Noah") == "Full week of stars")
         #expect(TodayStore.noStars(nil, names: "Noah") == nil)
     }

@@ -56,7 +56,7 @@ struct TodaySheetView: View {
 /// "I can't make it", on its day (spec F4, "Editing" and section 5; the final Sheet/call-off): calling it off today
 /// counts as broken, so it asks first, with Keep the promise as the main button. "Sam cancelled" (one for each friend
 /// still on it, with their face and "No penalty") costs nothing; Call it off says it "Counts as broken". Both are
-/// bordered options, never maroon (Tim, 2026-12-14). A promise to yourself has no "… cancelled". The pip and streak
+/// bordered options, never maroon (Tim, 2026-12-14). The pip and streak
 /// lines are F7's.
 struct CantMakeItSheet: View {
     let promise: PromiseItem
@@ -87,8 +87,7 @@ struct CantMakeItSheet: View {
         }
     }
 
-    /// Both outcomes in one line: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't." A
-    /// promise to yourself has no one to cancel.
+    /// Both outcomes in one line: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
     nonisolated static func message(friends names: [String]) -> String {
         guard let last = names.last else { return "It's today, so calling it off counts as broken." }
         let who = names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " or " + last

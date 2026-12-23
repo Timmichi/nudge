@@ -56,8 +56,8 @@ struct ShowUpSheet: View {
                     self.linked = nil
                 }
         } else {
-            // Answered elsewhere, opened from a card kept open after it left the board, changed to "Just you", or a
-            // nudge moved to tomorrow: nothing to show, so it closes rather than stay up empty.
+            // Answered elsewhere, opened from a card kept open after it left the board, or a nudge
+            // moved to tomorrow: nothing to show, so it closes rather than stay up empty.
             Color.clear.onAppear { store.sheet = nil }
         }
     }
@@ -388,13 +388,11 @@ struct ShowUp {
 
 extension TodayBoard {
     /// Show up now's bubble, as answering it needs: a promise on any of the 7 days (its sheet offers Show up now ahead
-    /// of its day), a nudge on today only (one set aside on another phone moves to tomorrow). Nil once it's answered,
-    /// and for a promise to yourself, which has no one to show up for (spec F6).
+    /// of its day), a nudge on today only (one set aside on another phone moves to tomorrow). Nil once it's answered.
     func showUp(_ id: String) -> (item: Item, answering: PromiseItem)? {
         for (index, day) in days.enumerated() {
             guard let item = day.open.first(where: { $0.id == id }) else { continue }
-            guard item.promise != nil || index == 0, let answering = item.answering(on: day.date),
-                !answering.isForYourself
+            guard item.promise != nil || index == 0, let answering = item.answering(on: day.date)
             else { return nil }
             return (item, answering)
         }

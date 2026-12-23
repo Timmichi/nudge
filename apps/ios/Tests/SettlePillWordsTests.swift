@@ -49,12 +49,13 @@ import Testing
         #expect(pill(store, Self.closes.addingTimeInterval(60)) == "3 to settle · Monday counts as missed now")
     }
 
-    // Break: a day with only rows you can leave (a promise to yourself) called missed, when leaving them makes it quiet
-    // (main spec F7: "those can be left unanswered at no cost"); or such a day closing first hiding the one that can be.
+    // Break: a day with only rows you can leave (a nudge made after it began) called missed, when leaving them makes it
+    // quiet (main spec F7: "those can be left unanswered at no cost"); or such a day closing first hiding the one that
+    // can be.
     @Test func aDayThatCantBeMissedIsntCalledMissed() async {
         let run = CheckInRow(
-            day: "2026-12-13", bubbleId: "b9", friendId: nil, title: "Go for a run", kind: .promise,
-            answers: [.yes, .no],
+            day: "2026-12-13", bubbleId: "b9", friendId: "noah", title: "Text Noah", kind: .rhythm,
+            answers: [.yes, .moveToToday],
             needsAnswer: false)
         let sunday = CheckInDay(day: "2026-12-13", closesAt: Self.closes.addingTimeInterval(-3600), rows: [run])
         let time = CheckInStore.time(sunday.closesAt)

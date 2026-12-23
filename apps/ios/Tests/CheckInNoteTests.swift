@@ -43,7 +43,7 @@ import Testing
         )
     }
 
-    // Break: a day with only a promise to yourself called missed, though leaving it costs nothing (main spec F7).
+    // Break: a day with only a nudge made after it began called missed, though leaving it costs nothing (main spec F7).
     @Test func aDayThatCantBeMissedJustCloses() async {
         let sunday = CheckInDay(
             day: "2026-12-13", closesAt: Self.monday.closesAt, rows: [Self.row("2026-12-13", needsAnswer: false)])

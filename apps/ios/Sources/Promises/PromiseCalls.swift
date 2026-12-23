@@ -9,7 +9,7 @@ enum PromiseCalls {
     struct Kept: Sendable {
         let stars: Int
         let keptYourWord: Int
-        /// Why nothing was added ("friend_today", "yourself_today", "week_full"); nil when stars were added.
+        /// Why nothing was added ("friend_today", "week_full"); nil when stars were added.
         var noneBecause: String? = nil
         /// This one reached the week's 800: its pill says so, and "Full week ★" plays.
         var weekFull = false

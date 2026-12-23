@@ -130,9 +130,8 @@ import Testing
         #expect(try open(store, "meet").stars == 70)
     }
 
-    // GET /v1/stars, as the stars sheet lists it: each kind with its own value, in the main spec's order, then a
-    // promise to yourself. The values are all different here so a swap shows. Break: a kind shown with another
-    // kind's value.
+    // GET /v1/stars, as the stars sheet lists it: each kind with its own value, in the main spec's order. The values
+    // are all different here so a swap shows. Break: a kind shown with another kind's value.
     @Test func theStarsSheetListsEachKindWithItsOwnValue() async throws {
         let answer = FakeServer.Answer.json(
             .ok,
@@ -143,6 +142,6 @@ import Testing
                 from: APIClient.make(config: config, transport: FakeServer([answer]), accessToken: { realToken })))
         #expect(read.values.map(\.kind) == [.text, .thinkOfThem, .call, .play, .give, .help, .meetUp])
         #expect(read.values.map(\.stars) == [1, 2, 3, 4, 5, 6, 7])
-        #expect(read.week == 770 && read.weekLimit == 800 && read.yourself == 8)
+        #expect(read.week == 770 && read.weekLimit == 800)
     }
 }

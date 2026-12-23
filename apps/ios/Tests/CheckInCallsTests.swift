@@ -90,8 +90,8 @@ import Testing
         #expect(rows?.map(StillWantPicks.question) == ["Still want hotpot with Rachel?"])
     }
 
-    // Break: the friends left out of the call, so the server makes up every missed part again; or sent as [] on a
-    // promise to yourself, which the server refuses.
+    // Break: the friends left out of the call, so the server makes up every missed part again; or sent as
+    // [] when none are named, which the server refuses.
     @Test func aNewDaySendsOnlyItsFriends() async throws {
         func body(_ friendIds: [String]?) async throws -> [String: Any] {
             let stub = StubTransport(status: .conflict, json: #"{"error":"nothing_to_make_up"}"#)

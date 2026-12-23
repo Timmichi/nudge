@@ -17,7 +17,7 @@ struct TodayBoard: Equatable, Sendable {
         let stars: Int
         /// What doing it counts as (Text, Call…).
         let countsAs: CountsAs?
-        /// Who it's for, in the promise's order, shown in its chip; none for a promise to yourself, which has no chip.
+        /// Who it's for, in the promise's order, shown in its chip.
         /// Only those still on it: not Sam once he cancelled.
         let friends: [Friend]
         /// Everything its card shows, for a promise; nil for a nudge.
@@ -107,8 +107,8 @@ struct TodayBoard: Equatable, Sendable {
     /// With no friends Today asks who you want to keep up with; with some and nothing on the board, it's a quiet day.
     let hasFriends: Bool
 
-    /// The empty Today ("Add a friend"): no friends and nothing on any day, so a promise to yourself still shows.
-    var asksForAFriend: Bool { !hasFriends && days.allSatisfy { $0.open.isEmpty } }
+    /// The empty Today ("Add a friend"): no friends, so nothing on any day either.
+    var asksForAFriend: Bool { !hasFriends }
     /// Today first, then the next 6 days.
     var days: [Day]
     /// You're at today's limit of calls to Nudge's AI: the dice say "More rerolls at 3 AM" before you tap.

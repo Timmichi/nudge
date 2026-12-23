@@ -16,15 +16,15 @@ struct TodayBoardTests {
     private static func bubble(
         _ id: String, kind: String, nudgeType: String? = nil, label: String, line: String? = nil,
         state: String = "open",
-        friend: String? = "sam", alsoCancelled: String? = nil
+        friend: String = "sam", alsoCancelled: String? = nil
     ) -> String {
         // Sam has a contact on this phone; Mom has none, so the server leaves contactId out.
         let contact = { (name: String) in name == "sam" ? #","contactId":"sam-contact""# : "" }
         let row = { (name: String, state: String) in
             #"{"id":"\#(name)","shortName":"\#(name.capitalized)"\#(contact(name)),"state":"\#(state)","doneOn":null}"#
         }
-        let friends = [friend.map { row($0, state) }, alsoCancelled.map { row($0, "friend_cancelled") }]
-            .compactMap(\.self).joined(separator: ",")
+        let friends = ([row(friend, state)] + [alsoCancelled].compactMap(\.self).map { row($0, "friend_cancelled") })
+            .joined(separator: ",")
         let type = nudgeType.map { #""\#($0)""# } ?? "null"
         let under = line.map { #""\#($0)""# } ?? "null"
         // `friend` is F3's single friend, which the server still sends for older builds; the app reads `friends`.
@@ -45,10 +45,9 @@ struct TodayBoardTests {
             \(bubble("p1", kind: "promise", label: "Promise · 6 PM", alsoCancelled: "leo")),
             \(bubble("b1", kind: "nudge", nudgeType: "birthday", label: "Birthday · today", friend: "mom")),
             \(bubble("j1", kind: "nudge", nudgeType: "just_in_time", label: "Nudge · today only")),
-            \(bubble("y1", kind: "promise", label: "Promise", friend: nil)),
             \(bubble("d1", kind: "promise", label: "Promise", state: "done"))
           ],"friends":[{"id":"sam","name":"Sam","contactId":"sam-contact","count":4},{"id":"mom","name":"Mom","count":1}],
-          "done":1,"total":6},
+          "done":1,"total":5},
           {"date":"2026-12-09","name":"Wed","bubbles":[
             \(bubble("w1", kind: "promise", label: "Promise"))
           ],"friends":[{"id":"sam","name":"Sam","contactId":"sam-contact","count":1}],"done":0,"total":1}
@@ -62,16 +61,15 @@ struct TodayBoardTests {
             return
         }
         let today = board.days.first
-        #expect(today?.open.map(\.id) == ["n1", "p1", "b1", "j1", "y1"])
-        #expect(today?.open.map(\.kind) == [.rhythm, .promise, .birthday, .justInTime, .promise])
-        // Read from `friends` (the server sends `friend` as null here). A promise to yourself has no friend, so no chip
-        // (decision B); Leo cancelled on p1, so he's off its chip. Break: reading F3's `friend`, or showing a friend
-        // who cancelled.
-        #expect(today?.open.map { $0.friends.map(\.shortName) } == [["Sam"], ["Sam"], ["Mom"], ["Sam"], []])
+        #expect(today?.open.map(\.id) == ["n1", "p1", "b1", "j1"])
+        #expect(today?.open.map(\.kind) == [.rhythm, .promise, .birthday, .justInTime])
+        // Read from `friends` (the server sends `friend` as null here). Leo cancelled on p1, so he's off its chip.
+        // Break: reading F3's `friend`, or showing a friend who cancelled.
+        #expect(today?.open.map { $0.friends.map(\.shortName) } == [["Sam"], ["Sam"], ["Mom"], ["Sam"]])
         // Break: the contact dropped on the way, so the chip and the strip show initials although Contacts has a photo.
         #expect(
             today?.open.map { $0.friends.map(\.contactId) } == [
-                ["sam-contact"], ["sam-contact"], [nil], ["sam-contact"], [],
+                ["sam-contact"], ["sam-contact"], [nil], ["sam-contact"],
             ])
         #expect(today?.open.first?.label == "Rhythm · due today")
         #expect(today?.open.first?.line == "This, or any catch-up today")
@@ -140,23 +138,16 @@ struct TodayBoardTests {
         #expect(TodayScreen.nextSixPM(after: at(8, 19), calendar: calendar) == at(9, 18))
     }
 
-    // A promise to yourself stays on Today after your last friend goes (specs/004-today plan). Break: asking for a
-    // friend on hasFriends alone.
-    @Test func showsAPromiseToYourselfWithNoFriends() async {
-        let lonely = """
-            {"hasFriends":false,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[
-              \(Self.bubble("y1", kind: "promise", label: "Promise", friend: nil))
-            ],"friends":[],"done":0,"total":1}]}
-            """
-        let empty =
-            #"{"hasFriends":false,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[],"friends":[],"done":0,"total":0}]}"#
-        guard case .loaded(let withRun) = await load(StubTransport(json: lonely)),
-            case .loaded(let nothing) = await load(StubTransport(json: empty))
-        else {
-            Issue.record("expected boards")
-            return
+    // With your last friend gone, Today asks who you want to keep up with (specs/004-today). Break: it asking while you
+    // still have friends and only a quiet day.
+    @Test func asksForAFriendOnlyWithNone() async {
+        func quiet(hasFriends: Bool) async -> TodayBoard? {
+            let days = #"[{"date":"2026-12-08","name":"Tue","bubbles":[],"friends":[],"done":0,"total":0}]"#
+            let json = #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":\#(days)}"#
+            guard case .loaded(let board) = await load(StubTransport(json: json)) else { return nil }
+            return board
         }
-        #expect(!withRun.asksForAFriend)
-        #expect(nothing.asksForAFriend)
+        #expect(await quiet(hasFriends: false)?.asksForAFriend == true)
+        #expect(await quiet(hasFriends: true)?.asksForAFriend == false)
     }
 }

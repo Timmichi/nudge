@@ -46,17 +46,17 @@ struct HoldActionTests {
     }
 
     /// Breaks if Show up now stays open on what it can't show up for (from CodeRabbit): a nudge moved to tomorrow (Not
-    /// today on another phone), or a promise changed to Just you. A promise later in the week still opens it.
+    /// today on another phone). A promise later in the week still opens it.
     @Test func showUpNowFindsOnlyWhatItCanShowUpFor() {
         let noah = [TodayBoard.Friend(id: "f", shortName: "Noah", contactId: nil)]
-        func item(_ id: String, promise: Bool, friends: [TodayBoard.Friend] = noah) -> TodayBoard.Item {
+        func item(_ id: String, promise: Bool) -> TodayBoard.Item {
             let card = PromiseItem(
                 id: id, text: "Call", details: "", countsAs: .call, day: "2026-12-16", time: nil, place: nil,
                 keptYourWord: true, state: "open",
-                friends: friends.map { .init(id: $0.id, shortName: $0.shortName, contactId: nil, state: "open") })
+                friends: noah.map { .init(id: $0.id, shortName: $0.shortName, contactId: nil, state: "open") })
             return TodayBoard.Item(
                 id: id, kind: promise ? .promise : .rhythm, label: "", title: "Call", line: nil, stars: 20,
-                countsAs: .call, friends: friends, promise: promise ? card : nil)
+                countsAs: .call, friends: noah, promise: promise ? card : nil)
         }
         func day(_ date: String, _ open: [TodayBoard.Item]) -> TodayBoard.Day {
             .init(date: date, name: "", open: open, faces: [], done: 0, total: open.count)
@@ -69,13 +69,11 @@ struct HoldActionTests {
                     "2026-12-16",
                     [
                         item("moved", promise: false), item("later", promise: true),
-                        item("mine", promise: true, friends: []),
                     ]),
             ])
         #expect(board.showUp("today")?.answering.day == "2026-12-15")
         #expect(board.showUp("later") != nil)
         #expect(board.showUp("moved") == nil)
-        #expect(board.showUp("mine") == nil)
         #expect(board.showUp("gone") == nil)
     }
 
