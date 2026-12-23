@@ -8,17 +8,18 @@ extension ReminderFields where Details == ReminderTextField {
     ///   - day: the day it's for ("Thu, Dec 24", "Today, Tue Dec 22"); nil for No day yet, which shows no ping rows.
     ///   - pings: each ping in words, soonest first; [] shows "No ping" and "+ Add a ping".
     ///   - lit: the ping being changed in the picker tray; nil for none.
+    ///   - who: the friend its words name; nil shows no face. `removeWho` is their ×.
     ///   - showsDetails: Details is open; otherwise "+ Details" shows, and `addDetails` opens it.
     ///   - detailsTyping: give Details the keyboard, and say when it has it.
     public init(
-        details: Binding<String>, day: String?, pings: [ReminderPingLine], lit: Int?, who: ReminderFor,
+        details: Binding<String>, day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?,
         showsDetails: Bool, detailsTyping: FocusState<Bool>.Binding, changeDay: @escaping () -> Void,
-        changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, changeWho: @escaping () -> Void,
+        changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, removeWho: @escaping () -> Void,
         addDetails: @escaping () -> Void
     ) {
         self.init(
             day: day, pings: pings, lit: lit, who: who, showsDetails: showsDetails, changeDay: changeDay,
-            changePing: changePing, addPing: addPing, changeWho: changeWho, addDetails: addDetails,
+            changePing: changePing, addPing: addPing, removeWho: removeWho, addDetails: addDetails,
             details: ReminderTextField(text: details, prompt: "Optional", typing: detailsTyping))
     }
 }

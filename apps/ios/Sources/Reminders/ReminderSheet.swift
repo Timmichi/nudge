@@ -5,7 +5,6 @@ import SwiftUI
 enum ReminderPage: Equatable {
     /// The day it's for.
     case day
-    case who
 }
 
 /// A ping being added or changed in the picker tray (design A, frame A4).
@@ -28,14 +27,15 @@ struct PingEdit: Equatable {
 }
 
 /// The reminder card made by hand (spec F11a; design A, board "Exploring · when a reminder pings", Tim 2026-12-22),
-/// from ＋ Reminder or a friend's menu: the words as the card's big title, who it's for and "+ Details", then the day and
+/// from ＋ Reminder or a friend's menu: the words as the card's big title, the friend they name and "+ Details", then the day and
 /// each ping as a sentence counted from it, then Save reminder. A blank card opens as a new promise does, straight to
 /// full height, then the keyboard in the title; Return saves once the title has words. It opens on the day ＋ Promise
 /// would, with no ping: a reminder pings only when it has a time (Tim, 2026-12-22). Tapping a ping, or "+ Another
 /// ping", opens the picker tray in the keyboard's place: how early, the time wheel, Remove this ping. Changing the day
 /// moves the pings with it. The card's day is saved as WHEN IT HAPPENS. Saved, the card closes and the pill says so; if
 /// it can't be saved it stays as you left it, with the reason. Opened on a reminder in the tray, the same card changes
-/// it: Save reminder sends only what you changed.
+/// it: Save reminder sends only what you changed. Nobody is picked: a friend's name in the words brings their face
+/// (`ReminderFace`), and × takes it off (Tim, 2026-12-22).
 struct ReminderSheet: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -46,6 +46,8 @@ struct ReminderSheet: View {
     /// The reminder this card changes; nil for a new one.
     private let editing: ReminderItem?
     @State private var draft: ReminderDraft
+    /// Whose face is on it; `draft.friendId` is what Save sends.
+    @State private var face: ReminderFace
     @State private var plan: ReminderCardPlan
     @State private var page: ReminderPage?
     @State private var pingEdit: PingEdit?
@@ -68,7 +70,7 @@ struct ReminderSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
-    ///   - friendId: who it's for (a friend's menu); nil for Just me.
+    ///   - friendId: who it's about (a friend's menu); nil leaves it to the words.
     ///   - day: the day ＋ Promise would start on; nil for today.
     ///   - what, details, fromBubbleId: Remind me instead's words, and the nudge that saving it answers.
     init(
@@ -86,6 +88,7 @@ struct ReminderSheet: View {
         opened = ReminderDraft(
             what: what, details: details, friendId: friendId, happensOn: start, pings: [], fromBubbleId: fromBubbleId)
         _draft = State(initialValue: opened)
+        _face = State(initialValue: ReminderFace(friendId: friendId))
         _plan = State(initialValue: ReminderCardPlan(day: start, pings: []))
         _showsDetails = State(initialValue: !details.isEmpty)
     }
@@ -109,6 +112,7 @@ struct ReminderSheet: View {
         var typed = opened
         if let what { typed.what = what }
         _draft = State(initialValue: typed)
+        _face = State(initialValue: ReminderFace(friendId: reminder.friendId, savedWords: reminder.what))
         _plan = State(initialValue: ReminderCardPlan(day: reminder.day, pings: reminder.pings))
         _page = State(initialValue: page)
         _showsDetails = State(initialValue: !reminder.details.isEmpty)
@@ -123,7 +127,6 @@ struct ReminderSheet: View {
         ZStack {
             switch page {
             case .day: dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
-            case .who: whoPage.transition(.sheetPage(reduceMotion: reduceMotion))
             case nil: card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
             }
         }
@@ -141,7 +144,15 @@ struct ReminderSheet: View {
                 .transition(.move(edge: .bottom))
             }
         }
-        .task { if friends.all.isEmpty { await friends.load() } }
+        .task {
+            if friends.all.isEmpty { await friends.load() }
+            readFriend()
+        }
+        // Once typing pauses, so "Samantha" doesn't show Sam on the way.
+        .task(id: draft.what) {
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { readFriend() }
+        }
         // Opened on a page: full height, as `open` makes it.
         .onAppear { if page != nil { expanded?.wrappedValue = true } }
         // ＋ Reminder opens ready to type (Tim, 2026-12-21), with the new promise's motion (Tim, 2026-12-22).
@@ -152,16 +163,15 @@ struct ReminderSheet: View {
     }
 
     private var card: some View {
-        let who = self.who
-        return NudgeSheet(
-            eyebrow: editing == nil ? who.eyebrow : eyebrow, editableTitle: $draft.what,
+        NudgeSheet(
+            eyebrow: editing == nil ? "New reminder" : "Reminder", editableTitle: $draft.what,
             titlePrompt: reminderWhatPrompt, titleLimit: .reminder
         ) {
             ReminderFields(
                 details: $draft.details, day: day.map { ReminderCardPings.dayRow($0, today: today) },
                 pings: shownPings.map { ReminderCardPings.line($0, day: day ?? today, today: today) },
                 lit: pingEdit?.index, who: who, showsDetails: showsDetails, detailsTyping: $detailsTyping,
-                changeDay: { open(.day) }, changePing: changePing, addPing: addPing, changeWho: { open(.who) },
+                changeDay: { open(.day) }, changePing: changePing, addPing: addPing, removeWho: removeFriend,
                 addDetails: {
                     showsDetails = true
                     detailsTyping = true
@@ -199,18 +209,23 @@ struct ReminderSheet: View {
         if canSave { Task { await save() } }
     }
 
-    private var who: ReminderFor {
-        guard let id = draft.friendId else { return .justMe }
-        let friend = friends.all.first { $0.id == id }
-        return .friend(
-            Bubble.Person(
-                name: friend?.fullName ?? "", shortName: friend?.name, photo: photos.photo(for: friend?.contactId)))
+    private var who: Bubble.Person? {
+        friends.all.first { $0.id == draft.friendId }.map {
+            Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
+        }
     }
 
-    /// A reminder already made: "Reminder · Sam", or "Reminder · Just me".
-    private var eyebrow: String {
-        let friend = friends.all.first { $0.id == draft.friendId }
-        return "Reminder · \(draft.friendId == nil ? "Just me" : friend.map { plainName($0.name) } ?? "")"
+    /// Puts on the card the friend its words name.
+    private func readFriend() {
+        face.read(draft.what, friends: friends.all)
+        guard draft.friendId != face.friendId else { return }
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { draft.friendId = face.friendId }
+    }
+
+    /// × on the face.
+    private func removeFriend() {
+        face.remove(draft.what, friends: friends.all)
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { draft.friendId = nil }
     }
 
     private var back: String {
@@ -225,21 +240,6 @@ struct ReminderSheet: View {
                 moveDay(to: picked)
                 shut()
             }, close: shut)
-    }
-
-    private var whoPage: some View {
-        let chosen = friends.all.filter { $0.id == draft.friendId }.map {
-            PromiseItem.Friend(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open")
-        }
-        return FriendPicker(
-            friends: friends, photos: photos, chosen: chosen, locked: [], title: "Who is it for?", most: 1,
-            nobody: "Just me"
-        ) { picked in
-            draft.friendId = picked.first?.id
-            shut()
-        } cancel: {
-            shut()
-        }
     }
 
     /// The day changed: its pings move with it, each as early as before; No day yet has none (spec, "The day and its
@@ -334,6 +334,8 @@ struct ReminderSheet: View {
     private func save() async {
         // Return pressed twice: one save.
         guard !saving else { return }
+        // Saved before typing paused: the last words count too.
+        readFriend()
         if let editing {
             await change(editing)
             return

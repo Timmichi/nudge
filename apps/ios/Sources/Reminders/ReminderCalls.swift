@@ -273,7 +273,7 @@ enum ReminderCalls {
         switch reason {
         case "past_ping": "That time has passed. Pick a later one."
         case "no_ping": "Pick when to remind you."
-        case "not_found": "That friend isn't on your list anymore. Pick someone else."
+        case "not_found": "That friend isn't on your list anymore. Tap × by their name, then save."
         case "not_open", "not_skippable": "That nudge was answered already. Save again to keep this as a reminder."
         default: "Couldn't save · Try again"
         }

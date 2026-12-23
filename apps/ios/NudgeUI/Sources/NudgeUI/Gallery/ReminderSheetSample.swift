@@ -6,6 +6,7 @@ import SwiftUI
 public struct ReminderSheetSample: View {
     @State private var what = "See Noah before he leaves"
     @State private var details = ""
+    @State private var showsNoah = true
     @State private var showsDetails = false
     @FocusState private var detailsTyping: Bool
 
@@ -13,14 +14,14 @@ public struct ReminderSheetSample: View {
 
     public var body: some View {
         NudgeSheet(
-            eyebrow: ReminderFor.friend(.noah).eyebrow, editableTitle: $what, titlePrompt: reminderWhatPrompt,
+            eyebrow: "New reminder", editableTitle: $what, titlePrompt: reminderWhatPrompt,
             titleLimit: .reminder
         ) {
             ReminderFields(
                 details: $details, day: "Sun, Mar 28",
                 pings: [ReminderPingLine(sentence: "Pings you a week before", when: "Sun, Mar 21 at 9 AM")], lit: nil,
-                who: .friend(.noah), showsDetails: showsDetails, detailsTyping: $detailsTyping, changeDay: {},
-                changePing: { _ in }, addPing: {}, changeWho: {},
+                who: showsNoah ? .noah : nil, showsDetails: showsDetails, detailsTyping: $detailsTyping, changeDay: {},
+                changePing: { _ in }, addPing: {}, removeWho: { showsNoah = false },
                 addDetails: {
                     showsDetails = true
                     detailsTyping = true

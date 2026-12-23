@@ -4,7 +4,7 @@ import XCTest
 /// "Nudge Journeys" scheme, like the other journeys. The simulator needs its on-screen keyboard (I/O › Keyboard ›
 /// Connect Hardware Keyboard off).
 final class ReminderJourneyTests: XCTestCase {
-    /// Spec 1 and 4, and design A (Tim, 2026-12-22): ＋ Reminder opens the card for Just me with the keyboard up in the
+    /// Spec 1 and 4, and design A (Tim, 2026-12-22): ＋ Reminder opens the card with the keyboard up in the
     /// title, Save faint until it has words, the day as Today with "No ping" (a reminder pings only when it has a time),
     /// and Details hidden until "+ Details", which opens without the card growing. A long title wraps while typing with
     /// the keyboard up and Save where it was. "+ Add a ping" opens the ping tray; ✓ puts "Pings you today at …" on the
@@ -29,8 +29,8 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(plus.waitForExistence(timeout: 5), "＋ Reminder should be on Today")
         plus.tap()
         XCTAssertTrue(
-            app.staticTexts["NEW REMINDER · JUST ME"].waitForExistence(timeout: 5)
-                || app.staticTexts["New reminder · Just me"].exists, "The card should open for Just me")
+            app.staticTexts["NEW REMINDER"].waitForExistence(timeout: 5) || app.staticTexts["New reminder"].exists,
+            "The card should open")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
         // Tim, 2026-12-22: the words are the card's big title, as on a new promise, with the cursor in it.
         let title = app.descendants(matching: .any)["sheet-title-field"].firstMatch
@@ -324,6 +324,44 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "9b-words-wrapped")
         app.typeText("\n")
         XCTAssertTrue(app.buttons[wrapped].waitForExistence(timeout: 10), "Return should keep the wrapped words")
+    }
+
+    /// No friend picker (Tim, 2026-12-22): a friend's name in the words brings their face by itself, the card and the
+    /// keyboard staying where they are; × takes it off, and it doesn't come back for the same words. Saved, the tray
+    /// names the friend. Break: a face for "same", the day or Save moving as the face appears, × closing the keyboard,
+    /// or the face back at the next letter.
+    @MainActor
+    func testAFriendsFaceAppearsFromTheWords() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Sam", app)
+        app.buttons["Today"].tap()
+        tapOnceStill(app.buttons["New reminder"])
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up")
+        let face = app.buttons["Remove Sam"]
+        app.typeText("Get the same shirt")
+        XCTAssertFalse(face.waitForExistence(timeout: 1), "\"same\" isn't Sam")
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch
+        let before = [day.frame.minY, app.buttons["Save reminder"].frame.minY]
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "the same shirt".count) + "Sam a gift")
+        XCTAssertTrue(face.waitForExistence(timeout: 5), "Sam's face should appear by itself")
+        XCTAssertEqual([day.frame.minY, app.buttons["Save reminder"].frame.minY], before, "Nothing should move")
+        attachScreenshot(named: "face-1-appears")
+        face.tap()
+        XCTAssertTrue(face.waitForNonExistence(timeout: 5), "One tap on × should take the face off")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "× should leave the keyboard up")
+        app.typeText(" soon")
+        XCTAssertFalse(face.waitForExistence(timeout: 1), "It shouldn't come back for the same words")
+        attachScreenshot(named: "face-2-removed")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Get Sam a gift soon".count))
+        // Return straight after the last letter: the name counts though typing never paused.
+        app.typeText("Call Sam\n")
+        XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Return should save it")
+        app.buttons["Reminders, 1 left"].tap()
+        XCTAssertTrue(app.buttons["Sam"].waitForExistence(timeout: 5), "The tray should say it's about Sam")
+        attachScreenshot(named: "face-3-in-the-tray")
     }
 
     /// From /code-review: a reminder with no details can get some from its menu, in the bubble, with the keyboard; on
