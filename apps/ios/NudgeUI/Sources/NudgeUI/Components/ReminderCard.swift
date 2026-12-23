@@ -53,8 +53,11 @@ public struct ReminderFields<Details: View>: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             if who != nil || !showsDetails {
                 HStack(spacing: NudgeSpace.l) {
-                    if let who { FriendChip(person: who, remove: removeWho).transition(.opacity) }
-                    if !showsDetails { more("+ Details", action: addDetails) }
+                    if let who {
+                        FriendChip(person: who, remove: removeWho).layoutPriority(1).transition(.opacity)
+                    }
+                    // The chip gets the rest of the row, so only a very long name is cut.
+                    if !showsDetails { more("+ Details", action: addDetails).fixedSize() }
                 }
                 // As tall with nobody named, so the day under it doesn't move when a face appears.
                 .frame(minHeight: 34)
@@ -124,6 +127,8 @@ private struct FriendChip: View {
         }
         .background(NudgeColor.paper, in: Capsule())
         .overlay(Capsule().strokeBorder(NudgeColor.line))
+        // × with the keyboard up: the words are still being typed.
+        .keepsKeyboard()
     }
 }
 

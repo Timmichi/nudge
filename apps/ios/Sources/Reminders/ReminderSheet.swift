@@ -334,6 +334,13 @@ struct ReminderSheet: View {
     private func save() async {
         // Return pressed twice: one save.
         guard !saving else { return }
+        // Saved before friends were read: without them the words can't bring a face.
+        if case .loaded = friends.state {
+        } else {
+            saving = true
+            await friends.load()
+            saving = false
+        }
         // Saved before typing paused: the last words count too.
         readFriend()
         if let editing {

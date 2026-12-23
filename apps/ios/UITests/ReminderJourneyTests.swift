@@ -337,7 +337,7 @@ final class ReminderJourneyTests: XCTestCase {
         app.launch()
         app.buttons["test-sign-in-button"].tap()
         addFriend("Sam", app)
-        app.buttons["Today"].tap()
+        app.buttons.matching(identifier: "Today").allElementsBoundByIndex.first { $0.isHittable }?.tap()
         tapOnceStill(app.buttons["New reminder"])
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up")
         let face = app.buttons["Remove Sam"]
