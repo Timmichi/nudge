@@ -407,14 +407,13 @@ dates from Claude. Write tools (Next) never change anything: they propose a card
 
 - **A `looked` line for each look-up**, written by the server from the look-up it ran, never by the model (agent feel,
   "What Nudge looked at"). Examples: "Looked at your notes for sushi", "Looked at your notes about Mom for surgery",
-  "Counted your promises with Noah", "Counted your promises to yourself in November", "Counted what you did with
+  "Counted your promises with Noah", "Counted your promises in November", "Counted what you did with
   each friend", "Checked your rhythm with each friend", "Checked when you last did something with each friend",
   "Checked Sat, Dec 26 to Sun, Dec 27" (a day within a week reads "Checked your Saturday", as today). Two searches in
   one message share a line ("Looked at your notes for sushi and ramen").
 - **Tapping one opens what it found, in place:** up to 5 of the lines or rows ("Priya, Nov 2: wants to try the
   omakase place on 24th", "Priya: 9 times since Sep 24"), then "and 25 more" when there are more, or "Nothing
-  found". The details are the look-up's own
-  results, so the app needs nothing new. Look-up lines come first, then the others; still at most 3 in all.
+  found" ("Nothing planned" for days). The details are the look-up's own results, so the app needs nothing new. Look-up lines come first, then the others; still at most 3 in all.
 
 ### How Nudge answers
 
