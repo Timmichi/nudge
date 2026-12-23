@@ -82,6 +82,7 @@ final class ChatLightOpenJourneyTests: XCTestCase {
         let earlier = app.buttons["Earlier"]
         XCTAssertTrue(earlier.waitForExistence(timeout: 3), "Earlier should sit over the newest exchange")
         XCTAssertFalse(reply.isHittable, "The first exchange should be out of sight")
+        XCTAssertFalse(app.buttons["1 new, go to the newest"].exists, "The reply on screen isn't counted as new")
         attachScreenshot(named: "sheet-second-exchange")
         earlier.tap()
         XCTAssertTrue(reply.waitForHittable(timeout: 3), "Earlier should show the first exchange")
