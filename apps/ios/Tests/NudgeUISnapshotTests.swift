@@ -77,6 +77,22 @@ struct NudgeUISnapshotTests {
             NoteDayRowStates(), named: "note-day-row-large-text", .light, typeSize: .accessibility2)
     }
 
+    /// Some of a day's note lines under the day, with Open (spec 015, "A friend's page"; frame `Friend/tagged-lines`):
+    /// a friend's lines by day, a note you named with its day, and a search hit with its word in bold. Break: Open or its
+    /// arrow lost, the dots gone, a long line cut short instead of wrapping, or the searched word not standing out.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteDayLines(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NoteDayLinesStates(), named: "note-day-lines-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The same at the largest text size. Break: the day or Open cut short, or a line clipped instead of wrapping.
+    @Test func noteDayLinesLargestText() async throws {
+        try await assertSnapshot(
+            NoteDayLinesStates(longestOnly: true), named: "note-day-lines-largest-text", .light,
+            typeSize: .accessibility5)
+    }
+
     /// A note line with its tags and date chip (spec 015; board "Notes/today · tags appear", 2026-12-20): a friend's
     /// face ringed in their pips' colour, Me, a dotted "Sam?", the empty spot on a line about nobody, and the date chip,
     /// with a "?" only for vague words (Tim, 2026-12-21: "Week of Dec 28?", but plain "Jan 3 to 10" and "Fri Dec 25"),
