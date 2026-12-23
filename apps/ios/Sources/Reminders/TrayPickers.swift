@@ -1,41 +1,53 @@
 import NudgeUI
 import SwiftUI
 
-/// The small tray, in the keyboard's place, that changes a tray row's time or who it's for (spec 012, "Change it in
-/// the row"): the bar says what's changing and what it was; × leaves it as it was, ✓ saves. The row stays in view above
-/// it, with the reminders tray riding on it as on the keyboard.
+/// The small tray, in the keyboard's place, that changes a tray row's time, its day, or who it's for (spec 012,
+/// "Change it in the row"): the bar says what's changing and what it was; × leaves it as it was, ✓ saves. The row
+/// stays in view above it, with the reminders tray riding on it as on the keyboard.
 struct TrayPicking: Equatable {
     enum Part: Equatable {
-        /// The ping the row shows, its day and time picked.
+        /// The ping the row shows, its day and time picked; for one with no ping, a new one.
         case time(ReminderItem.Ping)
+        /// The reminder's day, from Change the day in its menu: its pings move with it.
+        case day(String)
         /// nil for Just me.
         case who(String?)
     }
 
     let reminder: ReminderItem
     var part: Part
-    /// The ping the time opened on, which ✓ replaces even if its time passes while the tray is open.
+    /// The ping the time opened on, which ✓ replaces even if its time passes while the tray is open; nil for a new one.
     let was: ReminderItem.Ping?
 
-    enum Opening { case time, who }
+    enum Opening { case time, day, who }
 
-    /// The row's time opens on the ping it shows; who on who it's for. nil for a time with no ping.
+    /// The row's time opens on the ping it shows, or on a new one for a reminder with no ping (design A: ✓ adds it);
+    /// the day on its day, or today for one with No day yet; who on who it's for. nil for a time with no day.
     init?(opening reminder: ReminderItem, part: Opening, now: Date = .now) {
         self.reminder = reminder
         switch part {
         case .time:
-            guard let ping = TrayPickerView.shownPing(reminder, now: now) else { return nil }
-            self.part = .time(ping)
-            was = ping
+            if let ping = TrayPickerView.shownPing(reminder, now: now) {
+                self.part = .time(ping)
+                was = ping
+            } else {
+                guard let day = reminder.day else { return nil }
+                self.part = .time(ReminderCardPings.new(day: day, now: now))
+                was = nil
+            }
+        case .day:
+            self.part = .day(reminder.day ?? NudgeDay.of(now))
+            was = nil
         case .who:
             self.part = .who(reminder.friendId)
             was = nil
         }
     }
 
-    /// The reminder's pings with the one the time opened on put as `ping`.
+    /// The reminder's pings with the one the time opened on put as `ping`, or `ping` added for a new one.
     func pings(with ping: ReminderItem.Ping) -> [ReminderItem.Ping] {
-        reminder.pings.map { $0 == was ? ping : $0 }
+        guard let was else { return reminder.pings + [ping] }
+        return reminder.pings.map { $0 == was ? ping : $0 }
     }
 }
 
@@ -70,6 +82,7 @@ struct TrayPickerView: View {
         ) {
             switch picking.part {
             case .time(let ping): time(ping)
+            case .day(let day): days(day)
             case .who(let friendId): who(friendId)
             }
         }
@@ -77,7 +90,8 @@ struct TrayPickerView: View {
 
     private var title: String {
         switch picking.part {
-        case .time: "Changing the time"
+        case .time: picking.was == nil ? "Adding a ping" : "Changing the time"
+        case .day: "Changing the day"
         case .who: "Changing who it's for"
         }
     }
@@ -86,8 +100,12 @@ struct TrayPickerView: View {
     private var detail: String {
         switch picking.part {
         case .time(let ping):
-            let was = picking.was.map { ReminderWords.ping($0, today: today) } ?? ""
             let now = ReminderWords.ping(ping, today: today)
+            guard let was = picking.was.map({ ReminderWords.ping($0, today: today) }) else { return now }
+            return now == was ? "Was \(was)" : "\(now) · was \(was)"
+        case .day(let day):
+            let was = picking.reminder.day.map { ReminderWords.happens($0) } ?? "No day yet"
+            let now = ReminderWords.happens(day)
             return now == was ? "Was \(was)" : "\(now) · was \(was)"
         case .who:
             return "Was \(name(picking.reminder.friendId))"
@@ -105,9 +123,12 @@ struct TrayPickerView: View {
             ?? reminder.pings.first
     }
 
-    /// Today and the 6 days after it, and the ping's own day if it's later; then the time wheel.
+    /// Today up to the reminder's day (at most 7 days: a ping never comes after its day; a later day is Change the
+    /// day), and the ping's own day if it's further; then the time wheel.
     private func time(_ ping: ReminderItem.Ping) -> some View {
-        let week = (0..<7).map { LocalDay.adding($0, to: today) }
+        let last = picking.reminder.day ?? LocalDay.adding(6, to: today)
+        // A day gone by ("Still need it?") still offers today.
+        let week = (0..<7).map { LocalDay.adding($0, to: today) }.filter { $0 <= max(last, today) }
         return VStack(spacing: NudgeSpace.s) {
             DayTiles(
                 selection: Binding {
@@ -119,6 +140,17 @@ struct TrayPickerView: View {
                 .datePickerStyle(.wheel).labelsHidden()
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: 216).clipped()
         }
+    }
+
+    /// Today and the 6 days after it, and its own day if it's later: the pings move with it.
+    private func days(_ day: String) -> some View {
+        let week = (0..<7).map { LocalDay.adding($0, to: today) }
+        return DayTiles(
+            selection: Binding {
+                day
+            } set: { picked in
+                if let picked { picking.part = .day(picked) }
+            }, days: week.contains(day) || day < today ? week : week + [day])
     }
 
     private func wheel(_ ping: ReminderItem.Ping) -> Binding<Date> {

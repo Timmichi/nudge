@@ -102,9 +102,11 @@ extension TodayStore {
     /// The time, who it's for or the details changed right in the row (Tim, 2026-12-22: no full card from the tray):
     /// only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is sent. `saved`
     /// is the pill once it's saved ("Moved to Thu 9 AM"); one that isn't saved shows why instead.
+    /// `askPush` runs once it has saved with a ping, as on the card: a first ping can be added from the row.
     @discardableResult
     func changeInRow(
-        _ reminder: ReminderItem, saved: Pill.Kind? = nil, _ change: (inout ReminderDraft) -> Void
+        _ reminder: ReminderItem, saved: Pill.Kind? = nil, askPush: () async -> Void = {},
+        _ change: (inout ReminderDraft) -> Void
     ) async -> Bool {
         let before = ReminderDraft(
             what: reminder.what, details: reminder.details, friendId: reminder.friendId,
@@ -114,11 +116,15 @@ extension TodayStore {
         guard changed != before else { return true }
         dropPromise(insteadOf: reminder.id)
         let fields = changed
-        return await save("Change reminder", hiding: nil) { [api] in
+        var pings = false
+        let done = await save("Change reminder", hiding: nil) { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
-        } then: { [weak self] _ in
+        } then: { [weak self] reminder in
+            pings = !reminder.pings.isEmpty
             if let saved { self?.show(saved) }
         }
+        if done, pings { await askPush() }
+        return done
     }
 
     /// Made, or changed (`changed`, with its words): the pill says so, and Today and Coming up read again so the tray

@@ -36,19 +36,26 @@ import Testing
         #expect(ReminderWords.when(bins, today: "2026-12-14", now: tenAM) == "1 AM")
     }
 
-    // Board "Exploring · quick reminders" (Tim, 2026-12-21): under the words, when, then who it's for. Another day
-    // shows its ping that day ("Sun 9 AM"), or only the day when its pings come before. Break: the day losing its time,
-    // or another day's time shown with no day.
+    // Frame A6 (Tim, 2026-12-22): "🔔 Pings 6 PM · Sam" with a ping; "Pinged 9 AM · for Sun" once its last ping
+    // has rung before its day; with none, just its day as before. Break: a bell on a reminder that never pings, a ping
+    // gone by read as still to come, or the reminder's own day lost.
     @Test func aRowsQuietLine() throws {
         let tenAM = try #require(ReminderWords.moment(.init(day: "2026-12-14", time: "10:00")))
-        let card = reminder(day: "2026-12-20", pings: [("2026-12-20", "09:00")])
-        #expect(ReminderWords.rowTime(card, today: "2026-12-14", now: tenAM) == "Sun 9 AM")
-        let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "18:00"), ("2026-12-18", "09:00")])
-        #expect(ReminderWords.rowTime(photos, today: "2026-12-14", now: tenAM) == "Sun")
+        let line = { (r: ReminderItem) in ReminderWords.rowLine(r, today: "2026-12-14", now: tenAM) }
         let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
-        #expect(ReminderWords.rowTime(gym, today: "2026-12-14", now: tenAM) == "6 PM")
+        #expect(line(gym) == ("Pings 6 PM", true))
+        let card = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00")])
+        #expect(line(card) == ("Pinged 9 AM · for Sun", true))
+        let photos = reminder(day: "2026-12-20", pings: [("2026-12-14", "09:00"), ("2026-12-18", "09:00")])
+        #expect(line(photos) == ("Pings Fri 9 AM · for Sun", true))
+        let plants = reminder(day: "2026-12-14", pings: [])
+        #expect(line(plants) == ("Today", false))
         // Tim, 2026-12-22: one with no day is in the tray every day, its grey line saying so.
-        #expect(ReminderWords.rowTime(reminder(day: nil, pings: []), today: "2026-12-14", now: tenAM) == "No day")
+        #expect(line(reminder(day: nil, pings: [])) == ("No day", false))
+        // Ticked at 10 AM: its 6 PM ping won't come. Break: "Pings 6 PM" under Done.
+        var ticked = gym
+        ticked.done = true
+        #expect(line(ticked) == ("Today", false))
     }
 
     // Spec 4: ticking one with a ping still to come asks "It still pings you Fri at 9 AM" and sends nothing; Keep the ping
@@ -110,9 +117,17 @@ import Testing
         #expect(await changing.value == false)
         #expect(offline.pill?.kind == .couldntSave)
 
-        let (online, _) = await store(with: [gym], then: [Self.answer(done: false), Self.today([])])
-        #expect(await online.changeInRow(gym, saved: moved) { $0.pings = thursday })
+        let (online, _) = await store(
+            with: [gym],
+            then: [
+                Self.answer(done: false, pings: #"{"day":"2026-12-17","time":"09:00","sent":false}"#), Self.today([]),
+            ])
+        // Saved with a ping, it asks to send notifications. Break: a first ping added from the row never rings.
+        var asked = 0
+        let ask = { asked += 1 }
+        #expect(await online.changeInRow(gym, saved: moved, askPush: ask) { $0.pings = thursday })
         #expect(online.pill?.kind == moved)
+        #expect(asked == 1)
     }
 
     // Spec 4 and 5: a tick with nothing still to come moves it under Done at once, with the Undo pill; Undo sends the
@@ -437,11 +452,11 @@ import Testing
                 + #""friends":[],"done":0,"total":0}],"reminders":[\#(rows.joined(separator: ","))]}"#)
     }
 
-    private static func answer(done: Bool) -> FakeServer.Answer {
+    private static func answer(done: Bool, pings: String = "") -> FakeServer.Answer {
         .json(
             .ok,
             #"{"id":"r1","friendId":null,"what":"Gym","details":"","happensOn":null,"day":"2026-12-14","#
-                + #""pings":[],"promiseId":null,"on":true,"done":\#(done)}"#)
+                + #""pings":[\#(pings)],"promiseId":null,"on":true,"done":\#(done)}"#)
     }
 
     private func json(_ body: String) -> [String: Any]? {
