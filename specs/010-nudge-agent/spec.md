@@ -90,6 +90,7 @@ cards came with a filled title or ping marked Needed, so their buttons stayed gr
 **Talk first when it isn't a clear ask:** news, thinking out loud, brainstorming, a wish with no plan in it ("I should
 call Noah sometime"). Nudge talks, and offers to save when it fits. The model decides which kind a message is; evals
 check the line between them, near misses included.
+One plan put as a question ("what if I called Noah Sunday?") gets talk with its card offered.
 Asking for ideas for a friend ("ideas for Sam", item 7) still gets the three-ideas answer, not a talk reply.
 
 **Talk first when you're unsure or weighing it up** (Tim, staging 2026-12-22: "We should be able to talk about it and
