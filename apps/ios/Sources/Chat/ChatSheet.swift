@@ -234,8 +234,8 @@ struct ChatSheet: View {
             .overlay {
                 if store.edit != nil {
                     Color.clear.contentShape(Rectangle())
-                        .onTapGesture { leaveEdit() }
-                        .gesture(DragGesture(minimumDistance: 8).onChanged { _ in leaveEdit() })
+                        .onTapGesture { leaveEdit(store.leave) }
+                        .gesture(DragGesture(minimumDistance: 8).onChanged { _ in leaveEdit(store.leave) })
                         .accessibilityHidden(true)
                 }
             }
@@ -285,7 +285,7 @@ struct ChatSheet: View {
     /// with a part of a card open, the tap leaves it, as on the chat.
     private var barTaps: some View {
         Color.clear.contentShape(Rectangle())
-            .onTapGesture { if store.edit != nil { leaveEdit() } }
+            .onTapGesture { if store.edit != nil { leaveEdit(store.leave) } }
             .accessibilityHidden(true)
     }
 
@@ -354,7 +354,7 @@ struct ChatSheet: View {
                     canKeep: details
                         ? store.editWords != edit.before.details
                         : !store.editWords.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                    cancel: store.putBack, keep: store.keepEdit))
+                    cancel: { leaveEdit(store.putBack) }, keep: { leaveEdit(store.keepEdit) }))
         }
     }
 
@@ -363,7 +363,8 @@ struct ChatSheet: View {
         if let edit = store.edit, !edit.typed, let card = store.editedCard {
             ChatCardTray(
                 store: store, edit: edit, card: card, plans: plans, friends: friends, photos: photos,
-                height: boxHeight + (heldKeyboard ?? lastKeyboard)
+                height: boxHeight + (heldKeyboard ?? lastKeyboard),
+                cancel: { leaveEdit(store.putBack) }, keep: { leaveEdit(store.keepEdit) }
             )
             .ignoresSafeArea(.container, edges: .bottom)
             .transition(.move(edge: .bottom))
@@ -643,9 +644,9 @@ struct ChatSheet: View {
         }
     }
 
-    /// A tap or drag on the chat while a part is open.
-    private func leaveEdit() {
-        withAnimation(NudgeMotion.settle) { store.leave() }
+    /// Every way out of an open part (✓, ×, Return, a tap or drag on the chat): the box or the tray goes the way it came.
+    private func leaveEdit(_ how: () -> Void) {
+        withAnimation(NudgeMotion.settle, how)
         editing = false
     }
 

@@ -13,10 +13,12 @@ struct ChatCardTray: View {
     let photos: ContactPhotos
     /// The whole tray's height: what it covers (the chips, the box and the keyboard).
     let height: CGFloat
+    let cancel: () -> Void
+    let keep: () -> Void
 
     var body: some View {
         PickerTray(
-            title: title, detail: detail, height: height, cancel: store.putBack, keep: store.keepEdit
+            title: title, detail: detail, height: height, cancel: cancel, keep: keep
         ) {
             switch edit.part {
             case .day: day
@@ -36,7 +38,7 @@ struct ChatCardTray: View {
         }
     }
 
-    /// "Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM", "Was Noah", or "A guess from “this weekend”".
+    /// "Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM", "Was Noah", "Nobody picked yet", or "A guess from “this weekend”".
     private var detail: String {
         if let guess = Self.guessLine(edit, now: card) { return guess }
         switch edit.part {
@@ -48,9 +50,17 @@ struct ChatCardTray: View {
             guard let before = edit.before.time else { return card.time.map(PromiseItem.clock) ?? "Optional" }
             return "Was \(PromiseItem.clock(before))"
         default:
-            let words = ChatCardWords(edit.before, name: store.name, today: store.today())
-            return "Was \(words.who)"
+            return Self.whoLine(before: edit.before, now: card, name: store.name)
         }
+    }
+
+    /// "Was Noah"; with nobody on the card before, who you've picked, or "Nobody picked yet".
+    static func whoLine(before: ProposedCard, now card: ProposedCard, name: (String) -> String) -> String {
+        func people(_ card: ProposedCard) -> [String] { card.friendIds.map(name) + card.unknownNames }
+        let was = people(before)
+        guard was.isEmpty else { return "Was \(PromiseItem.joined(was))" }
+        let picked = people(card)
+        return picked.isEmpty ? "Nobody picked yet" : PromiseItem.joined(picked)
     }
 
     /// "A guess from “this weekend”" (spec 010, "A guessed day or time"), while the tray still shows the day or time
@@ -117,16 +127,16 @@ struct ChatCardTray: View {
     }
 
     /// The New promise sheet's faces and line, and "Remove the name" when the words still name a friend taken off.
-    @ViewBuilder private var who: some View {
-        if let pick = store.who {
-            VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                NewPromiseWho(
-                    who: pick, typed: "", people: whoCanBeOnIt, friends: friends.state, photos: photos, canType: false
-                ) {
-                    store.tapFace($0)
-                }
-                if !store.namesLeftInWords.isEmpty { RemoveTheName { store.removeNamesFromWords() } }
+    private var who: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            // Read from the card, so the faces stay as the tray slides away.
+            NewPromiseWho(
+                who: WhoPick(picked: card.friendIds), typed: "", people: whoCanBeOnIt, friends: friends.state,
+                photos: photos, canType: false
+            ) {
+                store.tapFace($0)
             }
+            if !store.namesLeftInWords.isEmpty { RemoveTheName { store.removeNamesFromWords() } }
         }
     }
 
