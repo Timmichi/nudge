@@ -13,10 +13,12 @@ struct ChatCardTray: View {
     let photos: ContactPhotos
     /// The whole tray's height: what it covers (the chips, the box and the keyboard).
     let height: CGFloat
+    let cancel: () -> Void
+    let keep: () -> Void
 
     var body: some View {
         PickerTray(
-            title: title, detail: detail, height: height, cancel: store.putBack, keep: store.keepEdit
+            title: title, detail: detail, height: height, cancel: cancel, keep: keep
         ) {
             switch edit.part {
             case .day: day
@@ -125,16 +127,16 @@ struct ChatCardTray: View {
     }
 
     /// The New promise sheet's faces and line, and "Remove the name" when the words still name a friend taken off.
-    @ViewBuilder private var who: some View {
-        if let pick = store.who {
-            VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                NewPromiseWho(
-                    who: pick, typed: "", people: whoCanBeOnIt, friends: friends.state, photos: photos, canType: false
-                ) {
-                    store.tapFace($0)
-                }
-                if !store.namesLeftInWords.isEmpty { RemoveTheName { store.removeNamesFromWords() } }
+    private var who: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            // Read from the card, so the faces stay as the tray slides away.
+            NewPromiseWho(
+                who: WhoPick(picked: card.friendIds), typed: "", people: whoCanBeOnIt, friends: friends.state,
+                photos: photos, canType: false
+            ) {
+                store.tapFace($0)
             }
+            if !store.namesLeftInWords.isEmpty { RemoveTheName { store.removeNamesFromWords() } }
         }
     }
 
