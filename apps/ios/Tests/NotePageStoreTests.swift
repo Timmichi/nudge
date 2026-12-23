@@ -3,14 +3,15 @@ import Testing
 
 @testable import Nudge
 
-/// Typing on a day's page (spec 015, "What you can do" 1; plan.md "Saving and tagging"): it saves a moment after typing
+/// Typing on a note's own screen (spec 015, "One running list"; plan.md "Saving and tagging"): it saves a moment after typing
 /// stops, and reads the page again a few seconds later for Nudge's tags.
 @MainActor struct NotePageStoreTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let clock = ManualClock()
 
     private func store(_ server: FakeServer) -> NotePageStore {
-        NotePageStore(api: api(server), day: "2026-12-21", clock: clock)
+        NotePageStore(
+            api: api(server), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []), clock: clock)
     }
 
     private func api(_ server: FakeServer) -> Client {
@@ -27,7 +28,7 @@ import Testing
                 + #""me":null,"dates":[],"known":null}"#
         }
         let version = version.map { #""\#($0)""# } ?? "null"
-        return #"{"day":"2026-12-21","version":\#(version),"#
+        return #"{"id":"n","day":"2026-12-21","version":\#(version),"#
             + #""lines":[\#(lines.joined(separator: ","))],"crisis":\#(crisis)}"#
     }
 
@@ -65,7 +66,7 @@ import Testing
         let body = try sent(server.bodies[1])
         #expect(body["version"] == nil)
         #expect(try sentLines(server.bodies[1]) == ["Priya got the Figma job"])
-        #expect(await eventually { notes.page?.lines.first?.tags.map(\.friendId) == ["priya"] })
+        #expect(await eventually { notes.page.lines.first?.tags.map(\.friendId) == ["priya"] })
     }
 
     // Break: Return keeping one line with a line break in it (the spec: "A line ends at a line break"), or the empty
@@ -99,7 +100,7 @@ import Testing
         server.then(.json(.ok, Self.page(version: "v1", [(id, "She's been vegetarian since last year", "priya")])))
         await clock.waitForSleepers(1, dueWithin: NotePageStore.rereads[0])
         clock.advance(by: NotePageStore.rereads[0])
-        #expect(await eventually { notes.page?.lines.first?.tags.map(\.friendId) == ["priya"] })
+        #expect(await eventually { notes.page.lines.first?.tags.map(\.friendId) == ["priya"] })
         #expect(server.requests[2].method == .get)
         #expect(notes.lines.first?.text == "She's been vegetarian since last year")
     }
@@ -120,7 +121,7 @@ import Testing
         await pauseEnds(server, until: 4)
         #expect(try sent(server.bodies[3])["version"] as? String == "v2")
         #expect(try sentLines(server.bodies[3]) == ["Noah is sick, flu", "Sam's moving to Denver"])
-        #expect(await eventually { notes.problem == nil && notes.page?.version == "v3" })
+        #expect(await eventually { notes.problem == nil && notes.page.version == "v3" })
     }
 
     // Break: the merge after a 409 keeping this phone's copy of every line, so a line another phone changed goes back
@@ -148,7 +149,7 @@ import Testing
         #expect(try sentLines(server.bodies[3]) == ["Noah is sick, flu", "Lunch with Priya", "Sam's moving to Denver"])
     }
 
-    // Break: Restore not reaching the server, or losing the restored lines or what was typed. Spec item 9: "Today's
+    // Break: Restore not reaching the server, or losing the restored lines or what was typed. Spec item 9: "This
     // note is in Recently deleted. Restore it to add to it." with Restore.
     @Test func restoringADeletedPageKeepsWhatWasTyped() async throws {
         let server = FakeServer([.json(.ok, Self.empty), .json(.conflict, #"{"error":"in_recently_deleted"}"#)])
@@ -229,7 +230,7 @@ import Testing
         #expect(server.requests.filter { $0.path?.hasSuffix("/restore") == true }.count == 1)
     }
 
-    // Break: a full page or crisis words passing silently. Spec item 7: "Today's note is full. Delete some lines to add
+    // Break: a full page or crisis words passing silently. Spec item 7: "This note is full. Delete some lines to add
     // more."; the crisis card shows once when a save says so.
     @Test func aFullPageSaysSoAndCrisisWordsShowTheCrisisScreen() async throws {
         let server = FakeServer([.json(.ok, Self.empty), .json(.conflict, #"{"error":"note_full"}"#)])
@@ -261,7 +262,7 @@ import Testing
         slow.release()
         await reading.value
         #expect(notes.lines.first?.text == "Noah is sick, flu")
-        #expect(notes.page?.version == "v2")
+        #expect(notes.page.version == "v2")
     }
 
     // Break: the keyboard left on the first piece of a long paste the server cut into lines (2,000 characters each),

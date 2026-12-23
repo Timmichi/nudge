@@ -22,10 +22,8 @@ struct HomeView: View {
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
     @State private var notes: NoteListStore
-    /// The note page open, by its day (YYYY-MM-DD).
-    @State private var noteDay: String?
-    /// The page opened from "＋ Note": the keyboard comes up on its last line.
-    @State private var noteTyping = false
+    /// The note open on its own page, a new one or one from the list.
+    @State private var notePage: NotePageStore?
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
     @State private var aiConsent: AIConsentStore
@@ -118,8 +116,7 @@ struct HomeView: View {
                                 NotesTab(notes: notes, friends: friends, photos: photos) { _ in
                                     writeNote()
                                 } open: {
-                                    noteTyping = false
-                                    noteDay = $0.day
+                                    notePage = NotePageStore(api: api, note: $0)
                                 }
                                 .equatable()
                             }
@@ -220,11 +217,8 @@ struct HomeView: View {
                             today.friendPage = $0
                         }
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
-                    .navigationDestination(item: $noteDay) { day in
-                        NotePageView(
-                            store: NotePageStore(api: api, day: day), friends: friends, photos: photos,
-                            startsTyping: noteTyping
-                        ) {
+                    .navigationDestination(item: $notePage) { page in
+                        NotePageView(store: page, friends: friends, photos: photos) {
                             await $0.finish()
                             await notes.load()
                         }
@@ -430,11 +424,12 @@ struct HomeView: View {
         }
     }
 
-    /// Notes, then today's page over it, so back goes to the list.
+    /// Notes, then a new note's page over it, so back goes to the list.
     private func writeNote() {
         chrome.select(.notes)
-        noteTyping = true
-        noteDay = NudgeDay.of(.now)
+        notePage = NotePageStore(
+            api: api,
+            note: Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []))
     }
 
     /// Signing out clears the chat, so the next account never sees it.

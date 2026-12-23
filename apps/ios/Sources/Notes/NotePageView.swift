@@ -1,14 +1,12 @@
 import NudgeUI
 import SwiftUI
 
-/// A day's page (frame `Notes/today`): back, the day, then its lines, each with what Nudge read from it.
+/// A note on its own screen (frame `Notes/today`): back, the day, then its lines, each with what Nudge read from it.
 /// Every line is typed in place; Return starts a new line, and the page saves a moment after typing stops.
 struct NotePageView: View {
     @State var store: NotePageStore
     let friends: FriendsStore
     let photos: ContactPhotos
-    /// Opened from "＋ Note": the keyboard comes up on the last line, where new words go.
-    var startsTyping = false
     /// Back to the list: what was typed is sent, the list reads again, and a page that couldn't save is kept.
     let left: (NotePageStore) async -> Void
     @Environment(\.dismiss) private var dismiss
@@ -17,8 +15,6 @@ struct NotePageView: View {
     @FocusState private var typing: String?
     /// The friend or day tray a line's menu opened.
     @State private var tray: NoteLineTray.Pick?
-    /// "＋ Note" has put the keyboard on the last line. It does so once: not again after the crisis screen closes.
-    @State private var typingStarted = false
 
     var body: some View {
         ScrollView {
@@ -31,20 +27,17 @@ struct NotePageView: View {
         .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
             Chip(systemImage: "chevron.left", label: "Notes") { dismiss() }
             Spacer()
-            // A day never saved has nothing to delete.
-            if store.page?.version != nil {
-                Menu {
-                    Button("Delete note", systemImage: "trash", role: .destructive) {
-                        typing = nil
-                        Task { if await store.delete() { dismiss() } }
-                    }
-                } label: {
-                    Chip(systemImage: "ellipsis", label: "More")
+            Menu {
+                Button("Delete note", systemImage: "trash", role: .destructive) {
+                    typing = nil
+                    Task { if await store.delete() { dismiss() } }
                 }
-                .buttonStyle(.plain)
-                // A second Delete note while the first is out would send it twice.
-                .disabled(store.deleting)
+            } label: {
+                Chip(systemImage: "ellipsis", label: "More")
             }
+            .buttonStyle(.plain)
+            // A second Delete note while the first is out would send it twice.
+            .disabled(store.deleting)
         }
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
@@ -52,16 +45,7 @@ struct NotePageView: View {
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .task {
-            await store.load()
-            // "＋ Note": the keyboard on the last line once the push has ended and the lines are on screen (focus asked
-            // for sooner may not take on a phone), unless a line has it by then.
-            guard startsTyping, !typingStarted else { return }
-            try? await Task.sleep(for: .milliseconds(450))
-            guard !Task.isCancelled else { return }
-            typingStarted = true
-            if typing == nil { typing = store.lines.last?.id }
-        }
+        .task { await store.load() }
         .onChange(of: typing) { left, _ in if let left { store.leave(left) } }
         .onChange(of: store.moved) { _, moved in if let moved, typing == moved.from { typing = moved.to } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
@@ -70,21 +54,10 @@ struct NotePageView: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch store.state {
-        case .loading:
-            ProgressView().frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
-        case .failed:
-            VStack(spacing: NudgeSpace.m) {
-                Text("Couldn't open this note.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
-                NudgeButton("Try again", kind: .outlined) { Task { await store.load() } }.fixedSize()
-            }
-            .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
-        case .loaded:
-            Text(NotePage.heading(store.day)).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                ForEach(store.lines) { line in self.line(line) }
-            }
+        Text(NotePage.heading(store.day)).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            ForEach(store.lines) { line in self.line(line) }
         }
     }
 
@@ -97,23 +70,17 @@ struct NotePageView: View {
                 .font(NoteLineFont.words).foregroundStyle(NudgeColor.ink)
                 .focused($typing, equals: typed.id)
             if !typed.isBlank {
-                let saved = savedLine(typed.id)
+                let saved = store.saved(typed.id)
                 let offered = offered(saved)
                 let tags = tags(saved, offered: offered)
                 // A line the server doesn't have yet has no menus: a change to it would find no line.
-                let known = store.page?.lines.contains { $0.id == typed.id } == true
+                let known = store.page.lines.contains { $0.id == typed.id }
                 NoteLine(
                     tags: tags, dates: dates(saved), offersSplit: offersSplit(typed, tags),
                     act: known ? acting(on: saved, offered: offered.mapValues { $0.map(\.id) }) : nil
                 ) { EmptyView() }
             }
         }
-    }
-
-    /// The line as the server last sent it; a line not saved yet has no tags or dates.
-    private func savedLine(_ id: String) -> NotePage.Line {
-        store.page?.lines.first { $0.id == id }
-            ?? NotePage.Line(id: id, text: "", writtenOn: store.day, tags: [], unsure: [], me: nil, dates: [])
     }
 
     private func acting(on line: NotePage.Line, offered: [String: [String]]) -> (NoteLineAction) -> Void {
@@ -128,7 +95,7 @@ struct NotePageView: View {
             return
         }
         switch line.ask(action, offered: offered) {
-        case .send(let change): Task { await store.change(line.id, change) }
+        case .send(let change): Task { await store.change([.init(line: line.id, change: change)]) }
         case .pickWho(let replacing):
             typing = nil
             tray = .who(line: line.id, replacing: replacing)
@@ -147,10 +114,11 @@ struct NotePageView: View {
                 self.tray = nil
                 switch tray {
                 case .who(let line, let replacing):
-                    guard let change = savedLine(line).picked(picked, replacing: replacing) else { return }
-                    Task { await store.change(line, change) }
+                    guard let change = store.saved(line).picked(picked, replacing: replacing) else { return }
+                    Task { await store.change([.init(line: line, change: change)]) }
                 case .day(let line, let place, _):
-                    Task { await store.change(line, NoteLineChange(date: .init(place: place, to: .on(picked)))) }
+                    let change = NoteLineChange(date: .init(place: place, to: .on(picked)))
+                    Task { await store.change([.init(line: line, change: change)]) }
                 }
             }
             .id(tray.id)
@@ -182,7 +150,6 @@ struct NotePageView: View {
 
     /// The split's Undo, or why the page isn't saved, over the bottom of the page.
     @ViewBuilder private var problem: some View {
-        let note = store.isToday ? "Today's note" : "This note"
         // A save that failed says so over Undo. Undo shows over a menu change that failed earlier, which comes back
         // once Undo goes.
         if let split = store.split, store.problem == nil || store.changeFailed {
@@ -207,10 +174,10 @@ struct NotePageView: View {
                 }
                 .buttonStyle(.plain)
             case .full:
-                Toast("\(note) is full", detail: "Delete some lines to add more.")
+                Toast("This note is full", detail: "Delete some lines to add more.")
             case .inRecentlyDeleted:
                 Toast(
-                    "\(note) is in Recently deleted", detail: "Restore it to add to it.",
+                    "This note is in Recently deleted", detail: "Restore it to add to it.",
                     next: .init("Restore") { Task { await store.restore() } })
             case nil:
                 EmptyView()

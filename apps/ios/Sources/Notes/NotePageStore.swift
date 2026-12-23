@@ -3,16 +3,10 @@ import NudgeUI
 import Observation
 import os
 
-/// One day's page as you type it (spec 015, "What you can do" 1; plan.md "Saving and tagging"): read from GET
-/// /v1/notes/:day, saved with PUT a moment after typing stops, and read again a few seconds later so Nudge's tags show.
-/// A day with no note reads as an empty page; the first save makes it.
+/// One note on its own screen, as you type it (spec 015, "One running list"; plan.md "Saving and tagging"): it opens
+/// with the words the list has, reads them again from GET /v1/notes/one/:id, saves with PUT a moment after typing stops,
+/// and is read again a few seconds later so Nudge's tags show.
 @MainActor @Observable final class NotePageStore {
-    enum State: Equatable {
-        case loading
-        case loaded
-        case failed
-    }
-
     /// A line as typed: the server's id, or a new one the app made.
     struct Typed: Equatable, Identifiable {
         let id: String
@@ -26,19 +20,25 @@ import os
     enum Problem: Equatable {
         case couldntSave
         /// A change from a line's menu didn't get through: Try again sends it again.
-        case couldntChange(line: String, NoteLineChange)
+        case couldntChange([LineChange])
         case full
         case inRecentlyDeleted
         /// Delete note didn't get through: the page stays, and Try again sends it again.
         case couldntDelete
     }
 
+    /// A change from the note's menus, and the line it's for.
+    struct LineChange: Equatable {
+        let line: String
+        let change: NoteLineChange
+    }
+
+    let id: String
     let day: String
-    private(set) var state = State.loading
     /// The server's latest answer: each line's tags and dates by id, and the version the next save starts from.
-    private(set) var page: NotePage?
+    private(set) var page: NotePage
     /// The lines as typed, ending with an empty one where new words go.
-    private(set) var lines: [Typed] = [.empty()]
+    private(set) var lines: [Typed]
     private(set) var problem: Problem?
     /// The last Split into lines, while its Undo shows.
     private(set) var split: Split?
@@ -89,27 +89,46 @@ import os
     private var changing: Task<Void, Never>?
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    init(api: Client, day: String, clock: any Clock<Duration> = ContinuousClock()) {
+    init(api: Client, note: Note, clock: any Clock<Duration> = ContinuousClock()) {
         self.api = api
-        self.day = day
         self.clock = clock
+        id = note.id
+        day = note.day
+        page = NotePage(note)
+        lines = note.lines.map { Typed(id: $0.id, text: $0.text) } + [.empty()]
+        seen = Set(note.lines.map(\.id))
     }
 
-    var isToday: Bool { day == NudgeDay.of(.now) }
+    /// The note as it stands here, with the words typed since the last save: what the list shows once it's left.
+    var note: Note {
+        Note(
+            id: id, day: day, version: page.version,
+            lines: lines.filter { !$0.isBlank }.map { typed in
+                var line = saved(typed.id)
+                line.text = typed.text
+                return line
+            })
+    }
 
-    /// The page as the server has it. While something typed is unsaved, the save coming up reads it again instead.
+    /// A line as the server last sent it; one not saved yet has no tags or dates.
+    func saved(_ line: String) -> NotePage.Line {
+        page.lines.first { $0.id == line }
+            ?? NotePage.Line(id: line, text: "", writtenOn: day, tags: [], unsure: [], me: nil, dates: [])
+    }
+
+    /// The note as the server has it; what's here stays when it can't be read. While something typed is unsaved, the save
+    /// coming up reads it again instead. A new note isn't there yet.
     func load() async {
-        guard state != .loaded || (!edited && saving == nil) else { return }
+        guard page.version != nil, !edited, saving == nil else { return }
         let before = sends
         do {
             let read = try await read()
             guard !edited, saving == nil, sends == before else { return }
             adopt(read, words: true)
-            state = .loaded
         } catch {
             guard !Task.isCancelled else { return }
-            Self.log.error("GET /v1/notes/:day failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
-            if state != .loaded { state = .failed }
+            Self.log.error(
+                "GET /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
         }
     }
 
@@ -140,13 +159,14 @@ import os
         lines.remove(at: at)
     }
 
-    /// A change from a line's menu (PATCH /v1/notes/lines/:id), once what's typed is saved, so a new line is on the
-    /// server first. The answer is the page with the line's tags and dates as they are now; its version doesn't move.
-    func change(_ line: String, _ change: NoteLineChange) async {
+    /// A change from the note's menus, on each line it's for (PATCH /v1/notes/lines/:id), once what's typed is saved, so
+    /// a new line is on the server first. The answer is the note with its tags and dates as they are now; its version
+    /// doesn't move. When one doesn't get through, it and those after it wait for Try again.
+    func change(_ changes: [LineChange]) async {
         let before = changing
         let task = Task {
             await before?.value
-            await send(line, change)
+            await send(changes)
         }
         changing = task
         await task.value
@@ -154,10 +174,10 @@ import os
 
     /// Try again on "Couldn't save": the menu change that didn't get through, or the page.
     func tryAgain() async {
-        if case .couldntChange(let line, let change) = problem {
+        if case .couldntChange(let changes) = problem {
             // The toast goes while it's out, so a second tap doesn't send it twice.
             problem = nil
-            await self.change(line, change)
+            await change(changes)
         } else {
             await save()
         }
@@ -230,7 +250,7 @@ import os
     /// Saves the page as typed, after any save still out.
     func save() async {
         while let out = saving { await out.value }
-        guard edited, state == .loaded, !deleted else { return }
+        guard edited, !deleted else { return }
         // The task clears `saving` itself, so whichever waiter wakes first sees the save as done.
         let task = Task {
             await send(tries: 2)
@@ -250,7 +270,7 @@ import os
         guard !edited else { return false }
         rereading?.cancel()
         do {
-            guard case .noContent = try await api.deleteNote(path: .init(day: day)) else { throw Refused() }
+            guard case .noContent = try await api.deleteOneNote(path: .init(id: id)) else { throw Refused() }
             deleted = true
             edited = false
             waiting?.cancel()
@@ -258,7 +278,7 @@ import os
             return true
         } catch {
             Self.log.error(
-                "DELETE /v1/notes/:day failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+                "DELETE /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
             problem = .couldntDelete
             return false
         }
@@ -266,45 +286,49 @@ import os
 
     private struct Refused: Error {}
 
-    /// Restore on "Today's note is in Recently deleted": its lines come back, with what was typed since.
+    /// Restore on "This note is in Recently deleted": its lines come back, with what was typed since.
     func restore() async {
         // A second tap while the first is out would merge and save what was typed twice.
         guard problem == .inRecentlyDeleted, !restoring else { return }
         restoring = true
         defer { restoring = false }
         do {
-            let restored = try NotePage(await api.restoreNote(path: .init(day: day)).ok.body.json)
+            let restored = try NotePage(await api.restoreOneNote(path: .init(id: id)).ok.body.json)
             problem = nil
             // Lines shown here before the page was deleted elsewhere come back, rather than read as deleted here. A
             // line in the last page read here and gone from this one was deleted here, and stays gone.
-            seen.subtract(Set(restored.lines.map(\.id)).subtracting(page?.lines.map(\.id) ?? []))
+            seen.subtract(Set(restored.lines.map(\.id)).subtracting(page.lines.map(\.id)))
             catchUp(restored)
             await save()
         } catch {
             Self.log.error(
-                "POST /v1/notes/:day/restore failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+                "POST /v1/notes/one/:id/restore failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
             problem = .couldntSave
         }
     }
 
     // MARK: Saving
 
-    private func send(_ line: String, _ change: NoteLineChange) async {
+    private func send(_ changes: [LineChange]) async {
         // A change on a piece ends the split's Undo, which would delete the piece with its change.
-        if split?.pieces.contains(line) == true { split = nil }
+        if let split, changes.contains(where: { split.pieces.contains($0.line) }) { self.split = nil }
         await flush()
         // A read out now would land with the tags from before this change.
         sends += 1
+        var left = changes
         do {
-            let answer = try await api.changeNoteLine(path: .init(id: line), body: .json(change.body)).ok.body.json
-            adopt(try NotePage(answer), words: !edited && saving == nil)
+            while let next = left.first {
+                let answer = try await api.changeNoteLine(path: .init(id: next.line), body: .json(next.change.body))
+                adopt(try NotePage(answer.ok.body.json), words: !edited && saving == nil)
+                left.removeFirst()
+            }
             // Only this change's own toast goes: a typing save that failed still says so.
             if changeFailed { problem = nil }
         } catch {
             Self.log.error(
                 "PATCH /v1/notes/lines/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
             // A full page or one in Recently deleted keeps its own toast, with Restore.
-            if problem != .full, problem != .inRecentlyDeleted { problem = .couldntChange(line: line, change) }
+            if problem != .full, problem != .inRecentlyDeleted { problem = .couldntChange(left) }
         }
     }
 
@@ -328,11 +352,11 @@ import os
         edited = false
         sends += 1
         let sent = lines.filter { !$0.isBlank }
-        let new = Set(sent.filter { line in page?.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
-        let body = Operations.saveNote.Input.Body.jsonPayload(
-            version: page?.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
+        let new = Set(sent.filter { line in page.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
+        let body = Operations.saveOneNote.Input.Body.jsonPayload(
+            version: page.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
         do {
-            switch try await api.saveNote(path: .init(day: day), body: .json(body)) {
+            switch try await api.saveOneNote(path: .init(id: id), body: .json(body)) {
             case .ok(let ok):
                 let answer = try ok.body.json
                 adopt(try NotePage(answer), words: !edited)
@@ -357,7 +381,8 @@ import os
             default: problem = .couldntSave
             }
         } catch {
-            Self.log.error("PUT /v1/notes/:day failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
+            Self.log.error(
+                "PUT /v1/notes/one/:id failed: \(String(describing: Swift.type(of: error)), privacy: .public)")
             problem = .couldntSave
         }
         // Not saved: the words wait for Try again or the next keystroke.
@@ -401,7 +426,7 @@ import os
     /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
     /// never had join after the line they follow there, so the next save keeps both.
     private func catchUp(_ read: NotePage) {
-        let before = Dictionary(uniqueKeysWithValues: (page?.lines ?? []).map { ($0.id, $0.text) })
+        let before = Dictionary(uniqueKeysWithValues: page.lines.map { ($0.id, $0.text) })
         let theirs = Dictionary(uniqueKeysWithValues: read.lines.map { ($0.id, $0.text) })
         var merged = lines.compactMap { line -> Typed? in
             guard before[line.id] == line.text else { return line }
@@ -432,6 +457,11 @@ import os
     }
 
     private func read() async throws -> NotePage {
-        try NotePage(await api.getNote(path: .init(day: day)).ok.body.json)
+        try NotePage(await api.getOneNote(path: .init(id: id)).ok.body.json)
     }
+}
+
+extension NotePageStore: Hashable {
+    nonisolated static func == (a: NotePageStore, b: NotePageStore) -> Bool { a === b }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }

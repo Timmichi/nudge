@@ -50,27 +50,33 @@ struct NotePage: Codable, Equatable {
         self = try JSONDecoder().decode(Self.self, from: JSONEncoder().encode(answer))
     }
 
-    /// What a note goes by, on its page, in the Notes list and in Recently deleted: its day, "Tuesday, Dec 22".
+    init(_ note: Note) {
+        day = note.day
+        version = note.version
+        lines = note.lines
+    }
+
+    /// What a note goes by in Recently deleted: its day, "Tuesday, Dec 22".
     static func heading(_ day: String) -> String { Line.LineDate.format(day, "EEEE, MMM d") }
 }
 
 extension NotePage.Line.LineDate {
-    /// On the chip (spec 015, "See and fix a date"): "Mon Jan 4", "Jan 3 to 10", "Week of Dec 28", "January".
+    /// On the chip (spec 015, "See and fix a date"): "Mon, Jan 4", "Jan 3 to 10", "Week of Dec 28", "January".
     var shown: String {
         switch span {
         case "week": return "Week of \(Self.format(on, "MMM d"))"
         case "month": return Self.format(on, "MMMM")
         case "days":
-            guard let until else { return Self.format(on, "EEE MMM d") }
+            guard let until else { return Self.format(on, "EEE, MMM d") }
             let sameMonth = until.prefix(7) == on.prefix(7)
             return "\(Self.format(on, "MMM d")) to \(Self.format(until, sameMonth ? "d" : "MMM d"))"
-        default: return Self.format(on, "EEE MMM d")
+        default: return Self.format(on, "EEE, MMM d")
         }
     }
 
     /// Over the date's menu: the day the line was written, which the date was read against.
     func reading(writtenOn: String) -> String {
-        "From a line written \(Self.format(writtenOn, "EEE MMM d")). Reads as \(shown)."
+        "From a line written \(Self.format(writtenOn, "EEE, MMM d")). Reads as \(shown)."
     }
 
     /// A calendar day ("2026-12-28") in the given pattern, read and written in UTC so no time zone moves it.

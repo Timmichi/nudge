@@ -38,7 +38,7 @@ import Testing
     }
 
     private static let page =
-        #"{"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"P","#
+        #"{"id":"n","day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"P","#
         + #""writtenOn":"2026-12-21","tags":[],"unsure":[],"me":null,"dates":[],"known":null}],"crisis":CRISIS}"#
 
     /// A page with the paragraph on line "a", loaded, then split.
@@ -46,14 +46,16 @@ import Testing
         NotePageStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+                accessToken: { realToken }), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []),
+            clock: ManualClock())
     }
 
     private static func split(_ server: FakeServer) async -> NotePageStore {
         let store = NotePageStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+                accessToken: { realToken }), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []),
+            clock: ManualClock())
         await store.load()
         await store.splitLine("a")
         return store
@@ -81,7 +83,7 @@ import Testing
         let server = FakeServer([Self.answer(), .offline, Self.answer("Had coffee with Noah today.")])
         let store = Self.store(server)
         await store.load()
-        await store.change("a", .init(tags: .init(add: ["noah"])))
+        await store.change([.init(line: "a", change: .init(tags: .init(add: ["noah"])))])
         await store.splitLine("a")
         #expect(server.requests.last?.method == .put)
         #expect(store.split?.pieces.count == 4)
@@ -94,7 +96,8 @@ import Testing
         let store = NotePageStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+                accessToken: { realToken }), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []),
+            clock: ManualClock())
         await store.load()
         let splitting = Task { await store.splitLine("a") }
         await saving.sent()
@@ -110,7 +113,7 @@ import Testing
     // Break: splitting a line whose words about self-harm showed the crisis screen when typed showing it again,
     // because the server reads the pieces as new lines.
     @Test func splittingDoesntShowTheCrisisScreenAgain() async throws {
-        let server = FakeServer([.json(.ok, #"{"day":"2026-12-21","version":null,"lines":[]}"#)])
+        let server = FakeServer([.json(.ok, #"{"id":"n","day":"2026-12-21","version":null,"lines":[]}"#)])
         let store = Self.store(server)
         await store.load()
         let id = try #require(store.lines.first).id
@@ -131,7 +134,7 @@ import Testing
         let store = await Self.split(server)
         let piece = try #require(store.split?.pieces[1])
         server.then(Self.answer("Had coffee with Noah today."))
-        await store.change(piece, .init(tags: .init(add: ["noah"])))
+        await store.change([.init(line: piece, change: .init(tags: .init(add: ["noah"])))])
         #expect(store.split == nil)
     }
 
