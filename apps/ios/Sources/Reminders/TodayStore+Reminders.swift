@@ -73,7 +73,7 @@ extension TodayStore {
     }
 
     /// The pencil on a tray row, or a reminder tapped in Coming up: its card, to change it. With other words than
-    /// its own (`what`), or on the picker for what was tapped (the time, the name or the face).
+    /// its own (`what`), or on the day picker for its time.
     func editReminder(_ reminder: ReminderItem, what: String? = nil, page: ReminderPage? = nil) {
         sheet = .editReminder(reminder, what: what, page: page)
     }

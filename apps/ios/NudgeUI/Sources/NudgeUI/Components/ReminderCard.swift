@@ -3,12 +3,12 @@ import SwiftUI
 /// The reminder card's fields (spec F11a; design A, board "Exploring · when a reminder pings", approved by Tim on
 /// 2026-12-22): under the card's title, which holds its words as a promise card's does, the friend its words name
 /// beside "+ Details", then one card with the day and its pings. No picking a friend: a name in the words brings its
-/// face, and × takes it off (Tim, 2026-12-22; board "One job each"). Each ping is a sentence counted from the day ("Pings you the day before",
-/// its date and time under it); with none, "No ping" and "+ Add a ping"; with No day yet, the day row alone. Details
-/// waits behind "+ Details" until used (shown from the start when it has something). The card keeps one height from the
-/// start, with room for Details, so nothing jumps when it opens. Made by hand it sits in a `NudgeSheet`, its words the
-/// sheet's `editableTitle` (`titleLimit: .reminder`), with `ReminderCardButtons` as its footer. The rows are drawn
-/// only: each tap goes to its closure, and the screen opens the picker tray.
+/// face, and × takes it off (Tim, 2026-12-22; board "One job each"). Each ping is a sentence counted from the day
+/// ("Pings you the day before", its date and time under it); with none, "No ping" and "+ Add a ping"; with No day yet,
+/// the day row alone. Details waits behind "+ Details" until used (shown from the start when it has something). The
+/// card keeps one height from the start, with room for Details, so nothing jumps when it opens. Made by hand it sits in
+/// a `NudgeSheet`, its words the sheet's `editableTitle` (`titleLimit: .reminder`), with `ReminderCardButtons` as its
+/// footer. The rows are drawn only: each tap goes to its closure, and the screen opens the picker tray.
 public struct ReminderFields<Details: View>: View {
     let details: Details
     let day: String?
@@ -108,19 +108,20 @@ private struct FriendChip: View {
     var body: some View {
         HStack(spacing: 6) {
             PersonPhoto(name: person.name, photo: person.photo, size: 24).accessibilityHidden(true)
-            Text(person.calledBy).font(NudgeFont.body(13.5, .bold, relativeTo: .subheadline))
+            Text(person.calledBy).font(NudgeFont.body(13.5, .bold, relativeTo: .subheadline)).lineLimit(1)
                 .foregroundStyle(NudgeColor.ink)
+        }
+        // Room for the ×, which is drawn small with the full 44 to tap.
+        .padding(.leading, NudgeSpace.s).padding(.trailing, 38).frame(minHeight: 34)
+        .overlay(alignment: .trailing) {
             Button(action: remove) {
                 Image(systemName: "xmark").font(NudgeFont.body(11, .bold, relativeTo: .subheadline))
                     .foregroundStyle(NudgeColor.inkSoft)
-                    // Drawn small; the tap area is the full 44.
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, -14).padding(.vertical, -5)
             .accessibilityLabel("Remove \(person.calledBy)")
         }
-        .padding(.leading, NudgeSpace.s).padding(.trailing, NudgeSpace.m).frame(minHeight: 34)
         .background(NudgeColor.paper, in: Capsule())
         .overlay(Capsule().strokeBorder(NudgeColor.line))
     }
