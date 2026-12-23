@@ -431,7 +431,7 @@ final class ReminderJourneyTests: XCTestCase {
         app.buttons["+ Details"].tap()
         app.typeText("Ask about the cleaning")
         attachScreenshot(named: "20-details-short")
-        app.typeText(" and whether they can do a morning after the holidays, and bring the new insurance card")
+        app.typeText(" and whether they can do a morning after the holidays, and bring my new insurance card")
         let field = app.descendants(matching: .any).matching(
             NSPredicate(format: "value BEGINSWITH %@", "Ask about the cleaning")
         ).firstMatch
