@@ -31,10 +31,10 @@ export const CHAT_DAILY_CAP = 100;
 export const READ_DAILY_CAP = 100;
 export const MONTHLY_CAP = 20_000;
 
-export type Purpose = "nightly_nudges" | "reroll" | "text_draft" | "tell" | "tidy" | "screen" | "read_lines";
-// The calls with a day's count of their own: the chat's (tell and Tidy) and Notes' reading call. The rest share the 40.
+export type Purpose = "nightly_nudges" | "reroll" | "text_draft" | "tell" | "tidy" | "screen" | "read_lines" | "look_up";
+// The calls with a day's count of their own: the chat's (tell, the calls asking for look-ups, and Tidy) and Notes' reading call. The rest share the 40.
 const OWN_DAY: { purposes: Purpose[]; cap: number }[] = [
-  { purposes: ["tell", "tidy"], cap: CHAT_DAILY_CAP },
+  { purposes: ["tell", "look_up", "tidy"], cap: CHAT_DAILY_CAP },
   { purposes: ["read_lines"], cap: READ_DAILY_CAP },
 ];
 // off_topic, cannot_help and crisis are the agent's answers (specs/010-nudge-agent); blocked is a safety check that
@@ -52,7 +52,8 @@ export type CallResult =
 
 // The calls that count towards a cap: Anthropic answered (and charged for it), whatever the answer was. A failed
 // call (an outage, a timeout) and a capped one cost nothing and don't count. The safety check beside a message is
-// logged with its cost but never counts: one message is one call (specs/010-nudge-agent, decision 4).
+// logged with its cost but never counts: one message is one call
+// (specs/010-nudge-agent, decision 4), and one more for each round of look-ups.
 const COUNTED = "result in ('ok', 'refused', 'bad_answer', 'off_topic', 'cannot_help', 'crisis') and purpose <> 'screen'";
 
 export interface AiUser {
@@ -112,6 +113,20 @@ export interface Call {
   durationMs?: number | undefined;
   // A safety check that went out twice (screenOnce): won on the copy whose answer was used, lost on the other.
   hedge?: "won" | "lost" | undefined;
+  // What a look_up call's look-ups were and gave back, never a word searched for or found (logged past the 14 days).
+  lookups?: LookupLog[] | undefined;
+}
+
+// One look-up as it's logged: which tool, how many words it searched for, which friends (ids, or "all"), how much came
+// back, how long it took, and whether it ran.
+export interface LookupLog {
+  tool: string;
+  words: number;
+  friend: string[] | "all";
+  found: number;
+  chars: number;
+  ms: number;
+  ok: boolean;
 }
 
 // Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
@@ -121,13 +136,13 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
   const price = pricesFor(call.inputTokens + written + read);
   await db.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id,
-                           action_id, input_text, output_text, duration_ms, hedge)
+                           action_id, input_text, output_text, duration_ms, hedge, lookups)
      values ((select id from users where id = $1), $2, $3, $4::int + $15::int + $17::int, $5::int,
              trim_scale(($4::int * $6::numeric + $5::int * $7::numeric + $15::int * $16::numeric + $17::int * $18::numeric)
                         / 1000000), $8, $9,
              (select id from bubbles where id = $10::uuid), $11::uuid,
              -- An account deleted while its call was out keeps no words (ai_calls_words).
-             (select $12::text from users where id = $1), (select $13::text from users where id = $1), $14::int, $19)`,
+             (select $12::text from users where id = $1), (select $13::text from users where id = $1), $14::int, $19, $20::jsonb)`,
     [
       call.userId,
       call.purpose,
@@ -148,6 +163,7 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
       read,
       price.cacheRead,
       call.hedge ?? null,
+      call.lookups === undefined ? null : JSON.stringify(call.lookups),
     ],
   );
 }

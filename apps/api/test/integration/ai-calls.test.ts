@@ -24,11 +24,11 @@ async function newUser(): Promise<AiUser> {
   return { id, timeZone: "America/New_York" };
 }
 
-// `count` calls already made at `at`, by `userId` (null: a deleted account's); a tell call has its message's actionId.
+// `count` calls already made at `at`, by `userId` (null: a deleted account's); a tell or look_up call has its message's actionId.
 const made = (userId: string | null, count: number, result: string, at: string, purpose = "nightly_nudges") =>
   pool.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, action_id)
-     select $1, $5, 'claude-haiku-5-5', 1500, 400, 0.00035, $2, $3, case when $5 = 'tell' then gen_random_uuid() end
+     select $1, $5, 'claude-haiku-5-5', 1500, 400, 0.00035, $2, $3, case when $5 in ('tell', 'look_up') then gen_random_uuid() end
      from generate_series(1, $4)`,
     [userId, result, at, count, purpose],
   );
@@ -144,6 +144,17 @@ describe("capHit", () => {
     await made(other.id, 39, "ok", "2031-03-14T13:00:00Z", "reroll");
     await made(other.id, 1, "ok", "2031-03-14T13:00:00Z", "nightly_nudges");
     expect([await capHit(pool, other, NOW, "nightly_nudges"), await capHit(pool, other, NOW, "tell")]).toEqual(["day", null]);
+  });
+
+  // Spec 010, "The loop": "Each call counts toward the 100 a day and the month." Break: look_up left with the other 40,
+  // so look-ups use up tomorrow's nudges and never the chat's day.
+  it("count a call that asked for look-ups in the chat's 100", async () => {
+    const user = await newUser();
+    await made(user.id, 49, "ok", "2031-03-14T13:00:00Z", "tell");
+    await made(user.id, 50, "ok", "2031-03-14T13:00:00Z", "look_up");
+    expect([await capHit(pool, user, NOW, "tell"), await capHit(pool, user, NOW, "reroll")]).toEqual([null, null]);
+    await made(user.id, 1, "ok", "2031-03-14T13:00:00Z", "look_up");
+    expect([await capHit(pool, user, NOW, "tell"), await capHit(pool, user, NOW, "reroll")]).toEqual(["day", null]);
   });
 
   // Spec 015, "Limits": Notes' reading call has 100 a day of its own, apart from the chat's and the other 40. Break: the

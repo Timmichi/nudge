@@ -52,7 +52,7 @@ change nothing the chat does until L6 offers the tools.
   friend labels), and the staging probe: the chat request with the four tools and with `tool_choice: none` still
   compiles beside the answer form. Shows: an unknown label, a 41-character word, 6 words and an unreadable `when` each
   give the error result's words; the probe's result in the PR.
-- [ ] **L2. `ai_calls`: `look_up` and `lookups`** (migration), `look_up` counted in the chat's 100 a day
+- [x] **L2. `ai_calls`: `look_up` and `lookups`** (migration), `look_up` counted in the chat's 100 a day
   (`capHit`). Shows: a `look_up` row counts toward the day and the month; `lookups` survives the 14-day wipe and holds
   no words.
 - [ ] **L3. `find_notes`** (`notes/for-ai.ts`, beside `chatLinesAbout`). Shows: B never gets A's lines; every
