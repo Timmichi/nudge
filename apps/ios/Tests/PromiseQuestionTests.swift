@@ -134,6 +134,24 @@ import Testing
         #expect(transport.requests.filter { $0.method == .post }.count == 3)
     }
 
+    // Try again is sending something else first when you change the reminder. Break: the promise still going out after it,
+    // from the old words.
+    @Test func changingTheReminderWhileTryAgainIsSendingEndsItToo() async throws {
+        let first = FakeServer.Held(.json(.internalServerError, "{}"))
+        let (store, transport) = await asked("Call Sam", then: Array(repeating: .offline, count: 6) + [.held(first)])
+        let other = ReminderItem(
+            id: "r2", friendId: nil, what: "Water plants", details: "", happensOn: nil, day: "2026-12-22", pings: [])
+        await store.changeWords(other, from: "Water plants", to: "Water the plants")
+        Task { await store.promiseAsked(on: "2026-12-22") }
+        #expect(await eventually { transport.requests.count == 7 && store.question == nil })
+        let sending = Task { await store.tryAgain() }
+        await first.sent()
+        store.dropPromise(insteadOf: "r1")
+        first.release()
+        await sending.value
+        #expect(transport.requests.filter { $0.method == .post }.count == 3)
+    }
+
     // Break: the question following you to another sheet, or its own day picker ending it.
     @Test func movingOnEndsItAndPickingADayDoesnt() async throws {
         let (store, _) = await asked("Pick up Sam's jersey")

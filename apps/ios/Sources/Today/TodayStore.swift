@@ -131,6 +131,8 @@ import SwiftUI
     let retryPause: Duration
     /// The saves behind "Couldn't save · Try again", each sent again with the same ids; `words` for a sheet's change.
     private var retries: [(bubble: String?, words: String?, send: () async -> Void)] = []
+    /// Those Try again is sending, still to go out.
+    private var resending: [(bubble: String?, words: String?, send: () async -> Void)] = []
     /// Each bubble's changes from its sheet, saved in the background, while it's open or a save is still out.
     var inPlace: [String: InPlaceEdits] = [:]
     /// Each promise's reminder as a save this run answered it (a switch, its pings, a move), for a promise past
@@ -648,10 +650,11 @@ import SwiftUI
 
     /// "Couldn't save · Try again": every save that didn't get through, sent again.
     func tryAgain() async {
-        let waiting = retries
+        resending += retries
         retries = []
         pill = nil
-        for retry in waiting { await retry.send() }
+        // One at a time: a change made meanwhile can still drop one that hasn't gone out.
+        while !resending.isEmpty { await resending.removeFirst().send() }
         // Some still couldn't get through: Try again stays on offer.
         if let words = retries.lazy.compactMap(\.words).first {
             show(.couldntSaveChange(words))
@@ -684,6 +687,7 @@ import SwiftUI
     /// The reminder was changed, done or deleted: Promise it, waiting to be tried again, would make the promise from its
     /// old words and delete it.
     func dropPromise(insteadOf reminderId: String) {
+        resending.removeAll { $0.bubble == Self.promise(insteadOf: reminderId) }
         guard retries.contains(where: { $0.bubble == Self.promise(insteadOf: reminderId) }) else { return }
         retries.removeAll { $0.bubble == Self.promise(insteadOf: reminderId) }
         if retries.isEmpty, pill?.kind == .couldntSave { pill = nil }
