@@ -40,7 +40,8 @@ public struct PickerTray<Picker: View>: View {
     public var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
         VStack(spacing: 0) {
-            EditBar(title: title, detail: detail, systemImage: systemImage, cancel: cancel, keep: keep)
+            // As the tray glides to another height, a × or ✓ just tapped moves with the bar instead of coming loose.
+            EditBar(title: title, detail: detail, systemImage: systemImage, cancel: cancel, keep: keep).geometryGroup()
             picker
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.m).padding(.bottom, NudgeSpace.xxl)
         }
