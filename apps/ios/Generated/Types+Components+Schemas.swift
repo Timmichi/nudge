@@ -855,6 +855,31 @@ extension Components {
             internal var remind: Components.Schemas.RegularInput.remindPayload
             /// - Remark: Generated from `#/components/schemas/RegularInput/endedAt`.
             internal var endedAt: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RegularInput/recent`.
+            internal struct recentPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RegularInput/recent/done`.
+                internal var done: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/RegularInput/recent/of`.
+                internal var of: Swift.Int
+                /// Creates a new `recentPayload`.
+                ///
+                /// - Parameters:
+                ///   - done:
+                ///   - of:
+                internal init(
+                    done: Swift.Int,
+                    of: Swift.Int
+                ) {
+                    self.done = done
+                    self.of = of
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case done
+                    case of
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RegularInput/recent`.
+            internal var recent: Components.Schemas.RegularInput.recentPayload?
             /// Creates a new `RegularInput`.
             ///
             /// - Parameters:
@@ -868,6 +893,7 @@ extension Components {
             ///   - next:
             ///   - remind:
             ///   - endedAt:
+            ///   - recent:
             internal init(
                 id: Swift.String,
                 friendIds: [Swift.String],
@@ -878,7 +904,8 @@ extension Components {
                 words: Swift.String,
                 next: Swift.String? = nil,
                 remind: Components.Schemas.RegularInput.remindPayload,
-                endedAt: Swift.String? = nil
+                endedAt: Swift.String? = nil,
+                recent: Components.Schemas.RegularInput.recentPayload? = nil
             ) {
                 self.id = id
                 self.friendIds = friendIds
@@ -890,6 +917,7 @@ extension Components {
                 self.next = next
                 self.remind = remind
                 self.endedAt = endedAt
+                self.recent = recent
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -902,6 +930,7 @@ extension Components {
                 case next
                 case remind
                 case endedAt
+                case recent
             }
         }
         /// - Remark: Generated from `#/components/schemas/AgentAnswerInput`.
@@ -2132,6 +2161,31 @@ extension Components {
             internal var remind: Components.Schemas.Regular.remindPayload
             /// - Remark: Generated from `#/components/schemas/Regular/endedAt`.
             internal var endedAt: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Regular/recent`.
+            internal struct recentPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Regular/recent/done`.
+                internal var done: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Regular/recent/of`.
+                internal var of: Swift.Int
+                /// Creates a new `recentPayload`.
+                ///
+                /// - Parameters:
+                ///   - done:
+                ///   - of:
+                internal init(
+                    done: Swift.Int,
+                    of: Swift.Int
+                ) {
+                    self.done = done
+                    self.of = of
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case done
+                    case of
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Regular/recent`.
+            internal var recent: Components.Schemas.Regular.recentPayload?
             /// Creates a new `Regular`.
             ///
             /// - Parameters:
@@ -2145,6 +2199,7 @@ extension Components {
             ///   - next:
             ///   - remind:
             ///   - endedAt:
+            ///   - recent:
             internal init(
                 id: Swift.String,
                 friendIds: [Swift.String],
@@ -2155,7 +2210,8 @@ extension Components {
                 words: Swift.String,
                 next: Swift.String? = nil,
                 remind: Components.Schemas.Regular.remindPayload,
-                endedAt: Swift.String? = nil
+                endedAt: Swift.String? = nil,
+                recent: Components.Schemas.Regular.recentPayload? = nil
             ) {
                 self.id = id
                 self.friendIds = friendIds
@@ -2167,6 +2223,7 @@ extension Components {
                 self.next = next
                 self.remind = remind
                 self.endedAt = endedAt
+                self.recent = recent
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -2179,6 +2236,7 @@ extension Components {
                 case next
                 case remind
                 case endedAt
+                case recent
             }
         }
         /// - Remark: Generated from `#/components/schemas/AgentAnswer`.

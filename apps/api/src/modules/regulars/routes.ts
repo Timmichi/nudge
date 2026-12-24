@@ -33,6 +33,7 @@ const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminde
   .extend({ remove: z.array(z.enum(["time"])).max(1).optional() });
 // past_day: it starts before today in your time zone.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_day"]) });
+const Invalid = z.object({ error: z.literal("bad_request") });
 const TooLate = z.object({ error: z.enum(["too_late"]) });
 const RegularId = z.object({ id: z.string() });
 // The dates made so far, today to 7 days ahead.
@@ -47,6 +48,31 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       regular: present(regular, today),
       dates: regular.dates.map((date) => date.day),
     });
+    routes.get(
+      "/v1/regulars",
+      {
+        schema: {
+          operationId: "listRegulars",
+          summary: "A friend's repeating reminders",
+          description:
+            "The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates " +
+            "went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is " +
+            "in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          querystring: z.object({ friendId: z.uuid() }),
+          response: { 200: z.object({ regulars: z.array(RegularShape) }), 400: Invalid, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const today = todayFor(account, clock()).date;
+        const found = await regulars.forFriend(account.id, request.query.friendId, today);
+        if (found === null) return reply.code(404).send({ error: "not_found" });
+        return { regulars: found.map((regular) => present(regular, today)) };
+      },
+    );
+
     routes.post(
       "/v1/regulars",
       {

@@ -29,6 +29,9 @@ export interface NewRegular {
 export type MadeRegular = { status: "made" | "resent"; regular: Regular } | { status: "not_found" | "past_day" | "bad_request" };
 
 export interface RegularStore {
+  // The repeats for one friend that still have a date to come, soonest first; null when the friend isn't yours or is in
+  // Recently deleted.
+  forFriend(userId: string, friendId: string, today: string): Promise<Regular[] | null>;
   // Saves a repeating reminder and makes its dates. A resend with the same actionId answers the one already made.
   make(person: Person, now: Date, sent: NewRegular): Promise<MadeRegular>;
   // Changes the rule, today's reminder if it's still open and every later one (change.ts).
@@ -63,6 +66,23 @@ async function becomeFirst(db: Db, person: Person, now: Date, first: StoredRemin
 
 export function createRegularStore(pool: pg.Pool): RegularStore {
   return {
+    async forFriend(userId, friendId, today) {
+      if (!(await allYourFriends(pool, userId, [friendId]))) return null;
+      const found = await pool.query<Row>(
+        `${REGULARS} and g.makes = 'reminder' and g.ended_at is null
+           and exists (select 1 from regular_friends f where f.regular_id = g.id and f.friend_id = $3) order by g.created_at, g.id`,
+        [userId, today, friendId],
+      );
+      return found.rows
+        .map(regularFrom)
+        .flatMap((regular) => {
+          const next = nextOf(regular, today);
+          return next === null ? [] : [{ regular, next }];
+        })
+        .sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : 0))
+        .map(({ regular }) => regular);
+    },
+
     make(person, now, sent) {
       const today = todayFor(person, now).date;
       return inTransaction(pool, async (db) => {
