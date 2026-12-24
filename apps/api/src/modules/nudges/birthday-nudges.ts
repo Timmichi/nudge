@@ -1,7 +1,7 @@
 // What a change to a friend's birthday or birthday nudges does to their birthday nudges (specs/006-nudges "Birthday"),
 // and saving one nudge Nudge made. Each runs inside the caller's transaction, after your 'keep:' lock.
 import type { Db } from "../promises/read.js";
-import { birthdayIn, birthdayNudges, birthdayNudgesToCome, nextBirthday, type Birthday, type BirthdayNudgeToCome, type Wanted } from "../../rules/nudges.js";
+import { birthdayIn, birthdayNudges, birthdayNudgesToCome, nextBirthday, WEEK_BEFORE, type Birthday, type BirthdayNudgeToCome, type Wanted } from "../../rules/nudges.js";
 import { onBreakOn } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -89,7 +89,7 @@ export interface BirthdayFriend {
 // more days away (5c).
 function newDay(part: string, birthday: string, today: string): string | null {
   if (part === "day") return birthday >= today ? birthday : null;
-  const weekBefore = addDays(birthday, -7);
+  const weekBefore = addDays(birthday, -WEEK_BEFORE);
   if (weekBefore >= today) return weekBefore;
   return dayNumber(birthday) - dayNumber(today) >= 2 ? today : null;
 }

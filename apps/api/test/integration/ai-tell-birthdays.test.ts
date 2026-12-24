@@ -34,7 +34,7 @@ const mia = (more: Partial<FriendProfile> = {}): AboutFriend => ({
   recent: [],
   notes: [],
   patterns: [],
-  profile: { birthday: { month: 5, day: 16, year: null }, birthdayNudges: true, toCome: [weekBefore, onTheDay], nudgesADay: 1, pronouns: null, onBreak: null, ...more },
+  profile: { birthday: { month: 5, day: 16, year: null }, birthdayNudges: true, toCome: [weekBefore, onTheDay], nudgesADay: 1, pronouns: null, onBreak: null, rhythmNudge: { none: "no rhythm" }, ...more },
 });
 
 // The message answered with `answer`: the app's answer and Nudge's line, or null when the answer was thrown away.

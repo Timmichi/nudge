@@ -158,12 +158,46 @@ describe("a talk answer", () => {
     expect(told).toMatchObject({ line: "Sounds fun. Make it a promise for Sat? Who is Lily?", answer: { kind: "talk" } });
   });
 
-  // A note's number is masked and never put back, so a reply using it would read "Her number is, from your note."
-  // (from /code-review). Break: a sentence with a hole in it shown as Nudge's words.
-  it("drops words that use a contact detail it was never given back", async () => {
-    const words = "Her new number is [phone 2], from your note.";
-    const told = await tell(talking(words).ai, pool, await newUser(), ask("what's Priya's new number?"), randomUUID(), NOW);
-    expect(told).toEqual({ outcome: "cannot_help" });
+  // Spec, "Answers about Nudge itself" (Tim, 2026-12-23): asked for a number that's in your notes, the reply shows it,
+  // put back by code. Break: the number sent to Claude or kept in the log, "[phone 1]" shown, or the number on a card you
+  // didn't put it on.
+  it("shows a number from your notes when asked, never sent and never logged", async () => {
+    const user = await newUser();
+    const notes = [{ written: "2032-03-01", text: "Priya's new number is 415 555 0142, or priya@example.com", on: null, fact: false, reach: { to: "you" as const } }];
+    const asked = { ...ask("what's Priya's new number?"), about: { id: PRIYA, shortName: "Priya", rhythm: null, recent: [], notes, patterns: [] } };
+    const words = "Priya's number is [phone 1], and her email is [Email 1].";
+    const { ai, sent } = talking(words, [{ ...dinner, details: "Call [phone 1]" }], [1]);
+    const told = await tell(ai, pool, user, asked, randomUUID(), NOW);
+    expect(told).toMatchObject({
+      line: "Priya's number is 415 555 0142, and her email is priya@example.com.",
+      answer: { kind: "talk", cards: [{ details: "Call" }], notes: ["2032-03-01"] },
+    });
+    const { rows } = await pool.query<{ output_text: string }>("select output_text from ai_calls where user_id = $1 and purpose = 'tell'", [user.id]);
+    expect(rows[0]?.output_text).toContain("Priya's number is [phone 1], and her email is [email 1].");
+    expect(`${JSON.stringify(sent)}${JSON.stringify(rows)}`).not.toMatch(/0142|priya@/);
+  });
+
+  // From /code-review. Break: half a number kept in the log because a shorter one is inside it, or a hole where the marker
+  // in a saved promise's title was, which a resend would then show.
+  it("logs each number it shows as its own marker, in a saved promise's title too", async () => {
+    const notes = [{ written: "2032-03-01", text: "Priya is on 555-0142 at home, 415-555-0142 at work", on: null, fact: false, reach: { to: "you" as const } }];
+    const about = { id: PRIYA, shortName: "Priya", rhythm: null, recent: [], notes, patterns: [] };
+    const saved = [{ id: randomUUID(), what: "Call Priya 415 555 0177", day: "2032-03-20", time: null, friendIds: [PRIYA], countsAs: "call", pings: [] }] as unknown as TellAsk["saved"];
+    const logged = async (words: string, line: string) => {
+      const user = await newUser();
+      expect(await tell(talking(words).ai, pool, user, { ...ask("what are Priya's numbers?"), about, saved }, randomUUID(), NOW)).toMatchObject({ line });
+      return (await pool.query<{ output_text: string }>("select output_text from ai_calls where user_id = $1 and purpose = 'tell'", [user.id])).rows[0]?.output_text;
+    };
+    expect(await logged("Home is [phone 1], work is [phone 2].", "Home is 555-0142, work is 415-555-0142.")).toContain("Home is [phone 1], work is [phone 2].");
+    expect(await logged("You have Call Priya [phone 3] on Saturday.", "You have Call Priya 415 555 0177 on Saturday.")).toContain("You have Call Priya [phone 3] on Saturday.");
+  });
+
+  // A marker Claude was never sent stands for nothing, or for a number it doesn't know is there (from /code-review).
+  // Break: a sentence with a hole in it, or the number in a friend's saved name shown as if it had been read.
+  it("drops words that use a contact detail it was never sent", async () => {
+    const named = { ...ask("what's Priya's new number?"), friends: [{ id: PRIYA, shortName: "Priya 415 555 0142" }] };
+    expect(await tell(talking("Her new number is [phone 2].").ai, pool, await newUser(), named, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    expect(await tell(talking("Her new number is [phone 1].").ai, pool, await newUser(), named, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
   });
 
   // Coordinator's pick under Tim's "working well over strict rules" (2026-12-20): a long reply is cut at the last

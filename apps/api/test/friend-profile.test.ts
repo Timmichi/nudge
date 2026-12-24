@@ -14,6 +14,7 @@ const mia: FriendProfile = {
   nudgesADay: 1,
   pronouns: null,
   onBreak: null,
+  rhythmNudge: { on: "2026-12-25", made: false },
 };
 const nudges = (more: Partial<FriendProfile>, today = TODAY) => profileSent("Mia", { ...mia, ...more }, today).birthdayNudges;
 
@@ -23,6 +24,7 @@ describe("a friend's page as the chat reads it", () => {
     expect(profileSent("Mia", mia, TODAY)).toEqual({
       birthday: "Sun, May 16 (2027-05-16)",
       birthdayNudges: "a nudge on Sun, May 9, a week before Mia's birthday, and another on the day, Sun, May 16",
+      rhythmNudge: "on Fri, Dec 25",
       nudgesADay: 1,
     });
     // Born in 1997: 30 in May 2027.
@@ -58,6 +60,18 @@ describe("a friend's page as the chat reads it", () => {
     expect(nudges({ birthday: null, toCome: [], birthdayNudges: false })).toBe("none: birthday nudges are off for Mia");
     // From /code-review: a break holds them back, saved or not.
     expect(nudges({ birthday: null, toCome: [], onBreak: { until: null } })).toBe("none: you're on a break from Mia until you're ready");
+  });
+
+  // "When will you nudge me about Mia?" (spec 010, "Answers about Nudge itself"). Break: a day for a nudge that isn't
+  // coming, or "none" with no reason.
+  it("says when the next rhythm nudge comes, or why none does", () => {
+    const next = (more: Partial<FriendProfile>) => profileSent("Mia", { ...mia, ...more }, TODAY).rhythmNudge;
+    expect(next({ rhythmNudge: { on: TODAY, made: true } })).toBe("already on Today");
+    expect(next({ rhythmNudge: { on: TODAY, made: false } })).toBe("today");
+    expect(next({ rhythmNudge: { checkIn: "2026-12-22" } })).toBe("none for now: the one from Tue, Dec 22 is waiting in the check-in");
+    expect(next({ rhythmNudge: { coveredBy: "2026-12-26" } })).toBe("none for now: the promise on Sat, Dec 26 covers it");
+    expect(next({ rhythmNudge: { none: "no rhythm" } })).toBe("none: no rhythm is set for Mia");
+    expect(next({ rhythmNudge: { none: "break" }, onBreak: { until: "2027-03-01" } })).toBe("none: you're on a break from Mia until Mon, Mar 1");
   });
 
   // Break: a break left out, so Nudge talks about nudges that won't come.
