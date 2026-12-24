@@ -444,6 +444,8 @@ model Note {
   // Your local date (the Nudge day).
   day       DateTime   @db.Date
   title     String
+  // The whole note is marked "Nudge won't use this": its lines, later ones too, go to no AI job.
+  wontUse   Boolean    @default(false) @map("wont_use")
   // In Recently deleted since then (30 days).
   deletedAt DateTime?  @map("deleted_at") @db.Timestamptz(3)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -467,7 +469,7 @@ model NoteLine {
   text       String
   // The Nudge day the line was first written; an edit never moves it.
   writtenOn  DateTime       @map("written_on") @db.Date
-  // In What Nudge knows: you, nudge, or removed (never added again). Empty = not in it.
+  // In What Nudge knows: you or nudge. removed = marked "Nudge won't use this": it goes to no AI job. Empty = neither.
   known      String?
   knownText  String?        @map("known_text")
   // Who its fact may reach: open, them (only to that friend, for 6 weeks) or private. Empty = not read yet, private.

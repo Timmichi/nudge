@@ -46,8 +46,8 @@ const REPLACED_SHOWN = 5;
 // otherwise the old fact is current again (spec decision 22).
 export const REPLACER = `(select r.id from note_lines r join notes rn on rn.id = r.note_id and rn.deleted_at is null
                    where r.id = l.replaced_by and r.user_id = l.user_id and r.known in ('you', 'nudge'))`;
-// A fact of yours on a page not in Recently deleted, tagged to the friend $2 (any friend when $2 is null).
-const FACT_OF = `from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
+// A fact of yours on a page not in Recently deleted nor marked "Nudge won't use this", tagged to the friend $2 (any friend when $2 is null).
+const FACT_OF = `from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null and not n.wont_use
                  where l.user_id = $1 and l.known in ('you', 'nudge')
                    and exists (select 1 from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                                where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
@@ -73,7 +73,7 @@ export async function currentFacts(db: Pick<pg.Pool, "query">, userId: string, f
 async function factsAboutYou(db: Pick<pg.Pool, "query">, userId: string): Promise<KnowsAll["you"]> {
   const facts = await db.query<KnowsAll["you"][number]>(
     `select l.id::text as "lineId", coalesce(l.known_text, l.text) as text, 'notes' as "from", n.day::text as day
-     from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
+     from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null and not n.wont_use
      where l.user_id = $1 and l.known in ('you', 'nudge') and l.about_me in ('you', 'auto') and ${REPLACER} is null
        and not exists (select 1 from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto'))
      order by n.day desc, n.created_at desc, n.id, l.position`,
