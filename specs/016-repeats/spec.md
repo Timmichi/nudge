@@ -90,7 +90,8 @@ promises, the same rules and code, built once); this file holds only the current
 - Moving a date onto a day that already has a date of the same rule isn't allowed; the sheet offers "Skip this one"
   instead (F12).
 - Deleting a friend takes them off their repeats; a repeating promise left with nobody stops (its dates go with the
-  friend, as promises do).
+  friend, as promises do), and so does their repeating reminder. While they're in Recently deleted it makes no dates;
+  restored, it goes on from that day.
 - A repeating reminder has no WHEN IT HAPPENS and no No day yet; the card hides both while Repeats is set.
 - "Make it a promise" on a repeating reminder opens a promise card with the same Repeats.
 

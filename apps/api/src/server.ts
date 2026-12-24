@@ -23,6 +23,7 @@ import { createPageSaver } from "./modules/notes/save-page.js";
 import { createReminderStore } from "./modules/reminders/store.js";
 import { createReminderAnswers } from "./modules/reminders/answers.js";
 import { createDeviceStore } from "./modules/reminders/devices.js";
+import { topUpDates } from "./modules/regulars/dates.js";
 import { apns, apnsKeyFrom } from "./modules/reminders/apns.js";
 import { sendPings } from "./modules/reminders/pings.js";
 import { sendOwnNotes } from "./modules/reminders/own-notes.js";
@@ -78,6 +79,15 @@ const closeFailed = (message: string, reason: string): void => {
   app.log.error({ reason }, message);
   reportProblem(message, reason);
 };
+// In an hourly job one person's error is reported and the others go on; theirs is tried next hour. Its message and stack
+// only: a database error's other fields (its detail) can hold the row, with someone's titles.
+const onePersonFailed =
+  (message: string) =>
+  (error: unknown, userId: string): void => {
+    const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+    app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, message);
+    reportProblem(message, `${reason} (account ${userId})`);
+  };
 // Filled in once the job queue has started, below; until then /health/ready reports jobs_not_running.
 const queue: { jobs?: Jobs } = {};
 const allowTestUsers = testSignInAllowed(process.env);
@@ -176,26 +186,16 @@ queue.jobs = await startJobs(
     }
   },
   async () => {
-    // Waits a minute before trying Claude again for those whose call failed. One person's error is reported and the
-    // others go on; theirs is tried next hour. Its message and stack only: a database error's other fields (its
-    // detail) can hold the row, with someone's titles.
+    // Repeats first: their dates never wait for Claude.
+    await topUpDates(pool, new Date(), { pretendDays: stagingRoutes, onError: onePersonFailed("making one person's repeats failed") });
+    // Waits a minute before trying Claude again for those whose call failed.
     await nudges.runNight(
       () => new Date(),
       (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      (error, userId) => {
-        const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
-        app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "making nudges failed");
-        reportProblem("making one person's nudges failed", `${reason} (account ${userId})`);
-      },
+      onePersonFailed("making one person's nudges failed"),
     );
   },
-  // One person's error is reported and the others go on; theirs is tried next hour. Message and stack only, as above.
-  () =>
-    checkIns.settleEveryone(new Date(), (error, userId) => {
-      const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
-      app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "settling failed");
-      reportProblem("settling one person's days failed", `${reason} (account ${userId})`);
-    }),
+  () => checkIns.settleEveryone(new Date(), onePersonFailed("settling one person's days failed")),
   async () => {
     if (push === null) return;
     // Pings, then Nudge's own notifications (the review, still open, the check-in warning), each on its own, so one

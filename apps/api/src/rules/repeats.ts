@@ -2,6 +2,7 @@
 // rule that makes one promise or reminder for each date. Pure: days are Nudge days (YYYY-MM-DD, rules/day.ts), so a
 // clock change or a flight never moves a date; only the caller's "today" knows the time zone.
 import { weekdayOf } from "./day-words.js";
+import { promiseMoment, type Ping } from "./reminders.js";
 import { addDays, dayNumber } from "./today.js";
 
 // `startsOn` is the first date asked for; the first one made is the first the repeat names on or after it. `endsOn` is
@@ -52,6 +53,25 @@ export function datesBetween(repeat: Repeat, from: string, to: string): string[]
 export function nextDate(repeat: Repeat, onOrAfter: string): string | null {
   const from = onOrAfter > repeat.startsOn ? onOrAfter : repeat.startsOn;
   return datesBetween(repeat, from, addDays(from, 31))[0] ?? null;
+}
+
+// A repeating reminder's time and Remind me: `pings` are its own, each some days before the date at a clock time; null
+// is the default, one at its time.
+export interface RulePing {
+  daysBefore: number;
+  time: string;
+}
+export interface Remind {
+  time: string | null;
+  on: boolean;
+  pings: RulePing[] | null;
+}
+
+// The pings of one of its dates. With Remind me off, or no time and none of its own, there are none.
+export function pingsOn(day: string, { time, on, pings }: Remind): Ping[] {
+  if (!on) return [];
+  const own = pings ?? (time === null ? [] : [{ daysBefore: 0, time }]);
+  return own.map((ping) => promiseMoment(addDays(day, -ping.daysBefore), ping.time));
 }
 
 const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
