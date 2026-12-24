@@ -106,13 +106,12 @@ struct SettingsView: View {
     /// Privacy (board "Exploring · Settings › Privacy · take back AI consent", Tim's OK 2026-12-21): off happens at once;
     /// on asks with the consent sheet first.
     private func privacy(_ aiConsent: AIConsentStore) -> some View {
-        let allowed = aiConsent.allowed ?? false
-        return VStack(alignment: .leading, spacing: NudgeSpace.s) {
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
             SettingsGroup("Privacy") {
                 SettingsSwitchRow(
                     "Let Nudge use AI", subtitle: aiConsent.subtitle,
                     isOn: Binding {
-                        allowed
+                        aiConsent.allowed ?? false
                     } set: { on in
                         Task { await aiConsent.turn(on: on) }
                     }
@@ -126,12 +125,7 @@ struct SettingsView: View {
                 } else if aiConsent.saveFailed {
                     Text("Couldn't save that change. Try again.").foregroundStyle(NudgeColor.danger)
                 }
-                Text(
-                    allowed
-                        ? "You can turn it off at any time and still make everything by hand."
-                        : "Nothing goes to Anthropic or Voyage AI. Nudge asks again the next time you send it a message."
-                )
-                .foregroundStyle(NudgeColor.quiet)
+                if let note = aiConsent.note { Text(note).foregroundStyle(NudgeColor.quiet) }
             }
             .font(NudgeFont.settingsSubtitle).padding(.horizontal, NudgeSpace.l)
         }

@@ -651,7 +651,8 @@ way past, and each has a test.
    AI." (while your Allow is on older words, only the first sentence, since nothing goes to Voyage AI; Tim,
    2026-12-23). Off saves Not now at once, with no confirm; under it, "Nothing goes to Anthropic or Voyage AI. Nudge
    asks again the next time you send it a message." On shows the consent sheet first, and only Allow turns it on ("You
-   can turn it off at any time and still make everything by hand." under it).
+   can turn it off at any time and still make everything by hand." under it). When Nudge can't check your Allow, the
+   group says "Couldn't check this. Try again" and never that nothing goes.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Pasted or spoken text is never cut:
    all of it goes in the box, and Send gives the line "Too long for Nudge ·

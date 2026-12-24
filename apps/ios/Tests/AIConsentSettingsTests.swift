@@ -127,6 +127,30 @@ import Testing
         #expect(consent.allowed == true)
     }
 
+    // Break: Allow tapped in the chat, then Settings opened offline still says "Nothing goes to Anthropic or Voyage AI"
+    // from the read before it (from /code-review).
+    @Test func aReadThatFailsLaterNeverSaysNothingGoes() async {
+        let consent = store(ScriptedTransport([(.ok, Self.me(allowed: false)), (.internalServerError, "")]))
+        await consent.load()
+        #expect(consent.note?.hasPrefix("Nothing goes to Anthropic or Voyage AI.") == true)
+        await consent.load()
+        #expect(consent.loadFailed)
+        #expect(consent.allowed == nil)
+        #expect(consent.note == nil)
+    }
+
+    // Break: the switch turned on just before a read fails, and after Allow the page still says it couldn't check.
+    @Test func allowClearsAFailedRead() async {
+        let consent = store(
+            ScriptedTransport([(.ok, Self.me(allowed: false)), (.internalServerError, ""), (.noContent, "")]))
+        await consent.load()
+        await consent.turn(on: true)
+        await consent.load()
+        await consent.allow()
+        #expect(consent.allowed == true)
+        #expect(!consent.loadFailed)
+    }
+
     // Break: an off that didn't save (offline, or refused) shows off, so you think nothing goes to Anthropic when it
     // still does.
     @Test(arguments: [(HTTPResponse.Status.notFound, #"{"error":"not_found"}"#), (.internalServerError, "")])
