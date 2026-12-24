@@ -14,10 +14,10 @@ const notice = (words) => ({ body: `## In one sentence\n\nWords.\n\n## What you'
 const build = (version, note, processingState = 'VALID') => ({ version, note, processingState });
 
 /**
- * Runs the script for build 7.1 of commit "new". "commits" maps "from...to" to the commits GitHub lists, oldest first:
+ * Runs the script for a build of commit "new". "commits" maps "from...to" to the commits GitHub lists, oldest first:
  * "1a" and "1b" are commits of pull request 1, and "byhand" has none.
  */
-async function notesFor({ builds = [[build('7.1')]], commits = {}, prs = [], open = [], locale = 'en-US' }) {
+async function notesFor({ version = '7.1', builds = [[build(version)]], commits = {}, prs = [], open = [], locale = 'en-US' }) {
   const asked = { compared: [], waits: 0, comparedBeforeWaiting: 0 };
   const gh = (args) => {
     if (args[0] === 'graphql') {
@@ -51,7 +51,7 @@ async function notesFor({ builds = [[build('7.1')]], commits = {}, prs = [], ope
     };
   };
   asked.note = await run({
-    bundleId: 'app', version: '7.1', sha: 'new', repo: 'o/r', firstSince: 'first', runUrl: 'https://run', gh, apple,
+    bundleId: 'app', version, sha: 'new', repo: 'o/r', firstSince: 'first', runUrl: 'https://run', gh, apple,
     wait: async () => {
       if (asked.waits++ === 0) asked.comparedBeforeWaiting = asked.compared.length;
     },
@@ -107,6 +107,13 @@ test('the list starts at the last note on a build that reached TestFlight', asyn
   const { compared } = await notesFor({ builds: [[build('8.1', 'Version: 8888888'), build('7.1'), ...older]] });
   assert.deepEqual(compared, ['abc1234...new', 'new...main']);
   assert.deepEqual((await notesFor({})).compared, ['first...new', 'new...main']);
+});
+
+// Break: attempt 10 of an upload is read as attempt 1, so the list starts at the wrong build.
+test('attempt 10 of an upload comes after attempts 2 and 9', async () => {
+  const tried = [build('123.10', 'Version: aaaaaaa'), build('123.9', 'Version: 9999999'), build('123.2', 'Version: 2222222')];
+  assert.equal((await notesFor({ version: '123.10', builds: [tried] })).compared[0], '9999999...new');
+  assert.equal((await notesFor({ version: '123.2', builds: [tried] })).compared[0], 'first...new');
 });
 
 // Break: Apple refuses a second note in the same language, or gets one for the wrong build.

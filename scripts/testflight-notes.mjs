@@ -160,10 +160,10 @@ async function readBuilds(apple, app) {
   }));
 }
 
-/** The commit the last note before this version names. A build counts once Apple accepts it: a rejected one never
- *  reaches a phone, so what it changed is still new. */
+/** The commit the last note before this version names. Versions are "<run>.<attempt>", so 123.10 comes after 123.9. A
+ *  build counts once Apple accepts it: a rejected one never reaches a phone, so what it changed is still new. */
 const lastNoted = (builds, version) => builds
-  .filter((build) => Number(build.version) < Number(version) && build.processingState === 'VALID')
+  .filter((build) => build.version.localeCompare(version, 'en', { numeric: true }) < 0 && build.processingState === 'VALID')
   .flatMap((build) => build.notes)
   .map((note) => note.attributes.whatsNew?.match(/^Version: ([0-9a-f]{7,40})$/m)?.[1])
   .find(Boolean);
