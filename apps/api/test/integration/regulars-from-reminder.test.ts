@@ -82,6 +82,22 @@ describe("POST /v1/regulars with fromReminderId", () => {
     expect((await call(a, "GET", "/v1/today")).json()).toMatchObject({ reminders: [] });
   });
 
+  // Rent on Feb 1, made monthly, moved to Feb 3, then deleted. "One you moved by itself keeps its day", and a deleted
+  // date isn't made again. Break: next is Feb 1, a day with nothing on it that is never made.
+  it("says the day you moved the first one to is next, then the next month's", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await reminder(a, { what: "Rent", happensOn: "2027-02-01" });
+    const made = await repeat(a, id, { text: "Rent", repeat: { every: "month", monthDay: 1, startsOn: "2027-02-01" } });
+    const regular = made.json<{ regular: { id: string; next: string } }>().regular;
+    expect(regular.next).toBe("2027-02-01");
+    const next = async () =>
+      (await call(a, "PATCH", `/v1/regulars/${regular.id}`, { details: "By card" })).json<{ regular: { next: string } }>().regular.next;
+    expect((await call(a, "POST", `/v1/reminders/${id}/new-day`, { actionId: randomUUID(), day: "2027-02-03" })).statusCode).toBe(200);
+    expect(await next()).toBe("2027-02-03");
+    expect((await call(a, "DELETE", `/v1/reminders/${id}`)).statusCode).toBe(204);
+    expect(await next()).toBe("2027-03-01");
+  });
+
   // Break: B's repeat taking A's reminder, or a finished or already repeating one taken.
   it("refuses one that isn't yours, is done or already repeats, and makes nothing", async () => {
     const [a, b] = [await signedUp("America/New_York"), await signedUp("America/New_York")];
