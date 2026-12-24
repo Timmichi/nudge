@@ -88,8 +88,7 @@ public struct RepeatRow: View {
             } else {
                 RowFaces(people: people, size: 36)
             }
-            if typeSize.isAccessibilitySize {
-                // Beside each other they'd squeeze the words to a few letters, so when it's next goes under them.
+            if isStacked {
                 VStack(alignment: .leading, spacing: NudgeSpace.xs) {
                     words
                     whenNext(.leading)
@@ -109,12 +108,15 @@ public struct RepeatRow: View {
                 .joined(separator: ", "))
     }
 
+    /// With text larger than the standard size, when it's next goes under the words. Beside them it would cut even
+    /// "With Priya · Every Tue", and at the largest sizes leave a few letters.
+    private var isStacked: Bool { typeSize > .large }
+
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(what).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(2)
             Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-                // At the largest sizes one line would hide how often it comes.
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .lineLimit(isStacked ? nil : 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -149,7 +151,9 @@ public struct RepeatingStates: View {
     }
 
     @ViewBuilder private var card: some View {
-        RepeatingCard(count: 3, isOpen: false, action: {}) {}
+        RepeatingCard(count: 3, isOpen: false) {
+        } rows: {
+        }
         RepeatingCard(count: 3, isOpen: open) {
             withAnimation(NudgeMotion.settle) { open.toggle() }
         } rows: {
@@ -168,7 +172,8 @@ public struct RepeatingStates: View {
     }
 
     private var long: some View {
-        RepeatingCard(count: 3, isOpen: true, action: {}) {
+        RepeatingCard(count: 3, isOpen: true) {
+        } rows: {
             RepeatRow(
                 what: "Read the bible together before everyone leaves for work",
                 detail: "With Priya +2 · Every 2 weeks on Mon, Wed, Fri", next: "Next: Wed, Dec 30", time: "10:30 AM",

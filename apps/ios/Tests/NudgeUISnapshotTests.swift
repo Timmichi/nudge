@@ -465,10 +465,18 @@ struct NudgeUISnapshotTests {
             RepeatingStates(part), named: "repeating-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// At the largest text, when it's next goes under the words, and how often is never cut. Break: it stays beside them
+    /// With larger text, when it's next goes under the words, and how often is never cut. Break: it stays beside them
     /// and squeezes them, or the line under what ends in "…".
+    @Test func repeatingLargerText() async throws {
+        try await assertSnapshot(
+            RepeatingStates(.card), named: "repeating-larger-text", .light, typeSize: .xxxLarge)
+    }
+
+    /// The same at the largest text, and a day's rows, where the repeat icon goes over the bell and the stamp. Break:
+    /// the icon beside them, squeezing the words to a few letters.
     @Test func repeatingLargestText() async throws {
-        let card = RepeatingCard(count: 2, isOpen: true, action: {}) {
+        let card = RepeatingCard(count: 2, isOpen: true) {
+        } rows: {
             RepeatRow(
                 what: "Take vitamins", detail: "Just me · Every day", next: "Next: tomorrow", time: "9 AM", people: [])
             RepeatRow(
@@ -476,6 +484,12 @@ struct NudgeUISnapshotTests {
                 people: [.priya])
         }
         try await assertSnapshot(card, named: "repeating-largest-text", .light, typeSize: .accessibility5)
+        let days = VStack(spacing: NudgeSpace.s) {
+            ReminderAheadRow(
+                what: "Take vitamins", detail: "Just me", nextPing: "9 AM", person: nil, repeats: "Every day")
+            PromiseRow(title: "Gym with Priya", detail: "Meet up · 6 PM", people: [.priya], repeats: "Every Tue")
+        }
+        try await assertSnapshot(days, named: "repeating-days-largest-text", .light, typeSize: .accessibility5)
     }
 
     /// A promise's bell (spec F11, Q33; no frame): the bubble's small line with it and without. Break: the bell

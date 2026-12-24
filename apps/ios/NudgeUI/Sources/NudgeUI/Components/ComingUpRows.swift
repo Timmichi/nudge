@@ -41,8 +41,7 @@ public struct PromiseRow: View {
                 Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
             }
             Spacer(minLength: NudgeSpace.s)
-            if repeats != nil { RepeatMark() }
-            Stamp(kind: .promise, tint: NudgeColor.maroon)
+            RepeatMarked(repeats: repeats != nil) { Stamp(kind: .promise, tint: NudgeColor.maroon) }
         }
         .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
         .frame(minHeight: 64)
@@ -87,10 +86,25 @@ struct JustMeBell: View {
     }
 }
 
-/// "This one repeats", on a day's row (spec 016, rule 9). The row says how often to VoiceOver.
-private struct RepeatMark: View {
+/// The end of a day's row, with "this one repeats" beside its stamp or bell (spec 016, rule 9). The row says how often to
+/// VoiceOver.
+private struct RepeatMarked<Mark: View>: View {
+    let repeats: Bool
+    @ViewBuilder let mark: Mark
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        Image(systemName: "repeat").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+        // At the largest sizes it goes over the stamp or bell: beside it, it would take the words' room.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: NudgeSpace.s))
+            : AnyLayout(HStackLayout(spacing: NudgeSpace.m))
+        layout {
+            if repeats {
+                Image(systemName: "repeat").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+            }
+            mark
+        }
     }
 }
 
@@ -177,13 +191,16 @@ public struct ReminderAheadRow: View {
                 Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
             }
             Spacer(minLength: NudgeSpace.s)
-            if repeats != nil { RepeatMark() }
-            if let nextPing {
-                HStack(spacing: 4) {
-                    Image(systemName: "bell.fill").font(NudgeFont.caption)
-                    Text(nextPing).font(NudgeFont.caption)
+            if nextPing != nil || repeats != nil {
+                RepeatMarked(repeats: repeats != nil) {
+                    if let nextPing {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bell.fill").font(NudgeFont.caption)
+                            Text(nextPing).font(NudgeFont.caption)
+                        }
+                        .foregroundStyle(NudgeColor.inkSoft).fixedSize()
+                    }
                 }
-                .foregroundStyle(NudgeColor.inkSoft).fixedSize()
             }
         }
         .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
