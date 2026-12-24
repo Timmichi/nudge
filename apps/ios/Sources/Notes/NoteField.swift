@@ -55,8 +55,7 @@ private struct Words: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView holder: Holder, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, let field = holder.field else { return nil }
-        return CGSize(
-            width: width, height: field.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        return CGSize(width: width, height: field.height(at: width))
     }
 
     /// Where the page keeps its field.
@@ -154,7 +153,18 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         return (self.text(in: before) ?? "") + (self.text(in: after) ?? "")
     }
 
-    func textViewDidChange(_ field: UITextView) { page.type(words) }
+    /// How tall its words are at this width.
+    func height(at width: CGFloat) -> CGFloat {
+        sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    }
+
+    func textViewDidChange(_ field: UITextView) {
+        page.type(words)
+        // iOS scrolls to the cursor before the page has grown around the words. With a new line still outside the field, it
+        // would go to the top of the page until the next letter.
+        frame.size.height = height(at: bounds.width)
+        layoutIfNeeded()
+    }
     func textViewDidBeginEditing(_ field: UITextView) { typing(true) }
     func textViewDidEndEditing(_ field: UITextView) { typing(false) }
 }
