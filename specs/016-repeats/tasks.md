@@ -11,7 +11,7 @@ Server
 - [x] **S1. The date rules** (`rules/repeats.ts`, no database). Shows: Every day, Weekdays, Every Tue, Every 2 weeks
   from Tue Dec 22, Mon/Wed/Fri, Every month on the 31st (Feb 28, Feb 29 in 2028), an end date, across a
   daylight-saving night and the 3 AM day end; words for each.
-- [ ] **S2. The migration** (`regulars`, `regular_friends`, and `regular_id` and `regular_day` on `bubbles` and
+- [x] **S2. The migration** (`regulars`, `regular_friends`, and `regular_id` and `regular_day` on `bubbles` and
   `reminders`). Shows: the migration test; existing promises and reminders read back unchanged.
 - [ ] **S3. Repeating reminders** (`POST`, `PATCH /regulars` for reminders, dates made on save and by the nightly job,
   `GET /repeats/preview`). Shows: "Take vitamins, every day 9 AM" makes one reminder a day, once, even with two runs
