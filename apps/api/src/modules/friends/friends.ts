@@ -238,6 +238,13 @@ export async function wipeFriend(db: pg.ClientBase, userId: string, id: string):
      where id = $1`,
     [userId, id],
   );
+  // A repeating reminder goes with its one friend, as their other reminders do: left with nobody it would read as Just
+  // me and go on making reminders.
+  await db.query(
+    `delete from regulars g using regular_friends f
+     where f.regular_id = g.id and f.friend_id = $2 and g.user_id = $1 and g.makes = 'reminder'`,
+    [userId, id],
+  );
   await db.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
   return true;
 }
