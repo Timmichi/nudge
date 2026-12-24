@@ -9,6 +9,7 @@ import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
 import { addRows, yourFriends } from "../promises/store.js";
+import { promiseReminderOf, savePromiseReminder, type ReminderChoice } from "../reminders/promise-reminder.js";
 import { addPings, type Db } from "../reminders/store.js";
 import { repeatOf, type SentRepeat } from "./shape.js";
 
@@ -117,11 +118,10 @@ export function regularFrom(row: Row): Regular {
   };
 }
 
-// Your repeating reminder with this id, stopped or not. A promise's rule isn't found here: changing and stopping one come
-// with their own steps (specs/016-repeats, tasks S4 and S5).
+// Your repeat with this id, stopped or not.
 export async function byId(db: Db, userId: string, id: string, today: string): Promise<Regular | null> {
   if (!isFriendId(id)) return null;
-  const found = await db.query<Row>(`${REGULARS} and g.id = $3 and g.makes = 'reminder'`, [userId, today, id]);
+  const found = await db.query<Row>(`${REGULARS} and g.id = $3`, [userId, today, id]);
   return found.rows[0] === undefined ? null : regularFrom(found.rows[0]);
 }
 
@@ -144,7 +144,7 @@ export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today
     const days = datesBetween(rule.repeat, from, through);
     await db.query("update regulars set made_through = $2 where id = $1", [rule.id, through]);
     if (rule.countsAs !== null) {
-      await makePromises(db, person.id, rule, days, today);
+      await makePromises(db, person, rule, days, today, now);
       continue;
     }
     const made = await db.query<{ id: string; day: string }>(
@@ -161,18 +161,29 @@ export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today
   }
 }
 
-// Each is a promise like one made by hand that day (promises/store.ts). A friend in Recently deleted is put on it too,
-// hidden with them, so restoring them brings their part back.
-async function makePromises(db: Db, userId: string, rule: Regular, days: string[], today: string): Promise<void> {
-  const made = await db.query<{ id: string }>(
+// What Remind me says on one of a promise's dates (specs/016-repeats, 11): the repeat's own pings still to come, or the
+// default for its day and time (null).
+export const choiceOn = (day: string, remind: Remind, timeZone: string, now: Date): ReminderChoice => ({
+  on: remind.on,
+  pings: remind.pings === null ? null : pingsOn(day, { ...remind, on: true }).filter((ping) => allToCome(timeZone, [ping], now)),
+});
+
+// Each is a promise like one made by hand that day (promises/store.ts), with its own reminder. A friend in Recently
+// deleted is put on it too, hidden with them, so restoring them brings their part back.
+async function makePromises(db: Db, { id: userId, timeZone }: Omit<Person, "daysAhead">, rule: Regular, days: string[], today: string, now: Date): Promise<void> {
+  const made = await db.query<{ id: string; day: string }>(
     `insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, place, regular_id, regular_day)
      select 'promise', $2, $3, $4, $4, d, d, $5, $6, $1, d from unnest($7::date[]) as d
      where not exists (select 1 from bubbles b where b.regular_id = $1 and b.day = d)
      on conflict (regular_id, regular_day) where regular_id is not null do nothing
-     returning id`,
+     returning id, day::text as day`,
     [rule.id, rule.text, rule.details, rule.countsAs, rule.time, rule.place, days],
   );
-  for (const { id } of made.rows) await addRows(db, userId, id, rule.friendIds, today);
+  for (const { id, day } of made.rows) {
+    await addRows(db, userId, id, rule.friendIds, today);
+    const reminder = await promiseReminderOf(db, userId, now, { day, time: rule.time }, choiceOn(day, rule.remind, timeZone, now));
+    if (reminder !== null) await savePromiseReminder(db, userId, now, { id, text: rule.text }, reminder);
+  }
 }
 
 // The nightly job, run every hour: everyone's dates up to 7 days after the day it is an hour from `now`, so a day's are

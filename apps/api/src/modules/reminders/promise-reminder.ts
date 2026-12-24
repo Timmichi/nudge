@@ -1,7 +1,7 @@
 // A promise's own reminder (specs/012-reminders, "A promise with a time reminds you"; plan.md "Changed"): made with the promise,
 // in its transaction: by POST /v1/bubbles, promising a nudge, and Pick a new day's make-up. A make-up from the check-in
-// ("Did it another day") is kept the moment it's made, so it has nothing to remind; a regular promise's comes with F12
-// (spec, "Not in this spec"). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
+// ("Did it another day") is kept the moment it's made, so it has nothing to remind; each date of a repeating promise gets
+// one from its repeat's Remind me (specs/016-repeats, 11). It shows only as the bell and the Remind me row (decision 2), so it has no friend of its
 // own: the promise names who it's with.
 import {
   allToCome,
@@ -159,6 +159,23 @@ export async function movePromiseReminder(
   const on = reminder.byHand ? reminder.on : remindsByDefault(to);
   await replacePings(db, userId, now, reminder, defaultPromisePings(timeZone, now, to), on);
   return { pings: before, on: reminder.on };
+}
+
+// A repeat's Remind me changed, on one of its dates (specs/016-repeats, 11): its pings not sent yet are the repeat's own,
+// or the default (null), and its switch is the repeat's. One that has already pinged gets the default it was made with,
+// so switching off and on never pings it again ("an hour from now").
+export async function remindAgain(
+  db: Db,
+  userId: string,
+  now: Date,
+  promise: { id: string; day: string; time: string | null },
+  { on, pings }: ReminderChoice,
+): Promise<void> {
+  const reminder = await toPing(db, userId, promise.id);
+  if (reminder === null) return;
+  const madeAt = reminder.pings.some((ping) => ping.sent) ? reminder.madeAt : now;
+  await replacePings(db, userId, now, reminder, pings ?? defaultPromisePings(await timeZoneOf(db, userId), madeAt, promise), on);
+  await db.query("update reminders set switched_by_hand = $2 where id = $1", [reminder.id, on !== remindsByDefault(promise)]);
 }
 
 // Switched on with no ping still to come, a row holding only its default (kept for switching on, or made once the

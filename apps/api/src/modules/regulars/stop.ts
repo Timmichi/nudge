@@ -1,6 +1,7 @@
 // Stop repeating a reminder, and its Undo (specs/016-repeats, 8): the rule ends and its reminders still open from today
 // on go to Recently deleted, all with the rule's own `ended_at`, which is how Undo finds them again. Finished ones stay.
-// While its friend is in Recently deleted, their reminders are too, so neither finds it.
+// While its friend is in Recently deleted, their reminders are too, so neither finds it. Nor a promise's: stopping one
+// comes with its own step (specs/016-repeats, tasks S5).
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
@@ -16,7 +17,7 @@ export function endRegular(pool: pg.Pool, person: Person, now: Date, id: string)
   return inTransaction(pool, async (db) => {
     await oneAtATime(db, person.id);
     const regular = await byId(db, person.id, id, today);
-    if (regular === null || !(await allYourFriends(db, person.id, regular.friendIds))) return null;
+    if (regular === null || regular.countsAs !== null || !(await allYourFriends(db, person.id, regular.friendIds))) return null;
     if (regular.endedAt !== null) return regular;
     await db.query("update regulars set ended_at = $2 where id = $1", [id, now]);
     await db.query(
@@ -34,7 +35,7 @@ export function undoEnd(pool: pg.Pool, person: Person, now: Date, id: string): P
   return inTransaction(pool, async (db) => {
     await oneAtATime(db, person.id);
     const stopped = await byId(db, person.id, id, today);
-    if (stopped === null || !(await allYourFriends(db, person.id, stopped.friendIds))) return { status: "not_found" };
+    if (stopped === null || stopped.countsAs !== null || !(await allYourFriends(db, person.id, stopped.friendIds))) return { status: "not_found" };
     if (stopped.endedAt === null) return { status: "undone", regular: stopped };
     if (!canUndo(stopped.endedAt, now, true)) return { status: "too_late" };
     await db.query("update reminders set deleted_at = null where regular_id = $1 and deleted_at = $2", [id, stopped.endedAt]);

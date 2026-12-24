@@ -1,5 +1,6 @@
 // Changing a repeating reminder (specs/016-repeats, 7): the rule changes, and with it every reminder of it still open
-// from today on. Finished ones keep what they said, and one you deleted stays deleted.
+// from today on. Finished ones keep what they said, and one you deleted stays deleted. A repeating promise's is in
+// change-promise.ts.
 import { isDeepStrictEqual } from "node:util";
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
@@ -8,6 +9,7 @@ import { allToCome } from "../../rules/reminders.js";
 import { datesBetween, nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
 import { allYourFriends } from "../promises/store.js";
 import { addPings, type Db } from "../reminders/store.js";
+import { changePromises } from "./change-promise.js";
 import { byId, makeDates, oneAtATime, type Person, type Regular } from "./dates.js";
 
 // Only the fields sent change.
@@ -31,6 +33,10 @@ export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: stri
     await oneAtATime(db, person.id);
     const before = await byId(db, person.id, id, today);
     if (before === null || before.endedAt !== null) return { status: "not_found" };
+    if (before.countsAs !== null) {
+      const changed = await changePromises(db, person, now, today, before, sent);
+      return changed === "changed" ? { status: changed, regular: await reread(db, person.id, id, today) } : { status: changed };
+    }
     const friendIds = sent.friendId == null ? [] : [sent.friendId];
     // The friend it has now too, so it can't change while they're in Recently deleted; locked before its reminders, the
     // order deleting a friend takes them in.
@@ -73,10 +79,14 @@ export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: stri
       }
     }
     await makeDates(db, person, today, now);
-    const regular = await byId(db, person.id, id, today);
-    if (regular === null) throw new Error("a repeat just changed can't be read");
-    return { status: "changed", regular };
+    return { status: "changed", regular: await reread(db, person.id, id, today) };
   });
+}
+
+async function reread(db: Db, userId: string, id: string, today: string): Promise<Regular> {
+  const regular = await byId(db, userId, id, today);
+  if (regular === null) throw new Error("a repeat just changed can't be read");
+  return regular;
 }
 
 // `every` to `ends_on`, in that order, as `regulars` keeps a repeat.
