@@ -113,8 +113,9 @@ async function saveLines(
     if (noteId === null) return { status: "bad_request" };
     const before = new Map(
       (
-        await db.query<{ id: string; text: string; known: string | null; written_on: string }>(
-          "select id::text, text, known, written_on::text from note_lines where note_id = $1",
+        await db.query<{ id: string; text: string; known: string | null; marked: boolean; written_on: string }>(
+          `select l.id::text, l.text, l.known, l.known is not distinct from 'removed' or n.wont_use as marked, l.written_on::text
+           from note_lines l join notes n on n.id = l.note_id where l.note_id = $1`,
           [noteId],
         )
       ).rows.map((l) => [l.id, l]),
@@ -145,9 +146,12 @@ async function saveLines(
       } else {
         // New words are tagged as a new line's would be: Nudge's own tags and Me go with the old words, and code
         // (here) and the reading call tag them again, so a split's first piece doesn't keep the paragraph's
-        // people. Tags you set or removed stay. The reading call never reads crisis words, so on those lines
-        // Nudge's tags stay; an old "Sam?" goes either way, for code to ask again.
-        const retag = !soundsLikeCrisis(line.text);
+        // people. Tags you set or removed stay. The reading call never reads crisis words, nor a line marked "Nudge
+        // won't use this", so on those Nudge's tags stay, except on a marked line a friend only its old words named. An
+        // old "Sam?" goes either way, for code to ask again.
+        const retag = !was.marked && !soundsLikeCrisis(line.text);
+        const named = codeTags(line.text, friends).friendIds;
+        const unnamed = was.marked ? codeTags(was.text, friends).friendIds.filter((id) => !named.includes(id)) : [];
         // A date whose words are gone goes with them, in dateByCode. Until the new words are read they count as
         // private, and Nudge's fact goes with the old words (spec decision 22): the reading call adds it back when
         // the new words are lasting. A fact you added stays, in the new words. A line struck by a newer one is
@@ -159,8 +163,11 @@ async function saveLines(
            where id = $1 and user_id = $4`,
           [line.id, position, line.text, userId, retag],
         );
-        const gone = retag ? ["unsure", "auto"] : ["unsure"];
-        await db.query("delete from note_tags where line_id = $1 and user_id = $2 and state = any($3::text[])", [line.id, userId, gone]);
+        await db.query(
+          `delete from note_tags where line_id = $1 and user_id = $2
+             and (state = 'unsure' or state = 'auto' and ($3 or friend_id = any($4::uuid[])))`,
+          [line.id, userId, retag, unnamed],
+        );
         // And facts the old words replaced are current again; the reading call may replace them from the new words.
         await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [line.id, userId]);
       }

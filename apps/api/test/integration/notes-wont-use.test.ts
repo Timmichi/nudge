@@ -142,22 +142,41 @@ describe("a marked line, and a line in a marked note, stay out of", () => {
     expect((await countLines(pool, a.id, [priya])).get(priya)).toBe(2);
   });
 
-  // "To read, or as context for another line." Break: a marked line sent above the next one.
+  // "Nor is a line above it context for one below it." Break: a marked line sent above another, or the AI told the line
+  // before it is the nearest, so "she" is taken for Priya.
   it("the reading call's lines above another", async () => {
-    const [job, secret, asked] = [line("Priya got the job"), line("Priya is leaving Jun"), line("She asked for help moving")];
-    await write(job, secret, asked);
+    await friend(a, "Jess");
+    const [job, secret, asked, paints] = [line("Priya got the job"), line("Jess is moving out"), line("She asked for help, Priya said"), line("She paints")];
+    await write(job, secret, asked, paints);
     await markLine(secret.id);
     await readAll();
-    expect(read.find((l) => l.text === asked.text)?.above.map((l) => l.text)).toEqual([job.text]);
+    const above = (id: { text: string }) => read.find((l) => l.text === id.text)?.above.map((l) => l.text);
+    expect([above(asked), above(paints)]).toEqual([[], [asked.text]]);
   });
+});
+
+const marks: [string, (id: string, note: string) => Promise<unknown>][] = [
+  ["the line", markLine],
+  ["its note", (_id, note) => markNote(note)],
+];
+
+// "Nudge's tags stay on it; only a friend the old words named and the new ones don't comes off." Break: an edit that
+// drops Nudge's tags as on any line, which the reading call would never put back.
+it.each(marks)("an edit keeps Nudge's tags once %s is marked, but not a friend its words no longer name", async (_name, mark) => {
+  const [noah, sick] = [await friend(a, "Noah"), line("Noah and she are sick")];
+  const note = await write(sick);
+  await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'auto')", [note, a.id, sick.id, priya]);
+  await pool.query("update note_lines set about_me = 'auto' where id = $1", [sick.id]);
+  await mark(sick.id, note);
+  const now = (await call(a, "GET", `/v1/notes/one/${note}`)).json<{ version: string; lines: { tags: { friendId: string }[] }[] }>();
+  expect(now.lines[0]?.tags.map((t) => t.friendId)).toEqual([noah, priya]);
+  const saved = await call(a, "PUT", `/v1/notes/one/${note}`, { version: now.version, lines: [{ ...sick, text: "She is sick" }] });
+  expect(saved.json()).toMatchObject({ lines: [{ tags: [{ friendId: priya }], me: "auto" }] });
 });
 
 describe("marked while a request is out", () => {
   // Break: the answer's fact or tags kept on a line you had just marked.
-  it.each([
-    ["the line", (id: string) => markLine(id)],
-    ["its note", (_id: string, note: string) => markNote(note)],
-  ])("keeps nothing the reading call answered about %s, so it's read once you allow it", async (_name, mark) => {
+  it.each(marks)("keeps nothing the reading call answered about %s, so it's read once you allow it", async (_name, mark) => {
     const paints = line("Priya paints");
     const note = await write(paints);
     meanwhile = () => mark(paints.id, note);

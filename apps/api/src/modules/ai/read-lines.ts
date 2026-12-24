@@ -116,6 +116,7 @@ interface PageLine {
   text: string;
   friendIds: string[];
   me: boolean;
+  marked: boolean;
 }
 
 // "more": read, and more lines wait for another call.
@@ -181,15 +182,14 @@ async function knownFacts(db: pg.Pool, userId: string, lines: Unread[], today: s
     .map((f, i) => ({ ref: `k${String(i + 1)}`, lineId: f.lineId, text: f.text, friendIds: f.friendIds, writtenOn: f.writtenOn }));
 }
 
-// Every line of the pages the unread lines are on, with who each is tagged to, for the lines above. Marked lines are
-// left out.
+// Every line of the pages the unread lines are on, with who each is tagged to, for the lines above.
 async function pagesOf(db: pg.Pool, userId: string, lines: Unread[]): Promise<PageLine[]> {
   const found = await db.query<PageLine>(
-    `select l.note_id::text as "noteId", l.position, l.text, l.about_me in ('you', 'auto') as me,
+    `select l.note_id::text as "noteId", l.position, l.text, l.about_me in ('you', 'auto') as me, l.known is not distinct from 'removed' as marked,
             array(select t.friend_id::text from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                   where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
                   order by t.created_at, t.friend_id) as "friendIds"
-     from note_lines l where l.user_id = $1 and l.note_id = any($2::uuid[]) and l.known is distinct from 'removed'`,
+     from note_lines l where l.user_id = $1 and l.note_id = any($2::uuid[])`,
     [userId, [...new Set(lines.map((l) => l.noteId))]],
   );
   return found.rows;
@@ -202,11 +202,15 @@ function requestFor(
   known: Known[],
 ): MessageCreateParamsNonStreaming {
   const refOf = new Map(friends.map((f) => [f.id, f.ref]));
-  // The tagged lines just above: never a line about nobody, nor one with crisis words.
-  const above = (line: Unread) =>
-    Array.from({ length: ABOVE }, (_, i) => pages.find((p) => p.noteId === line.noteId && p.position === line.position - ABOVE + i))
+  // The tagged lines just above: never a line about nobody, nor one with crisis words, nor one marked "Nudge won't use
+  // this" or anything above it, since "she" could be the person in it.
+  const above = (line: Unread) => {
+    const near = Array.from({ length: ABOVE }, (_, i) => pages.find((p) => p.noteId === line.noteId && p.position === line.position - ABOVE + i));
+    return near
+      .slice(near.findLastIndex((p) => p?.marked) + 1)
       .filter((p): p is PageLine => p !== undefined && (p.me || p.friendIds.some((id) => refOf.has(id))) && !soundsLikeCrisis(p.text))
       .map((p) => ({ text: p.text, about: [...p.friendIds.flatMap((id) => refOf.get(id) ?? []), ...(p.me ? ["me"] : [])] }));
+  };
   // One set of markers for every text and name sent; none are put back.
   const hide = hiding();
   const sent = {
