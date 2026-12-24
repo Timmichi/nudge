@@ -15,7 +15,7 @@ struct NotePageView: View {
     let chrome: ChromeState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @FocusState private var typing: Bool
+    @State private var typing = false
     /// The row over the keyboard shows. Follows `typing` in an animation of its own: the keyboard's focus changes
     /// without one.
     @State private var writing = false
@@ -124,10 +124,7 @@ struct NotePageView: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             NoteDayLabel(NoteDays.label(store.day, today: NudgeDay.of(.now)), saved: store.isSaved)
                 .animation(NudgeMotion.settle, value: store.isSaved)
-            TextField("What's new with your friends?", text: words, axis: .vertical)
-                .font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing).foregroundStyle(NudgeColor.ink)
-                .focused($typing)
-                .limited(words, to: limit)
+            NoteField(page: store, typing: $typing).limited(words, to: limit)
             LimitCounter(text: store.text, limit: limit)
             about
             // The empty room under a short note: a tap goes on writing it.
