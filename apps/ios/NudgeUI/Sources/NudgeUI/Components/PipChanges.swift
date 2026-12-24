@@ -90,7 +90,7 @@ public struct PipChanges: View {
 }
 
 /// The chips after a check-in, for previews, the gallery and the snapshot test: the dark chip on a cleared and on a
-/// missed day, the pip chip up, down and both, and the streak chip glowing as it goes up.
+/// missed day, the pip chip up, down and both, and the streak glowing in its pill as it goes up.
 public struct FinishChipsStates: View {
     let sky: Bool
 
@@ -114,8 +114,8 @@ public struct FinishChipsStates: View {
             // A net of two down: both lost pips are outlines.
             PipChanges([Self.leo])
             HStack(spacing: NudgeSpace.m) {
-                Chip(text: "41", label: "41 day streak") { StreakFlame(days: 41) }
-                Chip(text: "42", label: "42 day streak", glow: true) { StreakFlame(days: 42) }
+                StreakPill(streak: 41, stars: 45)
+                StreakPill(streak: 42, stars: 45, glow: true)
             }
         }
         .frame(maxWidth: .infinity)

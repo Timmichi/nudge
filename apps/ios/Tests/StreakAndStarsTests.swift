@@ -6,8 +6,8 @@ import UIKit
 @testable import Nudge
 @testable import NudgeUI
 
-/// The streak and stars page (Tim, 2026-12-23; `specs/008-stars-streak`, item 6): two tiles, and what's behind the
-/// picked one under them. The tiles are read and pressed as VoiceOver does it.
+/// The streak and stars page (Tim, 2026-12-23; `specs/008-stars-streak`, items 6 and 7): Today's pill, which opens it,
+/// two tiles, and what's behind the picked one under them. All are read and pressed as VoiceOver does it.
 @MainActor struct StreakAndStarsTests {
     // Main spec, "Today": "stars of 10,000 or more show as '12.4k'". Break: a rounded-up number ("1000k" at 999,999),
     // or thousands from 1,000 on.
@@ -16,6 +16,23 @@ import UIKit
     ])
     func fromTenThousandTheStarsAreInThousands(stars: Int, shown: String) {
         #expect(StarCount.shown(stars) == shown)
+    }
+
+    // Break: with no streak the pill opening nothing, as before; or an empty Today saying 0 stars to someone whose last
+    // friend is gone.
+    @Test(arguments: [(false, 0, "12400 stars"), (true, 0, "12400 stars"), (true, 41, "41 day streak, 12400 stars")])
+    func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
+        let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
+        await store.load()
+        try await onScreen(TodayScreen(store: store, photos: ContactPhotos(), refresh: 0, pips: { _ in nil })) { view in
+            let pill = try await find(says, in: view)
+            #expect(pill.accessibilityHint == "Opens your streak and stars")
+            #expect(pill.accessibilityActivate())
+        }
+        guard case .streak = store.sheet else {
+            Issue.record("The pill should open the page, not \(String(describing: store.sheet))")
+            return
+        }
     }
 
     // Break: a tap that leaves the old side there, VoiceOver reading the side nobody sees, or not saying which tile is
@@ -85,23 +102,21 @@ import UIKit
         #expect(besideTheCard.allSatisfy { $0 == 0 })
     }
 
-    // Break: the stars at the top of Today opening the page on the streak, or a side with the other's numbers.
-    @Test(arguments: [StreakStarsSide.streak, .stars])
-    func eachChipOpensThePageOnItsOwnSide(side: StreakStarsSide) async throws {
-        try await onScreen(sheet(side == .stars ? .stars : .streak, Self.streakAndStars)) { view in
-            let tile = try await find(side == .stars ? "12400 stars" : "41 day streak", in: view)
-            #expect(tile.accessibilityTraits.contains(.selected))
-            let says = read(in: view)
-            #expect(says.contains("In all, 212 days") == (side == .streak))
-            #expect(says.contains("This week, 320 of 800 stars") == (side == .stars))
-            #expect(says.contains("Meet up, 80 stars") == (side == .stars))
+    // Break: the page opening on the stars, or a side with the other's numbers.
+    @Test func thePageOpensOnTheStreakWithTheStarsBehindTheirTile() async throws {
+        try await onScreen(sheet(Self.streakAndStars)) { view in
+            #expect(try await find("41 day streak", in: view).accessibilityTraits.contains(.selected))
+            #expect(read(in: view).contains("In all, 212 days"))
+            #expect(try await find("12400 stars", in: view).accessibilityActivate())
+            _ = try await find("This week, 320 of 800 stars", in: view)
+            #expect(read(in: view).contains("Meet up, 80 stars") && !read(in: view).contains("In all, 212 days"))
         }
     }
 
     // Break: a page with a 0 for the stars when only the streak could be read.
     @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
         let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
-        try await onScreen(sheet(.streak, streakOnly)) { view in
+        try await onScreen(sheet(streakOnly)) { view in
             _ = try await find("Couldn’t load your streak and stars. Close this and try again.", in: view)
         }
     }
@@ -112,12 +127,16 @@ import UIKit
         + #""weekLimit":800,"values":{"text":10,"call":40,"think_of_them":20,"play":40,"give":40,"help":80,"#
         + #""meet_up":80},"yourself":10}"#
 
-    private func sheet(_ sheet: TodaySheet, _ json: String) -> some View {
-        let api = APIClient.make(
+    private func sheet(_ json: String) -> some View {
+        let api = api(json)
+        return TodaySheetView(
+            sheet: .streak, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
+    }
+
+    private func api(_ json: String) -> Client {
+        APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
             accessToken: { realToken })
-        return TodaySheetView(
-            sheet: sheet, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
     }
 
     /// How tall the stars' rows and the whole page are, with this many things missed on the day whose card is open.
@@ -192,5 +211,12 @@ import UIKit
         if object.isAccessibilityElement { return [object] }
         let inside = (object.accessibilityElements as? [NSObject]) ?? []
         return (inside.isEmpty ? (object as? UIView)?.subviews ?? [] : inside).flatMap(elements)
+    }
+
+    private static func today(hasFriends: Bool, streak: Int) -> String {
+        #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","#
+            + #""bubbles":[],"friends":[],"done":0,"total":0}],"stars":{"total":12400,"week":0},"#
+            + #""streak":{"days":\#(streak),"state":"going","monthRing":false,"wentUp":null,"lost":null},"#
+            + #""toSettle":null}"#
     }
 }

@@ -76,7 +76,7 @@ The streak and stars page (`spec.md` item 6, Tim, 2026-12-23)
   dark, at 0, 41 and 365 days and at the largest text; one swipe closing it.
 
 The streak and stars in one pill (`spec.md` item 7, Tim, 2026-12-23)
-- [ ] **22. iOS: one glass pill at the top of Today** that opens the page, also with no streak. Shows: tests of its
+- [x] **22. iOS: one glass pill at the top of Today** that opens the page, also with no streak. Shows: tests of its
   width, its words and "12.4k"; the journey opening the sheet with no streak; films in light and dark.
 
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.

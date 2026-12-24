@@ -50,13 +50,11 @@ struct TodayView: View {
     var clearing = false
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
-    /// This week's stars, for the stars chip near the week's limit ("770 / 800"); nil when not known.
+    /// This week's stars, for the header's pill near the week's limit ("770 / 800"); nil when not known.
     var week: Int?
-    /// Tapping the stars chip: the streak and stars page, on the stars. Nil where there's none (the sample).
-    var onStars: (() -> Void)?
-    /// Tapping the streak chip: the same page, on the streak. Nil where there's none (the sample).
-    var onStreak: (() -> Void)?
-    /// The streak chip glows while the streak goes up after the check-in (`FinishMoment`).
+    /// Tapping the pill: the streak and stars page.
+    var onStreak: () -> Void = {}
+    /// The flame and its number glow while the streak goes up after the check-in (`FinishMoment`).
     var streakGlow = false
     /// A tap or a scroll on the board: the chips after the check-in go.
     var onTouch: () -> Void = {}
@@ -144,7 +142,7 @@ struct TodayView: View {
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
                 starsLanded: effects.landedAt,
-                onMenu: onMenu, onStreak: onStreak, onStars: onStars, streakGlow: streakGlow
+                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow
             )
             // On the header, not the body's long chain, which the compiler can't check in time with one more.
             .onChange(of: goToDay, initial: true) { _, day in
@@ -352,15 +350,11 @@ struct TodayView: View {
             swipe = 0
             armed = false
         }
-        // Over everything, so the stars can fly from the board up to the header's stars chip.
-        .overlayPreferenceValue(StarsChipAnchor.self) { chip in
+        // Over everything, so the stars can fly from the board up to the star in the header's pill.
+        .overlayPreferenceValue(StarAnchor.self) { star in
             GeometryReader { proxy in
-                // On the chip's star itself, at its left, not the chip's middle (the prototype's).
                 DoneEffectsLayer(
-                    effects: effects,
-                    target: chip.map {
-                        CGPoint(x: proxy[$0].minX + NudgeCount.plainSide + NudgeCount.chipStar / 2, y: proxy[$0].midY)
-                    })
+                    effects: effects, target: star.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
             }
         }
         .nudgeSky()

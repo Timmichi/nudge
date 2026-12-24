@@ -78,8 +78,7 @@ struct SheetFitTests {
         try #require(await StreakRead.load(from: api, today: "2026-12-23") != nil)
         try #require(await StarsRead.load(from: api) != nil)
         let heights = try await heightsOffered {
-            StreakAndStarsSheet(api: api, today: "2026-12-23", opensOn: .streak)
-                .environment(\.dynamicTypeSize, size)
+            StreakAndStarsSheet(api: api, today: "2026-12-23").environment(\.dynamicTypeSize, size)
         }
         #expect(Set(heights).count == heights.count, "Two of these are the same place: \(heights)")
     }

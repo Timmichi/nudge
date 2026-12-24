@@ -5,10 +5,16 @@ import SwiftUI
 /// Today with nothing on it yet (the empty Today in the final designs): nothing to do until Today has bubbles (F3).
 /// "Add a friend" opens the Friends tab with the add-a-friend sheet.
 struct EmptyTodayView: View {
+    /// The pill's numbers, as on a full Today: what you earned stays when your last friend goes.
+    var streak = 0
+    var stars = 0
+    var week: (stars: Int, limit: Int)?
     /// Today's date; moves on at midnight while the app stays open.
     @State private var now = Date()
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
+    /// The pill in the header: opens the streak and stars page, as on a full Today.
+    var onStreak: () -> Void = {}
     var onAddFriend: () -> Void = {}
     /// The app's frame (absent in the preview).
     @Environment(ChromeState.self) private var chrome: ChromeState?
@@ -16,7 +22,7 @@ struct EmptyTodayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TodayHeader(streak: 0, stars: 0, onMenu: onMenu)
+            TodayHeader(streak: streak, stars: stars, week: week, onMenu: onMenu, onStreak: onStreak)
                 .padding(.top, 2)
             DayStrip(date: date, todayFaces: [], done: 0, total: 0, days: nextDays)
             Spacer()

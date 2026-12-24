@@ -1,54 +1,28 @@
 import SwiftUI
 
-/// The top of Today (spec 009): the menu, the day's name, and the streak and stars, all on one row. With no streak
-/// there's no streak chip (Tim, 2026-12-23).
+/// The top of Today (spec 009): the menu, the day's name, and the streak and stars' pill, all on one row.
 public struct TodayHeader: View {
     /// "Today", or another day's date ("Wed, Nov 25").
     let title: String
-    /// The same with less room ("Wed 25"), when the streak and stars leave too little for `title`.
+    /// The same with less room ("Wed 25"), when the pill leaves too little for `title`.
     let shortTitle: String
-    let streak: Int
-    let stars: Int
-    /// The week's stars against its limit, shown in the stars chip instead of the total ("770 / 800"); nil for the
-    /// total.
-    let week: (stars: Int, limit: Int)?
-    let starsLanded: Date?
     let onMenu: () -> Void
-    let onStreak: (() -> Void)?
-    let onStars: (() -> Void)?
-    let streakGlow: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let pill: StreakPill
 
     /// - Parameters:
-    ///   - week: the week's stars and its limit, when the chip shows the week (main spec F7: within 100 of the limit);
-    ///     the screen decides when.
-    ///   - starsLanded: when stars last landed in the stars chip, so its star glows brighter for a moment.
     ///   - onMenu: tapping ≡ (opens the drawer).
-    ///   - onStreak: tapping the streak chip (opens the streak and stars page); nil for a chip that only shows.
-    ///   - onStars: tapping the stars chip (opens it on the stars); nil for a chip that only shows.
-    ///   - streakGlow: the streak chip glows warm while the streak goes up (frame `UpNext/check-in cleared · flame`);
-    ///     its number rolls up as `streak` changes.
+    ///   - onStreak: tapping the pill (opens the streak and stars page).
+    ///   - week, starsLanded, streakGlow: see `StreakPill`.
     public init(
         title: String = "Today", shortTitle: String? = nil, streak: Int, stars: Int,
         week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, onMenu: @escaping () -> Void = {},
-        onStreak: (() -> Void)? = nil, onStars: (() -> Void)? = nil, streakGlow: Bool = false
+        onStreak: @escaping () -> Void = {}, streakGlow: Bool = false
     ) {
         self.title = title
         self.shortTitle = shortTitle ?? title
-        self.streak = streak
-        self.stars = stars
-        self.week = week
-        self.starsLanded = starsLanded
         self.onMenu = onMenu
-        self.onStreak = onStreak
-        self.onStars = onStars
-        self.streakGlow = streakGlow
-    }
-
-    /// The stars chip's number: the total, or the week's stars, with its limit after them, quieter (" / 800").
-    private var starsText: String { "\(week?.stars ?? stars)" }
-    private var starsLabel: String {
-        week.map { "\($0.stars) of \($0.limit) stars this week" } ?? "\(stars) stars"
+        self.pill = StreakPill(
+            streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, action: onStreak)
     }
 
     public var body: some View {
@@ -64,47 +38,13 @@ public struct TodayHeader: View {
             }
             .animation(.easeOut(duration: 0.2), value: title)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // It stops growing too, a size later, so "Wed 25" still fits beside them.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            HStack(spacing: 2) {
-                if streak > 0 {
-                    Chip(
-                        text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow,
-                        plain: true
-                    ) {
-                        StreakFlame(days: streak)
-                    }
-                    .accessibilityIdentifier("streak-chip")
-                    .transition(
-                        reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-                }
-                Chip(
-                    text: starsText, after: week.map { " / \($0.limit)" }, label: starsLabel, action: onStars,
-                    plain: true
-                ) {
-                    GlowingStar(boostedAt: starsLanded)
-                }
-                .accessibilityIdentifier("stars-chip")
-                .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
-            }
-            // The first day of a streak brings the flame in beside the stars, which stay where they are.
-            .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: streak > 0)
-            // Past this size the row has no room for them, and "41" was cut to "4".
+            // Past this size the row has no room for both, and "41" was cut to "4".
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            // With no glass round them, the last number ends where the strip and the board do.
-            .padding(.trailing, -NudgeCount.plainSide)
+            // "770 / 800" is wider than any total, so it stays at the usual size.
+            pill.dynamicTypeSize(...(pill.week == nil ? DynamicTypeSize.xxxLarge : .large))
         }
         .frame(minHeight: 46)
         .padding(.horizontal, NudgeChrome.headerSide)
-    }
-}
-
-/// Where the header's stars chip is, so a screen can send stars flying into it (the done moment). Changes nothing
-/// about how the header looks.
-public struct StarsChipAnchor: PreferenceKey {
-    public static var defaultValue: Anchor<CGRect>? { nil }
-    public static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = nextValue() ?? value
     }
 }
 
@@ -601,6 +541,7 @@ public struct NotificationsOffLine: View {
         TodayHeader(streak: 41, stars: 45)
         TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 41, stars: 45)
         TodayHeader(streak: 0, stars: 45)
+        TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 365, stars: 12_400)
     }
     .padding(.vertical).background(NudgeColor.sky)
 }
