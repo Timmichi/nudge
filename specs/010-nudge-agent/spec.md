@@ -1010,6 +1010,8 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 - "Sounds like a gift · Count it as Give" on a chat card: it would grow the card, so it waits for a place that doesn't.
 - Report on a Text draft, somewhere other than press and hold (that moves the cursor in its words).
 - A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
+- Now and then, as the chat closes with the keyboard up, the keyboard stays about half a second and then goes in one
+  frame (filmed 2026-12-23, also in the app before the redesign). It isn't the drag's doing; the cause isn't found yet.
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
 - A paid tier with more AI (Q18).
 - A quick reply under an older set of ideas: today it's read as after the newest set, so "Only texts" under "3 ideas
