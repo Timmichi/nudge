@@ -23,6 +23,11 @@ const Message = z.object({
   text: Text.trim().refine((s) => s.length > 0 && Array.from(s).length <= MESSAGE_MAX),
   spoken: z.boolean(),
   pinnedId: z.uuid().optional(),
+  friendIds: z
+    .array(z.uuid())
+    .max(20)
+    .optional()
+    .describe("The friends you picked with @ in this message, in order. 400 when one isn't yours"),
   turns: z.array(z.object({ from: z.enum(["you", "nudge"]), text: Text.max(MESSAGE_MAX) })).max(TURNS_MAX),
   cards: z
     .array(
@@ -159,9 +164,9 @@ function cardShape(card: Card): z.infer<typeof CardShape> {
   return { ...(rest as Omit<z.infer<typeof CardShape>, "friendIds">), friendIds: ids };
 }
 
-// The answer for the app; the route answers not_found (404) and nudge_unavailable (503) itself.
+// The answer for the app; the route answers not_found (404), bad_request (400) and nudge_unavailable (503) itself.
 function present(answer: AgentAnswer): z.infer<typeof AnswerShape> {
-  if (answer.outcome === "not_found" || answer.outcome === "nudge_unavailable") throw new Error("Not a 200 answer.");
+  if (answer.outcome === "not_found" || answer.outcome === "bad_request" || answer.outcome === "nudge_unavailable") throw new Error("Not a 200 answer.");
   if (answer.outcome !== "answered") return { outcome: answer.outcome };
   const told = answer.answer;
   const shown = told.kind === "cards" || told.kind === "talk" ? { ...told, cards: told.cards.map(cardShape) } : told;
@@ -197,6 +202,7 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date, r
       async (request, reply) => {
         const answer = await agent.message(request.userId, clock(), request.body);
         if (answer.outcome === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (answer.outcome === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (answer.outcome === "nudge_unavailable") return reply.code(503).send({ error: "nudge_unavailable" });
         return present(answer);
       },

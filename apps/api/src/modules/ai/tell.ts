@@ -4,7 +4,7 @@
 // (modules/agent/gate.ts) runs first.
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
-import { edged, mentionedIn, plainName, shortlist } from "../../rules/friend-names.js";
+import { besidePicks, edged, mentionedIn, plainName, shortlist } from "../../rules/friend-names.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
@@ -59,6 +59,9 @@ export interface TellAsk {
   about: AboutFriend | null;
   // The other friends the chat is about, as background (talk first: at most 3 with `about`), in order.
   alsoAbout: AboutFriend[];
+  // The friends you picked with @ in this message; left out for none. The full name is for reading a card's names, and
+  // isn't sent.
+  picked?: { id: string; fullName: string }[];
   // Your Me lines (specs/015-notes: at most 10), for cards, ideas and questions about yourself; numbered after the
   // friends' notes.
   me: ChatNote[];
@@ -638,16 +641,22 @@ function aboutSent({ shortName, rhythm, recent: bubbles }: AboutFriend, titles: 
 // "Which Sam do you mean?" still finds her), and the friends on the chat's cards or the ones it's about (shortlist).
 // `sent`: their name as Nudge reads it (namesSent). `names`: every name they go by, as saved and as sent.
 type Listed = TellAsk["friends"][number] & { ref: string; sent: string; names: string[] };
-function listedAs(friend: TellAsk["friends"][number], ref: string, hide: Hide): Listed {
-  const full = friend.fullName ?? "";
+function listedAs(friend: TellAsk["friends"][number], ref: string, hide: Hide, ask: TellAsk): Listed {
+  const full = friend.fullName ?? ask.picked?.find((p) => p.id === friend.id)?.fullName ?? "";
   const sent = hide(friend.shortName);
   return { ...friend, ref, sent, names: [full, hide(full), friend.shortName, sent].filter((name) => name !== "") };
 }
+// Another friend with the first name of one you picked with @ is left out, unless they're on an open card or the chat names
+// them too (besidePicks): Nudge can't tell which of the two you picked.
 function listFor(ask: TellAsk, hide: Hide): Listed[] {
-  const keep = [...ask.cards.flatMap((card) => card.friendIds), ...chatFriends(ask).map((f) => f.id)];
-  const words = [ask.text, ask.pinned ?? "", ...ask.turns.map((t) => t.text), ...ask.cards.flatMap((c) => c.unknownNames ?? [])];
-  return shortlist(words.join("\n"), ask.friends, keep).map((friend, i) => listedAs(friend, `f${String(i + 1)}`, hide));
+  const onCards = ask.cards.flatMap((card) => card.friendIds);
+  const picked = pickedIds(ask);
+  const words = [ask.text, ask.pinned ?? "", ...ask.turns.map((t) => t.text), ...ask.cards.flatMap((c) => c.unknownNames ?? [])].join("\n");
+  const meant = besidePicks(words, ask.friends, picked);
+  const friends = ask.friends.filter((f) => onCards.includes(f.id) || meant.includes(f));
+  return shortlist(words, friends, [...onCards, ...picked, ...chatFriends(ask).map((f) => f.id)]).map((friend, i) => listedAs(friend, `f${String(i + 1)}`, hide, ask));
 }
+const pickedIds = (ask: TellAsk): string[] => (ask.picked ?? []).map((p) => p.id);
 
 // The names Nudge couldn't choose a friend for, in lower case, with the short names of the friends on the list it was
 // between, when they're two or more (two friends can read the same: "Sam" and "Sam", from /code-review).
@@ -811,12 +820,13 @@ function savedAbout(ask: TellAsk) {
 
 // Those promises as Nudge reads them, `titles` masked: the chat can't change them (spec 010, "No second copy of a saved
 // promise"), so a message about one is talk.
-function savedSent(ask: TellAsk, titles: string[], listed: Listed[]) {
+function savedSent(ask: TellAsk, titles: string[], listed: Listed[], hide: Hide) {
   return savedAbout(ask).map(({ promise, at }) => ({
     what: titles[at] ?? "",
     day: promise.day,
     time: promise.time,
-    friends: promise.friendIds.flatMap((id) => listed.filter((f) => f.id === id).map((f) => f.ref)),
+    // By ref, or by name when they aren't on the list.
+    friends: promise.friendIds.flatMap((id) => ask.friends.filter((f) => f.id === id).map((f) => listed.find((l) => l.id === id)?.ref ?? hide(f.shortName))),
     pings: promise.pings,
   }));
 }
@@ -853,7 +863,7 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
     patterns: next(friend.patterns.length),
   }));
   const me = next(ask.me.length);
-  const saved = savedSent(ask, next(ask.saved.length), listed);
+  const saved = savedSent(ask, next(ask.saved.length), listed, hide);
   const named = ask.about === null ? undefined : about[0];
   const others = named === undefined ? about : about.slice(1);
   const places = placesSent(ask).map((place) => placeNow(place, ask.timeZone, ask.clock));
@@ -1319,7 +1329,7 @@ export async function tell(
   // An answer tried again without look-ups never read what they found.
   const looked = empty === null ? rounds.flatMap((round) => round.looks) : [];
   looks?.(looked, read?.value == null ? [] : notesUsed(read.value, sent.notes));
-  const joined = sent.friends.slice(listed.length).flatMap(({ ref, id }) => ask.friends.filter((f) => f.id === id).map((f) => listedAs(f, ref, hide)));
+  const joined = sent.friends.slice(listed.length).flatMap(({ ref, id }) => ask.friends.filter((f) => f.id === id).map((f) => listedAs(f, ref, hide, ask)));
   const all = [...listed, ...joined];
   const seen: Seen = {
     hide,

@@ -35952,6 +35952,10 @@ internal enum Operations {
                     internal var spoken: Swift.Bool
                     /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/pinnedId`.
                     internal var pinnedId: Swift.String?
+                    /// The friends you picked with @ in this message, in order. 400 when one isn't yours
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/friendIds`.
+                    internal var friendIds: [Swift.String]?
                     /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/turnsPayload`.
                     internal struct turnsPayloadPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/turnsPayload/from`.
@@ -36145,6 +36149,7 @@ internal enum Operations {
                     ///   - text:
                     ///   - spoken:
                     ///   - pinnedId:
+                    ///   - friendIds: The friends you picked with @ in this message, in order. 400 when one isn't yours
                     ///   - turns:
                     ///   - cards: The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces
                     internal init(
@@ -36152,6 +36157,7 @@ internal enum Operations {
                         text: Swift.String,
                         spoken: Swift.Bool,
                         pinnedId: Swift.String? = nil,
+                        friendIds: [Swift.String]? = nil,
                         turns: Operations.tellNudge.Input.Body.jsonPayload.turnsPayload,
                         cards: Operations.tellNudge.Input.Body.jsonPayload.cardsPayload? = nil
                     ) {
@@ -36159,6 +36165,7 @@ internal enum Operations {
                         self.text = text
                         self.spoken = spoken
                         self.pinnedId = pinnedId
+                        self.friendIds = friendIds
                         self.turns = turns
                         self.cards = cards
                     }
@@ -36167,6 +36174,7 @@ internal enum Operations {
                         case text
                         case spoken
                         case pinnedId
+                        case friendIds
                         case turns
                         case cards
                     }

@@ -5,7 +5,7 @@ import type pg from "pg";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
-import { mentionedAt, mentionedIn, plainName, withoutNames } from "../../rules/friend-names.js";
+import { besidePicks, mentionedAt, mentionedIn, plainName, withoutNames } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { SavedPromise } from "../../rules/same-promise.js";
 import type { CountsAs } from "../../rules/stars.js";
@@ -32,6 +32,7 @@ import type { Account, UserStore } from "../me/users.js";
 import { type AiLine, chatLinesAbout, countLines, currentKnown, linesAbout, type MeLine, meLines } from "../notes/for-ai.js";
 import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
+import { allYourFriends } from "../promises/store.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
 import { keptLookLines, lookLines } from "./look-lines.js";
@@ -43,6 +44,8 @@ export interface AgentMessage {
   spoken: boolean;
   // A bubble of yours the message is about (an Ask Nudge pill on a nudge or promise).
   pinnedId?: string | undefined;
+  // The friends you picked with @ in this message (left out by app builds from before it).
+  friendIds?: string[] | undefined;
   turns: { from: "you" | "nudge"; text: string }[];
   // The chat's open cards, each with the app's ref (left out by app builds from before refs).
   cards?: OpenCard[] | undefined;
@@ -53,7 +56,9 @@ export type AgentAnswer =
   | (Extract<Told, { outcome: "answered" }> & { looked: Looked[] })
   | Exclude<Told, { outcome: "answered" }>
   | { outcome: GateAnswer }
-  | { outcome: "not_found" };
+  | { outcome: "not_found" }
+  // A friend picked with @ isn't one of yours.
+  | { outcome: "bad_request" };
 
 export interface Agent {
   message(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer>;
@@ -128,16 +133,16 @@ function named(friends: StoredFriend[], text: string): StoredFriend | null {
   return found.length === 1 ? (found[0] ?? null) : null;
 }
 
-// The friends the chat is about, at most 3: `first` (the one the message names, or the one the ideas just before were
-// for), then the friends your message names in the order you wrote them, then those named in the turns, newest turn
-// first. Two friends saved under the same name are neither: there's no telling which one a turn means.
-export function chatFriends(friends: StoredFriend[], text: string, turns: { text: string }[], first: StoredFriend | null): StoredFriend[] {
+// The friends the chat is about, at most 3: `first` (those you picked with @, the one the message names, or the one the
+// ideas just before were for), then the friends your message names in the order you wrote them, then those named in the
+// turns, newest turn first. Two friends saved under the same name are neither: there's no telling which one a turn means.
+export function chatFriends(friends: StoredFriend[], text: string, turns: { text: string }[], first: StoredFriend[]): StoredFriend[] {
   const keys = friends.map((f) => plainName(f.shortName).toLowerCase());
   const count = new Map<string, number>();
   for (const key of keys) count.set(key, (count.get(key) ?? 0) + 1);
   const unique = friends.filter((_, i) => count.get(keys[i] ?? "") === 1);
   const inOrder = (words: string) => mentionedAt(words, unique).sort((a, b) => a.at - b.at).map((found) => found.friend);
-  const named = [...(first === null ? [] : [first]), inOrder(text), ...turns.toReversed().map((turn) => inOrder(turn.text))].flat();
+  const named = [...first, inOrder(text), ...turns.toReversed().map((turn) => inOrder(turn.text))].flat();
   return [...new Map(named.map((f) => [f.id, f])).values()].slice(0, ABOUT_MOST);
 }
 
@@ -164,13 +169,13 @@ export function ideasFriend(friends: StoredFriend[], turns: { from: "you" | "nud
 // Your friends for Nudge to pick from (spec 010, "The AI calls"): plain names, as Nudge writes them in its lines and
 // titles ("Dinner with Rachel"; docs/copy.md), and the full name of a friend whose name starts like another friend's
 // ("Sam K." and "Sam L."), so "Sam Kim" and "Sam Lee" can be told apart.
+const fullName = (f: StoredFriend): string => plainName(`${f.firstName} ${f.lastName ?? ""}`);
 function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
   const first = (f: StoredFriend) => plainName(f.shortName).toLowerCase().split(" ")[0];
   return friends.map((f) => {
     const shared = f.lastName !== null && friends.some((other) => other.id !== f.id && first(other) === first(f));
-    const fullName = shared ? plainName(`${f.firstName} ${f.lastName ?? ""}`) : undefined;
     const shortName = plainName(f.shortName);
-    return { id: f.id, shortName, ...(fullName === undefined ? {} : { fullName }), ...(shortName === f.shortName ? {} : { saved: f.shortName }) };
+    return { id: f.id, shortName, ...(shared ? { fullName: fullName(f) } : {}), ...(shortName === f.shortName ? {} : { saved: f.shortName }) };
   });
 }
 
@@ -399,10 +404,11 @@ export function createAgent(
     }
     const stopped = await gate(pool, userId, now, message.text, on.tell && ai !== null);
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
+    if (!(await allYourFriends(pool, userId, message.friendIds ?? []))) return { outcome: "bad_request" };
     const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
     if (message.pinnedId !== undefined && pinned === null) return { outcome: "not_found" };
     const context = await contextFor(userId, user, now, message);
-    const { today, yours, friend, sent: about } = context;
+    const { today, yours, picks, friend, sent: about } = context;
     // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
     // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
     const clock = clockFor(user, now);
@@ -420,6 +426,7 @@ export function createAgent(
       cards: message.cards ?? [],
       about: friend === null ? null : (about[0] ?? null),
       alsoAbout: friend === null ? about : about.slice(1),
+      picked: picks.map((f) => ({ id: f.id, fullName: fullName(f) })),
       me: (await meLines(pool, userId, today)).map((line) => myNote(line, today)),
       saved: await savedPromises(pool, userId, today),
     };
@@ -429,7 +436,7 @@ export function createAgent(
     const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran, notesOf) => { looked = ran; used = notesOf; });
     const noted = async (answered: Told & { outcome: "answered" }) => {
       const pinnedFriends = message.pinnedId === undefined ? [] : await friendsOn(pool, userId, message.pinnedId);
-      const ids = notedFriends(about, answered, { named: [...mentionedIn(`${message.text}\n${answered.line}`, yours).map((f) => f.id), ...pinnedFriends], used });
+      const ids = notedFriends(about, answered, { named: [...picks, ...mentionedIn(`${message.text}\n${answered.line}`, yours)].map((f) => f.id).concat(pinnedFriends), used });
       await keepNoted(userId, message.actionId, ids);
       return ids;
     };
@@ -440,17 +447,23 @@ export function createAgent(
   async function contextFor(userId: string, user: Account, now: Date, message: AgentMessage): Promise<Context> {
     const today = todayFor(user, now).date;
     const yours = mostDueFirst(await friends.list(userId, user.timeZone), today);
+    // The friends the message means: those you picked with @, each once, then those it names beside them.
+    const picks = [...new Set(message.friendIds)].flatMap((id) => yours.filter((f) => f.id === id));
+    const names = yours.map((f) => ({ id: f.id, shortName: f.shortName, fullName: fullName(f) }));
+    const beside = besidePicks(message.text, names, picks.map((f) => f.id)).map((f) => f.id);
+    const others = yours.filter((f) => beside.includes(f.id));
+    const meant = [...new Set([...picks, ...mentionedIn(message.text, others)])];
     // The ideas just before only carry over to a message that names nobody and isn't for you ("Only texts"), never to
     // "ideas for myself" or "Priya and Sam" (from /code-review).
-    const carries = mentionedIn(message.text, yours).length === 0 && !FOR_YOU.test(message.text);
+    const carries = meant.length === 0 && !FOR_YOU.test(message.text);
     const carried = carries ? ideasFriend(yours, message.turns) : null;
-    const friend = named(yours, message.text) ?? carried;
+    const friend = meant.length === 1 ? (meant[0] ?? null) : carried;
     // Ideas for the friend the message is about: asked for, or a quick reply after them ("Only texts"). Anything else
     // after ideas ("when is her interview?") reads the lines for talk and cards (from /code-review).
     const reply = friend !== null && friend === carried && IDEA_REPLIES.has(message.text.trim().toLowerCase());
     const first: LinesFor = friend !== null && (reply || ASKS_IDEAS.test(message.text)) ? "ideas" : "tell";
     // The friends the chat is about: the first with the lines its job picks, the others as background (talk first).
-    const theirs = chatFriends(yours, message.text, message.turns, friend);
+    const theirs = chatFriends(others, message.text, message.turns, friend === null ? picks : [friend]);
     const [about, all] = await Promise.all([
       Promise.all(theirs.map((f, i) => aboutFriend(pool, userId, f, today, i === 0 ? first : "background", message.text))),
       // Every line find_notes would search, so Claude knows how many weren't sent. An answer can do without the count.
@@ -460,13 +473,15 @@ export function createAgent(
       }),
     ]);
     const sent = about.map((f) => ({ ...f, notesInAll: all?.get(f.id) }));
-    return { today, yours, friend, sent };
+    return { today, yours, picks, friend, sent };
   }
 }
 
 interface Context {
   today: string;
   yours: StoredFriend[];
+  // The friends you picked with @.
+  picks: StoredFriend[];
   // The friend the message is about; null for none.
   friend: StoredFriend | null;
   // What's sent about each friend the chat is about, `friend` first.
