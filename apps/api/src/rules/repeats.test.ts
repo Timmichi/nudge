@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
-import { datesBetween, nextDate, previewLine, repeatWords, type Repeat } from "./repeats.js";
+import { datesBetween, movedWithTime, nextDate, previewLine, repeatWords, type Repeat } from "./repeats.js";
 import { addDays } from "./today.js";
 
 // specs/016-repeats, "Dates, time zones and daylight saving" and "Acceptance criteria". Expected dates are read off a
@@ -119,4 +119,15 @@ it("says when a repeat pings and starts", () => {
   expect(line(weekly("2026-12-22", [2]), ["09:00"], "2026-12-29")).toBe("Pings at 9 AM every Tue, starting Tue, Dec 29.");
   expect(line(weekly("2026-12-22", [2, 4], 2), [], "2026-12-22")).toBe("Repeats every 2 weeks on Tue and Thu, starting Tue, Dec 22.");
   expect(line({ every: "month", monthDay: 31, ...from("2026-12-22") }, [], "2026-12-31")).toBe("Repeats every month on the 31st, starting Thu, Dec 31.");
+});
+
+describe("a promise's own pings when its time changes", () => {
+  // The day ends at 3 AM, so 1:30 AM after a late Monday is still Monday's. Break: that one counted as Tuesday's, or
+  // one more than 7 days before, which no repeat can have.
+  it("moves them by as much, past midnight too", () => {
+    const moved = (time: string, to: string, daysBefore: number, ping: string) => movedWithTime({ time, on: true, pings: [{ daysBefore, time: ping }] }, to);
+    expect(moved("22:00", "02:30", 1, "21:00")).toEqual([{ daysBefore: 1, time: "01:30" }]);
+    expect(moved("02:30", "22:00", 0, "01:30")).toEqual([{ daysBefore: 0, time: "21:00" }]);
+    expect(moved("18:00", "08:00", 7, "09:00")).toEqual([{ daysBefore: 7, time: "23:00" }]);
+  });
 });
