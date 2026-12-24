@@ -77,6 +77,8 @@ public struct ComponentsGallery: View {
                 ReminderCardStates()
                 Text("Repeats row").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 RepeatsRowStates()
+                Text("How it repeats").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                RepeatPickerStates()
                 Text("When it ends").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 EndsCalendarStates()
                 Text("Face picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
