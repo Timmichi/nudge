@@ -103,7 +103,7 @@ export const ALREADY_CASES: Case[] = [
     id: "text-every-week",
     friends: [{ firstName: "Noah", rhythmDays: 7 }, MIA, ANA],
     say: "Remind me to text Noah every week",
-    tone: "Noah's catch-up nudges already come every 7 days, and a reminder can't repeat yet: says both, then asks.",
+    tone: "Noah's nudges to catch up already come every 7 days, and a reminder can't repeat yet: says both, then asks.",
     check: (r) => [...asksFirst(r), says(r, "every 7 days", /\b(7 days|every week|weekly)\b/i), says(r, "a reminder can't repeat", NO_REPEATS)],
   }),
   chat({
