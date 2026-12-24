@@ -62,6 +62,7 @@ model User {
   noteLineDates    NoteLineDate[]
   noteLineVectors  NoteLineVector[]
   reminders        Reminder[]
+  regulars         Regular[]
   devices          Device[]
 
   @@map("users")
@@ -121,6 +122,7 @@ model Friend {
   drafts         Bubble[]       @relation("DraftFriend")
   noteTags       NoteTag[]
   reminders      Reminder[]
+  regulars       RegularFriend[]
 
   @@unique([id, userId])
   @@index([userId])
@@ -226,6 +228,10 @@ model Bubble {
   // (id, user_id) and bubbles have no owner; a trigger in migration 0033 ends its open nudge and empties this when the
   // line goes.
   fromLine           String?        @map("from_line") @db.Uuid
+  // The rule that made this promise and the rule's date it was made for, which stays when it's moved (F12). One per
+  // date of a rule: the partial unique index is in migration 0042 (Prisma can't say it).
+  regularId          String?        @map("regular_id") @db.Uuid
+  regularDay         DateTime?      @map("regular_day") @db.Date
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
   draftFriend        Friend?        @relation("DraftFriend", fields: [draftFriendId], references: [id], onDelete: SetNull)
@@ -237,6 +243,7 @@ model Bubble {
   makesUpFor         Bubble?        @relation("MakesUp", fields: [makesUpForBubbleId], references: [id], onDelete: SetNull)
   madeUpBy           Bubble[]       @relation("MakesUp")
   reminder           Reminder?
+  regular            Regular?       @relation(fields: [regularId], references: [id], onDelete: SetNull)
 
   @@index([makesUpForBubbleId])
   @@index([draftFriendId])
@@ -571,6 +578,10 @@ model Reminder {
   happensOn      DateTime?      @map("happens_on") @db.Date
   // The promise this is the reminder of: at most one per promise, set when made and never changed (Q33).
   promiseId      String?        @unique @map("promise_id") @db.Uuid
+  // The rule that made this reminder and the rule's date it was made for, as on bubbles (F12). Empty on a repeating
+  // promise's reminder, which has its promise.
+  regularId      String?        @map("regular_id") @db.Uuid
+  regularDay     DateTime?      @map("regular_day") @db.Date
   // The promise card's Remind me row switched off: kept, and nothing pings. Only on a promise's reminder.
   switchedOffAt  DateTime?      @map("switched_off_at") @db.Timestamptz(3)
   // The promise card's Remind me switched by the user: a change of the promise's time no longer switches it.
@@ -589,11 +600,72 @@ model Reminder {
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   friend         Friend?        @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
   promise        Bubble?        @relation(fields: [promiseId], references: [id], onDelete: Cascade)
+  regular        Regular?       @relation(fields: [regularId], references: [id], onDelete: SetNull)
   pings          ReminderPing[]
 
   @@unique([userId, actionId])
   @@index([friendId])
   @@map("reminders")
+}
+
+// A repeat (F12, specs/016-repeats): a rule that makes one promise or reminder for each date it names, up to 7 days
+// ahead. The checks on each column are in migration 0042.
+model Regular {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  // promise or reminder.
+  makes       String
+  // The repeat (src/rules/repeats.ts): day, week or month; every 1 or 2 weeks on weekdays (0 Sunday to 6 Saturday), or
+  // the day of the month, 1 to 31.
+  every       String
+  interval    Int             @default(1)
+  weekdays    Int[]
+  monthDay    Int?            @map("month_day")
+  // The first date asked for, and the last day one can fall on (empty = Never ends).
+  startsOn    DateTime        @map("starts_on") @db.Date
+  endsOn      DateTime?       @map("ends_on") @db.Date
+  // What each date's promise or reminder says; counts_as and place only on a promise's.
+  text        String
+  details     String          @default("")
+  countsAs    String?         @map("counts_as")
+  place       String?
+  // Clock time; empty = any time.
+  time        DateTime?       @db.Time(0)
+  // Remind me for every date, and its pings: empty = each date's default, else [{ daysBefore, time }].
+  remindOn    Boolean         @default(true) @map("remind_on")
+  pings       Json?
+  // The last day its dates are made up to.
+  madeThrough DateTime?       @map("made_through") @db.Date
+  // Stop repeating.
+  endedAt     DateTime?       @map("ended_at") @db.Timestamptz(3)
+  // The app's id for the request that made it: a resend makes nothing twice.
+  actionId    String          @map("action_id") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friends     RegularFriend[]
+  bubbles     Bubble[]
+  reminders   Reminder[]
+
+  @@unique([userId, actionId])
+  @@map("regulars")
+}
+
+// Who a rule is with: 1 to 5 friends for a promise, none or one for a reminder.
+model RegularFriend {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  regularId String   @map("regular_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  // (friend, you) must be one of your own friends.
+  friendId  String   @map("friend_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  regular   Regular  @relation(fields: [regularId], references: [id], onDelete: Cascade)
+  friend    Friend   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@unique([regularId, friendId])
+  @@index([friendId])
+  @@map("regular_friends")
 }
 
 // One notification a reminder sends, at a day and time on your clock in your current time zone (F11).
