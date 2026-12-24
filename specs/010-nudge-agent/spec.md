@@ -140,7 +140,7 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 | The same, with dinner with Noah promised for Sat, Dec 26 | "No nudge for now: your promise on Sat, Dec 26 covers the catch-up due Sun, Dec 27." |
 | "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, under Nudges about Sam." |
 | "What's Noah's number?", with "Noah's new number is 415 555 0142" noted on Dec 20 | "Noah's number is 415 555 0142.", with the note's day under it |
-| "Can I share a promise with Noah?", which the guide doesn't cover | It says it doesn't know that one, and that Help and feedback in the menu reaches the people who make Nudge |
+| "Can I share a promise with Noah?", which the guide doesn't cover | "I don't know that one. Want to send it as feedback?" |
 
 - **The guide** is at most 40 lines and says only what the app does today. Its numbers come from the code's own
   constants, and tests hold both, so it can't go stale quietly. A PR that changes what the app does changes its line.
