@@ -57,6 +57,8 @@ struct ChatSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Clear chat's confirm is up.
     @State private var clearing = false
+    /// Clear chat hides the chat while it empties.
+    @State private var wiped = false
     @State private var knowsShown = false
     /// The cards from days before that were tapped open, from their one line.
     @State private var opened: Set<UUID> = []
@@ -74,6 +76,7 @@ struct ChatSheet: View {
             // The header and the box sit over the chat, which scrolls under them.
             messages
                 .mask { fade }
+                .opacity(wiped ? 0 : 1)
                 .safeAreaBar(edge: .top) { header.background { barTaps } }
                 .safeAreaBar(edge: .bottom) { bottom.background { barTaps } }
         }
@@ -273,7 +276,7 @@ struct ChatSheet: View {
         let comes = store.items.last?.isAppLine == true ? AnyTransition.opacity : Self.comesIn
         return VStack(alignment: .leading, spacing: NudgeSpace.m) {
             // Inside the screen it fills: above it, an empty chat was taller than the screen, and ⌄ stayed on it.
-            if store.items.isEmpty { SuggestionChips(suggestions, pick: fill).transition(Self.ideasCome) }
+            if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
             if hasEarlier {
                 let before = store.items[exchangeStart - 1].id
                 EarlierPill {
@@ -322,9 +325,6 @@ struct ChatSheet: View {
     /// as the rest does (Clear chat): fading, they'd stay over what takes their place, your new message or Nudge's dots.
     private static let comesIn = AnyTransition.asymmetric(
         insertion: .opacity.animation(NudgeMotion.settle), removal: .opacity)
-    /// After Clear chat the ideas come once the old words are gone: together, they were over each other.
-    private static let ideasCome = AnyTransition.asymmetric(
-        insertion: .opacity.animation(NudgeMotion.settle.delay(0.2)), removal: .opacity)
 
     private static func head(_ card: UUID) -> String { "head-\(card)" }
     private static func foot(_ card: UUID) -> String { "foot-\(card)" }
@@ -462,17 +462,26 @@ struct ChatSheet: View {
                 })
         }
         .confirmationDialog("Clear chat?", isPresented: $clearing, titleVisibility: .visible) {
-            Button("Clear chat", role: .destructive) {
-                leaveEdit(toBox: true, store.leave)
-                withAnimation(NudgeMotion.settle) {
-                    store.clear()
-                    opened = []
-                    suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
-                }
-            }
+            Button("Clear chat", role: .destructive) { clear() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Deletes every message on this phone. What you saved stays.")
+        }
+    }
+
+    /// The chat fades out where it is, empties out of sight, and the ideas fade in at their place. Emptied in sight, the
+    /// old words slid down over the ideas.
+    private func clear() {
+        leaveEdit(toBox: true, store.leave)
+        withAnimation(.easeOut(duration: 0.15)) { wiped = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            store.clear()
+            opened = []
+            suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+            // The empty chat takes its place first.
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation(NudgeMotion.settle) { wiped = false }
         }
     }
 
