@@ -427,6 +427,26 @@ struct NudgeUISnapshotTests {
             ReminderCardStates(part), named: "reminder-card-largest-text-\(part)", .light, typeSize: .accessibility3)
     }
 
+    /// Repeats on a reminder's card and a promise's (`specs/016-repeats/spec.md`, rule 1; the board's frames 1, 2, 7 and
+    /// 9), then at the largest text. Break: a long value pushing "Repeats" or the history onto another line, the open
+    /// row losing its wash, or the row leaving its place, last on a reminder and above Counts as on a promise.
+    @Test(arguments: [ColorScheme.light, .dark], RepeatsRowStates.Part.allCases)
+    func repeatsRow(_ scheme: ColorScheme, _ part: RepeatsRowStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatsRowStates([part]), named: "repeats-row-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    // The rows by themselves: with the rest of the card the picture is over 200 KB.
+    @Test func repeatsRowLargestText() async throws {
+        let long = "Every 2 weeks on Mon, Wed, Fri"
+        try await assertSnapshot(
+            FieldGroup {
+                RepeatsRow(RepeatsLine(value: "Every Tue"))
+                RepeatsRow(RepeatsLine(value: long, lit: true))
+                RepeatsRow(RepeatsLine(value: long, history: "Kept 9 of the last 12"))
+            }, named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
+    }
+
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
     /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
     /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +

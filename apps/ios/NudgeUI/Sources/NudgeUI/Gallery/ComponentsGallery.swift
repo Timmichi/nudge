@@ -75,6 +75,8 @@ public struct ComponentsGallery: View {
                 ReminderTrayStates()
                 Text("Reminder card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ReminderCardStates()
+                Text("Repeats row").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                RepeatsRowStates()
                 Text("Face picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 FacePickerStates()
                 Text("Faces on a promise").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(
