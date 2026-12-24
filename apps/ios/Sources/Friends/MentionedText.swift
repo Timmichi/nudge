@@ -63,20 +63,19 @@ struct MentionedText: Equatable, Codable {
     /// The words changed under your fingers, from `text` to `new`. Letters taken out of a marked name take the whole name;
     /// letters put inside one take its mark off and leave the words. Returns where the cursor goes when a whole name
     /// went, else nil: the text field has it right.
-    mutating func type(_ new: String) -> Int? {
-        let change = Change(from: text, to: new, around: marks)
+    /// - Parameter selected: what was selected before the change. It tells typing "S" over "Sam Lee" from deleting "am Lee".
+    mutating func type(_ new: String, over selected: NSRange? = nil) -> Int? {
+        let change = Change(from: text, to: new, over: selected, around: marks)
         let touched = marks.filter { change.touches($0) }
-        guard change.added == 0, let first = touched.first, let last = touched.last else {
-            marks.removeAll(where: touched.contains)
+        marks.removeAll(where: touched.contains)
+        guard change.added == 0, !touched.isEmpty else {
             text = new
             moveMarks(after: change.removed, by: change.added - change.removed.length)
             return nil
         }
-        marks.removeAll(where: touched.contains)
-        let start = min(first.start, change.removed.location)
-        let end = max(last.end, NSMaxRange(change.removed))
-        put("", in: NSRange(location: start, length: end - start))
-        return start
+        let gone = touched.reduce(change.removed) { NSUnionRange($0, $1.range) }
+        put("", in: gone)
+        return gone.location
     }
 
     /// Swaps part of the words, and moves the marks after it. None may be inside.
@@ -95,39 +94,46 @@ struct MentionedText: Equatable, Codable {
         /// How many letters came in its place.
         let added: Int
 
-        /// The same change can often be read in several places ("ee" losing an "e"): the one that touches no mark counts.
-        init(from old: String, to new: String, around marks: [Mark]) {
+        /// The same change can often be read in several places ("ee" losing an "e"). The one that takes the least of the
+        /// marked names with it counts: none, or a whole name rather than the end of it and the start of the next word.
+        init(from old: String, to new: String, over selected: NSRange?, around marks: [Mark]) {
             let (was, now) = (Array(old.utf16), Array(new.utf16))
+            if let selected, selected.length > 0, NSMaxRange(selected) <= was.count,
+                now.count >= was.count - selected.length, was[..<selected.location] == now[..<selected.location],
+                was[NSMaxRange(selected)...].elementsEqual(now.suffix(was.count - NSMaxRange(selected)))
+            {
+                self.init(removed: selected, added: now.count - was.count + selected.length)
+                return
+            }
             let most = min(was.count, now.count)
             var same = 0
             while same < most, was[same] == now[same] { same += 1 }
             var after = 0
             while after < most - same, was[was.count - 1 - after] == now[now.count - 1 - after] { after += 1 }
-            func change(_ same: Int, _ after: Int) -> Change {
-                Change(
-                    removed: NSRange(location: same, length: was.count - after - same),
-                    added: now.count - after - same)
-            }
-            let latest = change(same, after)
-            var reading = latest
-            // One letter earlier each time, while the letter before the change is also its last one.
-            while marks.contains(where: { reading.touches($0) }) {
+            var readings: [Change] = []
+            while true {
+                readings.append(
+                    Change(
+                        removed: NSRange(location: same, length: was.count - after - same),
+                        added: now.count - after - same))
+                // One letter earlier, while the letter before the change is also its last one.
                 guard same > 0, was[same - 1] == was[was.count - 1 - after], now[same - 1] == now[now.count - 1 - after]
-                else {
-                    reading = latest
-                    break
-                }
+                else { break }
                 same -= 1
                 after += 1
-                reading = change(same, after)
             }
-            self = reading
+            self = readings.min { $0.extra(marks) < $1.extra(marks) } ?? readings[0]
         }
 
         private init(removed: NSRange, added: Int) {
             self.removed = removed
             self.added = added
         }
+
+        /// How many letters of the names it touches go beyond the change itself.
+        private func extra(_ marks: [Mark]) -> Int {
+            let touched = marks.filter { touches($0) }
+            return touched.reduce(removed) { NSUnionRange($0, $1.range) }.length - removed.length        }
 
         /// Whether it takes letters out of the name, or puts some between them. Right before or after it doesn't count.
         func touches(_ mark: Mark) -> Bool {

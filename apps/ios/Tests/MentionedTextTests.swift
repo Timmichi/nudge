@@ -150,6 +150,37 @@ struct MentionedTextTests {
         #expect(none.friendIds.isEmpty)
     }
 
+    /// Break: a name deleted with the space beside it takes letters, or another friend, from the words after it that start
+    /// the same way.
+    @Test func leavesTheNextWord() throws {
+        var sunday = Self.typing("Sunday", in: try Self.picking("Sam Lee", after: "Dinner with @sa"))
+        _ = sunday.type("Dinner with Sunday")
+        #expect(sunday.text == "Dinner with Sunday")
+        #expect(sunday.marks.isEmpty)
+        var sams = try Self.picking("Sam Ortiz", after: "@sam o", in: Self.picking("Sam Lee", after: "@sa"))
+        _ = sams.type("Sam Ortiz ")
+        #expect(sams.text == "Sam Ortiz ")
+        #expect(sams.friendIds == ["Sam Ortiz"])
+    }
+
+    /// Break: typing over a selected name loses the letter you typed when the name starts or ends with it.
+    @Test(arguments: [("Dinner with S ", 12, 7), ("Dinner with Sam L ", 16, 3), ("Dinner with e ", 12, 7)])
+    func keepsWhatYouTypedOverAName(_ words: String, from: Int, length: Int) throws {
+        var text = try Self.picking("Sam Lee", after: "Dinner with @sa")
+        #expect(text.type(words, over: NSRange(location: from, length: length)) == nil)
+        #expect(text.text == words)
+        #expect(text.marks.isEmpty)
+    }
+
+    /// Break: a selection from before another change (autocorrect, dictation) read as this one's.
+    @Test func aSelectionThatDoesNotFitIsLeftOut() throws {
+        var text = try Self.picking("Sam Lee", after: "Dinner with @sa")
+        _ = text.type("Lunch with Sam Lee ", over: NSRange(location: 12, length: 7))
+        #expect(Self.marked(text) == ["Sam Lee"])
+        _ = text.type("", over: NSRange(location: 40, length: 7))
+        #expect(text == MentionedText())
+    }
+
     /// Break: a changed name still sends the friend, or the words you typed are lost.
     @Test(arguments: ["Dinner with Sam Leo ", "Dinner with Samm Lee ", "Dinner with Pat"])
     func aChangedNameIsPlainWords(_ words: String) throws {
