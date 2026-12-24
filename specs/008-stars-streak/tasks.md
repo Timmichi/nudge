@@ -52,7 +52,7 @@ iOS
   to the app (`HomeView`'s refresh); the check-in's lines draw no pips, only say "gets the pip back", which the
   server's make-up rule keeps true. Screenshots in #424.
 
-Each tap counts (`spec.md` "Each tap counts", OK'd 2026-12-20)
+Each tap counts (`spec.md` "Each tap counts", OK'd 2026-12-20); since 2026-12-24 the sheet sends them on Save ("Answers count on Save")
 - [ ] **15. The spec** (this change): every Submit rule replaced, the decision in `docs/history.md`.
 - [ ] **16. Server: an answer per tap** (`POST /check-in/answers`, migration `0021`). Shows: each answer counts at once
   and a resend counts once; another answer replaces the first, taking away what it made, also on a promise with two
