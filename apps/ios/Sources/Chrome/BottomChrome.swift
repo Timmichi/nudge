@@ -177,7 +177,11 @@ struct BottomChrome: View {
     private var motion: Animation { NudgeMotion.chrome(reduceMotion: reduceMotion) }
 
     private var searchPrompt: String {
-        chrome.tab == .comingUp ? "Search coming up" : "Search friends"
+        switch chrome.tab {
+        case .comingUp: "Search coming up"
+        case .notes: "Search notes"
+        default: "Search friends"
+        }
     }
 
     /// The action bar's pill or orb: today's chat where you left it, or the box when there's none.
@@ -326,7 +330,7 @@ struct BottomChrome: View {
         }
     }
 
-    /// A list's row: Nudge's orb and search at the right, and once the list has condensed, the tabs' circle at the left.
+    /// A list's row: Nudge's orb and search at the right, then New note on Notes, and once the list has condensed, the tabs' circle at the left.
     private var listRow: some View {
         HStack(spacing: NudgeChrome.gap) {
             if condensed {
@@ -340,12 +344,10 @@ struct BottomChrome: View {
                 } action: {
                     chrome.barFrame = $0
                 }
+            SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
             if chrome.tab == .notes {
-                // Search joins them later (spec 015): its button here would search friends.
                 NewNoteButton(action: onNote).growsNote(corner: NudgeChrome.rowHeight / 2)
-                    .glassEffectID("search", in: glass)
-            } else {
-                SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
+                    .glassEffectID("new note", in: glass)
             }
         }
     }

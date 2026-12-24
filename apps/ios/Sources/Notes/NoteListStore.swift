@@ -55,6 +55,8 @@ struct Note: Codable, Equatable, Identifiable {
             case couldntRestore(String)
             /// A note couldn't be deleted: it's back in the list.
             case couldntDelete(Note)
+            /// A note search found couldn't be read.
+            case couldntOpen
         }
 
         let id = UUID()
@@ -74,6 +76,8 @@ struct Note: Codable, Equatable, Identifiable {
     /// The page on screen.
     private(set) var showing: NotePageStore?
 
+    /// Search, for this list's notes.
+    let search: NoteSearch
     private let api: Client
     private let kept: KeptNotes
     private let friends: () -> [FriendItem]
@@ -88,6 +92,7 @@ struct Note: Codable, Equatable, Identifiable {
         clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.api = api
+        search = NoteSearch(api: api)
         self.friends = friends
         self.clock = clock
         kept = KeptNotes(account: account, defaults: defaults)
@@ -206,6 +211,18 @@ struct Note: Codable, Equatable, Identifiable {
 
     /// The notes left whose words didn't save, newest first.
     var unsaved: [NotePageStore] { open.filter { $0.problem != nil }.sorted { $0.day > $1.day } }
+
+    /// The note a found line is on: from the list, or read when it's further back.
+    func note(_ id: String) async -> Note? {
+        if let here = list?.notes.first(where: { $0.id == id }) { return here }
+        do {
+            return try Note(await api.getOneNote(path: .init(id: id)).ok.body.json)
+        } catch {
+            Self.log.error("GET /v1/notes/one/:id failed: \(String(describing: type(of: error)), privacy: .public)")
+            show(.couldntOpen)
+            return nil
+        }
+    }
 
     /// The page to open for a note: the one left with words not saved yet, or a new one.
     func page(_ note: Note) -> NotePageStore {
@@ -334,7 +351,7 @@ struct Note: Codable, Equatable, Identifiable {
         guard let shown = message else { return }
         switch shown.kind {
         case .deleted(let id), .couldntRestore(let id): await restore(id, shown)
-        case .couldntDelete: break
+        case .couldntDelete, .couldntOpen: break
         }
     }
 
