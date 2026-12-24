@@ -16,6 +16,9 @@
         @State private var page: NotePageStore?
         @State private var keyboard = EarlyKeyboard()
         @Namespace private var zoom
+        /// Temporary, for the pictures.
+        static var last: (chrome: ChromeState, notes: NoteListStore)?
+        static var opens: String?
 
         init() {
             let chrome = ChromeState()
@@ -31,6 +34,7 @@
                 initialValue: NoteListStore(
                     api: api, account: "sample", friends: { friends.all }, defaults: defaults))
             _friends = State(initialValue: friends)
+            Self.last = (chrome, _notes.wrappedValue)
         }
 
         var body: some View {
@@ -65,6 +69,7 @@
             .task {
                 await friends.load()
                 await notes.load()
+                if let id = Self.opens, let note = await notes.note(id) { page = notes.page(note) }
             }
         }
 

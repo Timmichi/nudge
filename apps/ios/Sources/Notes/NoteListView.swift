@@ -17,6 +17,8 @@ struct NoteListView: View {
     @Environment(\.tabShown) private var shown
     /// The note whose Delete a swipe uncovered.
     @State private var uncovered: String?
+    /// Temporary, for the pictures.
+    static var swiped: String?
 
     /// What's typed in search at the bottom (spec 009). Only the tab showing searches.
     private var typed: String { shown ? NoteSearch.words(chrome.searchText) : "" }
@@ -28,6 +30,10 @@ struct NoteListView: View {
     var body: some View {
         ListPage(tab: .notes, toTop: chrome.notesAdded) {
             if typed.isEmpty { list } else { found }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if let swiped = Self.swiped { uncovered = swiped }
         }
         .task(id: typed) {
             guard !typed.isEmpty else { return store.search.clear() }
