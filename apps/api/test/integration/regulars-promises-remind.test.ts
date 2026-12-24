@@ -51,13 +51,15 @@ const reminders = async (who: Signed) =>
 const remind = (who: Signed, id: string, to: object) => call(who, "PATCH", `/v1/regulars/${id}`, { remind: to });
 
 describe("a repeating promise's reminders", () => {
-  // Break: a date made with no reminder, now or by the job, or one that pings when the same one-time promise wouldn't.
+  // Break: a date made with no reminder, now or by the job, or one that pings when the same one-time promise wouldn't: a
+  // week early at 9 AM, as one saved more than 7 days ahead does.
   it("gives each date the reminder a one-time promise has", async () => {
     const [a, b] = [await signedUp("America/New_York"), await signedUp("America/New_York")];
     await gym(a, { repeat: weekly(2, 4), time: "18:00" });
     expect(await reminders(a)).toEqual(["15 on: 15 17:00", "17 on: 17 17:00"]);
     const failed: string[] = [];
-    await topUpDates(pool, new Date("2026-12-16T15:00:00Z"), { pretendDays: false, onError: (_, userId) => failed.push(userId) });
+    // The run that makes Dec 22's: 2:05 AM on Dec 15, an hour before its day starts.
+    await topUpDates(pool, new Date("2026-12-15T07:05:00Z"), { pretendDays: false, onError: (_, userId) => failed.push(userId) });
     expect(failed).not.toContain(a.id);
     at(16, "10:00");
     expect(await reminders(a)).toEqual(["17 on: 17 17:00", "22 on: 22 17:00"]);

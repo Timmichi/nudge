@@ -170,6 +170,32 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
     }
   });
 
+  // Break: this week's promise on the default for its new time while next week's keeps the ping you picked, because yours
+  // was the default's too (9 AM with no time, an hour before with one).
+  it("keeps a ping you picked on every date when it gains or loses its time", async () => {
+    const a = await signedUp("America/New_York");
+    const june = await friend(a, "June");
+    const picked = (time: string) => ({ remind: { on: true, pings: [{ daysBefore: 0, time }] } });
+    const morning = await gym(a, [june], { repeat: weekly(2), ...picked("09:00") });
+    const evening = await gym(a, [june], { repeat: weekly(4), time: "18:00", ...picked("17:00") });
+    expect((await changed(a, morning, { time: "18:00" })).regular).toMatchObject(picked("09:00"));
+    expect((await changed(a, evening, { remove: ["time"] })).regular).toMatchObject(picked("17:00"));
+    expect((await shown(a)).map((b) => [b.time, b.reminder?.on, b.reminder?.pings.map((p) => p.time)])).toEqual([["18:00", true, ["09:00"]], [null, true, ["17:00"]]]);
+  });
+
+  // "A kept one is never changed", also the part of a friend now in Recently deleted. Break: their part gone for good, so
+  // restoring them no longer shows it.
+  it("keeps a date with a deleted friend's finished part under a new repeat", async () => {
+    const a = await signedUp("America/New_York");
+    const [june, leo] = [await friend(a, "June"), await friend(a, "Leo")];
+    const id = await gym(a, [june, leo], { repeat: weekly(4) });
+    const thursday = await idOn(a, 17);
+    expect((await call(a, "POST", `/v1/bubbles/${thursday}/done`, { actionId: randomUUID(), friendIds: [leo] })).statusCode).toBe(200);
+    await call(a, "DELETE", `/v1/friends/${leo}`);
+    expect((await changed(a, id, { repeat: weekly(6) })).dates).toEqual(["2026-12-17", "2026-12-19"]);
+    expect(await idOn(a, 17)).toBe(thursday);
+  });
+
   // Break: a promise saved that its card would refuse, someone else's friend put on it, or a reminder given a kind.
   it("refuses what a promise can't be, and changes nothing", async () => {
     const [a, b] = [await signedUp("America/New_York"), await signedUp("America/New_York")];

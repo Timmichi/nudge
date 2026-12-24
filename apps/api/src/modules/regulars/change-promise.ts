@@ -73,8 +73,9 @@ export async function changePromises(
     const promise = { id: bubble.id, day, time: sent.time === undefined ? bubble.time : time };
     if (sent.remind !== undefined && !isDeepStrictEqual(remind, before.remind)) {
       await remindAgain(db, person.id, now, promise, choiceOn(day, remind, person.timeZone, now));
-    } else if (promise.time !== bubble.time) {
-      // Only its time changed: its pings move with it, and what you set on this date by itself stays.
+    } else if (promise.time !== bubble.time && !(remind.pings !== null && (promise.time === null) !== (bubble.time === null))) {
+      // Only its time changed: its pings move with it, and what you set on this date by itself stays. Pings you picked
+      // stay when it gains or loses its time, as the rule's do (movedWithTime).
       await movePromiseReminder(db, person.id, now, bubble.id, { day, time: bubble.time }, promise);
     }
   }
@@ -92,16 +93,18 @@ export async function setDateFriends(db: Db, userId: string, bubble: YourBubble,
 // Its promises still to keep, from today on, locked for the change. Today's, and one with a part already answered, stay
 // under a new repeat.
 async function openDates(db: Db, userId: string, id: string, today: string): Promise<(OpenDate & { bubble: YourBubble })[]> {
-  const found = await db.query<OpenDate>(
-    `select id, day::text as day, regular_day::text as "regularDay" from bubbles
-     where regular_id = $1 and day >= $2::date and deleted_at is null order by regular_day for update`,
+  const found = await db.query<OpenDate & { answered: boolean }>(
+    // A part answered with someone now in Recently deleted counts too: readBubble doesn't show it.
+    `select id, day::text as day, regular_day::text as "regularDay",
+            exists (select 1 from bubble_members m where m.bubble_id = b.id and m.state <> 'open') as answered
+     from bubbles b where regular_id = $1 and day >= $2::date and deleted_at is null order by regular_day for update`,
     [id, today],
   );
   const open = [];
-  for (const date of found.rows) {
+  for (const { answered, ...date } of found.rows) {
     const bubble = await readBubble(db, userId, date.id);
     if (bubble?.state !== "open") continue;
-    open.push({ ...date, bubble, stays: date.day === today || bubble.rows.some((row) => row.state !== "open") });
+    open.push({ ...date, bubble, stays: date.day === today || answered });
   }
   return open;
 }
