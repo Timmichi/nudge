@@ -259,7 +259,6 @@ public struct ActionBox: View {
         // The field holds Return's line break until the box closes. Not held at its height, the box got a line taller
         // first; Return in the editor's first instant holds it at one line.
         .frame(maxHeight: returned && editing != nil ? wordsHeight ?? lineHeight : nil, alignment: .top)
-        .onChange(of: editing == nil) { returned = false }
     }
 
     /// The words as typed. A one-line part takes no line breaks: a pasted one is a space, and Return, wherever the
@@ -282,7 +281,12 @@ public struct ActionBox: View {
                 return
             }
             returned = true
-            Task { if editing.canKeep { editing.keep() } else { returned = false } }
+            Task {
+                if editing.canKeep { editing.keep() }
+                // Here, not once the box is seen closed: opened again before that, it kept the line break, and the next
+                // Return looked like a paste.
+                returned = false
+            }
         }
     }
 
