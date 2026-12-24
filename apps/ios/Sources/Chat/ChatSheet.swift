@@ -273,7 +273,7 @@ struct ChatSheet: View {
         let comes = store.items.last?.isAppLine == true ? AnyTransition.opacity : Self.comesIn
         return VStack(alignment: .leading, spacing: NudgeSpace.m) {
             // Inside the screen it fills: above it, an empty chat was taller than the screen, and ⌄ stayed on it.
-            if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
+            if store.items.isEmpty { SuggestionChips(suggestions, pick: fill).transition(Self.ideasCome) }
             if hasEarlier {
                 let before = store.items[exchangeStart - 1].id
                 EarlierPill {
@@ -322,6 +322,9 @@ struct ChatSheet: View {
     /// as the rest does (Clear chat): fading, they'd stay over what takes their place, your new message or Nudge's dots.
     private static let comesIn = AnyTransition.asymmetric(
         insertion: .opacity.animation(NudgeMotion.settle), removal: .opacity)
+    /// After Clear chat the ideas come once the old words are gone: together, they were over each other.
+    private static let ideasCome = AnyTransition.asymmetric(
+        insertion: .opacity.animation(NudgeMotion.settle.delay(0.2)), removal: .opacity)
 
     private static func head(_ card: UUID) -> String { "head-\(card)" }
     private static func foot(_ card: UUID) -> String { "foot-\(card)" }
@@ -331,7 +334,8 @@ struct ChatSheet: View {
     /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
     /// while a tray is open they keep their place under it, so nothing above moves.
     private var bottom: some View {
-        let typed = store.edit?.typed == true
+        // Off while the box is an editor, and as the chat closes: Today's own chips come up behind them.
+        let chipsOff = store.edit?.typed == true || closing
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 // Back to the newest at the row's right end (spec 010); hidden with the row while the box is an editor.
@@ -341,13 +345,13 @@ struct ChatSheet: View {
                     onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
                     onNote: { store.say("Notes are coming soon") }
                 )
-                .opacity(typed ? 0 : 1)
-                .allowsHitTesting(!typed)
+                .opacity(chipsOff ? 0 : 1)
+                .allowsHitTesting(!chipsOff)
                 // Under a tray their glass lit up as a finger took its ×.
                 .environment(\.nudgeGlassReacts, store.edit == nil)
-                .accessibilityHidden(typed)
+                .accessibilityHidden(chipsOff)
                 // Gone before the editor is over them: fading as it came, they showed through it.
-                .animation(typed ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: typed)
+                .animation(chipsOff ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: chipsOff)
                 if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,

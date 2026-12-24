@@ -11,10 +11,13 @@ extension View {
     /// - Parameters:
     ///   - source: where it grows from and shrinks into, in global coordinates; read as it opens and as it closes.
     ///     Empty grows it from the bottom middle.
+    ///   - sourceRidesDown: the source goes down as the page grows (the box, with the keyboard). The page then reaches
+    ///     down to its end from the first frame: its bottom growing down too, the box's last line and Send showed below.
     public func nudgeGrowingPage<Page: View>(
-        isPresented: Binding<Bool>, from source: CGRect, @ViewBuilder page: @escaping () -> Page
+        isPresented: Binding<Bool>, from source: CGRect, sourceRidesDown: Bool = false,
+        @ViewBuilder page: @escaping () -> Page
     ) -> some View {
-        modifier(GrowingPage(isPresented: isPresented, source: source, page: page))
+        modifier(GrowingPage(isPresented: isPresented, source: source, sourceRidesDown: sourceRidesDown, page: page))
     }
 }
 
@@ -26,6 +29,7 @@ extension EnvironmentValues {
 private struct GrowingPage<Page: View>: ViewModifier {
     @Binding var isPresented: Bool
     let source: CGRect
+    let sourceRidesDown: Bool
     let page: () -> Page
     /// On screen, also while it shrinks away.
     @State private var shown = false
@@ -33,6 +37,8 @@ private struct GrowingPage<Page: View>: ViewModifier {
     @State private var grown: CGFloat = 0
     /// The source as it was read when the page last opened or started closing.
     @State private var from = CGRect.zero
+    /// `sourceRidesDown` as it was then.
+    @State private var coversDown = false
     /// The drag down by the page's top while the finger is on it. Let go short of closing, it springs back; let go to
     /// close, `released` takes its place without a jump.
     @GestureState(reset: { drag, transaction in
@@ -95,13 +101,16 @@ private struct GrowingPage<Page: View>: ViewModifier {
             height: proxy.size.height + insets.bottom)
     }
 
-    /// `rect`, in global coordinates, in the reader's space; an empty one is a point at the bottom middle.
+    /// `rect`, in global coordinates, in the reader's space, down to the page's end with `coversDown`; an empty one is
+    /// a point at the bottom middle.
     private func local(_ rect: CGRect, in proxy: GeometryProxy) -> CGRect {
         let origin = proxy.frame(in: .global).origin
         guard !rect.isEmpty else {
             return CGRect(x: proxy.size.width / 2, y: proxy.size.height, width: 0, height: 0)
         }
-        return rect.offsetBy(dx: -origin.x, dy: -origin.y)
+        var rect = rect.offsetBy(dx: -origin.x, dy: -origin.y)
+        if coversDown { rect.size.height = max(rect.height, pageRect(proxy).maxY - rect.minY) }
+        return rect
     }
 
     private var grabber: some View {
@@ -128,6 +137,7 @@ private struct GrowingPage<Page: View>: ViewModifier {
 
     private func grow() {
         from = source
+        coversDown = sourceRidesDown
         closings += 1
         if shown {
             // Opened again while shrinking: it grows back from where it is.
@@ -145,6 +155,7 @@ private struct GrowingPage<Page: View>: ViewModifier {
     private func shrink() {
         guard shown else { return }
         from = source
+        coversDown = sourceRidesDown
         closings += 1
         let closing = closings
         withAnimation(motion) {

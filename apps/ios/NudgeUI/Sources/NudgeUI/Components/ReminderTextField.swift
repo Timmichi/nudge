@@ -71,9 +71,12 @@ public struct ReminderTextField: View {
 
     /// Return in What: one line break where there was none, wherever the cursor is, with at most a few letters more.
     /// Typed fast, the last letters arrive with it in one change; autocorrect can swap the last word as it's pressed. A
-    /// paste that ends in a line break brings more, and isn't a Return.
+    /// paste that ends in a line break brings more, and isn't a Return. Nor is a paste the field sends again before it
+    /// redraws: its line break is a space in `old` by then.
     public nonisolated static func returned(old: String, typed: String) -> Bool {
-        guard !old.contains(where: \.isNewline), typed.filter(\.isNewline).count == 1 else { return false }
+        guard !old.contains(where: \.isNewline), typed.filter(\.isNewline).count == 1,
+            String(typed.map { $0.isNewline ? " " : $0 }) != old
+        else { return false }
         return typed.count - old.count <= 3
     }
 
