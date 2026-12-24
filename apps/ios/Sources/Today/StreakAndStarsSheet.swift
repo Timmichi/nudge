@@ -1,8 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// What the streak sheet shows, from GET /v1/streak (specs/008-stars-streak, "The API"): the streak, the best, days
-/// showed up, the next milestone, and this month's settled days.
+/// The page's streak side, from GET /v1/streak (specs/008-stars-streak, "The API"): the streak, the best, days showed
+/// up, the next milestone, and this month's settled days.
 struct StreakRead: Sendable {
     let days: Int
     let best: Int
@@ -43,10 +43,6 @@ struct StreakRead: Sendable {
 
     /// "1 day", "41 days".
     static func days(_ count: Int) -> String { count == 1 ? "1 day" : "\(count) days" }
-
-    /// The line under the streak's number ("41 day streak"). Not "in a row": one missed day leaves a streak going.
-    /// The total of days showed up is its own tile.
-    static let caption = "day streak"
 
     /// The month's missed days, beside its name; nil for none.
     static func missed(_ count: Int) -> String? {
@@ -89,36 +85,63 @@ struct StreakRead: Sendable {
     }
 }
 
-/// The streak sheet (frame `Sheet/streak`; tap the streak chip): the streak, this month's days (a flame on each day
-/// that added one, a dot on a quiet day, the date alone on a missed one, which lists what made it one when tapped),
-/// never miss twice, and the best, days showed up and next milestone.
-struct StreakSheet: View {
+/// The page's stars side, from GET /v1/stars (specs/008-stars-streak, "The API"): your total, this week against its
+/// limit, and what each kind is worth.
+struct StarsRead: Sendable {
+    let total: Int
+    let week: Int
+    let weekLimit: Int
+    /// Each kind and its stars, in the main spec's order (text 10 first, meet up 80 last).
+    let values: [(kind: CountsAs, stars: Int)]
+
+    /// nil when the read failed.
+    static func load(from api: Client) async -> StarsRead? {
+        guard let output = try? await api.getStars(), case .ok(let ok) = output, case .json(let body) = ok.body
+        else { return nil }
+        let v = body.values
+        return StarsRead(
+            total: body.total, week: body.week, weekLimit: body.weekLimit,
+            values: [
+                (.text, v.text), (.thinkOfThem, v.think_of_them), (.call, v.call), (.play, v.play), (.give, v.give),
+                (.help, v.help), (.meetUp, v.meet_up),
+            ])
+    }
+}
+
+/// The streak and stars page (board "Star page"; tap the pill at the top of Today; Tim, 2026-12-23): the two tiles,
+/// and under them the picked one's side. The streak's is this month's days (a flame on each day that added one, a dot
+/// on a quiet day, the date alone on a missed one, which lists what made it one when tapped), never miss twice, and the
+/// best, days showed up and next milestone. The stars' is this week against the 800 and what each kind is worth, with
+/// no worked example: the app never teaches the limits' math (Tim, 2026-12-15).
+struct StreakAndStarsSheet: View {
     let api: Client
     /// Today's date from the server ("2026-12-15"): the month shown, and the day ringed.
     let today: String
-    @State private var read: StreakRead?
+    @State private var read: (streak: StreakRead, stars: StarsRead)?
     @State private var failed = false
 
     var body: some View {
         NudgeSheet {
             if let read {
-                SheetCount("\(read.days)", caption: StreakRead.caption, label: "\(read.days) \(StreakRead.caption)") {
-                    StreakFlame(days: read.days, size: 44)
+                StreakStarsPage(streak: read.streak.days, stars: read.stars.total) {
+                    month(read.streak)
+                    RuleCard(
+                        "Never miss twice",
+                        words: "A day adds 1 when you do something for a friend and answer everything else for your "
+                            + "friends. Miss one day and you keep your streak. Miss 2 in a row and it starts over.",
+                        systemImage: "flame")
+                    StatTiles(read.streak.tiles.map { .init($0.label, $0.value) })
+                } starsSide: {
+                    StarsWeek(week: read.stars.week, limit: read.stars.weekLimit)
+                    StarValues(
+                        "Stars for each",
+                        rows: read.stars.values.map {
+                            .init(systemImage: $0.kind.systemImage, title: $0.kind.title, stars: $0.stars)
+                        })
                 }
-                month(read)
-                RuleCard(
-                    "Never miss twice",
-                    words: "A day adds 1 when you do something for a friend and answer everything else for your "
-                        + "friends. If you leave something for a friend unanswered or break a promise to one, the day "
-                        + "is missed and adds nothing. Miss 2 days in a row and your streak starts over. A day when "
-                        + "you answer everything but do nothing for anyone doesn’t count either way.",
-                    systemImage: "flame")
-                StatTiles(read.tiles.map { .init($0.label, $0.value) })
             } else if failed {
-                Text("Couldn’t load your streak. Close this and try again.").font(NudgeFont.textStrong).foregroundStyle(
-                    NudgeColor.ink
-                )
-                .frame(maxWidth: .infinity)
+                Text("Couldn’t load your streak and stars. Close this and try again.").font(NudgeFont.textStrong)
+                    .foregroundStyle(NudgeColor.ink).frame(maxWidth: .infinity)
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -126,8 +149,9 @@ struct StreakSheet: View {
             EmptyView()
         }
         .task {
-            read = await StreakRead.load(from: api, today: today)
-            failed = read == nil
+            async let streak = StreakRead.load(from: api, today: today)
+            async let stars = StarsRead.load(from: api)
+            if let streak = await streak, let stars = await stars { read = (streak, stars) } else { failed = true }
         }
     }
 

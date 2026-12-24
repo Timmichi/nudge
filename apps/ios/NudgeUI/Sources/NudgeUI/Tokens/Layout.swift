@@ -381,7 +381,7 @@ public enum NudgeBoard {
     public static let pillRoom: CGFloat = 55
 }
 
-/// The room round a star or flame and its number: the header's streak and stars chips and a bubble's "★ 40". A little
+/// The room round a star or flame and its number: the header's pill, the drawer's chips and a bubble's "★ 40". A little
 /// roomier than the pen's Header (stars chip: gap 6, sides 14), because Tim found them squished on his phone
 /// (2026-12-13).
 public enum NudgeCount {
@@ -389,10 +389,11 @@ public enum NudgeCount {
     public static let chipGap: CGFloat = 6
     /// Inside a chip, before the art and after the number.
     public static let chipSide: CGFloat = 16
-    /// The same on a plain chip, which has no glass edge to keep clear of.
-    public static let plainSide: CGFloat = 6
-    /// The stars chip's star, across at the standard text size: where flying stars land.
-    public static let chipStar: CGFloat = 20
+    /// Between the streak and the stars in Today's pill.
+    public static let pillGap: CGFloat = 14
+    /// How far the glow of a finished day reaches past the flame and its number, inside Today's pill.
+    public static let glowSide: CGFloat = 6
+    public static let glowAbove: CGFloat = 9
     /// Between a bubble's star and its number.
     public static let bubbleGap: CGFloat = 5
 }
@@ -409,8 +410,12 @@ public enum NudgeChrome {
     public static let side: CGFloat = 16
     /// The box and search, docked on the keyboard: this far from its sides and above it, like the keyboard's own inset.
     public static let keyboardInset: CGFloat = 8
+    /// The menu button, across, and the height of the streak and stars' pill on the same row.
+    public static let menuSide: CGFloat = 44
     /// The header's side margin.
     public static let headerSide: CGFloat = 22
+    /// An iPhone 13 mini's width. A screen narrower than this has Display Zoom on (320 pt).
+    public static let narrowScreen: CGFloat = 375
     /// Clear space under the day strip, before the board (Tim, 2026-12-23).
     public static let underDays: CGFloat = 22
     /// What the bottom takes on every tab, above the home indicator: the row and the tabs. Today's board keeps clear of

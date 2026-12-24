@@ -67,7 +67,8 @@ change nothing the chat does until L6 offers the tools.
   `pronouns` field. Needs `friends.pronouns` (specs/003-friends, tasks P1).
 - [x] **L5. `find_promises` and `days`**, with `when` read by `rules/asked-days.ts` (L1). Shows: the state
   mapping against `rules/promises.ts`; `count_by` groups; "last month" on Dec 22 is Nov 1 to Nov 30; 20 listed, counts
-  for the whole range; 30 things and 92 days for `days`; no birthdays; Recently deleted never counts.
+  for the whole range; 30 things and 92 days for `days`; Recently deleted never counts. Birthdays in `days`
+  came later (2026-12-23).
 - [x] **L6. The loop in `ai/tell.ts`** and the prompt's rules (when to look, words to search, numbers as found,
   nothing found said plainly), `shown`/`of` on each notes block, the number check. Shows, with Anthropic faked: the
   loop tests in the spec; the grammar budget test still passes.

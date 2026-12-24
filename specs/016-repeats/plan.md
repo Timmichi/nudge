@@ -47,17 +47,27 @@ added NOT VALID then validated)
   { on, pings }`, optional `fromBubbleId`: a saved promise that becomes the first date) → 201 `{ regular, dates }`.
 - `GET /regulars?friendId=` → `{ regulars }` for the friend's page. A `regular` is `{ id, friendIds, text, details,
   countsAs, place, time, repeat, words: "Every Tue", next, remind, endedAt, recent }`; `recent` is `{ done, of }` over
-  a reminder rule's last 7 dates, null for a promise or before its first date has passed.
-- `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`, with `actionId`).
+  a reminder rule's last 7 dates, null for a promise or before its first date has passed. The list leaves out one
+  that has stopped or has no date to come, soonest first.
+- `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`; `remove: ["time"]` empties the time) → `{ regular,
+  dates }`. It takes no `actionId`: the same change sent twice changes nothing more.
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),
   `POST /regulars/:id/skip` (`actionId`, `day`: a date not made yet, such as Coming up's next monthly one, is made
   as called off) → `{ askToEnd }`, true on the second skip in a row.
+  Skip refuses as `/bubbles/:id/call-off` does: 409 `not_open`, `would_break` (its day has come) or `in_check_in`.
+  Stop also calls off what's left of a later date you've answered part of, and Undo opens it again.
 - **Changed:** `POST /regulars` also takes `makes`, and `fromReminderId` for a saved reminder that becomes the first
-  date. Done on a rule's reminder answers `{ reminder, next }`, `next` being the rule's next date. A bubble and a
-  reminder shape gain `repeat: { words, regularId? } | null`. Call-off of a rule date before its day answers
-  `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`). `GET /today`'s
-  tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating: [{ kind, regular |
-  reminder, next }]` and lists only each rule's next date in its days and months, with `repeat` set. The chat's card
+  date. Done on a rule's reminder answers the reminder with one more field, `next`, the rule's next date (not
+  wrapped in `{ reminder, next }`, which app builds already in use couldn't read). A bubble and a reminder shape gain
+  `repeat: { words, regularId? }`, left out when it doesn't repeat. Call-off of a rule date before its day answers
+  `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`), and
+  so do `POST /reminders/:id/new-day`, `POST /bubbles/:id/new-day` and the check-in's `newDay` (400, as their other
+  refusals); Undo of a move answers 409 `too_late` once another date took the day. `GET /today`'s
+  tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating`, a list of
+  `regular` as `GET /regulars` gives it, each rule once, soonest first (`next` is today's date while it's still open;
+  `countsAs` is null for a reminder's), and lists only each rule's next date after today in its days and months, with
+  `repeat` set. A next date not made yet, such as next month's, is an item `{ type: "repeat", repeat: regular }` on its
+  day, its `next` that day. The chat's card
   gains `repeat: { words, reading } | null`; code reads `words` with `repeatFor` and leaves Repeats empty when they
   differ. A repeating card saves through `POST /regulars`, for a promise or a reminder.
 

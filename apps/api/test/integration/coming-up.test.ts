@@ -81,6 +81,6 @@ describe("GET /v1/coming-up", () => {
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [nudge.rows[0]?.id, a.id, sam]);
     const { days } = await comingUp(a);
     expect(days.map(texts)).toEqual([["Stays"]]);
-    expect(await comingUp(b)).toEqual({ days: [], months: [], noDayYet: [] });
+    expect(await comingUp(b)).toEqual({ days: [], months: [], noDayYet: [], repeating: [] });
   });
 });

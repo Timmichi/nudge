@@ -5,7 +5,7 @@ import type { Birthday } from "../../rules/nudges.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { BoardBubble } from "../../rules/today.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
-import { reminderColumns, shown } from "../reminders/shape.js";
+import { reminderColumns, ruleSql, shown, type Rule } from "../reminders/shape.js";
 import type { Reminder, StoredReminder } from "../reminders/store.js";
 
 export type Db = Pick<pg.Pool, "query">; // a pool, or a client inside a transaction
@@ -49,6 +49,8 @@ export interface YourBubble extends BoardBubble {
   // A promise's reminder (specs/012-reminders, its Remind me row), not in Recently deleted; null on a nudge and on a
   // promise made before reminders.
   reminder: Reminder | null;
+  // The repeat it is one date of (specs/016-repeats); null when it doesn't repeat, or its repeat has stopped.
+  regular: Rule | null;
   rows: YourRow[];
   // From your rows: open while anyone's is open (rules/promises.ts bubbleState), and the latest day it was done.
   state: MemberState;
@@ -95,6 +97,7 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
             b.written_by as "writtenBy", b.rerolls_left as "rerollsLeft",
             (select row_to_json(x) from (select ${reminderColumns} from reminders r
               where r.promise_id = b.id and r.user_id = $1 and r.deleted_at is null) x) as reminder,
+            ${ruleSql("b")} as regular,
             p.state as "rowState", p.done_on::text as "rowDoneOn",
             ${promise("p.promised_on", daySql("b.created_at", "u.time_zone"))}::text as "promisedOn",
             f.id as "friendId", f.first_name as "firstName", f.last_name as "lastName",

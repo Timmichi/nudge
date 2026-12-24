@@ -1,7 +1,8 @@
-import NudgeUI
 import SwiftUI
 import Testing
 import UIKit
+
+@testable import NudgeUI
 
 /// Snapshot tests lock each approved component's look (CLAUDE.md, "UI components"): a picture of its states, rendered
 /// off screen at a fixed width and scale, compared with the approved one in `Tests/Snapshots`. A failing snapshot is a
@@ -496,12 +497,14 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(SheetBackStates(), named: "sheet-back-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The streak sheet (frames `Sheet/streak` and `Sheet/streak · missed day`) with a missed day open: one reason, and
-    /// three (Tim, 2026-12-16), with the flame held still (it moves). The day's card sits under the month's days, inside
-    /// the month's card. Break: the card hanging over the days or past the month's edge again (it was an overlay, drawn
-    /// over the next week and under the month's border), a reason dropped or run into the one before, or the open day
-    /// losing its ink.
-    @Test(arguments: [ColorScheme.light, .dark], [StreakSheetStates.Part.oneReason, .threeReasons])
+    /// The streak and stars page (board "Star page"; Tim, 2026-12-23) with each tile picked and with no streak, and the
+    /// month with a missed day open (frame `Sheet/streak · missed day`), the flame held still (it moves). Break: the
+    /// two tiles not the same size, the picked one not navy (plum in dark), the list of stars ending above or below the
+    /// streak's last row, a flame in colour at 0; or the missed day's card hanging over the days or past the month's
+    /// edge again, a reason dropped or run into the one before, or the open day losing its ink.
+    @Test(
+        arguments: [ColorScheme.light, .dark],
+        [StreakSheetStates.Part.streak, .stars, .noStreak, .threeReasons])
     func streakSheet(_ scheme: ColorScheme, _ part: StreakSheetStates.Part) async throws {
         try await assertSnapshot(
             StreakSheetStates(part).environment(\.tabShown, false),
@@ -518,14 +521,25 @@ struct NudgeUISnapshotTests {
 
     /// After the check-in (specs/008-stars-streak, "Finishing the check-in"; frames `UpNext/check-in cleared · still`,
     /// `· pip down`, `· pips up and down`, `UpNext/missed day`, `· flame`): the dark chip with the flame and 42, the
-    /// missed chip, the pip chip up, down, both and two down, and the streak chip glowing. Break: the arrow or count
-    /// losing green or red, the pips taking that colour, the rows' columns drifting apart, a lost pip filled instead
-    /// of an outline, down coming before up, or the glow lost.
+    /// missed chip, the pip chip up, down, both and two down, and the streak glowing in its pill. Break: the arrow or
+    /// count losing green or red, the pips taking that colour, the rows' columns drifting apart, a lost pip filled
+    /// instead of an outline, down coming before up, or the glow lost.
     @Test(arguments: [ColorScheme.light, .dark])
     func finishChips(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             FinishChipsStates(sky: false).environment(\.tabShown, false),
             named: "finish-chips-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    // Break: a picture with the flame or the star in it passing or failing by the moment it was drawn (seen on CI,
+    // 2026-12-23).
+    @Test(arguments: ["star", "flame"])
+    func theArtLooksTheSameWheneverItIsDrawn(_ art: String) async throws {
+        let view = art == "star" ? AnyView(GlowingStar()) : AnyView(StreakFlame(days: 41))
+        let first = try #require(try await Self.draw(view))
+        try await Task.sleep(for: .seconds(1))
+        let second = try #require(try await Self.draw(view))
+        #expect(Self.difference(first, second) == 0)
     }
 
     // The milestone screen (frames `Moment/streak milestone · 1` to `· 3 · gold`, and the explore board's 7, 100 and
@@ -603,7 +617,8 @@ struct NudgeUISnapshotTests {
 
     /// A view as a PNG at 2x, once its layout has settled; nil when the renderer gave no picture.
     private static func draw(_ view: some View) async throws -> Data? {
-        let renderer = ImageRenderer(content: view)
+        // The flame and the star move with the clock: held at one moment, they look the same whenever they're drawn.
+        let renderer = ImageRenderer(content: view.environment(\.artMoment, 0))
         // Drawn straight into a bitmap on the CPU. `uiImage` hands back a picture drawn later on the GPU, and on CI's
         // simulator that drawing can time out ("image provider timed out while waiting for phase 6"), leaving
         // `pngData()` nil: a CI hiccup, not the component.

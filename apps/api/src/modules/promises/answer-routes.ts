@@ -10,6 +10,7 @@ import type { BubbleStore } from "../today/bubbles.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Title } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
+import { Day } from "../regulars/shape.js";
 import { ReminderShape } from "../reminders/shape.js";
 
 const BubbleId = z.object({ id: z.string() });
@@ -69,15 +70,17 @@ const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() })
 const UndoIt = z.object({ changeId: z.string() });
 // countsAsBroken: the app has said calling it off now breaks it (on its day).
 const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
-const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), ...ClearedStreak });
-const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
+// askToEnd: true on the second skip in a row of a repeat, for "Stop repeating Gym with June?" (specs/016-repeats, 6);
+// left out for a promise that doesn't repeat.
+const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), askToEnd: z.boolean().optional(), ...ClearedStreak });
+export const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
 const MadeReminderShape = z.object({ bubble: BubbleShape, reminder: ReminderShape });
 const TakenBackShape = z.object({ reminder: ReminderShape.nullable() });
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
 // The new promise's own id (a resend makes one), its day and an optional time.
 // friendIds: only those friends' parts (the check-in's Pick a new day is per friend); left out, every part.
-const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional(), friendIds: z.array(z.uuid().toLowerCase()).min(1).optional() });
+const NewDay = z.object({ id: z.uuid(), day: Day, time: Clock.optional(), friendIds: z.array(z.uuid().toLowerCase()).min(1).optional() });
 const NewDayRefused = z.object({ error: z.enum(["bad_request", "past_day", "not_missed"]) });
 const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
@@ -154,7 +157,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM " +
             "that arrives after 3 AM, when its day starts, asks first). " +
             "friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes " +
-            "nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
+            "nothing. askToEnd, on one date of a repeat, is true when this date and the one right before or after it are " +
+            "both called off before their day, and false on its day. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
             "promise; 409 in_check_in for a promise from an earlier day (F7).",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -175,7 +179,12 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
-        return { bubble: present(result.bubble, now), changeId: result.changeId, streak: await streakAfter(checkIns, request, account, moment) };
+        return {
+          bubble: present(result.bubble, now),
+          changeId: result.changeId,
+          ...(result.askToEnd === null ? {} : { askToEnd: result.askToEnd }),
+          streak: await streakAfter(checkIns, request, account, moment),
+        };
       },
     );
 
@@ -249,7 +258,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "part once), with the same words, details, kind and place; it counts as moved, so no Kept your word " +
             "bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 " +
             "not_missed when one of them isn't such a part. The same id again: the promise already made (200). " +
-            "400 past_day; 409 nothing_to_make_up, id_taken.",
+            "400 past_day, or bad_request for a day with another date of its repeat; 409 nothing_to_make_up, id_taken.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: NewDay,
@@ -268,7 +277,9 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           return reply.code(result.status === "new" ? 201 : 200).send(present(result.bubble, now));
         }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (result.status === "past_day" || result.status === "not_missed") return reply.code(400).send({ error: result.status });
+        if (result.status === "past_day" || result.status === "not_missed" || result.status === "bad_request") {
+          return reply.code(400).send({ error: result.status });
+        }
         return reply.code(409).send({ error: result.status });
       },
     );

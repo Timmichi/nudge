@@ -67,8 +67,12 @@ struct RemindersTray: View {
             }
         }
         // A tap in the tray off the row whose words change (its title, the hint, between rows) saves them. The rows,
-        // their field and the tray's buttons take their own taps first; a done row and Done · N save them too.
-        .onTapGesture { finishChanging() }
+        // their field and the tray's buttons take their own taps first; a done row and Done · N save them too. So does a
+        // tap on the glass that reaches below the tray, beside a details bubble being typed in.
+        .onTapGesture {
+            finishChanging()
+            closePeek()
+        }
         .onChange(of: showDone) { finishChanging() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reminders-tray")

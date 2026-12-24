@@ -36,10 +36,8 @@ struct TodaySheetView: View {
             RememberHost(ask: ask, store: store)
         case .stillWantNudge(let asked):
             StillWantNudgeSheet(asked: asked, store: store)
-        case .stars:
-            StarsSheet(api: store.api)
         case .streak:
-            StreakSheet(api: store.api, today: store.board?.days.first?.date ?? "")
+            StreakAndStarsSheet(api: store.api, today: store.board?.days.first?.date ?? "")
         case .reminder(let friendId, let day, let what, let details, let fromBubbleId):
             ReminderSheet(
                 friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,

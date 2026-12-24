@@ -8,13 +8,13 @@ import { besidePicks, edged, mentionedIn, plainName, shortlist } from "../../rul
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
-import { dayFor, saysHowLong } from "../../rules/day-words.js";
+import { dayFor, miscounted, saysHowLong } from "../../rules/day-words.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { claimsSave, fittedTalk, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedClash, savedTwin, type SavedPromise } from "../../rules/same-promise.js";
 import { eachOnce, placeNow, placesIn, type Place } from "../../rules/places.js";
-import { clockWord, dayWord } from "../../rules/words.js";
+import { clockWord, dayWord, onDay } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import type pg from "pg";
 import { logCall, MODEL, type AiUser, type CallResult } from "./calls.js";
@@ -1005,7 +1005,7 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     const words = ofSaved && cards.length === 0 ? withoutTimeOffer(said, titles(ask.saved)) : said;
     const asked = askFor(cards, ask, torn);
     const names = seen.listed.flatMap((f) => [f.shortName, f.fullName ?? ""]);
-    const untrue = claimsSave(words) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(talk, seen.texts, ask.today, names).length > 0;
+    const untrue = namesMiscount(words, answer.cards, ask) || claimsSave(words) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(talk, seen.texts, ask.today, names).length > 0;
     const fits = (text: string) => (untrue ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
@@ -1058,6 +1058,18 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
   function answered(told: Exclude<TellAnswer, { kind: "talk" }>): Told {
     return { outcome: "answered", line: lineFor(told, ask, torn), answer: told };
   }
+}
+
+// Whether Nudge's words name the day the model miscounted ("Make it a promise for Sat, Jan 2?"), when the card under them
+// says code's, Fri, Jan 1 (rules/day-words.ts, miscounted).
+function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean {
+  return cards.some((card) => {
+    if (card.kind === "note") return false;
+    const [day, asDate] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
+    if (!miscounted(asDate, day, yourMessages(ask), ask.today)) return false;
+    const names = [onDay(asDate, { weekday: "long" }), onDay(asDate, { weekday: "short" }), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
+    return new RegExp(`\\b(${names.join("|")})(st|nd|rd|th)?\\b`).test(words);
+  });
 }
 
 // No second copy of a saved promise (spec 010; Tim's two "Call Rachel about Bible reading", staging 2026-12-22): a
@@ -1164,6 +1176,9 @@ function asksWho(ask: TellAsk): TellAsk["friends"] | null {
   return WANTS_WORDS.test(ask.text) || IDEAS_LINE.test(last) ? null : ask.friends;
 }
 
+// What you've said in this chat, this message last.
+const yourMessages = (ask: TellAsk): string[] => [...ask.turns.filter((turn) => turn.from === "you").map((turn) => turn.text), ask.text];
+
 // The answer's cards, checked, with your details put back; null when any fails. Each person is grounded in the list
 // Nudge was sent, and the names it couldn't choose between go in `torn`, for "Which Sam do you mean?". A ref is kept
 // only when it names a card the app sent, of the same kind, and for one card: the app replaces that card with this one.
@@ -1192,7 +1207,7 @@ function shownCards(
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
   const noteDays = notes.map((n) => n.written);
-  const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays, places: nearestPlaces(ask), names: peopleNamed(ask) };
+  const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays, places: nearestPlaces(ask), names: peopleNamed(ask), yours: yourMessages(ask) };
   const cards = checkedCards(checkedForms, context, (text) => putBack(text, kept), now, [...kept.values()]);
   if (cards === null) return null;
   const sent = new Map(ask.cards.map((card, i) => [String(i + 1), card]));

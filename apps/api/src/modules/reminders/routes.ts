@@ -10,7 +10,7 @@ import type { Reminder, ReminderStore } from "./store.js";
 
 const ReminderId = z.object({ id: z.string() });
 // WHAT: 1 to 140 characters after the spaces around it, no NUL (Postgres can't store it).
-const What = z
+export const What = z
   .string()
   .trim()
   .min(1)
@@ -113,7 +113,8 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
             "last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with " +
             "the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it " +
             "or the friend isn't yours, or " +
-            "it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is " +
+            "it's in Recently deleted. One date of a repeat keeps its day whatever its pings, and happensOn is 400 " +
+            "bad_request. on switches a promise's Remind me row off (its pings are kept, none is " +
             "sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. " +
             "With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other " +
             "field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a " +
@@ -139,10 +140,8 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
           happensOn: removeDay ? null : happensOn,
         });
         if (changed.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (changed.status === "not_a_promise" || changed.status === "no_undo" || changed.status === "past_day") {
-          return reply.code(400).send({ error: "bad_request" });
-        }
-        if (changed.status !== "changed") return reply.code(400).send({ error: changed.status });
+        if (changed.status === "past_ping" || changed.status === "no_ping") return reply.code(400).send({ error: changed.status });
+        if (changed.status !== "changed") return reply.code(400).send({ error: "bad_request" });
         return present(changed.reminder);
       },
     );
@@ -180,7 +179,9 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
         },
       },
       async (request, reply) => {
-        const reminder = await reminders.restore(request.userId, request.params.id);
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const reminder = await reminders.restore(account.id, request.params.id, todayFor(account, clock()).date);
         if (reminder === null) return reply.code(404).send({ error: "not_found" });
         return present(reminder);
       },

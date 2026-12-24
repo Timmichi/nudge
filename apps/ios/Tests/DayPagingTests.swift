@@ -60,12 +60,13 @@ struct DayPagingTests {
         #expect(!DayPaging.turnsBack(0, hasStrip: true, atStart: true, atEnd: false))
     }
 
-    /// The bar names the day showing: "Today", or another day's date (Tim, 2026-12-23), with a short form for beside the
-    /// week's stars. Break: another day still saying "Today", or its short form keeping the month.
+    /// The bar names the day showing: "Today", or another day's date, with the weekday left to the strip under it (Tim,
+    /// 2026-12-23) and to VoiceOver. Break: another day still saying "Today", the weekday said twice on screen, or
+    /// VoiceOver losing it.
     @Test func theBarNamesTheDayShowing() {
         let next = ["2026-12-15", "2026-12-16"]
         #expect(TodayView.dayName(for: 0, nextDays: next) == ("Today", "Today"))
-        #expect(TodayView.dayName(for: 2, nextDays: next) == ("Wed, Dec 16", "Wed 16"))
+        #expect(TodayView.dayName(for: 2, nextDays: next) == ("Dec 16", "Wednesday, December 16"))
         // Midnight can leave fewer days than the one picked.
         #expect(TodayView.dayName(for: 3, nextDays: next) == ("Today", "Today"))
     }

@@ -19,6 +19,7 @@ const context = {
   noteDays: ["2031-07-14", "2031-06-02"],
   places: [],
   names: [],
+  yours: [],
 };
 // A person as Nudge gives them: the name as written, the friend's ref, or the refs it's between.
 const who = (name: string, friend: string | null = null, between: string[] = []): PersonForm => ({ name, friend, between });
@@ -326,6 +327,53 @@ describe("days and times read by code", () => {
     expect(check({ ...promise, pings: [{ day: "the day before", dayAsDate: null, time: "09:00" }] })?.[0]).toMatchObject({
       pings: [{ day: "2031-07-17", time: "09:00" }],
     });
+  });
+
+  // The same section: on Wed, Dec 30, 2026 the model read "Friday" as Jan 2 in 6 of 48 tries, and the card lost its day.
+  const sent = (message: string, card: CardForm) =>
+    checkedCards([card], { ...context, today: "2026-12-30", noteDays: ["2026-12-28"], yours: [message] }, same, new Date("2026-12-30T20:00:00Z"), [])?.[0];
+  const friday = { ...promise, day: "Friday", dayAsDate: "2027-01-02", pings: [] };
+
+  // Break: "Which day do you want to have dinner with Noah?" asked of someone who typed the day.
+  it("keeps code's date for a weekday you typed when the model is a day off", () => {
+    expect(sent("dinner with Noah Friday", friday)).toMatchObject({ day: "2027-01-01", needed: [] });
+    // A reminder's day, and a ping with its time, are kept the same way.
+    const photos = { ...reminder, happensOn: "Friday", happensOnAsDate: "2027-01-02", pings: [] };
+    expect(sent("remind me to send Sam the photos Friday", photos)).toMatchObject({ happensOn: "2027-01-01", pings: [], needed: [] });
+    const at5 = [{ day: "Friday", dayAsDate: "2027-01-02", time: "17:00", timeWords: "5pm" }];
+    expect(sent("remind me Friday at 5pm to send Sam the photos", { ...photos, pings: at5 })).toMatchObject({
+      happensOn: "2027-01-01",
+      pings: [{ day: "2027-01-01", time: "17:00" }],
+      needed: [],
+    });
+    // A ping the model counted from its own wrong Friday is the day before the right one, not lost (from /code-review).
+    const dayBefore = [{ day: "the day before", dayAsDate: "2027-01-01", time: null }];
+    expect(sent("dinner with Noah Friday, remind me the day before", { ...friday, pings: dayBefore })).toMatchObject({
+      day: "2027-01-01",
+      pings: [{ day: "2026-12-31", time: "09:00" }],
+    });
+    // "That day" with no time is no ping, though the model dated it by its own wrong Friday (from /code-review).
+    const thatDay = [{ day: "that day", dayAsDate: "2027-01-02", time: null }];
+    expect(sent("remind me to send Sam the photos Friday", { ...photos, pings: thatDay })).toMatchObject({ happensOn: "2027-01-01", pings: [] });
+    // Written as a ping with no time only, it's the reminder's day.
+    const asPing = { ...reminder, happensOn: "", happensOnAsDate: "", pings: [{ day: "Friday", dayAsDate: "2027-01-02", time: null }] };
+    expect(sent("remind me Friday to send Sam the photos", asPing)).toMatchObject({ happensOn: "2027-01-01", pings: [], needed: [] });
+  });
+
+  // Break: one of two days picked quietly (Tim, 2026-12-20), when the message names two, or the weekday isn't this
+  // message's.
+  it("still asks when the weekday isn't all this message says about the day", () => {
+    const asks = { day: null, needed: ["day"] };
+    expect(sent("dinner with Noah next Friday", { ...friday, day: "next Friday", dayAsDate: "2027-01-01" })).toMatchObject(asks);
+    // The model left "next" out.
+    expect(sent("dinner with Noah next Friday", { ...friday, dayAsDate: "2027-01-08" })).toMatchObject(asks);
+    expect(sent("dinner with Noah Friday or Saturday", friday)).toMatchObject(asks);
+    // "Dinner with Noah next week", then "Friday" to "Which day?": the model's Jan 8 is right (from /code-review).
+    expect(sent("Friday", { ...friday, dayAsDate: "2027-01-08" })).toMatchObject(asks);
+    // The open card's day, copied back on a change to something else.
+    expect(sent("add Sam", friday)).toMatchObject(asks);
+    // A note's Friday, counted from the Monday it was written.
+    expect(sent("make a plan for the Friday thing", { ...friday, dayFromNote: 1 })).toMatchObject(asks);
   });
 
   // Break: "7" for dinner left at the model's 7 AM when the words say 7 PM, or a made-up time kept.

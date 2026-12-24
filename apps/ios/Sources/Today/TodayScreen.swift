@@ -44,11 +44,14 @@ struct TodayScreen: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .nudgeSky()
             case .loaded(let board) where board.asksForAFriend:
-                EmptyTodayView(onMenu: onMenu, onAddFriend: onAddFriend)
+                EmptyTodayView(
+                    streak: board.streak, stars: store.starTotal ?? 0,
+                    week: store.chipWeek.map { ($0, TodayStore.weekLimit) }, onMenu: onMenu,
+                    onStreak: { store.sheet = .streak }, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars, onMenu: onMenu,
-                    onStars: { store.sheet = .stars }, onStreak: { store.sheet = .streak },
+                    onStreak: { store.sheet = .streak },
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
@@ -214,7 +217,7 @@ struct TodayScreen: View {
     }
 
     /// The chips after the check-in (frames `UpNext/check-in cleared · still`, `UpNext/missed day`): the dark one with
-    /// what the day came to, which opens the streak sheet, and under it whose pips moved.
+    /// what the day came to, which opens the streak and stars page, and under it whose pips moved.
     private func chips(_ finished: FinishedDay) -> some View {
         let rows = finished.pipRows { id in friend?(id).map { ($0.name, photos.photo(for: $0.contactId)) } }
         return VStack(spacing: NudgeSpace.s) {
@@ -247,11 +250,11 @@ struct TodayScreen: View {
 
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
-    /// the streak is the server's (at 0 the header has no streak chip); the stars are your total, or this week's
+    /// the streak is the server's (at 0 the header shows the stars alone); the stars are your total, or this week's
     /// against its limit near it (`week`). `asking` is the promise a question is about, faint until it's promised.
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,
-        onStars: (() -> Void)? = nil, onStreak: (() -> Void)? = nil,
+        onStreak: @escaping () -> Void = {},
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
@@ -307,20 +310,18 @@ extension TodayView {
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week
-        self.onStars = onStars
         self.onStreak = onStreak
         self.streakGlow = streakGlow
         self.onTouch = onTouch
         self.sentAway = sentAway
     }
 
-    /// "2026-12-08" → "Tue, Dec 8", a day's name in the bar and on the strip's card; `short`, "Tue 8".
-    static func headerDate(_ date: String, short: Bool = false) -> String {
+    /// "2026-12-08" → "Tue, Dec 8", a day's name on the strip's card.
+    static func headerDate(_ date: String) -> String {
         let parsed = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
         guard let day = try? parsed.parse(date) else { return date }
         // The date is a calendar day, not a moment: read and written in UTC so no time zone moves it.
-        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
-        if !short { style = style.month(.abbreviated) }
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
         style.timeZone = .gmt
         style.locale = Locale(identifier: "en_US")
         return day.formatted(style)

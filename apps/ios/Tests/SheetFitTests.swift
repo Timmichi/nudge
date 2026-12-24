@@ -67,18 +67,18 @@ struct SheetFitTests {
         #expect(Set(heights).count == heights.count, "Two of these are the same place: \(heights)")
     }
 
-    // Break: the same place twice, on a real page. The streak sheet is taller than an iPhone 13 mini at the usual text
-    // size, and than an iPhone 18 Pro with large text.
+    // Break: the same place twice, on a real page. The streak and stars page is taller than an iPhone 13 mini at the
+    // usual text size, and than an iPhone 18 Pro with large text.
     @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
-    func theStreakSheetNeverOffersTheSamePlaceTwice(_ size: DynamicTypeSize) async throws {
-        let json = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
+    func theStreakAndStarsPageNeverOffersTheSamePlaceTwice(_ size: DynamicTypeSize) async throws {
         let api = APIClient.make(
-            config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
-            accessToken: { realToken })
+            config: appConfig(apiBaseURL: "https://api.example.com"),
+            transport: StubTransport(json: StreakAndStarsTests.streakAndStars), accessToken: { realToken })
         // Without this the sheet would show its short "couldn't load" and pass.
         try #require(await StreakRead.load(from: api, today: "2026-12-23") != nil)
+        try #require(await StarsRead.load(from: api) != nil)
         let heights = try await heightsOffered {
-            StreakSheet(api: api, today: "2026-12-23").environment(\.dynamicTypeSize, size)
+            StreakAndStarsSheet(api: api, today: "2026-12-23").environment(\.dynamicTypeSize, size)
         }
         #expect(Set(heights).count == heights.count, "Two of these are the same place: \(heights)")
     }

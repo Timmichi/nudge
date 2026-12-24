@@ -4,7 +4,7 @@
 // list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
-import { agreedDay, agreedTime, dayFor, dayGuessed, isDay, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -185,6 +185,8 @@ interface Context {
   // names, for "9 her time" and "9 Rachel's time".
   places: Place[][];
   names: string[];
+  // Your messages in this chat, this one last, for a weekday typed in it (rules/day-words.ts, miscounted).
+  yours: string[];
 }
 
 // The friends Nudge picked, by id, and the names of people it picked no friend on the list for. A blank name with no
@@ -237,13 +239,20 @@ const timeRead = (form: { time: string | null; timeWords?: string | null }): str
   return words === null ? timeOf(form.time) : agreedTime(words, timeOf(form.time));
 };
 
+// The model's date for a day, to check code's by: none when it gave none, or when it only miscounted a weekday you typed
+// in this message. A note's words count from its day, so they're always checked.
+function dateToCheck(words: string, asDate: string | null | undefined, from: string, context: Context): string | null {
+  const date = given(asDate);
+  return date !== null && from === context.today && miscounted(date, words, context.yours, from) ? null : date;
+}
+
 // A day from its words (dayFor), counted from `from` (today, or the day a note was written), checked against the date
 // the model read them as when it gave one. A day before today is none: a note's "next week" from a month ago has
 // passed, and Nudge makes nothing for a day gone by.
-function dayRead(words: string | null, asDate: string | null | undefined, from: string, today: string): string | null {
+function dayRead(words: string | null, asDate: string | null | undefined, from: string, context: Context): string | null {
   if (words === null) return null;
-  const day = agreedDay(dayFor(words, from), given(asDate), monthFirstIfThisMonth(words, from));
-  return day === null || day < today ? null : day;
+  const day = agreedDay(dayFor(words, from), dateToCheck(words, asDate, from, context), monthFirstIfThisMonth(words, from));
+  return day === null || day < context.today ? null : day;
 }
 
 // A card's day and time on your clock, and whether Nudge guessed them. A promise's time said on another place's clock
@@ -280,7 +289,8 @@ function whenOf(card: Exclude<CardForm, { kind: "note" }>, said: string | null, 
 // `from` is the day the words count from: today, or the day of the note the card's day came from.
 function pingsFrom(
   pings: PingForm[],
-  card: { day: string | null; time: string | null; saidDay: string | null },
+  // `off`: how many days the model's date for the card is from the day said, when it only miscounted it.
+  card: { day: string | null; time: string | null; saidDay: string | null; off: number },
   context: Context,
   now: Date,
   from: string,
@@ -296,8 +306,8 @@ function pingsFrom(
     // reminder then asks when (from /code-review).
     if (time === null && given(ping.timeWords) !== null) continue;
     // Every day a ping lands on, however it was read, is checked against the model's date for it.
-    const modelDay = given(ping.dayAsDate);
-    const agrees = (day: string | null): boolean => modelDay === null || modelDay === day || (day !== null && modelDay === addDays(day, moved));
+    const modelDay = dateToCheck(ping.day, ping.dayAsDate, from, context);
+    const agrees = (day: string | null): boolean => modelDay === null || modelDay === day || (day !== null && [moved, card.off].some((days) => modelDay === addDays(day, days)));
     // "an hour before" the plan's own time, whatever time the model wrote. The plan's own day with no time ("that
     // day", "Friday") is the default Remind me of a promise made by hand, an hour before its time
     // (rules/reminders.ts); "the morning of" keeps 9 AM.
@@ -330,23 +340,27 @@ function pingsFrom(
 // the latest day said is its day. A ping asked for beside its day ("the day before", a second day) stays, at 9 AM, and
 // so does a morning ("tomorrow morning"), also when it's only written as the day.
 type ReminderForm = Extract<CardForm, { kind: "reminder" }>;
-function withoutDayPings(card: ReminderForm, from: string, today: string): ReminderForm {
-  let day = dayRead(given(card.happensOn), card.happensOnAsDate, from, today);
+function withoutDayPings(card: ReminderForm, from: string, context: Context): ReminderForm {
+  let day = dayRead(given(card.happensOn), card.happensOnAsDate, from, context);
   let { happensOn, happensOnAsDate } = card;
   const morning = happensOn !== null && /morning/i.test(happensOn) ? [{ day: happensOn, dayAsDate: happensOnAsDate ?? null, time: null }] : [];
   const pings: PingForm[] = card.pings.length === 0 ? morning : card.pings;
   const untimed = pings.filter((p) => given(p.time) === null && given(p.timeWords) === null);
   // A day of its own that can't be read is never swapped for a ping's: the pings stay as they are.
   const own = given(card.happensOnAsDate) ?? given(card.happensOn);
-  if (day === null && untimed.length > 0 && (own === null || (isDay(own) && own < today))) {
+  if (day === null && untimed.length > 0 && (own === null || (isDay(own) && own < context.today))) {
     for (const ping of pings) {
-      const said = dayRead(ping.day, ping.dayAsDate, from, today);
+      const said = dayRead(ping.day, ping.dayAsDate, from, context);
       if (said !== null && (day === null || said > day)) [day, happensOn, happensOnAsDate] = [said, ping.day, ping.dayAsDate];
     }
   }
   if (day === null) return card;
-  const onlyItsDay = (p: PingForm) =>
-    !/morning|before/i.test(`${p.day} ${happensOn ?? ""}`) && agreedDay(pingDayFor(p.day, from, day), given(p.dayAsDate), monthFirstIfThisMonth(p.day, from)) === day;
+  const onlyItsDay = (p: PingForm) => {
+    const date = dateToCheck(p.day, p.dayAsDate, from, context);
+    // The date the model gave the card's own day is that day, also when it miscounted it.
+    const toCheck = date === given(happensOnAsDate) ? null : date;
+    return !/morning|before/i.test(`${p.day} ${happensOn ?? ""}`) && agreedDay(pingDayFor(p.day, from, day), toCheck, monthFirstIfThisMonth(p.day, from)) === day;
+  };
   return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)) };
 }
 
@@ -359,7 +373,7 @@ function checkedCard(form: CardForm, context: Context, put: (text: string) => st
   }
   // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
   const from = form.dayFromNote == null || form.dayFromNote === 0 ? context.today : (context.noteDays[form.dayFromNote - 1] ?? null);
-  const card = form.kind === "reminder" && from !== null ? withoutDayPings(form, from, context.today) : form;
+  const card = form.kind === "reminder" && from !== null ? withoutDayPings(form, from, context) : form;
   const { ids, unknown } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const fits = card.kind === "promise" ? fitsTitle : fitsReminder;
   const sentBack = put(card.details);
@@ -374,7 +388,9 @@ function checkedCard(form: CardForm, context: Context, put: (text: string) => st
   const words = from === null ? null : card.kind === "promise" ? card.day : card.happensOn;
   const asDate = card.kind === "promise" ? card.dayAsDate : card.happensOnAsDate;
   // Pings counted from the card's day only when that day is still to come.
-  const saidDay = from === null ? null : dayRead(words, asDate, from, context.today);
+  const saidDay = from === null ? null : dayRead(words, asDate, from, context);
+  const modelDay = given(asDate);
+  const off = saidDay === null || modelDay === null ? 0 : dayNumber(modelDay) - dayNumber(saidDay);
   const { day, time, guessedDay, guessedTime, unplaced } = whenOf(card, saidDay, context);
   // A card from a note whose day has gone by, or can't be read, gets no ping at all: Nudge never reminds you of a day
   // gone by (from /code-review), and a reminder then asks when.
@@ -382,7 +398,7 @@ function checkedCard(form: CardForm, context: Context, put: (text: string) => st
   const read =
     from === null || (fromNote && day === null)
       ? []
-      : pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time, saidDay }, context, now, from);
+      : pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time, saidDay, off }, context, now, from);
   if (read === null) return null;
   // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
   // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from

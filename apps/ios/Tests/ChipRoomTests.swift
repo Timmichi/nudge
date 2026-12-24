@@ -3,9 +3,10 @@ import SwiftUI
 import Testing
 import UIKit
 
-/// The header's streak and stars chips keep their room (Tim, 2026-12-13: "very squished"): a chip is as wide as its art,
-/// the gap, its number and the padding on both sides, even where its row is short of space. Break: taking `.fixedSize()`
-/// off `Chip` lets a tight row squeeze it (the header squeezed both to about 60 pt): `aTightRowDoesNotSqueezeAChip` fails.
+/// Chips, and the header's streak and stars, keep their room (Tim, 2026-12-13: "very squished"): a chip is as wide as
+/// its art, the gap, its number and the padding on both sides, even where its row is short of space. Break: taking
+/// `.fixedSize()` off `Chip` lets a tight row squeeze it (the header squeezed both to about 60 pt):
+/// `aTightRowDoesNotSqueezeAChip` fails.
 @MainActor
 struct ChipRoomTests {
     private func width(_ view: some View, in proposed: CGFloat = 1000) -> CGFloat {
@@ -25,16 +26,6 @@ struct ChipRoomTests {
         #expect(abs(width(streak, in: 40) - width(streak)) < 0.5)
     }
 
-    /// Tim, 2026-12-23: with no streak the header has no streak chip, so it's narrower by the chip and its gap. Break: a
-    /// "0" beside a faded flame.
-    @Test func noStreakNoChip() {
-        func header(_ streak: Int) -> CGFloat {
-            width(TodayHeader(title: "Today", streak: streak, stars: 45).fixedSize())
-        }
-        let chip = width(Chip(text: "1", label: "1 day streak", plain: true) { StreakFlame(days: 1) })
-        #expect(abs(header(1) - header(0) - chip - 2) < 0.5)
-    }
-
     // Break: today's date is written only on the strip's card, so a label without it means VoiceOver never reads it.
     @Test func voiceOverReadsTodaysDate() {
         let some = DayStrip.todayLabel(date: "Tue, Nov 24", done: 1, total: 7, friends: 5)
@@ -43,25 +34,63 @@ struct ChipRoomTests {
         #expect(none == "Today, nothing today, Tue, Nov 24")
     }
 
-    // Break: chips that never shrink at the accessibility sizes, pushing the stars chip off the right edge of an iPhone
-    // 13 mini (375 pt) with a long streak and many stars, beside the menu and the day's name.
-    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5])
-    func theChipsStayOnAMini(_ size: DynamicTypeSize) {
-        let header = TodayHeader(title: "Sun, Nov 29", shortTitle: "Sun 29", streak: 365, stars: 2140)
+    // Break: the pill never stopping its growth at the accessibility sizes, going off the right edge of an iPhone 13
+    // mini (375 pt) with a long streak and many stars, or the week's stars near the limit, beside the menu and the
+    // day's name.
+    @Test(
+        arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5], [nil, 770])
+    func thePillStaysOnAMini(_ size: DynamicTypeSize, week: Int?) {
+        let header = TodayHeader(title: "May 30", streak: 365, stars: 12_400, week: week.map { ($0, 800) })
             .environment(\.dynamicTypeSize, size)
         #expect(width(header, in: 375) <= 375.5)
     }
 
     // Break: counts that keep growing with the text size, so at the accessibility sizes "41" and "45" are cut to "4".
-    // Everything beside the name at its full width, and the short name at the smallest it may shrink to, fit a 13 mini.
-    @Test(arguments: [DynamicTypeSize.xxxLarge, .accessibility1, .accessibility3, .accessibility5])
-    func noCountIsCutOff(_ size: DynamicTypeSize) {
+    // Everything beside the name at its full width, and the widest date as small as it may get, fit a 13 mini.
+    @Test(
+        arguments: [DynamicTypeSize.large, .xLarge, .xxLarge, .xxxLarge, .accessibility1, .accessibility5], [nil, 770])
+    func noCountIsCutOff(_ size: DynamicTypeSize, week: Int?) {
         func full(_ title: String) -> CGFloat {
             width(
-                TodayHeader(title: title, streak: 365, stars: 2140).fixedSize().environment(\.dynamicTypeSize, size))
+                TodayHeader(title: title, streak: 365, stars: 12_400, week: week.map { ($0, 800) }).fixedSize()
+                    .environment(\.dynamicTypeSize, size))
         }
         let besideName = full("")
-        let name = full("Wed 25") - besideName
-        #expect(besideName + name * 0.6 <= 375.5, "beside \(besideName), name \(name)")
+        let name = full("May 30") - besideName
+        #expect(besideName + name * 0.5 <= 375.5, "beside \(besideName), name \(name)")
+    }
+
+    // Break: a pill as wide on a narrow screen (Display Zoom, 320 pt) as on a mini: "770 / 800", or large text, left
+    // the day's name so little room that "Today" was cut to "To…". There the pill keeps the total at the usual size.
+    @Test func theNameKeepsItsRoomOnANarrowScreen() async throws {
+        let total = try await starSide(week: nil, .large, in: 320)
+        #expect(try await abs(starSide(week: 770, .xxxLarge, in: 320) - total) < 0.5)
+        #expect(try await starSide(week: 770, .large, in: 375) > total + 20)
+        func full(_ title: String, _ size: DynamicTypeSize) -> CGFloat {
+            width(
+                TodayHeader(title: title, streak: 365, stars: 12_400).fixedSize().environment(\.dynamicTypeSize, size))
+        }
+        // The widest date at large text, as small as it may get.
+        let name = full("May 30", .xxxLarge) - full("", .xxxLarge)
+        #expect(full("", .large) + name * 0.35 <= 320.5, "beside \(full("", .large)), name \(name)")
+    }
+
+    /// From the pill's star to the right edge, with the header on a screen this wide.
+    private func starSide(week: Int?, _ size: DynamicTypeSize, in screen: CGFloat) async throws -> CGFloat {
+        var side: CGFloat?
+        let header = TodayHeader(streak: 41, stars: 1234, week: week.map { ($0, 800) })
+            .overlayPreferenceValue(StarAnchor.self) { star in
+                GeometryReader { row in
+                    Color.clear.onChange(of: star.map { row.size.width - row[$0].minX }, initial: true) { side = $1 }
+                }
+            }
+            .environment(\.dynamicTypeSize, size)
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.frame = CGRect(x: 0, y: 0, width: screen, height: 200)
+        window.rootViewController = UIHostingController(rootView: header)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        return try #require(side)
     }
 }

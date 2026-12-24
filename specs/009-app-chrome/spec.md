@@ -67,11 +67,15 @@ taken from that build, and what is left open. No server change: it is iOS only.
   (regular material, black over it in dark, reaching 14 pt below the bar and fading over its last 22 pt). A pushed
   page's Back sits on the same frost, and a list's rows fade out behind the bottom tabs (2026-12-22).
   - Today's name is the day showing: "Today", with its date on the strip's dark card ("Tue, Nov 24"), or another day's
-    date ("Wed, Nov 25"), with today's small pill in the strip still saying "Today". Where the date doesn't fit beside
-    the streak and stars it is "Wed 25". As the strip moves, the old name fades out before the new one fades in, so
-    they never overlap; today's wide card and small pill in the strip swap the same way.
-  - The streak and stars, at the right on Today, are the art and the number with no glass, so they don't read as more
-    days above the strip; each is still a 42 pt tall button.
+    date ("Nov 25"), with today's small pill in the strip still saying "Today". The weekday is left out because the
+    picked day's pill right under it says "Wed" (Tim, 2026-12-23), and it is the same with or without a streak.
+    VoiceOver reads "Wednesday, November 25". Picking a day, by a tap or a swipe, brings its pill fully into view;
+    nothing brings it back when someone then scrolls the strip away by hand. Beside a long streak and many stars the
+    date shrinks a little, never cut or wrapped. As the strip moves, the old name fades out before the new one fades
+    in, so they never overlap; today's wide card and small pill in the strip swap the same way.
+  - The streak and stars, at the right on Today, are one glass pill, the menu's glass and its 44 pt height, and one
+    button (Tim, 2026-12-23; `specs/008-stars-streak`, item 7). They had no glass before, so as not to read as more days
+    above the strip.
 - **Drawer:** 300 wide; the page slides 280 right with rounded corners (44), a shadow and a dim of black 22% at
   most. An edge swipe starts in the left 20 pt; it opens past 35% of the way or on a fling past 70%, and closes the
   same way back (30%, 60%). Your photo (72, glass), name (22 bold rounded), the streak and stars chips (34 tall),

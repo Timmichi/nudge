@@ -15,6 +15,7 @@ import { addRows } from "../promises/store.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { putBack, type After, type Before } from "../promises/undo.js";
 import { renewRhythms } from "../nudges/renew.js";
+import { isAnothersDay } from "../regulars/same-day.js";
 import { addPings } from "../reminders/store.js";
 import { defaultChoice, doneWithPromise, promiseReminderOf, savePromiseReminder, whatOf } from "../reminders/promise-reminder.js";
 import { standingOf, toToday, waitingRows, type Waiting, type You } from "./settle.js";
@@ -347,13 +348,15 @@ export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
         // Changing your mind: the earlier answer is put back first, while its day hasn't settled. (Move to today
         // re-dated the bubble, so only a row with no answer yet must still be on its day.)
         const earlier = await standing(db, person.id, key);
+        // Pick a new day on a day that has another date of its repeat.
+        const taken = async () => tap.newDay !== undefined && (await isAnothersDay(db, person.id, key.bubbleId, tap.newDay));
         if (earlier !== null) {
           const bubble = await readBubble(db, person.id, key.bubbleId);
           const days = [key.day, ...(earlier.new.checkIn.otherDays ?? [])];
           const settled = await db.query("select 1 from settled_days where user_id = $1 and day = any($2::date[])", [person.id, days]);
           if ((settled.rowCount ?? 0) > 0 || bubble === null) return { status: "not_waiting" };
           const kind = bubble.kind === "promise" ? "promise" : "nudge";
-          if (!fits(tap, { kind, nudgeType: bubble.nudgeType, friendId: key.friendId }, today)) return { status: "bad_request" };
+          if (!fits(tap, { kind, nudgeType: bubble.nudgeType, friendId: key.friendId }, today) || (await taken())) return { status: "bad_request" };
           if (!(await takeBack(db, person.id, earlier, now))) return { status: "not_waiting" };
         }
         const before = await waitingRows(db, you, today);
@@ -364,7 +367,7 @@ export function checkInAnswers(pool: pg.Pool): CheckInAnswers {
           if (earlier !== null) throw new NotWaitingAnyMore();
           return { status: "not_waiting" };
         }
-        if (!fits(tap, row, today)) return { status: "bad_request" };
+        if (!fits(tap, row, today) || (await taken())) return { status: "bad_request" };
         const done = await apply(db, person, row, tap, today, clock, now);
         const stars = paidInAll(done.awards);
         const picked = pickedOf(tap);

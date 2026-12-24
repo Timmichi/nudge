@@ -2020,7 +2020,7 @@ internal struct Client: APIProtocol {
     }
     /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
     ///
-    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open.
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. friendIds names everyone on it, 1 to 5 (400 no_friend with none). A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not.
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -2613,7 +2613,7 @@ internal struct Client: APIProtocol {
     }
     /// Call it off: free before its day, broken on it
     ///
-    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. askToEnd, on one date of a repeat, is true when this date and the one right before or after it are both called off before their day, and false on its day. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
@@ -3096,7 +3096,7 @@ internal struct Client: APIProtocol {
     }
     /// Pick a new day: a new promise that makes this broken or cancelled one up
     ///
-    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day, or bad_request for a day with another date of its repeat; 409 nothing_to_make_up, id_taken.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
@@ -7341,7 +7341,7 @@ internal struct Client: APIProtocol {
     }
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. One date of a repeat keeps its day whatever its pings, and happensOn is 400 bad_request. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
@@ -7764,7 +7764,7 @@ internal struct Client: APIProtocol {
     }
     /// Tick a reminder: done, out of the tray, no more pings
     ///
-    /// Also Done on "Still need it?". With a ping still to come, the app asks "It still pings you Sat at 9 AM" first and sends this only for Mark it done (Keep the ping sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo.
+    /// Also Done on "Still need it?". With a ping still to come, the app asks "It still pings you Sat at 9 AM" first and sends this only for Mark it done (Keep the ping sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo. One date of a repeat answers with `next`, the repeat's next date.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.
@@ -8042,7 +8042,7 @@ internal struct Client: APIProtocol {
     }
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
-    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today.
+    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today. One date of a repeat has no WHEN IT HAPPENS and no No day yet (400 bad_request), and can't move onto another of its repeat's dates (400 same_rule_day).
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.
@@ -8445,6 +8445,1008 @@ internal struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// What a repeat will do, in words, before it's saved
+    ///
+    /// words is how it reads on a card (Mon, Wed, Fri). firstDay is the first date from today on: the next one when every time in times has passed today. line is the tray's footer (Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23.), or Repeats every day, starting … with no times. weekdays is needed with every week, monthDay with every month (else 400).
+    ///
+    /// - Remark: HTTP `GET /v1/repeats/preview`.
+    /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)`.
+    internal func previewRepeat(_ input: Operations.previewRepeat.Input) async throws -> Operations.previewRepeat.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.previewRepeat.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/repeats/preview",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "every",
+                    value: input.query.every
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "interval",
+                    value: input.query.interval
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "weekdays",
+                    value: input.query.weekdays
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "monthDay",
+                    value: input.query.monthDay
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "startsOn",
+                    value: input.query.startsOn
+                )
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "times",
+                    value: input.query.times
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.previewRepeat.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.previewRepeat.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.previewRepeat.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.previewRepeat.Output.BadRequest.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.previewRepeat.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.previewRepeat.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.previewRepeat.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.previewRepeat.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// A friend's repeating promises and reminders
+    ///
+    /// The ones for this friend that still have a date to come, soonest first. recent is how a reminder's last 7 dates went, counting only dates whose day has ended and today's once it's done; null for a promise. 404 when the friend isn't yours or is in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/regulars`.
+    /// - Remark: Generated from `#/paths//v1/regulars/get(listRegulars)`.
+    internal func listRegulars(_ input: Operations.listRegulars.Input) async throws -> Operations.listRegulars.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.listRegulars.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/regulars",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "friendId",
+                    value: input.query.friendId
+                )
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.listRegulars.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.listRegulars.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.listRegulars.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.listRegulars.Output.BadRequest.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.listRegulars.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.listRegulars.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.listRegulars.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.listRegulars.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Make a repeating promise or reminder
+    ///
+    /// Makes one promise or reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. A promise needs 1 to 5 friends, countsAs, and text of at most 40 characters; place only with help or meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs or place. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Each date of a promise has its own reminder: remind.pings left out is a one-time promise's default (an hour before, or 9 AM), and remind left out is on with a time and off without. A reminder saved after today's last ping starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. fromBubbleId is the same for a saved promise: today's stays on today with everyone on it, and moving to the first date costs its Kept your word. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder or promise is done, over or already repeats; 404 when a friend, the reminder or the promise isn't yours, or it's deleted, or the reminder is a promise's.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars`.
+    /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
+    internal func makeRegular(_ input: Operations.makeRegular.Input) async throws -> Operations.makeRegular.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.makeRegular.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/regulars",
+                    parameters: []
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.makeRegular.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.makeRegular.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 201:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.makeRegular.Output.Created.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.makeRegular.Output.Created.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .created(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.makeRegular.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.makeRegular.Output.BadRequest.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.makeRegular.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.makeRegular.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.makeRegular.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.makeRegular.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Change a repeating promise or reminder from now on
+    ///
+    /// Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.
+    ///
+    /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
+    internal func changeRegular(_ input: Operations.changeRegular.Input) async throws -> Operations.changeRegular.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.changeRegular.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/regulars/{}",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .patch
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.changeRegular.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.changeRegular.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.changeRegular.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.changeRegular.Output.BadRequest.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.changeRegular.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.changeRegular.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.changeRegular.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.changeRegular.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Stop repeating
+    ///
+    /// Ends the repeat and deletes its reminders still open, today's and every later one; finished ones stay. Today's is in Recently deleted, where it comes back as a reminder that doesn't repeat. A promise's dates after today go; today's and earlier stay and still count. A later one you've answered for only some of its friends stays, called off for the rest. Already stopped: answered as it is. 404 when it isn't yours, or everyone on it is in Recently deleted.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/end`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/end/post(endRegular)`.
+    internal func endRegular(_ input: Operations.endRegular.Input) async throws -> Operations.endRegular.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.endRegular.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/regulars/{}/end",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.endRegular.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.endRegular.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.endRegular.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.endRegular.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.endRegular.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.endRegular.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Undo Stop repeating, from the toast
+    ///
+    /// Repeats again, with every promise or reminder that stopping deleted back as it was. Within 10 seconds (409 too_late). Not stopped, or undone already: answered as it is. 404 when it isn't yours, or everyone on it is in Recently deleted.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/undo/post(undoEndRegular)`.
+    internal func undoEndRegular(_ input: Operations.undoEndRegular.Input) async throws -> Operations.undoEndRegular.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.undoEndRegular.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/regulars/{}/undo",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.undoEndRegular.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.undoEndRegular.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.undoEndRegular.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.undoEndRegular.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.undoEndRegular.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.undoEndRegular.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                case 409:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.undoEndRegular.Output.Conflict.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.undoEndRegular.Output.Conflict.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .conflict(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Skip one date of a repeating promise
+    ///
+    /// Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it are both called off: ask "Stop repeating Gym with June?". A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has stopped, everyone on it is in Recently deleted, or it has no date on this day.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/skip`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/skip/post(skipRegularDate)`.
+    internal func skipRegularDate(_ input: Operations.skipRegularDate.Input) async throws -> Operations.skipRegularDate.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.skipRegularDate.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/regulars/{}/skip",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .post
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                let body: OpenAPIRuntime.HTTPBody?
+                switch input.body {
+                case let .json(value):
+                    body = try converter.setRequiredRequestBodyAsJSON(
+                        value,
+                        headerFields: &request.headerFields,
+                        contentType: "application/json; charset=utf-8"
+                    )
+                }
+                return (request, body)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.skipRegularDate.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.skipRegularDate.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 400:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.skipRegularDate.Output.BadRequest.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.skipRegularDate.Output.BadRequest.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .badRequest(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.skipRegularDate.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.skipRegularDate.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.skipRegularDate.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.skipRegularDate.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                case 409:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.skipRegularDate.Output.Conflict.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.skipRegularDate.Output.Conflict.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .conflict(.init(body: body))
                 default:
                     return .undocumented(
                         statusCode: response.status.code,
@@ -9025,7 +10027,7 @@ internal struct Client: APIProtocol {
     }
     /// Coming up: your open promises and reminders after today
     ///
-    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list.
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date after today: as a repeat while that date's promise or reminder isn't made yet. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.
     ///
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
@@ -9396,7 +10398,7 @@ internal struct Client: APIProtocol {
     }
     /// Answer one row of the check-in; it counts at once
     ///
-    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
+    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.

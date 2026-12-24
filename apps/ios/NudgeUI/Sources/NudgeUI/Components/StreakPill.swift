@@ -1,0 +1,119 @@
+import SwiftUI
+
+/// The streak and the stars at the top of Today, in one glass pill like the menu button across from them (Tim,
+/// 2026-12-23). The whole pill is one button, which opens the streak and stars page. With no streak only the stars are
+/// in it.
+public struct StreakPill: View {
+    let streak: Int
+    let stars: Int
+    var week: (stars: Int, limit: Int)?
+    let starsLanded: Date?
+    let glow: Bool
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// - Parameters:
+    ///   - week: the week's stars and its limit, shown in place of the total ("770 / 800") when it isn't nil (main spec
+    ///     F7: within 100 of the limit); the screen decides when.
+    ///   - starsLanded: when stars last landed on the star, so it glows brighter for a moment.
+    ///   - glow: the flame and its number glow warm while the streak goes up (frame `UpNext/check-in cleared · flame`).
+    ///     The screen animates it on and off, and the number rolls up as `streak` changes.
+    public init(
+        streak: Int, stars: Int, week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, glow: Bool = false,
+        action: @escaping () -> Void = {}
+    ) {
+        self.streak = streak
+        self.stars = stars
+        self.week = week
+        self.starsLanded = starsLanded
+        self.glow = glow
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: NudgeCount.pillGap) {
+                if streak > 0 {
+                    count("\(streak)") { StreakFlame(days: streak) }
+                        .background { if glow { flameGlow } }
+                        .transition(
+                            reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                }
+                count(StarCount.shown(week?.stars ?? stars), after: week.map { " / \($0.limit)" }) {
+                    GlowingStar(boostedAt: starsLanded).anchorPreference(key: StarAnchor.self, value: .bounds) { $0 }
+                }
+            }
+            // The first day of a streak brings the flame in beside the stars, which stay where they are.
+            .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: streak > 0)
+            .padding(.horizontal, NudgeCount.chipSide)
+            .frame(minHeight: NudgeChrome.menuSide)
+            // Its own width: a short row squeezed the numbers (Tim, 2026-12-13).
+            .fixedSize()
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .nudgeChromeGlass(in: Capsule(), onSoftPage: false)
+        .accessibilityLabel(label)
+        .accessibilityHint("Opens your streak and stars")
+        .accessibilityIdentifier("streak-pill")
+    }
+
+    /// A picture and its number, which rolls to its new value, then quieter words after it.
+    private func count(_ number: String, after: String? = nil, @ViewBuilder art: () -> some View) -> some View {
+        HStack(spacing: NudgeCount.chipGap) {
+            art()
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(number).font(NudgeFont.chip).foregroundStyle(NudgeColor.ink).contentTransition(.numericText())
+                if let after { Text(after).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft) }
+            }
+            .lineLimit(1)
+        }
+    }
+
+    private var flameGlow: some View {
+        Capsule().fill(NudgeColor.flameGlow.opacity(0.15))
+            .overlay(Capsule().strokeBorder(NudgeColor.flameGlow.opacity(0.8), lineWidth: 1.5))
+            .shadow(color: NudgeColor.flameGlow.opacity(0.6), radius: 9)
+            .padding(.horizontal, -NudgeCount.glowSide).padding(.vertical, -NudgeCount.glowAbove)
+            .transition(.opacity)
+    }
+
+    /// Both numbers in full, whatever the pill shortens; no streak at 0.
+    private var label: String {
+        let stars = week.map { "\($0.stars) of \($0.limit) stars this week" } ?? "\(stars) stars"
+        return streak > 0 ? "\(streak) day streak, \(stars)" : stars
+    }
+}
+
+/// Where the pill's star is, so a screen can send stars flying onto it (the done moment). Changes nothing about how the
+/// pill looks.
+public struct StarAnchor: PreferenceKey {
+    public static var defaultValue: Anchor<CGRect>? { nil }
+    public static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+#Preview("The streak and stars, every state") {
+    StreakPillStates().padding().nudgeSky()
+}
+
+#Preview("The streak and stars, dark") {
+    StreakPillStates().padding().nudgeSky().preferredColorScheme(.dark)
+}
+
+/// Every state of the pill: no streak, each flame, the week near its limit, "12.4k", and glowing as the streak goes up.
+public struct StreakPillStates: View {
+    public init() {}
+
+    public var body: some View {
+        VStack(alignment: .trailing, spacing: NudgeSpace.m) {
+            StreakPill(streak: 0, stars: 45)
+            StreakPill(streak: 1, stars: 45)
+            StreakPill(streak: 41, stars: 45)
+            StreakPill(streak: 100, stars: 770, week: (770, 800))
+            StreakPill(streak: 365, stars: 12_400)
+            StreakPill(streak: 42, stars: 45, glow: true)
+        }
+    }
+}

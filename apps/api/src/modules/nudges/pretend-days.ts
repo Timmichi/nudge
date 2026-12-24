@@ -2,14 +2,16 @@
 // Every query is by your own account id.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { DAY_ENDS_AT } from "../../rules/day.js";
+import { DAY_ENDS_AT, todayFor } from "../../rules/day.js";
+import type { makeDates } from "../regulars/dates.js";
 
 export interface PretendDays {
   // Whether you share a bubble with another account: Next day and Start over are refused then, so pretend days never
   // reach theirs and Start over never deletes your part of their bubble.
   sharesBubbles(userId: string): Promise<boolean>;
-  // One more pretend day: your new days_ahead, or null with no account.
-  nextDay(userId: string): Promise<number | null>;
+  // One more pretend day, with your repeating reminders made up to 7 days after it: your new days_ahead, or null with no
+  // account.
+  nextDay(userId: string, now: Date): Promise<number | null>;
   // Clears your test data: your bubbles, their changes and their stars; each friend's last catch-up, "more often" due
   // day and waiting "less often" rhythm (a "Sam cancelled" day goes with its bubble); a break started after
   // `realToday` (on a pretend day); nudges_made_for, and days_ahead back to 0; settled days, check-in clocks, pips
@@ -18,7 +20,8 @@ export interface PretendDays {
   startOver(userId: string, realToday: string): Promise<boolean>;
 }
 
-export function pretendDays(pool: pg.Pool): PretendDays {
+// `goOn` makes a repeat's dates, as for a friend you restore (friends.ts).
+export function pretendDays(pool: pg.Pool, goOn: typeof makeDates): PretendDays {
   return {
     async sharesBubbles(userId) {
       const shared = await pool.query(
@@ -29,12 +32,18 @@ export function pretendDays(pool: pg.Pool): PretendDays {
       );
       return shared.rowCount === 1;
     },
-    async nextDay(userId) {
-      const row = await pool.query<{ days_ahead: number }>(
-        "update users set days_ahead = days_ahead + 1 where id = $1 returning days_ahead",
-        [userId],
-      );
-      return row.rows[0]?.days_ahead ?? null;
+    nextDay(userId, now) {
+      return inTransaction(pool, async (db) => {
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        const row = await db.query<{ timeZone: string; daysAhead: number }>(
+          `update users set days_ahead = days_ahead + 1 where id = $1 returning time_zone as "timeZone", days_ahead as "daysAhead"`,
+          [userId],
+        );
+        const you = row.rows[0];
+        if (you === undefined) return null;
+        await goOn(db, { id: userId, timeZone: you.timeZone }, todayFor(you, now).date, now);
+        return you.daysAhead;
+      });
     },
     startOver(userId, realToday) {
       return inTransaction(pool, async (db) => {

@@ -35,7 +35,7 @@ because nothing else would use the answer. If a later feature needs closeness, i
 | `pips` | 1 to 5, starts at 3 | Current pips (Q34: room both ways); F7 owns the rules. |
 | `birthday_month`, `birthday_day` | 1 to 12, 1 to 31, both or neither | See question E. |
 | `birthday_year` | optional | Only to say how old they turn. |
-| `pronouns` | `she`, `he` or `they`, or empty | Optional, only for counting and filtering. See "Pronouns". |
+| `pronouns` | `she`, `he` or `they`, or empty | Optional, for counting and for the chat's words. See "Pronouns". |
 | `created_at`, `updated_at` | timestamps | |
 
 Not yet (each comes with its feature): contact handle, tags (below), birthday nudges on
@@ -141,13 +141,13 @@ girls to guys?", stored on each friend and shown as pronouns, not as "girl, guy,
   put and the fields scroll behind them, as `NudgeSheet` already does. Edit friend opens at full height.
 - **Existing friends** start empty. Nudge never fills it in or guesses it: not from a name, a photo, Contacts or a
   note.
-- **What reads it:** counting and filtering only. The chat's friend look-ups (spec 010, `tools.md`) can filter by it
+- **What reads it:** the chat. Its friend look-ups (spec 010, `tools.md`) can filter by it
   and count by it: "What's my ratio of girls to guys?" counts She/her against He/him and says how many are They/them
-  and how many aren't set. Nothing else uses it. Nudge's own sentences, notifications and the titles it writes keep
-  using names (`docs/copy.md`, rule 3), and nudges, the note reader and the friend page don't read it.
-- **What the AI gets:** the field goes to the AI only inside a look-up result that counts or filters by it: the
-  counts, or the friends that matched. It is never in the friends list sent with every message, and never sent with
-  notes or nudges.
+  and how many aren't set. For a friend the chat is about, Nudge knows them and may write "she" (2026-12-23). Nudge's
+  other sentences, notifications and the titles it writes keep using names (`docs/copy.md`, rule 3), and nudges, the
+  note reader and the friend page don't read it.
+- **What the AI gets:** a look-up's counts, or the friends that matched, and the pronouns of the friends the chat is
+  about (spec 010, decision 11). They are never in the friends list sent with every message, and never sent with nudges.
 - **Private:** only you see it. In v1.1 a linked friend never sees what you picked for them.
 - **Not logged** in `friend_changes`: like a name, it's a correction, not a change in the relationship.
 

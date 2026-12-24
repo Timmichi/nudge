@@ -7,6 +7,7 @@ import type { AppleSignIn } from "../../src/modules/me/apple.js";
 import type { AppleIdOf, DeleteSignIn } from "../../src/modules/me/supabase-admin.js";
 import { createUserStore } from "../../src/modules/me/users.js";
 import { createFriendStore } from "../../src/modules/friends/friends.js";
+import { makeDates } from "../../src/modules/regulars/dates.js";
 import { createBubbleStore } from "../../src/modules/today/bubbles.js";
 import { createNoteBin } from "../../src/modules/notes/deleted.js";
 import { createLineFinder } from "../../src/modules/notes/find.js";
@@ -20,6 +21,7 @@ import { createPageSaver } from "../../src/modules/notes/save-page.js";
 import { createReminderStore } from "../../src/modules/reminders/store.js";
 import { createReminderAnswers } from "../../src/modules/reminders/answers.js";
 import { createDeviceStore } from "../../src/modules/reminders/devices.js";
+import { createRegularStore } from "../../src/modules/regulars/store.js";
 import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { pretendDays } from "../../src/modules/nudges/pretend-days.js";
 import { checkInStore } from "../../src/modules/checkin/store.js";
@@ -139,14 +141,15 @@ export async function testAccounts(
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
-    friends: createFriendStore(pool),
+    friends: createFriendStore(pool, makeDates),
     bubbles: createBubbleStore(pool, ai),
     notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createCloseFinder(pool, voyage, (message, reason) => reported.push([message, reason])), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
+    regulars: createRegularStore(pool),
     // On, with Anthropic faked by `ai` (or none: the agent is off).
     agent: createAgent(pool, ai, {
       on: { tell: true, tidy: true },
-      friends: createFriendStore(pool),
+      friends: createFriendStore(pool, makeDates),
       users: createUserStore(pool, { pretendDays: stagingRoutes }),
       traces,
     }),
@@ -162,7 +165,7 @@ export async function testAccounts(
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagingRoutes,
-    nudges: { maker: createNudgeMaker(pool, null, { pretendDays: stagingRoutes }), days: pretendDays(pool) },
+    nudges: { maker: createNudgeMaker(pool, null, { pretendDays: stagingRoutes }), days: pretendDays(pool, makeDates) },
     checkIns: checkInStore(pool, { pretendDays: stagingRoutes }),
     readSoon: (userId) => readAsked.push(userId),
   });

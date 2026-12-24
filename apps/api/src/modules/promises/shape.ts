@@ -6,7 +6,7 @@ import { titleFits } from "../../rules/title.js";
 import { wordsOf, type Now } from "../../rules/words.js";
 import { factsOf, type YourBubble } from "./read.js";
 import type { Stored } from "./star-events.js";
-import { ReminderShape } from "../reminders/shape.js";
+import { ReminderShape, repeatOfOne, RepeatOfOne } from "../reminders/shape.js";
 
 // One of your friends on a bubble ("Sam", or "Sam K." next to another Sam), with their own answer and the local date
 // it was done ("I went anyway" too). contactId is left out when they have none.
@@ -61,6 +61,8 @@ export const BubbleShape = z
     // A promise's reminder, for the bell and the Remind me row (specs/012-reminders): on, and its pings. null on a
     // nudge, and on a promise made before reminders (its row starts off).
     reminder: ReminderShape.nullable(),
+    // The repeat it is one date of (specs/016-repeats); left out when it doesn't repeat.
+    repeat: RepeatOfOne,
   })
   .meta({ id: "Bubble" });
 export type BubbleAnswer = z.infer<typeof BubbleShape>;
@@ -117,5 +119,6 @@ export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleA
       return [{ id: friendId, shortName, ...(contactId === null ? {} : { contactId }), state: answer, doneOn }];
     }),
     reminder,
+    ...repeatOfOne(bubble.regular),
   };
 }

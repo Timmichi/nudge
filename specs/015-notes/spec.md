@@ -399,8 +399,8 @@ emails are masked first. Lines with the gate's crisis words are never sent.
 
 Only these jobs read notes: the check-in, reminders' pings and Nudge's notifications read none.
 
-A line that states a birthday ("Noah's birthday is March 3") goes like any line, in your words; the friend's birthday
-field itself never goes to the AI (spec 010, decision 11). Nudge offers "Set Noah's birthday?" for it (decision 12).
+A line that states a birthday ("Noah's birthday is March 3") goes like any line, in your words. The birthday saved on the
+friend's page goes to the chat only (spec 010, decision 11). Nudge offers "Set Noah's birthday?" for it (decision 12).
 
 Me lines go to the chat with every message, in their own block after the friends' (cards, ideas and questions about
 yourself), at most 10: What Nudge knows about you, dated ones ahead, then the last 14 days. A Me line also tagged to a
@@ -634,8 +634,7 @@ everything".
 11. **A nudge from a week-only date** ("interview next week") says "this week" and shows on the week's first day; it
     never claims a day ("Wish Noah luck this week", never "today").
 12. **A birthday in a note or message** ("Noah's birthday is March 3"): Nudge offers "Set Noah's birthday?", which
-    fills in his birthday and gives him birthday nudges, instead of a reminder. The line stays a note line; the
-    birthday field still never goes to the AI.
+    fills in his birthday and gives him birthday nudges, instead of a reminder. The line stays a note line.
 
 13. **A tag waiting on a tap** (`unsure`, "Sam?"), and the Me tag as yours, Nudge's or removed; a removed Me tag
     never comes back. Tim, 2026-12-21: "yes".

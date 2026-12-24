@@ -1,110 +1,60 @@
 import SwiftUI
 
-/// The top of Today (spec 009): the menu, the day's name, and the streak and stars, all on one row. With no streak
-/// there's no streak chip (Tim, 2026-12-23).
+/// The top of Today (spec 009): the menu, the day's name, and the streak and stars' pill, all on one row.
 public struct TodayHeader: View {
-    /// "Today", or another day's date ("Wed, Nov 25").
+    /// "Today", or another day's date ("Nov 25"): the strip under it says the weekday.
     let title: String
-    /// The same with less room ("Wed 25"), when the streak and stars leave too little for `title`.
-    let shortTitle: String
-    let streak: Int
-    let stars: Int
-    /// The week's stars against its limit, shown in the stars chip instead of the total ("770 / 800"); nil for the
-    /// total.
-    let week: (stars: Int, limit: Int)?
-    let starsLanded: Date?
+    let spokenTitle: String?
     let onMenu: () -> Void
-    let onStreak: (() -> Void)?
-    let onStars: (() -> Void)?
-    let streakGlow: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let pill: StreakPill
+    @State private var narrow = false
 
     /// - Parameters:
-    ///   - week: the week's stars and its limit, when the chip shows the week (main spec F7: within 100 of the limit);
-    ///     the screen decides when.
-    ///   - starsLanded: when stars last landed in the stars chip, so its star glows brighter for a moment.
+    ///   - spokenTitle: what VoiceOver reads for `title`, when that's more ("Wednesday, November 25").
     ///   - onMenu: tapping ≡ (opens the drawer).
-    ///   - onStreak: tapping the streak chip (opens the streak sheet); nil for a chip that only shows.
-    ///   - onStars: tapping the stars chip (opens the stars sheet); nil for a chip that only shows.
-    ///   - streakGlow: the streak chip glows warm while the streak goes up (frame `UpNext/check-in cleared · flame`);
-    ///     its number rolls up as `streak` changes.
+    ///   - onStreak: tapping the pill (opens the streak and stars page).
+    ///   - week, starsLanded, streakGlow: see `StreakPill`.
     public init(
-        title: String = "Today", shortTitle: String? = nil, streak: Int, stars: Int,
+        title: String = "Today", spokenTitle: String? = nil, streak: Int, stars: Int,
         week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, onMenu: @escaping () -> Void = {},
-        onStreak: (() -> Void)? = nil, onStars: (() -> Void)? = nil, streakGlow: Bool = false
+        onStreak: @escaping () -> Void = {}, streakGlow: Bool = false
     ) {
         self.title = title
-        self.shortTitle = shortTitle ?? title
-        self.streak = streak
-        self.stars = stars
-        self.week = week
-        self.starsLanded = starsLanded
+        self.spokenTitle = spokenTitle
         self.onMenu = onMenu
-        self.onStreak = onStreak
-        self.onStars = onStars
-        self.streakGlow = streakGlow
-    }
-
-    /// The stars chip's number: the total, or the week's stars, with its limit after them, quieter (" / 800").
-    private var starsText: String { "\(week?.stars ?? stars)" }
-    private var starsLabel: String {
-        week.map { "\($0.stars) of \($0.limit) stars this week" } ?? "\(stars) stars"
+        self.pill = StreakPill(
+            streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, action: onStreak)
     }
 
     public var body: some View {
         HStack(spacing: 10) {
             MenuButton(onSoftPage: false, action: onMenu)
             ZStack(alignment: .leading) {
-                ViewThatFits(in: .horizontal) {
-                    PageName(title)
-                    PageName(shortTitle)
-                }
-                .id(title)
-                .transition(.pageName)
+                PageName(title, spoken: spokenTitle)
+                    .id(title)
+                    .transition(.pageName)
             }
             .animation(.easeOut(duration: 0.2), value: title)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // It stops growing too, a size later, so "Wed 25" still fits beside them.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            HStack(spacing: 2) {
-                if streak > 0 {
-                    Chip(
-                        text: "\(streak)", label: "\(streak) day streak", action: onStreak, glow: streakGlow,
-                        plain: true
-                    ) {
-                        StreakFlame(days: streak)
-                    }
-                    .accessibilityIdentifier("streak-chip")
-                    .transition(
-                        reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-                }
-                Chip(
-                    text: starsText, after: week.map { " / \($0.limit)" }, label: starsLabel, action: onStars,
-                    plain: true
-                ) {
-                    GlowingStar(boostedAt: starsLanded)
-                }
-                .accessibilityIdentifier("stars-chip")
-                .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
-            }
-            // The first day of a streak brings the flame in beside the stars, which stay where they are.
-            .animation(reduceMotion ? .easeOut(duration: 0.2) : NudgeMotion.pillIn, value: streak > 0)
-            // Past this size the row has no room for them, and "41" was cut to "4".
+            // Past this size the row has no room for both, and "41" was cut to "4".
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            // With no glass round them, the last number ends where the strip and the board do.
-            .padding(.trailing, -NudgeCount.plainSide)
+            // "770 / 800" is wider than any total, so it stays at the usual size; so does any pill on a narrow screen.
+            shownPill.dynamicTypeSize(...(narrow || pill.week != nil ? DynamicTypeSize.large : .xxxLarge))
         }
         .frame(minHeight: 46)
         .padding(.horizontal, NudgeChrome.headerSide)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < NudgeChrome.narrowScreen
+        } action: {
+            narrow = $0
+        }
     }
-}
 
-/// Where the header's stars chip is, so a screen can send stars flying into it (the done moment). Changes nothing
-/// about how the header looks.
-public struct StarsChipAnchor: PreferenceKey {
-    public static var defaultValue: Anchor<CGRect>? { nil }
-    public static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = nextValue() ?? value
+    /// "770 / 800" left "Today" no room on a narrow screen ("To…"), so the total stays there.
+    private var shownPill: StreakPill {
+        var shown = pill
+        if narrow { shown.week = nil }
+        return shown
     }
 }
 
@@ -355,7 +305,7 @@ private struct CardOrPill: Layout {
 
 /// Clear until halfway through the change, then in; and the other way, gone by halfway. Two of these passing from one to
 /// the other never show together.
-private struct SecondHalfFade: ViewModifier, Animatable {
+struct SecondHalfFade: ViewModifier, Animatable {
     var shown: CGFloat
 
     nonisolated var animatableData: CGFloat {
@@ -408,6 +358,7 @@ public struct ReminderTray<Rows: View>: View {
     /// A one-line row's height (`ReminderRow.height`, and 1 to spare so the last row shows whole), growing with the
     /// text size.
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = ReminderRow.height + 1
+    @Environment(\.reminderTrayReach) private var reach
 
     /// - Parameters:
     ///   - count: how many are left to do, ticked ones included until they move under Done.
@@ -432,6 +383,7 @@ public struct ReminderTray<Rows: View>: View {
     }
 
     public var body: some View {
+        let glass = ReachingCard(reach: reach)
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             top
             if let detail { Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
@@ -461,7 +413,9 @@ public struct ReminderTray<Rows: View>: View {
         }
         .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: NudgeRadius.card), onSoftPage: false, interactive: false)
+        .nudgeChromeGlass(in: glass, onSoftPage: false, interactive: false)
+        // A tap on the part that reaches down is a tap on the tray, not on the page.
+        .contentShape(glass)
     }
 
     /// With `rowsShown`, as tall as its rows, up to that many or the room it's given, then they scroll; the same scroll
@@ -506,6 +460,27 @@ public struct ReminderTray<Rows: View>: View {
                 if swipe.translation.height > 30 { onClose() }
             }
         )
+    }
+}
+
+extension EnvironmentValues {
+    /// How far the reminders tray's glass reaches below its content, behind the keyboard or small tray it rides on. Only
+    /// drawn: the tray keeps its size and its place.
+    @Entry public var reminderTrayReach: CGFloat = 0
+}
+
+/// The reminders tray's card, its bottom `reach` lower than the view.
+private struct ReachingCard: Shape {
+    var reach: CGFloat
+
+    var animatableData: CGFloat {
+        get { reach }
+        set { reach = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let tall = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: max(rect.height + reach, 0))
+        return RoundedRectangle(cornerRadius: NudgeRadius.card).path(in: tall)
     }
 }
 
@@ -599,8 +574,9 @@ public struct NotificationsOffLine: View {
 #Preview("Header, today, another day and no streak") {
     VStack {
         TodayHeader(streak: 41, stars: 45)
-        TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 41, stars: 45)
+        TodayHeader(title: "Nov 26", streak: 41, stars: 45)
         TodayHeader(streak: 0, stars: 45)
+        TodayHeader(title: "Nov 26", streak: 365, stars: 12_400)
     }
     .padding(.vertical).background(NudgeColor.sky)
 }
@@ -671,6 +647,19 @@ public struct NotificationsOffLine: View {
         }
     }
     .padding(.horizontal, NudgeChrome.side).nudgeSky().preferredColorScheme(.dark)
+}
+
+#Preview("The tray, its glass going on behind the keyboard") {
+    VStack(spacing: NudgeChrome.keyboardInset) {
+        Spacer()
+        ReminderTray(count: 1, add: {}, onClose: {}) {
+            ReminderRow(what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {})
+        }
+        .environment(\.reminderTrayReach, 120)
+        // In the keyboard's place.
+        NudgeColor.background.frame(height: 322).padding(.horizontal, -NudgeChrome.side)
+    }
+    .padding(.horizontal, NudgeChrome.side).nudgeSky()
 }
 
 /// While swiping to another day: that day's name waits at the screen's edge, a little above the middle, and goes solid

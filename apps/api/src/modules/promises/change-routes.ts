@@ -6,6 +6,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import { todayFor } from "../../rules/day.js";
 import type { CheckInStore } from "../checkin/store.js";
 import type { UserStore } from "../me/users.js";
+import { Day } from "../regulars/shape.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import type { PromiseChanges } from "./change.js";
 import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Place, Title } from "./routes.js";
@@ -19,7 +20,7 @@ const ChangePromise = z.object({
   text: Title.optional(),
   details: Details.optional(),
   countsAs: z.enum(countsAsKinds).optional(),
-  day: z.iso.date().optional(),
+  day: Day.optional(),
   time: Clock.optional(),
   place: Place.optional(),
   friendIds: FriendIds.optional(),
@@ -44,7 +45,7 @@ const PromiseIt = z.object({
 const PromisedShape = BubbleShape.and(z.object({ changeId: z.string().optional(), ...ClearedStreak }));
 // changeId: a move, for Undo; left out when the day didn't change.
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
-const Conflict = z.object({ error: z.enum(["locked_on_its_day", "not_open"]) });
+const Conflict = z.object({ error: z.enum(["locked_on_its_day", "not_open", "same_rule_day"]) });
 const NotOpen = z.object({ error: z.literal("not_open") });
 const PromiseRefused = z.object({ error: z.enum(["bad_request", "past_day", "past_due_day"]) });
 
@@ -71,7 +72,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or " +
             "time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the " +
             "past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open " +
-            "when it isn't open.",
+            "when it isn't open; 409 same_rule_day for a move onto another date of its repeat, made yet or not.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: ChangePromise,

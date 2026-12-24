@@ -14,7 +14,7 @@ public struct MenuButton: View {
         Button(action: action) {
             Image(systemName: "line.3.horizontal").font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(NudgeColor.ink)
-                .frame(width: 44, height: 44)
+                .frame(width: NudgeChrome.menuSide, height: NudgeChrome.menuSide)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -32,13 +32,20 @@ public enum HeaderCollapse {
     public static func progress(scrolled: CGFloat) -> CGFloat { min(max(scrolled / distance, 0), 1) }
 }
 
-/// A tab's or a day's name in its bar, beside the menu: one line, the page's heading.
+/// A tab's or a day's name in its bar, beside the menu: one line, the page's heading. It shrinks only where the streak
+/// and stars leave it too little room: a small phone with large text, or a narrow screen.
 struct PageName: View {
     let name: String
-    init(_ name: String) { self.name = name }
+    /// What VoiceOver reads.
+    let spoken: String
+    init(_ name: String, spoken: String? = nil) {
+        self.name = name
+        self.spoken = spoken ?? name
+    }
 
     var body: some View {
-        Text(name).font(NudgeFont.pageName).foregroundStyle(NudgeColor.ink).lineLimit(1).minimumScaleFactor(0.6)
+        Text(name).font(NudgeFont.pageName).foregroundStyle(NudgeColor.ink).lineLimit(1).minimumScaleFactor(0.35)
+            .accessibilityLabel(spoken)
             .accessibilityAddTraits(.isHeader)
     }
 }

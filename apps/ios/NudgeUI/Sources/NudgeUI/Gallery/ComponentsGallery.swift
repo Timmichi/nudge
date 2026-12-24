@@ -37,10 +37,10 @@ public struct ComponentsGallery: View {
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Text draft").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 TextDraftStates()
-                Text("Streak sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                Text("Streak and stars").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StreakSheetStates()
+                StreakSheetStates(.noStreak)
                 StreakSheetStates(.threeReasons)
-                Text("Stars sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StarsSheetStates()
                 Text("Welcome back").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 WelcomeBackStates()
@@ -206,8 +206,9 @@ extension ComponentsGallery {
         let face: (String) -> StripFace = { StripFace(name: $0) }
         return VStack(spacing: NudgeSpace.l) {
             TodayHeader(streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
-            // Within 100 of the week's limit the stars chip shows the week, and another day's name is the weekday and day alone.
-            TodayHeader(title: "Wed, Nov 25", shortTitle: "Wed 25", streak: 41, stars: 1210, week: (770, 800))
+            StreakPillStates()
+            // Another day, and within 100 of the week's limit, when the pill shows the week.
+            TodayHeader(title: "Nov 25", streak: 41, stars: 1210, week: (770, 800))
                 .padding(.horizontal, -NudgeSpace.page)
             DayStrip(
                 date: "Tue, Nov 24",

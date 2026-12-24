@@ -87,9 +87,9 @@ export function nudgeDebugRoutes(
         // One night at a time, so +7 is seven Next days: each step is where anything a night does goes.
         let today = "";
         for (let night = 0; night < request.query.days; night++) {
-          const daysAhead = await days.nextDay(request.userId);
-          if (daysAhead === null) return reply.code(404).send({ error: "not_found" });
           const now = clock();
+          const daysAhead = await days.nextDay(request.userId, now);
+          if (daysAhead === null) return reply.code(404).send({ error: "not_found" });
           today = todayFor({ ...account, daysAhead }, now).date;
           // A pretend day is 24 hours passing: the day just ended settles if nothing waits on it, and a check-in shown
           // the day before closes (F7). Before the job, so it sees the rhythm nudges settling moved to today.

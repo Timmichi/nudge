@@ -1,15 +1,16 @@
 import XCTest
 
-/// Stars on Today, and the stars and streak sheets (main spec F7, "Stars" and "Streak"), run by hand with the "Nudge Journeys" scheme against
-/// `pnpm dev`, like the other journeys.
+/// Stars on Today, the pill they share with the streak, and the streak and stars page (main spec F7, "Stars" and
+/// "Streak"), run by hand with the "Nudge Journeys" scheme against `pnpm dev`, like the other journeys.
 final class StarsJourneyTests: XCTestCase {
     /// Main spec F7: "text Sam, and his meet-up goes from ★80 to ★70 … already met up, and his text shows no number,
     /// never ★ 0". With one friend the samples are all Noah's: Basketball (meet up, ★80), "Ask how the offer went" (a
     /// text, ★10) and his birthday (a text, ★10). Did it on the birthday: the others drop to what they'd still add.
-    /// Then the stars chip opens the sheet with each kind's value. Break: Today not read again after a done (the old
-    /// numbers stay), a bubble that would add nothing showing "★ 0", or the chip opening nothing.
+    /// Then the pill at the top says the 10 stars, and the page it opens lists each kind's value behind its star tile.
+    /// Break: Today not read again after a done (the old numbers stay), a bubble that would add nothing showing "★ 0",
+    /// the stars never reaching the pill, or the tile opening nothing.
     @MainActor
-    func testAFriendsBubblesTakeTheirNewNumberAndTheSheetListsTheValues() {
+    func testAFriendsBubblesTakeTheirNewNumberAndThePageListsTheValues() {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session"]
         app.launch()
@@ -34,27 +35,31 @@ final class StarsJourneyTests: XCTestCase {
         wait(for: [dropped], timeout: 10)
         let offer = bubble(app, "Ask how the offer went").label
         XCTAssertFalse(offer.contains("stars"), "A bubble that would add nothing shows no number: \(offer)")
+        let pill = app.buttons["10 stars"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "The pill should count the 10 stars")
         attachScreenshot(named: "1-after-the-birthday")
 
-        let chip = app.buttons["stars-chip"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 5))
-        chip.tap()
+        pill.tap()
+        let tile = app.buttons.matching(NSPredicate(format: "label == '10 stars' AND identifier != 'streak-pill'"))
+            .firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "The page's star tile should show the pill's count")
+        tile.tap()
         let week = app.descendants(matching: .any)["This week, 10 of 800 stars"]
-        XCTAssertTrue(week.waitForExistence(timeout: 10), "The stars chip should open the stars sheet")
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "The star's tile should show the week's stars")
         for row in [
             "Text, 10 stars", "Think of them, 20 stars", "Call, 40 stars", "Play, 40 stars", "Give, 40 stars",
             "Help, 80 stars", "Meet up, 80 stars",
         ] {
-            XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The sheet should list \(row)")
+            XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The page should list \(row)")
         }
-        attachScreenshot(named: "2-stars-sheet")
+        attachScreenshot(named: "2-stars-picked")
     }
 
-    /// Main spec F7 (Tim, 2026-12-23): a new account has no streak, so there's no streak chip, on Today or in the
-    /// drawer; the stars stay. The chip and its sheet with a streak are in CheckInJourneyTests. Break: a "0" and its
-    /// faded flame showing.
+    /// Main spec F7 (Tim, 2026-12-23): a new account has no streak, so the pill at the top of Today holds only the
+    /// stars, and it still opens the page; the drawer shows no streak either. The pill with a streak is in
+    /// CheckInJourneyTests. Break: a "0" and its faded flame showing, or the pill opening nothing.
     @MainActor
-    func testWithNoStreakThereIsNoChip() {
+    func testWithNoStreakThePillOpensTheStreakPage() {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session"]
         app.launch()
@@ -62,14 +67,22 @@ final class StarsJourneyTests: XCTestCase {
         addFriend("Noah", app)
         fillTodayWithSamples(app)
 
-        XCTAssertTrue(app.buttons["stars-chip"].firstMatch.waitForExistence(timeout: 10), "The stars should show")
-        XCTAssertFalse(
-            app.descendants(matching: .any)["0 day streak"].waitForExistence(timeout: 3),
-            "With no streak there should be no streak chip")
+        // Found by what VoiceOver reads: one button, with no "0 day streak" in it.
+        let pill = app.buttons["0 stars"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "The pill should show the stars alone")
         attachScreenshot(named: "3-no-streak")
+        pill.tap()
+        let milestone = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == 'Next milestone, 3 days'")
+        ).firstMatch
+        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The pill should open the page")
+        XCTAssertTrue(app.buttons["0 day streak"].exists, "The page should show the streak at 0")
+        attachScreenshot(named: "3-no-streak-page")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(milestone.waitForNonExistence(timeout: 5), "A swipe down should close the page")
 
         app.buttons["Menu"].firstMatch.tap()
-        // Today's own stars, still there behind the drawer, are a button; the drawer's aren't.
+        // Today's own pill, still there behind the drawer, is a button; the drawer's stars aren't.
         XCTAssertTrue(
             app.otherElements["0 stars"].waitForExistence(timeout: 5), "The drawer should show the stars")
         XCTAssertFalse(app.descendants(matching: .any)["0 day streak"].exists, "The drawer should show no streak")

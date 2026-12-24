@@ -248,6 +248,39 @@ describe("the staging-only nudge routes", () => {
     expect([(await read(priya)).rhythmDays, (await read(noah)).rhythmDays]).toEqual([30, 7]);
   });
 
+  // Repeats are made 7 days ahead by an hourly job, which pretend days can outrun. Break: 9 days on, "Take vitamins, every
+  // day" has nothing today, or a day without one is left behind after Start over.
+  it("next day makes that day's repeating reminders too", async () => {
+    const a = await you(staging);
+    const headers = { authorization: a.authorization };
+    const payload = { actionId: randomUUID(), makes: "reminder", friendIds: [], text: "Take vitamins", repeat: { every: "day", startsOn: "2026-12-12" } };
+    expect((await staging.app.inject({ method: "POST", url: "/v1/regulars", headers, payload })).statusCode).toBe(201);
+    for (const path of ["next-day?days=7", "next-day?days=2"]) expect((await post(staging, a.authorization, path)).statusCode).toBe(200);
+    const today = await staging.app.inject({ method: "GET", url: "/v1/today", headers });
+    expect(today.json<{ reminders: { day: string }[] }>().reminders.map(({ day }) => day)).toEqual(["2026-12-21"]);
+    const made = await pool.query<{ day: string }>("select day::text as day from reminders where user_id = $1 order by day", [a.id]);
+    expect(made.rows.map(({ day }) => day)).toEqual(Array.from({ length: 17 }, (_, i) => `2026-12-${String(12 + i)}`));
+  });
+
+  // Break: next week's promises pinging a week early at 9 AM on staging, as one saved more than 7 days ahead does.
+  it("next day gives a repeating promise's new dates their usual ping", async () => {
+    const a = await you(staging);
+    const headers = { authorization: a.authorization };
+    const june = await weeklyFriend(a.id, "June");
+    const payload = {
+      actionId: randomUUID(), makes: "promise", friendIds: [june], text: "Gym", countsAs: "meet_up", time: "18:00",
+      repeat: { every: "week", weekdays: [2], startsOn: "2026-12-12" },
+    };
+    expect((await staging.app.inject({ method: "POST", url: "/v1/regulars", headers, payload })).statusCode).toBe(201);
+    expect((await post(staging, a.authorization, "next-day?days=3")).statusCode).toBe(200);
+    const pings = await pool.query<{ ping: string }>(
+      `select p.day || ' ' || to_char(p.time, 'HH24:MI') as ping from reminder_pings p join reminders r on r.id = p.reminder_id
+       where r.user_id = $1 order by 1`,
+      [a.id],
+    );
+    expect(pings.rows.map(({ ping }) => ping)).toEqual(["2026-12-15 17:00", "2026-12-22 17:00"]);
+  });
+
   // A friend you add after Start over comes after the friends you had, so the samples' first friend stays your
   // oldest. Break: starting their clocks later in the day than you pressed it (noon, say), which puts a friend added at
   // 7 AM ahead of them. Your time zone is picked so it's morning where you are (4 to 10 AM), whenever this runs.

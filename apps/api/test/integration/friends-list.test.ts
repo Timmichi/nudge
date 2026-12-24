@@ -1,6 +1,7 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createFriendStore } from "../../src/modules/friends/friends.js";
+import { makeDates } from "../../src/modules/regulars/dates.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
 // The Friends list, "Who needs you" (nudge-rebuild-spec F2): Needs you (rhythm overdue, longest first, then due
@@ -136,7 +137,7 @@ describe("the Friends list", () => {
     await added("Cy", "2026-08-01T12:00:00Z");
     await added("Ana", "2026-08-02T12:00:00Z");
     await added("Ben", "2026-08-03T12:00:00Z");
-    expect((await createFriendStore(pool).list(a.id, "Europe/Paris")).map((f) => f.firstName)).toEqual(["Cy", "Ana", "Ben"]);
+    expect((await createFriendStore(pool, makeDates).list(a.id, "Europe/Paris")).map((f) => f.firstName)).toEqual(["Cy", "Ana", "Ben"]);
   });
 
   it("is 404 before the account exists", async () => {

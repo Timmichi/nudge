@@ -37,12 +37,14 @@ promises, the same rules and code, built once); this file holds only the current
    it). A repeating promise needs a friend, like every promise; one just for you is a repeating reminder.
 7. **Change it.** Changing a repeating reminder (a new time, new words, a new repeat) changes the rule, so today's
    reminder if it's still open and every later one, with no question; finished ones keep what they said.
+   One you moved by itself keeps its day and takes the other changes. A new repeat makes the open dates again, today's too.
    A repeating promise's date asks first, with the real day: "Just Tue Dec 22" or "Every Tuesday from now" (Q27). Every Tuesday from now changes the rule and every open date from today on: a date you
    moved by itself keeps its day and takes the other changes; a new repeat (Tue to Thu) remakes the dates after
    today. Today's date never changes day, as for any promise on its day.
 8. **Stop it.** Deleting a repeating reminder asks "Just today's" or "Stop repeating": the first deletes that one
    reminder, the second ends the rule and deletes its open reminders, with Undo; finished ones stay as they are
-   (Tim, 2026-12-23). A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
+   (Tim, 2026-12-23). Recently deleted then has today's only, and it comes back as a reminder that doesn't repeat. So does
+   one you deleted by itself, once its day has ended. A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
    Undo for 10 s. Today's stays because calling off a promise on its day breaks it, and stopping can't be a way
    around that.
 9. **See them in Coming up.** Repeating is one line at the top ("Repeating · 3"), opened in place: each rule once,
@@ -68,7 +70,8 @@ promises, the same rules and code, built once); this file holds only the current
 - Every 2 weeks counts from the first date. Every month on the 29th, 30th or 31st falls on the last day of a shorter
   month (Feb 28).
 - A repeating reminder saved after today's last ping starts on its next date ("Every day at 9", saved at 10 AM,
-  starts tomorrow). A repeating promise can start today, like any promise.
+  starts tomorrow). A first date after today stays, even when its ping the evening before has gone by: it's in the
+  tray, without that ping. A repeating promise can start today, like any promise.
 
 ## Acceptance criteria
 
@@ -90,8 +93,14 @@ promises, the same rules and code, built once); this file holds only the current
 - Moving a date onto a day that already has a date of the same rule isn't allowed; the sheet offers "Skip this one"
   instead (F12).
 - Deleting a friend takes them off their repeats; a repeating promise left with nobody stops (its dates go with the
-  friend, as promises do).
-- A repeating reminder has no WHEN IT HAPPENS and no No day yet; the card hides both while Repeats is set.
+  friend, as promises do), and so does their repeating reminder. While they're in Recently deleted it makes no dates;
+  restored, it goes on from that day.
+- A repeating reminder about a friend doesn't stop a nudge from that friend's notes, as a single one near the event
+  does (`specs/015-notes`): a daily one would stop them all.
+- A repeating reminder with a ping the day before is in the tray from that day, like any reminder. A daily one's next
+  date waits while today's is there, done or not.
+- A repeating reminder has no WHEN IT HAPPENS and no No day yet; the card hides both while Repeats is set. One date of
+  it keeps its day whatever its pings.
 - "Make it a promise" on a repeating reminder opens a promise card with the same Repeats.
 
 ## Questions for Tim
@@ -115,4 +124,29 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 
 - Monthly on a weekday ("Dinner with Mom, 1st Fri"), and "10 times".
 - A repeating promise shared with a friend (v1.1, F15); the month calendar (v1.1, Q27).
+- A date you deleted and then removed with Delete now comes back if you change its repeat in the same week.
+- A date you moved onto a day a new repeat names counts as that day's own from then on, so changing the repeat back
+  puts it on its old day again.
 - One check-in row for several missed dates of one rule ("Call Mom · Mon, Tue, Wed").
+- Un-ticking one you finished before its repeat changed opens it with its old words; after Stop repeating it doesn't
+  say it repeated, and it goes when its day ends.
+- A date you deleted, restored after its repeat changed, has its old words, time and day.
+- Days a friend was in Recently deleted count as missed in "Done 5 of the last 7 days".
+- A saved promise made to repeat while one of its friends is in Recently deleted: restored, that friend is on the first
+  date only.
+- Undo of a move, pressed within 10 seconds of making that promise repeat, puts the first date back on its old day.
+- You stop a repeat with June and Leo while Leo is in Recently deleted, with June's part of a later date already answered:
+  restored, Leo's part of that date is still open.
+- A make-up you delete no longer counts as that day's, so changing the repeat can make a date there.
+- June cancels Tuesday's Gym with June and Leo and picks Friday, then Gym changes to Fridays: that Friday has only
+  June's, and Leo's next one is the Friday after.
+- Skip a date, stop the repeat, then undo the skip, all within 10 seconds: that date is open again. The same goes for a
+  friend you delete between Stop repeating and its Undo.
+- A ping 7 days before whose new time falls on the 8th day before stays at 7.
+- Remind me switched on for a repeat with no time, then a time added and taken away: dates already made keep pinging,
+  later ones don't.
+- A stopped repeat's words stay in the database until you delete your account; Recently deleted wipes only its
+  reminders.
+- The day picker, "Add Sam to it?" and the "+40 ★" in the move warning read Coming up for days past Today's 7, so
+  there they know only a repeat's next date: the 7th day ahead of a daily promise looks free.
+- A date you moved to after its repeat's next one isn't in Coming up until the next one is done, skipped or over.

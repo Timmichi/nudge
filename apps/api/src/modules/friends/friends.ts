@@ -5,6 +5,7 @@ import { dayAt, daySql } from "../../rules/day.js";
 import { onBreakOn } from "../../rules/rhythm.js";
 import { birthdayNudgeNow, endPassedBirthdayNudges, followBirthday } from "../nudges/birthday-nudges.js";
 import { changeRhythmOf, redateAfterBreaks } from "../nudges/renew.js";
+import type { makeDates } from "../regulars/dates.js";
 
 export interface Birthday {
   month: number;
@@ -105,7 +106,7 @@ export interface FriendStore {
   // they were hidden comes back called off, so restoring never breaks a promise. Not deleted: answered as they are.
   // null when they aren't your friend or their wipe day (in `timeZone`) has come, counted in real days (`realToday`,
   // no Next days) as the wipe counts them; `today` is the day the promises' days are compared with.
-  restore(userId: string, timeZone: string, today: string, realToday: string, id: string): Promise<StoredFriend | null>;
+  restore(userId: string, timeZone: string, today: string, realToday: string, now: Date, id: string): Promise<StoredFriend | null>;
   // Your friends in Recently deleted, newest first, with the day each was deleted in `timeZone`; none past their wipe
   // day (by `realToday`, as restore), whether or not the job has run yet.
   recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedFriend[]>;
@@ -238,6 +239,14 @@ export async function wipeFriend(db: pg.ClientBase, userId: string, id: string):
      where id = $1`,
     [userId, id],
   );
+  // A repeat goes with the last friend on it: left with nobody, a reminder would read as Just me and go on, and a promise
+  // needs a friend. One also with someone else goes on for them.
+  await db.query(
+    `delete from regulars g using regular_friends f
+     where f.regular_id = g.id and f.friend_id = $2 and g.user_id = $1
+       and not exists (select 1 from regular_friends other where other.regular_id = g.id and other.friend_id <> $2)`,
+    [userId, id],
+  );
   await db.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
   return true;
 }
@@ -252,7 +261,8 @@ export async function readFriends(db: Pick<pg.Pool, "query">, userId: string, ti
   return result.rows.map(friendFrom);
 }
 
-export function createFriendStore(pool: pg.Pool): FriendStore {
+// `goOn` makes the dates of a restored friend's repeats. Handed in, as its file loads this one.
+export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): FriendStore {
   return {
     add(userId, timeZone, today, friend) {
       return inTransaction(pool, async (db) => {
@@ -473,7 +483,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         return "deleted";
       });
     },
-    restore(userId, timeZone, today, realToday, id) {
+    restore(userId, timeZone, today, realToday, now, id) {
       if (!isFriendId(id)) return Promise.resolve(null);
       return inTransaction(pool, async (db) => {
         // Your one-answer-at-a-time lock first, as in change: their rhythm nudge may get new dates below.
@@ -512,6 +522,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           );
           // A break that ran out while they were hidden: the nightly job passed them by.
           await redateAfterBreaks(db, userId, today);
+          // Their repeats go on from today, now: the next hour's run could be after today's ping.
+          await goOn(db, { id: userId, timeZone }, today, now);
         }
         const after = await db.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
           userId,

@@ -50,13 +50,11 @@ struct TodayView: View {
     var clearing = false
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
-    /// This week's stars, for the stars chip near the week's limit ("770 / 800"); nil when not known.
+    /// This week's stars, for the header's pill near the week's limit ("770 / 800"); nil when not known.
     var week: Int?
-    /// Tapping the stars chip: the stars sheet. Nil where there's none (the sample).
-    var onStars: (() -> Void)?
-    /// Tapping the streak chip: the streak sheet. Nil where there's none (the sample).
-    var onStreak: (() -> Void)?
-    /// The streak chip glows while the streak goes up after the check-in (`FinishMoment`).
+    /// Tapping the pill: the streak and stars page.
+    var onStreak: () -> Void = {}
+    /// The flame and its number glow while the streak goes up after the check-in (`FinishMoment`).
     var streakGlow = false
     /// A tap or a scroll on the board: the chips after the check-in go.
     var onTouch: () -> Void = {}
@@ -139,12 +137,12 @@ struct TodayView: View {
         let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
             TodayHeader(
-                title: name.full, shortTitle: name.short, streak: streak,
+                title: name.title, spokenTitle: name.spoken, streak: streak,
                 stars: max(stars - effects.owed, 0),
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
                 starsLanded: effects.landedAt,
-                onMenu: onMenu, onStreak: onStreak, onStars: onStars, streakGlow: streakGlow
+                onMenu: onMenu, onStreak: onStreak, streakGlow: streakGlow
             )
             // On the header, not the body's long chain, which the compiler can't check in time with one more.
             .onChange(of: goToDay, initial: true) { _, day in
@@ -352,15 +350,11 @@ struct TodayView: View {
             swipe = 0
             armed = false
         }
-        // Over everything, so the stars can fly from the board up to the header's stars chip.
-        .overlayPreferenceValue(StarsChipAnchor.self) { chip in
+        // Over everything, so the stars can fly from the board up to the star in the header's pill.
+        .overlayPreferenceValue(StarAnchor.self) { star in
             GeometryReader { proxy in
-                // On the chip's star itself, at its left, not the chip's middle (the prototype's).
                 DoneEffectsLayer(
-                    effects: effects,
-                    target: chip.map {
-                        CGPoint(x: proxy[$0].minX + NudgeCount.plainSide + NudgeCount.chipStar / 2, y: proxy[$0].midY)
-                    })
+                    effects: effects, target: star.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
             }
         }
         .nudgeSky()
@@ -548,15 +542,19 @@ struct TodayView: View {
     }
 
     /// The day's name in the bar. It changes as the board starts sliding out, together with the strip.
-    private var name: (full: String, short: String) {
+    private var name: (title: String, spoken: String) {
         Self.dayName(for: going ?? selected, nextDays: nextDays.map(\.date))
     }
 
-    /// "Today", or another day's date: "Wed, Nov 25", and "Wed 25" where that doesn't fit. `nextDays` are dates
-    /// ("2026-11-25").
-    static func dayName(for selected: Int, nextDays: [String]) -> (full: String, short: String) {
+    /// "Today", or another day's date: "Nov 25", since the strip under it says the weekday, and for VoiceOver
+    /// "Wednesday, November 25" (Tim, 2026-12-23). `nextDays` are dates ("2026-11-25").
+    static func dayName(for selected: Int, nextDays: [String]) -> (title: String, spoken: String) {
         guard selected > 0, selected <= nextDays.count else { return ("Today", "Today") }
-        return (headerDate(nextDays[selected - 1]), headerDate(nextDays[selected - 1], short: true))
+        let day = nextDays[selected - 1]
+        return (
+            LocalDay.words(day, .dateTime.month(.abbreviated).day()),
+            LocalDay.words(day, .dateTime.weekday(.wide).month(.wide).day())
+        )
     }
 }
 

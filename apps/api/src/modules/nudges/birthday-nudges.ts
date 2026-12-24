@@ -146,10 +146,6 @@ export async function birthdayNudgeNow(db: Db, userId: string, friend: BirthdayF
     "select nudge_key as key from bubble_members where user_id = $1 and friend_id = $2 and nudge_key like 'birthday:%'",
     [userId, friend.id],
   );
-  const wanted = birthdayNudges(friend, day, new Set(keys.rows.map((k) => k.key))).filter(
-    (w) => w.nudgeType === "birthday" && w.onTheDay,
-  );
-  for (const [order, w] of wanted.entries()) {
-    if (w.nudgeType === "birthday") await insertNudge(db, userId, friend.id, w, { ...w, details: "" }, order);
-  }
+  const wanted = birthdayNudges(friend, day, new Set(keys.rows.map((k) => k.key))).filter((w) => w.onTheDay);
+  for (const [order, w] of wanted.entries()) await insertNudge(db, userId, friend.id, w, { ...w, details: "" }, order);
 }

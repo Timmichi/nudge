@@ -9,8 +9,9 @@ import { allToCome, daysLate, defaultReminderPings, inTray, movedLater, reminder
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
-import { reminderColumns, savedNames, shown, type StoredName } from "./shape.js";
+import { reminderColumns, savedNames, shown, type Rule, type StoredName } from "./shape.js";
 import { lastUndo, undoOf } from "./undo.js";
+import { oneOfEachRepeat } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
 
 export type Db = Pick<pg.PoolClient, "query">;
@@ -38,10 +39,19 @@ export interface Reminder {
   // A promise's Remind me row; always true for one made by hand.
   on: boolean;
   done: boolean;
+  // The repeat it is one date of ("Every day"); left out when it doesn't repeat.
+  repeat?: { words: string; regularId: string };
 }
 
-// A reminder as reminderColumns reads it: the friends and Counts as its line is made from, in place of the line.
-export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence"> & { names: StoredName[]; countsAs: CountsAs | null };
+// A reminder as reminderColumns reads it: the friends and Counts as its line is made from, in place of the line, and
+// its repeat's rule, in place of the words.
+export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repeat"> & {
+  names: StoredName[];
+  countsAs: CountsAs | null;
+  regular: Rule | null;
+  // The date its repeat made it for, also once the repeat is gone; null when it was made by itself.
+  regularDay: string | null;
+};
 
 export interface NewReminder {
   actionId: string;
@@ -81,8 +91,11 @@ export type Made =
   | { status: "not_open" | "not_skippable" | "bad_request" };
 // not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row; no_undo: an actionId sent for a
 // promise's own reminder, whose Remind me Undo wouldn't switch back; past_day: WHEN IT HAPPENS sent for a day before
-// today.
-export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" | "no_undo" | "past_day" };
+// today; one_date: WHEN IT HAPPENS sent for one date of a repeat, which has none.
+export type Changed =
+  | { status: "changed"; reminder: Reminder }
+  | Refused
+  | { status: "not_a_promise" | "no_undo" | "past_day" | "one_date" };
 
 // A day before today (your Nudge day): with no ping needed, it would land in the tray days late as it's made.
 const beforeToday = (timeZone: string, now: Date, day: string | null | undefined): boolean =>
@@ -114,10 +127,10 @@ export interface ReminderStore {
   // Into Recently deleted; false when it isn't yours. Already deleted: true.
   remove(userId: string, id: string, now: Date): Promise<boolean>;
   // Out of Recently deleted; null when it isn't yours. Not deleted: answered as it is.
-  restore(userId: string, id: string): Promise<Reminder | null>;
+  restore(userId: string, id: string, today: string): Promise<Reminder | null>;
   // Gone for good; false when it isn't yours or isn't in Recently deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
-  // Your deleted reminders, newest first, leaving out any the wipe is due to take (as of `realToday`, your real date).
+  // Your deleted reminders, newest first, leaving out the later dates of a repeat you stopped and any the wipe is due to take (as of `realToday`, your real date).
   recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedReminder[]>;
 }
 
@@ -168,6 +181,9 @@ const soonest = (a: Reminder, b: Reminder): number => {
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 
+// The repeat a reminder is a date of, for oneOfEachRepeat (rules/repeats.ts).
+const repeatId = (reminder: Reminder) => reminder.repeat?.regularId;
+
 // The reminders a list shows (the tray, Coming up), from `reminders r` with your id as $1: not deleted and, by
 // default, not done; its friend not deleted. Never a promise's own pings: they are notifications on the promise, shown
 // only as its bell (Tim, 2026-12-22).
@@ -201,9 +217,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         [userId, ticked.timeZone, ticked.today],
       );
       // Only what the tray holds: not one for a later day ticked from Coming up.
-      const rows = found.rows.map(shown).filter((r) => inTray(r, today));
-      const open = rows.filter((r) => !r.done).sort(soonest);
-      const done = rows.filter((r) => r.done).sort(soonest);
+      const rows = oneOfEachRepeat(found.rows.filter((r) => inTray(r, today)).map(shown).sort(soonest), repeatId);
+      const open = rows.filter((r) => !r.done);
+      const done = rows.filter((r) => r.done);
       return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));
     },
 
@@ -224,7 +240,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       };
       const rows = found.rows.map(shown);
       return {
-        ahead: rows.filter((r) => r.day !== null).sort(byNextPing),
+        ahead: oneOfEachRepeat(rows.filter((r) => r.day !== null).sort(byNextPing), repeatId),
         noDayYet: rows.filter((r) => r.day === null),
       };
     },
@@ -285,6 +301,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         if (sent.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
         if (actionId !== undefined && before.promiseId !== null) return { status: "no_undo" };
         if (beforeToday(timeZone, now, sent.happensOn)) return { status: "past_day" };
+        if (before.regularDay !== null && sent.happensOn != null) return { status: "one_date" };
         // A promise's row switched on with its default passed gets the default for now, as new pings.
         const fresh =
           sent.on === true && sent.pings === undefined && before.promiseId !== null
@@ -298,8 +315,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
         // IT HAPPENS: No day yet). Any other change keeps the day, so No day yet stays. WHEN IT HAPPENS alone, on one
         // that has a day, counts its sent pings too (spec 2: "Send Sam the photos" is in the tray after Friday's ping,
-        // and gets Sunday there). A day needs no ping: with none it waits in the tray on its day (Tim, 2026-12-22).
-        const timing = change.pings !== undefined || change.happensOn !== undefined;
+        // and gets Sunday there). A day needs no ping: with none it waits in the tray on its day (Tim, 2026-12-22). One
+        // date of a repeat keeps its day whatever its pings.
+        const timing = before.regularDay === null && (change.pings !== undefined || change.happensOn !== undefined);
         const dayPings = change.pings === undefined && before.day !== null ? before.pings : toCome;
         if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
         // A promise's Remind me row on with nothing still to come would show on and never ping.
@@ -358,9 +376,17 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       return hideReminder(pool, userId, id, now);
     },
 
-    async restore(userId, id) {
+    async restore(userId, id, today) {
       if (!isFriendId(id)) return null;
-      await pool.query("update reminders set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
+      // One of a repeat that has stopped, or whose day has ended, comes back as a reminder that doesn't repeat
+      // (specs/016-repeats, 8), so it's in the tray until it's done.
+      await pool.query(
+        `update reminders r set deleted_at = null,
+           (regular_id, regular_day) = (select g.id, r.regular_day from regulars g
+             where g.id = r.regular_id and g.ended_at is null and (r.day >= $3::date or r.done_at is not null))
+         where r.user_id = $1 and r.id = $2 and r.deleted_at is not null`,
+        [userId, id, today],
+      );
       const reminder = await read(pool, userId, id);
       return reminder === null ? null : shown(reminder);
     },
@@ -377,7 +403,11 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
     async recentlyDeleted(userId, timeZone, realToday) {
       const found = await pool.query<StoredReminder & { deleted: boolean; deletedAt: Date; deletedOn: string }>(
         `select ${reminderColumns}, true as deleted, r.deleted_at as "deletedAt", ${daySql("r.deleted_at", "$2")}::text as "deletedOn"
-         from reminders r where r.user_id = $1 and r.deleted_at is not null order by r.deleted_at desc, r.id`,
+         from reminders r where r.user_id = $1 and r.deleted_at is not null
+           -- Stop repeating deletes a week of them at once: only the one for its day is worth bringing back.
+           and not exists (select 1 from regulars g where g.id = r.regular_id and g.ended_at = r.deleted_at
+                           and r.day > ${daySql("r.deleted_at", "$2")})
+         order by r.deleted_at desc, r.id`,
         [userId, timeZone],
       );
       return found.rows

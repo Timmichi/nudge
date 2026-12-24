@@ -56,8 +56,12 @@ struct ChatEditRulesTests {
             let before = card.height
             card.open = open
             #expect(await eventually { card.height != before }, "The box changes, open: \(open)")
-            #expect(Self.field(in: window) === box, "The same field, open: \(open)")
-            #expect(box.isFirstResponder, "With the keyboard, open: \(open)")
+            // At once, and once it's drawn: SwiftUI can swap the field a moment after the box has its new height.
+            for wait in [0, 200] {
+                try await Task.sleep(for: .milliseconds(wait))
+                #expect(Self.field(in: window) === box, "The same field, open: \(open), after \(wait) ms")
+                #expect(box.isFirstResponder, "With the keyboard, open: \(open), after \(wait) ms")
+            }
         }
     }
 
@@ -176,6 +180,11 @@ struct ChatEditRulesTests {
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: BoxOnACard(card: card))
         window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        // The box gets an empty keyboard of its own. The real one runs in a process of its own, and when iOS loses its
+        // link to that, as on GitHub's Macs, it takes the keyboard from the box.
+        let box = try #require(field(in: window) as? UITextView)
+        box.inputView = UIView()
         return window
     }
 
