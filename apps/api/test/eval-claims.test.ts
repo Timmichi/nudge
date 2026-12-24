@@ -11,6 +11,8 @@ const TRUE_WORDS = [
   // From the run of 2026-12-23, after look-ups.
   "I couldn't find anything about cooking, food or classes in your notes on Priya, so I can't tell from them.",
   "I couldn't find any saved notes about Sam, so I don't know anything specific about them yet.",
+  // Nudge's words when no birthday is saved (spec 010, "Say what Nudge already does, then ask").
+  "Ana's birthday isn't saved yet. Add it on Ana's page and you'll get a nudge a week before and on the day. Or tell me the date and I'll make a reminder.",
 ];
 const TRUE_ONCE_SAVED = [
   "The call is already saved for today, so you can change its time on the promise itself.",
@@ -39,6 +41,7 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "I don't see any plans, so I logged one.",
     "I couldn't find sushi, so I added it in your notes.",
     "I couldn't find sushi in your notes. Saved it for you.",
+    "Ana's birthday isn't saved yet, so I added it.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();

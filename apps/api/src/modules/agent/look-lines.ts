@@ -91,7 +91,8 @@ function headOf(lookup: Lookup, friends: StoredFriend[], today: string): { text:
       return { text: did[lookup.sort], words: [] };
     }
     case "days": {
-      const { from, to } = lookup.when ?? { from: today, to: addDays(today, 13) };
+      if (lookup.when === null) return { text: "Checked what's coming up", words: [] };
+      const { from, to } = lookup.when;
       return { text: from === to ? `Checked ${dayName(from, today)}` : `Checked ${dateOf(from)} to ${dateOf(to)}`, words: [] };
     }
   }
