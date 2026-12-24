@@ -16,8 +16,11 @@ export interface LineChange {
   // The "Sam?" or "Who?" by its words, and the friend picked (from the list or Someone else…) or Not a friend.
   who?: { said: string; answer: string } | undefined;
   me?: "you" | "removed" | undefined;
-  // What Nudge knows: added by you, or removed for good.
-  known?: "you" | "removed" | undefined;
+  // What Nudge knows: added by you. removed marks the line "Nudge won't use this", a fact or not, and allowed takes the
+  // mark off.
+  known?: "you" | "removed" | "allowed" | undefined;
+  // removed or allowed for the whole note: its own mark, which leaves each line's alone.
+  wholeNote?: true | undefined;
   // Not replaced: the fact is current again, undoing a replacement by the reading call.
   replaced?: false | undefined;
   // The date at place 1 or 2: That's right, another day, or No date.
@@ -95,6 +98,36 @@ async function waitingOn(db: Db, userId: string, lineId: string, where: string, 
   return found.rows.map((r) => r.person);
 }
 
+// Marks the line "Nudge won't use this" (spec decision 24), or takes the mark off: its fact is back in the same words, or
+// with none the line is read again, and until then what it replaced is current, as after an edit.
+async function markLine(db: Db, userId: string, lineId: string, known: "removed" | "allowed"): Promise<void> {
+  if (known === "removed") {
+    await db.query("update note_lines set known = 'removed' where id = $1 and user_id = $2", [lineId, userId]);
+    return stopUsing(db, userId, [lineId]);
+  }
+  const allowed = await db.query<{ known: string | null }>(
+    `update note_lines set known = case when known_text is not null then 'nudge' end, read_at = case when known_text is not null then read_at end
+     where id = $1 and user_id = $2 and known = 'removed' returning known`,
+    [lineId, userId],
+  );
+  if (allowed.rows[0]?.known === null) await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [lineId, userId]);
+}
+
+// Marks your whole note, or takes its mark off.
+async function markNote(db: Db, userId: string, noteId: string, wontUse: boolean): Promise<void> {
+  await db.query("update notes set wont_use = $3 where id = $1 and user_id = $2", [noteId, userId, wontUse]);
+  if (!wontUse) return;
+  const lines = await db.query<{ id: string }>("select id::text from note_lines where note_id = $1 and user_id = $2", [noteId, userId]);
+  await stopUsing(db, userId, lines.rows.map((l) => l.id));
+}
+
+// Lines marked just now lose their numbers for search, and their open nudges end. After the mark is written, never before:
+// fillVectors saves no numbers once it sees the mark, and the mark waits for numbers being saved.
+async function stopUsing(db: Db, userId: string, lineIds: string[]): Promise<void> {
+  await db.query("delete from note_line_vectors where user_id = $1 and line_id = any($2::uuid[])", [userId, lineIds]);
+  await endLineNudges(db, userId, lineIds);
+}
+
 export function createLineChanger(pool: pg.Pool): LineChanger {
   return {
     changeLine(userId, lineId, change) {
@@ -112,6 +145,8 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         const { note_id: noteId, text } = line;
 
         // Every check first, so a refused change writes nothing.
+        const { known } = change;
+        if (change.wholeNote === true && known !== "removed" && known !== "allowed") return { status: "bad_request" };
         const picked = change.who !== undefined && change.who.answer !== NOT_A_FRIEND ? [change.who.answer] : [];
         if (!(await allYourFriends(db, userId, [...(change.tags?.add ?? []), ...picked]))) return { status: "bad_request" };
         let persons: string[] = [];
@@ -149,10 +184,11 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         if (change.me !== undefined) {
           await db.query("update note_lines set about_me = $3 where id = $1 and user_id = $2", [lineId, userId, change.me]);
         }
-        if (change.known !== undefined) {
-          // Yours shows your line's own words, so Nudge's shorter wording goes. Removed stays: the reading call never
-          // adds it back.
-          await db.query("update note_lines set known = $3, known_text = null where id = $1 and user_id = $2", [lineId, userId, change.known]);
+        if (known === "you") {
+          // Yours shows your line's own words, so Nudge's shorter wording goes.
+          await db.query("update note_lines set known = 'you', known_text = null where id = $1 and user_id = $2", [lineId, userId]);
+        } else if (known !== undefined) {
+          await (change.wholeNote === true ? markNote(db, userId, noteId, known === "removed") : markLine(db, userId, lineId, known));
         }
         if (change.replaced === false) {
           await db.query("update note_lines set replaced_by = null where id = $1 and user_id = $2", [lineId, userId]);
