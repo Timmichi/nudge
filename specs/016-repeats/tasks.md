@@ -54,6 +54,7 @@ Server
   - [x] **S7a.** Code reads the words (`repeat-words.ts`). "Every weekend" and "every second Tuesday" can mean two
     things, so the card asks.
   - [ ] **S7b.** The chat's card carries the repeat, after the open pull requests that change the chat have merged.
+    "For 2 weeks" counts from the first date made: once today's time has passed, pass tomorrow as the card's day.
   - The chat's look at your days reads 30 rows at most and calls a missed date "open": a few daily repeats fill it.
   - The nightly nudges show the AI your last 10 bubbles with a friend (`night.ts`, `RECENT`): a daily promise fills them.
 

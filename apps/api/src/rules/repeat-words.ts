@@ -15,12 +15,17 @@ function spoken(said: string): string {
     .replace(/\bweekly\b/, "every week")
     .replace(/\bmonthly\b/, "every month")
     .replace(/\beach\b|\bonce an?\b/g, "every")
+    // Before the typos: "midday" is two letters from "monday".
+    .replace(/\bmidday\b/, "noon")
     .trim()
     .split(/\s+/)
     .map(typoFixed)
     .join(" ")
     .replace(/^on /, "");
 }
+
+// When in the day it is, at the words' end: the card's time says that.
+const PART = / (?:morning|noon|afternoon|evening|night)(s?)$/;
 
 // The days of the week listed ("tuesday and thursday", "mon wed fri"), or null when another word is in there. `every`:
 // whether they're said as every one ("tuesdays"), or there are two or more; "Tuesday" alone is one day.
@@ -34,7 +39,7 @@ function weekdaysIn(words: string): { days: number[]; every: boolean } | null {
 
 // `from`: the day "every week" and "every month" take their day from.
 function ruleFor(words: string, from: string): Rule | null {
-  if (/^every (day|morning|afternoon|evening|night)$/.test(words)) return { every: "day" };
+  if (/^every (day|morning|noon|afternoon|evening|night)$/.test(words)) return { every: "day" };
 
   if (words === "every month") return { every: "month", monthDay: Number(from.slice(8)) };
   if (/^(the )?last day of (every|the) month$/.test(words)) return { every: "month", monthDay: 31 };
@@ -44,8 +49,8 @@ function ruleFor(words: string, from: string): Rule | null {
     return monthDay >= 1 && monthDay <= 31 ? { every: "month", monthDay } : null;
   }
 
-  // "every tuesday night" and "tuesday nights" are every Tuesday; when in the day is the card's time.
-  const part = / (?:morning|afternoon|evening|night)(s?)$/.exec(words);
+  // "every tuesday night" and "tuesday nights" are every Tuesday.
+  const part = PART.exec(words);
   const days = part === null ? words : words.slice(0, part.index);
   if (/^(every )?weekdays$|^every weekday$/.test(days)) return { every: "week", interval: 1, weekdays: [1, 2, 3, 4, 5] };
 
@@ -62,28 +67,34 @@ function ruleFor(words: string, from: string): Rule | null {
   return { every: "week", interval: other === null ? 1 : 2, weekdays: listed.days };
 }
 
-// `cardDay`: the card's own day, the first date asked for; today when it has none.
+// `cardDay`: the first date asked for, the card's own day; today when it has none. "For 2 weeks" counts from it.
 export function repeatFor(said: string, today: string, cardDay: string | null): Repeat | null {
-  const words = said
+  const all = said
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ")
     .replace(/\b(mon|monday)s? ?(?:to|through|thru|-|–) ?(fri|friday)s?\b/, "weekdays");
-  const ending = /^(.+?) (until|till|til|through|thru|for)(?: the next)? (.+)$/.exec(words);
-  // "Tuesday through Friday" is four days a week, not Tuesdays that end on a Friday.
-  if (/^thr/.test(ending?.[2] ?? "") && weekdaysIn(ending?.[1]?.split(" ").at(-1) ?? "") !== null) return null;
+  const ending = /^(.+?) (until|till|til|through|thru|for)(?: the next)? (.+)$/.exec(all);
+  const words = spoken(ending?.[1] ?? all);
   const startsOn = cardDay ?? today;
-  const rule = ruleFor(spoken(ending?.[1] ?? words), startsOn);
+  const rule = ruleFor(words, startsOn);
   if (rule === null) return null;
   const repeat: Repeat = { ...rule, startsOn, endsOn: null };
   if (ending === null) return repeat;
 
+  const [, , how = "", end = ""] = ending;
+  // "Tuesday through Friday" is four days a week, not Tuesdays that end on a Friday.
+  const lastWord = words.replace(PART, "").split(" ").at(-1) ?? "";
+  if (how.startsWith("thr") && weekdaysIn(lastWord) !== null && weekdaysIn(spoken(end).replace(PART, "")) !== null) return null;
+
   // "for 4 weeks" counts from the first date, so every Tuesday for 4 weeks is 4 Tuesdays. "until March" doesn't say
   // which day, so it's no end.
-  const [, , how, end = ""] = ending;
   const first = nextDate(repeat, startsOn);
   if (first === null || dayGuessed(end)) return null;
   const after = how === "for" ? dayFor(`in ${end}`, first) : null;
   const endsOn = how === "for" ? (after === null ? null : addDays(after, -1)) : dayFor(end, today);
-  return endsOn === null || endsOn < first ? null : { ...repeat, endsOn };
+  if (endsOn === null) return null;
+  // One date is no repeat: "until Thursday" said on a Thursday.
+  const ended: Repeat = { ...repeat, endsOn };
+  return nextDate(ended, addDays(first, 1)) === null ? null : ended;
 }

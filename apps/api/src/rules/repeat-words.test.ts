@@ -20,6 +20,7 @@ describe("the repeat some words mean", () => {
     ["each day", daily],
     ["once a day", daily],
     ["every night", daily],
+    ["every midday", daily],
     ["weekdays", weekly([1, 2, 3, 4, 5])],
     ["every weekday", weekly([1, 2, 3, 4, 5])],
     ["Monday to Friday", weekly([1, 2, 3, 4, 5])],
@@ -58,17 +59,28 @@ describe("the repeat some words mean", () => {
     expect(read("every day until Dec 31")).toEqual({ ...daily, endsOn: "2026-12-31" });
     expect(read("every day through Friday")).toEqual({ ...daily, endsOn: "2026-12-25" });
     expect(read("every weekday through Jan 8")).toEqual({ ...weekly([1, 2, 3, 4, 5]), endsOn: "2027-01-08" });
+    expect(read("every Tuesday through Jan 26")).toEqual({ ...weekly([2]), endsOn: "2027-01-26" });
     expect(read("every Tuesday for 4 weeks")).toEqual({ ...weekly([2]), endsOn: "2027-01-25" });
     expect(read("every day for the next two weeks")).toEqual({ ...daily, endsOn: "2027-01-06" });
     expect(read("every month on the 31st for 2 months")).toEqual({ ...monthly(31), endsOn: "2027-02-27" });
   });
+
+  // Break: a repeat with a single date. "Until Thursday" said on a Thursday means the next one, or a slip.
+  it.each(["every day until Thursday", "every day through Thursday", "every Tuesday until Jan 2", "every day for 1 day"])(
+    "leaves %j, which has one date, for the card to ask",
+    (said) => {
+      expect(read(said)).toBeNull();
+    },
+  );
 
   // Break: words it can't be sure of turned into a repeat, so the card picks instead of asking.
   it.each([
     "Tuesday", "next Tuesday", "every other day", "every other weekday", "every 3 weeks", "every 2 months", "every weekend",
     "twice a week", "every first Tuesday", "every day except Sunday", "the 1st and 15th of every month",
     "on the 32nd of every month", "every day 10 times", "every day until March", "every day until Feb 30",
-    "every Tuesday until Dec 28", "every Thursday through Saturday", "every day for a while", "every constructor", "every", "",
+    "every Tuesday until Dec 28", "every Thursday through Saturday", "every Thursday night through Saturday",
+    "every thursdy through Saturday", "every Thursday, through Saturday", "every fortnight", "every payday",
+    "every day for a while", "every constructor", "every", "",
   ])("leaves %j for the card to ask", (said) => {
     expect(read(said)).toBeNull();
   });
