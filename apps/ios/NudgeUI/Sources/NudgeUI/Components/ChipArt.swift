@@ -14,6 +14,7 @@ public struct StreakFlame: View {
     @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.tabShown) private var shown
+    @Environment(\.artMoment) private var moment
 
     /// - Parameter size: at the standard text size; it grows and shrinks with the chip's number.
     public init(days: Int, size: CGFloat = 20) {
@@ -25,7 +26,7 @@ public struct StreakFlame: View {
         let tier = Tier(days: days)
         let still = reduceMotion || !shown || days == 0
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { timeline in
-            let time = still ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            let time = still ? 0 : moment ?? timeline.date.timeIntervalSinceReferenceDate
             let sway = noise(time, 3.1, 7.7, 13.3)
             let stretch = noise(time, 5.3, 11.9, 17.1)
             let core = noise(time + 4, 6.7, 9.3, 15.7)
@@ -131,6 +132,7 @@ public struct GlowingStar: View {
     let boostedAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.tabShown) private var shown
+    @Environment(\.artMoment) private var moment
 
     /// - Parameters:
     ///   - size: at the standard text size; it grows and shrinks with the chip's number.
@@ -144,7 +146,7 @@ public struct GlowingStar: View {
     public var body: some View {
         // Hidden under another tab it holds still where it is, so coming back doesn't jump.
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !shown)) { timeline in
-            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            let time = reduceMotion ? 0 : moment ?? timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(time * 1.7)
             // A glint for half a second every 3.4 s; held mostly lit (0.8, as in the prototype) when nothing moves.
             let cycle = time.truncatingRemainder(dividingBy: 3.4)
@@ -183,6 +185,12 @@ public struct GlowingStar: View {
             .opacity(k)
             .offset(x: size * x, y: size * y)
     }
+}
+
+extension EnvironmentValues {
+    /// The moment the flame and the star are drawn at, for the snapshot tests; nil, as in the app, they move with the
+    /// clock.
+    @Entry var artMoment: TimeInterval?
 }
 
 /// Layered sines: a smooth, never-repeating wobble between about -1 and 1.

@@ -1,7 +1,8 @@
-import NudgeUI
 import SwiftUI
 import Testing
 import UIKit
+
+@testable import NudgeUI
 
 /// Snapshot tests lock each approved component's look (CLAUDE.md, "UI components"): a picture of its states, rendered
 /// off screen at a fixed width and scale, compared with the approved one in `Tests/Snapshots`. A failing snapshot is a
@@ -528,6 +529,17 @@ struct NudgeUISnapshotTests {
             named: "finish-chips-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    // Break: a picture with the flame or the star in it passing or failing by the moment it was drawn (seen on CI,
+    // 2026-12-23).
+    @Test(arguments: ["star", "flame"])
+    func theArtLooksTheSameWheneverItIsDrawn(_ art: String) async throws {
+        let view = art == "star" ? AnyView(GlowingStar()) : AnyView(StreakFlame(days: 41))
+        let first = try #require(try await Self.draw(view))
+        try await Task.sleep(for: .seconds(1))
+        let second = try #require(try await Self.draw(view))
+        #expect(Self.difference(first, second) == 0)
+    }
+
     // The milestone screen (frames `Moment/streak milestone · 1` to `· 3 · gold`, and the explore board's 7, 100 and
     // 365): gold's three steps, then orange, blue and violet filling the screen, each drawn small to keep its picture
     // under 200 KB. One look, the same in dark mode. Break: a colour's fill, words or flame changed, the old number
@@ -603,7 +615,8 @@ struct NudgeUISnapshotTests {
 
     /// A view as a PNG at 2x, once its layout has settled; nil when the renderer gave no picture.
     private static func draw(_ view: some View) async throws -> Data? {
-        let renderer = ImageRenderer(content: view)
+        // The flame and the star move with the clock: held at one moment, they look the same whenever they're drawn.
+        let renderer = ImageRenderer(content: view.environment(\.artMoment, 0))
         // Drawn straight into a bitmap on the CPU. `uiImage` hands back a picture drawn later on the GPU, and on CI's
         // simulator that drawing can time out ("image provider timed out while waiting for phase 6"), leaving
         // `pngData()` nil: a CI hiccup, not the component.
