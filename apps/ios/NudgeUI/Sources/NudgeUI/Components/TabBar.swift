@@ -15,7 +15,7 @@ public struct TabBar: View {
             case .today: "sparkles"
             case .comingUp: "calendar"
             case .friends: "person.2"
-            case .notes: "square.and.pencil"
+            case .notes: "text.book.closed"
             }
         }
     }

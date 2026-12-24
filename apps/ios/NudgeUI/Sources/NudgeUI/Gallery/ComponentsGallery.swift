@@ -62,6 +62,8 @@ public struct ComponentsGallery: View {
                     .padding(.top, NudgeSpace.l)
                 NoteRowStates()
                 NoteExamplesStates()
+                NewNoteButtonStates()
+                WritingBarStates()
                 Text("Note line").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NoteLineStates { _ in }
                 NoteLineWhoStates { _ in }

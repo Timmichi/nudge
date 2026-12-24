@@ -22,4 +22,32 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(
             NoteExamplesStates(), named: "note-examples-\(scheme == .dark ? "dark" : "light")", scheme)
     }
+
+    /// Break: "New note" losing its words or its pencil, the folded one still showing words, or the two at different
+    /// heights. The glass isn't drawn off screen.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func newNoteButton(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NewNoteButtonStates(), named: "new-note-button-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: the words growing out of the button at a large text size.
+    @Test func newNoteButtonLargeText() async throws {
+        try await assertSnapshot(
+            NewNoteButtonStates(), named: "new-note-button-large-text", .light, typeSize: .accessibility5)
+    }
+
+    /// Break: "Saved" showing before the note is on the server or moving the day when it does, Done away from the right
+    /// edge, or the mic away from the left one.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func writingBar(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WritingBarStates(), named: "writing-bar-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: a long day pushed off the page by "Saved", or "Done" growing out of its glass.
+    @Test func writingBarLargeText() async throws {
+        try await assertSnapshot(
+            WritingBarStates(), named: "writing-bar-large-text", .light, typeSize: .accessibility5)
+    }
 }
