@@ -14,13 +14,21 @@ struct ChatCardTextSizeTests {
             .sizeThatFits(in: CGSize(width: 330, height: 5000)).height
     }
 
-    private func card(_ eyebrow: String = "New note", what: String? = "Tea", who: String = "Sam") -> some View {
+    private func card(
+        _ eyebrow: String = "New note", what: String? = "Tea", who: String = "Sam", saved: Bool = false
+    ) -> some View {
         ChatCard(eyebrow: eyebrow) {
             ChatPromiseFields(
-                what: what, details: "", who: who, day: "Fri", time: nil, countsAs: .call, reminder: nil
+                what: what, details: "", who: who, day: "Fri", time: nil, countsAs: .call, reminder: nil, saved: saved
             ) { _ in }
         } footer: {
         }
+    }
+
+    /// Break: "Change" and "Optional" taking their lines with them once saved, so the chat under the card jumps up.
+    @Test(arguments: [DynamicTypeSize.large, .accessibility1, .accessibility3, .accessibility5])
+    func aSavedCardKeepsItsHeight(_ size: DynamicTypeSize) {
+        #expect(height(card(saved: true), size) == height(card(), size))
     }
 
     /// Break: "Dinner with N…", "NEW PRO…" or a friend's name cut to "…" at the largest text; or, at the normal sizes, a
