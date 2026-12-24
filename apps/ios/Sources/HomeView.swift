@@ -526,15 +526,17 @@ struct HomeView: View {
         }
     }
 
-    /// However the check-in closes (Back to Today, Finish later, a swipe), every answer is saved already, so Today reads
-    /// again, which settles the days all answered (specs/008-stars-streak, "When a day settles"). The server settles
-    /// none within 10 seconds of its last answer, so a sheet closed sooner reads Today again once they've passed.
+    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again, which settles the days
+    /// all answered (specs/008-stars-streak, "When a day settles"). The server settles none within 10 seconds of its
+    /// last answer, so a sheet closed sooner reads Today again once they've passed.
     private func leftCheckIn() {
         refresh += 1
-        guard let saved = checkIn.lastSaved else { return }
-        let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
-        guard wait > 0 else { return }
         Task {
+            // A tapped notification closes the sheet even while it saves.
+            await checkIn.finishSaving()
+            guard let saved = checkIn.lastSaved else { return }
+            let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
+            guard wait > 0 else { return }
             try? await Task.sleep(for: .seconds(wait))
             refresh += 1
         }

@@ -44,7 +44,7 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     /// False for a row that may be left blank and settle as it stands: a nudge Nudge made
     /// after the day had started.
     let needsAnswer: Bool
-    /// Its answer, when a tap already saved one (a sheet opened again shows it).
+    /// Its answer, when one is saved already (a sheet opened again shows it).
     var given: CheckInGiven?
     /// The server's question under a No: "Still want to text Jeun?", "Still want hotpot with Rachel?" (docs/copy.md,
     /// "Names in sentences").
@@ -57,24 +57,27 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     }
 }
 
-/// A row's saved answer (specs/008-stars-streak, "Each tap counts"): the answer, what was picked under a No (nil for a
-/// plain No), and the stars it paid.
+/// A row's saved answer (specs/008-stars-streak, "Answers count on Save"): the answer, what was picked under a No (nil
+/// for a plain No), and the stars it paid.
 struct CheckInGiven: Equatable, Sendable {
     let answer: CheckInAnswer
     let then: StillWant?
     let stars: Int
 }
 
-/// One tap, as sent: the row, its answer and what was picked under a No. A retry sends the same `actionId`, so it
-/// counts once.
+/// One row's answer as picked, then sent by Save: the row, its answer and what was picked under a No (nil for a plain
+/// No). A retry sends the same `actionId`, so it counts once.
 struct CheckInTap: Equatable, Sendable {
     let actionId: String
     let row: CheckInRow
     let answer: CheckInAnswer
     let then: StillWant?
+
+    /// Waits for a day before it can be saved.
+    var needsDay: Bool { then?.needsDay ?? false }
 }
 
-/// What a tap came to.
+/// What a sent answer came to.
 enum CheckInTapped: Equatable, Sendable {
     /// Saved: the answer, your stars now (for the stars chip), the other rows it took away (a kept promise floats off
     /// that friend's rhythm nudge), by bubble, friend and day, and what its day comes to now.
@@ -110,7 +113,7 @@ enum CheckInAnswer: String, Sendable, CaseIterable {
 }
 
 /// After a No on a promise, "Still want to call Priya?" (main spec F4, "What happens to the promised thing"). Skip is
-/// the plain No. Each pick saves on its own tap; a pick that needs a day saves once the day is tapped.
+/// the plain No. A pick that needs a day can't be saved until one is tapped.
 enum StillWant: Equatable, Sendable {
     /// A new promise on one of the next 7 days; nil until a day is picked.
     case pickNewDay(String?)
@@ -135,6 +138,6 @@ enum StillWant: Equatable, Sendable {
 @MainActor protocol CheckInSource {
     /// The waiting days, oldest first, with the rows already answered; nil when the read failed.
     func waiting() async -> [CheckInDay]?
-    /// Saves one tap.
+    /// Saves one row's answer.
     func answer(_ tap: CheckInTap) async -> CheckInTapped
 }

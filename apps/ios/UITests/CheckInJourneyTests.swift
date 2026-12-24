@@ -3,10 +3,11 @@ import XCTest
 /// The check-in through the real app and server (F7 task 8), run by hand with the "Nudge Journeys" scheme against
 /// `pnpm dev`, like the other journeys. Settings' staging rows make the days: samples on Today, then Next day.
 final class CheckInJourneyTests: XCTestCase {
-    // Break: the sheet not opening by itself once a day waits, a tap not saving at once (the row's line and the
+    // Break: the sheet not opening by itself once a day waits, Save not saving what's picked (the row's line and the
     // footer saying so), a No on a promise not asking "Still want to…?", Finish later leaving no way back (the pill
     // under the strip), the reopened sheet losing the answers given, Back to Today missing once every row has an
-    // answer, the cleared words missing on a day that clears, the day not settling after a quick Back to Today, or days away shown as if it were only yesterday (specs/008-stars-streak, "Each tap counts").
+    // answer, the cleared words missing on a day that clears, the day not settling after a quick Back to Today, or days
+    // away shown as if it were only yesterday (specs/008-stars-streak, "Answers count on Save").
     @MainActor
     func testTheCheckInAsksAboutYesterday() throws {
         let app = XCUIApplication()
@@ -21,19 +22,23 @@ final class CheckInJourneyTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Did these happen yesterday?"].waitForExistence(timeout: 20),
             "The check-in should open by itself once yesterday waits")
-        XCTAssertTrue(app.buttons["Finish later"].exists, "Nothing answered yet: the footer is Finish later")
+        XCTAssertTrue(app.buttons["Finish later"].exists, "The footer should have Finish later")
+        XCTAssertFalse(app.buttons["Save"].isEnabled, "Nothing picked yet: Save is off")
         attachScreenshot(named: "1-open")
 
         app.buttons["No"].firstMatch.tap()
-        // "Still want to go for a run…?", or "Still want basketball…?" when the title isn't a verb (docs/copy.md): which
-        // promise comes first isn't fixed.
+        // "Still want to go for a run…?", or "Still want basketball…?" when the title isn't a verb (docs/copy.md):
+        // which promise comes first isn't fixed.
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Still want '")).firstMatch
                 .waitForExistence(timeout: 5),
             "A No on a promise should ask what happens to it")
-        XCTAssertTrue(app.staticTexts["Broken"].waitForExistence(timeout: 10), "The No should save at once")
+        XCTAssertTrue(app.staticTexts["Not saved yet"].exists, "A tap only picks, and the row says so")
         let skips = app.buttons.matching(NSPredicate(format: "label == 'Skip'")).allElementsBoundByIndex
         XCTAssertTrue(skips.contains { $0.isSelected }, "Skip should be lit: the plain No")
+        attachScreenshot(named: "2-picked")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Broken"].waitForExistence(timeout: 10), "Save should save the No")
         XCTAssertTrue(app.buttons["Saved · Finish later"].exists, "Something saved: the footer says so")
         attachScreenshot(named: "2-after-a-no")
 
@@ -112,11 +117,11 @@ final class CheckInJourneyTests: XCTestCase {
         XCTAssertTrue(button.waitForNonExistence(timeout: 5), "Back should leave Settings")
     }
 
-    /// Taps Yes on every row, scrolling the sheet, until the footer is Back to Today. Only Yes buttons above the
-    /// footer, so a tap never lands on it.
+    /// Taps Yes on every row, scrolling the sheet and saving a few at a time, until the footer is Back to Today. Only
+    /// Yes buttons above the footer, so a tap never lands on it.
     @MainActor
     private func answerEveryRowYes(_ app: XCUIApplication) {
-        let footer = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Finish later'")).firstMatch
+        let footer = app.buttons["Save"]
         // The sheet's own scroll view: its title scrolls away, so swipe on what holds it.
         let sheet = app.scrollViews.containing(NSPredicate(format: "label == 'Did these happen yesterday?'")).firstMatch
         for _ in 0..<6 where !app.buttons["Back to Today"].exists {
@@ -124,6 +129,7 @@ final class CheckInJourneyTests: XCTestCase {
             where yes.isHittable && !yes.isSelected && yes.frame.maxY < footer.frame.minY {
                 yes.tap()
             }
+            if footer.exists, footer.isEnabled { footer.tap() }
             sheet.swipeUp()
         }
     }
