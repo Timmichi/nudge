@@ -203,7 +203,8 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
             "before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, " +
             "new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for " +
             "the same row replaces this one, taking away what it made first, until its day settles. The same actionId " +
-            "again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit; 409 " +
+            "again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay " +
+            "with another date of its repeat; 409 " +
             "not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
           security: [{ bearerAuth: [] }],
           body: Tap,

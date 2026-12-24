@@ -6,6 +6,7 @@ import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
 import { forgetStars, repayAfterUndo, weekParts } from "./star-events.js";
+import { isAnothersDay } from "../regulars/same-day.js";
 import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
 import { notDoneWithPromise, putPingsBack, type PingsBefore } from "../reminders/promise-reminder.js";
 
@@ -125,6 +126,9 @@ export async function undoIn(db: Db, userId: string, now: Date, id: string, chan
   const { friendIds } = change.old;
   // Anyone the move took off comes back; if one of them was deleted since, there's nobody to bring back.
   if (friendIds !== undefined && !(await allYourFriends(db, userId, friendIds))) return { status: "too_late" };
+  // Another date of its repeat has moved to the day it came from.
+  const { day } = change.old;
+  if (typeof day === "string" && (await isAnothersDay(db, userId, bubble.id, day))) return { status: "too_late" };
   // A rhythm the catch-up renewed, changed since on the rhythm sheet, is a later change too (specs/006-nudges
   // "Any catch-up renews the rhythm").
   if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? []))) {

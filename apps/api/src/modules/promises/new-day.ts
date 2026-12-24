@@ -3,12 +3,13 @@ import { lockYours } from "./change.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { addRows, reread } from "./store.js";
+import { isAnothersDay } from "../regulars/same-day.js";
 import { defaultChoice, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
 
 export type MadeUp =
   | { status: "new" | "again"; bubble: YourBubble }
   | { status: "not_found" }
-  | { status: "past_day" | "not_missed" }
+  | { status: "past_day" | "not_missed" | "bad_request" }
   | { status: "nothing_to_make_up" | "id_taken" };
 
 export interface NewDayStore {
@@ -18,7 +19,8 @@ export interface NewDayStore {
   // so no Kept your word bonus. Again with the same id: the promise already made. `now` is the moment (its first move),
   // on Next day's clock, so its 7 days count from the day it was picked there (main spec F4 "Making it up"). With
   // `friendIds`, only those friends' parts, each one that didn't happen and isn't made up yet (else not_missed); null
-  // makes up every such part. `realNow` is the real moment, for its reminder's pings, which ring at real moments.
+  // makes up every such part. bad_request: that day has another date of its repeat. `realNow` is the real moment, for
+  // its reminder's pings, which ring at real moments.
   newDay(
     userId: string,
     today: string,
@@ -34,6 +36,8 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
   return {
     newDay(userId, today, now, id, made, friendIds, realNow) {
       return inTransaction(pool, async (db) => {
+        // One action at a time for you, so another date of its repeat can't move to that day meanwhile.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const broken = await lockYours(db, userId, id);
         if (broken === null) return { status: "not_found" };
         // A resend: this promise's make-up with that id.
@@ -52,6 +56,7 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
         if (friendIds !== null && !friendIds.every((f) => missedFriends.includes(f))) return { status: "not_missed" };
         if (missedFriends.length === 0) return { status: "nothing_to_make_up" };
         if (made.day < today) return { status: "past_day" };
+        if (await isAnothersDay(db, userId, broken.id, made.day)) return { status: "bad_request" };
         const inserted = await db.query(
           `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as,
                                 moved_at, created_at, makes_up_for_bubble_id)

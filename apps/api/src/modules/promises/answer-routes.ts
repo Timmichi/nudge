@@ -10,6 +10,7 @@ import type { BubbleStore } from "../today/bubbles.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Title } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
+import { Day } from "../regulars/shape.js";
 import { ReminderShape } from "../reminders/shape.js";
 
 const BubbleId = z.object({ id: z.string() });
@@ -79,7 +80,7 @@ const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
 // The new promise's own id (a resend makes one), its day and an optional time.
 // friendIds: only those friends' parts (the check-in's Pick a new day is per friend); left out, every part.
-const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional(), friendIds: z.array(z.uuid().toLowerCase()).min(1).optional() });
+const NewDay = z.object({ id: z.uuid(), day: Day, time: Clock.optional(), friendIds: z.array(z.uuid().toLowerCase()).min(1).optional() });
 const NewDayRefused = z.object({ error: z.enum(["bad_request", "past_day", "not_missed"]) });
 const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
@@ -257,7 +258,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "part once), with the same words, details, kind and place; it counts as moved, so no Kept your word " +
             "bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 " +
             "not_missed when one of them isn't such a part. The same id again: the promise already made (200). " +
-            "400 past_day; 409 nothing_to_make_up, id_taken.",
+            "400 past_day, or bad_request for a day with another date of its repeat; 409 nothing_to_make_up, id_taken.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: NewDay,
@@ -276,7 +277,9 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           return reply.code(result.status === "new" ? 201 : 200).send(present(result.bubble, now));
         }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (result.status === "past_day" || result.status === "not_missed") return reply.code(400).send({ error: result.status });
+        if (result.status === "past_day" || result.status === "not_missed" || result.status === "bad_request") {
+          return reply.code(400).send({ error: result.status });
+        }
         return reply.code(409).send({ error: result.status });
       },
     );
