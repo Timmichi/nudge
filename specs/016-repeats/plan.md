@@ -56,7 +56,8 @@ added NOT VALID then validated)
   date. Done on a rule's reminder answers the reminder with one more field, `next`, the rule's next date (not
   wrapped in `{ reminder, next }`, which app builds already in use couldn't read). A bubble and a reminder shape gain
   `repeat: { words, regularId? }`, left out when it doesn't repeat. Call-off of a rule date before its day answers
-  `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`). `GET /today`'s
+  `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`), and
+  so does `POST /reminders/:id/new-day` (400, as its other refusals). `GET /today`'s
   tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating: [{ kind, regular |
   reminder, next }]` and lists only each rule's next date in its days and months, with `repeat` set. The chat's card
   gains `repeat: { words, reading } | null`; code reads `words` with `repeatFor` and leaves Repeats empty when they

@@ -23,7 +23,7 @@ const NewDay = Action.extend({
   // for No day yet.
   day: z.iso.date().nullish(),
 });
-const BadRequest = z.object({ error: z.enum(["bad_request", "past_day", "past_ping"]) });
+const BadRequest = z.object({ error: z.enum(["bad_request", "past_day", "past_ping", "same_rule_day"]) });
 const CantUndo = z.object({ error: z.enum(["nothing_to_undo", "too_late"]) });
 
 // The tray's answers (specs/012-reminders, spec 4 and 5): each acts at once, with Undo. Needs your account; anyone
@@ -99,7 +99,8 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
             "days before it as before the old day, in place of those not sent yet; one that would be in the past is " +
             "left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: " +
             "No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a " +
-            "resend answers it as it is. 400 past_day for a day before today.",
+            "resend answers it as it is. 400 past_day for a day before today. One date of a repeat has no WHEN IT HAPPENS and " +
+            "no No day yet (400 bad_request), and can't move onto another of its repeat's dates (400 same_rule_day).",
           security: [{ bearerAuth: [] }],
           params: ReminderId,
           body: NewDay,

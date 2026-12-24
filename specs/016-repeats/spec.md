@@ -97,7 +97,8 @@ promises, the same rules and code, built once); this file holds only the current
   does (`specs/015-notes`): a daily one would stop them all.
 - A repeating reminder with a ping the day before is in the tray from that day, like any reminder. A daily one's next
   date waits while today's is there, done or not.
-- A repeating reminder has no WHEN IT HAPPENS and no No day yet; the card hides both while Repeats is set.
+- A repeating reminder has no WHEN IT HAPPENS and no No day yet; the card hides both while Repeats is set. One date of
+  it keeps its day whatever its pings.
 - "Make it a promise" on a repeating reminder opens a promise card with the same Repeats.
 
 ## Questions for Tim
