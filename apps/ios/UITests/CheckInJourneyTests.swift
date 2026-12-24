@@ -186,8 +186,8 @@ final class CheckInJourneyTests: XCTestCase {
     }
 
     /// Main spec F7: tapping the streak chip opens the streak sheet: the streak, this month with today ringed, never
-    /// miss twice, and the next milestone. Break: the chip opening nothing, or the sheet stuck on its spinner
-    /// (GET /v1/streak not read).
+    /// miss twice, and the next milestone. Its Stars row opens the stars sheet in its place. Break: the chip or the row
+    /// opening nothing, or the sheet stuck on its spinner (GET /v1/streak not read).
     @MainActor
     private func theStreakChipOpensTheMonth(_ app: XCUIApplication) {
         app.buttons["streak-chip"].firstMatch.tap()
@@ -199,5 +199,16 @@ final class CheckInJourneyTests: XCTestCase {
         attachScreenshot(named: "7-streak-sheet")
         app.swipeDown(velocity: .fast)
         XCTAssertTrue(milestone.waitForNonExistence(timeout: 5), "A swipe down should close the streak sheet")
+
+        app.buttons["streak-chip"].firstMatch.tap()
+        let stars = app.buttons["Stars"].firstMatch
+        XCTAssertTrue(stars.waitForExistence(timeout: 10), "The streak sheet should have a Stars row")
+        stars.tap()
+        let week = any.matching(NSPredicate(format: "label BEGINSWITH 'This week, '")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "The Stars row should open the stars sheet")
+        attachScreenshot(named: "8-stars-sheet")
+        week.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(week.waitForNonExistence(timeout: 5), "Dragged down, the stars sheet should close")
     }
 }

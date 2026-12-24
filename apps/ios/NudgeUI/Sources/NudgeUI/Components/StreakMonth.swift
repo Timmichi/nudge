@@ -270,7 +270,7 @@ public struct RuleCard: View {
 /// missed day open (one thing made it one), and a month whose missed day had three.
 public struct StreakSheetStates: View {
     public enum Part: Sendable {
-        /// The count, a month with every kind of day and the 17th open, never miss twice, and the tiles.
+        /// The count, the Stars row, a month with every kind of day and the 17th open, never miss twice, and the tiles.
         case oneReason
         /// The month alone, with the 8th open: a promise you didn't keep and two things you didn't answer.
         case threeReasons
@@ -295,6 +295,7 @@ public struct StreakSheetStates: View {
                 SheetCount("41", caption: "day streak", label: "41 day streak") {
                     StreakFlame(days: 41, size: 44)
                 }
+                SettingsGroup { SettingsRow("Stars", value: StarCount.shown(12_400)) {} }
                 november
                 RuleCard("Never miss twice", words: Self.rule, systemImage: "flame")
                 tiles

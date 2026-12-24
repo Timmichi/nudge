@@ -24,9 +24,9 @@ struct StarsRead: Sendable {
     }
 }
 
-/// The stars sheet (frame `Sheet/stars`; tap the stars chip): your total, a quiet bar for this week against the 800,
-/// and what each kind is worth. No worked examples and nothing about the once-a-day rule: the app never teaches the
-/// limits' math (Tim, 2026-12-15).
+/// The stars sheet (frame `Sheet/stars`; tap the stars chip, or Stars on the streak sheet): your total, a quiet bar for
+/// this week against the 800, and what each kind is worth. No worked examples and nothing about the once-a-day rule: the
+/// app never teaches the limits' math (Tim, 2026-12-15).
 struct StarsSheet: View {
     let api: Client
     @State private var read: StarsRead?

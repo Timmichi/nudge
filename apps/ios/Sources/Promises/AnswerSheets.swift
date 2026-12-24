@@ -39,7 +39,10 @@ struct TodaySheetView: View {
         case .stars:
             StarsSheet(api: store.api)
         case .streak:
-            StreakSheet(api: store.api, today: store.board?.days.first?.date ?? "")
+            StreakSheet(
+                api: store.api, today: store.board?.days.first?.date ?? "",
+                stars: StarCount.shown(store.starTotal ?? 0, week: store.chipWeek.map { ($0, TodayStore.weekLimit) })
+            ) { store.sheet = .stars }
         case .reminder(let friendId, let day, let what, let details, let fromBubbleId):
             ReminderSheet(
                 friendId: friendId, day: day, what: what, details: details, fromBubbleId: fromBubbleId, store: store,

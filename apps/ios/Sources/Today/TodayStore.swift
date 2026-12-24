@@ -840,7 +840,7 @@ enum TodaySheet {
     case stillWant(PromiseItem)
     /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
     case stillWantNudge(StillWantNudge)
-    /// The stars chip: this week against 800, and what each kind is worth.
+    /// The stars chip, or the streak sheet's Stars row: this week against 800, and what each kind is worth.
     case stars
     /// The streak chip: this month's days, never miss twice, the best and the next milestone.
     case streak

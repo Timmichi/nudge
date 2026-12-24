@@ -89,13 +89,17 @@ struct StreakRead: Sendable {
     }
 }
 
-/// The streak sheet (frame `Sheet/streak`; tap the streak chip): the streak, this month's days (a flame on each day
-/// that added one, a dot on a quiet day, the date alone on a missed one, which lists what made it one when tapped),
-/// never miss twice, and the best, days showed up and next milestone.
+/// The streak sheet (frame `Sheet/streak`; tap the streak chip): the streak, a row to the stars sheet, this month's days
+/// (a flame on each day that added one, a dot on a quiet day, the date alone on a missed one, which lists what made it
+/// one when tapped), never miss twice, and the best, days showed up and next milestone.
 struct StreakSheet: View {
     let api: Client
     /// Today's date from the server ("2026-12-15"): the month shown, and the day ringed.
     let today: String
+    /// The stars in short words ("12.4k").
+    let stars: String
+    /// The Stars row: opens the stars sheet.
+    let onStars: () -> Void
     @State private var read: StreakRead?
     @State private var failed = false
 
@@ -105,6 +109,7 @@ struct StreakSheet: View {
                 SheetCount("\(read.days)", caption: StreakRead.caption, label: "\(read.days) \(StreakRead.caption)") {
                     StreakFlame(days: read.days, size: 44)
                 }
+                starsRow
                 month(read)
                 RuleCard(
                     "Never miss twice",
@@ -119,6 +124,8 @@ struct StreakSheet: View {
                     NudgeColor.ink
                 )
                 .frame(maxWidth: .infinity)
+                // Its count is Today's, so it stays without the streak.
+                starsRow
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -129,6 +136,10 @@ struct StreakSheet: View {
             read = await StreakRead.load(from: api, today: today)
             failed = read == nil
         }
+    }
+
+    private var starsRow: some View {
+        SettingsGroup { SettingsRow("Stars", value: stars, action: onStars) }
     }
 
     private func month(_ read: StreakRead) -> some View {

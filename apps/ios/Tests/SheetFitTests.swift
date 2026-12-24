@@ -78,7 +78,7 @@ struct SheetFitTests {
         // Without this the sheet would show its short "couldn't load" and pass.
         try #require(await StreakRead.load(from: api, today: "2026-12-23") != nil)
         let heights = try await heightsOffered {
-            StreakSheet(api: api, today: "2026-12-23").environment(\.dynamicTypeSize, size)
+            StreakSheet(api: api, today: "2026-12-23", stars: "45") {}.environment(\.dynamicTypeSize, size)
         }
         #expect(Set(heights).count == heights.count, "Two of these are the same place: \(heights)")
     }
