@@ -108,6 +108,8 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     private var shownIn: UIFont?
     /// You typed or pasted, and the page hasn't made room for it yet.
     var typed = false
+    /// Edit opened it, to go on after the last word: also after one that comes from another phone before you type.
+    var goesOn = false
     /// How far under the words who it's about and its dates end. The page keeps them in sight with the last line.
     var below: CGFloat = 0 { didSet { if below != oldValue, lineIsInSight { showBelowNext() } } }
 
@@ -152,7 +154,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         // The cursor stays after the same words, or before them when it's those above it that changed. Words you speak go on
         // on its line, and it goes along.
         let end = textStorage.length
-        let along = after.isEmpty && !words.hasPrefix(before + "\n")
+        let along = after.isEmpty && (goesOn || !words.hasPrefix(before + "\n"))
         let moved = along || !words.hasPrefix(before) && words.hasSuffix(after)
         selectedRange = NSRange(location: moved ? end - (after as NSString).length : min(at, end), length: 0)
         if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
@@ -204,8 +206,8 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         guard isFirstResponder, let scroll, let cursor = selectedTextRange, cursor.isEmpty else { return }
         let line = caretRect(for: cursor.end)
         let room = scroll.bounds.inset(by: scroll.adjustedContentInset).height
+        var foot = bounds.height + below
         // iOS leaves 3 points under the cursor.
-        var foot = bounds.height + below + 3
         if caretRect(for: endOfDocument).minY > line.midY || foot - line.minY > room { foot = line.maxY + 3 }
         let shown = CGRect(x: 0, y: line.minY, width: 1, height: foot - line.minY)
         scroll.scrollRectToVisible(convert(shown, to: scroll), animated: animated)
@@ -232,6 +234,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     }
 
     func textViewDidChange(_ field: UITextView) {
+        goesOn = false
         let before = page.text
         page.type(words)
         // iOS also calls this when it only offers a word in grey.
