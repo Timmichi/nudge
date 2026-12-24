@@ -455,6 +455,29 @@ struct NudgeUISnapshotTests {
             named: "coming-up-reminders-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// What repeats in Coming up (spec 016, rule 9; board "Exploring · repeats and new day, no date strips",
+    /// frame 12): the Repeating card shut and open, long words with several friends and no time, and days with the
+    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, the line
+    /// under long words wrapping instead of ending in "…", or the icon lost or moved from the left of the stamp or bell.
+    @Test(arguments: [ColorScheme.light, .dark], [RepeatingStates.Part.card, .long, .days])
+    func repeating(_ scheme: ColorScheme, _ part: RepeatingStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatingStates(part), named: "repeating-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// At the largest text, when it's next goes under the words, and how often is never cut. Break: it stays beside them
+    /// and squeezes them, or the line under what ends in "…".
+    @Test func repeatingLargestText() async throws {
+        let card = RepeatingCard(count: 2, isOpen: true, action: {}) {
+            RepeatRow(
+                what: "Take vitamins", detail: "Just me · Every day", next: "Next: tomorrow", time: "9 AM", people: [])
+            RepeatRow(
+                what: "Gym", detail: "With Priya · Every Tue", next: "Next: Tue, Dec 29", time: "6 PM",
+                people: [.priya])
+        }
+        try await assertSnapshot(card, named: "repeating-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// A promise's bell (spec F11, Q33; no frame): the bubble's small line with it and without. Break: the bell
     /// going from a promise with Remind me on, showing with it off, or taking the line's place.
     @Test func promiseBell() async throws {
