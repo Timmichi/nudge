@@ -25,6 +25,19 @@ describe("birthdaySaid", () => {
     expect(said("my birthday", "leo")).toBeNull();
   });
 
+  // From /code-review: "remind me to ask Leo for ideas two weeks before her birthday", after talk about Mia. Break: Leo's
+  // birthday on it, or one picked when Nudge's date is nobody's.
+  it("reads her birthday as the friend's whose day Nudge's date is", () => {
+    expect(said("two weeks before her birthday", "leo", "2027-05-02")).toMatchObject({ next: "2027-05-16", day: "2027-05-02" });
+    expect(said("her birthday", "leo", "2027-05-16")?.day).toBe("2027-05-16");
+    expect(said("two weeks before his birthday", "leo", "2027-01-22")?.next).toBe("2027-02-05");
+    expect(said("two weeks before his birthday", "leo", "2027-02-05")?.next).toBe("2027-02-05");
+    expect(said("her birthday", "leo", "2027-06-01")).toBeNull();
+    const twins = [leo, mia, { ...mia, friendId: "ana", names: ["Ana"] }];
+    expect(said("her birthday", "leo", "2027-05-16", twins)).toBeNull();
+    expect(said("her birthday", "ana", "2027-05-16", twins)?.day).toBe("2027-05-16");
+  });
+
   // Break: counted from today, or "two weeks before" lost and the reminder set for the day itself.
   it("counts back from the birthday", () => {
     expect(said("two weeks before Mia's birthday")).toEqual({ next: "2027-05-16", before: "two weeks before", day: "2027-05-02", gone: false });
