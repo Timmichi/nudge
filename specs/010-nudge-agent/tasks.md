@@ -46,6 +46,8 @@ can do. Server (S) and iOS (I) run as two tracks once F6 is merged; I1 to I4 don
   back in the box; only today's turns sent; Clear chat after its confirm; no New chat.
 - [ ] **A6. iOS: word by word, Stop, Copy and Retry.**
 - [ ] **A7. `GET /v1/knows` and the What Nudge knows page** from the menu (How you talk joins with spec 015's).
+- [x] **A8. iOS: the short consent sheet** (version 3). Shows: Allow sends 3; Settings names Voyage AI only once your
+  Allow covers it.
 Look-ups (spec, "The chat looks things up", and `tools.md`, 2026-12-22). In this order, one small PR each; L2 to L5
 change nothing the chat does until L6 offers the tools.
 - [ ] **L0. F: OK "For Tim's OK: look-ups"**: the four read tools, the six decisions, `look_up` and `ai_calls.lookups`.
