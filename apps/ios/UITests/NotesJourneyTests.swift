@@ -89,10 +89,14 @@ final class NotesJourneyTests: XCTestCase {
         undo.tap()
         XCTAssertTrue(dinner.waitForExistence(timeout: 10), "Undo should bring the note back")
 
-        // Swiped left past the line, it's deleted too.
+        // Swiped left, it stays, with Delete to tap.
         dinner.swipeLeft(velocity: .slow)
-        XCTAssertTrue(dinner.waitForNonExistence(timeout: 5), "A note swiped away should leave the list")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "A note swiped away should offer Undo")
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "A swipe should uncover Delete")
+        XCTAssertTrue(dinner.exists, "A swipe alone shouldn't delete it")
+        delete.tap()
+        XCTAssertTrue(dinner.waitForNonExistence(timeout: 5), "Delete should take the note off the list")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Delete should offer Undo")
         attachScreenshot(named: "7-swiped")
         undo.tap()
         XCTAssertTrue(dinner.waitForExistence(timeout: 10), "Undo should bring the swiped note back")
@@ -122,9 +126,15 @@ final class NotesJourneyTests: XCTestCase {
         XCTAssertEqual(note.frame.minY, place.minY, accuracy: 2, "A drag down should scroll it back to the top")
 
         let undo = app.buttons["Undo"].firstMatch
+        let delete = app.buttons["Delete"].firstMatch
         for speed in [XCUIGestureVelocity(150), .fast] {
             drag(across: -260, speed: speed)
-            XCTAssertTrue(undo.waitForExistence(timeout: 10), "A swipe left should delete it at \(speed.rawValue)")
+            XCTAssertTrue(delete.waitForExistence(timeout: 10), "A swipe should uncover Delete at \(speed.rawValue)")
+            XCTAssertFalse(undo.exists, "A swipe alone shouldn't delete it, however far")
+            attachScreenshot(named: "swiped")
+            delete.tap()
+            XCTAssertTrue(undo.waitForExistence(timeout: 10), "Delete should offer Undo")
+            attachScreenshot(named: "deleted")
             undo.tap()
             XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "Undo should bring it back")
         }

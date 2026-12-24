@@ -14,6 +14,8 @@ struct NoteListView: View {
     @Environment(ChromeState.self) private var chrome
     /// Notes is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
+    /// The note whose Delete a swipe uncovered.
+    @State private var uncovered: String?
 
     static let examples = [
         "Noah has an interview on Tuesday", "Priya can't eat peanuts", "Mom wants to see the lights",
@@ -21,6 +23,8 @@ struct NoteListView: View {
 
     var body: some View {
         ListPage(tab: .notes, toTop: chrome.notesAdded) { list }
+            // Only once it scrolls: a finger merely down on the list may be on its way to Delete.
+            .onScrollPhaseChange { _, phase in if phase == .interacting { uncovered = nil } }
             // Read whole, so a note changed or brought back elsewhere shows, however far down it is.
             .refreshable {
                 await store.sendUnsent()
@@ -28,6 +32,7 @@ struct NoteListView: View {
             }
             // Read again each time the tab shows: a note saved from the chat or another phone shows up.
             .onChange(of: shown) { _, shown in
+                uncovered = nil
                 guard shown else { return }
                 Task {
                     await store.sendUnsent()
@@ -61,9 +66,15 @@ struct NoteListView: View {
                         ForEach(day.notes) { note in
                             NoteListRow(
                                 words: note.lines.map(\.text).joined(separator: "\n"), tags: chips.tags(note.lines),
-                                dates: chips.dates(note.lines), cardEdge: NudgeSpace.l
+                                dates: chips.dates(note.lines), cardEdge: NudgeSpace.l,
+                                uncovered: Binding {
+                                    uncovered == note.id
+                                } set: { now in
+                                    if now { uncovered = note.id } else if uncovered == note.id { uncovered = nil }
+                                }
                             ) {
-                                onOpen(note)
+                                // With a Delete uncovered, a tap on any note only covers it again.
+                                if uncovered == nil { onOpen(note) } else { uncovered = nil }
                             } delete: {
                                 await store.delete(note)
                             }
@@ -82,7 +93,10 @@ struct NoteListView: View {
                 ProgressView().frame(maxWidth: .infinity).task(id: list.notes.last?.id) { await store.loadMore() }
             }
         }
+        // "Couldn't save your note" stays until it's saved, so the first note starts under it.
+        .padding(.top, store.unsaved.isEmpty ? 0 : NudgeChrome.underHeader)
         .animation(NudgeMotion.settle, value: list.notes)
+        .animation(NudgeMotion.settle, value: store.unsaved.isEmpty)
     }
 
     private func tryAgain(_ words: String, _ read: @escaping () async -> Void) -> some View {
