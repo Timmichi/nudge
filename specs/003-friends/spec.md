@@ -199,6 +199,13 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   broken promise (to confirm when F7 is built).
 - **Length:** 2 weeks, a month, 3 months, or "Until I'm ready". When it ends, the friend comes back quietly and the
   rhythm counts again from that day, so they're not overdue the moment it ends.
+- **A rhythm nudge left open when the break started** comes back as the same nudge, with the words it had, on the new
+  stretch: due a whole rhythm after the day they're back, and on Today from the day that stretch shows
+  (`specs/006-nudges`, "The rules"). Weekly Noah, back on Monday: due the next Monday, on Today from Saturday, even if
+  he was overdue before the break. Ending the break by hand gives it the new dates at once. For a break that runs to its
+  day, the nightly job does it before that day starts, and for a friend in Recently deleted then, restoring them does. A
+  nudge still waiting in the check-in for a day before the break is asked about as usual, and gets the new dates if that
+  check-in closes with no answer. Move to today puts it on Today at once, with the new due day.
 - **Friends list:** a fourth group, `taking_a_break`, last; the app shows it folded ("Taking a break (2)"), closed by
   default. Its status line is "Taking a break until Jan 5" or "Taking a break".
 - **Private:** in v1.1 a linked friend never sees it.

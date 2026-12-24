@@ -54,8 +54,9 @@ can still clear. Hidden ones (behind a promise, Not today, a break) stay `open`.
 And **`nudge_key`** (text, or empty; decided 2026-12-09, 1c D2), what a nudge from Nudge is for, so
 nothing is made twice however often the job runs:
 - `rhythm:<friend id>`, no date: unique among **open** rows only (a partial unique index). A friend has at most one
-  open rhythm nudge; when dates change (a new rhythm, a catch-up deleted, restored or added for a past day) the job
-  re-dates that one instead of making another, and once it closes the next stretch's nudge can take the key.
+  open rhythm nudge; when dates change (a new rhythm, a catch-up deleted, restored or added for a past day, a break
+  ending) the job re-dates that one instead of making another, and once it closes the next stretch's nudge can take the
+  key. Like Move to today, one that lands on a day already started can be left unanswered.
 - `birthday:<friend id>:<year>:before` or `:day`: unique among **all** rows, so an answered one never comes back
   that year. Changing a birthday re-dates that year's open birthday nudges.
 
@@ -171,7 +172,8 @@ Priya's birthday Sat Dec 19):
   the switch went off, so one already past when it went off ends too, 2026-12-13), and so do all of them when the
   friend has no birthday any more. The job makes each birthday nudge
   on the night its own day starts (`day` = 7 days before, or the birthday), never earlier, so neither waits unseen.
-- **Taking a break:** no new nudges for that friend, and their open nudges leave the board until it ends (F2).
+- **Taking a break:** no new nudges for that friend, and their open nudges leave the board until it ends (F2);
+  the rhythm nudge then gets the new stretch's dates (`specs/003-friends`, "Taking a break from a friend").
   A hidden nudge (a break, birthday nudges off) needs no answer: it never stops a day clearing.
 - **Titles from Nudge:** verb first, about 30 characters, at most 40 (F4's count); a name is allowed when it
   reads better (2026-12-09; the chip already shows who, so the prompt prefers none); "Counts as" by the
