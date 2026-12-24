@@ -3,6 +3,8 @@ import SwiftUI
 import Testing
 import UIKit
 
+@testable import Nudge
+
 /// A sheet as tall as what's on it (spec "Every sheet uses one frame"): it follows its content up and back down.
 @MainActor
 struct SheetFitTests {
@@ -47,6 +49,66 @@ struct SheetFitTests {
         opened.extra = false
         let closed = try await sheetTop(host)
         #expect(abs(closed - start) < 2, "The sheet should shrink back to where it opened, not stay at \(closed)")
+    }
+
+    // Break: a sheet with more on it than the screen has room for offers its own height and full height, which end up in
+    // the same place. A swipe down moved it from one to the other, so it sprang back and never closed. And one that
+    // offers full height alone: iOS draws it edge to edge, where every sheet opens floating.
+    @Test(arguments: [200, 2000] as [CGFloat])
+    func aSheetOffersItsOwnHeightAndFullHeight(content: CGFloat) async throws {
+        let heights = try await heightsOffered {
+            NudgeSheet(title: "Your streak") {
+                Color.clear.frame(height: content)
+            } footer: {
+                EmptyView()
+            }
+        }
+        #expect(heights.count == 2, "Offered: \(heights)")
+        #expect(Set(heights).count == heights.count, "Two of these are the same place: \(heights)")
+    }
+
+    // Break: the same place twice, on a real page. The streak sheet is taller than an iPhone 13 mini at the usual text
+    // size, and than an iPhone 18 Pro with large text.
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
+    func theStreakSheetNeverOffersTheSamePlaceTwice(_ size: DynamicTypeSize) async throws {
+        let json = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
+            accessToken: { realToken })
+        // Without this the sheet would show its short "couldn't load" and pass.
+        try #require(await StreakRead.load(from: api, today: "2026-12-23") != nil)
+        let heights = try await heightsOffered {
+            StreakSheet(api: api, today: "2026-12-23").environment(\.dynamicTypeSize, size)
+        }
+        #expect(Set(heights).count == heights.count, "Two of these are the same place: \(heights)")
+    }
+
+    /// The heights a sheet offers once it has settled, none taller than this screen has room for.
+    private func heightsOffered(@ViewBuilder by sheet: @escaping () -> some View) async throws -> [CGFloat] {
+        let host = UIHostingController(rootView: Color.clear.nudgeSheet(isPresented: .constant(true)) { sheet() })
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            host.dismiss(animated: false)
+            window.isHidden = true
+        }
+        _ = try await sheetTop(host)
+        let presented = try #require(host.presentedViewController?.sheetPresentationController)
+        let room = Room(window: window)
+        return presented.detents.compactMap { $0.resolvedValue(in: room) }.map { min($0, room.maximumDetentValue) }
+    }
+
+    /// The screen between its safe areas: the most a sheet can take.
+    private final class Room: NSObject, UISheetPresentationControllerDetentResolutionContext {
+        let containerTraitCollection: UITraitCollection
+        let maximumDetentValue: CGFloat
+
+        init(window: UIWindow) {
+            containerTraitCollection = window.traitCollection
+            maximumDetentValue = window.bounds.height - window.safeAreaInsets.top - window.safeAreaInsets.bottom
+        }
     }
 
     /// Where the presented sheet's top edge is on screen, once it has stopped moving.

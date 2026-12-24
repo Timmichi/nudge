@@ -709,6 +709,16 @@ struct SheetFit: Equatable {
     var swipeOpens = false
     /// Typed in since it opened: it stays at the height it has now until it closes.
     var held = false
+
+    /// The height it opens at: the one it asked for, stopping half a point short of all the room a sheet can take (the
+    /// screen between its safe areas). Any taller, its own height and full height are the same place, and a swipe down
+    /// moves it from one to the other and never closes it.
+    @MainActor var opensAt: CGFloat {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let window = scenes.compactMap(\.keyWindow).first else { return height }
+        let room = window.bounds.height - window.safeAreaInsets.top - window.safeAreaInsets.bottom
+        return min(height, room - 0.5)
+    }
 }
 
 extension EnvironmentValues {
@@ -813,7 +823,7 @@ private struct SheetHeight<Sheet: View>: View {
     private var fitted: PresentationDetent {
         switch height {
         case .full: .large
-        case .fit: content.height > 0 ? .height(content.height) : .medium
+        case .fit: content.height > 0 ? .height(content.opensAt) : .medium
         }
     }
 }
