@@ -638,6 +638,62 @@ final class ReminderJourneyTests: XCTestCase {
         attachScreenshot(named: "14-pings-in-tray")
     }
 
+    /// Spec 012, "Change it in the row": Undo tapped while the time is picked closes the small tray, since the day it's on
+    /// is the one the reminder is about to leave. Break: the small tray staying open, and ✓ putting a ping on that day.
+    /// Between 3 AM and 11 PM, so tonight's ping is still to come.
+    @MainActor
+    func testUndoClosesTheTimeBeingPicked() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        let plus = app.buttons["New reminder"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "Signing in should land on Today")
+        plus.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The keyboard should come up in WHAT")
+        app.typeText("Water the plants")
+        // For tomorrow, with a ping tonight: in today's tray, and still there once it's moved to today.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Which day is it for?"].waitForExistence(timeout: 5), "The day page should open")
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+        let day = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", tomorrow.formatted(.dateTime.month(.wide).day()))
+        ).firstMatch
+        if !day.exists { app.buttons["Next month"].tap() }
+        day.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose'")).firstMatch.tap()
+        let add = app.buttons["Add a ping"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "The card should offer a ping")
+        add.tap()
+        tapOnceStill(app.buttons["The day before"])
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "11")
+        app.pickerWheels.element(boundBy: 2).adjust(toPickerWheelValue: "PM")
+        tapOnceStill(app.buttons["Keep it"])
+        app.buttons["Save reminder"].tap()
+        let button = app.buttons["Reminders, 1 left"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Tonight's ping should put it in today's tray")
+        XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
+        button.tap()
+
+        app.buttons["Water the plants"].press(forDuration: 1.0)
+        tapOnceStill(app.buttons["Change the day"])
+        XCTAssertTrue(app.staticTexts["Changing the day"].waitForExistence(timeout: 5), "The day tray should open")
+        // The small tray's tile is the lowest with its name: Today's own strip has the day too.
+        let today = Date.now.formatted(.dateTime.weekday(.wide))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", today)).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }?.tap()
+        tapOnceStill(app.buttons["Keep it"])
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The pill should have Undo")
+        app.buttons.matching(identifier: "reminder-row-time").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "Its day should open the tray")
+        undo.tap()
+        XCTAssertTrue(app.buttons["Keep it"].waitForNonExistence(timeout: 5), "Undo should close the small tray")
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings '")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "Undo should put back tomorrow and tonight's ping")
+        attachScreenshot(named: "15-undo-while-picking")
+    }
+
     /// "Thursday" for the day two days from now.
     private static func dayName(inDays days: Int) -> String {
         let day = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
