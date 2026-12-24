@@ -7,6 +7,11 @@ so the top half is for a person. Technical detail goes at the bottom. Delete any
 
 <!-- What changes, said so someone who doesn't read code understands it. It should stand on its own. -->
 
+## What you'll notice in the app
+
+<!-- One plain line. TestFlight shows it with the build, for example "Reminders: a long tray scrolls wherever you start".
+     If nobody using Nudge would see a difference, write "Nothing" instead of deleting this section. -->
+
 ## Why
 
 <!-- The problem this solves, in plain words. -->

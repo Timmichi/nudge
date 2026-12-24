@@ -358,6 +358,7 @@ jobs:
     permissions:
       contents: read
       actions: read # testflight-staging.yml checks whether a newer run has uploaded
+      pull-requests: read # and says in TestFlight what changed
     uses: ./.github/workflows/testflight-staging.yml
     # Passed by name, as for publish-image above.
     secrets:

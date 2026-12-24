@@ -140,7 +140,7 @@ jobs:
     # (plan.md "promote.yml", task 24). Naming `production` for its secrets asks for the founder's approval again.
     needs: [target, api]
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75 # 60 for the upload, 15 for its note
     # The api job's queue: no production deploy can run between "is this still what production runs?" and the
     # upload. An upload is never cancelled halfway.
     concurrency:
@@ -153,6 +153,7 @@ jobs:
     permissions:
       contents: read
       deployments: read # what production runs now
+      pull-requests: read # what changed, and what is still in progress
     defaults:
       run:
         working-directory: app
@@ -226,3 +227,20 @@ jobs:
           # Promote's run number, plus the attempt: higher than every earlier upload, given the check above.
           BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: scripts/ios-archive.sh production
+      # TestFlight's "What to Test" (plan.md "TestFlight"). A step here, not a job of its own as on staging: another job
+      # that names `production` would ask for the founder's approval a third time. The build is already uploaded, so a
+      # note that fails doesn't fail Promote. 15 minutes at most, because the next Promote, perhaps a rollback, waits
+      # for this job; the next build's note lists what a missed one would have.
+      - name: Say in TestFlight what changed
+        if: steps.current.outputs.upload == 'true'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+          SHA: ${{ needs.target.outputs.sha }}
+          FIRST_SINCE: fc14cca7f5320b2003beed6529e6f391c6e27c4e # Promote's last build before notes began
+        run: node ../tools/scripts/testflight-notes.mjs so.trynudge.app "$BUILD" "$SHA"
