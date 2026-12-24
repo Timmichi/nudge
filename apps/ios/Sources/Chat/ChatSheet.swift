@@ -24,6 +24,8 @@ struct ChatSheet: View {
     let close: () -> Void
     /// The box has the keyboard, for your message or, while a card's words or Details are open, for them.
     @FocusState private var typing: Bool
+    /// In a feedback card's own field, not the box.
+    @FocusState private var typingFeedback: Bool
     /// It had it when they opened: ✓, × and Return leave it up.
     @State private var wasTyping = false
     @State private var suggestions: [String] = []
@@ -69,8 +71,7 @@ struct ChatSheet: View {
     /// The chat is scrolling itself to the newest exchange. On the way it's briefly far from its end, which is no
     /// reason for ⌄, or for counting the answer as new.
     @State private var following = false
-    /// Where the chat was as a finger began to move it, while the finger does.
-    @State private var dragFrom: CGFloat?
+    @State private var drag = DragRule()
     @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
@@ -193,7 +194,11 @@ struct ChatSheet: View {
                     geometry.contentOffset.y,
                 ]
             } action: { _, sizes in
-                if typing, let dragFrom, sizes[2] < dragFrom - NudgeSpace.m { typing = false }
+                // With a Bluetooth keyboard there's nothing to put away, and the box keeps taking your typing.
+                if drag.moved(to: sizes[2], fromBottom: sizes[0]), bottomInset > Self.keyboardFloor {
+                    typing = false
+                    typingFeedback = false
+                }
                 // Any sooner, the exchange gets short before the keyboard's room is there, and the chat slides back.
                 // Until it's short, its empty end is no reason for ⌄.
                 if viewport > height {
@@ -204,7 +209,7 @@ struct ChatSheet: View {
             }
             .onScrollPhaseChange { before, phase, context in
                 if phase == .idle || phase == .interacting { following = false }
-                dragFrom = phase == .interacting ? context.geometry.contentOffset.y : nil
+                drag.held(phase == .interacting, at: context.geometry.contentOffset.y)
                 // "Earlier" asks for a line a short history can't bring down to the box. iOS stops at the top, and
                 // asked again the next time anything changed, which moved the chat: the top is where it stays.
                 let top = context.geometry.contentOffset.y + context.geometry.contentInsets.top
@@ -692,7 +697,9 @@ struct ChatSheet: View {
                         words
                     } set: {
                         store.editFeedback(id, words: $0)
-                    }, axis: .vertical)
+                    }, axis: .vertical
+                )
+                .focused($typingFeedback)
             }
         } footer: {
             NudgeButton("Send feedback", systemImage: "paperplane") {
