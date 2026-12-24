@@ -447,6 +447,20 @@ struct NudgeUISnapshotTests {
             }, named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
     }
 
+    /// When a repeat ends (`specs/016-repeats/spec.md`, rule 1; the board's frame 4), then at the largest text. Break:
+    /// the picked day or Never losing its maroon, days before the first one looking open to a tap, or a month of six
+    /// weeks taller than one of five, so the tray jumps.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func endsCalendar(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            EndsCalendarStates(), named: "ends-calendar-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func endsCalendarLargestText() async throws {
+        try await assertSnapshot(
+            EndsCalendarStates(), named: "ends-calendar-largest-text", .light, typeSize: .accessibility3)
+    }
+
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
     /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
     /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +

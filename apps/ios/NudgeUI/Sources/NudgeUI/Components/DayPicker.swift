@@ -62,6 +62,18 @@ public enum LocalDay {
     }
 }
 
+/// The letters over a month's days, Monday first.
+struct WeekdayLetters: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
+                Text(letter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// Picks a promise's day on a month calendar that shows what's already on each day (board "Exploring · F4 promises",
 /// c, round 2: faces option 1 and maroon option 4, picked 2026-12-07): each day shows two faces, then "+3"; the day
 /// picked is maroon. Under it, what's on that day, three at first, or "Nothing on Sun 20 yet." so the list never
@@ -129,12 +141,7 @@ public struct DayPicker: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             header
-            HStack(spacing: 0) {
-                ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
-                    Text(letter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
+            WeekdayLetters()
             if folded { weekRow } else { monthRows }
             list
         }
