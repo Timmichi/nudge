@@ -15,4 +15,11 @@ extension NudgeUISnapshotTests {
     @Test func noteRowLargeText() async throws {
         try await assertSnapshot(NoteRowStates(), named: "note-row-large-text", .light, typeSize: .accessibility2)
     }
+
+    /// Break: an example stretched across the page, or its words cut.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func noteExamples(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NoteExamplesStates(), named: "note-examples-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
 }
