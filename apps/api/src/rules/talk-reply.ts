@@ -67,10 +67,13 @@ const CLAIMS = [
   /\b(?:it|that|this)(?:'s| is)\s+(?:now\s+)?on your calendar\b/i,
 ];
 
+// "Or tell me the date and I'll make a reminder.": an offer that waits for you, which claims nothing.
+const WAITS_FOR_YOU = /(?<=^|[.!?]\s+)(?:or )?tell me [^.!?]* and I'll make a reminder(?=[.!?]|$)/gi;
+
 // Whatever is saved: a true "Your reminder is set for 4 PM" goes too, since code can't tell it from a false one
 // (2026-12-23). "You have a reminder at 4 PM" says the same and claims nothing.
 export function claimsSave(reply: string): boolean {
-  const words = reply.replaceAll("’", "'");
+  const words = reply.replaceAll("’", "'").replace(WAITS_FOR_YOU, "");
   return CLAIMS.some((claim) => claim.test(words));
 }
 

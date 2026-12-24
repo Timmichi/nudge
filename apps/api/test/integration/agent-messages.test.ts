@@ -24,7 +24,7 @@ const reply = (json: unknown): Message =>
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
 // The next call fails (Anthropic unreachable) when set; each answer waits `slow` ms.
-const fake = { failNext: false, slow: 0 };
+const fake = { failNext: false, slow: 0, cards: null as unknown[] | null };
 const ai: Ai = {
   ask: async (request) => {
     sent.push(request);
@@ -40,7 +40,7 @@ const ai: Ai = {
     const dinner = { kind: "promise", ref, what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "" };
     // Noah is the user's first friend, f1.
     const card = { ...dinner, friends: [{ name: "Noah", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
-    return reply(formAnswer({ kind: "cards", cards: [card] }));
+    return reply(formAnswer({ kind: "cards", cards: fake.cards ?? [card] }));
   },
   report: () => undefined,
 };
@@ -224,6 +224,10 @@ describe("POST /v1/agent/messages", () => {
 
     expect((await change(leo, { birthdayNudges: false })).statusCode).toBe(200);
     expect((await aboutSent("And Leo's birthday?")).about).toMatchObject({ birthdayNudges: "none: birthday nudges are off for Leo" });
+    // Break: a card for a friend whose name you misspelled asks when, though it's Leo's birthday it says.
+    fake.cards = [{ kind: "reminder", ref: "", what: "Leo's birthday", details: "", friend: { name: "Leoo", friend: "f1", between: [] }, happensOn: "Leoo's birthday", happensOnAsDate: "2031-08-19", dayFromNote: 0, pings: [], needed: [] }];
+    const told = await tell(a, { text: "Remind me about Leoo's birthday" }).finally(() => (fake.cards = null));
+    expect(told.json()).toMatchObject({ answer: { cards: [{ friendIds: [leo], happensOn: "2031-08-19", needed: [] }] } });
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order

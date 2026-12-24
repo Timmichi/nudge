@@ -4,6 +4,7 @@
 // list it was sent. A person it picked no friend for, or a friend not on that list, comes back in unknownNames, so the
 // card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
 // app couldn't save throws the whole answer away.
+import { birthdaySaid, type BirthdaySaid, type KnownBirthday } from "../../rules/birthday-words.js";
 import { agreedDay, agreedTime, dayFor, dayGuessed, isDay, miscounted, monthFirstIfThisMonth, pingBefore, pingDayFor, movedBy, timeGuessed } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
@@ -187,6 +188,8 @@ interface Context {
   names: string[];
   // Your messages in this chat, this one last, for a weekday typed in it (rules/day-words.ts, miscounted).
   yours: string[];
+  // The birthdays saved for the friends the chat is about.
+  birthdays: KnownBirthday[];
 }
 
 // The friends Nudge picked, by id, and the names of people it picked no friend on the list for. A blank name with no
@@ -364,13 +367,55 @@ function withoutDayPings(card: ReminderForm, from: string, context: Context): Re
   return { ...card, happensOn, happensOnAsDate: happensOnAsDate ?? null, pings: pings.filter((p) => !untimed.includes(p) || !onlyItsDay(p)) };
 }
 
-function checkedCard(form: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
-  if (form.kind === "note") {
-    const { ids, unknown } = matched(form.friend === null ? [] : [form.friend], context.friends);
-    const line = shortened(put(form.line), fitsNote, whole);
+// The card with a friend's birthday in its words as the saved date ("Mia's birthday", "two weeks before her birthday").
+// A reminder counted back from a birthday is for the birthday, with that ping: so is one whose only words are "two weeks
+// before Mia's birthday", as "the day before" a plan is (Tim, 2026-12-23).
+function withBirthdays<T extends Exclude<CardForm, { kind: "note" }>>(card: T, context: Context): T {
+  if (context.birthdays.length === 0) return card;
+  const { ids } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
+  const own = ids.length === 1 ? (ids[0] ?? null) : null;
+  const read = (words: string | null, asDate: string | null | undefined) =>
+    given(words) === null ? null : birthdaySaid(words ?? "", { own, modelDay: given(asDate), known: context.birthdays, today: context.today });
+  const pings = card.pings.map((ping) => ({ ping, said: read(ping.day, ping.dayAsDate) }));
+  // A ping's words, counted from the card's own day when that is the birthday.
+  const pingsOn = (day: string | null): PingForm[] =>
+    pings.map(({ ping, said }) => (said === null ? ping : { ...ping, day: said.next === day && said.before !== null ? said.before : said.day }));
+  if (card.kind === "promise") {
+    const said = read(card.day, card.dayAsDate);
+    // A day already gone by is left as words no one can read, so the card asks which day.
+    return said === null || said.gone ? { ...card, pings: pingsOn(null) } : { ...card, day: said.day, dayFromNote: 0, pings: pingsOn(said.day) };
+  }
+  const said = read(card.happensOn, card.happensOnAsDate);
+  if (said === null && given(card.happensOn) !== null) return { ...card, pings: pingsOn(null) };
+  const countsBack = (s: BirthdaySaid | null) => s !== null && s.before !== null;
+  // "Two weeks before" on its own beside the day "two weeks before Mia's birthday" is that same day, never two weeks more.
+  const saysAgain = ({ day, dayAsDate }: PingForm) =>
+    said !== null && / before$/i.test(day.trim()) && agreedDay(pingDayFor(day, context.today, said.next), given(dayAsDate)) === said.day;
+  const from = pings.length === 0 || pings.some((p) => saysAgain(p.ping)) ? said : (pings.find((p) => countsBack(p.said))?.said ?? null);
+  if (from === null || !countsBack(from)) {
+    return said === null ? { ...card, pings: pingsOn(null) } : { ...card, happensOn: said.day, dayFromNote: 0, pings: pingsOn(said.day) };
+  }
+  const only: PingForm[] = [{ day: from.before ?? "", dayAsDate: card.happensOnAsDate ?? null, time: null }];
+  // Nudge's date for "two weeks before…" is the ping's, so it isn't checked against the birthday.
+  const happensOnAsDate = countsBack(said) ? null : (card.happensOnAsDate ?? null);
+  // "That day" beside it is the day counted back, never the birthday the card moves to.
+  const thatDay = (ping: PingForm) => countsBack(said) && /^(?:that|(?:the )?same) (?:day|morning|afternoon|evening)$/i.test(ping.day.trim());
+  const moved = pingsOn(from.next).map((ping) => (thatDay(ping) ? { ...ping, day: said?.day ?? ping.day } : ping));
+  // "Two weeks and one week before", with the first written as the reminder's day: it's a ping too, never lost.
+  if (countsBack(said) && !pings.some((p) => p.said?.day === said?.day || saysAgain(p.ping) || thatDay(p.ping))) {
+    moved.unshift({ day: said?.day ?? "", dayAsDate: card.happensOnAsDate ?? null, time: null });
+  }
+  return { ...card, happensOn: from.next, happensOnAsDate, dayFromNote: 0, pings: pings.length === 0 ? only : moved };
+}
+
+function checkedCard(written: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
+  if (written.kind === "note") {
+    const { ids, unknown } = matched(written.friend === null ? [] : [written.friend], context.friends);
+    const line = shortened(put(written.line), fitsNote, whole);
     if (length(line) < 1) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
+  const form = withBirthdays(written, context);
   // Words from a saved note count from the day it was written; a note number that wasn't sent is no day.
   const from = form.dayFromNote == null || form.dayFromNote === 0 ? context.today : (context.noteDays[form.dayFromNote - 1] ?? null);
   const card = form.kind === "reminder" && from !== null ? withoutDayPings(form, from, context) : form;

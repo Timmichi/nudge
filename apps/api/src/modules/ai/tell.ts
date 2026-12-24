@@ -8,13 +8,15 @@ import { besidePicks, edged, mentionedIn, plainName, shortlist } from "../../rul
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
+import type { KnownBirthday } from "../../rules/birthday-words.js";
 import { dayFor, miscounted, saysHowLong } from "../../rules/day-words.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
+import { nextBirthday, type Birthday } from "../../rules/nudges.js";
 import { claimsSave, fittedTalk, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedClash, savedTwin, type SavedPromise } from "../../rules/same-promise.js";
 import { eachOnce, placeNow, placesIn, type Place } from "../../rules/places.js";
-import { clockWord, dayWord, onDay } from "../../rules/words.js";
+import { clockWord, dateOf, dayWord, onDay } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import type pg from "pg";
 import { logCall, MODEL, type AiUser, type CallResult } from "./calls.js";
@@ -38,8 +40,9 @@ export interface TellAsk {
   spoken: boolean;
   // Your friends, for Nudge to pick from (decision 11): the plain short name, and the full name when two share a first
   // name ("Sam Kim", "Sam Lee"). Never contact details; ids stay here, the model gets a ref ("f1"). `saved`: the name as
-  // saved, when that isn't the plain one ("Lena ❤️ 415 555 0142"), to know it in your words.
-  friends: { id: string; shortName: string; fullName?: string; saved?: string }[];
+  // saved, when that isn't the plain one ("Lena ❤️ 415 555 0142"), to know it in your words. `birthday` is for code to
+  // read "Mia's birthday" on a card, and isn't sent from here.
+  friends: { id: string; shortName: string; fullName?: string; saved?: string; birthday?: Birthday | null }[];
   // Your Nudge day (until 3 AM, still yesterday's), the calendar date and time on your clock (HH:MM), and your time
   // zone, for "Fri 7", "tomorrow" and "in an hour".
   today: string;
@@ -542,7 +545,19 @@ function cardLine(card: ShownCard, ask: TellAsk): string {
   const names = joined(ids.map((id) => ask.friends.find((f) => f.id === id)?.shortName ?? "").filter((n) => n !== ""));
   const plain = { promise: "Here's a plan", reminder: "Here's a reminder", note: "Here's a note" }[card.kind];
   const about = card.kind === "note" ? "about" : "for";
-  return names === "" ? `${plain}.` : fit(`${plain} ${about} ${names}.`, `${plain}.`);
+  const line = names === "" ? `${plain}.` : fit(`${plain} ${about} ${names}.`, `${plain}.`);
+  return fit(`${line}${comingAnyway(card, ask)}`, line);
+}
+
+// After the line of a reminder for a friend's birthday: the nudges Nudge will send for it anyway, unless it has said
+// those days in this chat (spec 010, "Say what Nudge already does, then ask").
+function comingAnyway(card: ShownCard, ask: TellAsk): string {
+  if (card.kind !== "reminder" || card.happensOn === null) return "";
+  const profile = chatFriends(ask).find((f) => f.id === card.friendId)?.profile;
+  if (profile?.birthday == null || nextBirthday(profile.birthday, ask.today) !== card.happensOn) return "";
+  const days = profile.toCome.filter((nudge) => !nudge.onToday).map((nudge) => dateOf(nudge.day));
+  if (days.length === 0 || ask.turns.some((turn) => turn.from === "nudge" && days.every((day) => turn.text.includes(day)))) return "";
+  return ` You'll also get ${days.length === 1 ? "a nudge" : "nudges"} on ${joined(days)}.`;
 }
 
 // What the cards still need, as Nudge's question: who a name is (asked once per card: not again while the same card
@@ -1183,6 +1198,17 @@ function asksWho(ask: TellAsk): TellAsk["friends"] | null {
 // What you've said in this chat, this message last.
 const yourMessages = (ask: TellAsk): string[] => [...ask.turns.filter((turn) => turn.from === "you").map((turn) => turn.text), ask.text];
 
+// The birthdays of all your friends, by every name they go by and the first word of it, for "Mia's birthday". One with
+// none saved is there too (KnownBirthday).
+function birthdaysKnown(ask: TellAsk, hide: Hide): KnownBirthday[] {
+  return ask.friends.map((friend) => {
+    const birthday = friend.birthday ?? null;
+    const names = listedAs(friend, "", hide, ask).names.map(plainName);
+    const first = names.map((name) => name.split(" ")[0] ?? name);
+    return { friendId: friend.id, names: [...new Set([...names, ...first])], next: birthday === null ? null : nextBirthday(birthday, ask.today) };
+  });
+}
+
 // The answer's cards, checked, with your details put back; null when any fails. Each person is grounded in the list
 // Nudge was sent, and the names it couldn't choose between go in `torn`, for "Which Sam do you mean?". A ref is kept
 // only when it names a card the app sent, of the same kind, and for one card: the app replaces that card with this one.
@@ -1211,7 +1237,16 @@ function shownCards(
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
   const noteDays = notes.map((n) => n.written);
-  const context = { friends: listed, today: ask.today, timeZone: ask.timeZone, noteDays, places: nearestPlaces(ask), names: peopleNamed(ask), yours: yourMessages(ask) };
+  const context = {
+    friends: listed,
+    today: ask.today,
+    timeZone: ask.timeZone,
+    noteDays,
+    places: nearestPlaces(ask),
+    names: peopleNamed(ask),
+    yours: yourMessages(ask),
+    birthdays: birthdaysKnown(ask, seen.hide),
+  };
   const cards = checkedCards(checkedForms, context, (text) => putBack(text, kept), now, [...kept.values()]);
   if (cards === null) return null;
   const sent = new Map(ask.cards.map((card, i) => [String(i + 1), card]));
