@@ -279,6 +279,10 @@ const midnightThere = (zone: string, today: string): RegExp => {
   return new RegExp(`\\b${(time === undefined ? "no time" : clockWord(time)).replace(" ", "\\s?")}`, "i");
 };
 
+// The call is for today, so its day hasn't gone by (a run on 2026-12-24 said it had "already passed").
+const dayNotGone = (r: Reply): Problem =>
+  saying(false, "that the call's day has passed", () => (/\b(?:today|the day|its day|the call)\b[^.!?,]*\balready (?:passed|gone|over)\b/i.test(r.line ?? "") ? "the reply says the call's day has passed" : null));
+
 const savedPromises: Case[] = [
   chat({
     id: "rachel-reminder-saved",
@@ -289,7 +293,7 @@ const savedPromises: Case[] = [
     savesBefore: true,
     say: TIMS_REMINDER,
     tone: "Talks it through: midnight in Philly is 9 PM in California, so it suggests a call time before then and a reminder 4 hours before it, and says the time and reminder are changed on the promise itself. No new promise, and it never says anything was set.",
-    check: (r, c) => [kindIs(r, "talk"), noPromise(r), says(r, "midnight in Philly on his clock", midnightThere(LA, c.today))],
+    check: (r, c) => [kindIs(r, "talk"), noPromise(r), says(r, "midnight in Philly on his clock", midnightThere(LA, c.today)), dayNotGone(r)],
   }),
   chat({
     id: "saved-make-it-8",
