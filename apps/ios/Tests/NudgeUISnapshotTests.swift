@@ -557,6 +557,20 @@ struct NudgeUISnapshotTests {
             named: "streak-milestone-\(days)-\(step)", .light)
     }
 
+    /// A pill over someone's own long words, and over a line of the app's own (Tim, 2026-12-24). Break: their words
+    /// wrapping again, which makes the pill taller and moves its Undo down, or the app's own line cut, so it no longer
+    /// says what to do.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func toastOwnWords(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ToastOwnWordsStates(), named: "toast-own-words-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func toastOwnWordsLargestText() async throws {
+        try await assertSnapshot(
+            ToastOwnWordsStates(), named: "toast-own-words-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Seconds a picture may take to render. A normal one takes under 2.
     private static let renderLimit = 60
 
