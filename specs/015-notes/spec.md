@@ -13,17 +13,25 @@ notes look-up (spec 010, "The chat looks things up").
 
 ## One running list (Tim, 2026-12-22)
 
-Board "Exploring · notes as one list" (DECIDED). This is the rule wherever a passage below still speaks of a page a day.
+Board "Exploring · Notes, every step" (2026-12-23). This is the rule wherever a passage below still speaks of a page a day.
 It's built last of the four rules, after the note titles are gone (#873, #874, #875). Until then the "Tables" and
 "Routes" below describe the app as it is; the new ones are shown to Tim before they're built.
 
 - **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
 - **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
-- **A composer at the top** asks "What's new with your friends?", with the mic. As you write, chips show the friends and
-  dates Nudge spotted. Save adds the note to the top of the list.
-- **Tap a face** in the row under it to see only that friend's notes; the composer then asks "What's new with Noah?".
-  Everyone goes back to the whole list.
-- **A long note is cut short with "More"** and opens on its own screen.
+- **New note** is a glass button at the bottom right, right of the action bar's orb. Scrolling folds it to its pencil, as
+  the tabs fold. + Note on Today opens the same page.
+- **It opens a blank page** with the keyboard up, asking "What's new with your friends?", with the mic.
+- **A note saves itself as you type.** "Saved" shows by the day once the server has the words, never before. There is no
+  Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and
+  are sent later.
+- **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
+  at its right and its date under it, no name tags.
+- **A long note is cut short with "More".** Tap any note to read or change it on its own page.
+- **Delete a note** from its ··· menu, or swipe its row left, the same swipe as a reminder's. "Deleted · In Recently
+  deleted for 30 days" offers Undo.
+- **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its
+  words, to change.
 - **Notes are opened, saved and deleted one by one,** not by day, and the list can be asked for one friend's notes.
 - **Existing day pages become one note each,** with their date, lines and tags.
 - What the AI reads doesn't change: lines, each with the day it was written.
@@ -336,7 +344,7 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
 
 ## What you can do when F8 is done
 
-1. **Open Notes and write what's new** in the composer ("One running list"). A line ends at a line break. Any note
+1. **Tap New note and write what's new** ("One running list"). A line ends at a line break. Any note
    can be edited.
 2. **Write "Priya got the Figma job"** and Priya's tag appears on the line. Tap a tag to remove or change it. Tap the
    empty tag spot at the end of a line to add one: your friends, with **Me** at the top for a line about yourself.
