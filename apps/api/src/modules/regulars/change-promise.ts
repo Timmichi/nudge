@@ -58,7 +58,7 @@ export async function changePromises(
     friendIds === undefined ? null : [...friendIds, ...before.friendIds.filter((id) => !isLive(id))],
   );
   const open = await openDates(db, person.id, before.id, today);
-  for (const { bubble, day } of remade ? await keepNamed(db, "bubbles", before.id, open, repeat, today) : open) {
+  for (const { bubble, day } of remade ? await keepNamed(db, "bubbles", before.id, open, repeat) : open) {
     await writeBubble(db, bubble.id, {
       // Nothing when the kind you gave this one by itself has no place.
       ...placeAfter(bubble, sent),
