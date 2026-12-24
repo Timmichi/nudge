@@ -77,7 +77,8 @@ private struct GrowingPage<Page: View>: ViewModifier {
             let page = pageRect(proxy)
             let source = local(from, in: proxy)
             ZStack(alignment: .top) {
-                NudgeColor.underPage.opacity(grown).ignoresSafeArea()
+                // Taps beside the page stop here; its dim is drawn with the glass.
+                Color.clear.ignoresSafeArea()
                     .contentShape(Rectangle())
                     .accessibilityHidden(true)
                 self.page()
@@ -216,7 +217,8 @@ private struct Growing: ViewModifier, @MainActor Animatable {
     }
 }
 
-/// The page's glass, growing and fading in as the page on it does.
+/// The page's glass, growing and fading in as the page on it does, and the dim over what's around it. The dim stops at
+/// the page's edge: under the glass it would be blurred in and turn it grey.
 private struct GrowingGlass: View, @MainActor Animatable {
     let from: CGRect
     let to: CGRect
@@ -229,9 +231,18 @@ private struct GrowingGlass: View, @MainActor Animatable {
     }
 
     var body: some View {
-        NudgeChatPage(
-            shape: GrowShape(from: from, to: to, grown: fadeOnly ? 1 : grown),
-            seen: Growing.seen(grown, fadeOnly: fadeOnly))
+        let shape = GrowShape(from: from, to: to, grown: fadeOnly ? 1 : grown)
+        ZStack {
+            Path { around in
+                // A page taller above and below, so it still covers the screen when the page is dragged down.
+                around.addRect(to.insetBy(dx: 0, dy: -to.height))
+                around.addPath(shape.path(in: to))
+            }
+            .fill(NudgeColor.underPage.opacity(grown), style: FillStyle(eoFill: true))
+            NudgeChatPage(shape: shape, seen: Growing.seen(grown, fadeOnly: fadeOnly))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
