@@ -134,6 +134,22 @@ import Testing
         #expect(transport.requests.filter { $0.method == .post }.count == 3)
     }
 
+    // From /code-review: the card's change can't be saved either, so the reminder still has the words the promise is made
+    // from. Break: Try again no longer making the promise.
+    @Test func aCardsChangeThatIsNotSavedLeavesThePromiseToTryAgain() async throws {
+        let (store, transport) = await asked("Call Sam", then: Array(repeating: .offline, count: 9))
+        Task { await store.promiseAsked(on: "2026-12-22") }
+        #expect(await eventually { store.pill?.kind == .couldntSave && store.question == nil })
+        let words = ReminderDraft(what: "Call Sam about Friday", friendId: "sam", happensOn: nil, pings: [])
+        guard case .failed = await store.sendChange(reminder("Call Sam"), to: words) else {
+            Issue.record("the change was saved")
+            return
+        }
+        #expect(store.pill?.kind == .couldntSave)
+        await store.tryAgain()
+        #expect(transport.requests.filter { $0.method == .post }.count == 6)
+    }
+
     // Try again is sending something else first when you change the reminder. Break: the promise still going out after it,
     // from the old words.
     @Test func changingTheReminderWhileTryAgainIsSendingEndsItToo() async throws {

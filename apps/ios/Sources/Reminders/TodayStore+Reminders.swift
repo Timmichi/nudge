@@ -139,7 +139,13 @@ extension TodayStore {
     /// Before a change to it is sent: what the change would undo, or make the server refuse, goes. Remind me's Undo
     /// stays, since it deletes the reminder, changed or not.
     private func dropBeforeChange(of id: String) {
-        dropStale(of: id)
+        dropRetries(of: Self.promise(insteadOf: id))
+        dropMovesUndo(of: id)
+    }
+
+    /// A move's Undo, on the pill or waiting for Try again: the change ends it on the server.
+    private func dropMovesUndo(of id: String) {
+        dropRetries(of: Self.undoing(id))
         if pill?.undo?.reminder != .made { dropUndo(for: id) }
     }
 
@@ -176,6 +182,7 @@ extension TodayStore {
         // An older Undo or Try again would no longer fit.
         dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
+        dropRetries(of: Self.undoing(reminder.id))
         // Nothing but swipes since the one on its way: this one goes in its place in line, if it still has to.
         if let last = answering[reminder.id], last.turn === line[reminder.id] {
             answering[reminder.id]?.done = done
@@ -189,15 +196,20 @@ extension TodayStore {
         await sending.value
     }
 
-    private func send(_ reminder: ReminderItem, _ done: Bool, in turn: ReminderTurn, undoing: String? = nil) async {
+    private func send(_ reminder: ReminderItem, _ asked: Bool, in turn: ReminderTurn, undoing: String? = nil) async {
         let id = reminder.id
         await turn.comes()
+        // Swiped again while it waited: only the last swipe is sent.
+        let done = answering[id].flatMap { $0.turn === turn ? $0.done : nil } ?? asked
+        let undoing = done == asked ? undoing : nil
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
-        let saved = await save(
-            done ? "Reminder done" : "Reminder not done", hiding: nil, bubble: id,
+        var last = false
+        await save(
+            done ? "Reminder done" : "Reminder not done", hiding: nil, bubble: id, turn: turn,
+            answered: { last = self.settled(reminder, done, in: turn) },
             again: { [weak self] in await self?.answer(reminder, done: done) },
-            wanted: { answering[id]?.turn === turn && answering[id]?.done == done && !saving.contains(id) },
+            wanted: { last && !saving.contains(id) },
             { [api] in
                 if let undoing { return await ReminderCalls.undo(api, id: id, actionId: undoing) }
                 return done
@@ -207,17 +219,15 @@ extension TodayStore {
             then: { [weak self] _ in
                 guard let self else { return }
                 self.savedDone(id, done)
-                guard self.settled(reminder, done, in: turn), done, !self.saving.contains(id) else { return }
+                guard last, done, !self.saving.contains(id) else { return }
                 let undo = self.undo(.done, id, actionId, since: started, in: turn)
                 self.show(.note("Done", detail: reminder.what), undo: undo)
             }
         )
-        // Not saved, the row goes back to how the server has it.
-        if !saved, settled(reminder, done, in: turn) { redraw() }
     }
 
-    /// `done` was sent, and its answer is in or never came. Settled when it's still what the last swipe asked for; if
-    /// not, that's sent next, in the same turn or in the later swipe's own.
+    /// `done` was sent, and its answer is in or never came. Settled when it's still what the last swipe asked for: from
+    /// then on the row shows what the server has. If not, that's sent next, in the same turn or in the later swipe's own.
     private func settled(_ reminder: ReminderItem, _ done: Bool, in turn: ReminderTurn) -> Bool {
         let last = answering[reminder.id]
         if let last, last.turn === turn, last.done != done {
@@ -245,8 +255,20 @@ extension TodayStore {
         line[turn.id] = turn
     }
 
-    /// Ticked or taken off the tray since: what came before says nothing more.
-    func overtaken(_ id: String) -> Bool { answering[id] != nil || saving.contains(id) }
+    /// Ticked or taken off the tray since: what came before says nothing more. Swiped back, it still does, since that
+    /// has no pill of its own.
+    func overtaken(_ id: String) -> Bool { answering[id]?.done == true || saving.contains(id) }
+
+    /// The card's change, in line with the rest. The card says how it went, and drops Promise it once it's saved.
+    func sendChange(_ reminder: ReminderItem, to fields: ReminderDraft) async -> Saving.Answer<ReminderItem> {
+        dropMovesUndo(of: reminder.id)
+        let turn = takeTurn(reminder.id)
+        await turn.comes()
+        defer { turn.end() }
+        return await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
+            await ReminderCalls.change(api, reminder, to: fields)
+        }
+    }
 
     /// Undo for what was sent in `turn` at `started`: none once something newer waits, which would end it on the server.
     private func undo(
