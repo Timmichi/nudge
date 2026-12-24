@@ -64,10 +64,12 @@ import UIKit
         defer { screen.window.isHidden = true }
         let page = screen.write()
         #expect(screen.typingIn() != nil)
-        #expect(await eventually { screen.opened.page != nil })
-        try await Task.sleep(for: .milliseconds(100))
+        // By what the page does, not by the clock: on a busy Mac it has grown, and rightly has the keyboard, in no time.
+        #expect(await eventually { screen.isMoving })
+        #expect(screen.keyboard.field(for: page) != nil)
         if back { screen.opened.page = nil } else { screen.opened.phase = .background }
-        try await Task.sleep(for: .seconds(2))
+        #expect(await eventually { screen.isStill(pages: back ? 0 : 1) })
+        try await Task.sleep(for: .milliseconds(500))
         #expect(screen.keyboard.field(for: page) == nil)
         #expect(screen.typingIn() == nil)
     }

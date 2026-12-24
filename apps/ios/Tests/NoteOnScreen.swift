@@ -31,6 +31,15 @@ import Testing
         }
     }
 
+    /// Gives a new note's field an empty keyboard of its own before the app brings it up. iOS's keyboard runs in a
+    /// process of its own, and when iOS loses its link to that, as on GitHub's Macs, it takes the keyboard from the field.
+    private final class Window: UIWindow {
+        override func didAddSubview(_ view: UIView) {
+            super.didAddSubview(view)
+            (view as? NoteTextView)?.inputView = UIView()
+        }
+    }
+
     let opened = Opened()
     let chrome = ChromeState()
     let keyboard = EarlyKeyboard()
@@ -44,7 +53,7 @@ import Testing
         let api = APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
         notes = NoteListStore(api: api, account: UUID().uuidString, friends: { [] }, clock: ManualClock())
-        window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window = Window(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
         window.rootViewController = UIHostingController(
             rootView: Screen(
                 opened: opened, notes: notes, friends: FriendsStore(api: api), chrome: chrome, keyboard: keyboard))
@@ -89,6 +98,12 @@ import Testing
 
     /// The page is still growing out of the button or its row, or shrinking back.
     var isMoving: Bool { Self.pages(window.rootViewController)?.transitionCoordinator != nil }
+
+    /// So many pages are open over the tab, and none still grows or shrinks.
+    func isStill(pages: Int) -> Bool {
+        guard let stack = Self.pages(window.rootViewController) else { return false }
+        return stack.viewControllers.count == pages + 1 && stack.transitionCoordinator == nil
+    }
 
     /// What iOS does when you swipe back from the page: it goes without Done or back being tapped.
     func swipeBack() async throws {

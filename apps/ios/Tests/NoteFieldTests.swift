@@ -110,7 +110,8 @@ import UIKit
     // on a phone that's busy while the keyboard comes up.
     @Test(arguments: [false, true]) func aLongNoteKeepsTheCursorInSight(busy: Bool) async throws {
         let words = String(repeating: "Noah called, he starts on Tuesday. ", count: 80)
-        let (screen, _, field) = try await open(words)
+        // iOS's own keyboard: this is about the room it leaves.
+        let (screen, _, field) = try await open(words, keyboard: nil)
         defer { screen.window.isHidden = true }
         field.keyboard(up: true)
         for typed in [
@@ -127,8 +128,10 @@ import UIKit
         }
     }
 
-    /// A note with these words, open to read.
-    private func open(_ words: String) async throws -> (NoteOnScreen, NotePageStore, NoteTextView) {
+    /// A note with these words, open to read. Its keyboard is an empty one, as in `NoteOnScreen`.
+    private func open(
+        _ words: String, keyboard: UIView? = UIView()
+    ) async throws -> (NoteOnScreen, NotePageStore, NoteTextView) {
         let screen = try await NoteOnScreen()
         let line = NotePage.Line(
             id: "a", text: words, writtenOn: "2026-12-21", tags: [], unsure: [], me: nil, dates: [])
@@ -138,7 +141,9 @@ import UIKit
         screen.opened.page = page
         #expect(await eventually { screen.field?.text == words && screen.field?.window != nil })
         try await Task.sleep(for: .seconds(1))
-        #expect(screen.field?.isFirstResponder == false, "A note opens to read")
-        return (screen, page, try #require(screen.field))
+        let field = try #require(screen.field)
+        #expect(!field.isFirstResponder, "A note opens to read")
+        field.inputView = keyboard
+        return (screen, page, field)
     }
 }
