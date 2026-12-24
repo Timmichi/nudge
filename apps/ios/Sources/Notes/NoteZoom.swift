@@ -22,23 +22,30 @@ extension View {
     }
 
     /// The page that grows out of the row or the button with this id.
-    /// - Parameter grown: runs once, when the page has stopped growing. The keyboard waits for it: called up sooner, iOS
-    ///   shows it in one jump, over a page still half its size.
-    func grownNote(from id: String, grown: @escaping () -> Void) -> some View {
+    /// - Parameters:
+    ///   - grown: runs once, when the page has stopped growing. The keyboard waits for it: called up sooner, iOS shows it
+    ///     in one jump, over a page still half its size.
+    ///   - going: runs each time the page starts to go: closed, or swiped back, which can still turn round.
+    func grownNote(from id: String, grown: @escaping () -> Void, going: @escaping () -> Void) -> some View {
         modifier(NoteZoom(id: id, corner: nil))
-            .background(Grown(action: grown).frame(width: 0, height: 0).accessibilityHidden(true))
+            .background(Grown(action: grown, going: going).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
 
-/// An empty controller on the page: UIKit tells it when the page has finished coming in.
+/// An empty controller on the page: UIKit tells it when the page has finished coming in, and when it starts to go.
 private struct Grown: UIViewControllerRepresentable {
     let action: () -> Void
+    let going: () -> Void
 
     func makeUIViewController(context: Context) -> Teller { Teller() }
-    func updateUIViewController(_ teller: Teller, context: Context) { teller.action = action }
+    func updateUIViewController(_ teller: Teller, context: Context) {
+        teller.action = action
+        teller.going = going
+    }
 
     final class Teller: UIViewController {
         var action: (() -> Void)?
+        var going: (() -> Void)?
         /// It appears again when a screen over the page closes.
         private var told = false
 
@@ -47,6 +54,11 @@ private struct Grown: UIViewControllerRepresentable {
             guard !told else { return }
             told = true
             action?()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            going?()
         }
     }
 }

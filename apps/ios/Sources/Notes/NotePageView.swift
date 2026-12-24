@@ -21,6 +21,8 @@ struct NotePageView: View {
     @State private var writing = false
     /// Done or back was tapped: nothing brings the keyboard back.
     @State private var leaving = false
+    /// The tab a new note was opened from, once Notes is the one behind it.
+    @State private var openedFrom: TabBar.Tab?
     /// What the microphone says ("Nudge didn't hear any words").
     @State private var said: String?
     /// The friend or day tray a chip's menu opened.
@@ -45,6 +47,8 @@ struct NotePageView: View {
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .grownNote(from: store.isNew && !store.hasWords ? NoteZoom.newNote : store.id) {
             if store.isNew, !leaving { typing = true }
+        } going: {
+            setBehind()
         }
         // Words kept from last time go first, so the note read back has them.
         .task {
@@ -83,19 +87,29 @@ struct NotePageView: View {
         .disabled(store.deleting)
     }
 
-    /// Done and back. The words are in the list before the page closes onto it: a new note's at the top of Notes, also
-    /// when "＋ Note" was tapped on another tab.
+    /// Done and back.
     private func close() {
         leaving = true
         typing = false
-        if store.hasWords {
-            list.put(store.note)
-            if store.isNew {
-                chrome.select(.notes)
-                chrome.notesAdded += 1
-            }
-        }
+        setBehind()
         dismiss()
+    }
+
+    /// What the page closes onto, however it's left: Done, back, or a swipe, which can still turn round. The words are in
+    /// the list first, a new note's at the top of Notes, also when "＋ Note" was tapped on another tab. With its words
+    /// erased, you're back where you were.
+    private func setBehind() {
+        guard !store.deleted else { return }
+        if store.hasWords { list.put(store.note) }
+        guard store.isNew else { return }
+        if store.hasWords, openedFrom == nil {
+            openedFrom = chrome.tab
+            chrome.select(.notes)
+            chrome.notesAdded += 1
+        } else if !store.hasWords, let openedFrom {
+            chrome.select(openedFrom)
+            self.openedFrom = nil
+        }
     }
 
     /// The list drops the note before it's back on screen, so nothing moves under the reader.

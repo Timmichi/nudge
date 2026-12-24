@@ -20,7 +20,8 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 - **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
 - **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
 - **New note** is a glass button at the bottom right, right of the action bar's orb. Scrolling folds it to its pencil, as
-  the tabs fold. + Note on Today opens the same page.
+  the tabs fold. + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
+  a swipe), you're on Notes with it at the top. An empty one leaves you where you were.
 - **It opens a blank page** with the keyboard up, asking "What's new with your friends?", with the mic.
 - **A note saves itself as you type.** "Saved" shows by the day once the server has the words, never before. There is no
   Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and

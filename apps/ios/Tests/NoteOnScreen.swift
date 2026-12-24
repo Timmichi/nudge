@@ -1,0 +1,74 @@
+import SwiftUI
+import Testing
+
+@testable import Nudge
+
+/// A note's page in a window, over the tab it was opened from: for what only a page on screen does.
+@MainActor final class NoteOnScreen {
+    @Observable final class Opened {
+        var page: NotePageStore?
+        var phase = ScenePhase.active
+    }
+
+    private struct Screen: View {
+        @Bindable var opened: Opened
+        let notes: NoteListStore
+        let friends: FriendsStore
+        let chrome: ChromeState
+
+        var body: some View {
+            NavigationStack {
+                Color.clear.navigationDestination(item: $opened.page) { page in
+                    NotePageView(
+                        store: page, list: notes, friends: friends, photos: ContactPhotos(), speaking: nil,
+                        chrome: chrome)
+                }
+            }
+            .environment(\.scenePhase, opened.phase)
+        }
+    }
+
+    let opened = Opened()
+    let chrome = ChromeState()
+    let server = FakeServer([.json(.ok, #"{"notes":[],"more":false}"#)])
+    let notes: NoteListStore
+    let window: UIWindow
+
+    init() async throws {
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
+        notes = NoteListStore(api: api, account: UUID().uuidString, friends: { [] }, clock: ManualClock())
+        window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.rootViewController = UIHostingController(
+            rootView: Screen(opened: opened, notes: notes, friends: FriendsStore(api: api), chrome: chrome))
+        window.makeKeyAndVisible()
+        await notes.load()
+        try await Task.sleep(for: .milliseconds(200))
+    }
+
+    /// What iOS does when you swipe back from the page: it goes without Done or back being tapped.
+    func swipeBack() async throws {
+        let pages = try await pageIn()
+        pages.popViewController(animated: true)
+        #expect(await eventually { opened.page == nil && pages.transitionCoordinator == nil })
+    }
+
+    /// What iOS tells the page when a swipe back turns round: it's going, then it's here again.
+    func swipeBackAndTurnRound() async throws {
+        let page = try #require(try await pageIn().topViewController)
+        page.beginAppearanceTransition(false, animated: true)
+        page.beginAppearanceTransition(true, animated: true)
+        page.endAppearanceTransition()
+    }
+
+    /// The stack the page is in, once it has grown.
+    private func pageIn() async throws -> UINavigationController {
+        let pages = try #require(Self.pages(window.rootViewController), "The page should be in a navigation stack")
+        #expect(await eventually { pages.viewControllers.count == 2 && pages.transitionCoordinator == nil })
+        return pages
+    }
+
+    private static func pages(_ controller: UIViewController?) -> UINavigationController? {
+        controller as? UINavigationController ?? controller?.children.lazy.compactMap(pages).first
+    }
+}
