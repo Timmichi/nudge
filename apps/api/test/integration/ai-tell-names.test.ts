@@ -116,6 +116,17 @@ describe("a friend saved with a number in their name", () => {
     expect((await told(ask("dinner with 415 555 0142", only), cards(plan("Dinner with [phone 1]", [who("[phone 1]", "f1")])))).card).toMatchObject({ what: "Dinner with 415 555 0142", friendIds: [LENA] });
   });
 
+  // Break: a card's words losing the number of a friend who isn't on it.
+  it("keeps a card's words the change left alone", async () => {
+    const what = `Ask ${SAVED} where to go`;
+    const open = [{ ref: "card-1", kind: "promise" as const, what, day: "2034-05-12", time: "19:00", countsAs: "meet_up" as const, friendIds: [], pings: [] }];
+    const later = await told(ask("make it 8", { cards: open }), cards({ ...plan("Ask Lena where to go", []), ref: "1", time: "20:00" }));
+    expect(later.card?.what).toBe(what);
+    const twice = open.map((card) => ({ ...card, friendIds: [LENA], details: `${what}, ${SAVED} knows` }));
+    const same = cards({ ...plan("Ask Lena where to go", [who("Lena", "f1")], "Ask Lena where to go, Lena knows"), ref: "1", time: "20:00" });
+    expect((await told(ask("make it 8", { cards: twice }), same)).card).toMatchObject({ what, details: `${what}, ${SAVED} knows` });
+  });
+
   // Break: the number you wrote gone, one you didn't write added, or hers inside someone else's name.
   it("comes back as saved on someone else's card, when you wrote it so", async () => {
     const friends = [{ id: OTHER, shortName: "Noah" }, { id: LENA, shortName: SAVED }];

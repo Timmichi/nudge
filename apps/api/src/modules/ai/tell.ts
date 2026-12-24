@@ -767,6 +767,13 @@ function spelled<T extends { what?: string; details?: string; line?: string }>(c
   return words;
 }
 
+// An open card's words the change left as they went are as they were: Nudge read "Ask Lena where to go" for your "Ask Lena
+// 415 555 0142 where to go".
+function asWas<T extends { what?: string; details?: string; line?: string }>(card: T, open: OpenCard | undefined, hide: Hide): T {
+  const same = (key: "what" | "details") => (open?.[key] !== undefined && card[key] === hide(open[key]) ? { [key]: open[key] } : {});
+  return { ...card, ...same("what"), ...same("details") };
+}
+
 const IDEA_FRIENDS_MAX = 5; // as a card's friends (tell-cards.ts)
 
 // Names that are never a place ("Charlotte", "Austin"; from /code-review): your friends', whole and word by word.
@@ -1106,9 +1113,10 @@ function shownCards(
     const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
     const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
+    const open = card.ref === null ? undefined : ask.cards[Number(card.ref) - 1];
     return "friends" in card
-      ? { ...spelled(asOpen(card, ask), pairs, listed, basis.words), friends: after }
-      : { ...spelled(card, pairs, listed, basis.words), friend: after[0] ?? null };
+      ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after }
+      : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null };
   });
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
