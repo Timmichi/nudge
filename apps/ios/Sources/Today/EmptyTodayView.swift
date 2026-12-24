@@ -39,7 +39,7 @@ struct EmptyTodayView: View {
             .opacity(covered ? 0 : 1)
             .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: covered)
             .allowsHitTesting(!covered)
-            .accessibilityHidden(covered)
+            .accessibilityHidden(true, isEnabled: covered)
             .padding(.horizontal, NudgeSpace.xxl * 2)
             Spacer()
             // Room for the app frame's bottom, chips included.

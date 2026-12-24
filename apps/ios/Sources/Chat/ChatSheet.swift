@@ -387,7 +387,7 @@ struct ChatSheet: View {
             .offset(y: toRise)
             // Gone at once as the chat closes: Today's own chips and pill come up here, and both showed.
             .animation(.easeOut(duration: 0.1)) { $0.opacity(closing ? 0 : 1) }
-            .accessibilityHidden(store.edit?.typed == false)
+            .accessibilityHidden(true, isEnabled: store.edit?.typed == false)
             // Read again as a part closes: a spoken message's tidied words can change the box under a tray.
             .onGeometryChange(for: CGFloat?.self) { [open = store.edit != nil] in
                 open ? nil : $0.size.height

@@ -154,7 +154,7 @@ struct HomeView: View {
                                 .id(pill.tab)
                                 .padding(.top, top).padding(.horizontal, NudgeSpace.l)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
-                                .allowsHitTesting(here).accessibilityHidden(!here)
+                                .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
@@ -538,7 +538,9 @@ struct HomeView: View {
             .environment(\.tabShown, shown)
             .animation(nil) { $0.opacity(shown ? 1 : 0) }
             .allowsHitTesting(shown)
-            .accessibilityHidden(!shown)
+            // Switched off while it shows: `false` would bring back what's hidden inside it, like the empty Today's words
+            // behind the open tray.
+            .accessibilityHidden(true, isEnabled: !shown)
     }
 
     /// Today has its board, which draws Today's pill under its own strip.
