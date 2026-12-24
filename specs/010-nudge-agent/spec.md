@@ -274,8 +274,9 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   the top and bottom edges. It should be elegant, not annoying"). Messages scrolling under the header (Nudge, ⋯,
   Done) and under the box soften into a gentle blur that fades in over a short distance: no hard line, no dark band.
   The edge is clear when nothing is under it, and text stays readable through it. Builder: use iOS 26's own scroll
-  edge effect (`scrollEdgeEffectStyle(.soft, for:)`, as `Chrome/ListPage.swift` already does at the top), not a
-  hand-made gradient.
+  edge effect (`scrollEdgeEffectStyle(.soft, for:)`, as `Chrome/ListPage.swift` already does at the top). It alone
+  left the words readable behind the chips, so over it a line dims bit by bit as it nears them and is gone before it
+  touches them, never cut flat (Tim, 2026-12-23). At rest the last line sits clear of it.
 
 **How replies look** (frames 2 and 3).
 - Nudge's replies are plain text across the sheet, with no bubble and no mark beside each line. Your messages sit in
