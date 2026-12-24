@@ -137,7 +137,7 @@ their `user_id`; promises, which have no owner column, through `bubble_members` 
   no quotes and how many lines weren't quoted. The prompt tells Claude to name everyone it can and say the rest
   plainly ("and 6 more"), or to search again with narrower words or `friends`.
 - Never: a line about nobody, a Me line (those already go with every message), a page in Recently deleted, a line with
-  crisis words, a line whose fact you removed, a removed tag's friend, a fact a newer one replaced. These are the
+  crisis words, a line marked "Nudge won't use this" (itself or its note), a removed tag's friend, a fact a newer one replaced. These are the
   rules every job already follows (`for-ai.ts`; spec 015, "What the AI reads").
 
 **`find_promises`: promises counted and listed.**
