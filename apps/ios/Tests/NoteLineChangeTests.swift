@@ -132,7 +132,7 @@ import Testing
         let server = FakeServer([.json(.ok, Self.page())])
         let notes = Self.store(server)
         await notes.load()
-        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        notes.type("Noah moves on the 9th, to Denver")
         await notes.flush()
         server.answers += [.offline, .json(.ok, Self.page())]
         await notes.change([Self.noah])
@@ -151,7 +151,7 @@ import Testing
         let notes = Self.store(server)
         await notes.load()
         await notes.change([Self.noah])
-        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        notes.type("Noah moves on the 9th, to Denver")
         await notes.flush()
         #expect(notes.problem == .couldntSave)
         server.then(.json(.ok, Self.page()))
@@ -168,7 +168,7 @@ import Testing
         await notes.load()
         await notes.change([Self.noah])
         #expect(notes.problem == .couldntChange([Self.noah]))
-        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        notes.type("Noah moves on the 9th, to Denver")
         // A save's answer also says whether the lines had crisis words.
         server.then(.json(.ok, Self.page().replacingOccurrences(of: "}]}", with: #"}],"crisis":false}"#)))
         await notes.flush()

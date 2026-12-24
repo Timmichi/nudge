@@ -48,7 +48,7 @@ import Testing
         let saving = FakeServer.Held(Self.saved("b", "Priya got the job"))
         let server = FakeServer([Self.list, .held(saving)])
         let (store, page) = await opened(server)
-        page.type("Priya got the job", into: "line-b")
+        page.type("Priya got the job")
         let leaving = Task { await store.left(page) }
         await saving.sent()
         #expect(notes(store).map { $0.lines[0].text } == ["Words of a", "Priya got the job", "Words of c"])
@@ -64,7 +64,7 @@ import Testing
         let (store, b) = await opened(server)
         let a = store.page(notes(store)[0])
         for page in [a, b] {
-            page.type("Noah is back", into: page.lines[0].id)
+            page.type("Noah is back")
             await store.left(page)
         }
         #expect(Set(store.unsaved.map(\.id)) == ["a", "b"])
@@ -81,7 +81,7 @@ import Testing
     @Test func deletingSavesFirstAndUndoPutsItBackInItsPlace() async {
         let server = FakeServer([Self.list, Self.saved("b", "Priya got the job"), .json(.noContent, "")])
         let (store, page) = await opened(server)
-        page.type("Priya got the job", into: "line-b")
+        page.type("Priya got the job")
         #expect(await page.delete())
         await store.left(page)
         #expect(sent(server).suffix(2) == ["PUT /v1/notes/one/b", "DELETE /v1/notes/one/b"])
@@ -100,7 +100,7 @@ import Testing
     @Test func aDeleteThatFailsIsSaidOnTheNoteOnly() async {
         let server = FakeServer([Self.list, .offline])
         let (store, page) = await opened(server)
-        page.type("Priya got the job", into: "line-b")
+        page.type("Priya got the job")
         #expect(await page.delete() == false)
         #expect(!sent(server).contains("DELETE /v1/notes/one/b"))
         #expect(page.problem == .couldntSave)
@@ -147,7 +147,7 @@ import Testing
     @Test func aNoteLeftWithNoWordsIsDeletedWithUndo() async {
         let server = FakeServer([Self.list, .json(.noContent, "")])
         let (store, page) = await opened(server)
-        page.type("", into: "line-b")
+        page.type("")
         await page.flush()
         #expect(sent(server).count == 1)
         #expect(page.problem == nil)
@@ -165,7 +165,7 @@ import Testing
     @Test func aClearedNoteThatCantBeDeletedComesBackWithItsWords() async {
         let server = FakeServer([Self.list, .offline])
         let (store, page) = await opened(server)
-        page.type("", into: "line-b")
+        page.type("")
         await store.left(page)
         #expect(notes(store).map { $0.lines[0].text } == ["Words of a", "Words of b", "Words of c"])
         #expect(store.unsaved.isEmpty)
@@ -181,7 +181,7 @@ import Testing
     @Test func aLostAnswersCrisisScreenStillShows() async {
         let server = FakeServer([Self.list, .offline])
         let (store, page) = await opened(server)
-        page.type("I want to die", into: "line-b")
+        page.type("I want to die")
         await page.save()
         #expect(!page.crisisShown)
         let there = Self.json("b", "I want to die")
@@ -189,7 +189,7 @@ import Testing
             .json(.conflict, #"{"error":"changed"}"#), .json(.ok, there + "}"),
             .json(.ok, there + #","crisis":true}"#), .json(.ok, there + #","crisis":false}"#),
         ]
-        page.type("Noah is back", into: page.lines[1].id)
+        page.type("I want to die\nNoah is back")
         await page.save()
         #expect(page.crisisShown)
         #expect(server.bodies.last?.contains("Noah is back") == true)
@@ -202,7 +202,7 @@ import Testing
     @Test func aNoteGrownTooLongSaysItsFull() async {
         let server = FakeServer([Self.list])
         let (store, page) = await opened(server)
-        page.type(String(repeating: "a\n", count: 1001), into: "line-b")
+        page.type(String(repeating: "a\n", count: 1001))
         await page.save()
         #expect(page.problem == .full)
         #expect(sent(server).count == 1)
@@ -234,7 +234,7 @@ import Testing
     @Test func swipingAwayANoteThatCantBeSavedKeepsItsWords() async {
         let server = FakeServer([Self.list, .offline, .offline])
         let (store, page) = await opened(server)
-        page.type("Priya got the job", into: page.lines[0].id)
+        page.type("Priya got the job")
         await store.left(page)
         await store.delete(notes(store)[1])
         #expect(!sent(server).contains { $0.hasPrefix("DELETE ") })
@@ -252,7 +252,7 @@ import Testing
         let inBin = FakeServer.Answer.json(.conflict, #"{"error":"in_recently_deleted"}"#)
         let server = FakeServer([Self.list, inBin, Self.list])
         let (store, page) = await opened(server)
-        page.type("Priya got the job", into: page.lines[0].id)
+        page.type("Priya got the job")
         await store.left(page)
         server.answers = [inBin, .json(.noContent, "")]
         await store.delete(notes(store)[1])
@@ -264,7 +264,7 @@ import Testing
     @Test(arguments: [true, false]) func aDeletedNotesLastWordsStillShowTheCrisisScreen(swiped: Bool) async {
         let server = FakeServer([Self.list, .offline, Self.list])
         let (store, page) = await opened(server)
-        page.type("I want to die", into: page.lines[0].id)
+        page.type("I want to die")
         if swiped { await store.left(page) }
         server.answers = [.json(.ok, Self.json("b", "I want to die") + #","crisis":true}"#), .json(.noContent, "")]
         if swiped {
