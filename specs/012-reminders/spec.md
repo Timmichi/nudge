@@ -39,6 +39,11 @@ reminders tray and Nudge's own notifications.
    starts, and only one that sets off sideways swipes the row (Tim, 2026-12-23).
    Swiped left to delete, the red also shows faintly through the row itself, coming and going with the red beside it;
    the bin never shows through (Tim, 2026-12-23: "kind of like a hazy red").
+   It shows fewer where four would bring it up to the pill under the day strip: on a small phone, with larger text, or
+   when "Notifications are off" takes a line. It stops 8 points under where a pill ends, so the whole pill and its Undo
+   stay clear of it (Tim, 2026-12-22), and the last row is cut part-way, so it's clear there are more. That height comes
+   from the phone and the text size, whether or not a pill is showing, so the tray never changes as one comes or goes. A
+   row and a half always shows, even where that covers the pill's place (the largest text on a small phone).
    Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
    Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom", "Just me" or "No day · Just me"), and a
