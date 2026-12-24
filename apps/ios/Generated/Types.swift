@@ -447,9 +447,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/repeats/preview`.
     /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)`.
     func previewRepeat(_ input: Operations.previewRepeat.Input) async throws -> Operations.previewRepeat.Output
-    /// A friend's repeating reminders
+    /// A friend's repeating promises and reminders
     ///
-    /// The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is in Recently deleted.
+    /// The ones for this friend that still have a date to come, soonest first. recent is how a reminder's last 7 dates went, counting only dates whose day has ended and today's once it's done; null for a promise. 404 when the friend isn't yours or is in Recently deleted.
     ///
     /// - Remark: HTTP `GET /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/get(listRegulars)`.
@@ -1608,9 +1608,9 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// A friend's repeating reminders
+    /// A friend's repeating promises and reminders
     ///
-    /// The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is in Recently deleted.
+    /// The ones for this friend that still have a date to come, soonest first. recent is how a reminder's last 7 dates went, counting only dates whose day has ended and today's once it's done; null for a promise. 404 when the friend isn't yours or is in Recently deleted.
     ///
     /// - Remark: HTTP `GET /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/get(listRegulars)`.

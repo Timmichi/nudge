@@ -72,10 +72,10 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       {
         schema: {
           operationId: "listRegulars",
-          summary: "A friend's repeating reminders",
+          summary: "A friend's repeating promises and reminders",
           description:
-            "The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates " +
-            "went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is " +
+            "The ones for this friend that still have a date to come, soonest first. recent is how a reminder's last 7 " +
+            "dates went, counting only dates whose day has ended and today's once it's done; null for a promise. 404 when the friend isn't yours or is " +
             "in Recently deleted.",
           security: [{ bearerAuth: [] }],
           querystring: z.object({ friendId: z.uuid() }),

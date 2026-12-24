@@ -22,6 +22,8 @@ export interface Person {
 export interface Regular {
   id: string;
   friendIds: string[];
+  // Those of them in Recently deleted: its dates have them, hidden, and no answer shows them.
+  hiddenIds: string[];
   text: string;
   details: string;
   // What its promises count as, and where; null on a reminder.
@@ -46,6 +48,7 @@ const DAYS_AHEAD = 7;
 export interface Row {
   id: string;
   friend_ids: string[];
+  hidden_ids: string[];
   text: string;
   details: string;
   counts_as: CountsAs | null;
@@ -70,6 +73,8 @@ export const REGULARS = `
   select g.id, g.text, g.details, g.counts_as, g.place, to_char(g.time, 'HH24:MI') as time, g.every, g.interval, g.weekdays, g.month_day,
     g.starts_on::text, g.ends_on::text, g.remind_on, g.pings, g.made_through::text, g.ended_at,
     array(select f.friend_id::text from regular_friends f where f.regular_id = g.id order by f.created_at, f.id) as friend_ids,
+    array(select f.id::text from regular_friends m join friends f on f.id = m.friend_id
+          where m.regular_id = g.id and f.deleted_at is not null) as hidden_ids,
     coalesce((select json_agg(json_build_object('day', d.day, 'done', d.done) order by d.day) from (
        select r.day, r.done_at is not null as done from reminders r
        where r.regular_id = g.id and r.deleted_at is null and r.day >= $2::date
@@ -97,6 +102,7 @@ export function regularFrom(row: Row): Regular {
   return {
     id: row.id,
     friendIds: row.friend_ids,
+    hiddenIds: row.hidden_ids,
     text: row.text,
     details: row.details,
     countsAs: row.counts_as,

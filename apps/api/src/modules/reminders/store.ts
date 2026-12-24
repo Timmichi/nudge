@@ -6,11 +6,10 @@ import { inTransaction } from "../../db.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { allToCome, daysLate, defaultReminderPings, inTray, movedLater, reminderDay, type Ping } from "../../rules/reminders.js";
-import type { Repeat } from "../../rules/repeats.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
-import { reminderColumns, savedNames, shown, type StoredName } from "./shape.js";
+import { reminderColumns, savedNames, shown, type Rule, type StoredName } from "./shape.js";
 import { lastUndo, undoOf } from "./undo.js";
 import type { CountsAs } from "../../rules/stars.js";
 
@@ -48,7 +47,7 @@ export interface Reminder {
 export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repeat"> & {
   names: StoredName[];
   countsAs: CountsAs | null;
-  regular: (Repeat & { id: string }) | null;
+  regular: Rule | null;
   // The date its repeat made it for, also once the repeat is gone; null when it was made by itself.
   regularDay: string | null;
 };
