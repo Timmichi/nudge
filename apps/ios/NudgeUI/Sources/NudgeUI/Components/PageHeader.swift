@@ -33,7 +33,7 @@ public enum HeaderCollapse {
 }
 
 /// A tab's or a day's name in its bar, beside the menu: one line, the page's heading. It shrinks only where the streak
-/// and stars leave it too little room: a small phone with large text.
+/// and stars leave it too little room: a small phone with large text, or a narrow screen.
 struct PageName: View {
     let name: String
     /// What VoiceOver reads.
@@ -44,7 +44,7 @@ struct PageName: View {
     }
 
     var body: some View {
-        Text(name).font(NudgeFont.pageName).foregroundStyle(NudgeColor.ink).lineLimit(1).minimumScaleFactor(0.5)
+        Text(name).font(NudgeFont.pageName).foregroundStyle(NudgeColor.ink).lineLimit(1).minimumScaleFactor(0.35)
             .accessibilityLabel(spoken)
             .accessibilityAddTraits(.isHeader)
     }

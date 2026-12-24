@@ -10,7 +10,7 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
 1. **Stars with limits.** Only the biggest thing per friend per day counts, at most 800 a week (Monday 3 AM to Monday
    3 AM, your time). A friend's bubbles show what they'd still earn, live: text
    Sam and his meet-up drops from ★80 to ★70, and its pill says "Met up with Sam ★ +70". The weekly limit never changes
-   a bubble: within 100 of it the stars chip shows "770 / 800", the pill
+   a bubble: within 100 of it the stars chip shows "770 / 800" (the total stays on a screen narrower than an iPhone 13 mini's), the pill
    that reaches it says "★ +30", and a gold "Full week ★" pill slides in under it, once (Tim, 2026-12-15). The done pill still says why when nothing was added ("Already got stars for
    Noah today", "Full week of stars"). A bubble that would add nothing before the weekly limit shows no number, never
    ★ 0 (at the weekly limit it keeps its number), and the app never explains the math beyond that pill and the stars

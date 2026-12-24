@@ -59,4 +59,38 @@ struct ChipRoomTests {
         let name = full("May 30") - besideName
         #expect(besideName + name * 0.5 <= 375.5, "beside \(besideName), name \(name)")
     }
+
+    // Break: a pill as wide on a narrow screen (Display Zoom, 320 pt) as on a mini: "770 / 800", or large text, left
+    // the day's name so little room that "Today" was cut to "To…". There the pill keeps the total at the usual size.
+    @Test func theNameKeepsItsRoomOnANarrowScreen() async throws {
+        let total = try await starSide(week: nil, .large, in: 320)
+        #expect(try await abs(starSide(week: 770, .xxxLarge, in: 320) - total) < 0.5)
+        #expect(try await starSide(week: 770, .large, in: 375) > total + 20)
+        func full(_ title: String, _ size: DynamicTypeSize) -> CGFloat {
+            width(
+                TodayHeader(title: title, streak: 365, stars: 12_400).fixedSize().environment(\.dynamicTypeSize, size))
+        }
+        // The widest date at large text, as small as it may get.
+        let name = full("May 30", .xxxLarge) - full("", .xxxLarge)
+        #expect(full("", .large) + name * 0.35 <= 320.5, "beside \(full("", .large)), name \(name)")
+    }
+
+    /// From the pill's star to the right edge, with the header on a screen this wide.
+    private func starSide(week: Int?, _ size: DynamicTypeSize, in screen: CGFloat) async throws -> CGFloat {
+        var side: CGFloat?
+        let header = TodayHeader(streak: 41, stars: 1234, week: week.map { ($0, 800) })
+            .overlayPreferenceValue(StarAnchor.self) { star in
+                GeometryReader { row in
+                    Color.clear.onChange(of: star.map { row.size.width - row[$0].minX }, initial: true) { side = $1 }
+                }
+            }
+            .environment(\.dynamicTypeSize, size)
+        let window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.frame = CGRect(x: 0, y: 0, width: screen, height: 200)
+        window.rootViewController = UIHostingController(rootView: header)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        return try #require(side)
+    }
 }

@@ -7,6 +7,7 @@ public struct TodayHeader: View {
     let spokenTitle: String?
     let onMenu: () -> Void
     let pill: StreakPill
+    @State private var narrow = false
 
     /// - Parameters:
     ///   - spokenTitle: what VoiceOver reads for `title`, when that's more ("Wednesday, November 25").
@@ -37,11 +38,23 @@ public struct TodayHeader: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Past this size the row has no room for both, and "41" was cut to "4".
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            // "770 / 800" is wider than any total, so it stays at the usual size.
-            pill.dynamicTypeSize(...(pill.week == nil ? DynamicTypeSize.xxxLarge : .large))
+            // "770 / 800" is wider than any total, so it stays at the usual size; so does any pill on a narrow screen.
+            shownPill.dynamicTypeSize(...(narrow || pill.week != nil ? DynamicTypeSize.large : .xxxLarge))
         }
         .frame(minHeight: 46)
         .padding(.horizontal, NudgeChrome.headerSide)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < NudgeChrome.narrowScreen
+        } action: {
+            narrow = $0
+        }
+    }
+
+    /// "770 / 800" left "Today" no room on a narrow screen ("To…"), so the total stays there.
+    private var shownPill: StreakPill {
+        var shown = pill
+        if narrow { shown.week = nil }
+        return shown
     }
 }
 
