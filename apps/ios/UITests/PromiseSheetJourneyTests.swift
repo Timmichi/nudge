@@ -239,6 +239,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let whoElse = app.otherElements["who-else"]
         let places = { [app.descendants(matching: .any)["title-words"].frame, app.buttons["Call it off"].frame] }
         let before = places()
+        let day = app.buttons["promise-day"].frame
         faces.buttons["Add a friend"].tap()
         XCTAssertTrue(whoElse.buttons["2 more friends"].waitForExistence(timeout: 5), "Four of six, then More")
         sleep(1)
@@ -274,8 +275,14 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertFalse(whoElse.buttons["1 more friend"].exists, "With four others there is no More")
         for name in names.filter({ !faces.buttons[$0].exists }).prefix(2) { whoElse.buttons[name].tap() }
         XCTAssertTrue(waitUntil { !faces.buttons["Add a friend"].isEnabled }, "With five on it, Add should be off")
+        // Move is tapped by its place, with no wait, so the tap can land while "Who else?" is still fading out over it.
         whoElse.buttons["Done"].tap()
-        XCTAssertTrue(waitUntil { !whoElse.exists }, "Done should bring the day, time and counts as back")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: day.maxX - 30, dy: day.midY)).tap()
+        let back = app.buttons["sheet-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Move tapped right after Done should open the Day page")
+        back.tap()
+        XCTAssertTrue(app.buttons["promise-day"].waitForExistence(timeout: 5), "Back should show the card's rows")
+        XCTAssertFalse(whoElse.exists, "Done should bring the day, time and counts as back")
         attachScreenshot(named: "who-else-done")
     }
 

@@ -345,8 +345,9 @@ struct PromiseSheet: View {
             // once, under it, as it fades out.
             .opacity(adding ? 0 : 1)
             .animation(adding ? .easeOut(duration: 0.1).delay(0.3) : nil, value: adding)
-            // Laid over the rows, which keep their place, so it has their height and nothing moves.
-            .overlay { whoElse.opacity(adding ? 1 : 0).accessibilityHidden(!adding) }
+            // Laid over the rows, which keep their place, so it has their height and nothing moves. Taps go through it to
+            // them from the moment Done is tapped, while it's still fading out.
+            .overlay { whoElse.opacity(adding ? 1 : 0).allowsHitTesting(adding).accessibilityHidden(!adding) }
             .animation(NudgeMotion.settle, value: adding)
             if promise == nil {
                 FieldGroup {
