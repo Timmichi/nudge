@@ -404,9 +404,13 @@ it, and your own word search still finds it. It isn't struck through, which mean
 - **Facts removed before this** show the mark by themselves. Their short wording is gone, so Let Nudge use this reads
   the line again.
 
-What it can't do: a marked line cut and pasted into another note arrives unmarked. Split a marked line, and the later
-pieces show only the friends they name. What today's chat already quoted stays in that chat until 3 AM. Lines about nobody, lines with crisis words and replaced facts are skipped too, with no
-mark.
+What it can't do: the mark follows a marked line's words only inside one save, about a second, and only as a whole sentence
+or the line's beginning or end. Cut them and paste them later, into another note or reworded, and they arrive unmarked.
+Split a marked line, and the later pieces show only the friends they name. What today's chat already quoted stays in that
+chat until 3 AM. Lines about nobody, lines with crisis words and replaced facts are skipped too, with no mark. Delete a marked line, join it to another or paste it lower down, and the older fact it
+replaced is used again, as when any newer line goes (decision 22). A newer fact read while an older one was marked didn't see it, so let Nudge use the older one again and both show,
+until you remove one. Rewrite a marked line to be about someone else, and Nudge's tag for the friend it was about can stay
+on it after Let Nudge use this; you can see it on the line and take it off.
 
 ## What the AI reads, job by job (new)
 

@@ -42,10 +42,11 @@ export interface KnowsAll {
 // The newest replaced facts shown.
 const REPLACED_SHOWN = 5;
 
-// The line that replaced l's fact, while that line is still in What Nudge knows on a page not in Recently deleted;
-// otherwise the old fact is current again (spec decision 22).
+// The line that replaced l's fact, while that line is still in What Nudge knows, or you marked it or its note "Nudge won't
+// use this" (old news isn't used instead, spec decision 24), on a page not in Recently deleted; otherwise the old fact is
+// current again (spec decision 22).
 export const REPLACER = `(select r.id from note_lines r join notes rn on rn.id = r.note_id and rn.deleted_at is null
-                   where r.id = l.replaced_by and r.user_id = l.user_id and r.known in ('you', 'nudge'))`;
+                   where r.id = l.replaced_by and r.user_id = l.user_id and (r.known is not null or rn.wont_use))`;
 // A fact of yours on a page not in Recently deleted nor marked "Nudge won't use this", tagged to the friend $2 (any friend when $2 is null).
 const FACT_OF = `from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null and not n.wont_use
                  where l.user_id = $1 and l.known in ('you', 'nudge')

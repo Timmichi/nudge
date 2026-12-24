@@ -33,7 +33,7 @@ function fitted(text: string): string[] {
 export function piecesCut(was: string, now: string, added: readonly { id: string; text: string }[]): Set<string> {
   const [old, kept] = [wordsOf(was), wordsOf(now)];
   const lines = added.map((l) => ({ id: l.id, words: wordsOf(l.text) })).filter((l) => l.words !== " ");
-  const lost = was.replace(SENTENCE_END, "$&\n").split("\n").map(wordsOf).filter((sentence) => !kept.includes(sentence));
+  const lost = sentencesLost(was, kept);
   const holding = new Set(lines.filter((l) => lost.some((sentence) => has(l.words, sentence))).map((l) => l.id));
   let rest = old.startsWith(kept) ? old.slice(kept.length - 1) : " ";
   const pieces: string[] = [];
@@ -45,6 +45,19 @@ export function piecesCut(was: string, now: string, added: readonly { id: string
   }
   return holding;
 }
+
+// Whether a line that read `before` and now `after` took in words the line `was` lost in the same save (`now`, "" when it's
+// gone): a whole sentence, its beginning or its end, however short, but not reworded nor a few words from its middle.
+export function tookIn(was: string, now: string, before: string, after: string): boolean {
+  const [old, kept, had, has] = [wordsOf(was), wordsOf(now), wordsOf(before), wordsOf(after)];
+  const lost = sentencesLost(was, kept);
+  if (old.startsWith(kept)) lost.push(old.slice(kept.length - 1));
+  if (old.endsWith(kept)) lost.push(old.slice(0, old.length - kept.length + 1));
+  return lost.some((words) => has.includes(words) && !had.includes(words));
+}
+
+// The sentences of `was` that aren't in the words kept of it.
+const sentencesLost = (was: string, kept: string): string[] => was.replace(SENTENCE_END, "$&\n").split("\n").map(wordsOf).filter((sentence) => !kept.includes(sentence));
 
 // One word has to be the whole line: "tea" cut from a line isn't in "Bought tea for Leo".
 const has = (line: string, part: string): boolean => line === part || (part.trim().includes(" ") && line.includes(part));

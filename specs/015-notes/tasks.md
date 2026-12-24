@@ -95,7 +95,7 @@ K2 and K3 merge after the new Notes pages.
   note, is left out of each job that reads notes (the chat's three reads, its look-up and its count, What Nudge knows,
   nudges, drafts, the reading call to read and as context, search numbers and search by meaning); a mark made while a
   request is out holds.
-- [ ] **K2b. Marking and allowing.** Shows, each seen failing first: an edit, a split and a join keep the mark; the fact a
+- [x] **K2b. Marking and allowing.** Shows, each seen failing first: an edit, a split and a join keep the mark; the fact a
   marked one replaced stays struck through; the open nudge ends and a promise stays; allowed brings the same words back,
   or has the line read again.
 - [ ] **K3. The fields** (`allowed`, `wholeNote`, `wontUse`, `by`). Shows: B can't mark A's line; an app that sends
