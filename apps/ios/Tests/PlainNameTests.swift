@@ -2,12 +2,12 @@ import Testing
 
 @testable import Nudge
 
-/// docs/copy.md, "Names in sentences" (Tim, 2026-12-20): a friend saved as "Rachel ❤️" is "Rachel" in a sentence.
+/// docs/copy.md, "Names in sentences" (Tim, 2026-12-20): a friend saved as "Ingrid ❤️" is "Ingrid" in a sentence.
 struct PlainNameTests {
-    // Tim's case and its kin. Break: the heart, a ball or a fire kept ("Take a break from Rachel ❤️?"), or a space
+    // Tim's case and its kin. Break: the heart, a ball or a fire kept ("Take a break from Ingrid ❤️?"), or a space
     // left over at either end.
     @Test func dropsEmojiAroundTheName() {
-        #expect(plainName("Rachel ❤️") == "Rachel")
+        #expect(plainName("Ingrid ❤️") == "Ingrid")
         #expect(plainName("❤️ Mom") == "Mom")
         #expect(plainName("Sam 🏀🔥") == "Sam")
         #expect(plainName("Bea ♡ ★") == "Bea")

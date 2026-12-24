@@ -840,8 +840,8 @@ import Observation
     }
 
     /// Another promise card in this chat already saved as this same promise (same words, a friend in common or nobody
-    /// on either, same day and time): saving this one would make a second copy you could break (Tim's two "Call Rachel
-    /// about Bible reading", staging 2026-12-22). Earlier days count too, and it holds after the app restarts.
+    /// on either, same day and time): saving this one would make a second copy you could break (Tim's two "Call Ingrid
+    /// about garden layout", staging 2026-12-22). Earlier days count too, and it holds after the app restarts.
     private func promisedHere(_ card: ProposedCard, besides id: UUID) -> Bool {
         items.contains { item in
             guard item.id != id, case .card(let saved, let words?) = item.body, saved.kind == .promise, !words.isEmpty

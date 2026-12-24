@@ -1,5 +1,5 @@
 /// A friend's name as said in a sentence (docs/copy.md, "Names in sentences"): the saved name without emoji or
-/// decorative symbols, so a friend saved as "Rachel ❤️" reads "Take a break from Rachel?". Labels (the page title, list
+/// decorative symbols, so a friend saved as "Ingrid ❤️" reads "Take a break from Ingrid?". Labels (the page title, list
 /// rows, chips, faces) keep the name as saved. A name that is only emoji ("🐶") stays as saved. Tim, 2026-12-20.
 /// The server's `plainName` (apps/api/src/rules/friend-names.ts) follows the same rule.
 func plainName(_ saved: String) -> String {

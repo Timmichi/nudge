@@ -46,7 +46,7 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     let needsAnswer: Bool
     /// Its answer, when one is saved already (a sheet opened again shows it).
     var given: CheckInGiven?
-    /// The server's question under a No: "Still want to text Jeun?", "Still want hotpot with Rachel?" (docs/copy.md,
+    /// The server's question under a No: "Still want to text Jeun?", "Still want hotpot with Ingrid?" (docs/copy.md,
     /// "Names in sentences").
     var stillWant: String? = nil
 
