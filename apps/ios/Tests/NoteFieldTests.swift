@@ -105,6 +105,39 @@ import UIKit
         #expect(page.text == "Priya moved\nNoah called")
     }
 
+    // Break: a line's names and dates drawn over the line below, under the last line cut off by the field's end, or left
+    // out of the room as a new line is started. A chip is 26 points tall.
+    @Test func eachLineLeavesRoomForWhatItsAbout() async throws {
+        let (screen, page, field) = try await open("Noah called on Friday")
+        defer { screen.window.isHidden = true }
+        /// From the foot of the words before this place to the top of those after it.
+        func room(_ place: Int) throws -> CGFloat {
+            let end = try #require(field.position(from: field.beginningOfDocument, offset: place))
+            let next = try #require(field.position(from: end, offset: 1))
+            return field.caretRect(for: next).minY - field.caretRect(for: end).maxY
+        }
+        func underTheLast() -> CGFloat { field.bounds.height - field.caretRect(for: field.endOfDocument).maxY }
+        #expect(await eventually { underTheLast() >= 26 })
+        field.keyboard(up: true)
+        field.insertText("\nHe got the job")
+        #expect(page.text == "Noah called on Friday\nHe got the job")
+        #expect(try room(21) >= 26)
+        #expect(await eventually { underTheLast() >= 26 })
+        field.undoManager?.undo()
+        #expect(page.text == "Noah called on Friday")
+    }
+
+    // Break: the line you type on in sight, but its names and dates behind the mic and Done.
+    @Test func whatTheLastLineIsAboutStaysInSight() async throws {
+        let words = String(repeating: "Noah called, he starts on Tuesday.\n", count: 30) + "Priya"
+        let (screen, _, field) = try await open(words, keyboard: nil)
+        defer { screen.window.isHidden = true }
+        field.keyboard(up: true)
+        #expect(await eventually { screen.keyboardIsUp && screen.cursorIsInSight })
+        field.insertText(" moves on Friday")
+        #expect(await eventually { screen.isInSight(under: 5 + 26) })
+    }
+
     // Break: typing on under the keyboard, or below the end of the page, in a long note. Or a word that goes on to the
     // next line, or Return, taking the cursor out of sight until the next letter. Or a letter typed right after the tap,
     // on a phone that's busy while the keyboard comes up.

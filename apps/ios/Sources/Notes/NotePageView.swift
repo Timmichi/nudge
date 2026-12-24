@@ -2,8 +2,8 @@ import NudgeUI
 import SwiftUI
 
 /// A note on its own page (spec 015, "One running list"; board "Notes, every step", 2 to 6): a blank one to write a new
-/// note on, or one from the list. The day, its words as one text, then who it's about and its dates. It saves a moment
-/// after typing stops, and says so by the day; there's nothing to tap to keep it.
+/// note on, or one from the list. The day, then its words as one text, each line with who it's about and its dates under
+/// it. It saves a moment after typing stops, and says so by the day; there's nothing to tap to keep it.
 struct NotePageView: View {
     @State var store: NotePageStore
     /// Where it was opened from, and what sends its last words once it's left.
@@ -134,9 +134,12 @@ struct NotePageView: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             NoteDayLabel(NoteDays.label(store.day, today: NudgeDay.of(.now)), saved: store.isSaved)
                 .animation(NudgeMotion.settle, value: store.isSaved)
-            NoteField(page: store, typing: $typing, keyboard: keyboard, grown: grown).limited(words, to: limit)
+            NoteField(
+                page: store, chips: chips.rows(store.typedLines), act: act, typing: $typing, keyboard: keyboard,
+                grown: grown
+            )
+            .limited(words, to: limit)
             LimitCounter(text: store.text, limit: limit)
-            about
             // The empty room under a short note: a tap goes on writing it.
             Color.clear.frame(height: 200).contentShape(Rectangle()).accessibilityHidden(true)
                 .onTapGesture { typing = true }
@@ -190,73 +193,34 @@ struct NotePageView: View {
         Task { await speaking.start(in: .notes, into: into) }
     }
 
-    // MARK: Who it's about, and its dates
+    // MARK: Who each line is about, and its dates
 
     private var chips: NoteChips { NoteChips(friends: friends, photos: photos) }
 
-    /// Every line's chips in one place, under the words, as they're typed.
-    private var about: some View {
-        let lines = store.typedLines
-        let tags = chips.tags(lines, asksWho: true)
-        let dates = chips.dates(lines, most: .max)
-        return VStack(alignment: .leading, spacing: 0) {
-            if !lines.isEmpty {
-                NoteLine(tags: tags, dates: dates, offersSplit: toSplit(lines) != nil, addSpot: .always, act: act) {
-                    EmptyView()
-                }
-                .transition(.opacity)
-            }
-        }
-        .animation(NudgeMotion.settle, value: tags.map(\.id) + dates.map(\.shown))
-    }
-
-    /// Split into lines shows for a line of more than one sentence with a "Who?" or more than 2 people (spec 015, item
-    /// 8).
-    private func toSplit(_ lines: [NotePage.Line]) -> String? {
-        lines.first { line in
-            let tags = chips.tags([line], asksWho: true)
-            let who = tags.contains { if case .who = $0.kind { true } else { false } }
-            let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
-            return (who || people > 2) && NotePageStore.sentences(line.text).count > 1
-        }?.id
-    }
-
-    /// A tap in a chip's menu: sent for every line it's about, or a tray to pick from first. Tags are changed on the
-    /// server, so what's typed is saved before.
-    private func act(_ action: NoteLineAction) {
-        let lines = store.typedLines
+    /// A tap in a chip's menu under a line: sent, or a tray to pick from first. Tags are changed on the server, so what's
+    /// typed is saved before.
+    private func act(_ action: NoteLineAction, on id: String) {
         if action == .split {
             typing = false
-            if let line = toSplit(lines) { Task { await store.splitLine(line) } }
+            Task { await store.splitLine(id) }
             return
         }
-        let dates = chips.dates(lines, most: .max).map(\.shown)
-        let offered = chips.offered(lines).mapValues { $0.map(\.id) }
+        guard let line = store.typedLines.first(where: { $0.id == id }) else { return }
+        // As its menu showed them.
+        let offered = chips.offered([line]).mapValues { $0.map(\.id) }
+        guard let ask = line.ask(action, offered: offered) else { return }
         Task {
             guard await store.saveAll() else { return }
-            ask(NotePage.Line.ask(action, of: store.typedLines, dates: dates, offered: offered))
-        }
-    }
-
-    private func ask(_ asked: [(line: String, ask: NotePage.Line.Ask)]) {
-        switch asked.first?.ask {
-        case .send:
-            send(
-                asked.compactMap { line, ask in
-                    if case .send(let change) = ask { .init(line: line, change: change) } else { nil }
-                })
-        case .pickWho(let replacing):
-            typing = false
-            tray = .who(lines: asked.map(\.line), replacing: replacing)
-        case .pickDay(let place):
-            typing = false
-            let from =
-                store.typedLines.first { $0.id == asked[0].line }?.dates.first { $0.place == place }?.on ?? store.day
-            tray = .day(
-                asked.compactMap { line, ask in
-                    if case .pickDay(let place) = ask { .init(line: line, place: place) } else { nil }
-                }, from: from)
-        case nil: break
+            switch ask {
+            case .send(let change): send([.init(line: id, change: change)])
+            case .pickWho(let replacing):
+                typing = false
+                tray = .who(lines: [id], replacing: replacing)
+            case .pickDay(let place):
+                typing = false
+                tray = .day(
+                    [.init(line: id, place: place)], from: line.dates.first { $0.place == place }?.on ?? store.day)
+            }
         }
     }
 

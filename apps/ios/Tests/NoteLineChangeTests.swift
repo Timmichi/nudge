@@ -52,34 +52,6 @@ import Testing
         #expect(line.picked("noah", replacing: "noah") == nil)
     }
 
-    // Break: "Not about Noah" on a whole note leaving him on its other lines, so his chip stays; a date shown once but
-    // written twice changed in one place only; or a friend added to every line though some name someone else.
-    @Test func aNotesChipsChangeEveryLineTheyreAbout() {
-        func line(_ id: String, _ friend: String?, _ days: [String]) -> NotePage.Line {
-            NotePage.Line(
-                id: id, text: id, writtenOn: "2026-12-21",
-                tags: friend.map { [.init(friendId: $0, state: "auto")] } ?? [],
-                unsure: [], me: nil,
-                dates: days.enumerated().map { .init(place: $0 + 1, on: $1, until: nil, span: "day", sure: true) })
-        }
-        func asked(_ action: NoteLineAction, _ lines: [NotePage.Line]) -> [String] {
-            // The two chips as the page shows them: Dec 28 (on two lines), then Jan 2.
-            let dates = [lines[0].dates[0].shown, lines[2].dates[0].shown]
-            return NotePage.Line.ask(action, of: lines, dates: dates).map { "\($0.line) \($0.ask)" }
-        }
-        let lines = [
-            line("a", "noah", ["2026-12-28"]), line("b", nil, []), line("c", "noah", ["2027-01-02", "2026-12-28"]),
-        ]
-        let gone = NotePage.Line.Ask.send(.init(tags: .init(remove: ["noah"])))
-        #expect(asked(.remove("noah"), lines) == ["a \(gone)", "c \(gone)"])
-        #expect(
-            asked(.pickDate(0), lines)
-                == ["a \(NotePage.Line.Ask.pickDay(place: 1))", "c \(NotePage.Line.Ask.pickDay(place: 2))"])
-        #expect(NotePage.Line.toTag(lines) == ["b"])
-        // Every line names someone: the first takes the new friend.
-        #expect(NotePage.Line.toTag([lines[0], lines[2]]) == ["a"])
-    }
-
     // Break: the change never reaching the server, the date sent in a shape the server refuses (the generated client
     // can't send null, so No date is "remove"), or the page's tags left as they were after the answer.
     @Test func aChangeIsSentAndTheAnswerShows() async throws {

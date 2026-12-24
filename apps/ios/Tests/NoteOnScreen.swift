@@ -83,6 +83,17 @@ import Testing
             field.convert(field.caretRect(for: cursor), to: page))
     }
 
+    /// So many points under the line the cursor is on are on the page's visible part too.
+    func isInSight(under points: CGFloat) -> Bool {
+        guard let field, let cursor = field.selectedTextRange?.end,
+            let page = sequence(first: field.superview, next: \.?.superview).lazy.compactMap({ $0 as? UIScrollView })
+                .first
+        else { return false }
+        let foot = field.caretRect(for: cursor).maxY + points
+        return field.convert(CGPoint(x: 0, y: foot), to: page).y
+            <= page.bounds.inset(by: page.adjustedContentInset).maxY + 0.5
+    }
+
     /// Opens a new note's page as the app does, with the keyboard first.
     func write(_ words: String = "") -> NotePageStore {
         let page = notes.newPage(words)

@@ -68,11 +68,13 @@ final class NotesJourneyTests: XCTestCase {
         app.buttons["That's right"].tap()
         XCTAssertTrue(week.waitForNonExistence(timeout: 10), "That's right should take the ? away")
 
-        // Not about Noah, then the add spot: Me.
-        let noah = app.buttons["About Noah"].firstMatch
-        noah.tap()
+        // Not about Noah on the first line only, then that line's add spot: Me.
+        let noah = app.buttons.matching(NSPredicate(format: "label == 'About Noah'"))
+        XCTAssertEqual(noah.count, 2, "Each of the two lines names him")
+        noah.firstMatch.tap()
         app.buttons["Not about Noah"].tap()
-        XCTAssertTrue(noah.waitForNonExistence(timeout: 10), "Noah should be off the note")
+        XCTAssertTrue(noah.element(boundBy: 1).waitForNonExistence(timeout: 10), "Noah should be off that line")
+        XCTAssertTrue(noah.firstMatch.exists, "He should stay on the line below")
         app.buttons["Add a tag"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Adding who it's about"].waitForExistence(timeout: 5), "The friend tray")
         app.buttons["Me"].firstMatch.tap()

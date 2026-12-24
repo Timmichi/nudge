@@ -15,6 +15,18 @@ import NudgeUI
         friends.all.first { $0.id == id }.map { NoteTag(id: id, .friend(person($0), pips: nil)) }
     }
 
+    /// What each line shows under it on the note's own page.
+    func rows(_ lines: [NotePage.Line]) -> [NoteLineChips] {
+        lines.map { line in
+            let tags = tags([line], asksWho: true)
+            let who = tags.contains { if case .who = $0.kind { true } else { false } }
+            let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
+            // Split into lines: more than one sentence, with a "Who?" or more than 2 people (spec 015, item 8).
+            let split = (who || people > 2) && NotePageStore.sentences(line.text).count > 1
+            return NoteLineChips(id: line.id, tags: tags, dates: dates([line]), offersSplit: split)
+        }
+    }
+
     /// Each friend once, in the order the lines name them, then Me, then each "Sam?".
     /// - Parameter asksWho: "Who?" ("she") too, on the note's own page.
     func tags(_ lines: [NotePage.Line], asksWho: Bool = false) -> [NoteTag] {
@@ -64,5 +76,29 @@ import NudgeUI
                     NoteDate(shown: date.shown, reading: date.reading(writtenOn: line.writtenOn), sure: date.sure)
                 }
             }.filter { seen.insert($0.shown).inserted }.prefix(most))
+    }
+}
+
+/// Who one line is about and its dates, for the row under it.
+struct NoteLineChips {
+    /// The line's id.
+    let id: String
+    let tags: [NoteTag]
+    let dates: [NoteDate]
+    let offersSplit: Bool
+
+    /// The same only while the row would be drawn the same, so typing redraws no other line's.
+    var look: String {
+        func look(_ person: Bubble.Person) -> String {
+            "\(person.name)/\(person.shortName ?? "")/\(person.photo != nil)"
+        }
+        let who = tags.map { tag in
+            switch tag.kind {
+            case .friend(let person, _): "\(tag.id) \(look(person))"
+            case .me: tag.id
+            case .unsure(_, let choices), .who(_, let choices): "\(tag.id) \(choices.map(look))"
+            }
+        }
+        return "\(who) \(dates.map { "\($0.shown) \($0.reading) \($0.sure)" }) \(offersSplit)"
     }
 }
