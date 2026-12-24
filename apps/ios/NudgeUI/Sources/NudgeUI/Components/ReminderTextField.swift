@@ -71,8 +71,8 @@ public struct ReminderTextField: View {
 
     /// Return in What, wherever the cursor is: what's new ends in the only line break. Typed fast, the last letters
     /// arrive with it in one change; autocorrect or a text shortcut can swap the last word as it's pressed. More than a
-    /// few letters that replace nothing are a paste. So is one the field sends again before it redraws: its line break
-    /// is a space in `old` by then.
+    /// few letters that replace nothing, or more than a word, are a paste. (Over one word, it looks like a shortcut.) So is
+    /// one the field sends again before it redraws: its line break is a space in `old` by then.
     public nonisolated static func returned(old: String, typed: String) -> Bool {
         guard !old.contains(where: \.isNewline), String(typed.map { $0.isNewline ? " " : $0 }) != old
         else { return false }
@@ -80,7 +80,8 @@ public struct ReminderTextField: View {
         let after = zip(old.dropFirst(before).reversed(), typed.dropFirst(before).reversed()).prefix { $0 == $1 }.count
         let new = typed.dropFirst(before).dropLast(after)
         guard new.last?.isNewline == true, new.filter(\.isNewline).count == 1 else { return false }
-        return new.count <= 3 || old.count > before + after
+        let swapped = old.dropFirst(before).dropLast(after)
+        return new.count <= 3 || (!swapped.isEmpty && !swapped.contains(" "))
     }
 
     /// One line, at most `limit` code points (as the database counts them, so an emoji of several counts as several).

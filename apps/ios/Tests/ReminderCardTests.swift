@@ -48,6 +48,7 @@ struct ReminderCardTests {
         #expect(ReminderTextField.returned(old: "dwn", typed: "Dinner with Noah\n"), "A text shortcut")
         #expect(!ReminderTextField.returned(old: "", typed: "Buy milk\n"))
         #expect(!ReminderTextField.returned(old: "Dinner with Noah", typed: "Lunch\nwith Sam"), "Pasted over it all")
+        #expect(!ReminderTextField.returned(old: "Dinner with Noah", typed: "Lunch with Sam\n"), "Pasted over it all")
         #expect(!ReminderTextField.returned(old: "Gym", typed: "Gym\nRun\n"))
         #expect(!ReminderTextField.returned(old: "Gym Run", typed: "Gym\nRun"))
     }

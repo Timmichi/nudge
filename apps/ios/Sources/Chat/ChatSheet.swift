@@ -478,6 +478,8 @@ struct ChatSheet: View {
     /// old words slid down over the ideas.
     private func clear() {
         leaveEdit(toBox: true, store.leave)
+        // Emptied with the chat, a tall box dropped to its two lines in one frame.
+        withAnimation(NudgeMotion.settle) { store.draft = "" }
         withAnimation(.easeOut(duration: 0.15)) { wiped = true }
         Task {
             try? await Task.sleep(for: .milliseconds(150))
