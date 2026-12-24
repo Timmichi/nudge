@@ -144,6 +144,10 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 
 - **The guide** is at most 40 lines and says only what the app does today. Its numbers come from the code's own
   constants, and tests hold both, so it can't go stale quietly. A PR that changes what the app does changes its line.
+- **The guide's numbers** pass the number check below in any words that explain Nudge ("A call is 40 stars, or 60 if you
+  kept your promise on the day you first picked."). They never back up a count of yours or a friend's ("You have 40
+  stars", or "40." when you ask how many you have), and after a look-up they back up only what something is worth in
+  stars ("Dinner with Noah is 80 stars").
 - **The next rhythm nudge** is worked out by code (`rules/rhythm.ts`, by the nightly job's and Today's own rules) and
   sent with each friend the chat is about: its day, "already on Today", or why none is coming (no rhythm, a break, a
   promise that covers it, or one left open that waits in the check-in). After a break it's the day the nudge comes back.
