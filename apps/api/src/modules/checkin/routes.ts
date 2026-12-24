@@ -15,8 +15,8 @@ const Row = z.object({
   shortName: z.string().nullable(),
   contactId: z.string().optional(),
   title: z.string(),
-  // The row's line with its friend ("Hotpot with Rachel"; docs/copy.md, "Names in sentences"), and the question under a
-  // No on a promise ("Still want to text Jeun?", "Still want hotpot with Rachel?"). Always sent, but optional here so
+  // The row's line with its friend ("Hotpot with Ingrid"; docs/copy.md, "Names in sentences"), and the question under a
+  // No on a promise ("Still want to text Jeun?", "Still want hotpot with Ingrid?"). Always sent, but optional here so
   // the app's existing fixtures keep decoding.
   sentence: z.string().optional(),
   shortSentence: z.string().optional(),

@@ -24,7 +24,7 @@ export interface Due {
   details: string;
   // The friend it's for, or a promise's friends; [] for Just me.
   names: StoredName[];
-  // A promise's Counts as, for "Flowers for Rachel"; null for a reminder made by hand.
+  // A promise's Counts as, for "Flowers for Ingrid"; null for a reminder made by hand.
   countsAs: CountsAs | null;
   // A promise's reminder: the promise's day and time.
   promiseDay: string | null;
@@ -32,7 +32,7 @@ export interface Due {
 }
 
 // What a ping shows (spec, "Wording" and decision 8): the title is its one-line line, the thing and then the friend
-// ("Read bible with Rachel", "Dinner with Noah +2"; docs/copy.md, "Names in sentences"). A reminder's body is its
+// ("Read poems with Ingrid", "Dinner with Noah +2"; docs/copy.md, "Names in sentences"). A reminder's body is its
 // details; a promise's says when it is ("Today at 7 PM").
 export function pingNote(due: Due): Note {
   const title = sentenceOf(due.what, savedNames(due.names), due.countsAs).shortSentence;

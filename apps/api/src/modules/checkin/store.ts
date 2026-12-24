@@ -41,8 +41,8 @@ export interface CheckInRow {
   bubbleId: string;
   friend: FriendOn | null;
   title: string;
-  // The row's line, with its one friend ("Hotpot with Rachel"), and the question under a No ("Still want hotpot with
-  // Rachel?"; docs/copy.md, "Names in sentences").
+  // The row's line, with its one friend ("Hotpot with Ingrid"), and the question under a No ("Still want hotpot with
+  // Ingrid?"; docs/copy.md, "Names in sentences").
   sentence: string;
   shortSentence: string;
   stillWant: string;
