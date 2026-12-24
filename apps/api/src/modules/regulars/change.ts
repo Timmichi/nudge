@@ -62,7 +62,7 @@ export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: stri
     const rule = { ...before, text: sent.text ?? before.text, details: sent.details ?? before.details, repeat, remind, madeThrough };
     await writeRule(db, person.id, rule, sent.friendIds ?? null);
     const open = await openDates(db, id, today);
-    const kept = remade ? await keepNamed(db, "reminders", id, open, repeat, today) : open;
+    const kept = remade ? await keepNamed(db, "reminders", id, open, repeat) : open;
     await db.query(
       `update reminders set what = coalesce($2, what), details = coalesce($3, details),
          friend_id = case when $4 then $5::uuid else friend_id end, undo = undo || '{"ended": true}'
