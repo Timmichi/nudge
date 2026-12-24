@@ -72,7 +72,10 @@ export async function lockWithFriends(db: Db, userId: string, id: string): Promi
 
 // A place stays only on Help and Meet up: changing the kind to another one empties it; sending one with another
 // kind is refused.
-function placeAfter(bubble: YourBubble, changes: PromiseChanges): { place: string | null } | null {
+export function placeAfter(
+  bubble: Pick<YourBubble, "countsAs" | "place">,
+  changes: Pick<PromiseChanges, "countsAs" | "place">,
+): { place: string | null } | null {
   const countsAs = changes.countsAs ?? bubble.countsAs;
   if (!placeFits(countsAs, changes.place ?? null)) return null;
   return { place: placeAllowed(countsAs) ? (changes.place === undefined ? bubble.place : changes.place) : null };

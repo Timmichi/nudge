@@ -178,13 +178,11 @@ describe("the hourly job, for a promise", () => {
     await wipeRecentlyDeleted(pool, MONDAY);
   };
 
-  // Stop repeating a promise, and changing more than its Remind me, come with the next steps. Break: one of them ending
-  // or changing the rule with its promises left behind.
-  it("can't be stopped or changed yet", async () => {
+  // Stop repeating a promise comes with the next step (tasks S5). Break: it ending the rule with its promises left behind.
+  it("can't be stopped yet", async () => {
     const a = await signedUp("America/New_York");
     const { regular } = (await save(a, [await friend(a, "June")])).json<Made>();
     expect((await call(a, "POST", `/v1/regulars/${regular.id}/end`)).statusCode).toBe(404);
     expect((await call(a, "POST", `/v1/regulars/${regular.id}/undo`)).statusCode).toBe(404);
-    expect((await call(a, "PATCH", `/v1/regulars/${regular.id}`, { text: "Swim" })).statusCode).toBe(400);
   });
 });

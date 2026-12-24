@@ -13227,8 +13227,8 @@
     "/v1/regulars/{id}": {
       "patch": {
         "operationId": "changeRegular",
-        "summary": "Change a repeating reminder, or a repeating promise's Remind me",
-        "description": "Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or the friend isn't yours, its friend is in Recently deleted, or it has stopped. A promise takes remind only, for every date still open from today on: off stops their pings, and on again brings them back.",
+        "summary": "Change a repeating promise or reminder from now on",
+        "description": "Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's repeat can't change yet (400), and its today keeps everyone on it. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.",
         "requestBody": {
           "required": true,
           "content": {
@@ -13237,7 +13237,7 @@
                 "type": "object",
                 "properties": {
                   "friendIds": {
-                    "maxItems": 1,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -13253,6 +13253,23 @@
                   "details": {
                     "type": "string",
                     "maxLength": 2000
+                  },
+                  "countsAs": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "call",
+                      "think_of_them",
+                      "play",
+                      "give",
+                      "help",
+                      "meet_up"
+                    ]
+                  },
+                  "place": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "time": {
                     "type": "string",
