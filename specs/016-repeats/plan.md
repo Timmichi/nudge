@@ -63,7 +63,8 @@ added NOT VALID then validated)
   tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating`, a list of
   `regular` as `GET /regulars` gives it, each rule once, soonest first (`next` is today's date while it's still open;
   `countsAs` is null for a reminder's), and lists only each rule's next date after today in its days and months, with
-  `repeat` set. The chat's card
+  `repeat` set. A next date not made yet, such as next month's, is an item `{ type: "repeat", repeat: regular }` on its
+  day, its `next` that day. The chat's card
   gains `repeat: { words, reading } | null`; code reads `words` with `repeatFor` and leaves Repeats empty when they
   differ. A repeating card saves through `POST /regulars`, for a promise or a reminder.
 
