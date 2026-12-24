@@ -88,6 +88,19 @@ Nothing goes to Voyage AI until there's a key and an Allow on version 3, so ever
 - [ ] **M5. F (or an agent): one live run by hand**, which sets the floor with real notes.
 - [x] **M6. The chat message says which friends were picked with @** (after the chat redesign, #902 to #964).
 
+Picking a friend with @ (spec, "Picking a friend with @"; 2026-12-23). Notes and search use N2 and N3 as they are.
+- [x] **N1. The spec**, this.
+- [ ] **N2. NudgeUI: the friend list.** Shows, light, dark, at the largest text and on the smallest phone: 1, 5 and 42
+  friends with half a row showing, two Sams with their last names, a long name cut. F's OK.
+- [ ] **N3. The rules, with no screen.** Shows, each seen failing first: an @ in an email address opens nothing; no match
+  closes it and leaves the words; a pick puts in the name and a space; Backspace takes a whole marked name; a changed
+  letter takes the mark off.
+- [ ] **N4. The server reads a first and last name in an earlier message** (spec 010). Shows: with two Sams, "How is Sam
+  Lee doing?" and then "What should I ask him?" still sends Sam Lee's notes.
+- [ ] **N5. The chat** (spec 010, "Picking a friend with @"). Shows: "Dinner with @sa", a tap on Sam Lee, and the
+  message going with his id; Retry sends it again; the chat closed and opened keeps the mark; a picked friend deleted
+  before Try again isn't sent.
+
 A line Nudge won't use (spec, "A line Nudge won't use"; 2026-12-23)
 K2 and K3 merge after the new Notes pages.
 - [x] **K1. The spec**, this.
