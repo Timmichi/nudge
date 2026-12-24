@@ -3,7 +3,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { promisedKindAfter } from "../../rules/promises.js";
 import { remindsByDefault } from "../../rules/reminders.js";
-import type { Remind } from "../../rules/repeats.js";
+import { movedWithTime, type Remind } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { placeAfter, setFriends, writeBubble } from "../promises/change.js";
 import { readBubble, type YourBubble } from "../promises/read.js";
@@ -35,9 +35,11 @@ export async function changePromises(
   const isLive = (id: string) => live.includes(id);
   if (!before.friendIds.some(isLive) || friendIds?.every(isLive) === false) return "not_found";
   const time = sent.time === undefined ? before.time : sent.time;
-  // Its switch follows the time unless you switched it: on with one, off without, as on a one-time promise.
-  const on = before.remind.on === remindsByDefault(before) ? remindsByDefault({ time }) : before.remind.on;
-  const remind: Remind = { ...before.remind, on, ...sent.remind, time };
+  // Its switch follows the time unless you switched it or picked its pings: on with one, off without, as on a one-time
+  // promise.
+  const untouched = before.remind.pings === null && before.remind.on === remindsByDefault(before);
+  const on = untouched ? remindsByDefault({ time }) : before.remind.on;
+  const remind: Remind = { on, pings: movedWithTime(before.remind, time), ...sent.remind, time };
   const { data: text = before.text } = title;
   await writeRule(
     db,

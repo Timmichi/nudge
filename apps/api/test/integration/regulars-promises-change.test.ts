@@ -123,6 +123,20 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
     expect(await reminders()).toEqual([["19:00", false, "18:00"], ["19:00", true, "18:00"]]);
   });
 
+  // Break: the pings you picked for the repeat ringing after its new, earlier time, or gone once it has no time.
+  it("moves the repeat's own pings with its time, and keeps them without one", async () => {
+    const a = await signedUp("America/New_York");
+    const pings = [{ daysBefore: 1, time: "20:00" }, { daysBefore: 0, time: "09:00" }, { daysBefore: 0, time: "17:30" }];
+    const id = await gym(a, [await friend(a, "June")], { repeat: weekly(4), time: "18:00", remind: { on: true, pings } });
+    // Ten hours earlier: the 9 AM ping is now at 11 PM the night before.
+    const earlier = { on: true, pings: [{ daysBefore: 1, time: "10:00" }, { daysBefore: 1, time: "23:00" }, { daysBefore: 0, time: "07:30" }] };
+    const made = { on: true, pings: [{ day: "2026-12-16", time: "10:00" }, { day: "2026-12-16", time: "23:00" }, { day: "2026-12-17", time: "07:30" }] };
+    for (const body of [{ time: "08:00" }, { remove: ["time"] }]) {
+      expect((await changed(a, id, body)).regular).toMatchObject({ remind: earlier });
+      expect((await shown(a))[0]?.reminder).toMatchObject(made);
+    }
+  });
+
   // Break: a promise saved that its card would refuse, someone else's friend put on it, or a reminder given a kind.
   it("refuses what a promise can't be, and changes nothing", async () => {
     const [a, b] = [await signedUp("America/New_York"), await signedUp("America/New_York")];

@@ -2,7 +2,7 @@
 // rule that makes one promise or reminder for each date. Pure: days are Nudge days (YYYY-MM-DD, rules/day.ts), so a
 // clock change or a flight never moves a date; only the caller's "today" knows the time zone.
 import { weekdayOf } from "./day-words.js";
-import { allToCome, promiseMoment, type Ping } from "./reminders.js";
+import { allToCome, promiseMoment, shiftPings, type Ping } from "./reminders.js";
 import { addDays, dayNumber } from "./today.js";
 import { clockWord, onDay } from "./words.js";
 
@@ -73,6 +73,19 @@ export function pingsOn(day: string, { time, on, pings }: Remind): Ping[] {
   if (!on) return [];
   const own = pings ?? (time === null ? [] : [{ daysBefore: 0, time }]);
   return own.map((ping) => promiseMoment(addDays(day, -ping.daysBefore), ping.time));
+}
+
+// A repeating promise's own pings when its time changes: they move by as much, as a one-time promise's do. Each stays
+// from 7 days before to the day itself, all a repeat's ping can be.
+export function movedWithTime({ time: from, pings }: Remind, to: string | null): RulePing[] | null {
+  if (pings === null) return null;
+  const day = "2000-01-01";
+  return shiftPings(pingsOn(day, { time: from, on: true, pings }), { day, time: from }, { day, time: to }).map((ping) => {
+    // A ping in the small hours belongs to the day before (promiseMoment).
+    const calendar = dayNumber(day) - dayNumber(ping.day);
+    const before = promiseMoment(day, ping.time).day === day ? calendar : calendar + 1;
+    return { daysBefore: Math.min(7, Math.max(0, before)), time: ping.time };
+  });
 }
 
 // A repeating reminder as it is saved at `now`. After today's last ping it starts on its next date ("Every day at 9",
