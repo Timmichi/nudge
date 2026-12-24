@@ -14,11 +14,11 @@ const notice = (words) => ({ body: `## In one sentence\n\nWords.\n\n## What you'
 const build = (version, note, processingState = 'VALID') => ({ version, note, processingState });
 
 /**
- * Runs the script for build 7.1 of commit "new". "commits" maps "from...to" to the commits GitHub lists, oldest first:
+ * Runs the script for a build of commit "new". "commits" maps "from...to" to the commits GitHub lists, oldest first:
  * "1a" and "1b" are commits of pull request 1, and "byhand" has none.
  */
-async function notesFor({ builds = [[build('7.1')]], commits = {}, prs = [], open = [], locale = 'en-US' }) {
-  const asked = { compared: [], waits: 0 };
+async function notesFor({ version = '7.1', builds = [[build(version)]], commits = {}, prs = [], open = [], locale = 'en-US' }) {
+  const asked = { compared: [], waits: 0, comparedBeforeWaiting: 0 };
   const gh = (args) => {
     if (args[0] === 'graphql') {
       const query = args.at(-1);
@@ -51,8 +51,11 @@ async function notesFor({ builds = [[build('7.1')]], commits = {}, prs = [], ope
     };
   };
   asked.note = await run({
-    bundleId: 'app', version: '7.1', sha: 'new', repo: 'o/r', firstSince: 'first', runUrl: 'https://run', gh, apple,
-    wait: async () => void asked.waits++, summary: (text) => void (asked.summary = text),
+    bundleId: 'app', version, sha: 'new', repo: 'o/r', firstSince: 'first', runUrl: 'https://run', gh, apple,
+    wait: async () => {
+      if (asked.waits++ === 0) asked.comparedBeforeWaiting = asked.compared.length;
+    },
+    summary: (text) => void (asked.summary = text),
   });
   return asked;
 }
@@ -80,17 +83,17 @@ test('each change goes under what its pull request says you would notice', async
 test('work still in progress shows for the parts this build changes, and no others', async () => {
   const { note, summary } = await notesFor({
     commits: { 'first...new': ['1', '2'], 'new...main': ['6'] },
-    prs: [pr(1, 'Tray', [REMINDERS]), pr(2, 'Repeats: read a date', [CHAT]), pr(6, 'Reminders: merged since', [REMINDERS])],
+    prs: [pr(1, 'Tray', [REMINDERS]), pr(2, 'Repeats: change a repeating promise', [CHAT]), pr(6, 'Reminders: merged since', [REMINDERS])],
     open: [
       pr(12, 'Reminders: from a fork', [REMINDERS], { isCrossRepository: true }), pr(11, 'Chat: other part', [CHAT]),
       pr(10, 'Reminders: the spec', ['specs/012-reminders/spec.md']), pr(9, 'Reminders: nine', [REMINDERS]),
       pr(8, 'Eight', [REMINDERS]), pr(7, 'Seven', [REMINDERS]),
-      pr(5, 'Repeating promises: the card', [CHAT]),
+      pr(5, 'Repeating: the card', [CHAT]), pr(4, 'Promises: the pencil', [CHAT]),
     ],
   });
   const top = 'Still in progress, not in this build\n\nReminders\n- Reminders: merged since (#6, in the next build)\n' +
     '- Reminders: nine (#9)\n- Eight (#8)\n';
-  const repeats = 'Repeats\n- Repeating promises: the card (#5)';
+  const repeats = 'Promises\n- Promises: the pencil (#4)\n\nRepeats\n- Repeating: the card (#5)';
   assert.ok(note.includes(`${top}- and 1 more\n\n${repeats}\n\nFull list`), note);
   assert.ok(summary.includes(`${top}- Seven (#7)\n\n${repeats}\n\nVersion`), summary);
 });
@@ -104,6 +107,13 @@ test('the list starts at the last note on a build that reached TestFlight', asyn
   const { compared } = await notesFor({ builds: [[build('8.1', 'Version: 8888888'), build('7.1'), ...older]] });
   assert.deepEqual(compared, ['abc1234...new', 'new...main']);
   assert.deepEqual((await notesFor({})).compared, ['first...new', 'new...main']);
+});
+
+// Break: attempt 10 of an upload is read as attempt 1, so the list starts at the wrong build.
+test('attempt 10 of an upload comes after attempts 2 and 9', async () => {
+  const tried = [build('123.10', 'Version: aaaaaaa'), build('123.9', 'Version: 9999999'), build('123.2', 'Version: 2222222')];
+  assert.equal((await notesFor({ version: '123.10', builds: [tried] })).compared[0], '9999999...new');
+  assert.equal((await notesFor({ version: '123.2', builds: [tried] })).compared[0], 'first...new');
 });
 
 // Break: Apple refuses a second note in the same language, or gets one for the wrong build.
@@ -121,6 +131,15 @@ test('a build with a note has it replaced; one without gets a new one in the app
 test('it waits for the build to show up, and stops after 20 minutes', async () => {
   assert.equal((await notesFor({ builds: [[], [build('6.1')], [build('7.1')]] })).waits, 2);
   await assert.rejects(notesFor({ builds: [[]] }), /Build 7\.1 of app didn't show up/);
+});
+
+// Break: Promote's step stops at 15 minutes, because the lookups start only once Apple has listed the build. Or the
+// list repeats a build whose note arrived during the wait.
+test('it reads the changes while Apple lists the build, and again if the note before it arrives', async () => {
+  const before = build('6.1', 'Version: 6666666');
+  const { compared, comparedBeforeWaiting } = await notesFor({ builds: [[build('6.1')], [build('7.1'), before]] });
+  assert.equal(comparedBeforeWaiting, 2);
+  assert.deepEqual(compared, ['first...new', 'new...main', '6666666...new']);
 });
 
 // Break: a big release (Promote's first covers weeks) loses commits past GitHub's first page, or is too long to show.

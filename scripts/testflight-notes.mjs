@@ -28,10 +28,11 @@ const PARTS = [
   ['Settings', /settings/i],
 ];
 
+const partsIn = (text) => PARTS.filter(([, words]) => words.test(text)).map(([name]) => name);
+
 /** The parts a title opens with ("Repeating promises: …" has two), or else the one its title, branch and files name most. */
 export function partsOf(pr) {
-  const opening = pr.title.match(/^[^:]+(?=:)/)?.[0] ?? '';
-  const named = PARTS.filter(([, words]) => words.test(opening)).map(([name]) => name);
+  const named = partsIn(pr.title.match(/^[^:]+(?=:)/)?.[0] ?? '');
   if (named.length > 0) return named;
   const mentions = [pr.title, pr.headRefName, ...pr.paths];
   const counts = PARTS.map(([name, words]) => [name, mentions.filter((text) => words.test(text)).length]);
@@ -83,7 +84,8 @@ export function compose({ changes, later, footer }, size) {
     if (notice && !isNothing(notice)) noticed.push({ ...pr, text: notice });
     else (notice || !changesApp(pr) ? behind : other).push({ ...pr, text: pr.title });
   }
-  const touched = new Set(changes.filter(changesApp).flatMap(partsOf));
+  // Every part a title names counts here: "Repeats: change a repeating reminder" leaves Reminders unfinished too.
+  const touched = new Set(changes.filter(changesApp).flatMap((pr) => [...partsOf(pr), ...partsIn(pr.title)]));
   const inProgress = later.filter(changesApp)
     .map((pr) => ({ ...pr, text: pr.title, part: partsOf(pr).find((name) => touched.has(name)) }));
   const unfinished = PARTS.flatMap(([name]) => {
@@ -146,48 +148,62 @@ function openPrs(gh, repo) {
   return prs.filter((pr) => !pr.isCrossRepository).map(readPr);
 }
 
-/** Waits up to 20 minutes for the build to show up at Apple, and finds the commit the note before it names. */
-async function findBuild(apple, bundleId, version, wait) {
+/** The app's 50 newest builds at Apple, newest first, each with its notes. */
+async function readBuilds(apple, app) {
+  const { data, included = [] } = await apple('GET', `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=50` +
+    '&include=betaBuildLocalizations&limit[betaBuildLocalizations]=50');
+  return data.map(({ id, attributes, relationships }) => ({
+    id,
+    ...attributes,
+    notes: (relationships.betaBuildLocalizations.data ?? [])
+      .map((ref) => included.find((each) => each.type === 'betaBuildLocalizations' && each.id === ref.id)),
+  }));
+}
+
+/** The commit the last note before this version names. Versions are "<run>.<attempt>", so 123.10 comes after 123.9. A
+ *  build counts once Apple accepts it: a rejected one never reaches a phone, so what it changed is still new. */
+const lastNoted = (builds, version) => builds
+  .filter((build) => build.version.localeCompare(version, 'en', { numeric: true }) < 0 && build.processingState === 'VALID')
+  .flatMap((build) => build.notes)
+  .map((note) => note.attributes.whatsNew?.match(/^Version: ([0-9a-f]{7,40})$/m)?.[1])
+  .find(Boolean);
+
+/** Writes the build's note at Apple and returns it. */
+export async function run({ bundleId, version, sha, repo, firstSince, runUrl, gh, apple, wait, summary }) {
   const apps = await apple('GET', `/v1/apps?filter[bundleId]=${bundleId}`);
   const app = apps.data.find((each) => each.attributes.bundleId === bundleId);
   if (!app) throw new Error(`App Store Connect has no app ${bundleId}.`);
   const locale = app.attributes.primaryLocale;
-  const path = `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=50` +
-    '&include=betaBuildLocalizations&limit[betaBuildLocalizations]=50';
-  for (let tried = 0; tried < 40; tried++) {
-    if (tried > 0) await wait(30_000);
-    const { data: builds, included = [] } = await apple('GET', path);
-    const at = builds.findIndex((build) => build.attributes.version === version);
-    if (at < 0) continue;
-    const notesOf = (build) => (build.relationships.betaBuildLocalizations.data ?? [])
-      .map(({ id }) => included.find((each) => each.type === 'betaBuildLocalizations' && each.id === id));
-    // What a build changed is still new until Apple accepts it: one it rejects never reaches a phone.
-    const since = builds.slice(at + 1)
-      .filter((build) => build.attributes.processingState === 'VALID')
-      .flatMap(notesOf)
-      .map((note) => note.attributes.whatsNew?.match(/^Version: ([0-9a-f]{7,40})$/m)?.[1])
-      .find(Boolean);
-    return { id: builds[at].id, locale, since, note: notesOf(builds[at]).find((note) => note.attributes.locale === locale) };
-  }
-  throw new Error(`Build ${version} of ${bundleId} didn't show up in App Store Connect.`);
-}
 
-/** Writes the build's note at Apple and returns it. */
-export async function run({ bundleId, version, sha, repo, firstSince, runUrl, gh, apple, wait, summary }) {
-  const build = await findBuild(apple, bundleId, version, wait);
-  const changes = changesBetween(gh, repo, build.since ?? firstSince, sha);
+  // Apple took 10 minutes to list the first build, so GitHub's slow lists are read first, not after that wait.
+  let builds = await readBuilds(apple, app);
+  const since = lastNoted(builds, version) ?? firstSince;
+  let changes = changesBetween(gh, repo, since, sha);
   const merged = changesBetween(gh, repo, sha, 'main').map((pr) => ({ ...pr, merged: true }));
   const later = [...merged, ...openPrs(gh, repo)];
+
+  const find = () => builds.find((each) => each.version === version);
+  for (let tried = 1; !find(); tried++) {
+    if (tried === 40) throw new Error(`Build ${version} of ${bundleId} didn't show up in App Store Connect.`);
+    await wait(30_000);
+    builds = await readBuilds(apple, app);
+  }
+  // The build before this one may have got its note, or Apple's yes, during the wait.
+  const newest = lastNoted(builds, version) ?? firstSince;
+  if (newest !== since) changes = changesBetween(gh, repo, newest, sha);
+
   const footer = `Version: ${sha.slice(0, 9)}`;
   summary(compose({ changes, later, footer }, COMPLETE));
   const whatsNew = fit({ changes, later, footer: `Full list: ${runUrl}\n${footer}` });
   const type = 'betaBuildLocalizations';
-  if (build.note) {
-    const { id } = build.note;
+  const build = find();
+  const note = build.notes.find((each) => each.attributes.locale === locale);
+  if (note) {
+    const { id } = note;
     await apple('PATCH', `/v1/${type}/${id}`, { data: { type, id, attributes: { whatsNew } } });
   } else {
     const relationships = { build: { data: { type: 'builds', id: build.id } } };
-    await apple('POST', `/v1/${type}`, { data: { type, attributes: { locale: build.locale, whatsNew }, relationships } });
+    await apple('POST', `/v1/${type}`, { data: { type, attributes: { locale, whatsNew }, relationships } });
   }
   return whatsNew;
 }
