@@ -16,11 +16,12 @@ struct TodayBoxOpeningTests {
         defer { window.isHidden = true }
         withAnimation(NudgeMotion.chrome(reduceMotion: false)) { chrome.boxOpen = true }
         var looks: [Float] = []
+        // Counted in looks, not seconds: on a slow machine the keyboard can hold a single one up for half a minute.
+        #expect(await eventually { Self.wordsSeen(in: window).map { looks.append($0) } != nil }, "The box should open")
         let start = ContinuousClock.now
-        while looks.isEmpty || ContinuousClock.now - start < .seconds(1) {
+        while ContinuousClock.now - start < .seconds(1) {
             try await Task.sleep(for: .milliseconds(10))
             if let seen = Self.wordsSeen(in: window) { looks.append(seen) }
-            try #require(ContinuousClock.now - start < .seconds(20), "The box should open")
         }
         #expect(looks.allSatisfy { $0 > 0.99 }, "How much of the words showed: \(looks)")
     }
