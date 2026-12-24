@@ -1,7 +1,10 @@
 // How a repeat reads in the API (specs/016-repeats, plan.md "Routes"), and what a request may say about one. Fields
 // left out are left out, never null (the generated Swift client can't send null).
 import { z } from "zod";
-import type { Repeat } from "../../rules/repeats.js";
+import { nextDate, repeatWords, type Repeat } from "../../rules/repeats.js";
+import { addDays } from "../../rules/today.js";
+import { Clock } from "../reminders/shape.js";
+import type { Regular } from "./dates.js";
 
 // The dates code counts past the day it is given, and a date after 9999 no longer reads as YYYY-MM-DD.
 const Day = z.iso.date().refine((day) => day < "9999");
@@ -30,4 +33,44 @@ export function repeatOf({ every, interval, weekdays, monthDay, startsOn, endsOn
   return weekdays === undefined
     ? null
     : { ...range, every, interval: interval === 2 ? 2 : 1, weekdays: [...new Set(weekdays)].sort() };
+}
+
+// Up to 7 days before the date, as far ahead as dates are made (dates.ts).
+export const RulePingShape = z.object({ daysBefore: z.int().min(0).max(7), time: Clock });
+
+export const RegularShape = z
+  .object({
+    id: z.string(),
+    friendIds: z.array(z.string()),
+    text: z.string(),
+    details: z.string(),
+    time: z.string().nullable(),
+    repeat: RepeatShape,
+    // "Every day", "Mon, Wed, Fri".
+    words: z.string(),
+    // The next date it is for, still to do; null once it has stopped or ended.
+    next: z.string().nullable(),
+    // pings null: each date's default, one at its time.
+    remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).nullable() }),
+    endedAt: z.string().nullable(),
+  })
+  .meta({ id: "Regular" });
+
+export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
+  const { id, friendIds, text, details, time, remind, madeThrough, endedAt, dates } = regular;
+  const { endsOn, ...repeat } = regular.repeat;
+  const open = dates.find((date) => !date.done)?.day;
+  const notMade = nextDate(regular.repeat, madeThrough !== null && madeThrough >= today ? addDays(madeThrough, 1) : today);
+  return {
+    id,
+    friendIds,
+    text,
+    details,
+    time,
+    repeat: { ...repeat, ...(endsOn === null ? {} : { endsOn }) },
+    words: repeatWords(regular.repeat),
+    next: endedAt === null ? (open ?? notMade) : null,
+    remind: { on: remind.on, pings: remind.pings },
+    endedAt: endedAt?.toISOString() ?? null,
+  };
 }

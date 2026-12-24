@@ -40,6 +40,8 @@ import type { ReminderStore } from "./modules/reminders/store.js";
 import type { ReminderAnswers } from "./modules/reminders/answers.js";
 import { reminderAnswerRoutes } from "./modules/reminders/answer-routes.js";
 import { deviceRoutes, type DeviceStore } from "./modules/reminders/devices.js";
+import { regularRoutes } from "./modules/regulars/routes.js";
+import type { RegularStore } from "./modules/regulars/store.js";
 import type { Agent, AgentTraces } from "./modules/agent/agent.js";
 import { agentRoutes, traceRoutes } from "./modules/agent/routes.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
@@ -84,6 +86,8 @@ export interface AppConfig {
   // Your reminders and their pings (reminders, reminder_pings), and the phones that get them (devices). The server
   // passes the real store; tests that don't use reminders pass one that's never called.
   reminders: ReminderStore & ReminderAnswers & DeviceStore;
+  // Your repeats (regulars). Tests that don't use them leave it out.
+  regulars?: RegularStore;
   // The chat's Nudge (specs/010-nudge-agent). Tests that don't use it leave it out.
   agent?: Agent;
   // The agent's message steps, for the chat inspector: on the Mac and staging only (agent.ts, tracesFor). null or left out: no
@@ -204,6 +208,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);
       deviceRoutes(config.reminders, config.users)(signedIn);
+      if (config.regulars !== undefined) regularRoutes(config.regulars, config.users, config.now)(signedIn);
       if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now, readSoon));
       if (config.traces != null) traceRoutes(config.traces)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.reminders, config.notes, config.users, config.now)(signedIn);

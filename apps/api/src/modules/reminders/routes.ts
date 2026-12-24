@@ -10,7 +10,7 @@ import type { Reminder, ReminderStore } from "./store.js";
 
 const ReminderId = z.object({ id: z.string() });
 // WHAT: 1 to 140 characters after the spaces around it, no NUL (Postgres can't store it).
-const What = z
+export const What = z
   .string()
   .trim()
   .min(1)

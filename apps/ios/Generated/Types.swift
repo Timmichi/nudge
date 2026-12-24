@@ -440,6 +440,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/devices`.
     /// - Remark: Generated from `#/paths//v1/devices/post(saveDevice)`.
     func saveDevice(_ input: Operations.saveDevice.Input) async throws -> Operations.saveDevice.Output
+    /// Make a repeating reminder
+    ///
+    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). 400 past_day when it starts before today, bad_request when it ends before its first date; 404 when the friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars`.
+    /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
+    func makeRegular(_ input: Operations.makeRegular.Input) async throws -> Operations.makeRegular.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -1547,6 +1554,21 @@ extension APIProtocol {
         body: Operations.saveDevice.Input.Body
     ) async throws -> Operations.saveDevice.Output {
         try await saveDevice(Operations.saveDevice.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Make a repeating reminder
+    ///
+    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). 400 past_day when it starts before today, bad_request when it ends before its first date; 404 when the friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars`.
+    /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
+    internal func makeRegular(
+        headers: Operations.makeRegular.Input.Headers = .init(),
+        body: Operations.makeRegular.Input.Body
+    ) async throws -> Operations.makeRegular.Output {
+        try await makeRegular(Operations.makeRegular.Input(
             headers: headers,
             body: body
         ))
