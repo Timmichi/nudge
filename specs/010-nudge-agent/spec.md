@@ -543,7 +543,7 @@ show how many messages use them (`look_up` rows). To check against the first eva
   keyboard; closing, its ＋ chips and its box go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
   puts the keyboard away, so your words and the card both show.
 - **Dragging the keyboard away** (Tim, 2026-12-23): once a drag down has moved the chat a little (12 points), the
-  keyboard, the box and the ＋ chips glide down as one piece, with the same gap between them all the way. The chat's
+  keyboard, the box and the ＋ chips glide down together, and the keyboard never covers the box. The chat's
   words follow the finger the whole time; at the end of the chat they come down with the box too, so no gap opens above
   it. Nothing moves when you let go. A short chat pulled down springs back. A
   drag up keeps the keyboard. The keyboard isn't held under the finger, iOS's own way: iOS drops it in one frame as you
