@@ -165,7 +165,7 @@ describe("what Nudge looked at", () => {
   });
 
   // The other ways a reply can be about her. Break: each one leaving her line out.
-  it("has the line for a card with a day from her note, ideas for her, and a bubble with her", async () => {
+  it("has the line for a card with her or a day from her note, ideas for her, and a bubble with her", async () => {
     const a = await consented();
     const [ava, mia] = [await friend(a, "Ava"), await friend(a, "Mia")];
     await noteAbout(a, "Ava starts a new job at the bakery Sep 17");
@@ -178,6 +178,14 @@ describe("what Nudge looked at", () => {
     };
     fake.answer = { kind: "cards", cards: [reminder] };
     expect((await tell(a, "Remind me at 9am to wish her luck when it starts", randomUUID(), { turns })).looked).toEqual([line]);
+
+    // "Dinner with her": her name is only on the card.
+    const dinner = {
+      kind: "promise", ref: "", what: "Dinner", details: "", day: "Wednesday", dayAsDate: "2031-09-17", dayFromNote: 0, time: "19:00", timeWords: "7",
+      friends: [{ name: "Ava", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [],
+    };
+    fake.answer = { kind: "cards", cards: [dinner] };
+    expect((await tell(a, "Dinner with her Wednesday at 7", randomUUID(), { turns })).looked).toEqual([line, expect.objectContaining({ text: "Checked your Wednesday" })]);
 
     // "Only texts" after ideas for Ava is still for her.
     const ideas = ["Text her good luck", "Send her a photo", "Ask how it went"].map((text) => ({ text, details: "", countsAs: "text", friends: ["f1"] }));
@@ -222,12 +230,15 @@ describe("what Nudge looked at", () => {
     fake.answer = "card";
     fake.day = "2031-09-17";
     const a = await consented();
-    await friend(a, "Noah");
-    reported.length = 0;
-    failOn = "update ai_calls set output_text";
-    const answer = await tell(a, "Dinner with Noah Wednesday at 7").finally(() => { failOn = null; });
-    expect(answer).toMatchObject({ outcome: "answered", answer: { kind: "cards" }, looked: [] });
-    expect(reported).toEqual(["The looked lines failed"]);
+    const noah = await friend(a, "Noah");
+    const pinnedId = (await make(a, { friendIds: [noah], day: "2031-09-17", text: "Brunch" })).json<{ id: string }>().id;
+    for (const query of ["update ai_calls set output_text", "select friend_id from bubble_members"]) {
+      reported.length = 0;
+      failOn = query;
+      const answer = await tell(a, "Dinner with Noah Wednesday at 7", randomUUID(), { pinnedId }).finally(() => { failOn = null; });
+      expect(answer, query).toMatchObject({ outcome: "answered", answer: { kind: "cards" }, looked: [] });
+      expect(reported, query).toEqual(["The looked lines failed"]);
+    }
   });
 
   // Specs/010-nudge-agent, "What you see". Break: a look-up with no line, one under the lines about the card, the

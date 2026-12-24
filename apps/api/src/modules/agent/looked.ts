@@ -23,12 +23,18 @@ export interface Looked {
 export const LOOKED_MAX = 3;
 
 // The friends whose notes or What Nudge knows went with the message and who the reply is about: `asked` (the message
-// names them, or is about a bubble they're on), `used` (the answer used a note of theirs), or the ideas are for them.
-// Notes that went only because an earlier message named a friend get no line.
-export function notedFriends(sent: AboutFriend[], told: Told, { asked, used }: { asked: string[]; used: string[] }): string[] {
-  const ideas = told.outcome === "answered" && told.answer.kind === "ideas" ? told.answer.ideas.flatMap((idea) => idea.friendIds) : [];
-  const about = new Set([...asked, ...used, ...ideas]);
+// names them, or is about a bubble they're on), `used` (the answer used a note of theirs), or a card or idea of the
+// answer is with them. Notes that went only because an earlier message named a friend get no line.
+export function notedFriends(sent: AboutFriend[], told: Told & { outcome: "answered" }, { asked, used }: { asked: string[]; used: string[] }): string[] {
+  const about = new Set([...asked, ...used, ...withFriends(told.answer)]);
   return sent.filter((friend) => about.has(friend.id) && friend.notes.length + friend.patterns.length > 0).map((friend) => friend.id);
+}
+
+// The friends on an answer's cards and ideas.
+function withFriends(answer: (Told & { outcome: "answered" })["answer"]): (string | null)[] {
+  if (answer.kind === "ideas") return answer.ideas.flatMap((idea) => idea.friendIds);
+  if (answer.kind !== "cards" && answer.kind !== "talk") return [];
+  return answer.cards.flatMap((card) => (card.kind === "promise" ? card.friendIds : [card.friendId]));
 }
 
 // One line for each friend in `noted`, then one for the day of the first promise card with a day: what's already on it,
