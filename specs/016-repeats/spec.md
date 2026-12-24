@@ -43,7 +43,7 @@ promises, the same rules and code, built once); this file holds only the current
    today. Today's date never changes day, as for any promise on its day.
 8. **Stop it.** Deleting a repeating reminder asks "Just today's" or "Stop repeating": the first deletes that one
    reminder, the second ends the rule and deletes its open reminders, with Undo; finished ones stay as they are
-   (Tim, 2026-12-23). A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
+   (Tim, 2026-12-23). Recently deleted then has today's only, and it comes back as a reminder that doesn't repeat. A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
    Undo for 10 s. Today's stays because calling off a promise on its day breaks it, and stopping can't be a way
    around that.
 9. **See them in Coming up.** Repeating is one line at the top ("Repeating · 3"), opened in place: each rule once,

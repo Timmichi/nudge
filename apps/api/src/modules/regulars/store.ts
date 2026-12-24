@@ -10,6 +10,7 @@ import type { Db } from "../reminders/store.js";
 import { changeRegular, repeatColumns, type ChangedRegular, type RegularChange } from "./change.js";
 import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
 import { nextOf } from "./shape.js";
+import { endRegular, undoEnd, type UndoneEnd } from "./stop.js";
 
 export interface NewRegular {
   actionId: string;
@@ -29,6 +30,9 @@ export interface RegularStore {
   make(person: Person, now: Date, sent: NewRegular): Promise<MadeRegular>;
   // Changes the rule, today's reminder if it's still open and every later one (change.ts).
   change(person: Person, now: Date, id: string, sent: RegularChange): Promise<ChangedRegular>;
+  // Stop repeating (stop.ts): null when it isn't yours. Already stopped: answered as it is.
+  end(person: Person, now: Date, id: string): Promise<Regular | null>;
+  undoEnd(person: Person, now: Date, id: string): Promise<UndoneEnd>;
   // The first date still to do after the one this reminder was made for, or from today when that one is over; null when
   // its repeat has none, or it isn't yours.
   next(userId: string, reminderId: string, today: string): Promise<string | null>;
@@ -79,6 +83,8 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
     },
 
     change: (person, now, id, sent) => changeRegular(pool, person, now, id, sent),
+    end: (person, now, id) => endRegular(pool, person, now, id),
+    undoEnd: (person, now, id) => undoEnd(pool, person, now, id),
 
     async next(userId, reminderId, today) {
       const one = await pool.query<{ id: string; day: string }>(

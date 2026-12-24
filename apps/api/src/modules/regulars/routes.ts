@@ -31,6 +31,8 @@ const ChangeRegular = NewRegular.omit({ actionId: true, makes: true })
   .extend({ remove: z.array(z.enum(["time"])).max(1).optional() });
 // past_day: it starts before today in your time zone.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_day"]) });
+const TooLate = z.object({ error: z.enum(["too_late"]) });
+const RegularId = z.object({ id: z.string() });
 // The dates made so far, today to 7 days ahead.
 const MadeRegular = z.object({ regular: RegularShape, dates: z.array(z.string()) });
 
@@ -97,7 +99,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
             "past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 " +
             "when it or the friend isn't yours, its friend is in Recently deleted, or it has stopped.",
           security: [{ bearerAuth: [] }],
-          params: z.object({ id: z.string() }),
+          params: RegularId,
           body: ChangeRegular,
           response: { 200: MadeRegular, 400: BadRequest, 401: Unauthorized, 404: NotFound },
         },
@@ -121,6 +123,55 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
         if (changed.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (changed.status !== "changed") return reply.code(400).send({ error: changed.status });
         return answer(changed.regular, todayFor(account, now).date);
+      },
+    );
+
+    routes.post(
+      "/v1/regulars/:id/end",
+      {
+        schema: {
+          operationId: "endRegular",
+          summary: "Stop repeating",
+          description:
+            "Ends the repeat and deletes its reminders still open, today's and every later one; finished ones stay. Today's " +
+            "is in Recently deleted, where it comes back as a reminder that doesn't repeat. Already stopped: answered as " +
+            "it is. 404 when it isn't yours.",
+          security: [{ bearerAuth: [] }],
+          params: RegularId,
+          response: { 200: MadeRegular, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        const now = clock();
+        const ended = account === null ? null : await regulars.end(account, now, request.params.id);
+        if (account === null || ended === null) return reply.code(404).send({ error: "not_found" });
+        return answer(ended, todayFor(account, now).date);
+      },
+    );
+
+    routes.post(
+      "/v1/regulars/:id/undo",
+      {
+        schema: {
+          operationId: "undoEndRegular",
+          summary: "Undo Stop repeating, from the toast",
+          description:
+            "Repeats again, with every reminder that stopping deleted back as it was. Within 10 seconds (409 too_late). " +
+            "Not stopped, or undone already: answered as it is. 404 when it isn't yours.",
+          security: [{ bearerAuth: [] }],
+          params: RegularId,
+          response: { 200: MadeRegular, 401: Unauthorized, 404: NotFound, 409: TooLate },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const now = clock();
+        const undone = await regulars.undoEnd(account, now, request.params.id);
+        if (undone.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (undone.status !== "undone") return reply.code(409).send({ error: undone.status });
+        return answer(undone.regular, todayFor(account, now).date);
       },
     );
   };

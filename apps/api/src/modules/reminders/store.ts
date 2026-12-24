@@ -130,7 +130,7 @@ export interface ReminderStore {
   restore(userId: string, id: string): Promise<Reminder | null>;
   // Gone for good; false when it isn't yours or isn't in Recently deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
-  // Your deleted reminders, newest first, leaving out any the wipe is due to take (as of `realToday`, your real date).
+  // Your deleted reminders, newest first, leaving out the later dates of a repeat you stopped and any the wipe is due to take (as of `realToday`, your real date).
   recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedReminder[]>;
 }
 
@@ -403,7 +403,11 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
     async recentlyDeleted(userId, timeZone, realToday) {
       const found = await pool.query<StoredReminder & { deleted: boolean; deletedAt: Date; deletedOn: string }>(
         `select ${reminderColumns}, true as deleted, r.deleted_at as "deletedAt", ${daySql("r.deleted_at", "$2")}::text as "deletedOn"
-         from reminders r where r.user_id = $1 and r.deleted_at is not null order by r.deleted_at desc, r.id`,
+         from reminders r where r.user_id = $1 and r.deleted_at is not null
+           -- Stop repeating deletes a week of them at once: only the one for its day is worth bringing back.
+           and not exists (select 1 from regulars g where g.id = r.regular_id and g.ended_at = r.deleted_at
+                           and r.day > ${daySql("r.deleted_at", "$2")})
+         order by r.deleted_at desc, r.id`,
         [userId, timeZone],
       );
       return found.rows
