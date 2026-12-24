@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { onYourClock, placeNow, placesIn, withoutTimeLine } from "./places.js";
 
 // specs/010-nudge-agent, "Times in another place". The worked example: you're in California, Ingrid is in Miami, and
-// you want to call before midnight for her. Miami is 3 hours ahead of Los Angeles all year (both change their clocks on the same days).
+// you want to call before midnight for her. Miami is 3 hours ahead of Los
+// Angeles all year (both change their clocks on the same days).
 const LA = "America/Los_Angeles";
 const NY = "America/New_York";
 const miami = { said: "Miami", timeZone: NY, yours: false };
