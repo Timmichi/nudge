@@ -29,8 +29,9 @@ public struct RepeatingCard<Rows: View>: View {
         Button(action: action) {
             HStack(spacing: NudgeSpace.m) {
                 Image(systemName: "repeat").font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
+                // At the largest text it shrinks to its line, where the word would break in two.
                 Text("Repeating · \(count)").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(NudgeFont.caption)
                     .foregroundStyle(NudgeColor.inkSoft)
             }
@@ -93,6 +94,8 @@ public struct RepeatRow: View {
                     words
                     whenNext(.leading)
                 }
+                // Every line gets its room, or the one under what ends in "…" beside the space it was to wrap into.
+                .fixedSize(horizontal: false, vertical: true)
             } else {
                 words
                 whenNext(.trailing).fixedSize()
