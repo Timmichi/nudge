@@ -687,3 +687,6 @@ everything".
 - Addresses and other personal details masked like phone numbers.
 - Importing notes from the old app (Q6, `docs/history.md`).
 - How you talk: a small AI call on a changed draft, if code's comparison misses most changes.
+- A save whose answer was lost can show the crisis screen again for a harmless new line, when an older line of that note
+  needed it: the answer is one yes or no for the whole note. Keeping the screen back could miss a new line that needs it,
+  so it shows. An answer that names the lines would tell them apart.
