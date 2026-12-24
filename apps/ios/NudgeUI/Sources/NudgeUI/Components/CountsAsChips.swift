@@ -55,17 +55,24 @@ struct ChipFlow: Layout {
         }
     }
 
-    /// Each chip's frame: at its own size, on the current line if it fits, else the next. A chip wider than a whole line
-    /// (very large text) is measured again at the line's width, so its words wrap inside it.
+    /// Each chip's frame: at its own size, on the current line if it fits, else the next, and midway up its
+    /// line. A chip wider than a whole line (very large text) is measured again at the line's width, so its words wrap
+    /// inside it.
     private func place(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
         var frames: [CGRect] = []
         var x: CGFloat = 0
         var y: CGFloat = 0
         var lineHeight: CGFloat = 0
+        var line = 0
+        func centre() {
+            for at in line..<frames.count { frames[at].origin.y += (lineHeight - frames[at].height) / 2 }
+            line = frames.count
+        }
         for subview in subviews {
             var size = subview.sizeThatFits(.unspecified)
             if size.width > width { size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
             if x > 0 && x + size.width > width {
+                centre()
                 x = 0
                 y += lineHeight + spacing
                 lineHeight = 0
@@ -74,6 +81,7 @@ struct ChipFlow: Layout {
             x += size.width + spacing
             lineHeight = max(lineHeight, size.height)
         }
+        centre()
         return frames
     }
 }
