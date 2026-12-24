@@ -316,13 +316,12 @@ extension TodayView {
         self.sentAway = sentAway
     }
 
-    /// "2026-12-08" → "Tue, Dec 8", a day's name in the bar and on the strip's card; `short`, "Tue 8".
-    static func headerDate(_ date: String, short: Bool = false) -> String {
+    /// "2026-12-08" → "Tue, Dec 8", a day's name on the strip's card.
+    static func headerDate(_ date: String) -> String {
         let parsed = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
         guard let day = try? parsed.parse(date) else { return date }
         // The date is a calendar day, not a moment: read and written in UTC so no time zone moves it.
-        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
-        if !short { style = style.month(.abbreviated) }
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
         style.timeZone = .gmt
         style.locale = Locale(identifier: "en_US")
         return day.formatted(style)

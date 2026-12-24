@@ -2,24 +2,25 @@ import SwiftUI
 
 /// The top of Today (spec 009): the menu, the day's name, and the streak and stars' pill, all on one row.
 public struct TodayHeader: View {
-    /// "Today", or another day's date ("Wed, Nov 25").
+    /// "Today", or another day's date ("Nov 25"): the strip under it says the weekday.
     let title: String
-    /// The same with less room ("Wed 25"), when the pill leaves too little for `title`.
-    let shortTitle: String
+    let spokenTitle: String?
     let onMenu: () -> Void
     let pill: StreakPill
+    @State private var narrow = false
 
     /// - Parameters:
+    ///   - spokenTitle: what VoiceOver reads for `title`, when that's more ("Wednesday, November 25").
     ///   - onMenu: tapping ≡ (opens the drawer).
     ///   - onStreak: tapping the pill (opens the streak and stars page).
     ///   - week, starsLanded, streakGlow: see `StreakPill`.
     public init(
-        title: String = "Today", shortTitle: String? = nil, streak: Int, stars: Int,
+        title: String = "Today", spokenTitle: String? = nil, streak: Int, stars: Int,
         week: (stars: Int, limit: Int)? = nil, starsLanded: Date? = nil, onMenu: @escaping () -> Void = {},
         onStreak: @escaping () -> Void = {}, streakGlow: Bool = false
     ) {
         self.title = title
-        self.shortTitle = shortTitle ?? title
+        self.spokenTitle = spokenTitle
         self.onMenu = onMenu
         self.pill = StreakPill(
             streak: streak, stars: stars, week: week, starsLanded: starsLanded, glow: streakGlow, action: onStreak)
@@ -29,22 +30,31 @@ public struct TodayHeader: View {
         HStack(spacing: 10) {
             MenuButton(onSoftPage: false, action: onMenu)
             ZStack(alignment: .leading) {
-                ViewThatFits(in: .horizontal) {
-                    PageName(title)
-                    PageName(shortTitle)
-                }
-                .id(title)
-                .transition(.pageName)
+                PageName(title, spoken: spokenTitle)
+                    .id(title)
+                    .transition(.pageName)
             }
             .animation(.easeOut(duration: 0.2), value: title)
             .frame(maxWidth: .infinity, alignment: .leading)
             // Past this size the row has no room for both, and "41" was cut to "4".
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            // "770 / 800" is wider than any total, so it stays at the usual size.
-            pill.dynamicTypeSize(...(pill.week == nil ? DynamicTypeSize.xxxLarge : .large))
+            // "770 / 800" is wider than any total, so it stays at the usual size; so does any pill on a narrow screen.
+            shownPill.dynamicTypeSize(...(narrow || pill.week != nil ? DynamicTypeSize.large : .xxxLarge))
         }
         .frame(minHeight: 46)
         .padding(.horizontal, NudgeChrome.headerSide)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < NudgeChrome.narrowScreen
+        } action: {
+            narrow = $0
+        }
+    }
+
+    /// "770 / 800" left "Today" no room on a narrow screen ("To…"), so the total stays there.
+    private var shownPill: StreakPill {
+        var shown = pill
+        if narrow { shown.week = nil }
+        return shown
     }
 }
 
@@ -564,9 +574,9 @@ public struct NotificationsOffLine: View {
 #Preview("Header, today, another day and no streak") {
     VStack {
         TodayHeader(streak: 41, stars: 45)
-        TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 41, stars: 45)
+        TodayHeader(title: "Nov 26", streak: 41, stars: 45)
         TodayHeader(streak: 0, stars: 45)
-        TodayHeader(title: "Thu, Nov 26", shortTitle: "Thu 26", streak: 365, stars: 12_400)
+        TodayHeader(title: "Nov 26", streak: 365, stars: 12_400)
     }
     .padding(.vertical).background(NudgeColor.sky)
 }

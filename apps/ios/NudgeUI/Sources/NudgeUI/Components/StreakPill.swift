@@ -6,7 +6,7 @@ import SwiftUI
 public struct StreakPill: View {
     let streak: Int
     let stars: Int
-    let week: (stars: Int, limit: Int)?
+    var week: (stars: Int, limit: Int)?
     let starsLanded: Date?
     let glow: Bool
     let action: () -> Void

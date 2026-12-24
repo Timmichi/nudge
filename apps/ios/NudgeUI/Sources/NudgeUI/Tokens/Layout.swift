@@ -414,6 +414,8 @@ public enum NudgeChrome {
     public static let menuSide: CGFloat = 44
     /// The header's side margin.
     public static let headerSide: CGFloat = 22
+    /// An iPhone 13 mini's width. A screen narrower than this has Display Zoom on (320 pt).
+    public static let narrowScreen: CGFloat = 375
     /// Clear space under the day strip, before the board (Tim, 2026-12-23).
     public static let underDays: CGFloat = 22
     /// What the bottom takes on every tab, above the home indicator: the row and the tabs. Today's board keeps clear of
