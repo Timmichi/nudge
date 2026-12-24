@@ -46,6 +46,18 @@ import UIKit
         #expect(height(.stars, streakSide, starsSide) == tall)
     }
 
+    // Break: a missed day's open card spreading the stars' rows to fill the taller page, or the page jumping as its
+    // sides swap.
+    @Test func anOpenDaysCardLeavesTheStarsRowsAsTheyAre() async throws {
+        let closed = try await heights(missed: 0, opensOn: .stars)
+        for missed in [1, 3] {
+            let open = try await heights(missed: missed, opensOn: .stars)
+            #expect(abs(open.rows - closed.rows) < 0.5, "\(missed) missed: \(open.rows), not \(closed.rows)")
+            #expect(open.page > closed.page + 50)
+            #expect(try await abs(heights(missed: missed, opensOn: .streak).page - open.page) < 0.5)
+        }
+    }
+
     // Break: at large text the stars' rows fill the streak side's height too, far apart from each other.
     @Test func atLargeTextTheStarsRowsKeepTheirOwnHeight() {
         let height = { (size: DynamicTypeSize) in
@@ -106,6 +118,31 @@ import UIKit
             accessToken: { realToken })
         return TodaySheetView(
             sheet: sheet, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
+    }
+
+    /// How tall the stars' rows and the whole page are, with this many things missed on the day whose card is open.
+    private func heights(missed: Int, opensOn side: StreakStarsSide) async throws -> (rows: CGFloat, page: CGFloat) {
+        var (rows, page) = (CGFloat(0), CGFloat(0))
+        let left = (0..<missed).map { StreakDay.Left("Call Mom \($0)", "You didn’t answer it.") }
+        let day = StreakDay(id: "17", number: 17, result: .missed, date: "Tue, Nov 17", left: left)
+        let screen = StreakStarsPage(streak: 41, stars: 12_400, opensOn: side) {
+            StreakMonth(name: "November", missed: nil, weekdays: ["T"], leading: 0, days: [day], showing: "17")
+            Color.clear.frame(height: 400)
+        } starsSide: {
+            StarValues("Stars for each", rows: StarsSheetStates.rows)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    rows = $0
+                }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            page = $0
+        }
+        try await onScreen(screen) { _ in try await Task.sleep(for: .milliseconds(300)) }
+        return (rows, page)
     }
 
     private func page(opensOn: StreakStarsSide = .streak, streakSide: Double, starsSide: Double) -> some View {

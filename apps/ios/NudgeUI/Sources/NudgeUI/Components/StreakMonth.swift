@@ -60,6 +60,7 @@ public struct StreakMonth: View {
     let leading: Int
     let days: [StreakDay]
     @State private var picked: String?
+    @State private var cardHeight: CGFloat = 0
 
     /// - Parameters:
     ///   - name: "November".
@@ -89,11 +90,17 @@ public struct StreakMonth: View {
     }
 
     public var body: some View {
+        let open = days.first { $0.id == picked && !$0.left.isEmpty }
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             grid
-            if let day = days.first(where: { $0.id == picked }), !day.left.isEmpty {
-                MissedDayCard(date: day.date, left: day.left)
+            if let open {
+                MissedDayCard(date: open.date, left: open.left)
                     .onTapGesture { picked = nil }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        cardHeight = $0
+                    }
                     .transition(.opacity)
             }
         }
@@ -101,6 +108,7 @@ public struct StreakMonth: View {
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.line))
         .animation(NudgeMotion.settle, value: picked)
+        .preference(key: OpenCardRoom.self, value: open == nil ? 0 : cardHeight + NudgeSpace.s)
     }
 
     private var grid: some View {
@@ -169,6 +177,12 @@ public struct StreakMonth: View {
                 .accessibilityLabel(day.isToday ? "\(day.number), today" : "\(day.number)")
         }
     }
+}
+
+/// How much taller a missed day's open card makes the month.
+struct OpenCardRoom: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
 }
 
 /// Why a day was missed (frame `Sheet/streak · missed day`), under the month's days: its date, then each thing that made

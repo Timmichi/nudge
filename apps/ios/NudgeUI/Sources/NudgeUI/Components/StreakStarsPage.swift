@@ -15,6 +15,7 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
     let streakSide: StreakSide
     let starsSide: StarsSide
     @State private var side: StreakStarsSide
+    @State private var cardRoom: CGFloat = 0
 
     /// - Parameter opensOn: the tile that's picked when the page opens.
     public init(
@@ -46,7 +47,10 @@ public struct StreakStarsPage<StreakSide: View, StarsSide: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             ZStack(alignment: .top) {
                 shown(on: .streak) { VStack(spacing: NudgeSpace.m) { streakSide } }
-                shown(on: .stars) { VStack(spacing: NudgeSpace.l) { starsSide } }
+                    .onPreferenceChange(OpenCardRoom.self) { cardRoom = $0 }
+                // A missed day's open card makes the page taller. That room stays empty under the stars, or their rows
+                // would spread to fill it.
+                shown(on: .stars) { VStack(spacing: NudgeSpace.l) { starsSide }.padding(.bottom, cardRoom) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
