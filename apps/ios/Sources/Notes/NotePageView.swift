@@ -1,66 +1,115 @@
 import NudgeUI
 import SwiftUI
 
-/// A note on its own page (spec 015, "One running list"; board "Notes, every step", 6): back, the day as a small label,
-/// its words as one text, then who it's about and its dates. It saves a moment after typing stops.
+/// A note on its own page (spec 015, "One running list"; board "Notes, every step", 2 to 6): a blank one to write a new
+/// note on, or one from the list. The day, its words as one text, then who it's about and its dates. It saves a moment
+/// after typing stops, and says so by the day; there's nothing to tap to keep it.
 struct NotePageView: View {
     @State var store: NotePageStore
+    /// Where it was opened from, and what sends its last words once it's left.
+    let list: NoteListStore
     let friends: FriendsStore
     let photos: ContactPhotos
-    /// Back to the list: what was typed is sent, and a note that couldn't save is kept.
-    let left: (NotePageStore) async -> Void
+    /// The mic's listening; nil in the sample, where the mic does nothing.
+    let speaking: Speaking?
+    let chrome: ChromeState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var typing: Bool
+    /// The row over the keyboard shows. Follows `typing` in an animation of its own: the keyboard's focus changes
+    /// without one.
+    @State private var writing = false
+    /// Done or back was tapped: nothing brings the keyboard back.
+    @State private var leaving = false
+    /// What the microphone says ("Nudge didn't hear any words").
+    @State private var said: String?
     /// The friend or day tray a chip's menu opened.
     @State private var tray: NoteLineTray.Pick?
 
     var body: some View {
         ScrollView {
-            content.padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
+            content.padding(.horizontal, NudgeChrome.headerSide).padding(.bottom, NudgeSpace.xxl)
         }
         .scrollDismissesKeyboard(.interactively)
         .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
-            Chip(systemImage: "chevron.left", label: "Notes") { dismiss() }
+            Chip(systemImage: "chevron.left", label: "Notes") { close() }
             Spacer()
-            Menu {
-                Button("Delete note", systemImage: "trash", role: .destructive) {
-                    typing = false
-                    Task { await delete() }
-                }
-            } label: {
-                Chip(systemImage: "ellipsis", label: "More")
-            }
-            .buttonStyle(.plain)
-            // A second Delete note while the first is out would send it twice.
-            .disabled(store.deleting)
+            // A new note has nothing to delete until it's in the list: left empty, it's gone.
+            if !store.isNew { more }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
-        .overlay(alignment: .bottom) { problem.padding(.bottom, NudgeSpace.l).padding(.horizontal, NudgeSpace.l) }
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+        .grownNote(from: store.isNew && !store.hasWords ? NoteZoom.newNote : store.id) {
+            if store.isNew, !leaving { typing = true }
+        }
         // Words kept from last time go first, so the note read back has them.
         .task {
             await store.flush()
             await store.load()
         }
+        // The row is there from the start, and rides up on the keyboard.
+        .onAppear { if store.isNew { writing = true } }
+        .onChange(of: typing) { _, now in
+            guard !leaving else { return }
+            withAnimation(NudgeMotion.settle) { writing = now || listening }
+        }
+        // The keyboard goes once the microphone is on, and comes back after ✓ or ✕ to change the words.
+        .onChange(of: listening) { _, now in if !leaving { typing = !now } }
+        // The list behind it keeps up, so going back never shows older words.
+        .onChange(of: store.page) { if store.hasWords { list.put(store.note) } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
-        .onDisappear { if !store.deleted { Task { await left(store) } } }
+        .onDisappear {
+            if let speaking { Task { await speaking.cancel(in: .notes) } }
+            if !store.deleted { Task { await list.left(store) } }
+        }
         .onChange(of: scenePhase) { _, phase in if phase != .active { Task { await store.flush() } } }
+    }
+
+    private var more: some View {
+        Menu {
+            Button("Delete note", systemImage: "trash", role: .destructive) {
+                typing = false
+                Task { await delete() }
+            }
+        } label: {
+            Chip(systemImage: "ellipsis", label: "More")
+        }
+        .buttonStyle(.plain)
+        // A second Delete note while the first is out would send it twice.
+        .disabled(store.deleting)
+    }
+
+    /// Done and back. The words are in the list before the page closes onto it: a new note's at the top of Notes, also
+    /// when "＋ Note" was tapped on another tab.
+    private func close() {
+        leaving = true
+        typing = false
+        if store.hasWords {
+            list.put(store.note)
+            if store.isNew {
+                chrome.select(.notes)
+                chrome.notesAdded += 1
+            }
+        }
+        dismiss()
     }
 
     /// The list drops the note before it's back on screen, so nothing moves under the reader.
     private func delete() async {
         guard await store.delete() else { return }
-        Task { await left(store) }
+        leaving = true
+        Task { await list.left(store) }
         dismiss()
     }
 
     private var content: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            NoteDayLabel(NoteDays.label(store.day, today: NudgeDay.of(.now)))
+            NoteDayLabel(NoteDays.label(store.day, today: NudgeDay.of(.now)), saved: store.isSaved)
+                .animation(NudgeMotion.settle, value: store.isSaved)
             TextField("What's new with your friends?", text: words, axis: .vertical)
                 .font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing).foregroundStyle(NudgeColor.ink)
                 .focused($typing)
@@ -86,6 +135,38 @@ struct NotePageView: View {
     private var limit: TypedLimit {
         let breaks = store.lines.count - 1
         return TypedLimit(most: 20_000 + breaks, counterFrom: 19_500 + breaks)
+    }
+
+    // MARK: The row over the keyboard
+
+    private var listening: Bool { speaking?.listeningIn == .notes }
+
+    private var bar: some View {
+        VStack(spacing: NudgeSpace.m) {
+            toast
+            if let speaking, listening {
+                ListeningBar(
+                    levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
+                    cancel: { Task { await speaking.cancel(in: .notes) } }, finish: { Task { await speaking.finish() } }
+                )
+            } else if writing {
+                WritingBar(onSpeak: speak, onDone: close).nudgeChromeShadow(onSoftPage: true)
+            }
+        }
+        .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.m)
+        .animation(NudgeMotion.settle, value: said)
+        .task(id: said) {
+            guard said != nil else { return }
+            try? await Task.sleep(for: NudgeMotion.undoWindow)
+            if !Task.isCancelled { said = nil }
+        }
+    }
+
+    private func speak() {
+        guard let speaking else { return }
+        said = nil
+        let into = Speaking.Box(get: { store.text }, set: { store.type($0) }, say: { said = $0 })
+        Task { await speaking.start(in: .notes, into: into) }
     }
 
     // MARK: Who it's about, and its dates
@@ -181,12 +262,14 @@ struct NotePageView: View {
         }
     }
 
-    /// The split's Undo, or why the note isn't saved, over the bottom of the page.
-    @ViewBuilder private var problem: some View {
+    /// The split's Undo, what the microphone says, or why the note isn't saved.
+    @ViewBuilder private var toast: some View {
         // A save that failed says so over Undo. Undo shows over a menu change that failed earlier, which comes back
         // once Undo goes.
         if let split = store.split, store.problem == nil || store.changeFailed {
             Toast("Split into \(split.count) lines", undo: { Task { await store.undoSplit() } }).id(split.id)
+        } else if let said {
+            Toast(said).id(said)
         } else {
             switch store.problem {
             case .couldntDelete:

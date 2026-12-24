@@ -21,7 +21,7 @@ struct BottomChrome: View {
     let onPromise: () -> Void
     /// "＋ Reminder": the reminder card.
     let onReminder: () -> Void
-    /// "＋ Note": today's page in Notes, ready to type.
+    /// "＋ Note" and Notes' New note button: a blank page, ready to type.
     let onNote: () -> Void
     /// Send: the words go to the chat, which grows out of the box (spec 010). The box stays open under the chat with the
     /// words, keeping the keyboard until the chat's own box takes it; closing the chat empties and closes it.
@@ -340,8 +340,12 @@ struct BottomChrome: View {
                 } action: {
                     chrome.barFrame = $0
                 }
-            // Notes has no search yet (spec 015's search comes later), so its button would search friends.
-            if chrome.tab != .notes {
+            if chrome.tab == .notes {
+                // Kept free for search, which Notes gets later (spec 015): its button here would search friends.
+                Color.clear.frame(width: NudgeChrome.rowHeight, height: 1)
+                NewNoteButton(folded: condensed, action: onNote).growsNote(corner: NudgeChrome.rowHeight / 2)
+                    .glassEffectID("search", in: glass)
+            } else {
                 SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
             }
         }

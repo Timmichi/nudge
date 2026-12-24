@@ -186,12 +186,12 @@ import Testing
         server.then(Self.saved(page, "Nova got the job"))
         let next = Task { await page.flush() }
         try await Task.sleep(for: .milliseconds(50))
-        #expect(page.unsent)
+        #expect(!page.isSaved)
         slow.release()
         await saving.value
         await next.value
         #expect(page.text == "Nova got the job")
-        #expect(!page.unsent)
+        #expect(page.isSaved)
         let puts = written(server)
         try #require(puts.count == 2)
         #expect(puts[0].id == puts[1].id)

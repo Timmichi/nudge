@@ -6,6 +6,7 @@ import SwiftUI
 /// is kept at the bottom for the frame's bottom, which the list runs under.
 struct ListPage<Pinned: View, Content: View>: View {
     let tab: TabBar.Tab
+    let toTop: Int
     let pinned: Pinned
     let content: Content
     @Environment(ChromeState.self) private var chrome
@@ -15,14 +16,18 @@ struct ListPage<Pinned: View, Content: View>: View {
     /// How far the list has scrolled.
     @State private var scrolled: CGFloat = 0
     @State private var rule = CondenseRule()
+    @State private var position = ScrollPosition()
 
     /// - Parameters:
     ///   - tab: the page's tab.
+    ///   - toTop: each new value takes the list back to its top (a note just written is there).
     ///   - pinned: over the top of the list, under the bar (Friends' done pill).
     init(
-        tab: TabBar.Tab, @ViewBuilder pinned: () -> Pinned = { EmptyView() }, @ViewBuilder content: () -> Content
+        tab: TabBar.Tab, toTop: Int = 0, @ViewBuilder pinned: () -> Pinned = { EmptyView() },
+        @ViewBuilder content: () -> Content
     ) {
         self.tab = tab
+        self.toTop = toTop
         self.pinned = pinned()
         self.content = content()
     }
@@ -34,6 +39,8 @@ struct ListPage<Pinned: View, Content: View>: View {
             }
             .padding(.horizontal, NudgeChrome.headerSide)
         }
+        .scrollPosition($position)
+        .onChange(of: toTop) { position.scrollTo(edge: .top) }
         .contentMargins(.bottom, NudgeChrome.bottomHeight + NudgeSpace.xxl, for: .scrollContent)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
