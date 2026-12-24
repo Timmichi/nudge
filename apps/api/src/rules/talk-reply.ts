@@ -42,6 +42,11 @@ const TAIL = String.raw`(?:\s+(?:for\s+${DAY}|as an? (?:note|promise|reminder|pl
 // The sentence stops there (a "?" asks, and is fine).
 const END = String.raw`(?:[.!]|$)`;
 const SAVED = "(?:saved|added|sent|scheduled|booked|noted|set|created|made)";
+// "Your note is saved when you tap Save", "Tap Save and it's added to your notes": the rule, and no claim. Only for the button
+// that saves, right beside what it does: "Tap the card to change it, your note is saved" is one.
+const TAP_SAVE = String.raw`\btap (?:on )?(?:the )?["“'‘*]*(?:save|add to notes|promise it|remind me|did it|done|button)\b`;
+const AFTER_A_TAP = String.raw`(?<!(?:\b(?:when|once|after|as soon as|if) you ${TAP_SAVE}[^.!?,;]*,|(?<!\b(?:no|not|never|\w+n't)\b[^.!?,;]*)${TAP_SAVE}[^.!?,;]*,?\s(?:and|then|so)(?: then)?)\s(?:it(?:'s| is|'ll be) )?)`;
+const NOT_ON_TAP = String.raw`(?!(?:(?!\s(?:and|but|so)\s)[^.!?,;])*\s(?:when|once|after|as soon as) you ${TAP_SAVE})`;
 const IS = String.raw`(?:'s| is| are| has been| have been| was| were)\s+(?:now\s+|all\s+|been\s+)?`;
 
 const CLAIMS = [
@@ -56,9 +61,9 @@ const CLAIMS = [
   // "Note made yesterday says…" is talk)
   new RegExp(`${START}(?:reminder|promise|note|plan)s?\\s+${SAVED}${TAIL}${END}`, "i"),
   // Added to your notes. / Saved it to your reminders. ("Noah sent it to your old address" is news)
-  /\b(?:added|saved|sent|put)\s+(?:it\s+|that\s+)?(?:to|in|on) your (?:notes|reminders|promises|plans|list|calendar|today|coming up)\b/i,
+  new RegExp(`${AFTER_A_TAP}\\b(?:added|saved|sent|put)\\s+(?:it\\s+|that\\s+)?(?:to|in|on) your (?:notes|reminders|promises|plans|list|calendar|today|coming up)\\b${NOT_ON_TAP}`, "i"),
   // Your promise is all set. / Your reminder's been added for Friday.
-  new RegExp(`\\byour (?:promise|reminder|note|plan)s?${IS}(?:${SAVED}|done)\\b`, "i"),
+  new RegExp(`${AFTER_A_TAP}\\byour (?:promise|reminder|note|plan)s?${IS}(?:${SAVED}|done)\\b${NOT_ON_TAP}`, "i"),
   // That's saved. / It's all set for Saturday. / It's in your reminders. Only "it" or "that" as the whole sentence's
   // subject, so "Once that's done, call him", "It's all set for the wedding" and "It's in your notes from Dec 12" are
   // talk.
