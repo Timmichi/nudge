@@ -61,6 +61,7 @@ public struct ComponentsGallery: View {
                 Text("Notes as one list").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 NoteRowStates()
+                NotePreviewStates()
                 NoteExamplesStates()
                 NewNoteButtonStates()
                 WritingBarStates()
