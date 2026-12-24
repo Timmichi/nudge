@@ -429,7 +429,7 @@ export function createAgent(
     const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran, notesOf) => { looked = ran; used = notesOf; });
     const noted = async (answered: Told & { outcome: "answered" }) => {
       const pinnedFriends = message.pinnedId === undefined ? [] : await friendsOn(pool, userId, message.pinnedId);
-      const ids = notedFriends(about, answered, { asked: [...mentionedIn(message.text, yours).map((f) => f.id), ...pinnedFriends], used });
+      const ids = notedFriends(about, answered, { named: [...mentionedIn(`${message.text}\n${answered.line}`, yours).map((f) => f.id), ...pinnedFriends], used });
       await keepNoted(userId, message.actionId, ids);
       return ids;
     };

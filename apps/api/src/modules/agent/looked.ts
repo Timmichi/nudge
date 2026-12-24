@@ -22,11 +22,11 @@ export interface Looked {
 // The most lines above one reply.
 export const LOOKED_MAX = 3;
 
-// The friends whose notes or What Nudge knows went with the message and who the reply is about: `asked` (the message
-// names them, or is about a bubble they're on), `used` (the answer used a note of theirs), or a card or idea of the
-// answer is with them. Notes that went only because an earlier message named a friend get no line.
-export function notedFriends(sent: AboutFriend[], told: Told & { outcome: "answered" }, { asked, used }: { asked: string[]; used: string[] }): string[] {
-  const about = new Set([...asked, ...used, ...withFriends(told.answer)]);
+// The friends whose notes or What Nudge knows went with the message and who the reply is about: `named` (the message or
+// Nudge's own words name them, or the message is about a bubble they're on), `used` (the answer used a note of theirs),
+// or a card or idea of the answer is with them. Notes that went only because an earlier message named a friend get no line.
+export function notedFriends(sent: AboutFriend[], told: Told & { outcome: "answered" }, { named, used }: { named: string[]; used: string[] }): string[] {
+  const about = new Set([...named, ...used, ...withFriends(told.answer)]);
   return sent.filter((friend) => about.has(friend.id) && friend.notes.length + friend.patterns.length > 0).map((friend) => friend.id);
 }
 

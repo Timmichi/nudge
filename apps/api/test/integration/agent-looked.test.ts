@@ -164,6 +164,17 @@ describe("what Nudge looked at", () => {
     expect((await tell(a, "What about her job?", followUp, { turns })).looked).toEqual([line]);
   });
 
+  // A pattern from What Nudge knows has no number for the answer to give (from /code-review). Break: "How do I usually
+  // catch up with her?" answered from one, with no line.
+  it("has the line when the reply names the friend", async () => {
+    const a = await consented();
+    const ava = await friend(a, "Ava");
+    await noteAbout(a, "Ava starts a new job at the bakery");
+    const turns = [{ from: "you" as const, text: "Who is Ava" }, { from: "nudge" as const, text: "Ava starts a new job at the bakery." }];
+    fake.answer = { kind: "talk", talk: "You mostly text Ava." };
+    expect((await tell(a, "How do I usually catch up with her?", randomUUID(), { turns })).looked).toEqual([{ text: "Looked at your notes about Ava", details: [], friendId: ava }]);
+  });
+
   // The other ways a reply can be about her. Break: each one leaving her line out.
   it("has the line for a card with her or a day from her note, ideas for her, and a bubble with her", async () => {
     const a = await consented();

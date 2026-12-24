@@ -294,8 +294,9 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   Stop: Stop drops the answer when it comes, and the message still counts toward the day's 100. Real streaming is a
   later step (Later).
 - **What Nudge looked at.** Above a reply, a small line says what Nudge looked at: "Looked at your notes about
-  Noah" when Noah's notes or What Nudge knows went with the message and the reply is about Noah: your message names him
-  or is about a bubble he's on, a card or idea in the answer is with him, or the answer used one of his notes. A friend
+  Noah" when Noah's notes or What Nudge knows went with the message and the reply is about Noah: your message or
+  Nudge's reply names him, your message is about a bubble he's on, a card or idea in the answer is with him, or the
+  answer used one of his notes. A friend
   whose notes went only because an earlier message named them has no line (2026-12-23). "Checked your Saturday" comes
   when the answer has a promise card with a day. The server writes these from what it sent to the AI or checked in code,
   never the model, so they can't claim a step that didn't happen; a look-up's line comes from the look-up code ran
