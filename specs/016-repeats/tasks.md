@@ -36,13 +36,13 @@ Server
   - [x] **S4d.** `PATCH /regulars/:id` for a promise: its words, time, place, kind and friends.
   - [x] **S4e.** The same with a new repeat (Tue to Thu).
   - [x] **S4f.** `fromBubbleId`: a saved promise becomes the first date.
-- [ ] **S5. Skip, stop and the counts.** Shows: the second skip in a row answers `askToEnd`; Stop repeating keeps
+- [x] **S5. Skip, stop and the counts.** Shows: the second skip in a row answers `askToEnd`; Stop repeating keeps
   today's date and Undo brings the rest back; three Tuesdays kept, skipped and broken score like three hand-made
   promises (stars, streak, pips, rhythm).
   - [x] **S5a.** Stop repeating a promise, and its Undo.
   - [x] **S5b.** Skip one date, and `askToEnd` at the second in a row.
   - [x] **S5c.** One date moved onto another of its repeat is refused (`PATCH /bubbles/:id`, 409 `same_rule_day`).
-  - [ ] **S5d.** Each date scores like a promise made by hand.
+  - [x] **S5d.** Each date scores like a promise made by hand.
 - [ ] **S6. Coming up and Today** (`repeating`, one next date per rule, the `repeat` field). Shows: a daily reminder
   and a weekly promise each appear once in the next 2 weeks, and once under Repeating.
 - [ ] **S7. The chat** (`repeat-words.ts`, the card's `repeat`). Shows: "remind me every day at 9 to take vitamins"
