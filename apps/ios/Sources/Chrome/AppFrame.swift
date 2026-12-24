@@ -52,13 +52,15 @@ private struct AppFrame: ViewModifier {
                 TapGesture().onEnded { chrome.searchTyping = false },
                 including: chrome.searchTyping ? .all : .subviews
             )
-            .overlay { veil }
+            .overlay { veil.nudgeFadesUnderGlass() }
             .overlay { outside }
             .overlay(alignment: .bottom) {
                 BottomChrome(
                     chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, question: question,
                     friendNames: friendNames, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
-                    onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
+                    onSend: onSend, onSoon: onSoon, reopenChat: reopenChat
+                )
+                .nudgeFadesUnderGlass()
             }
             .overlayPreferenceValue(PillInFront.Key.self) { pill in
                 GeometryReader { page in

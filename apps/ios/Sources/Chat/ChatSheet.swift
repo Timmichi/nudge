@@ -73,6 +73,7 @@ struct ChatSheet: View {
     @State private var following = false
     @State private var drag = DragRule()
     @Environment(\.nudgePageClosing) private var closing
+    @Environment(\.nudgeOnGlass) private var onGlass
 
     var body: some View {
         Group {
@@ -95,8 +96,6 @@ struct ChatSheet: View {
             }
         }
         .background { readBottom { homeBar = $0 }.ignoresSafeArea(.keyboard, edges: .bottom) }
-        // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
-        .nudgeChatPage()
         // Closing the chat while talking, or while the mic starts, throws the recording away. Today's is left alone.
         .onDisappear {
             Task { await speaking.cancel(in: .chat) }
@@ -442,6 +441,9 @@ struct ChatSheet: View {
         }
     }
 
+    /// The height of ⋯'s and Done's glass; a tap takes 44 pt.
+    private static let headerGlass: CGFloat = 36
+
     private var header: some View {
         HStack(spacing: NudgeSpace.s) {
             NudgeMark(size: 18)
@@ -451,17 +453,24 @@ struct ChatSheet: View {
             // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
             // Unseen rather than gone, so what it opened stays put.
             let waiting = store.waitingOnConsent != nil
-            menu.opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
-            // The title shrinks first.
-            Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink).fixedSize()
-                .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
+            HStack(spacing: NudgeSpace.xs) {
+                menu(shown: !waiting).opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
+                Button(action: close) {
+                    // The title shrinks first.
+                    Text("Done").font(NudgeFont.button).foregroundStyle(NudgeColor.ink).fixedSize()
+                        .padding(.horizontal, NudgeSpace.m).frame(minHeight: Self.headerGlass)
+                        .nudgeChromeGlass(in: Capsule(), onSoftPage: true, shown: onGlass)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
     }
 
     /// ⋯ beside Done (spec 010, "The menu"): What Nudge knows, and Clear chat after iOS's confirm. No New chat: each
     /// day starts fresh.
-    private var menu: some View {
+    private func menu(shown: Bool) -> some View {
         Menu {
             Button("What Nudge knows", systemImage: "person.text.rectangle") {
                 typing = false
@@ -472,8 +481,11 @@ struct ChatSheet: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                // Larger, it wouldn't fit its circle.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: Self.headerGlass, height: Self.headerGlass)
+                .nudgeChromeGlass(in: Circle(), onSoftPage: true, shown: onGlass && shown)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("More")
         .nudgeSheet(isPresented: $knowsShown, height: .full) {
