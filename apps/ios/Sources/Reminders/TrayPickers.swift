@@ -49,6 +49,18 @@ struct TrayPicking: Equatable {
         guard let was else { return reminder.pings + [ping] }
         return reminder.pings.map { $0 == was ? ping : $0 }
     }
+
+    /// Where ✓ moves it, for the pill: "tomorrow" for its day, "Thu · 9 AM" for a ping's. nil when it stays on its day.
+    func movedTo(today: String) -> String? {
+        switch part {
+        case .time(let ping):
+            let day = NudgeDay.of(ping: ping)
+            guard let was, NudgeDay.of(ping: was) != day else { return nil }
+            return "\(MoveCost.words(day, today: today)) · \(PromiseItem.clock(ping.time))"
+        case .day(let day): return day == reminder.day ? nil : MoveCost.words(day, today: today)
+        case .who: return nil
+        }
+    }
 }
 
 /// What the bottom draws in the keyboard's place while a row's time or who changes. Sent up from the tray, which knows

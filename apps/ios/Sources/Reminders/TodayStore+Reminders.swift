@@ -66,7 +66,8 @@ extension TodayStore {
     /// 2026-12-22: done, it sat under Done with a green tick as if the plan had already happened). It waits in
     /// Settings → Recently deleted for 30 days like any deleted reminder.
     func reminderBecamePromise(_ reminder: ReminderItem) async {
-        dropPromise(insteadOf: reminder.id)
+        dropStale(of: reminder.id)
+        dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
         await save("Reminder made a promise", hiding: reminder.id, turn: takeTurn(reminder.id)) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)
@@ -93,7 +94,7 @@ extension TodayStore {
         let fields = ReminderDraft(
             what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
             pings: reminder.pings)
-        dropPromise(insteadOf: reminder.id)
+        dropBeforeChange(of: reminder.id)
         return await save("Change reminder words", hiding: nil, turn: takeTurn(reminder.id)) { [api] in
             await ReminderCalls.change(api, before, to: fields)
         } then: { _ in
@@ -101,12 +102,13 @@ extension TodayStore {
     }
 
     /// The time, who it's for or the details changed right in the row (Tim, 2026-12-22: no full card from the tray):
-    /// only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is sent. `saved`
-    /// is the pill once it's saved ("Moved to Thu 9 AM"); one that isn't saved shows why instead.
+    /// only what changed is sent, and Today reads again so the row shows it. Nothing changed, nothing is sent.
+    /// `movedTo`: the day it moves to ("Thu · 9 AM"). Once it's saved, the pill says so and has Undo (Tim, 2026-12-23);
+    /// one that isn't saved shows why instead.
     /// `askPush` runs once it has saved with a ping, as on the card: a first ping can be added from the row.
     @discardableResult
     func changeInRow(
-        _ reminder: ReminderItem, saved: Pill.Kind? = nil, askPush: () async -> Void = {},
+        _ reminder: ReminderItem, movedTo: String? = nil, askPush: () async -> Void = {},
         _ change: (inout ReminderDraft) -> Void
     ) async -> Bool {
         let before = ReminderDraft(
@@ -115,23 +117,36 @@ extension TodayStore {
         var changed = before
         change(&changed)
         guard changed != before else { return true }
-        dropPromise(insteadOf: reminder.id)
+        dropBeforeChange(of: reminder.id)
         let fields = changed
+        let actionId = movedTo == nil ? nil : UUID().uuidString
         var pings = false
-        let done = await save("Change reminder", hiding: nil, turn: takeTurn(reminder.id)) { [api] in
-            await ReminderCalls.change(api, reminder, to: fields)
+        let turn = takeTurn(reminder.id)
+        let done = await save("Change reminder", hiding: nil, turn: turn) { [api] in
+            await ReminderCalls.change(api, reminder, to: fields, actionId: actionId)
         } then: { [weak self] reminder in
             pings = !reminder.pings.isEmpty
-            if let saved { self?.show(saved) }
+            // A tick or a delete made since has the pill.
+            guard let self, let movedTo, let actionId, !self.overtaken(reminder.id) else { return }
+            self.show(
+                .note("Moved to \(movedTo)", detail: reminder.what),
+                undo: self.undo(.moved, reminder.id, actionId, since: turn.began, in: turn))
         }
         if done, pings { await askPush() }
         return done
     }
 
+    /// Before a change to it is sent: what the change would undo, or make the server refuse, goes. Remind me's Undo
+    /// stays, since it deletes the reminder, changed or not.
+    private func dropBeforeChange(of id: String) {
+        dropStale(of: id)
+        if pill?.undo?.reminder != .made { dropUndo(for: id) }
+    }
+
     /// Made, or changed (`changed`, with its words): the pill says so, and Today and Coming up read again so the tray
     /// has it.
     func reminderSaved(_ reminder: ReminderItem, changed: Bool = false) async {
-        if changed { dropPromise(insteadOf: reminder.id) }
+        if changed { dropStale(of: reminder.id) }
         show(changed ? .note("Reminder changed", detail: reminder.what) : .note("Reminder saved", detail: nil))
         await load()
         if let afterSave { Task { await afterSave() } }
@@ -147,7 +162,7 @@ extension TodayStore {
 
     /// Mark it done: under Done in the tray at once, and no more pings.
     func markDone(_ reminder: ReminderItem) async {
-        dropPromise(insteadOf: reminder.id)
+        dropStale(of: reminder.id)
         await answer(reminder, done: true)
     }
 
@@ -249,7 +264,8 @@ extension TodayStore {
         let today = board?.days.first?.date ?? NudgeDay.of(.now)
         let day = choice.day(from: today)
         let actionId = UUID().uuidString
-        dropPromise(insteadOf: reminder.id)
+        dropStale(of: reminder.id)
+        dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
         let turn = takeTurn(reminder.id)
         await save("Reminder new day", hiding: reminder.id, turn: turn) { [api] in
@@ -267,7 +283,8 @@ extension TodayStore {
     /// was deleted.
     @discardableResult
     func delete(_ reminder: ReminderItem) async -> Bool {
-        dropPromise(insteadOf: reminder.id)
+        dropStale(of: reminder.id)
+        dropUndo(for: reminder.id)
         dropRetries(of: reminder.id)
         return await save("Delete reminder", hiding: reminder.id, turn: takeTurn(reminder.id)) { [api] in
             await ReminderCalls.delete(api, id: reminder.id)

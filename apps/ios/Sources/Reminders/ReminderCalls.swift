@@ -134,10 +134,11 @@ enum ReminderCalls {
 
     /// PATCH /v1/reminders/:id: sends only what the card changed from `was`. Pings replace the ones still to come; a
     /// sent one stays as it is, and so does one whose time came since Today was read (the server sends it, or has).
-    /// Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one.
-    static func change(_ api: Client, _ was: ReminderItem, to fields: ReminderDraft, now: Date = .now) async
-        -> Saving.Answer<ReminderItem>
-    {
+    /// Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one. Sent with an `actionId`, it
+    /// has an Undo (`undo`); any change ends the last one's.
+    static func change(
+        _ api: Client, _ was: ReminderItem, to fields: ReminderDraft, actionId: String? = nil, now: Date = .now
+    ) async -> Saving.Answer<ReminderItem> {
         let what = fields.what.trimmingCharacters(in: .whitespacesAndNewlines)
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         let pings = fields.pings ?? was.pings
@@ -145,7 +146,7 @@ enum ReminderCalls {
         if was.friendId != nil, fields.friendId == nil { remove.append(.friend) }
         if was.happensOn != nil, fields.happensOn == nil { remove.append(.happensOn) }
         let body = Operations.changeReminder.Input.Body.jsonPayload(
-            what: what == was.what ? nil : what, details: details == was.details ? nil : details,
+            actionId: actionId, what: what == was.what ? nil : what, details: details == was.details ? nil : details,
             friendId: fields.friendId == was.friendId ? nil : fields.friendId,
             happensOn: fields.happensOn == was.happensOn ? nil : fields.happensOn,
             pings: pings == was.pings
@@ -205,7 +206,7 @@ enum ReminderCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// POST /v1/reminders/:id/undo: takes back the done or New day sent with `actionId`, within 10 s.
+    /// POST /v1/reminders/:id/undo: takes back the done, New day or change sent with `actionId`, within 10 s.
     static func undo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<ReminderItem> {
         do {
             switch try await api.undoReminderAnswer(path: .init(id: id), body: .json(.init(actionId: actionId))) {

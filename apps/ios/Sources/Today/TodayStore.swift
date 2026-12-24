@@ -46,12 +46,13 @@ import SwiftUI
         let changeId: String
         /// The stars it earned, which Undo takes back (0 for a change that earned none).
         var stars = 0
-        /// A reminder's, and which: its answer (done, New day), its delete, or its making (Remind me).
+        /// A reminder's, and which: its answer (done, New day), its move from its row, its delete, or its making (Remind
+        /// me).
         var reminder: ReminderUndo?
     }
 
     /// `promised`: a promise made from its question, whose Undo also brings back the reminder it replaced.
-    enum ReminderUndo: Equatable { case done, newDay, delete, made, promised }
+    enum ReminderUndo: Equatable { case done, newDay, moved, delete, made, promised }
 
     /// A moment to play over Today (spec F3 and F7): a bubble just done, with the stars it shows; then, once the keep
     /// is saved, its Kept your word bonus. Each has its own id, so the same one twice plays twice.
@@ -650,12 +651,12 @@ import SwiftUI
         let turn = change.reminder == nil ? nil : takeTurn(id)
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save(
-            "Undo", hiding: nil, bubble: id, stars: -change.stars, turn: turn,
-            again: { [weak self] in await self?.sendUndo(change) },
+            "Undo", hiding: nil, bubble: change.reminder == .moved ? Self.undoing(id) : id, stars: -change.stars,
+            turn: turn, again: { [weak self] in await self?.sendUndo(change) },
             wanted: { turn == nil || !overtaken(id) && pill?.undo?.bubbleId != id },
             { [api] in
                 switch change.reminder {
-                case .done, .newDay:
+                case .done, .newDay, .moved:
                     await ReminderCalls.undo(api, id: id, actionId: change.changeId).map { _ in Saving.Saved() }
                 case .delete: await ReminderCalls.restore(api, id: id).map { _ in Saving.Saved() }
                 case .made: await ReminderCalls.forget(api, id: id)
@@ -707,13 +708,11 @@ import SwiftUI
         retries.removeAll { $0.bubble == id && $0.words != nil }
     }
 
-    /// The reminder was changed, done or deleted: Promise it, waiting to be tried again, would make the promise from its
-    /// old words and delete it.
-    func dropPromise(insteadOf reminderId: String) {
-        resending.removeAll { $0.bubble == Self.promise(insteadOf: reminderId) }
-        guard retries.contains(where: { $0.bubble == Self.promise(insteadOf: reminderId) }) else { return }
-        retries.removeAll { $0.bubble == Self.promise(insteadOf: reminderId) }
-        if retries.isEmpty, pill?.kind == .couldntSave { pill = nil }
+    /// The reminder was changed, done or deleted. Of what waits to be tried again, Promise it would make the promise from
+    /// its old words and delete it, and a move's Undo would be refused.
+    func dropStale(of reminderId: String) {
+        dropRetries(of: Self.promise(insteadOf: reminderId))
+        dropRetries(of: Self.undoing(reminderId))
     }
 
     /// A reminder was swiped again: an older tick or delete of it waiting to be tried again would undo that.
@@ -724,8 +723,9 @@ import SwiftUI
         if retries.isEmpty, pill?.kind == .couldntSave { pill = nil }
     }
 
-    /// What such a save is known by.
+    /// What Promise it and a move's Undo are known by.
     static func promise(insteadOf reminderId: String) -> String { "\(reminderId)/promise" }
+    static func undoing(_ reminderId: String) -> String { "\(reminderId)/undo" }
 
     /// Sends one save for `bubble` (the one `hiding`, unless said). The bubble `hiding` leaves Today at once; once
     /// saved, `then` shows its pill and Today is read again. If the server says no, Today is read again (it knows best)
@@ -839,6 +839,7 @@ import SwiftUI
         case "not_open": "It was already answered."
         case "no_ping": "Every reminder time has passed. Add a later one first."
         case "too_late": "Too late to undo."
+        case "nothing_to_undo": "It can't be undone now. You can still change it yourself."
         case "not_its_day": "That's only for its day."
         case "would_break": "It's its day now, so calling it off would break it."
         case "nothing_to_make_up": "There's nothing to make up for."
