@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mentionedIn, plainName, shortlist } from "../src/rules/friend-names.js";
+import { besidePicks, mentionedIn, plainName, shortlist } from "../src/rules/friend-names.js";
 
 // Friends' names in words (specs/010-nudge-agent, "The AI calls"). The model picks which friend a name means; these
 // are what code still does: which friend a message is about, and the shortlist sent with it.
@@ -22,6 +22,29 @@ describe("mentionedIn", () => {
     expect(mentionedIn("给李明打电话", [{ id: "l", shortName: "李明" }]).map((f) => f.id)).toEqual(["l"]);
     const noahs = [{ id: "a", shortName: "Noah" }, { id: "b", shortName: "Noah" }, { id: "s", shortName: "Sam" }];
     expect(mentionedIn("ideas for Noah and Sam", noahs).map((f) => f.id)).toEqual(["a", "b", "s"]);
+  });
+});
+
+describe("besidePicks", () => {
+  // Spec 010, "Friends you picked with @". Break: a plain "Sam" read as another Sam than the one picked, or a Sam you named
+  // beside them left out.
+  it("keeps another friend with a picked friend's first name only when the words name them", () => {
+    const sams = [["a", "Sam", "Sam"], ["k", "Sam K. ❤️", "Sam Kim"], ["l", "Sam L.", "Sam Lee"], ["n", "Noah", "Noah Park"]] as const;
+    const friends = sams.map(([id, shortName, fullName]) => ({ id, shortName, fullName }));
+    const kept = (text: string, ...picked: string[]) => besidePicks(text, friends, picked).map((f) => f.id).join("");
+    expect([kept("dinner with Sam"), kept("dinner with Sam", "n")]).toEqual(["akln", "akln"]);
+    for (const text of ["dinner with Sam", "Sam Kim's birthday", "call Sam K. today"]) expect([text, kept(text, "k")]).toEqual([text, "kn"]);
+    for (const text of ["Sam and Sam Lee", "Sam K. and Sam L.", "Sam K and Sam L", "Sam K. and sam l."]) expect([text, kept(text, "k")]).toEqual([text, "kln"]);
+    expect([kept("Sam K. and Sam", "k"), kept("Sam Kim and Sam", "k"), kept("Sam and Sam K.", "a")]).toEqual(["akn", "akn", "akn"]);
+  });
+
+  // From /code-review. Break: "Sam a photo" read as Sam Adams, or hiding him later on; "sam li" or "sam l," read as nobody.
+  it("doesn't read the word a or I as a last name", () => {
+    const friends = [["k", "Sam K.", "Sam Kim"], ["a", "Sam A.", "Sam Adams"], ["l", "Sam L.", "Sam Li"], ["i", "Sam I.", "Sam Ito"]] as const;
+    const kept = (text: string) => besidePicks(text, friends.map(([id, shortName, fullName]) => ({ id, shortName, fullName })), ["k"]).map((f) => f.id).join("");
+    for (const text of ["text Sam a photo", "tell Sam I miss him", "tell sam i'm late"]) expect([text, kept(text)]).toEqual([text, "k"]);
+    for (const text of ["text Sam a photo and call Sam A.", "Sam K. and sam a, friday"]) expect([text, kept(text)]).toEqual([text, "ka"]);
+    for (const text of ["Sam K. and sam li", "sam l, sam k friday", "sam k and sam l friday"]) expect([text, kept(text)]).toEqual([text, "kl"]);
   });
 });
 

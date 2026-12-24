@@ -86,6 +86,27 @@ export function mentionedAt<T extends NamedFriend>(text: string, friends: T[]): 
   });
 }
 
+// Your friends without those the words don't mean, once you picked some with @ (spec 010, "Friends you picked with @"): the
+// first name of a friend you picked is theirs, so another with that name stays only when the words have a name of their
+// own ("Sam Lee", "Sam L"), or the first name beside the picked friend's longer one ("Sam L. and Sam").
+export function besidePicks<T extends NamedFriend & { fullName?: string }>(text: string, friends: T[], picked: string[]): T[] {
+  const first = (friend: NamedFriend) => plain(friend.shortName).split(" ")[0] ?? "";
+  const picks = friends.filter((f) => picked.includes(f.id));
+  const firsts = picks.map(first);
+  const others = friends.filter((f) => !picked.includes(f.id) && firsts.includes(first(f)));
+  if (others.length === 0) return friends;
+  const names = [...picks, ...others].flatMap(({ id, shortName, fullName = "" }) =>
+    [shortName, fullName].map((name) => ({ id, shortName: plainName(name).replace(/\.$/u, "") })));
+  // "Text Sam a photo" isn't Sam A., nor "tell sam i'm late" Sam I.
+  const found = mentionedAt(text.replace(/ (?:a(?= )|[Ii](?=[ '’]))(?=.[\p{L}\p{N}])/gu, " "), names);
+  const theirs = found.filter(({ friend }) => picked.includes(friend.id)).map(({ friend }) => plain(friend.shortName));
+  const named = found.filter(({ friend }) => {
+    const name = plain(friend.shortName);
+    return !theirs.includes(name) && (!firsts.includes(name) || theirs.some((longer) => longer.startsWith(`${name} `)));
+  });
+  return friends.filter((f) => !others.includes(f) || named.some(({ friend }) => friend.id === f.id));
+}
+
 // The most friends sent with a chat message, and how many go when there are more (spec 010, "The AI calls").
 const ALL_UP_TO = 50;
 const CLOSEST = 20;
