@@ -140,3 +140,6 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
   later ones don't.
 - A stopped repeat's words stay in the database until you delete your account; Recently deleted wipes only its
   reminders.
+- The day picker, "Add Sam to it?" and the "+40 ★" in the move warning read Coming up for days past Today's 7, so
+  there they know only a repeat's next date: the 7th day ahead of a daily promise looks free.
+- A date you moved to after its repeat's next one isn't in Coming up until the next one is done, skipped or over.

@@ -63,6 +63,19 @@ export function nextUnmade(repeat: Repeat, onOrAfter: string, made: string[]): s
   return day;
 }
 
+// A list, sorted by day, with only the first date of each repeat, so it never shows two of one. `repeatId` says which
+// repeat an item is a date of; one that doesn't repeat always stays.
+export function oneOfEachRepeat<T>(sorted: T[], repeatId: (item: T) => string | undefined): T[] {
+  const seen = new Set<string>();
+  return sorted.filter((item) => {
+    const id = repeatId(item);
+    if (id === undefined) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 // A repeating reminder's time and Remind me: `pings` are its own, each some days before the date at a clock time; null
 // is the default, one at its time.
 export interface RulePing {
