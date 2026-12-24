@@ -107,6 +107,45 @@ struct ReminderCardTests {
         #expect(plan.sent == [sent])
     }
 
+    // Set to No day yet after its ping rang, it has no pings, so the server has no day to give it back (from the due
+    // day tray's build). Break: the rung ping saved with it, and the reminder back on that ping's day.
+    @Test func noDayYetIsSavedWithNoPings() {
+        let sent = ReminderItem.Ping(day: "2026-12-21", time: "09:00", sent: true)
+        let six = ReminderItem.Ping(day: "2026-12-21", time: "18:00")
+        var plan = ReminderCardPlan(day: "2026-12-21", pings: [sent, six])
+        #expect(plan.saved == [sent, six])
+        plan.move(to: nil)
+        #expect(plan.saved == [])
+    }
+
+    // The ping being changed shows as picked; ✓ keeps it, one whose time has passed isn't kept, and × or Remove put the
+    // rest back as they were. Break: a ping in the past kept, or another ping lost.
+    @Test func aPingIsKeptChangedOrRemoved() throws {
+        let now = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "10:00")))
+        let nine = ReminderItem.Ping(day: "2026-12-23", time: "09:00")
+        let six = ReminderItem.Ping(day: "2026-12-23", time: "18:00")
+        var plan = ReminderCardPlan(day: "2026-12-23", pings: [nine, six])
+        var edit = try #require(plan.edit(1, now: now))
+        #expect(edit.was == six)
+        edit.time = "21:00"
+        let late = ReminderItem.Ping(day: "2026-12-23", time: "21:00")
+        #expect(plan.toCome(with: edit) == [nine, late])
+        #expect(plan.toCome == [nine, six])
+        let kept = plan.keep(edit, now: now)
+        #expect(kept)
+        #expect(plan.toCome == [nine, late])
+        var gone = try #require(plan.edit(0, now: now))
+        gone.picked = "2026-12-21"
+        gone.howEarly = .pickADay
+        let keptGone = plan.keep(gone, now: now)
+        #expect(!keptGone)
+        #expect(plan.toCome == [nine, late])
+        plan.remove(gone)
+        #expect(plan.toCome == [late])
+        #expect(try #require(plan.edit(nil, now: now)).ping(day: "2026-12-23") == nine)
+        #expect(ReminderCardPlan(day: nil, pings: []).edit(nil, now: now) == nil)
+    }
+
     // A ping changed or removed by hand is what later days count from. Break: a removed ping back after a new day.
     @Test func aPingRemovedStaysRemovedOnAnotherDay() throws {
         let now = try #require(ReminderWords.moment(.init(day: "2026-12-21", time: "10:00")))

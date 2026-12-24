@@ -9,6 +9,8 @@ enum ReminderPage: Equatable {
 
 /// A ping being added or changed in the picker tray (design A, frame A4).
 struct PingEdit: Equatable {
+    /// ✓ on one whose time has gone.
+    static let passed = "That time has passed. Pick a later one."
     /// Its place in the card's pings to come; a new one is added at the end while the tray is open.
     let index: Int
     /// The ping before the tray opened; nil for a new one.
@@ -23,6 +25,11 @@ struct PingEdit: Equatable {
     mutating func choose(_ choice: ReminderPingChoices.HowEarly, day: String) {
         howEarly = choice
         if choice != .pickADay { picked = ReminderCardPings.pingDay(choice, day: day, picked: day) }
+    }
+
+    /// The ping as picked so far, for a reminder on `day`.
+    func ping(day: String) -> ReminderItem.Ping {
+        ReminderItem.Ping(day: ReminderCardPings.pingDay(howEarly, day: day, picked: picked), time: time)
     }
 }
 
@@ -120,8 +127,6 @@ struct ReminderSheet: View {
 
     /// The day it's for; nil for No day yet.
     private var day: String? { plan.day }
-    /// Its pings to come, soonest first: the ones the card shows and changes.
-    private var toCome: [ReminderItem.Ping] { plan.toCome }
 
     var body: some View {
         ZStack {
@@ -170,9 +175,10 @@ struct ReminderSheet: View {
         ) {
             ReminderFields(
                 details: $draft.details, day: day.map { ReminderCardPings.dayRow($0, today: today) },
-                pings: shownPings.map { ReminderCardPings.line($0, day: day ?? today, today: today) },
+                pings: plan.toCome(with: pingEdit).map { ReminderCardPings.line($0, day: day ?? today, today: today) },
                 lit: pingEdit?.index, who: who, showsDetails: showsDetails, detailsTyping: $detailsTyping,
-                changeDay: { open(.day) }, changePing: changePing, addPing: addPing, removeWho: removeFriend,
+                changeDay: { open(.day) }, changePing: { openTray(plan.edit($0)) },
+                addPing: { openTray(plan.edit(nil)) }, removeWho: removeFriend,
                 addDetails: {
                     showsDetails = true
                     detailsTyping = true
@@ -192,15 +198,6 @@ struct ReminderSheet: View {
         // Saving, the card can't be closed: a failure would go unseen, or a late success close another sheet.
         .disabled(saving)
         .nudgeSheetStaysOpen(saving || draft != opened || pingEdit != nil)
-    }
-
-    /// The pings the card shows: those to come, and while the tray is open the one being changed as it stands.
-    private var shownPings: [ReminderItem.Ping] {
-        guard let pingEdit, let day else { return toCome }
-        var shown = toCome
-        let ping = Self.ping(pingEdit, day: day)
-        if pingEdit.index < shown.count { shown[pingEdit.index] = ping } else { shown.append(ping) }
-        return shown
     }
 
     private var canSave: Bool { draft.canSave && !saving && pingEdit == nil }
@@ -250,31 +247,14 @@ struct ReminderSheet: View {
         syncDraft()
     }
 
-    /// What Save sends: the day as WHEN IT HAPPENS, and every ping (the sent ones stay as they rang).
+    /// What Save sends: the day as WHEN IT HAPPENS, and its pings.
     private func syncDraft() {
         draft.happensOn = day
-        draft.pings = plan.sent + toCome
+        draft.pings = plan.saved
     }
 
-    private func changePing(_ index: Int) {
-        guard let day, index < toCome.count else { return }
-        let ping = toCome[index]
-        openTray(
-            PingEdit(
-                index: index, was: ping, howEarly: ReminderCardPings.howEarly(ping, day: day), picked: ping.day,
-                time: ping.time))
-    }
-
-    private func addPing() {
-        guard let day else { return }
-        let ping = ReminderCardPings.new(day: day)
-        openTray(
-            PingEdit(
-                index: toCome.count, was: nil, howEarly: ReminderCardPings.howEarly(ping, day: day), picked: ping.day,
-                time: ping.time))
-    }
-
-    private func openTray(_ edit: PingEdit) {
+    private func openTray(_ edit: PingEdit?) {
+        guard let edit else { return }
         whatTyping = false
         detailsTyping = false
         pingProblem = nil
@@ -289,31 +269,20 @@ struct ReminderSheet: View {
 
     /// ✓: the ping as picked, unless its time has passed.
     private func keepPing() {
-        guard let pingEdit, let day else { return }
-        let ping = Self.ping(pingEdit, day: day)
-        if ReminderWords.moment(ping).map({ $0 <= .now }) ?? true {
-            pingProblem = "That time has passed. Pick a later one."
+        guard let pingEdit else { return }
+        guard plan.keep(pingEdit) else {
+            pingProblem = PingEdit.passed
             return
         }
-        var pings = toCome
-        if pingEdit.index < pings.count { pings[pingEdit.index] = ping } else { pings.append(ping) }
-        plan.set(pings)
         syncDraft()
         closeTray()
     }
 
     private func removePing() {
         guard let pingEdit else { return }
-        var pings = toCome
-        if pingEdit.index < pings.count { pings.remove(at: pingEdit.index) }
-        plan.set(pings)
+        plan.remove(pingEdit)
         syncDraft()
         closeTray()
-    }
-
-    static func ping(_ edit: PingEdit, day: String) -> ReminderItem.Ping {
-        ReminderItem.Ping(
-            day: ReminderCardPings.pingDay(edit.howEarly, day: day, picked: edit.picked), time: edit.time)
     }
 
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.

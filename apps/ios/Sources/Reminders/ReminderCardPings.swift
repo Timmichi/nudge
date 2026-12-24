@@ -150,6 +150,43 @@ struct ReminderCardPlan {
         if day != openedOn { sentTakenOver = true }
         countedFrom = (day, toCome + (sentTakenOver ? [] : sent))
     }
+
+    /// What's sent when it's saved: the sent ones stay as they rang. With No day yet, none at all: sent as they were,
+    /// the server would give the reminder the day of its last one.
+    var saved: [ReminderItem.Ping] { day == nil ? [] : sent + toCome }
+
+    /// The ping at `index` opened to be changed, or with nil a new one; nil with No day yet.
+    func edit(_ index: Int?, now: Date = .now) -> PingEdit? {
+        guard let day, index.map(toCome.indices.contains) ?? true else { return nil }
+        let was = index.map { toCome[$0] }
+        let ping = was ?? ReminderCardPings.new(day: day, now: now)
+        return PingEdit(
+            index: index ?? toCome.count, was: was, howEarly: ReminderCardPings.howEarly(ping, day: day),
+            picked: ping.day, time: ping.time)
+    }
+
+    /// The pings to come, with the one being changed as it stands.
+    func toCome(with edit: PingEdit?) -> [ReminderItem.Ping] {
+        guard let edit, let day else { return toCome }
+        var pings = toCome
+        let ping = edit.ping(day: day)
+        if edit.index < pings.count { pings[edit.index] = ping } else { pings.append(ping) }
+        return pings
+    }
+
+    /// ✓ on a ping: kept as picked. False when its time has passed, and then nothing changes.
+    mutating func keep(_ edit: PingEdit, now: Date = .now) -> Bool {
+        guard let day, let moment = ReminderWords.moment(edit.ping(day: day)), moment > now else { return false }
+        set(toCome(with: edit))
+        return true
+    }
+
+    /// Remove this ping.
+    mutating func remove(_ edit: PingEdit) {
+        var pings = toCome
+        if edit.index < pings.count { pings.remove(at: edit.index) }
+        set(pings)
+    }
 }
 
 extension LocalDay {
