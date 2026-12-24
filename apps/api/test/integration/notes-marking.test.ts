@@ -176,7 +176,7 @@ describe("Let Nudge use this", () => {
 describe("a marked line stays marked", () => {
   // "× on a newer fact leaves the older one struck through." Break: old news used again once you mark the newer line, or
   // edit it. After Let Nudge use this the new words are judged afresh, so the old fact is current until then.
-  it("and what it replaced stays struck through, also after an edit", async () => {
+  it.each(["allowed", "you"] as const)("and what it replaced stays struck through, also after an edit, until it's %s", async (known) => {
     const [note, meat, veg] = [randomUUID(), line("Priya eats meat"), line("Priya's vegetarian now")];
     await save(note, meat, veg);
     await factOn(meat.id, "Eats meat");
@@ -184,14 +184,33 @@ describe("a marked line stays marked", () => {
     await change(veg.id, { known: "removed" });
     expect(await knows()).toEqual({ facts: [], struck: ["Eats meat"] });
     await save(note, meat, { ...veg, text: "Priya's vegan now" });
+    // Another line allowed changes nothing here.
+    await change(meat.id, { known: "allowed" });
     expect(await knows()).toEqual({ facts: [], struck: ["Eats meat"] });
-    await change(veg.id, { known: "allowed" });
+    await change(veg.id, { known });
     expect(await row(meat.id)).toMatchObject({ by: null });
-    expect((await knows()).facts).toEqual(["Eats meat"]);
+    expect((await knows()).facts).toEqual(known === "you" ? ["Eats meat", "Priya's vegan now"] : ["Eats meat"]);
+  });
+
+  // The same for a line in a marked note. Break: old news used while the note is marked; or, once it's allowed, struck out
+  // by words that are gone, also when the fact was yours, which stays in its new words.
+  it.each(["nudge", "you"])("in a marked note, and what it replaced stays struck through until the note is allowed (a fact by %s)", async (by) => {
+    const [old, note, meat, veg] = [randomUUID(), randomUUID(), line("Priya eats meat"), line("Priya's vegetarian now")];
+    await save(old, meat);
+    await save(note, veg);
+    await factOn(meat.id, "Eats meat");
+    await factOn(veg.id, "Vegetarian", meat.id);
+    if (by === "you") await change(veg.id, { known: "you" });
+    await change(veg.id, { known: "removed", wholeNote: true });
+    await save(note, { ...veg, text: "Priya's vegan now" });
+    await change(meat.id, { known: "allowed" });
+    expect(await knows()).toEqual({ facts: [], struck: ["Eats meat"] });
+    await change(veg.id, { known: "allowed", wholeNote: true });
+    expect(await knows()).toEqual({ facts: by === "you" ? ["Priya's vegan now", "Eats meat"] : ["Eats meat"], struck: [] });
   });
 
   // "Split it and every piece is marked; join it to another line and the joined line is marked." Break: a private half
-  // read by the AI, or a line marked for no reason when the marked one is deleted.
+  // read by the AI; a join missed for a capital or a full stop; or a line marked for no reason when a marked one is deleted.
   it("split in two, or joined to the line above, whose nudge ends", async () => {
     const [note, tea, secret, other] = [randomUUID(), line("Priya likes tea"), line("She's leaving Jun. She told only me."), line("Priya paints")];
     await save(note, tea, secret, other);
@@ -200,8 +219,28 @@ describe("a marked line stays marked", () => {
     const half = line("She told only me.");
     await save(note, tea, { ...secret, text: "She's leaving Jun." }, half, other);
     expect([await row(secret.id), await row(half.id)]).toMatchObject([{ known: "removed" }, { known: "removed" }]);
-    await save(note, { ...tea, text: "Priya likes tea She's leaving Jun." }, { ...other, text: "Priya paints a lot" });
+    await save(note, { ...tea, text: "Priya likes tea, she's leaving Jun" }, { ...other, text: "Priya paints a lot" });
     expect([await row(tea.id), await row(other.id)]).toMatchObject([{ known: "removed" }, { known: null }]);
     expect(await stateOf(open)).toBe("not_needed");
+  });
+
+  // Break: half of a marked line moved into the line below or a new one, or cut off by a line break, and read there.
+  it("in part, when a sentence moves to the next line or a line break is typed in it", async () => {
+    const [note, secret, below, word] = [randomUUID(), line("She's leaving Jun. She told only me."), line("Priya paints"), line("Pregnant")];
+    await save(note, secret, below, word);
+    for (const l of [secret, word]) await change(l.id, { known: "removed" });
+    const typed = [{ ...secret, text: "She's leaving Jun.\nKeep quiet" }, { ...below, text: "She told only me. Priya paints" }, line("Priya is Pregnant")];
+    const lines = await save(note, ...typed);
+    expect(lines.map((l) => l.text)).toEqual(["She's leaving Jun.", "Keep quiet", "She told only me. Priya paints", "Priya is Pregnant"]);
+    for (const l of lines) expect(await row(l.id)).toMatchObject({ known: "removed" });
+  });
+
+  // Break: "tea" found in "team", or in a line that had the same words before the marked one was deleted.
+  it("but a line that took nothing from it doesn't", async () => {
+    const [note, tea, secret, called, leo] = [randomUUID(), line("tea"), line("Priya's moving"), line("Priya called"), line("Leo says Priya's moving")];
+    await save(note, tea, secret, called, leo);
+    for (const l of [tea, secret]) await change(l.id, { known: "removed" });
+    await save(note, { ...called, text: "Priya called the team" }, { ...leo, text: "Leo says Priya's moving soon" });
+    expect([await row(called.id), await row(leo.id)]).toMatchObject([{ known: null }, { known: null }]);
   });
 });

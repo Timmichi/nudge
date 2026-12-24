@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { soundsLikeCrisis } from "../../rules/crisis.js";
-import { linePieces, piecesCut } from "../../rules/note-lines.js";
+import { linePieces, piecesCut, tookIn } from "../../rules/note-lines.js";
 import { codeTags, type TaggableFriend } from "../../rules/note-tags.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { dateByCode } from "./dates.js";
@@ -126,11 +126,9 @@ async function saveLines(
     // pieces as new lines.
     const added = lines.filter((l) => !before.has(l.id));
     const removed = [...before.values()].filter((l) => l.known === "removed");
-    const pieces = new Set(removed.flatMap((l) => [...piecesCut(l.text, lines.find((x) => x.id === l.id)?.text ?? "", added)]));
-    const factRemoved = (line: { id: string; from: string }) => pieces.has(line.id) || removed.some((l) => l.id === line.from);
-    // A line whose new words take in a marked line that's gone was joined with it, so it's marked too.
-    const gone = removed.filter((l) => !lines.some((x) => x.id === l.id)).map((l) => l.text.trim());
-    const joined = (was: string, now: string) => gone.some((words) => now.includes(words) && !was.includes(words));
+    const kept = (id: string) => lines.find((l) => l.id === id)?.text ?? "";
+    const pieces = new Set(removed.flatMap((l) => [...piecesCut(l.text, kept(l.id), added)]));
+    const factRemoved = (line: { id: string; from: string; text: string }) => pieces.has(line.id) || removed.some((l) => l.id === line.from || tookIn(l.text, kept(l.id), "", line.text));
     const friends = await yourFriends(db, userId);
     // Nothing new in it: the app sends the same words again when a save's answer never reached it, so they're all checked
     // for crisis words. Otherwise an unchanged line was answered for when it was saved.
@@ -153,8 +151,8 @@ async function saveLines(
         // people. Tags you set or removed stay. The reading call never reads crisis words, nor a line marked "Nudge
         // won't use this", so on those Nudge's tags stay, except on a marked line a friend only its old words named. An
         // old "Sam?" goes either way, for code to ask again.
-        const joins = joined(was.text, line.text);
-        const marked = was.marked || joins;
+        const joined = removed.some((l) => tookIn(l.text, kept(l.id), was.text, line.text));
+        const marked = was.marked || joined;
         const retag = !marked && !soundsLikeCrisis(line.text);
         const named = codeTags(line.text, friends).friendIds;
         const unnamed = marked ? codeTags(was.text, friends).friendIds.filter((id) => !named.includes(id)) : [];
@@ -167,17 +165,17 @@ async function saveLines(
            known = case when $6 then 'removed' else nullif(known, 'nudge') end,
            about_me = case when $5 then nullif(about_me, 'auto') else about_me end
            where id = $1 and user_id = $4`,
-          [line.id, position, line.text, userId, retag, joins],
+          [line.id, position, line.text, userId, retag, joined],
         );
-        if (joins) await endLineNudges(db, userId, [line.id]);
+        if (joined) await endLineNudges(db, userId, [line.id]);
         await db.query(
           `delete from note_tags where line_id = $1 and user_id = $2
              and (state = 'unsure' or state = 'auto' and ($3 or friend_id = any($4::uuid[])))`,
           [line.id, userId, retag, unnamed],
         );
         // And facts the old words replaced are current again; the reading call may replace them from the new words. Not on a
-        // line you marked: old news isn't used instead (spec decision 24).
-        if (was.known !== "removed" && !joins) await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [line.id, userId]);
+        // marked line, or in a marked note: old news isn't used instead (spec decision 24).
+        if (!marked) await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [line.id, userId]);
       }
       crisis ||= soundsLikeCrisis(line.text);
       await tagByCode(db, userId, noteId, line.id, line.text, friends);

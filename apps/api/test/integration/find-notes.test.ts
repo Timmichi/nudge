@@ -264,10 +264,13 @@ describe("countLines", () => {
     const found = await searchLines(pool, a.id, { words: [], friendIds, when: null }, TODAY);
     for (const id of friendIds) expect(counted.get(id)).toBe(found.filter((l) => l.friend.id === id).length);
 
-    // The fact that replaced it is gone, so the old one is current again in both.
-    await pool.query("update note_lines set known = 'removed' where id = $1", [now]);
-    expect((await countLines(pool, a.id, [priya])).get(priya)).toBe(3);
-    expect(await searchLines(pool, a.id, { words: [], friendIds: [priya], when: null }, TODAY)).toHaveLength(3);
+    // The fact that replaced it is marked "Nudge won't use this", so neither is used; once it's gone, the old one is
+    // current again in both.
+    for (const [gone, left] of [["update note_lines set known = 'removed' where id = $1", 2], ["delete from note_lines where id = $1", 3]] as const) {
+      await pool.query(gone, [now]);
+      expect((await countLines(pool, a.id, [priya])).get(priya)).toBe(left);
+      expect(await searchLines(pool, a.id, { words: [], friendIds: [priya], when: null }, TODAY)).toHaveLength(left);
+    }
 
     const b = await signedUp("America/Los_Angeles");
     expect(await countLines(pool, b.id, [priya])).toEqual(new Map([[priya, 0]]));

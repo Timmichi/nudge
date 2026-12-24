@@ -99,18 +99,17 @@ async function waitingOn(db: Db, userId: string, lineId: string, where: string, 
 }
 
 // Marks the line "Nudge won't use this" (spec decision 24), or takes the mark off: its fact is back in the same words, or
-// with none the line is read again, and until then what it replaced is current, as after an edit.
+// with none the line is read again.
 async function markLine(db: Db, userId: string, lineId: string, known: "removed" | "allowed"): Promise<void> {
   if (known === "removed") {
     await db.query("update note_lines set known = 'removed' where id = $1 and user_id = $2", [lineId, userId]);
     return stopUsing(db, userId, [lineId]);
   }
-  const allowed = await db.query<{ known: string | null }>(
+  await db.query(
     `update note_lines set known = case when known_text is not null then 'nudge' end, read_at = case when known_text is not null then read_at end
-     where id = $1 and user_id = $2 and known = 'removed' returning known`,
+     where id = $1 and user_id = $2 and known = 'removed'`,
     [lineId, userId],
   );
-  if (allowed.rows[0]?.known === null) await db.query("update note_lines set replaced_by = null where replaced_by = $1 and user_id = $2", [lineId, userId]);
 }
 
 // Marks your whole note, or takes its mark off.
@@ -119,6 +118,16 @@ async function markNote(db: Db, userId: string, noteId: string, wontUse: boolean
   if (!wontUse) return;
   const lines = await db.query<{ id: string }>("select id::text from note_lines where note_id = $1 and user_id = $2", [noteId, userId]);
   await stopUsing(db, userId, lines.rows.map((l) => l.id));
+}
+
+// A line no longer marked that has to be read again, for its new words or a fact it lost: what its old words replaced is
+// current until then.
+async function strikeNoMore(db: Db, userId: string): Promise<void> {
+  await db.query(
+    `update note_lines o set replaced_by = null from note_lines r join notes n on n.id = r.note_id and not n.wont_use
+     where o.user_id = $1 and r.user_id = $1 and r.id = o.replaced_by and r.read_at is null and r.known is distinct from 'removed'`,
+    [userId],
+  );
 }
 
 // Lines marked just now lose their numbers for search, and their open nudges end. After the mark is written, never before:
@@ -190,6 +199,7 @@ export function createLineChanger(pool: pg.Pool): LineChanger {
         } else if (known !== undefined) {
           await (change.wholeNote === true ? markNote(db, userId, noteId, known === "removed") : markLine(db, userId, lineId, known));
         }
+        if (known === "you" || known === "allowed") await strikeNoMore(db, userId);
         if (change.replaced === false) {
           await db.query("update note_lines set replaced_by = null where id = $1 and user_id = $2", [lineId, userId]);
         }

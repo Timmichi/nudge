@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linePieces, piecesCut } from "./note-lines.js";
+import { linePieces, piecesCut, tookIn } from "./note-lines.js";
 
 // Pasting (spec 015, "What you can do", item 8; Tim, 2026-12-21): code splits pasted text at its line breaks, and a
 // paragraph over 2,000 characters at its last full sentence end before 2,000. Nudge never splits a shorter paragraph.
@@ -67,5 +67,30 @@ describe("piecesCut", () => {
   it("finds nothing when the line lost nothing", () => {
     expect(cut(was, was, was)).toEqual([]);
     expect(cut(was, "Priya is vegetarian, she hates mushrooms and olives.", was, "Priya")).toEqual([]);
+  });
+});
+
+// Spec 015, "A line Nudge won't use": join a marked line to another and the joined line is marked.
+describe("tookIn", () => {
+  const was = "She's leaving Jun because he cheated. It's final. She told only me.";
+
+  // Break: private words moved into another line go to the AI there.
+  it.each([
+    ["all of it, in other capitals and stops", "", "Priya likes tea, she's leaving Jun because he cheated, it's final, she told only me"],
+    ["a sentence", "She's leaving Jun because he cheated. She told only me.", "It's final. Priya likes tea"],
+    ["its beginning", "because he cheated. It's final. She told only me.", "Priya likes tea She's leaving Jun"],
+    ["its last word", "She's leaving Jun because he cheated. It's final. She told only", "Priya likes tea me"],
+  ])("finds a line that took in %s", (_what, now, after) => {
+    expect(tookIn(was, now, "Priya likes tea", after)).toBe(true);
+  });
+  it("finds a line that took in a marked line of one word", () => {
+    expect(tookIn("Pregnant", "", "Priya called", "Priya called Pregnant")).toBe(true);
+  });
+
+  // Break: a line marked for words it already had, a word inside another ("tea" in "team"), or words the marked line kept.
+  it("leaves out a line that took nothing from it", () => {
+    expect(tookIn("Priya's moving", "", "Leo says Priya's moving", "Leo says Priya's moving soon")).toBe(false);
+    expect(tookIn("tea", "", "Priya called", "Priya called the team")).toBe(false);
+    expect(tookIn("Pregnant", "Pregnant", "Priya called", "Priya called Pregnant")).toBe(false);
   });
 });
