@@ -811,7 +811,12 @@ is reported to Sentry by name.
     aren't sent, unless you name them too: by a name of their own ("Sam L."), or by the first name beside the picked
     friend's longer one ("Sam K. and Sam"). One on an open card stays on the list. A saved promise names a friend
     who's off the list.
-  - One friend picked and nobody else named: the message is about them, for their notes and for ideas.
+  - A name on a card that is a picked friend's name is that friend, whatever label the model gives, so "Which Sam do
+    you mean?" and "Who is Sam?" aren't asked about them. Each picked friend goes to one person on a card.
+  - One question is left: when a name can be two friends you picked, or one you picked and one already on the card being
+    changed, and the card doesn't have room for both. The ids don't say which card each goes on, so Nudge asks.
+  - One friend picked and nobody else named: the message is about them, for their notes and for ideas. Ideas are for
+    everyone you picked, and "Who's it for?" isn't asked.
   - An id that isn't one of your friends is refused (400), before anything goes to the AI. With no `friendIds`, from an
     older app, everything works as before. The ids themselves never go to the AI (decision 11).
   - Only this message's picks are sent. Later messages find a friend by the open cards and the names in the chat.
@@ -1007,5 +1012,7 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
   the name as saved, so the number can stay in `ai_calls` with the answer's words for the 14 days (decision 10).
 - Two friends saved with the same name: after ideas for the one you picked with @, a quick reply ("Only texts") doesn't
   know which of the two it was. The app could send the pick again with it.
+- "Which Sam do you mean?" when your @ already says: Nudge still asks it when the model puts another Sam, one you didn't
+  name, on the card beside the one you picked.
 - Another friend named by full name beside one you picked ("Sam K. and Sam Lee"): their notes aren't sent, as a message
   finds friends by short name ("Sam L.").

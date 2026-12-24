@@ -86,4 +86,4 @@ Nothing goes to Voyage AI until there's a key and an Allow on version 3, so ever
   search with crisis words is never sent; Voyage AI slow, down or without a key is an empty list. Timed at 5,000 lines.
 - [ ] **M4. F: Voyage AI's setup** (spec, "Setup for Tim"), once M1 to M3 are live and the iPhone has the version 3 sheet.
 - [ ] **M5. F (or an agent): one live run by hand**, which sets the floor with real notes.
-- [ ] **M6. The chat message says which friends were picked with @** (after the chat redesign, #902 to #964).
+- [x] **M6. The chat message says which friends were picked with @** (after the chat redesign, #902 to #964).
