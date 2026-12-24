@@ -56,7 +56,8 @@ public struct RepeatRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
-    ///   - detail: who and how often ("Just me · Every day", "With Priya · Every Tue").
+    ///   - detail: who and how often ("Just me · Every day", "With Priya · Every Tue"). It wraps to a second line
+    ///     beside `next`, so how often shows with several friends too.
     ///   - next: "Next: tomorrow", "Next: Sun, Dec 27". Never cut.
     ///   - time: "9 AM"; nil when it has none.
     ///   - people: the friends on it, the first leading. At most three photos show; empty is Just me's bell.
@@ -89,15 +90,16 @@ public struct RepeatRow: View {
             } else {
                 RowFaces(people: people, size: 36)
             }
+            // The words are fixed to the height they need, or the line under what ends in "…" beside the space it was
+            // to wrap into.
             if isStacked {
                 VStack(alignment: .leading, spacing: NudgeSpace.xs) {
                     words
                     whenNext(.leading)
                 }
-                // Every line gets its room, or the one under what ends in "…" beside the space it was to wrap into.
                 .fixedSize(horizontal: false, vertical: true)
             } else {
-                words
+                words.fixedSize(horizontal: false, vertical: true)
                 whenNext(.trailing).fixedSize()
             }
         }
@@ -111,15 +113,15 @@ public struct RepeatRow: View {
                 .joined(separator: ", "))
     }
 
-    /// With text larger than the standard size, when it's next goes under the words. Beside them it would cut even
-    /// "With Priya · Every Tue", and at the largest sizes leave a few letters.
+    /// With text larger than the standard size, when it's next goes under the words. Beside them it would squeeze
+    /// even "With Priya · Every Tue", and at the largest sizes leave a few letters.
     private var isStacked: Bool { typeSize > .large }
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(what).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(2)
             Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
-                .lineLimit(isStacked ? nil : 1)
+                .lineLimit(isStacked ? nil : 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -457,8 +457,8 @@ struct NudgeUISnapshotTests {
 
     /// What repeats in Coming up (spec 016, rule 9; board "Exploring · repeats and new day, no date strips",
     /// frame 12): the Repeating card shut and open, long words with several friends and no time, and days with the
-    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, the line
-    /// under long words wrapping instead of ending in "…", or the icon lost or moved from the left of the stamp or bell.
+    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, "Every
+    /// Sat" cut from "With Sam & Noah · Every Sat", or the icon lost or moved from the left of the stamp or bell.
     @Test(arguments: [ColorScheme.light, .dark], [RepeatingStates.Part.card, .long, .days])
     func repeating(_ scheme: ColorScheme, _ part: RepeatingStates.Part) async throws {
         try await assertSnapshot(
