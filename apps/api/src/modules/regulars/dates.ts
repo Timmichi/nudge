@@ -2,8 +2,8 @@
 // 7 days ahead, when it is saved (store.ts) and then by the nightly job. Every query is by your own user_id.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { todayFor } from "../../rules/day.js";
-import { allToCome } from "../../rules/reminders.js";
+import { DAY_ENDS_AT, todayFor } from "../../rules/day.js";
+import { allToCome, momentOf } from "../../rules/reminders.js";
 import { datesBetween, pingsOn, type Remind, type Repeat, type RulePing } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
@@ -140,6 +140,10 @@ export const oneAtATime = (db: Db, userId: string) => db.query("select pg_adviso
 // another of its dates to gets no second one.
 export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today: string, now: Date): Promise<void> {
   const through = addDays(today, DAYS_AHEAD);
+  // The job runs before `today` starts and Next day pretends it has: a promise's pings count from its start, or next
+  // week's would look 8 days away and ping a week early (rules/reminders.ts defaultPromisePings).
+  const dayStarts = momentOf(person.timeZone, { day: today, time: `0${String(DAY_ENDS_AT)}:00` });
+  const madeAt = dayStarts > now ? dayStarts : now;
   const rules = await db.query<Row>(
     `${REGULARS} and g.ended_at is null and (g.made_through is null or g.made_through < $3) order by g.id`,
     [person.id, today, through],
@@ -151,7 +155,7 @@ export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today
     const days = datesBetween(rule.repeat, from, through);
     await db.query("update regulars set made_through = $2 where id = $1", [rule.id, through]);
     if (rule.countsAs !== null) {
-      await makePromises(db, person, rule, days, today, now);
+      await makePromises(db, person, rule, days, today, madeAt);
       continue;
     }
     const made = await db.query<{ id: string; day: string }>(

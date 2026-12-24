@@ -46,6 +46,7 @@ Server
   and "gym with June every Tuesday" read by code; words the code can't read leave Repeats empty; eval cases
   written, not run.
   - The chat's look at your days reads 30 rows at most and calls a missed date "open": a few daily repeats fill it.
+  - The nightly nudges show the AI your last 10 bubbles with a friend (`night.ts`, `RECENT`): a daily promise fills them.
 
 NudgeUI (each needs Tim's OK on previews and screenshots)
 - [ ] **U1. Repeats row** on the reminder and promise cards.

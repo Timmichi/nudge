@@ -132,5 +132,11 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
   say it repeated, and it goes when its day ends.
 - A date you deleted, restored after its repeat changed, has its old words, time and day.
 - Days a friend was in Recently deleted count as missed in "Done 5 of the last 7 days".
+- A saved promise made to repeat while one of its friends is in Recently deleted: restored, that friend is on the first
+  date only.
+- Undo of a move, pressed within 10 seconds of making that promise repeat, puts the first date back on its old day.
+- A ping 7 days before whose new time falls on the 8th day before stays at 7.
+- Remind me switched on for a repeat with no time, then a time added and taken away: dates already made keep pinging,
+  later ones don't.
 - A stopped repeat's words stay in the database until you delete your account; Recently deleted wipes only its
   reminders.
