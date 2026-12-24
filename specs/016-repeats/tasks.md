@@ -30,6 +30,11 @@ Server
 - [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:
   Gym with June every Tue makes the Tuesdays in the next 7 days, once, even with two runs at once; each date's
   reminder follows the rule's Remind me; Every Tuesday from now keeps a moved date's day.
+  - [x] **S4a.** `POST /regulars` saves a promise's rule and makes its first dates; the nightly job makes the later ones.
+  - [ ] **S4b.** A promise says its repeat, and `GET /regulars` lists a friend's.
+  - [ ] **S4c.** Each date's reminder follows the rule's Remind me.
+  - [ ] **S4d.** `PATCH /regulars/:id` for a promise.
+  - [ ] **S4e.** `fromBubbleId`: a saved promise becomes the first date.
 - [ ] **S5. Skip, stop and the counts.** Shows: the second skip in a row answers `askToEnd`; Stop repeating keeps
   today's date and Undo brings the rest back; three Tuesdays kept, skipped and broken score like three hand-made
   promises (stars, streak, pips, rhythm).

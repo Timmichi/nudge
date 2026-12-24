@@ -2,9 +2,10 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayFor } from "../../rules/day.js";
+import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
-import { Details, NotFound } from "../promises/routes.js";
+import { Details, hasDuplicates, NotFound, Place, placeFits, Title } from "../promises/routes.js";
 import { What } from "../reminders/routes.js";
 import { Clock } from "../reminders/shape.js";
 import type { Regular } from "./dates.js";
@@ -14,23 +15,41 @@ import type { RegularStore } from "./store.js";
 const NewRegular = z.object({
   // The app's id for this repeat: a resend with it answers the one already made.
   actionId: z.uuid(),
-  // Reminders only, until repeating promises (specs/016-repeats, tasks S4).
-  makes: z.literal("reminder"),
-  // Nobody (Just me) or one friend.
-  friendIds: z.array(z.uuid().toLowerCase()).max(1),
-  text: What,
+  makes: z.enum(["reminder", "promise"]),
+  // Nobody (Just me) or one friend for a reminder, 1 to 5 for a promise.
+  friendIds: z.array(z.uuid().toLowerCase()).max(5),
+  // 1 to 140 characters for a reminder, 1 to 40 for a promise.
+  text: z.string(),
   details: Details.optional(),
+  // A promise only: what it counts as, which it needs, and its place, on Help and Meet up.
+  countsAs: z.enum(countsAsKinds).optional(),
+  place: Place.optional(),
   time: Clock.optional(),
   repeat: RepeatShape,
   // Left out: on, with the default pings.
   remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).max(20).optional() }).optional(),
-  // Your saved reminder that becomes the first date.
+  // Your saved reminder that becomes the first date; not for a promise.
   fromReminderId: z.string().optional(),
 });
-const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminderId: true })
+// Reminders only, until changing a repeating promise (specs/016-repeats, tasks S4).
+const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, countsAs: true, place: true, fromReminderId: true })
   .partial()
+  .extend({ friendIds: z.array(z.uuid().toLowerCase()).max(1).optional(), text: What.optional() })
   // Fields to empty: time (any time).
   .extend({ remove: z.array(z.enum(["time"])).max(1).optional() });
+
+// What a new repeat needs that its fields can't say one by one, with its text as it's saved; null: refused. A promise
+// is what the card for a single one takes (promises/routes.ts).
+function fitting({ makes, friendIds, text, countsAs, place, fromReminderId }: z.infer<typeof NewRegular>) {
+  if (makes === "reminder") {
+    const what = What.safeParse(text);
+    return !what.success || friendIds.length > 1 || countsAs !== undefined || place !== undefined ? null : { text: what.data, countsAs: null };
+  }
+  const title = Title.safeParse(text);
+  if (!title.success || friendIds.length === 0 || hasDuplicates(friendIds)) return null;
+  if (countsAs === undefined || !placeFits(countsAs, place ?? null) || fromReminderId !== undefined) return null;
+  return { text: title.data, countsAs };
+}
 // past_day: it starts before today in your time zone.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_day"]) });
 const Invalid = z.object({ error: z.literal("bad_request") });
@@ -78,15 +97,17 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       {
         schema: {
           operationId: "makeRegular",
-          summary: "Make a repeating reminder",
+          summary: "Make a repeating promise or reminder",
           description:
-            "Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. " +
+            "Makes one promise or reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the " +
+            "later ones. A promise needs 1 to 5 friends, countsAs, and text of at most 40 characters; place only with help or " +
+            "meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs or place. " +
             "repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a " +
-            "clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it " +
-            "starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat " +
+            "clock time; remind.pings left out is one ping at time, or none without a time. A reminder saved after today's last " +
+            "ping starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat " +
             "already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in " +
             "place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, " +
-            "bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend " +
+            "bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when a friend " +
             "or the reminder isn't yours, or the reminder is a promise's or deleted.",
           security: [{ bearerAuth: [] }],
           body: NewRegular,
@@ -96,15 +117,17 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { actionId, friendIds, text, details, time, remind, fromReminderId, ...body } = request.body;
-        const repeat = repeatOf(body.repeat);
-        if (repeat === null) return reply.code(400).send({ error: "bad_request" });
+        const { actionId, friendIds, details, place, time, remind, fromReminderId } = request.body;
+        const repeat = repeatOf(request.body.repeat);
+        const fits = fitting(request.body);
+        if (repeat === null || fits === null) return reply.code(400).send({ error: "bad_request" });
         const now = clock();
         const made = await regulars.make(account, now, {
           actionId,
-          friendId: friendIds[0] ?? null,
-          text,
+          ...fits,
+          friendIds,
           details: details ?? "",
+          place: place ?? null,
           repeat,
           remind: { time: time ?? null, on: remind?.on ?? true, pings: remind?.pings ?? null },
           fromReminderId: fromReminderId ?? null,

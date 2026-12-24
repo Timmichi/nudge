@@ -239,11 +239,12 @@ export async function wipeFriend(db: pg.ClientBase, userId: string, id: string):
      where id = $1`,
     [userId, id],
   );
-  // A repeating reminder goes with its one friend, as their other reminders do: left with nobody it would read as Just
-  // me and go on making reminders.
+  // A repeat goes with the last friend on it: left with nobody, a reminder would read as Just me and go on, and a promise
+  // needs a friend. One also with someone else goes on for them.
   await db.query(
     `delete from regulars g using regular_friends f
-     where f.regular_id = g.id and f.friend_id = $2 and g.user_id = $1 and g.makes = 'reminder'`,
+     where f.regular_id = g.id and f.friend_id = $2 and g.user_id = $1
+       and not exists (select 1 from regular_friends other where other.regular_id = g.id and other.friend_id <> $2)`,
     [userId, id],
   );
   await db.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
@@ -260,7 +261,7 @@ export async function readFriends(db: Pick<pg.Pool, "query">, userId: string, ti
   return result.rows.map(friendFrom);
 }
 
-// `goOn` makes the dates of a restored friend's repeating reminders. Handed in, as its file loads this one.
+// `goOn` makes the dates of a restored friend's repeats. Handed in, as its file loads this one.
 export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): FriendStore {
   return {
     add(userId, timeZone, today, friend) {
@@ -521,7 +522,7 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
           );
           // A break that ran out while they were hidden: the nightly job passed them by.
           await redateAfterBreaks(db, userId, today);
-          // Their repeating reminders go on from today, now: the next hour's run could be after today's ping.
+          // Their repeats go on from today, now: the next hour's run could be after today's ping.
           await goOn(db, { id: userId, timeZone }, today, now);
         }
         const after = await db.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
