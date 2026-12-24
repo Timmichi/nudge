@@ -899,8 +899,8 @@ struct ChatCardWords {
     let eyebrow: String
     let who: String
     let day: String?
-    /// A reminder's day as on its card: "Today, Tue Dec 22", "Thu, Dec 24"; with none, its last ping's day, as once
-    /// it's saved; nil for No day yet.
+    /// A reminder's day as on its card: "Due today, Tue Dec 22", "Due Thu, Dec 24"; with none, its last ping's day,
+    /// as once it's saved; nil for No day yet.
     let reminderDay: String?
     /// A reminder's pings as on its card: "Pings you that day at 6 PM", "Pings you the day before · Sat, Mar 27 at 6
     /// PM".
@@ -917,7 +917,7 @@ struct ChatCardWords {
         who = people.isEmpty ? "Who's it for?" : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
         let reminderDay = card.day ?? card.pings.map(\.day).max()
-        self.reminderDay = reminderDay.map { ReminderCardPings.dayRow($0, today: today) }
+        self.reminderDay = reminderDay.map { ReminderCardPings.dayRow($0, today: today, done: false) }
         pings = card.pings.map { ping in
             let line = ReminderCardPings.line(
                 .init(day: ping.day, time: ping.time), day: reminderDay ?? ping.day, today: today)

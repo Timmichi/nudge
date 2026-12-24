@@ -5,7 +5,8 @@ public let reminderWhatLimit = 140
 
 extension ReminderFields where Details == ReminderTextField {
     /// - Parameters:
-    ///   - day: the day it's for ("Thu, Dec 24", "Today, Tue Dec 22"); nil for No day yet, which shows no ping rows.
+    ///   - day: the day it's due ("Due Thu, Dec 24", "Due today, Tue Dec 22"); nil for No day yet, which shows no ping
+    ///     rows.
     ///   - pings: each ping in words, soonest first; [] shows "No ping" and "+ Add a ping".
     ///   - lit: the ping being changed in the picker tray; nil for none.
     ///   - who: the friend its words name; nil shows no face. `removeWho` is their ×.

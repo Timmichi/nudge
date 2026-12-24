@@ -174,7 +174,8 @@ struct ReminderSheet: View {
             titlePrompt: reminderWhatPrompt, titleLimit: .reminder
         ) {
             ReminderFields(
-                details: $draft.details, day: day.map { ReminderCardPings.dayRow($0, today: today) },
+                details: $draft.details,
+                day: day.map { ReminderCardPings.dayRow($0, today: today, done: editing?.done ?? false) },
                 pings: plan.toCome(with: pingEdit).map { ReminderCardPings.line($0, day: day ?? today, today: today) },
                 lit: pingEdit?.index, who: who, showsDetails: showsDetails, detailsTyping: $detailsTyping,
                 changeDay: { open(.day) }, changePing: { openTray(plan.edit($0)) },

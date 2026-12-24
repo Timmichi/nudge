@@ -78,6 +78,20 @@ struct ReminderCardTests {
                 == "Pings you today at 6 PM")
     }
 
+    // The card's day is the day it's due. Break: "Today, Mon Dec 21", which reads as the day it pings.
+    @Test func theDayRowSaysItsDue() {
+        func row(_ day: String, done: Bool = false) -> String {
+            ReminderCardPings.dayRow(day, today: "2026-12-21", done: done)
+        }
+        #expect(row("2026-12-21") == "Due today, Mon Dec 21")
+        #expect(row("2026-12-22") == "Due tomorrow, Tue Dec 22")
+        #expect(row("2026-12-31") == "Due Thu, Dec 31")
+        // Its day gone by, as the tray's row says it. Break: "Due Sat, Dec 19" on the card, "Was due Sat" on its row.
+        #expect(row("2026-12-19") == "Was due Sat, Dec 19")
+        #expect(row("2026-12-20") == "Was due Sun, Dec 20")
+        #expect(row("2026-12-19", done: true) == "Due Sat, Dec 19")
+    }
+
     // "Changing the day moves the pings with it": Noah's to Sat Apr 3 moves Mar 21 9 AM to Mar 27 9 AM; one that would
     // be in the past is left off. Break: pings left where they were, or a ping in the past kept (the server refuses it).
     @Test func changingTheDayMovesThePings() throws {

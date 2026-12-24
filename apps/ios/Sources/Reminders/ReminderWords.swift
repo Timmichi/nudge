@@ -56,7 +56,12 @@ enum ReminderWords {
     /// "Due today", "Due Sun", "Due Dec 28", or "No day yet"; "Was due Mon" for one not ticked whose day has gone by.
     private static func due(_ reminder: ReminderItem, today: String) -> String {
         guard let day = reminder.day else { return "No day yet" }
-        return "\(day < today && !reminder.done ? "Was due" : "Due") \(dayWord(day, today: today))"
+        return "\(dueWord(day, today: today, done: reminder.done)) \(dayWord(day, today: today))"
+    }
+
+    /// "Due", or "Was due" for one not ticked whose day has gone by: the tray's row and the card both start with it.
+    static func dueWord(_ day: String, today: String, done: Bool) -> String {
+        day < today && !done ? "Was due" : "Due"
     }
 
     /// "today", "Sun" within a week of it, else "Dec 28".
