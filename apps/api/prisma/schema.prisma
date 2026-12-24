@@ -648,6 +648,7 @@ model Regular {
   reminders   Reminder[]
 
   @@unique([userId, actionId])
+  @@unique([id, userId])
   @@map("regulars")
 }
 
@@ -656,11 +657,11 @@ model RegularFriend {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   regularId String   @map("regular_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
-  // (friend, you) must be one of your own friends.
+  // (rule, you) must be one of your own rules, and (friend, you) one of your own friends.
   friendId  String   @map("friend_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
-  regular   Regular  @relation(fields: [regularId], references: [id], onDelete: Cascade)
+  regular   Regular  @relation(fields: [regularId, userId], references: [id, userId], onDelete: Cascade)
   friend    Friend   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
 
   @@unique([regularId, friendId])

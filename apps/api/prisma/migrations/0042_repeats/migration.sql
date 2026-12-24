@@ -9,10 +9,13 @@ CREATE TABLE "regulars" (
     "user_id" UUID NOT NULL,
     "makes" TEXT NOT NULL,
     -- The repeat (src/rules/repeats.ts): every day; every week or every 2 weeks on these weekdays (0 Sunday to 6
-    -- Saturday); or every month on this day, the last day of a shorter month.
+    -- Saturday); or every month on this day, the last day of a shorter month. The checks below keep the numbers small.
     "every" TEXT NOT NULL,
+    -- squawk-ignore prefer-bigint-over-int
     "interval" INTEGER NOT NULL DEFAULT 1,
+    -- squawk-ignore prefer-bigint-over-int
     "weekdays" INTEGER[],
+    -- squawk-ignore prefer-bigint-over-int
     "month_day" INTEGER,
     -- The first date asked for, and the last day one can fall on (empty = Never ends).
     "starts_on" DATE NOT NULL,
@@ -68,6 +71,10 @@ CREATE TABLE "regulars" (
 -- CreateIndex
 -- squawk-ignore require-concurrent-index-creation
 CREATE UNIQUE INDEX "regulars_user_id_action_id_key" ON "regulars"("user_id", "action_id");
+-- So a friend on a rule can point at the rule and its owner together, below.
+-- CreateIndex
+-- squawk-ignore require-concurrent-index-creation
+CREATE UNIQUE INDEX "regulars_id_user_id_key" ON "regulars"("id", "user_id");
 CREATE TRIGGER "regulars_set_updated_at" BEFORE UPDATE ON "regulars"
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION "set_updated_at"();
 
@@ -81,8 +88,8 @@ CREATE TABLE "regular_friends" (
     "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "regular_friends_pkey" PRIMARY KEY ("id"),
-    CONSTRAINT "regular_friends_regular_id_fkey" FOREIGN KEY ("regular_id") REFERENCES "regulars"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    -- (friend, you) must be one of your own friends.
+    -- (rule, you) must be one of your own rules, and (friend, you) one of your own friends.
+    CONSTRAINT "regular_friends_regular_id_user_id_fkey" FOREIGN KEY ("regular_id", "user_id") REFERENCES "regulars"("id", "user_id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "regular_friends_friend_id_user_id_fkey" FOREIGN KEY ("friend_id", "user_id") REFERENCES "friends"("id", "user_id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 -- Each friend once; it leads with regular_id, so it's also the index for that foreign key.

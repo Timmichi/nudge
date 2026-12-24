@@ -125,13 +125,15 @@ describe("the repeat tables", () => {
     const you = await userWithFriend("June");
     const other = await userWithFriend("Noah");
     const gym = await rule(you.userId);
-    const add = (friendId: string) =>
+    const add = (friendId: string, userId = you.userId) =>
       pool.query("insert into regular_friends (regular_id, user_id, friend_id) values ($1, $2, $3)", [
         gym,
-        you.userId,
+        userId,
         friendId,
       ]);
     await expect(add(other.friendId)).rejects.toThrow(/regular_friends_friend_id_user_id_fkey/);
+    // Their own friend, added in their own name to a rule that's yours.
+    await expect(add(other.friendId, other.userId)).rejects.toThrow(/regular_friends_regular_id_user_id_fkey/);
     await add(you.friendId);
     await expect(add(you.friendId)).rejects.toThrow(/regular_friends_regular_id_friend_id_key/);
     await pool.query("delete from friends where id = $1", [you.friendId]);
