@@ -31,6 +31,8 @@ export interface Regular {
   endedAt: Date | null;
   // The days its reminders are on now, from today on, soonest first, none in Recently deleted.
   dates: { day: string; done: boolean }[];
+  // The dates from today on it won't make again: each already made, wherever it is now and also when deleted.
+  made: string[];
   // How its last 7 dates went: those whose day has ended, and today's once it's done. One you moved counts on the day it
   // is on now, and one you deleted doesn't count.
   recent: { done: number; of: number };
@@ -55,6 +57,7 @@ export interface Row {
   made_through: string | null;
   ended_at: Date | null;
   dates: { day: string; done: boolean }[];
+  made: string[];
   recent: { done: number; of: number };
 }
 
@@ -65,6 +68,7 @@ export const REGULARS = `
     array(select f.friend_id::text from regular_friends f where f.regular_id = g.id order by f.created_at, f.id) as friend_ids,
     coalesce((select json_agg(json_build_object('day', r.day, 'done', r.done_at is not null) order by r.day)
               from reminders r where r.regular_id = g.id and r.deleted_at is null and r.day >= $2::date), '[]') as dates,
+    array(select r.regular_day::text from reminders r where r.regular_id = g.id and r.regular_day >= $2::date) as made,
     (select json_build_object('done', count(l.done_at), 'of', count(*))
      from (select r.done_at from reminders r
            where r.regular_id = g.id and r.deleted_at is null and (r.day < $2::date or (r.day = $2::date and r.done_at is not null))
@@ -93,6 +97,7 @@ export function regularFrom(row: Row): Regular {
     madeThrough: row.made_through,
     endedAt: row.ended_at,
     dates: row.dates,
+    made: row.made,
     recent: row.recent,
   };
 }
