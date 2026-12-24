@@ -447,6 +447,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/repeats/preview`.
     /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)`.
     func previewRepeat(_ input: Operations.previewRepeat.Input) async throws -> Operations.previewRepeat.Output
+    /// A friend's repeating reminders
+    ///
+    /// The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/regulars`.
+    /// - Remark: Generated from `#/paths//v1/regulars/get(listRegulars)`.
+    func listRegulars(_ input: Operations.listRegulars.Input) async throws -> Operations.listRegulars.Output
     /// Make a repeating reminder
     ///
     /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend or the reminder isn't yours, or the reminder is a promise's or deleted.
@@ -1597,6 +1604,21 @@ extension APIProtocol {
         headers: Operations.previewRepeat.Input.Headers = .init()
     ) async throws -> Operations.previewRepeat.Output {
         try await previewRepeat(Operations.previewRepeat.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A friend's repeating reminders
+    ///
+    /// The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is in Recently deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/regulars`.
+    /// - Remark: Generated from `#/paths//v1/regulars/get(listRegulars)`.
+    internal func listRegulars(
+        query: Operations.listRegulars.Input.Query,
+        headers: Operations.listRegulars.Input.Headers = .init()
+    ) async throws -> Operations.listRegulars.Output {
+        try await listRegulars(Operations.listRegulars.Input(
             query: query,
             headers: headers
         ))

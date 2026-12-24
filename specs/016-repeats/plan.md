@@ -47,7 +47,8 @@ added NOT VALID then validated)
   { on, pings }`, optional `fromBubbleId`: a saved promise that becomes the first date) → 201 `{ regular, dates }`.
 - `GET /regulars?friendId=` → `{ regulars }` for the friend's page. A `regular` is `{ id, friendIds, text, details,
   countsAs, place, time, repeat, words: "Every Tue", next, remind, endedAt, recent }`; `recent` is `{ done, of }` over
-  a reminder rule's last 7 dates, null for a promise or before its first date has passed.
+  a reminder rule's last 7 dates, null for a promise or before its first date has passed. The list leaves out one
+  that has stopped or has no date to come, soonest first.
 - `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`; `remove: ["time"]` empties the time) → `{ regular,
   dates }`. It takes no `actionId`: the same change sent twice changes nothing more.
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),

@@ -626,6 +626,26 @@
           "endedAt": {
             "nullable": true,
             "type": "string"
+          },
+          "recent": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "done",
+              "of"
+            ]
           }
         },
         "required": [
@@ -638,7 +658,8 @@
           "words",
           "next",
           "remind",
-          "endedAt"
+          "endedAt",
+          "recent"
         ]
       },
       "AgentAnswerInput": {
@@ -1490,6 +1511,26 @@
           "endedAt": {
             "nullable": true,
             "type": "string"
+          },
+          "recent": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "done": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "done",
+              "of"
+            ]
           }
         },
         "required": [
@@ -1502,7 +1543,8 @@
           "words",
           "next",
           "remind",
-          "endedAt"
+          "endedAt",
+          "recent"
         ]
       },
       "AgentAnswer": {
@@ -12781,6 +12823,114 @@
       }
     },
     "/v1/regulars": {
+      "get": {
+        "operationId": "listRegulars",
+        "summary": "A friend's repeating reminders",
+        "description": "The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is in Recently deleted.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "friendId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "regulars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Regular"
+                      }
+                    }
+                  },
+                  "required": [
+                    "regulars"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "makeRegular",
         "summary": "Make a repeating reminder",

@@ -53,6 +53,8 @@ export const RegularShape = z
     // pings null: each date's default, one at its time.
     remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).nullable() }),
     endedAt: z.string().nullable(),
+    // How its last 7 dates went ("Done 5 of the last 7 days"); null before its first one is over or done.
+    recent: z.object({ done: z.int(), of: z.int() }).nullable(),
   })
   .meta({ id: "Regular" });
 
@@ -65,7 +67,7 @@ export function nextOf({ repeat, madeThrough, endedAt, dates }: Regular, from: s
 }
 
 export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
-  const { id, friendIds, text, details, time, remind, endedAt } = regular;
+  const { id, friendIds, text, details, time, remind, endedAt, recent } = regular;
   const { endsOn, ...repeat } = regular.repeat;
   return {
     id,
@@ -78,5 +80,6 @@ export function present(regular: Regular, today: string): z.infer<typeof Regular
     next: nextOf(regular, today),
     remind: { on: remind.on, pings: remind.pings },
     endedAt: endedAt?.toISOString() ?? null,
+    recent: recent.of === 0 ? null : recent,
   };
 }
