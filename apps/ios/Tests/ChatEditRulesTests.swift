@@ -36,6 +36,15 @@ struct ChatEditRulesTests {
         #expect(await eventually { shown() == "Dinner with Noah and Sam at Lucia's" })
         #expect(card.words == "Dinner with Noah and Sam at Lucia's")
         #expect(card.open)
+        // One that ends in a line break, which the field sends twice, and one over all the words.
+        box.insertText(", 7 PM\n")
+        #expect(await eventually { shown() == "Dinner with Noah and Sam at Lucia's, 7 PM" })
+        #expect(card.open)
+        box.selectedTextRange = box.textRange(from: box.beginningOfDocument, to: box.endOfDocument)
+        box.insertText("Lunch\nwith Sam")
+        #expect(await eventually { shown() == "Lunch with Sam" })
+        #expect(card.words == "Lunch with Sam")
+        #expect(card.open)
     }
 
     /// The box and the editor are one text field, so the keyboard stays up from your message to a card's words and back.

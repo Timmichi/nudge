@@ -132,6 +132,8 @@ public struct ActionBox: View {
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     /// Return was typed on a one-line part: the field still holds its line break.
     @State private var returned = false
+    /// A paste with a line break, until the field redraws: it sends one twice, and the second isn't a Return.
+    @State private var pasted: String?
     /// The height of a card's words before Return, as they wrap; nil until the editor has been measured.
     @State private var wordsHeight: CGFloat?
 
@@ -271,9 +273,14 @@ public struct ActionBox: View {
                 text = typed
                 return
             }
-            let isReturn = ReminderTextField.returned(old: text, typed: typed)
+            let isReturn = typed != pasted && ReminderTextField.returned(old: text, typed: typed)
             text = isReturn ? typed.filter { !$0.isNewline } : ReminderTextField.fitted(typed, limit: .max)
-            guard isReturn else { return }
+            guard isReturn else {
+                guard typed.contains(where: \.isNewline) else { return }
+                pasted = typed
+                Task { pasted = nil }
+                return
+            }
             returned = true
             Task { if editing.canKeep { editing.keep() } else { returned = false } }
         }
