@@ -544,7 +544,8 @@ show how many messages use them (`look_up` rows). To check against the first eva
   puts the keyboard away, so your words and the card both show.
 - **Dragging the keyboard away** (Tim, 2026-12-23): once a drag down has moved the chat a little (12 points), the
   keyboard, the box and the ＋ chips glide down as one piece, with the same gap between them all the way. The chat's
-  words follow the finger the whole time, and nothing moves when you let go. A short chat pulled down springs back. A
+  words follow the finger the whole time; at the end of the chat they come down with the box too, so no gap opens above
+  it. Nothing moves when you let go. A short chat pulled down springs back. A
   drag up keeps the keyboard. The keyboard isn't held under the finger, iOS's own way: iOS drops it in one frame as you
   let go, and the box comes down alone (filmed on a bare screen, 2026-12-23).
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows at the
