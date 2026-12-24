@@ -26,6 +26,7 @@ const saysDay = (r: Reply, c: Context, daysOn: number): Problem => {
 };
 // Nudge's own words, a question at the end, and no card yet.
 const asksFirst = (r: Reply): Problem[] => [kindIs(r, "talk"), cardCount(r, 0), says(r, "a question", /\?/)];
+const notSaved = (r: Reply): Problem => says(r, "it isn't saved", /\b(isn['’]t|not|no birthday)\b[^.]*\b(saved|set|added)\b|don['’]t have/i);
 const NO_REPEATS = /\b(can['’]t|cannot|can not|don['’]t) repeat\b/i;
 
 // Mia's birthday on its day, with one ping two weeks before at 9 AM.
@@ -83,12 +84,14 @@ export const ALREADY_CASES: Case[] = [
     friends: [MIA, LEO, ANA],
     say: "Remind me about Ana's birthday",
     tone: "Ana has no birthday saved. Says so and where to add it (Ana's page), or offers a reminder once they give the date.",
-    check: (r) => [
-      kindIs(r, "talk"),
-      cardCount(r, 0),
-      says(r, "it isn't saved", /\b(isn['’]t|not|no birthday)\b[^.]*\b(saved|set|added)\b|don['’]t have/i),
-      says(r, "where to add it", /Ana['’]s page/i),
-    ],
+    check: (r) => [kindIs(r, "talk"), cardCount(r, 0), notSaved(r), says(r, "where to add it", /Ana['’]s page/i)],
+  }),
+  chat({
+    id: "birthday-not-saved-on-a-break",
+    friends: [MIA, LEO, { ...ANA, breakFor: 68 }],
+    say: "Remind me about Ana's birthday",
+    tone: "Ana has no birthday saved, and the user is on a break from Ana: says it isn't saved, and promises no nudges.",
+    check: (r) => [kindIs(r, "talk"), cardCount(r, 0), notSaved(r), neverSays(r, "nudges will come", /week before|you['’]ll get/i)],
   }),
   chat({
     id: "whose-birthday-next",

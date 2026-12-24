@@ -84,6 +84,9 @@ describe("a talk reply that claims a save", () => {
   // say the date, and it can't be done before you do. Break: the offer taken for a claim, or the claim alone let through.
   it("lets through an offer that waits for you to tell it the date, and nothing wider", () => {
     expect(claimsSave("Add it on Ana's page. Or tell me the date and I'll make a reminder.")).toBe(false);
+    // With nudges left out (a break), the offer joins the sentence before it.
+    expect(claimsSave("Add it on Ana's page, or tell me the date and I'll make a reminder.")).toBe(false);
+    expect(claimsSave("I've added it to your reminders, or tell me the date and I'll make a reminder.")).toBe(true);
     expect(claimsSave("I'll make a reminder.")).toBe(true);
     expect(claimsSave("Tell me the date and I'll make a reminder. I'll set one for Friday.")).toBe(true);
     expect(claimsSave("You told me the date and I'll make a reminder.")).toBe(true);
