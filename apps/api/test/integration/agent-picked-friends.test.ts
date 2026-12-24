@@ -298,6 +298,14 @@ describe("friends picked with @ in a message", () => {
     answer = cards(plan([person("Sam L.", "f2")]), plan([person("Sam", "f1")]));
     const each = await told(plain.who, "dinner with Sam L. friday and lunch with Sam saturday", { friendIds: [plain.ids[1]] });
     expect(each.answer.cards.map((c) => c.friendIds)).toEqual([[plain.ids[1]], [plain.ids[0]]]);
+    // Told that you picked Sam L., Nudge can give them for the plain "Sam" too (from /code-review). Break: Sam L. on both
+    // cards, or once for the two of them on one.
+    answer = cards(plan([person("Sam L.", "f2")]), plan([person("Sam", "f2")]));
+    const both = await told(plain.who, "dinner with Sam L. friday and lunch with Sam saturday", { friendIds: [plain.ids[1]] });
+    expect(both.answer.cards.map((c) => c.friendIds)).toEqual([[plain.ids[1]], [plain.ids[0]]]);
+    answer = cards(plan([person("Sam L.", "f2"), person("Sam", "f2")]));
+    const one = await told(plain.who, "dinner with Sam L. and Sam friday", { friendIds: [plain.ids[1]] });
+    expect(one.answer.cards[0]?.friendIds.toSorted()).toEqual(plain.ids.toSorted());
   });
 
   // Two friends with one full name. Break: the one you didn't pick, on the list because you wrote the last name.

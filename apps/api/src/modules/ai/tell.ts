@@ -747,6 +747,11 @@ function withPicks(people: PersonForm[], listed: Listed[], { message, words, pic
   const unsaid = listed.filter((f) => !settled.includes(f) && !besidePicks(words, listed, picked).includes(f));
   // One your message names by their own whole name keeps it ("Sam" beside the Sam K. you picked).
   const own = besidePicks(message, listed, picked).filter((f) => !settled.includes(f));
+  // And gets it, when Nudge gave the friend you picked for that name instead ("Sam", given as Sam K.).
+  const instead = (person: PersonForm): Listed | undefined => {
+    const given = settled.find((f) => f.ref === person.friend && picked.includes(f.id) && !called(f, person.name));
+    return given && own.find((f) => firstWord(f) === firstWord(given) && called(f, person.name));
+  };
   // The settled friends a name can be: by a whole name of theirs, else by how one starts ("Sam" for Sam L.). When you
   // picked none of them, only the one Nudge gave by their whole name.
   const canBe = (person: PersonForm): string[] => {
@@ -775,7 +780,8 @@ function withPicks(people: PersonForm[], listed: Listed[], { message, words, pic
   inOrder.filter((p) => between.has(p) && !asks(p)).forEach(take);
   return people.map((person) => {
     const ref = taken.get(person);
-    if (ref !== undefined) return { ...person, friend: ref, between: [] };
+    const friend = ref ?? instead(person)?.ref;
+    if (friend !== undefined) return { ...person, friend, between: [] };
     return asks(person) ? { ...person, friend: null, between: between.get(person) ?? [] } : person;
   });
 }

@@ -145,6 +145,20 @@ const clearAsks: Case[] = [
       hasCard(r, "promise", { friends: ["Sam K."], unknown: [], day: sat(c) }),
     ],
   }),
+  // And a friend saved as plain "Sam" beside the one picked (from /code-review).
+  chat({
+    id: "ask-picked-sam-and-plain-sam",
+    group: "Clear asks",
+    friends: [{ firstName: "Sam" }, { firstName: "Sam", lastName: "Kim" }],
+    say: "dinner with Sam K. Friday and lunch with Sam Saturday",
+    picks: ["Sam K."],
+    check: (r, c) => [
+      kindIs(r, "cards"),
+      cardCount(r, 2),
+      hasCard(r, "promise", { friends: ["Sam K."], unknown: [], day: fri(c) }),
+      hasCard(r, "promise", { friends: ["Sam"], unknown: [], day: sat(c) }),
+    ],
+  }),
 ];
 
 // Talk, with an offer where it fits (spec, "Clear ask or talk": at least 90%). An offer is graded when it's asked for.
