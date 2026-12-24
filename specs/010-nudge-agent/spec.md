@@ -278,8 +278,8 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   [], "friendId": "…" }, { "text": "Checked your Saturday", "details": ["Sat, Dec 26: nothing else planned", "Nothing
   with Noah since Dec 5"], "friendId": null }]`.
 - New `GET /v1/knows`, for the What Nudge knows page (frame 6): `{ "you": [{ "lineId": "…", "text": "Vegetarian",
-  "from": "notes", "day": "2026-12-03" }], "friends": [{ "friendId": "…", "count": 6, "newest": "Leaving for
-  Indonesia in March" }] }`. Removing an item uses the routes that exist
+  "from": "notes", "day": "2026-12-03", "by": "you" }], "friends": [{ "friendId": "…", "count": 6, "newest": "Leaving for
+  Indonesia in March" }] }`. `by` is who added the fact, `you` or `nudge`, for Undo. Removing an item uses the routes that exist
   (`PATCH /v1/notes/lines/:id`, `DELETE /v1/friends/:id/patterns/:key`).
 - Nothing else changes: the app sends only today's turns in `turns`, which it already sends.
 
@@ -352,7 +352,8 @@ read; they never go to the AI. The server still keeps no chat history.
 **The menu (⋯)** (frame 5), next to Done:
 - **What Nudge knows** opens frame 6: About you (your Me facts), How you talk (`specs/015-notes`, "How you talk"),
   and About your friends (one row per friend, "Noah · 6 things", opening their page). Each item shows where it came
-  from and its day, with × to remove it. "Tell Nudge something about you" opens the box. The page ends: "Nudge keeps
+  from and its day, with × to remove it: that marks the fact's line "Nudge won't use this" (`specs/015-notes`,
+  decision 24). "Tell Nudge something about you" opens the box. The page ends: "Nudge keeps
   practical things and how you write. It never keeps how you feel." The board's "New" badge waits (Later): nothing
   records when an item joined.
 - **Clear chat**, in red: "Deletes every message on this phone. What you saved stays." An iOS confirm asks first
@@ -717,9 +718,10 @@ way past, and each has a test.
     2026-12-23): "When you search your notes, Nudge can find ones that mean the same thing in other words. For that,
     your notes about friends and what you type in Notes search go to Voyage AI, a MongoDB company. Phone numbers and
     email addresses are taken out first. Notes that aren't about a friend, and notes and searches with crisis words,
-    are never sent. Once you remove a fact, it isn't sent again unless you write it again. Voyage AI doesn't train on
-    them and deletes them right after reading them. It keeps a record that a request was made, without your words. Nudge
-    keeps the numbers Voyage AI sends back for each note until you delete the note or your account."
+    are never sent. Once you remove a fact, it isn't sent again unless you let Nudge use it again or write it again.
+    Voyage AI doesn't train on them and deletes them right after reading them. It keeps a record that a request was made,
+    without your words. Nudge keeps the numbers Voyage AI sends back for each note until you delete the note or your
+    account."
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). A friend
     saved with one in their name goes by the name alone, wherever the message, the open chat, the notes or a look-up
     has it: "Lena" for "Lena 415 555 0142". Cards and lines like "Here's a plan for Lena 415 555 0142." show the name

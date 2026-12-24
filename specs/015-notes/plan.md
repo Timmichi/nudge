@@ -26,6 +26,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   from `note_lines` (written by the release before during 0025's deploy). No tag needs turning: 0025's state check
   already refuses `confirmed` and `suggested`.
 - **0039** drops one note per day (unique `user_id`, `day`) for a plain index on the same two, once no code leans on it.
+- **0041** `notes.wont_use` (yes or no, no by default), so the server before it can still save notes while it deploys.
+  It also deletes the search numbers left from lines already `removed`.
 - **Later PRs**: `friends.hidden_patterns` (with What Nudge knows), `bubbles.from_line` and the
   `note:<friend>:<line>:<date>` key (with nudges from notes).
 
@@ -33,7 +35,9 @@ lines frames the same day ("looks good"). Builds on the note store from F6
 
 - `GET /notes?before=2026-12-20` → `{ days: [{ day, title, firstWords, faces: [friendId] }], more }`, 30 days a page.
 - `GET /notes/:day` → `{ day, title, version, lines: [{ id, text, writtenOn, tags: [{ friendId, state }], me,
-  dates: [{ place, on, until, span, sure }] (0 to 2), unsure: [{ said, friendIds }], known }] }`; `sure` is false
+  dates: [{ place, on, until, span, sure }] (0 to 2), unsure: [{ said, friendIds }], known, wontUse }], wontUse }`;
+  `wontUse` is true on a line marked "Nudge won't use this" (its `known` is then null, as before) and on a note marked
+  whole, each its own mark; `sure` is false
   only while the date's `state` is `guessed`, and a `removed` date isn't sent. A day with no note answers an empty page (it's made on the
   first save).
 - `PUT /notes/:day` with `{ title, version, lines: [{ id, text }] }`: the app makes a new line's id (a UUID). Answers
@@ -44,7 +48,10 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   me: "you" | "removed", date: { place, to: "confirm" | { on } | null }, known, replaced: false }` (`replaced:
   false` is Not replaced) → the page as `GET` answers it; the
   page's `version` doesn't change. `who` names the "Who?" by its `said`, as the page sends it; a line has at most one
-  "Who?" per word. Answering it answers every `unsure` row on the page with the same `person`: the friend picked
+  "Who?" per word. `known` is `you` (in What Nudge knows, in your words), `removed` (Nudge won't use this) or `allowed`
+  (Let Nudge use this). `{ "known": "removed", "wholeNote": true }` marks the line's whole note, and `allowed` with
+  `wholeNote` lets Nudge use it again: only the note's own mark changes. `wholeNote` with anything else is a 400.
+  `allowed` on a line that isn't marked changes nothing. Answering it answers every `unsure` row on the page with the same `person`: the friend picked
   becomes `you` (except on a line where you removed them by hand), the other choices are dropped, so a later edit
   naming one still tags it. Code's "Sam?" is its own person on each line; only the reading call joins lines. Adding
   one of a "Who?"'s friends by hand answers it. A hand tag learns a name when exactly one capitalised word in the line
@@ -59,8 +66,8 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   /recently-deleted/notes/one/:id` do as their by-day twins, and Recently deleted sends each note's id. The by-day routes stay for the app before the list, where a day means its
   first note.
 - `GET /notes/search?q=&friendId=&before=` and `GET /friends/:id/notes?before=` → `{ lines: [line + day], more }`:
-  newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` (`{ facts, patterns, replaced: [{ lineId, text, until,
-  byLineId }] }`, the 5 newest replaced facts, struck through) joins the
+  newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` (`{ facts: [{ …, by: "you" | "nudge" }], patterns, replaced: [{ lineId, text, until,
+  byLineId }] }`, `by` who added the fact, for Undo, the 5 newest replaced facts, struck through) joins the
   friend's route in S6. `DELETE /friends/:id/patterns/:key` (S6).
 - `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Into a page in Recently deleted they
   answer 409 `in_recently_deleted`, as `PUT` does, and the app says "Today's note is in Recently deleted. Restore it
@@ -87,8 +94,9 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   and tags by code (`mentionedIn` plus `other_names`; two Sams give one `unsure` tag each). Changed words are tagged as a
   new line's would be: Nudge's own tags and Me (`auto`, `unsure`) go, code tags the words again, and the reading call
   tags them if neither code nor you did, so a split's first piece doesn't keep the paragraph's people. Tags you set or
-  removed stay. A fact you removed stays removed on every piece of its line when you split it. On a line with
-  crisis words, which the reading call never reads, Nudge's tags stay. Never logs the words.
+  removed stay. A marked line stays marked, on every piece when you split it, and marks the line it's joined to. On a
+  marked line or one with crisis words, which the reading call never reads, Nudge's tags stay (on a marked one, not a
+  friend only the old words named). Never logs the words.
 - **The reading call** (`modules/ai/read-lines.ts`): a pg-boss job per person, at most once a minute, reads every line
   of theirs not yet read, in one call, and only with Allow given, the agent on, and under 100 `read_lines` calls that
   day and the month's cap. Lines with crisis words are marked read without being sent. Sent per line: `{ ref, text }`

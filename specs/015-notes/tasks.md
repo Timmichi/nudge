@@ -87,3 +87,15 @@ Nothing goes to Voyage AI until there's a key and an Allow on version 3, so ever
 - [ ] **M4. F: Voyage AI's setup** (spec, "Setup for Tim"), once M1 to M3 are live and the iPhone has the version 3 sheet.
 - [ ] **M5. F (or an agent): one live run by hand**, which sets the floor with real notes.
 - [x] **M6. The chat message says which friends were picked with @** (after the chat redesign, #902 to #964).
+
+A line Nudge won't use (spec, "A line Nudge won't use"; 2026-12-23)
+K2 and K3 merge after the new Notes pages.
+- [x] **K1. The spec**, this.
+- [ ] **K2. The rules and the column** (0041). Shows, each seen failing first: a marked line, and a line in a marked note,
+  is left out of each job that reads notes (the chat's three reads, its look-up and its count, What Nudge knows, nudges,
+  drafts, the reading call to read and as context, search numbers and search by meaning); an edit, a split and a join
+  keep the mark; the fact a marked one replaced stays struck through; the open nudge ends and a promise stays; allowed
+  brings the same words back, or has the line read again.
+- [ ] **K3. The fields** (`allowed`, `wholeNote`, `wontUse`, `by`). Shows: B can't mark A's line; an app that sends
+  `removed` as today gets what it always did.
+- [ ] **K4. The phone**: the mark in the note and the list, the ⋯ menu, × in What Nudge knows, Undo.
