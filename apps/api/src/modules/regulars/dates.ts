@@ -39,8 +39,8 @@ export interface Regular {
   // The days its promises or reminders are on now, from today on, soonest first, none in Recently deleted. A promise is
   // done here once it has nobody's answer to wait for, kept or called off.
   dates: { day: string; done: boolean }[];
-  // The dates it names from today on that have had theirs made, wherever that is now, deleted ones too: none is made again.
-  madeFor: string[];
+  // The days from today on that nothing more is made on: each one's own date and the day it's on now, deleted ones too.
+  taken: string[];
   // How a reminder's last 7 dates went: those whose day has ended, and today's once it's done. One you moved counts on
   // the day it is on now, and one you deleted doesn't count. A promise's aren't counted.
   recent: { done: number; of: number };
@@ -68,7 +68,7 @@ export interface Row {
   made_through: string | null;
   ended_at: Date | null;
   dates: { day: string; done: boolean }[];
-  made_for: string[];
+  taken: string[];
   recent: { done: number; of: number };
 }
 
@@ -86,9 +86,9 @@ export const REGULARS = `
        select b.day, not exists (select 1 from bubble_members p join friends f on f.id = p.friend_id
                                  where p.bubble_id = b.id and p.user_id = g.user_id and p.state = 'open' and f.deleted_at is null)
        from bubbles b where b.regular_id = g.id and b.deleted_at is null and b.day >= $2::date) d), '[]') as dates,
-    array(select r.regular_day::text from reminders r where r.regular_id = g.id and r.regular_day >= $2::date
-          union all
-          select b.regular_day::text from bubbles b where b.regular_id = g.id and b.regular_day >= $2::date) as made_for,
+    array(select d::text from (select regular_id, regular_day, day from reminders
+                               union all select regular_id, regular_day, day from bubbles) m, unnest(array[m.regular_day, m.day]) d
+          where m.regular_id = g.id and d >= $2::date) as taken,
     (select json_build_object('done', count(l.done_at), 'of', count(*))
      from (select r.done_at from reminders r
            where r.regular_id = g.id and r.deleted_at is null and (r.day < $2::date or (r.day = $2::date and r.done_at is not null))
@@ -120,7 +120,7 @@ export function regularFrom(row: Row): Regular {
     madeThrough: row.made_through,
     endedAt: row.ended_at,
     dates: row.dates,
-    madeFor: row.made_for,
+    taken: row.taken,
     recent: row.recent,
   };
 }

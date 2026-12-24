@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { topUpDates } from "../../src/modules/regulars/dates.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
@@ -161,5 +162,21 @@ describe("Repeating in Coming up", () => {
     await move(a, fromBubbleId, "2027-01-25");
     expect((await call(a, "DELETE", `/v1/reminders/${fromReminderId}`)).statusCode).toBeLessThan(300);
     expect(await repeating(a)).toEqual(["Dinner 2027-01-25", "Pay rent 2027-02-20"]);
+  });
+
+  // Nothing is made on a day one of its promises was moved to, even once that's deleted. Break: that day said to be next,
+  // and then gone when the job passes over it.
+  it("passes over a day you moved one to and then deleted it on", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await repeats(a, "Gym", [await friend(a, "June")], { every: "week", weekdays: [2] });
+    const tuesday = await idOf(a, "Gym");
+    await move(a, tuesday, "2026-12-23");
+    expect((await call(a, "DELETE", `/v1/bubbles/${tuesday}`)).statusCode).toBe(204);
+    const repeat = { every: "month", monthDay: 23, startsOn };
+    expect((await call(a, "PATCH", `/v1/regulars/${id}`, { repeat })).statusCode).toBe(200);
+    expect(await repeating(a)).toEqual(["Gym 2027-01-23"]);
+    await topUpDates(pool, new Date("2026-12-16T07:05:00Z"), { pretendDays: false, onError: () => undefined });
+    accounts.clock.now = new Date("2026-12-16T15:00:00Z");
+    expect(await repeating(a)).toEqual(["Gym 2027-01-23"]);
   });
 });
