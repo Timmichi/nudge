@@ -682,7 +682,11 @@ way past, and each has a test.
     are never sent. Once you remove a fact, it isn't sent again unless you write it again. Voyage AI doesn't train on
     them and deletes them right after reading them. It keeps a record that a request was made, without your words. Nudge
     keeps the numbers Voyage AI sends back for each note until you delete the note or your account."
-11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
+11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). A friend
+    saved with one in their name goes by the name alone, wherever the message, the open chat, the notes or a look-up
+    has it: "Lena" for "Lena 415 555 0142". Cards and lines like "Here's a plan for Lena 415 555 0142." show the name
+    as you saved it; in a chat reply of its own Nudge says "Lena". When another friend would then read the same, a
+    marker keeps them apart ("Lena [phone 1]"). The
     agent gets, with every chat message, your friends to pick from: each one's plain short name under a label ("f1"),
     and the full name of a friend whose first name another friend has ("Sam Kim", "Sam Lee"), all of them up to 50,
     else the 20 closest to the message's words. The most due come first, then in the order you added them. They come

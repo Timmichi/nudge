@@ -1006,7 +1006,7 @@ describe("tell", () => {
     expect([sent.includes("415"), sent.includes("dan@example.com")]).toEqual([false, false]);
     const system = anthropic.sent[0]?.system;
     const listed = Array.isArray(system) ? system[1]?.text ?? "" : "";
-    expect(JSON.parse(listed.slice(listed.indexOf("\n") + 1)) as unknown).toEqual([{ ref: "f1", name: "Dan [phone 1]", fullName: "Dan Fox [email 1]" }]);
+    expect(JSON.parse(listed.slice(listed.indexOf("\n") + 1)) as unknown).toEqual([{ ref: "f1", name: "Dan", fullName: "Dan Fox" }]);
   });
 
   // With prompt caching (tell's rules and friends list), most of the prompt is billed as cache

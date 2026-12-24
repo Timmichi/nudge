@@ -466,16 +466,19 @@ describe("POST /v1/agent/messages", () => {
 
   // Spec 010, "The AI calls": your friends go with the message for Nudge to pick from, as plain names, with the full
   // name of each friend whose first name another has, so "Sam Kim" and "Sam Lee" can be told apart. Break: a Sam sent
-  // without a full name, a full name sent for everyone, or the heart left in "Rachel ❤️".
+  // without a full name, a full name sent for everyone, the heart left in "Rachel ❤️", or a number after a heart sent.
   it("sends your friends with the full names that tell two apart", async () => {
     const a = await consented();
     for (const lastName of ["Kim", "Lee"]) await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName, rhythmDays: 14 });
     await call(a, "POST", "/v1/friends", { firstName: "Rachel ❤️", lastName: "Green", rhythmDays: 14 });
-    await tell(a, { text: "dinner with sam" });
+    await call(a, "POST", "/v1/friends", { firstName: "Lena ❤️ 415 555 0142", rhythmDays: 14 });
+    await tell(a, { text: "dinner with sam and Lena ❤️ 415 555 0142" });
     const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+    expect(JSON.stringify(request?.messages)).toContain("dinner with sam and Lena\\\"");
     const listed = Array.isArray(request?.system) ? (request.system[1]?.text ?? "") : "";
     const rows = JSON.parse(listed.slice(listed.indexOf("\n") + 1)) as { name: string; fullName?: string }[];
     expect(rows.map(({ name, fullName }) => [name, fullName ?? null]).sort()).toEqual([
+      ["Lena", null],
       ["Rachel", null],
       ["Sam K.", "Sam Kim"],
       ["Sam L.", "Sam Lee"],

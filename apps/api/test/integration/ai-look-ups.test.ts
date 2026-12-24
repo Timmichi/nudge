@@ -18,7 +18,7 @@ const NOW = new Date("2036-11-18T19:00:00Z");
 const TODAY = "2036-11-18";
 const AWAY = "Couldn't read your notes just now. Answer without them and say you couldn't look.";
 let accounts: TestAccounts;
-const { call, signedUp, friend } = promiseHelpers(() => accounts);
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 let a: Signed;
 let noah: string;
 let priya: string;
@@ -113,6 +113,28 @@ describe("the look-up loop", () => {
     expect(JSON.stringify(rows)).not.toContain("sushi");
   });
 
+  // Decision 11: a friend saved with a number in their name goes by the name alone. Break: "Lena [phone 1]" in what any
+  // look-up gives back, which an answer copying it is thrown away for.
+  it("gives back a friend saved with a number by name alone", async () => {
+    const saved = "Lena 415 555 0142";
+    const lena = await friend(a, saved);
+    const lines = [{ id: randomUUID(), text: `${saved} is into pottery` }];
+    expect((await call(a, "PUT", "/v1/notes/2036-11-17", { title: null, version: null, lines })).statusCode).toBeLessThan(300);
+    expect((await make(a, { text: "Dinner", day: "2036-11-20", friendIds: [lena] })).statusCode).toBe(201);
+    const reminder = { actionId: randomUUID(), what: `Get ${saved} a card`, friendId: lena, happensOn: "2036-11-21", pings: [{ day: "2036-11-21", time: "09:00" }] };
+    expect((await call(a, "POST", "/v1/reminders", reminder)).statusCode).toBe(201);
+    const pottery: [string, unknown] = ["find_notes", { words: ["pottery"], friends: [], when: "" }];
+    const plans: [string, unknown] = ["find_promises", { friends: ["f1"], when: "", states: [], kinds: [], words: "", count_by: "friend" }];
+    const numbers: [string, unknown] = ["friend_numbers", { friends: ["f1"], pronouns: [], days: 90, sort: "most_done", most: 5, count_by: "none" }];
+    const { ai, sent } = fake([uses(pottery, plans), uses(numbers), talk("Lena is into pottery.", { refs: [1] })]);
+    expect(await say(ai, "Who likes pottery?", { friends: [{ id: lena, shortName: saved }] })).toMatchObject({ outcome: "answered", line: "Lena is into pottery." });
+    const ahead = fake([uses(["days", { when: "" }]), talk("Dinner with Lena on Thursday.")]);
+    await say(ahead.ai, "What's coming up?", { friends: [{ id: lena, shortName: saved }] });
+    const given = [...resultsIn(sent[1]), ...resultsIn(sent[2]), ...resultsIn(ahead.sent[1])].map((r) => JSON.stringify(r.content));
+    expect(given).toHaveLength(4);
+    expect(given.map((text) => [text.includes("Lena"), /phone|415/.test(text)])).toEqual([[true, false], [true, false], [true, false], [true, false]]);
+  });
+
   // Spec: "At most 3 look-ups in 2 rounds". Break: a fourth look-up run, or Claude free to ask forever.
   it("gives a fourth look-up an error, and then lets Claude only answer", async () => {
     const { ai, sent } = fake([uses(sushi, sushi, sushi, sushi), talk("Priya.")]);
@@ -193,6 +215,10 @@ describe("an answer made from look-ups", () => {
     const plan = "Plan sushi Friday with someone who likes it";
     const found = fake([uses(sushi), talk("Priya wants sushi.", { cards: [card("Priya", "f2")] })]);
     expect(await say(found.ai, plan)).toMatchObject({ answer: { cards: [{ friendIds: [priya], unknownNames: [] }] } });
+    // Saved with a number, she's found by the name Nudge read.
+    const friends = [{ id: noah, shortName: "Noah" }, { id: priya, shortName: "Priya 415 555 0142 K." }];
+    const numbered = fake([uses(sushi), talk("Priya K. wants sushi.", { cards: [card("Priya K.", "f2")] })]);
+    expect(await say(numbered.ai, plan, { friends })).toMatchObject({ answer: { cards: [{ friendIds: [priya], unknownNames: [] }] } });
     const made = fake([uses(sushi), talk("Noah wants sushi.", { cards: [card("Noah", "f1")] })]);
     expect(await say(made.ai, plan)).toMatchObject({ answer: { cards: [{ friendIds: [] }] } });
   });

@@ -7,7 +7,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { fallbackFor } from "../../rules/fallbacks.js";
-import { plainName } from "../../rules/friend-names.js";
+import { edged, plainName } from "../../rules/friend-names.js";
 import { firstPassing } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
@@ -175,6 +175,20 @@ export function hiding(): Hide {
 export function nameSent(shortName: string, hide: Hide): string {
   const hidden = hide(plainName(shortName));
   return nameWithoutMarkers(hidden) || hidden;
+}
+// Text as sent, with these names as sent wherever it has them as saved: "Dinner with Lena 415 555 0142" goes as "Dinner
+// with Lena". Any other number still goes as its marker, and so does one that tells apart two friends who'd read the same.
+// `friends`: each one's names, their short one and their full one.
+export function namesSent(friends: string[][], hide: Hide): Hide {
+  const plain = friends.flatMap((names, friend) => names.map((name) => ({ friend, name, hidden: hide(plainName(name)), sent: nameSent(name, hide) })));
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const alone = plain.filter(({ friend, hidden, sent }) =>
+    hidden !== sent && !plain.some((other) => other.friend !== friend && same(other.sent, sent) && !same(other.hidden, hidden)));
+  if (alone.length === 0) return hide;
+  const saved = alone.flatMap(({ name, hidden, sent }) => [hidden, hide(name.trim())].map((as) => ({ as, sent })));
+  const longest = saved.sort((a, b) => b.as.length - a.as.length).map(({ as, sent }) => edged(as, sent));
+  const pattern = new RegExp(longest.join("|"), "giu");
+  return (text) => hide(text).replace(pattern, (name) => plainName(nameWithoutMarkers(name)));
 }
 export const friendHidden = (friend: FriendToWrite, hide: Hide): FriendToWrite => ({
   ...friend,
