@@ -87,3 +87,5 @@ Nothing goes to Voyage AI until there's a key and an Allow on version 3, so ever
 - [ ] **M4. F: Voyage AI's setup** (spec, "Setup for Tim"), once M1 to M3 are live and the iPhone has the version 3 sheet.
 - [ ] **M5. F (or an agent): one live run by hand**, which sets the floor with real notes.
 - [x] **M6. The chat message says which friends were picked with @** (after the chat redesign, #902 to #964).
+- [x] **M6b. The AI is told who was picked** (`picked`, spec 010). Shows: with two Sams and one picked, the right label
+  goes; with nobody picked, no field. Its eval case is run by hand before it merges.

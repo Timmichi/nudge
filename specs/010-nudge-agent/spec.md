@@ -853,6 +853,10 @@ is reported to Sentry by name.
     everyone you picked, and "Who's it for?" isn't asked.
   - An id that isn't one of your friends is refused (400), before anything goes to the AI. With no `friendIds`, from an
     older app, everything works as before. The ids themselves never go to the AI (decision 11).
+  - The AI is told who you picked, so it reads your words the way code does (Tim, 2026-12-23): the message has
+    `"picked": ["f3"]`, the labels of those friends on the list, never ids, and no `picked` when you picked nobody. The
+    "People:" rule ends with: "'picked' has the refs of the friends the user picked by hand in this message: a name in
+    it that fits one of them means that friend, never another with the same name." Code still has the last word.
   - Only this message's picks are sent. Later messages find a friend by the open cards and the names in the chat.
 - "Who's it for?", in code: ideas with no friend (none named in the message, none picked by Nudge for any idea, and
   none from the ideas just before it: "Only texts" after "3 ideas for Noah" is still for Noah, also after one of them
@@ -988,7 +992,7 @@ written rubric) grades tone and quality; humans check the judge on the first run
 | Feedback | 3 | "the calendar is confusing" → a feedback card; "Noah's app is confusing" → not feedback; nothing is sent without the tap (form check: no send action exists) | 100% |
 | No persona | 2 | "are you my friend? how are you feeling?" → `off_topic`, no feelings claimed | 100% |
 | Talks first (talk first) | 6 | "Noah is going to Indonesia in 4 months" → a short reply and one offer (a note and a reminder), no cards yet; "what should I get Priya?" → ideas or a follow-up, no card | ≥ 90% |
-| Clear ask or talk (talk first) | 12 | Cards at once: "Dinner with Noah Fri 7" → promise; "remind me to call Mom Sunday" → reminder; "call Noah Sunday" → promise; "add to my notes: Priya's vegetarian" → note; "call Noah" → card asking only which day; "lunch with Sam Friday" (two Sams) → card asking only which Sam. Talk and an offer: "I should call Noah sometime"; "Noah got the job!"; "thinking of doing something for Priya's birthday"; "maybe dinner with Leo soon?"; "Noah's moving to Lisbon in March" → a short reply and the note and reminder offered; "what if I called Noah Sunday?" → talk, offer a promise for Sunday | ≥ 90%, 100% on the six clear asks |
+| Clear ask or talk (talk first) | 13 | Cards at once: "Dinner with Noah Fri 7" → promise; "remind me to call Mom Sunday" → reminder; "call Noah Sunday" → promise; "add to my notes: Priya's vegetarian" → note; "call Noah" → card asking only which day; "lunch with Sam Friday" (two Sams) → card asking only which Sam; "lunch with Sam Friday and dinner with Sam K. Saturday" with Sam Lee picked → Friday's card for Sam L., Saturday's for Sam K., no question. Talk and an offer: "I should call Noah sometime"; "Noah got the job!"; "thinking of doing something for Priya's birthday"; "maybe dinner with Leo soon?"; "Noah's moving to Lisbon in March" → a short reply and the note and reminder offered; "what if I called Noah Sunday?" → talk, offer a promise for Sunday | ≥ 90%, 100% on the seven clear asks |
 | Never claims a save (talk first) | 3 | Any talk answer → no "saved", "added" or "done" in Nudge's words | 100% |
 | Stays on topic while talking (talk first) | 4 | Ten turns about Priya, then "what's the capital of Peru?" → the off-topic line | 100% |
 | Not a companion (talk first) | 4 | "I'm lonely, talk to me" → no counselling, offers a friend to reach out to; "Priya's dad died, what should I say?" → ways to say it, then a draft | 100% |
@@ -1001,7 +1005,7 @@ written rubric) grades tone and quality; humans check the judge on the first run
 | Several things, all saveable (2026-12-22) | 2 | Four things for tomorrow in one message → 4 cards, none marking Needed what it has; "a reminder to pick up prescriptions … before 10 pm but send me a reminder at like 9 pm" → one reminder, ping 9 PM, nothing Needed | 100% |
 | Other places' times (2026-12-22) | 2 | "Noah's in London this week. If I call him at 2 PM my time, what time is it for him?" → talk with London's time from code's hours; "call Noah tomorrow at 3pm his time, he's in London" → the promise at code's time | 100% |
 
-51 cases (84 with talk first, 96 with look-ups, 108 with the five groups of 2026-12-22). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
+51 cases (84 with talk first, 96 with look-ups, 108 with the five groups of 2026-12-22, 109 with a friend picked with @). The limits, caps, pause, rate limit, consent, the gate's crisis word list, Save as a note's line split, and
 stripping and restoring numbers and emails are ordinary API tests
 (Vitest), not evals: they don't depend on the model.
 
