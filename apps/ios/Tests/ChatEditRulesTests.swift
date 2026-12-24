@@ -12,8 +12,7 @@ struct ChatEditRulesTests {
         card.open = true
         let window = try Self.show(card)
         defer { window.isHidden = true }
-        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
-        let box = try #require(Self.field(in: window) as? any UITextInput)
+        let box = try await Self.boxWithKeyboard(in: window, card)
         let cursor = try #require(box.position(from: box.beginningOfDocument, offset: "Dinner".count))
         box.selectedTextRange = box.textRange(from: cursor, to: cursor)
         box.insertText("\n")
@@ -28,8 +27,7 @@ struct ChatEditRulesTests {
         card.open = true
         let window = try Self.show(card)
         defer { window.isHidden = true }
-        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
-        let box = try #require(Self.field(in: window) as? any UITextInput)
+        let box = try await Self.boxWithKeyboard(in: window, card)
         box.selectedTextRange = box.textRange(from: box.endOfDocument, to: box.endOfDocument)
         box.insertText(" and Sam\nat Lucia's")
         #expect(await eventually { Self.shown(box) == "Dinner with Noah and Sam at Lucia's" })
@@ -52,8 +50,7 @@ struct ChatEditRulesTests {
         let card = OpenCard()
         let window = try Self.show(card)
         defer { window.isHidden = true }
-        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true })
-        let box = try #require(Self.field(in: window))
+        let box = try await Self.boxWithKeyboard(in: window, card)
 
         for open in [true, false] {
             let before = card.height
@@ -70,9 +67,8 @@ struct ChatEditRulesTests {
         let card = OpenCard()
         let window = try Self.show(card)
         defer { window.isHidden = true }
-        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
+        let box = try await Self.boxWithKeyboard(in: window, card)
         let closed = card.height
-        let box = try #require(Self.field(in: window) as? any UITextInput)
 
         let long = "Help Noah move his couch and his piano on Saturday"
         var opens: [CGFloat] = []
@@ -97,9 +93,8 @@ struct ChatEditRulesTests {
         let card = OpenCard()
         let window = try Self.show(card)
         defer { window.isHidden = true }
-        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
+        let box = try await Self.boxWithKeyboard(in: window, card)
         let closed = card.height
-        let box = try #require(Self.field(in: window) as? any UITextInput)
         card.open = true
         #expect(await eventually { card.height != closed })
         try await Task.sleep(for: .milliseconds(200))
@@ -132,8 +127,7 @@ struct ChatEditRulesTests {
         card.open = true
         let window = try Self.show(card)
         defer { window.isHidden = true }
-        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
-        let box = try #require(Self.field(in: window) as? any UITextInput)
+        let box = try await Self.boxWithKeyboard(in: window, card)
         try await Task.sleep(for: .milliseconds(200))
 
         box.insertText("\n")
@@ -153,12 +147,11 @@ struct ChatEditRulesTests {
         card.open = true
         let window = try Self.show(card)
         defer { window.isHidden = true }
-        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
+        let box = try await Self.boxWithKeyboard(in: window, card)
         // Return in the box's first instant can leave it a line taller. Nobody is that quick, so it settles first.
         try await Task.sleep(for: .milliseconds(200))
         let before = card.height
         card.seen = []
-        let box = try #require(Self.field(in: window) as? any UITextInput)
         box.insertText("\n")
         #expect(await eventually { !box.hasText })
         try await Task.sleep(for: .milliseconds(300))
@@ -210,6 +203,27 @@ struct ChatEditRulesTests {
             }
             .onAppear { typing = true }
         }
+    }
+
+    /// The box's field, once it has the keyboard. SwiftUI asks for it once, as the box appears. On a busy GitHub Mac
+    /// that has come to nothing, so after a second this asks too.
+    @MainActor private static func boxWithKeyboard(
+        in window: UIWindow, _ card: OpenCard
+    ) async throws -> any UIView & UITextInput {
+        let start = ContinuousClock.now
+        let up = await eventually {
+            guard card.height > 0, let field = Self.field(in: window) else { return false }
+            return field.isFirstResponder
+                || (ContinuousClock.now - start > .seconds(1) && field.becomeFirstResponder())
+        }
+        let box = try #require(field(in: window) as? any UIView & UITextInput)
+        #expect(
+            up,
+            """
+            The box never got the keyboard: height \(card.height), key window \(window.isKeyWindow), \
+            can have it \(box.canBecomeFirstResponder), scene \(window.windowScene?.activationState.rawValue ?? -9)
+            """)
+        return box
     }
 
     /// The words the box holds on screen.
