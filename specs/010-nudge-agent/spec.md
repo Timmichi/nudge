@@ -559,6 +559,14 @@ show how many messages use them (`look_up` rows). To check against the first eva
     Phone numbers and emails in your words are swapped for markers ("[email 1]") before tidying and put back
     after; if a marker comes back missing, your raw words stay. Tidied words only fill the box: they are checked
     like any message when you send them.
+- **Picking a friend with @** (Tim, 2026-12-23; board "Exploring · mention a friend with @", phone 5): typing @ in the
+  chat's box, or in the light open's, opens your friends above it, over the ＋ chips. The list, the names and Backspace
+  work as in `specs/015-notes`, the section of the same name.
+  - The message sends the friends you picked as `friendIds`, in the order they stand in it, each one once. With 20
+    picked, the most a message takes, another @ stays plain text.
+  - The picks stay with the words: closing and opening the chat keeps them, Retry and Try again send the same ones, and
+    a message that comes back to the box has its names marked again.
+  - While the box changes a part of a card, @ is plain text: those words go on the card, not to Nudge.
 - **One running chat** (agent feel): one long chat kept on the phone with day dividers, never cleared by itself;
   the model gets only today's turns (section "The chat feels like an agent"). The server keeps no chat history, only
   each call's words for 14 days (decision 10). Was: New chat cleared it, and it cleared at 3 AM.
