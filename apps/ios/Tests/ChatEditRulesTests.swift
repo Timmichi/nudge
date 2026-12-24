@@ -5,21 +5,46 @@ import UIKit
 
 /// The small rules inside NudgeUI's chat card parts (spec 010, "Changing a card by hand").
 struct ChatEditRulesTests {
-    /// Return keeps the words only when ✓ would: on empty words it does nothing (from the Claude review on #566).
-    /// Break: Return keeping a card with no words while ✓ is faded.
-    @Test func returnOnEmptyWordsKeepsNothing() {
-        let edited = ActionBox.Editing.typed("\n", returnKeeps: true, canKeep: false)
-        #expect(edited.words == "")
-        #expect(!edited.keeps)
+    /// Return keeps the words wherever the cursor is. Break: after "Dinner" in "Dinner with Noah", a space more and the
+    /// editor still open.
+    @MainActor @Test func returnInTheMiddleKeepsTheWords() async throws {
+        let card = OpenCard()
+        card.open = true
+        let window = try Self.show(card)
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
+        let box = try #require(Self.field(in: window) as? any UITextInput)
+        let cursor = try #require(box.position(from: box.beginningOfDocument, offset: "Dinner".count))
+        box.selectedTextRange = box.textRange(from: cursor, to: cursor)
+        box.insertText("\n")
+        #expect(await eventually { !card.open })
+        #expect(card.words == "Dinner with Noah")
     }
 
-    /// Return keeps the words; a line break pasted in the middle is a space and keeps nothing. Break: "Dinner with
-    /// Noah\nat Lucia's" saved as "Dinner with Noahat Lucia's" and the editor closing on a paste.
-    @Test func aPastedLineBreakIsASpace() {
-        #expect(ActionBox.Editing.typed("Dinner\n", returnKeeps: true, canKeep: true) == ("Dinner", true))
-        let pasted = ActionBox.Editing.typed("Dinner with Noah\nat Lucia's", returnKeeps: true, canKeep: true)
-        #expect(pasted.words == "Dinner with Noah at Lucia's")
-        #expect(!pasted.keeps)
+    /// A pasted line break is a space, on the card and in the box, and keeps nothing. Break: "Noahat Lucia's", the
+    /// editor closing on a paste, or the box on two lines while the card has one.
+    @MainActor @Test func aPastedLineBreakIsASpace() async throws {
+        let card = OpenCard()
+        card.open = true
+        let window = try Self.show(card)
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
+        let box = try #require(Self.field(in: window) as? any UITextInput)
+        box.selectedTextRange = box.textRange(from: box.endOfDocument, to: box.endOfDocument)
+        box.insertText(" and Sam\nat Lucia's")
+        let shown = { box.textRange(from: box.beginningOfDocument, to: box.endOfDocument).flatMap(box.text(in:)) }
+        #expect(await eventually { shown() == "Dinner with Noah and Sam at Lucia's" })
+        #expect(card.words == "Dinner with Noah and Sam at Lucia's")
+        #expect(card.open)
+        // One that ends in a line break, which the field sends twice, and one over all the words.
+        box.insertText(", 7 PM\n")
+        #expect(await eventually { shown() == "Dinner with Noah and Sam at Lucia's, 7 PM" })
+        #expect(card.open)
+        box.selectedTextRange = box.textRange(from: box.beginningOfDocument, to: box.endOfDocument)
+        box.insertText("Lunch\nwith Sam")
+        #expect(await eventually { shown() == "Lunch with Sam" })
+        #expect(card.words == "Lunch with Sam")
+        #expect(card.open)
     }
 
     /// The box and the editor are one text field, so the keyboard stays up from your message to a card's words and back.
@@ -67,7 +92,36 @@ struct ChatEditRulesTests {
         #expect(opens[0] > opens[1], "The long words take two lines")
     }
 
-    /// Return on empty words does nothing, to the box either. Break: a blank line left in it.
+    /// Return as the box opens keeps the words, and the box never gets taller than it opens. Break: a line taller when
+    /// Return came before the box had its height.
+    @MainActor @Test func anEarlyReturnLeavesTheBoxItsHeight() async throws {
+        let card = OpenCard()
+        let window = try Self.show(card)
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
+        let closed = card.height
+        let box = try #require(Self.field(in: window) as? any UITextInput)
+        card.open = true
+        #expect(await eventually { card.height != closed })
+        try await Task.sleep(for: .milliseconds(200))
+        let open = card.height
+        card.open = false
+        #expect(await eventually { card.height == closed })
+
+        // As the chat opens and closes it.
+        card.motion = NudgeMotion.settle
+        for wait in [0, 2, 5, 10, 15, 20, 30, 40, 60, 80, 120] {
+            withAnimation(card.motion) { card.open = true }
+            try await Task.sleep(for: .milliseconds(wait))
+            card.seen = []
+            box.insertText("\n")
+            #expect(await eventually { !card.open && card.height == closed }, "After \(wait) ms")
+            #expect(card.seen.allSatisfy { $0 <= max(open, closed) }, "After \(wait) ms: \(card.seen)")
+            #expect(card.words == "Dinner with Noah")
+        }
+    }
+
+    /// Return on empty words does nothing, to the box either. Break: a blank line left in it, or there for a moment.
     @MainActor @Test func returnOnEmptyWordsLeavesTheBox() async throws {
         let card = OpenCard()
         card.words = ""
@@ -78,12 +132,14 @@ struct ChatEditRulesTests {
         // Return in the box's first instant can leave it a line taller. Nobody is that quick, so it settles first.
         try await Task.sleep(for: .milliseconds(200))
         let before = card.height
+        card.seen = []
         let box = try #require(Self.field(in: window) as? any UITextInput)
         box.insertText("\n")
         #expect(await eventually { !box.hasText })
         try await Task.sleep(for: .milliseconds(300))
         #expect(card.open)
         #expect(card.height == before)
+        #expect(card.seen.allSatisfy { $0 == before }, "\(before): \(card.seen)")
         #expect(!box.hasText)
     }
 
@@ -93,6 +149,8 @@ struct ChatEditRulesTests {
         var height: CGFloat = 0
         /// Every height since a test last emptied it.
         var seen: [CGFloat] = []
+        /// How Return closes the editor; nil for at once.
+        var motion: Animation?
     }
 
     @MainActor private static func show(_ card: OpenCard) throws -> UIWindow {
@@ -116,7 +174,8 @@ struct ChatEditRulesTests {
                 editing: card.open
                     ? .init(
                         title: "Changing the words", placeholder: "What will you do?", returnKeeps: true,
-                        canKeep: !card.words.isEmpty, cancel: {}, keep: { card.open = false }) : nil
+                        canKeep: !card.words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, cancel: {},
+                        keep: { withAnimation(card.motion) { card.open = false } }) : nil
             )
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height

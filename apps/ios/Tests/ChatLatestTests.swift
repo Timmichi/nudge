@@ -110,6 +110,21 @@ struct LatestRuleTests {
         #expect(await eventually { abs(chat.contentOffset.y - Self.end(chat)) < 2 }, "Allowed")
     }
 
+    /// Clear chat with the keyboard up: the emptied chat goes to its top, where the ideas are. Break: the chat staying at
+    /// the old one's place, past its own end, and showing nothing.
+    @Test func clearedWithTheKeyboardUpItShowsItsTop() async throws {
+        let (window, store) = try Self.open([])
+        defer { window.isHidden = true }
+        window.rootViewController?.additionalSafeAreaInsets.bottom = 336
+        #expect(await eventually { Self.chat(in: window).map { Self.end($0) > 100 } ?? false })
+        let chat = try #require(Self.chat(in: window))
+        #expect(await eventually { abs(chat.contentOffset.y - Self.end(chat)) < 2 }, "It opens at its end")
+        store.clear()
+        try await Task.sleep(for: .milliseconds(600))
+        let top = -chat.adjustedContentInset.top
+        #expect(abs(chat.contentOffset.y - top) < 2, "At \(chat.contentOffset.y), its top is \(top)")
+    }
+
     /// The chat on the sample, on screen.
     private static func open(_ answers: [FakeServer.Answer]) throws -> (UIWindow, ChatStore) {
         let api = APIClient.make(

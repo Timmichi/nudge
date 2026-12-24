@@ -113,16 +113,6 @@ public struct ActionBox: View {
             self.cancel = cancel
             self.keep = keep
         }
-
-        /// What typing `typed` leaves in the editor, and whether it keeps the words. With `returnKeeps` the words are
-        /// one line: a pasted line break is a space, and only Return (the last thing typed) keeps them, and only when
-        /// ✓ would (from /code-review).
-        public static func typed(_ typed: String, returnKeeps: Bool, canKeep: Bool) -> (words: String, keeps: Bool) {
-            guard returnKeeps, typed.contains("\n") else { return (typed, false) }
-            let returned = typed.hasSuffix("\n")
-            let words = (returned ? String(typed.dropLast()) : typed).replacingOccurrences(of: "\n", with: " ")
-            return (words, returned && canKeep)
-        }
     }
 
     /// The line under the editor's title.
@@ -142,7 +132,9 @@ public struct ActionBox: View {
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     /// Return was typed on a one-line part: the field still holds its line break.
     @State private var returned = false
-    /// The words' height before Return, as they wrap.
+    /// A paste with a line break, until the field redraws: it sends one twice, and the second isn't a Return.
+    @State private var pasted: String?
+    /// The height of a card's words before Return, as they wrap; nil until the editor has been measured.
     @State private var wordsHeight: CGFloat?
 
     /// Above and below the words.
@@ -205,8 +197,7 @@ public struct ActionBox: View {
                     // Seen only while the words are clear of it: they crossed as the box opened and closed.
                     .transition(
                         .asymmetric(
-                            insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.1)),
-                            removal: .opacity.animation(.easeOut(duration: 0.06))))
+                            insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.1)), removal: .identity))
             }
             HStack(alignment: .bottom, spacing: NudgeSpace.s) {
                 Group {
@@ -260,28 +251,38 @@ public struct ActionBox: View {
         .lineLimit(editing == nil ? 2...mostLines : 1...5)
         .submitLabel(editing?.returnKeeps == true ? .done : .return)
         .focused(typing)
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.height
+        .onGeometryChange(for: CGFloat?.self) { [open = editing != nil] in
+            open ? $0.size.height : nil
         } action: {
             if editing == nil || !returned { wordsHeight = $0 }
         }
         // The field holds Return's line break until the box closes. Not held at its height, the box got a line taller
-        // first.
-        .frame(maxHeight: returned && editing != nil ? wordsHeight : nil, alignment: .top)
+        // first; Return in the editor's first instant holds it at one line.
+        .frame(maxHeight: returned && editing != nil ? wordsHeight ?? lineHeight : nil, alignment: .top)
         .onChange(of: editing == nil) { returned = false }
     }
 
-    /// The words as typed; on a one-line part Return keeps them instead of adding a line: a turn later, once the field
-    /// is held at its height. On empty words it does nothing, and the redraw takes its line break back out.
+    /// The words as typed. A one-line part takes no line breaks: a pasted one is a space, and Return, wherever the
+    /// cursor is, keeps the words when ✓ would: a turn later, once the field is held at its height. On empty words it
+    /// does nothing, and the redraw takes its line break back out.
     private func editedText(_ editing: Editing) -> Binding<String> {
         Binding {
             text
         } set: { typed in
-            let edited = Editing.typed(typed, returnKeeps: editing.returnKeeps, canKeep: editing.canKeep)
-            text = edited.words
-            guard editing.returnKeeps, typed.hasSuffix("\n") else { return }
+            guard editing.returnKeeps else {
+                text = typed
+                return
+            }
+            let isReturn = typed != pasted && ReminderTextField.returned(old: text, typed: typed)
+            text = isReturn ? typed.filter { !$0.isNewline } : ReminderTextField.fitted(typed, limit: .max)
+            guard isReturn else {
+                guard typed.contains(where: \.isNewline) else { return }
+                pasted = typed
+                Task { pasted = nil }
+                return
+            }
             returned = true
-            Task { if edited.keeps { editing.keep() } else { returned = false } }
+            Task { if editing.canKeep { editing.keep() } else { returned = false } }
         }
     }
 

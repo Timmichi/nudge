@@ -331,7 +331,7 @@ read; they never go to the AI. The server still keeps no chat history.
   practical things and how you write. It never keeps how you feel." The board's "New" badge waits (Later): nothing
   records when an item joined.
 - **Clear chat**, in red: "Deletes every message on this phone. What you saved stays." An iOS confirm asks first
-  ("Clear chat?", **Clear chat** in red, **Cancel**).
+  ("Clear chat?", **Clear chat** in red, **Cancel**). The messages go, then the ideas come: never both at once.
 - No New chat: the chat starts fresh for the AI each day by itself.
 
 **Dropped as confusing** (Tim, 2026-12-22: "I would drop it if it's confusing"): no "Saved to What Nudge knows" line
@@ -539,7 +539,8 @@ show how many messages use them (`look_up` rows). To check against the first eva
 - **Opening and closing** (Tim, 2026-12-18: "a smooth transition opening up from the small one to the big one"):
   the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
   box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as
-  the keyboard goes down. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
+  the keyboard goes down. Opening, it covers the box from the first frame, also as the box rides down with the
+  keyboard; closing, its ＋ chips go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
   puts the keyboard away, so your words and the card both show.
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows at the
   right end of the ＋ Promise, ＋ Reminder and ＋ Note row, with a count when messages came while you were up there.
@@ -562,8 +563,9 @@ where the keyboard lives. The card never changes size. It behaves like the New p
 - **Tap a part:** it turns pink on the card, which shows each change as you make it. One part is open at a time.
   - The words and Details: the chat's box becomes the editor, with a maroon edge, ✓ in place of the mic or send, and
     a bar where the ＋ chips sit: "Changing the words" ("Changing the details", "Adding details"), "Goes on the card,
-    not to Nudge.", and ×. Return keeps the words; in Details it adds a line, and the box grows up to 5 lines, over
-    the chat. Anything you had half typed to Nudge comes back after.
+    not to Nudge.", and ×. Return keeps the words, wherever the cursor is, and a pasted line break is a space; in
+    Details Return adds a line, and the box grows up to 5 lines, over the chat. Anything you had half typed to Nudge
+    comes back after.
   - The day, the time and who: the same bar with × and ✓, saying what it was ("Was Fri, Dec 18"), over a tray in
     the keyboard's place and at its height (the last keyboard's, or 322 pt before one has shown): the day picker, the
     time wheel with "Remove the time", or the faces with their line. The tray rises over the chat, which doesn't

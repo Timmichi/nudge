@@ -602,8 +602,9 @@ private struct ChatGrowing<Page: View>: ViewModifier {
     let page: () -> Page
 
     func body(content: Content) -> some View {
+        let fromBox = isPresented && chrome.boxOpen
         content.nudgeGrowingPage(
-            isPresented: $isPresented, from: isPresented && chrome.boxOpen ? chrome.boxFrame : chrome.barFrame,
+            isPresented: $isPresented, from: fromBox ? chrome.boxFrame : chrome.barFrame, sourceRidesDown: fromBox,
             page: page)
     }
 }

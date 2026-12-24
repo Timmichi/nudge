@@ -57,6 +57,8 @@ struct ChatSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Clear chat's confirm is up.
     @State private var clearing = false
+    /// Clear chat hides the chat while it empties.
+    @State private var wiped = false
     @State private var knowsShown = false
     /// The cards from days before that were tapped open, from their one line.
     @State private var opened: Set<UUID> = []
@@ -74,6 +76,7 @@ struct ChatSheet: View {
             // The header and the box sit over the chat, which scrolls under them.
             messages
                 .mask { fade }
+                .opacity(wiped ? 0 : 1)
                 .safeAreaBar(edge: .top) { header.background { barTaps } }
                 .safeAreaBar(edge: .bottom) { bottom.background { barTaps } }
         }
@@ -213,6 +216,11 @@ struct ChatSheet: View {
                 }
                 noteOffers()
             }
+            // Emptied (Clear chat), the chat kept the old one's place, past its own end, and showed nothing. A turn later:
+            // iOS drops a scroll asked for as the chat changes size.
+            .onChange(of: store.items.isEmpty) { _, emptied in
+                if emptied { Task { scroll.scrollTo(Self.top, anchor: .top) } }
+            }
             // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
             .onChange(of: store.cooking) {
                 if store.cooking || latest.followsAnswer(last: store.items.last) { scrollToExchange(scroll) }
@@ -331,7 +339,8 @@ struct ChatSheet: View {
     /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
     /// while a tray is open they keep their place under it, so nothing above moves.
     private var bottom: some View {
-        let typed = store.edit?.typed == true
+        // Off while the box is an editor, and as the chat closes: Today's own chips come up behind them.
+        let chipsOff = store.edit?.typed == true || closing
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 // Back to the newest at the row's right end (spec 010); hidden with the row while the box is an editor.
@@ -341,13 +350,13 @@ struct ChatSheet: View {
                     onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
                     onNote: { store.say("Notes are coming soon") }
                 )
-                .opacity(typed ? 0 : 1)
-                .allowsHitTesting(!typed)
+                .opacity(chipsOff ? 0 : 1)
+                .allowsHitTesting(!chipsOff)
                 // Under a tray their glass lit up as a finger took its ×.
                 .environment(\.nudgeGlassReacts, store.edit == nil)
-                .accessibilityHidden(typed)
+                .accessibilityHidden(chipsOff)
                 // Gone before the editor is over them: fading as it came, they showed through it.
-                .animation(typed ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: typed)
+                .animation(chipsOff ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: chipsOff)
                 if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
@@ -458,17 +467,32 @@ struct ChatSheet: View {
                 })
         }
         .confirmationDialog("Clear chat?", isPresented: $clearing, titleVisibility: .visible) {
-            Button("Clear chat", role: .destructive) {
-                leaveEdit(toBox: true, store.leave)
-                withAnimation(NudgeMotion.settle) {
-                    store.clear()
-                    opened = []
-                    suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
-                }
-            }
+            Button("Clear chat", role: .destructive) { clear() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Deletes every message on this phone. What you saved stays.")
+        }
+    }
+
+    /// The chat fades out where it is, empties out of sight, and the ideas fade in at their place. Emptied in sight, the
+    /// old words slid down over the ideas.
+    private func clear() {
+        leaveEdit(toBox: true, store.leave)
+        // The rest waits until the words are really gone: after a set time, a slow frame showed the ideas over them.
+        withAnimation(.easeOut(duration: 0.15)) {
+            wiped = true
+        } completion: {
+            Task {
+                // Before the chat: emptied together, a tall box dropped to its two lines in one frame.
+                withAnimation(NudgeMotion.settle) { store.draft = "" }
+                try? await Task.sleep(for: .milliseconds(50))
+                store.clear()
+                opened = []
+                suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+                // The empty chat takes its place first.
+                try? await Task.sleep(for: .milliseconds(50))
+                withAnimation(NudgeMotion.settle) { wiped = false }
+            }
         }
     }
 

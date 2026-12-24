@@ -38,14 +38,19 @@ struct ReminderCardTests {
 
     /// Return in What saves (Tim, 2026-12-21), wherever the cursor is, and when autocorrect swaps the last word as it's
     /// pressed; a paste that ends in a line break brings more than a few letters and doesn't (from /code-review on
-    /// #746). Break: Return counted only at the very end of the words, or a pasted line saving the card.
+    /// #746). Break: Return counted only at the very end of the words, or a pasted line saving the card, also when the
+    /// field sends the paste a second time.
     @Test func returnInWhatSaves() {
         #expect(ReminderTextField.returned(old: "Call the dentist", typed: "Call the dentist\n"))
         #expect(ReminderTextField.returned(old: "Call the denti", typed: "Call the dentist\n"))
         #expect(ReminderTextField.returned(old: "Call the dentist", typed: "Call\n the dentist"))
         #expect(ReminderTextField.returned(old: "Call the dentsit", typed: "Call the dentist\n"))
+        #expect(ReminderTextField.returned(old: "dwn", typed: "Dinner with Noah\n"), "A text shortcut")
         #expect(!ReminderTextField.returned(old: "", typed: "Buy milk\n"))
+        #expect(!ReminderTextField.returned(old: "Dinner with Noah", typed: "Lunch\nwith Sam"), "Pasted over it all")
+        #expect(!ReminderTextField.returned(old: "Dinner with Noah", typed: "Lunch with Sam\n"), "Pasted over it all")
         #expect(!ReminderTextField.returned(old: "Gym", typed: "Gym\nRun\n"))
+        #expect(!ReminderTextField.returned(old: "Gym Run", typed: "Gym\nRun"))
     }
 }
 
