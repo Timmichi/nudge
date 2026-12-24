@@ -42,6 +42,9 @@ export interface RegularStore {
   // The repeats for one friend that still have a date to come, soonest first; null when the friend isn't yours or is in
   // Recently deleted.
   forFriend(userId: string, friendId: string, today: string): Promise<Regular[] | null>;
+  // All of yours that still have a date to come, soonest first; not one whose friend, or everyone on a promise, is in
+  // Recently deleted.
+  toCome(userId: string, today: string): Promise<Regular[]>;
   // Saves a repeating promise or reminder and makes its dates. A resend with the same actionId answers the one already made.
   make(person: Person, now: Date, sent: NewRegular): Promise<MadeRegular>;
   // Changes the rule, today's promise or reminder if it's still open and every later one (change.ts).
@@ -61,6 +64,25 @@ async function byAction(db: Db, userId: string, actionId: string, today: string)
   return found.rows[0] === undefined ? null : regularFrom(found.rows[0]);
 }
 
+// Your repeats that still have a date to come, soonest first: all of them, or those for one friend.
+async function goingOn(db: Db, userId: string, today: string, friendId: string | null): Promise<Regular[]> {
+  const found = await db.query<Row>(
+    `${REGULARS} and g.ended_at is null
+       and ($3::uuid is null or exists (select 1 from regular_friends f where f.regular_id = g.id and f.friend_id = $3))
+     order by g.created_at, g.id`,
+    [userId, today, friendId],
+  );
+  return found.rows
+    .map(regularFrom)
+    .filter(({ friendIds, hiddenIds }) => friendIds.length === 0 || friendIds.length > hiddenIds.length)
+    .flatMap((regular) => {
+      const next = nextOf(regular, today);
+      return next === null ? [] : [{ regular, next }];
+    })
+    .sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : 0))
+    .map(({ regular }) => regular);
+}
+
 // A saved reminder becomes the date `day` of the repeat just saved: its words, friend and pings are the repeat's, and it
 // keeps the pings already sent. makeDates then makes the others.
 async function becomeFirst(db: Db, person: Person, now: Date, first: StoredReminder, id: string, day: string, sent: NewRegular): Promise<void> {
@@ -78,21 +100,10 @@ async function becomeFirst(db: Db, person: Person, now: Date, first: StoredRemin
 export function createRegularStore(pool: pg.Pool): RegularStore {
   return {
     async forFriend(userId, friendId, today) {
-      if (!(await allYourFriends(pool, userId, [friendId]))) return null;
-      const found = await pool.query<Row>(
-        `${REGULARS} and g.ended_at is null
-           and exists (select 1 from regular_friends f where f.regular_id = g.id and f.friend_id = $3) order by g.created_at, g.id`,
-        [userId, today, friendId],
-      );
-      return found.rows
-        .map(regularFrom)
-        .flatMap((regular) => {
-          const next = nextOf(regular, today);
-          return next === null ? [] : [{ regular, next }];
-        })
-        .sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : 0))
-        .map(({ regular }) => regular);
+      return (await allYourFriends(pool, userId, [friendId])) ? goingOn(pool, userId, today, friendId) : null;
     },
+
+    toCome: (userId, today) => goingOn(pool, userId, today, null),
 
     make(person, now, sent) {
       const today = todayFor(person, now).date;

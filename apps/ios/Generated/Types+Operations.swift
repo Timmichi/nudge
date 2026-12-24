@@ -33649,7 +33649,7 @@ internal enum Operations {
     }
     /// Coming up: your open promises and reminders after today
     ///
-    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list.
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.
     ///
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
@@ -33925,25 +33925,31 @@ internal enum Operations {
                         internal var months: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload
                         /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/noDayYet`.
                         internal var noDayYet: [Components.Schemas.Reminder]
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/repeating`.
+                        internal var repeating: [Components.Schemas.Regular]?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - days:
                         ///   - months:
                         ///   - noDayYet:
+                        ///   - repeating:
                         internal init(
                             days: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayload,
                             months: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload,
-                            noDayYet: [Components.Schemas.Reminder]
+                            noDayYet: [Components.Schemas.Reminder],
+                            repeating: [Components.Schemas.Regular]? = nil
                         ) {
                             self.days = days
                             self.months = months
                             self.noDayYet = noDayYet
+                            self.repeating = repeating
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case days
                             case months
                             case noDayYet
+                            case repeating
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/application\/json`.
