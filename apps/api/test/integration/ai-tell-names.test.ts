@@ -100,7 +100,7 @@ describe("a friend saved with a number in their name", () => {
   it("goes by name alone in the words about their birthday", async () => {
     const about = {
       id: LENA, shortName: SAVED, rhythm: null, recent: [], notes: [], patterns: [],
-      profile: { birthday: { month: 6, day: 11, year: null }, birthdayNudges: true, toCome: [{ day: "2034-06-04", onTheDay: false, onToday: false }], nudgesADay: 1, pronouns: null, onBreak: null, catchUp: { none: "no rhythm" } },
+      profile: { birthday: { month: 6, day: 11, year: null }, birthdayNudges: true, toCome: [{ day: "2034-06-04", onTheDay: false, onToday: false }], nudgesADay: 1, pronouns: null, onBreak: null, rhythmNudge: { none: "no rhythm" } },
     } as unknown as TellAsk["about"];
     const { sent } = await told(ask("remind me about Lena's birthday", { about, alsoAbout: [] }), cards(plan("Dinner with Lena", [who("Lena", "f1")])));
     expect(sent).toContain("a nudge on Sun, Jun 4, a week before Lena's birthday");

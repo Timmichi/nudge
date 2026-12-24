@@ -144,7 +144,7 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 
 - **The guide** is at most 40 lines and says only what the app does today. Its numbers come from the code's own
   constants, and tests hold both, so it can't go stale quietly. A PR that changes what the app does changes its line.
-- **The next catch-up nudge** is worked out by code (`rules/rhythm.ts`, by the nightly job's and Today's own rules) and
+- **The next rhythm nudge** is worked out by code (`rules/rhythm.ts`, by the nightly job's and Today's own rules) and
   sent with each friend the chat is about: its day, "already on Today", or why none is coming (no rhythm, a break, a
   promise that covers it, or one left open that waits in the check-in). After a break it's the day the nudge comes back.
   A night when nudges a day are full isn't foreseen.
@@ -760,7 +760,7 @@ way past, and each has a test.
     most 3; was one): their rhythm, the last 10 bubbles with them, their lines and What Nudge knows, chosen as
     `specs/015-notes` says, and since 2026-12-23 what's saved on their page: their next birthday (with the year and the
     age they turn, if you saved the year), their pronouns, a break and when it ends, how many nudges a day, and the
-    birthday nudges and catch-up nudge still to come, or why none will. Code works out each day, as the nightly job does. Which friends:
+    birthday nudges and rhythm nudge still to come, or why none will. Code works out each day, as the nightly job does. Which friends:
     those you picked with @, then the one your message names (or the one the ideas just before were for), then the
     friends your message names in the order you wrote them, then those named in the turns sent, Nudge's lines included,
     newest first; two friends saved under the same name count as neither unless you picked them. The

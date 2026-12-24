@@ -1,9 +1,9 @@
-import { catchUpNudge, type CatchUpNudge, type RhythmFriend } from "../../rules/rhythm.js";
+import { nextRhythmNudge, type NextRhythmNudge, type RhythmFriend } from "../../rules/rhythm.js";
 import type { Db } from "../promises/read.js";
 
-// When this friend's next catch-up nudge comes, for the chat to say, from what's saved now: the last day whose nudges are
+// When this friend's next rhythm nudge comes, for the chat to say, from what's saved now: the last day whose nudges are
 // made, their open rhythm nudge (as renew.ts finds it) and your open promises with them.
-export async function catchUpNudgeComing(db: Db, userId: string, friend: RhythmFriend & { id: string }, today: string): Promise<CatchUpNudge> {
+export async function rhythmNudgeComing(db: Db, userId: string, friend: RhythmFriend & { id: string }, today: string): Promise<NextRhythmNudge> {
   const found = await db.query<{ madeFor: string | null; openOn: string | null; openDueOn: string | null; promised: string[] }>(
     `select u.nudges_made_for::text as "madeFor",
             max(b.day) filter (where b.kind = 'nudge' and p.nudge_key = 'rhythm:' || p.friend_id)::text as "openOn",
@@ -14,5 +14,5 @@ export async function catchUpNudgeComing(db: Db, userId: string, friend: RhythmF
      where u.id = $1 group by u.id`,
     [userId, friend.id],
   );
-  return catchUpNudge(friend, today, found.rows[0] ?? { madeFor: null, openOn: null, openDueOn: null, promised: [] });
+  return nextRhythmNudge(friend, today, found.rows[0] ?? { madeFor: null, openOn: null, openDueOn: null, promised: [] });
 }

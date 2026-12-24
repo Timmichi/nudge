@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
 import {
   afterBreak,
-  catchUpNudge,
+  nextRhythmNudge,
   changeRhythm,
   covers,
   daysOverdue,
@@ -158,9 +158,9 @@ describe("a promise covering the rhythm", () => {
 });
 
 // "When will you nudge me about Noah?" (specs/010-nudge-agent, "Answers about Nudge itself").
-describe("the next catch-up nudge", () => {
-  const next = (today: string, more: Partial<Parameters<typeof catchUpNudge>[2]> = {}, friend = noah) =>
-    catchUpNudge(friend, today, { madeFor: today, openOn: null, openDueOn: null, promised: [], ...more });
+describe("the next rhythm nudge", () => {
+  const next = (today: string, more: Partial<Parameters<typeof nextRhythmNudge>[2]> = {}, friend = noah) =>
+    nextRhythmNudge(friend, today, { madeFor: today, openOn: null, openDueOn: null, promised: [], ...more });
 
   // Break: giving the due day for the day the nudge comes, or a day whose nudges are made already.
   it("comes on its shows-from day, or the next night once that has gone by", () => {
@@ -191,7 +191,7 @@ describe("the next catch-up nudge", () => {
   // check-in named for it, before the nightly job has moved it, or a break that began after its day.
   it("comes back after a break on the day the new stretch shows", () => {
     const left = { openOn: "2026-12-05", openDueOn: "2026-12-07" };
-    const after = (breakStartedOn: string) => catchUpNudge({ ...noah, breakStartedOn, breakUntil: "2026-12-11" }, "2026-12-12", { madeFor: "2026-12-12", promised: [], ...left });
+    const after = (breakStartedOn: string) => nextRhythmNudge({ ...noah, breakStartedOn, breakUntil: "2026-12-11" }, "2026-12-12", { madeFor: "2026-12-12", promised: [], ...left });
     expect(after("2026-12-05")).toEqual({ on: "2026-12-16", made: true });
     expect(after("2026-12-06")).toEqual({ checkIn: "2026-12-05" });
   });

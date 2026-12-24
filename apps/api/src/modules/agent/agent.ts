@@ -35,7 +35,7 @@ import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { allYourFriends } from "../promises/store.js";
 import { birthdayNudgesComing } from "../nudges/birthday-nudges.js";
-import { catchUpNudgeComing } from "../nudges/catch-up-nudge.js";
+import { rhythmNudgeComing } from "../nudges/rhythm-nudge.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
 import { keptLookLines, lookLines } from "./look-lines.js";
@@ -227,7 +227,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
       nudgesADay: friend.nudgesADay,
       pronouns: friend.pronouns,
       onBreak: onBreakOn(friend, today) ? { until: friend.breakUntil } : null,
-      catchUp: await catchUpNudgeComing(pool, userId, friend, today),
+      rhythmNudge: await rhythmNudgeComing(pool, userId, friend, today),
     },
   };
 }

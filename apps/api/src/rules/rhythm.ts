@@ -101,12 +101,12 @@ export const notToday = (dueOn: string, today: string): string | null => (today 
 // it's there, so today's is on Today; `checkIn` is the day of one left open, which waits in the check-in. `openOn` and
 // `openDueOn` are the open one's day and due day (after a break, its new ones), `promised` the days of your open promises
 // with them, `madeFor` the last day whose nudges are made. One held back a night by nudges a day isn't foreseen.
-export type CatchUpNudge = { on: string; made: boolean } | { checkIn: string } | { coveredBy: string } | { none: "no rhythm" | "break" };
-export function catchUpNudge(
+export type NextRhythmNudge = { on: string; made: boolean } | { checkIn: string } | { coveredBy: string } | { none: "no rhythm" | "break" };
+export function nextRhythmNudge(
   friend: RhythmFriend,
   today: string,
   { madeFor, openOn, openDueOn, promised }: { madeFor: string | null; openOn: string | null; openDueOn: string | null; promised: string[] },
-): CatchUpNudge {
+): NextRhythmNudge {
   const stretch = stretchOf(friend, today);
   if (stretch === null) return { none: friend.rhythmDays === null ? "no rhythm" : "break" };
   const coveredBy = latest(promised.filter((day) => covers(stretch, day, today)));

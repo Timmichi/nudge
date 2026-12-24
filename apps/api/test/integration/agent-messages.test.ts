@@ -250,20 +250,20 @@ describe("POST /v1/agent/messages", () => {
     expect(told.json()).toMatchObject({ answer: { cards: [{ friendIds: [leo], happensOn: "2031-08-19", needed: [] }] } });
   });
 
-  // Spec 010, "Answers about Nudge itself": when the next catch-up nudge comes. Leo is weekly, last caught up Thu Aug 14,
+  // Spec 010, "Answers about Nudge itself": when the next rhythm nudge comes. Leo is weekly, last caught up Thu Aug 14,
   // so due Thu Aug 21 and shown from Tue Aug 19. Break: a day read from another friend's nudge or promise, one sent to
   // tomorrow with Not today still "on Today", or a nudge promised while a promise covers it.
-  it("sends when each friend's next catch-up nudge comes", async () => {
+  it("sends when each friend's next rhythm nudge comes", async () => {
     const a = await consented();
     const leo = await friend(a, "Leo");
     const ana = await friend(a, "Ana");
     await pool.query("update users set nudges_made_for = '2031-08-15' where id = $1", [a.id]);
     await pool.query("update friends set rhythm_days = 7, last_caught_up_on = '2031-08-14' where id = $1", [leo]);
     await pool.query("update friends set rhythm_days = null where id = $1", [ana]);
-    const next = async (text: string) => (await aboutFriends(a, text)).about?.catchUpNudge;
+    const next = async (text: string) => (await aboutFriends(a, text)).about?.rhythmNudge;
     expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
-      { name: "Leo", catchUpNudge: "on Tue, Aug 19" },
-      { name: "Ana", catchUpNudge: "none: no rhythm is set for Ana" },
+      { name: "Leo", rhythmNudge: "on Tue, Aug 19" },
+      { name: "Ana", rhythmNudge: "none: no rhythm is set for Ana" },
     ]);
 
     const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-15", dueOn: "2031-08-21" };
@@ -292,8 +292,8 @@ describe("POST /v1/agent/messages", () => {
       await insertNudge(pool, a.id, id, nudge, { text: "Call", details: "", countsAs: "call" }, 0);
     }
     expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
-      { name: "Leo", catchUpNudge: "none for now: the one from Thu, Aug 14 is waiting in the check-in" },
-      { name: "Ana", catchUpNudge: "already on Today" },
+      { name: "Leo", rhythmNudge: "none for now: the one from Thu, Aug 14 is waiting in the check-in" },
+      { name: "Ana", rhythmNudge: "already on Today" },
     ]);
   });
 
