@@ -51,7 +51,7 @@ enum ErrorReporting {
     }
 
     static func withoutQuery(_ crumb: Breadcrumb) -> Breadcrumb {
-        crumb.data?["http.query"] = nil
+        crumb.setData(value: nil, key: "http.query")
         return crumb
     }
 }

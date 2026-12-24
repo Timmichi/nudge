@@ -10,7 +10,8 @@ struct ErrorReportingConfigTests {
     // Break: words searched for in your notes leaving the phone in an error report.
     @Test func whatYouSearchForIsntReported() {
         let crumb = Breadcrumb(level: .info, category: "http")
-        crumb.data = ["url": "https://api.example.com/v1/notes/search", "http.query": "q=knee"]
+        crumb.setData(value: "https://api.example.com/v1/notes/search", key: "url")
+        crumb.setData(value: "q=knee", key: "http.query")
         let event = Event(level: .error)
         event.request = SentryRequest()
         event.request?.queryString = "q=knee"
