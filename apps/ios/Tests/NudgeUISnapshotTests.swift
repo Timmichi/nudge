@@ -531,6 +531,17 @@ struct NudgeUISnapshotTests {
             named: "finish-chips-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The streak and the stars in one pill (specs/008-stars-streak, item 7; Tim, 2026-12-23): no streak, 1, 41, 100
+    /// with the week near its limit ("770 / 800"), 365 with "12.4k", and 42 glowing as the streak goes up. Break: a
+    /// flame or a "0" with no streak, a flame in the wrong colour, the limit as dark as the week's stars, a number
+    /// squeezed or wrapped, or the glow lost. The glass isn't drawn off screen, only its hairline.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func streakPill(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            StreakPillStates().environment(\.tabShown, false),
+            named: "streak-pill-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     // Break: a picture with the flame or the star in it passing or failing by the moment it was drawn (seen on CI,
     // 2026-12-23).
     @Test(arguments: ["star", "flame"])
