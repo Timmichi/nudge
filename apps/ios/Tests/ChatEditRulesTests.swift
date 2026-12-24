@@ -32,17 +32,16 @@ struct ChatEditRulesTests {
         let box = try #require(Self.field(in: window) as? any UITextInput)
         box.selectedTextRange = box.textRange(from: box.endOfDocument, to: box.endOfDocument)
         box.insertText(" and Sam\nat Lucia's")
-        let shown = { box.textRange(from: box.beginningOfDocument, to: box.endOfDocument).flatMap(box.text(in:)) }
-        #expect(await eventually { shown() == "Dinner with Noah and Sam at Lucia's" })
+        #expect(await eventually { Self.shown(box) == "Dinner with Noah and Sam at Lucia's" })
         #expect(card.words == "Dinner with Noah and Sam at Lucia's")
         #expect(card.open)
         // One that ends in a line break, which the field sends twice, and one over all the words.
         box.insertText(", 7 PM\n")
-        #expect(await eventually { shown() == "Dinner with Noah and Sam at Lucia's, 7 PM" })
+        #expect(await eventually { Self.shown(box) == "Dinner with Noah and Sam at Lucia's, 7 PM" })
         #expect(card.open)
         box.selectedTextRange = box.textRange(from: box.beginningOfDocument, to: box.endOfDocument)
         box.insertText("Lunch\nwith Sam")
-        #expect(await eventually { shown() == "Lunch with Sam" })
+        #expect(await eventually { Self.shown(box) == "Lunch with Sam" })
         #expect(card.words == "Lunch with Sam")
         #expect(card.open)
     }
@@ -112,13 +111,39 @@ struct ChatEditRulesTests {
         card.motion = NudgeMotion.settle
         for wait in [0, 2, 5, 10, 15, 20, 30, 40, 60, 80, 120] {
             withAnimation(card.motion) { card.open = true }
+            // Once the box holds the card's words: until it's drawn, a Return is still for your message.
+            #expect(await eventually { Self.shown(box) == card.words })
             try await Task.sleep(for: .milliseconds(wait))
             card.seen = []
             box.insertText("\n")
-            #expect(await eventually { !card.open && card.height == closed }, "After \(wait) ms")
+            // Drawn closed, with your message back in it: opened again before that, the next Return came too soon.
+            #expect(
+                await eventually { !card.open && Self.shown(box) == "Hi" && card.height == closed }, "After \(wait) ms")
             #expect(card.seen.allSatisfy { $0 <= max(open, closed) }, "After \(wait) ms: \(card.seen)")
             #expect(card.words == "Dinner with Noah")
         }
+    }
+
+    /// Return works in a box opened again right after the last one. Break: the last Return's line break still in it, so
+    /// the next one looked like a paste and the box stayed open.
+    @MainActor @Test func returnWorksInABoxOpenedAgainAtOnce() async throws {
+        let card = OpenCard()
+        card.motion = NudgeMotion.settle
+        card.open = true
+        let window = try Self.show(card)
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.field(in: window)?.isFirstResponder == true && card.height > 0 })
+        let box = try #require(Self.field(in: window) as? any UITextInput)
+        try await Task.sleep(for: .milliseconds(200))
+
+        box.insertText("\n")
+        // As soon as it's closed, before that has been drawn.
+        for _ in 0..<1000 where card.open { await Task.yield() }
+        #expect(!card.open)
+        withAnimation(card.motion) { card.open = true }
+        #expect(await eventually { Self.shown(box) == card.words }, "The words, without the line break")
+        box.insertText("\n")
+        #expect(await eventually { !card.open && Self.shown(box) == "Hi" })
     }
 
     /// Return on empty words does nothing, to the box either. Break: a blank line left in it, or there for a moment.
@@ -185,6 +210,11 @@ struct ChatEditRulesTests {
             }
             .onAppear { typing = true }
         }
+    }
+
+    /// The words the box holds on screen.
+    @MainActor private static func shown(_ box: any UITextInput) -> String? {
+        box.textRange(from: box.beginningOfDocument, to: box.endOfDocument).flatMap(box.text(in:))
     }
 
     @MainActor private static func field(in view: UIView) -> UIView? {
