@@ -145,4 +145,21 @@ describe("Repeating in Coming up", () => {
     expect((await call(a, "POST", `/v1/friends/${june}/restore`)).statusCode).toBe(200);
     expect((await comingUp(a)).repeating.map(({ text }) => text)).toEqual(["Gym", "Call June", "Lunch"]);
   });
+
+  // Both saved for Jan 20 and then made to repeat on the 20th. Break: Jan 20 still said to be next after its promise was
+  // moved or its reminder deleted, though nothing is made for it again.
+  it("passes over a first date you moved or deleted", async () => {
+    const a = await signedUp("America/New_York");
+    const june = await friend(a, "June");
+    const monthly = { every: "month", monthDay: 20, startsOn: "2027-01-20" };
+    const fromBubbleId = (await make(a, { text: "Dinner", day: "2027-01-20", friendIds: [june] })).json<{ id: string }>().id;
+    await repeats(a, "Dinner", [june], monthly, { fromBubbleId });
+    const saved = await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Pay rent", happensOn: "2027-01-20" });
+    const fromReminderId = saved.json<{ id: string }>().id;
+    await repeats(a, "Pay rent", [], monthly, { fromReminderId });
+    expect(await repeating(a)).toEqual(["Dinner 2027-01-20", "Pay rent 2027-01-20"]);
+    await move(a, fromBubbleId, "2027-01-25");
+    expect((await call(a, "DELETE", `/v1/reminders/${fromReminderId}`)).statusCode).toBeLessThan(300);
+    expect(await repeating(a)).toEqual(["Dinner 2027-01-25", "Pay rent 2027-02-20"]);
+  });
 });
