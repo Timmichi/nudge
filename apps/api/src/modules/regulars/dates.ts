@@ -39,7 +39,8 @@ export interface Regular {
   // The days its promises or reminders are on now, from today on, soonest first, none in Recently deleted. A promise is
   // done here once it has nobody's answer to wait for, kept or called off.
   dates: { day: string; done: boolean }[];
-  // The days from today on that nothing more is made on: each one's own date and the day it's on now, deleted ones too.
+  // The days from today on that nothing more is made on: each one's own date and the day it's on now, deleted ones too,
+  // and the days of make-ups.
   taken: string[];
   // How a reminder's last 7 dates went: those whose day has ended, and today's once it's done. One you moved counts on
   // the day it is on now, and one you deleted doesn't count. A promise's aren't counted.
@@ -72,6 +73,13 @@ export interface Row {
   recent: { done: number; of: number };
 }
 
+// A repeat's own promises, their make-ups, and make-ups of those: the date each was made for and the day it's on now.
+const withPromises = (ruleId: string) => `
+  with recursive promised as (
+    select id, regular_day, day from bubbles where regular_id = ${ruleId}
+    union all
+    select b.id, b.day, b.day from promised join bubbles b on b.makes_up_for_bubble_id = promised.id)`;
+
 // Your rules, for `regularFrom`; more conditions go after it. $1 is you, $2 is today.
 export const REGULARS = `
   select g.id, g.text, g.details, g.counts_as, g.place, to_char(g.time, 'HH24:MI') as time, g.every, g.interval, g.weekdays, g.month_day,
@@ -86,9 +94,10 @@ export const REGULARS = `
        select b.day, not exists (select 1 from bubble_members p join friends f on f.id = p.friend_id
                                  where p.bubble_id = b.id and p.user_id = g.user_id and p.state = 'open' and f.deleted_at is null)
        from bubbles b where b.regular_id = g.id and b.deleted_at is null and b.day >= $2::date) d), '[]') as dates,
-    array(select d::text from (select regular_id, regular_day, day from reminders
-                               union all select regular_id, regular_day, day from bubbles) m, unnest(array[m.regular_day, m.day]) d
-          where m.regular_id = g.id and d >= $2::date) as taken,
+    array(${withPromises("g.id")}
+          select d::text from (select regular_day, day from reminders where regular_id = g.id
+                               union all select regular_day, day from promised) m, unnest(array[m.regular_day, m.day]) d
+          where d >= $2::date) as taken,
     (select json_build_object('done', count(l.done_at), 'of', count(*))
      from (select r.done_at from reminders r
            where r.regular_id = g.id and r.deleted_at is null and (r.day < $2::date or (r.day = $2::date and r.done_at is not null))
@@ -184,10 +193,10 @@ export const choiceOn = (day: string, remind: Remind, timeZone: string, now: Dat
 // its dates gets no second one.
 export async function makePromises(db: Db, { id: userId, timeZone }: Omit<Person, "daysAhead">, rule: Regular, days: string[], today: string, now: Date): Promise<void> {
   const made = await db.query<{ id: string; day: string }>(
-    `insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, place, regular_id, regular_day)
+    `${withPromises("$1")}
+     insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, place, regular_id, regular_day)
      select 'promise', $2, $3, $4, $4, d, d, $5, $6, $1, d from unnest($7::date[]) as d
-     where not exists (select 1 from bubbles b left join bubbles made_up on made_up.makes_up_for_bubble_id = b.id
-                       where b.regular_id = $1 and d in (b.day, made_up.day))
+     where not exists (select 1 from promised where promised.day = d)
      on conflict (regular_id, regular_day) where regular_id is not null do nothing
      returning id, day::text as day`,
     [rule.id, rule.text, rule.details, rule.countsAs, rule.time, rule.place, days],
