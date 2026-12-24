@@ -3,10 +3,11 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
-import { startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
+import { allToCome, movedLater } from "../../rules/reminders.js";
+import { nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
 import { addDays } from "../../rules/today.js";
 import { allYourFriends } from "../promises/store.js";
-import type { Db } from "../reminders/store.js";
+import { addPings, read, type Db, type StoredReminder } from "../reminders/store.js";
 import { changeRegular, repeatColumns, type ChangedRegular, type RegularChange } from "./change.js";
 import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
 import { nextOf } from "./shape.js";
@@ -20,9 +21,11 @@ export interface NewRegular {
   details: string;
   repeat: Repeat;
   remind: Remind;
+  // A saved reminder that becomes the first date; null: none.
+  fromReminderId: string | null;
 }
 
-// past_day: it starts before today. bad_request: it ends before its first date.
+// past_day: it starts before today. bad_request: it ends before its first date, or its reminder is done or repeats.
 export type MadeRegular = { status: "made" | "resent"; regular: Regular } | { status: "not_found" | "past_day" | "bad_request" };
 
 export interface RegularStore {
@@ -43,6 +46,21 @@ async function byAction(db: Db, userId: string, actionId: string, today: string)
   return found.rows[0] === undefined ? null : regularFrom(found.rows[0]);
 }
 
+// A saved reminder becomes the date `day` of the repeat just saved: its words, friend and pings are the repeat's, and it
+// keeps the pings already sent. makeDates then makes the others.
+async function becomeFirst(db: Db, person: Person, now: Date, first: StoredReminder, day: string, sent: NewRegular): Promise<void> {
+  await db.query(
+    `update reminders set regular_id = (select id from regulars where user_id = $2 and action_id = $3), regular_day = $4, day = $4,
+       happens_on = null, friend_id = $5, what = $6, details = $7,
+       undo = case when $8::text is null then undo || '{"ended": true}'
+                   else coalesce(undo, '{}') || jsonb_build_object('ended', true, 'movedAt', $8::text) end
+     where id = $1`,
+    [first.id, person.id, sent.actionId, day, sent.friendId, sent.text, sent.details, movedLater(first.day, day) ? now.toISOString() : null],
+  );
+  await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [first.id]);
+  await addPings(db, first.id, pingsOn(day, sent.remind).filter((ping) => allToCome(person.timeZone, [ping], now)));
+}
+
 export function createRegularStore(pool: pg.Pool): RegularStore {
   return {
     make(person, now, sent) {
@@ -52,10 +70,16 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
         const known = await byAction(db, person.id, sent.actionId, today);
         if (known !== null) return { status: "resent", regular: known };
         if (sent.repeat.startsOn < today) return { status: "past_day" };
-        const repeat = startingFrom(sent.repeat, sent.remind, person.timeZone, today, now);
-        if (repeat === null) return { status: "bad_request" };
         const friendIds = sent.friendId === null ? [] : [sent.friendId];
         if (!(await allYourFriends(db, person.id, friendIds))) return { status: "not_found" };
+        const first = sent.fromReminderId === null ? null : await read(db, person.id, sent.fromReminderId, true);
+        // A promise's own reminder goes with its promise.
+        if (sent.fromReminderId !== null && (first === null || first.deleted || first.promiseId !== null)) return { status: "not_found" };
+        if (first !== null && (first.done || first.regular !== null)) return { status: "bad_request" };
+        // Today's reminder made to repeat stays today's, also after its ping.
+        const fromToday = first?.day === today && nextDate(sent.repeat, today) === today;
+        const repeat = fromToday ? sent.repeat : startingFrom(sent.repeat, sent.remind, person.timeZone, today, now);
+        if (repeat === null) return { status: "bad_request" };
         await db.query(
           `with made as (
              insert into regulars (user_id, makes, every, interval, weekdays, month_day, starts_on, ends_on, text, details,
@@ -75,6 +99,8 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
             friendIds,
           ],
         );
+        const firstDay = nextDate(repeat, today);
+        if (first !== null && firstDay !== null) await becomeFirst(db, person, now, first, firstDay, sent);
         await makeDates(db, person, today, now);
         const regular = await byAction(db, person.id, sent.actionId, today);
         if (regular === null) throw new Error("a repeat just made can't be read");

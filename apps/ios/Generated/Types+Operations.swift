@@ -28406,7 +28406,7 @@ internal enum Operations {
     }
     /// Make a repeating reminder
     ///
-    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). 400 past_day when it starts before today, bad_request when it ends before its first date; 404 when the friend isn't yours.
+    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend or the reminder isn't yours, or the reminder is a promise's or deleted.
     ///
     /// - Remark: HTTP `POST /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
@@ -28497,6 +28497,8 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind`.
                     internal var remind: Operations.makeRegular.Input.Body.jsonPayload.remindPayload?
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/fromReminderId`.
+                    internal var fromReminderId: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -28508,6 +28510,7 @@ internal enum Operations {
                     ///   - time:
                     ///   - _repeat:
                     ///   - remind:
+                    ///   - fromReminderId:
                     internal init(
                         actionId: Swift.String,
                         makes: Operations.makeRegular.Input.Body.jsonPayload.makesPayload,
@@ -28516,7 +28519,8 @@ internal enum Operations {
                         details: Swift.String? = nil,
                         time: Swift.String? = nil,
                         _repeat: Components.Schemas.RepeatInput,
-                        remind: Operations.makeRegular.Input.Body.jsonPayload.remindPayload? = nil
+                        remind: Operations.makeRegular.Input.Body.jsonPayload.remindPayload? = nil,
+                        fromReminderId: Swift.String? = nil
                     ) {
                         self.actionId = actionId
                         self.makes = makes
@@ -28526,6 +28530,7 @@ internal enum Operations {
                         self.time = time
                         self._repeat = _repeat
                         self.remind = remind
+                        self.fromReminderId = fromReminderId
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
@@ -28536,6 +28541,7 @@ internal enum Operations {
                         case time
                         case _repeat = "repeat"
                         case remind
+                        case fromReminderId
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/content/application\/json`.

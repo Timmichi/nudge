@@ -19,11 +19,11 @@ Server
   - [x] **S3a.** The nightly job makes each rule's dates.
   - [x] **S3b.** `POST /regulars` saves a rule and makes its first dates.
   - [x] **S3c.** The tray, Coming up and Done know a repeating reminder.
-  - [ ] **S3d.** Change and stop a repeat:
+  - [x] **S3d.** Change and stop a repeat:
     - [x] one date keeps its day, and never lands on another of its repeat;
     - [x] `PATCH /regulars/:id`;
     - [x] Stop repeating and its Undo;
-    - [ ] `fromReminderId`: a saved reminder becomes the first date.
+    - [x] `fromReminderId`: a saved reminder becomes the first date.
   - [ ] **S3e.** `GET /repeats/preview`, and `GET /regulars` with how it's going.
 - [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:
   Gym with June every Tue makes the Tuesdays in the next 7 days, once, even with two runs at once; each date's
