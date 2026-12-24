@@ -84,10 +84,64 @@ describe("a talk reply that claims a save", () => {
   // say the date, and it can't be done before you do. Break: the offer taken for a claim, or the claim alone let through.
   it("lets through an offer that waits for you to tell it the date, and nothing wider", () => {
     expect(claimsSave("Add it on Ana's page. Or tell me the date and I'll make a reminder.")).toBe(false);
+    // With nudges left out (a break), the offer joins the sentence before it.
+    expect(claimsSave("Add it on Ana's page, or tell me the date and I'll make a reminder.")).toBe(false);
+    expect(claimsSave("I've added it to your reminders, or tell me the date and I'll make a reminder.")).toBe(true);
     expect(claimsSave("I'll make a reminder.")).toBe(true);
     expect(claimsSave("Tell me the date and I'll make a reminder. I'll set one for Friday.")).toBe(true);
     expect(claimsSave("You told me the date and I'll make a reminder.")).toBe(true);
     expect(claimsSave("Tell me more later. I'll make a reminder.")).toBe(true);
+  });
+
+  // The same offer in other words (fresh review, 2026-12-23). Break: an honest answer dropped for the can't-help line.
+  it.each([
+    "Ana's birthday isn't saved yet. Or tell me the date and I'll make a reminder for it.",
+    "Want a reminder too? Just tell me when it is, and I'll make one.",
+    "If you tell me when it is, I'll make a reminder.",
+    "Add it on Ana's page, or give me the date and I'll make a reminder.",
+    "If you give me the date, I'll set one up for you.",
+    "Or tell me her birthday and I will add a reminder for the week before!",
+    "You can also tell me the date, and I'll make you a reminder instead.",
+    "Once you tell me the date, I'll set you a reminder.",
+    "I'll make a reminder if you tell me the date.",
+    "I don't have a birthday for Ana. Let me know the date and I'll add a reminder.",
+    "Want a reminder? Tell me the date and I'll add it.",
+    "I can make a reminder for it. Tell me the date and I'll add it.",
+    "If you'd like a reminder, tell me the date and I'll add one.",
+    "Tell me the date and I'll make a reminder for 3 days before.",
+    "Tell me what time you'd like, and I'll set a reminder for Friday.",
+    "Let me know which day works and I'll set a reminder.",
+    "Happy to set a reminder. Tell me the date and I'll add it.",
+    "Do you want a reminder for Ana's birthday? It isn't saved. Tell me the date and I'll add it.",
+  ])("lets through %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
+  });
+
+  // Break: a claim let through because the answer also asks for something, or an offer of what the chat can't do (it saves
+  // no birthday and has no calendar).
+  it.each([
+    "I'll make a reminder for Friday.",
+    "Got it, I'll set one.",
+    "You didn't tell me the time, so I'll make a reminder for 9 AM.",
+    "No need to tell me the date, I'll make a reminder.",
+    "Tell me the date and I'll make a reminder, and I'll text Noah.",
+    "Tell me more, I've added the note, and I'll make a reminder.",
+    "Give me the date and I'll make one. Saved.",
+    "Ana's birthday isn't saved. Tell me the date and I'll add it.",
+    "I don't have a birthday for Ana. Tell me the date and I'll add one.",
+    "Want a reminder? Tell me the date and I'll add it to your calendar.",
+    "Want a reminder? Give me the date and I'll add it to Ana's page.",
+    "Tell me the date and I'll text Ana.",
+    // Asks for something else, or has its day already.
+    "Let me know how it goes, and I'll set a reminder for Friday at 9.",
+    "Let me know how it goes, and I'll set a reminder.",
+    "Let me know when you've talked, and I'll set a reminder for Friday.",
+    // The birthday is what "it" is: the reminder is only talked about.
+    "Ana's birthday isn't saved, and you have no reminder for it. Tell me the date and I'll add it.",
+    "I can't see a reminder for Ana's birthday. Tell me the date and I'll add it.",
+    "You have a reminder for dinner. Ana's birthday isn't saved. Tell me the date and I'll add it.",
+  ])("still catches %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
   });
 
   it.each(talk)("lets through %s", (reply) => {

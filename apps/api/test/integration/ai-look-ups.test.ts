@@ -258,6 +258,9 @@ describe("an answer made from look-ups", () => {
     const said = "Nothing planned for the next 14 days.";
     expect(await say(fake([uses(["days", { when: "" }]), talk(said)]).ai, "What's coming up?")).toMatchObject({ line: said });
     expect(await say(fake([uses(["days", { when: "" }]), talk("Nothing planned for the next 16 days.")]).ai)).toEqual({ outcome: "cannot_help" });
+    // Birthdays reach 92 days (tools.md, "days").
+    const none = "No birthdays saved for the next 3 months.";
+    expect(await say(fake([uses(["days", { when: "" }]), talk(none)]).ai, "Whose birthday is coming up?")).toMatchObject({ line: none });
   });
 
   // Break: a claim of a save let through because a look-up found something saved; or the plain answer dropped with it.

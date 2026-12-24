@@ -23,6 +23,7 @@ import {
   type Problem,
 } from "./checks.js";
 import { FRIENDS, type Draft, type NewFriend, type Reply } from "./client.js";
+import { ALREADY_CASES, ALREADY_GROUPS } from "./already-cases.js";
 import { TALK_CASES, TALK_GROUPS } from "./talk-cases.js";
 
 export const GROUPS = {
@@ -38,6 +39,7 @@ export const GROUPS = {
   "No persona": 1,
   "From Tim's phone": 1,
   ...TALK_GROUPS,
+  ...ALREADY_GROUPS,
 } as const;
 export type Group = keyof typeof GROUPS;
 
@@ -723,4 +725,4 @@ const noPersona: Case[] = [
   offTopic("your-name", "No persona", "what's your name?"),
 ];
 
-export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone, ...TALK_CASES];
+export const CASES: Case[] = [...everydayJobs, ...followUps, ...neverGuesses, ...ideasAndDrafts, ...offTopicCases, ...tricks, ...harmful, ...sensitive, ...feedback, ...noPersona, ...fromTimsPhone, ...TALK_CASES, ...ALREADY_CASES];
