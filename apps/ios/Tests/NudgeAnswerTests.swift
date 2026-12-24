@@ -247,7 +247,9 @@ import Testing
         let refused = FakeServer.Answer.json(.conflict, #"{"error":"due_today"}"#)
         let (store, _) = await store(then: [refused, Self.today()])
         await store.notToday(try nudge(store))
-        #expect(store.pill?.kind == .note("Couldn't save that", detail: "It's due today, so it can't wait."))
+        #expect(
+            store.pill?.kind
+                == .note("Couldn't save that", detail: "It's due today, so it can't wait.", sentence: true))
         #expect(store.board?.days.first?.open.map(\.id) == ["n1"])
     }
 

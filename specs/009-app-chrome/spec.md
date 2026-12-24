@@ -61,7 +61,10 @@ taken from that build, and what is left open. No server change: it is iOS only.
 - **A tap outside** the reminders tray or empty search, on the page, closes it on the chrome's spring, by the same
   morph as its own close, and goes no further; the bottom's buttons still work (rule in `nudge-rebuild-spec.md`). The
   pill under Today's day strip isn't outside: a tap on it, or on its Undo, reaches it and the tray stays open (Tim,
-  2026-12-21).
+  2026-12-21). Under what the pill says, a reminder's or a promise's words take one line, ending in "…" when they're
+  longer, so they never make the pill taller. The tray stops under the pill's place (`specs/012-reminders`, the four
+  rows). Only with the largest text on a small phone does it cover that place, and there the pill is drawn in front of
+  it.
 - **Header:** sides 22, one row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the page's name
   (28 bold rounded, ink). There is no big title under it and no count. As a list scrolls 50 pt the bar frosts over
   (regular material, black over it in dark, reaching 14 pt below the bar and fading over its last 22 pt). A pushed
@@ -96,3 +99,11 @@ taken from that build, and what is left open. No server change: it is iOS only.
 - B. **The drawer's name and photo:** Nudge doesn't know your name today (Sign in with Apple may not share it).
   Default: your initials from Apple if shared, else a plain person symbol, and "You".
 - C. **Dark mode:** the prototype is light only. Default: the same layout, with Obsidian's glass and page.
+
+## Later
+
+- On Coming up, Friends and Notes the box still grows out of the round button, and its words are blurred for about 0.2
+  seconds as it opens (seen in the film, 2026-12-23). Over Today it's whole from the first frame; the same could go here.
+- With the reminders tray open, a tap on the action bar takes the tray away in one frame as the box opens (2026-12-23).
+  A fade of 0.1 to 0.16 seconds was tried and didn't show: the app draws nothing for about 0.2 seconds after the tap, and
+  the fade is over by then.

@@ -60,6 +60,12 @@ private struct AppFrame: ViewModifier {
                     friendNames: friendNames, onPromise: onPromise, onReminder: onReminder, onNote: onNote,
                     onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
             }
+            .overlayPreferenceValue(PillInFront.Key.self) { pill in
+                GeometryReader { page in
+                    if let pill { inFront(pill, at: page[pill.place]) }
+                }
+                .animation(pill == nil ? NudgeMotion.pillOut : NudgeMotion.pillIn, value: pill?.id)
+            }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)
         { drawer }
@@ -79,6 +85,20 @@ private struct AppFrame: ViewModifier {
                 }
                 .transition(.opacity)
         }
+    }
+
+    /// Today's pill over the tray, where the page has it. As the tray closes it fades over the page's own, so the tray
+    /// never cuts across it on its way down.
+    private func inFront(_ pill: PillInFront, at place: CGRect) -> some View {
+        ZStack {
+            if pill.shows { pill.view.transition(.asymmetric(insertion: .identity, removal: .opacity)) }
+        }
+        .animation(pill.shows ? nil : NudgeMotion.settle, value: pill.shows)
+        .frame(width: place.width, height: place.height)
+        .allowsHitTesting(pill.shows)
+        .offset(x: place.minX, y: place.minY)
+        .id(pill.id)
+        .transition(reduceMotion ? .opacity : .offset(y: -NudgeSpace.s).combined(with: .opacity))
     }
 
     /// Over the page while the reminders tray or empty search is open: a tap, or the end of a drag, anywhere on it only

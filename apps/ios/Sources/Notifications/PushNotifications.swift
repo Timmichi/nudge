@@ -71,6 +71,14 @@ import os
 
     /// Reads whether iOS allows notifications, and asks iOS for this phone's address when it does. Each open.
     func refresh() async {
+        #if DEBUG
+            // A UI test's own answer, whatever an earlier one told iOS.
+            let arguments = CommandLine.arguments
+            if arguments.contains("--notifications-on") || arguments.contains("--notifications-off") {
+                allowed = arguments.contains("--notifications-on")
+                return
+            }
+        #endif
         let settings = await center.notificationSettings()
         allowed = Self.allows(settings.authorizationStatus)
         guard allowed == true else { return }

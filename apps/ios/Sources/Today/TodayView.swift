@@ -253,7 +253,8 @@ struct TodayView: View {
                             if let pill {
                                 // A tap on it reaches it with the tray open; not while another tab hides Today.
                                 pill.view.toastFrame(
-                                    in: chrome, shown: !holding && chrome?.tab == .today, above: NudgeSpace.xs
+                                    in: chrome, shown: !holding && chrome?.tab == .today, above: NudgeSpace.xs,
+                                    overTray: pill.kind == "message"
                                 )
                                 .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
                                 .id(pill.kind)
@@ -269,6 +270,9 @@ struct TodayView: View {
                         // Only the pill animates; the bubbles move on their own, frame by frame. It springs in and eases
                         // out (the prototype's).
                         .animation(pill == nil ? NudgeMotion.pillOut : NudgeMotion.pillIn, value: pill?.id)
+                    }
+                    .overlay(alignment: .top) {
+                        PillPlace(chrome: chrome).padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
                     }
                     // While a bubble is held: "Drag onto an action", or "Let go: …", centred just under the day strip
                     // (Tim, 2026-12-13), where the pill above sits otherwise.

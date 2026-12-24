@@ -62,7 +62,9 @@ import Testing
         #expect(await store.switchReminder(saved, on: true, of: "p1") == nil)
         #expect(
             store.pill?.kind
-                == .note("Couldn't save that", detail: "Every reminder time has passed. Add a later one first."))
+                == .note(
+                    "Couldn't save that", detail: "Every reminder time has passed. Add a later one first.",
+                    sentence: true))
         let patches = zip(transport.requests, transport.bodies).filter { $0.0.path == "/v1/reminders/r1" }
             .compactMap { try? JSONSerialization.jsonObject(with: Data($0.1.utf8)) as? [String: AnyHashable] }
         #expect(patches.count == 3)
