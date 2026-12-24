@@ -76,6 +76,19 @@ struct ChatSaveRowTests {
         #expect(height(problem: problem, notNow: true) == height(problem: nil, notNow: true))
     }
 
+    /// Break: "Promi" with "se it" under it, squeezed beside Not now; or Not now making the card shorter.
+    @Test(arguments: [DynamicTypeSize.accessibility1, .accessibility3, .accessibility5])
+    func notNowGetsItsOwnLineAtTheAccessibilitySizes(_ size: DynamicTypeSize) {
+        func tall(_ view: some View) -> CGFloat {
+            UIHostingController(rootView: view.dynamicTypeSize(size))
+                .sizeThatFits(in: CGSize(width: 310, height: 2000)).height
+        }
+        let both = tall(ChatOfferButtons("Promise it", notNow: false, onSave: {}, onNotNow: {}))
+        let save = tall(NudgeButton("Promise it", systemImage: "checkmark") {})
+        #expect(both == save + NudgeSpace.s + tall(NudgeButton("Not now", kind: .soft) {}))
+        #expect(height(problem: nil, notNow: true, size: size) == height(problem: nil, size: size))
+    }
+
     /// At the largest text sizes the words get lines of their own, so the card grows.
     /// Break: the words squeezed beside the links and cut off.
     @Test func theLargestTextIsNotCutOff() {

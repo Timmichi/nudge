@@ -446,7 +446,7 @@ struct ChatSheet: View {
         HStack(spacing: NudgeSpace.s) {
             NudgeMark(size: 18)
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
-                .lineLimit(1).minimumScaleFactor(0.6)
+                .lineLimit(1).minimumScaleFactor(0.3)
             Spacer(minLength: 0)
             // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
             // Unseen rather than gone, so what it opened stays put.
