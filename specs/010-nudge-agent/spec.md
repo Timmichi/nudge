@@ -836,7 +836,16 @@ is reported to Sentry by name.
   the user's words for each day and time as typed ("Sunday", "the 3rd", "tomorow", "7") and, beside them, the date
   and HH:MM it read them as. The server reads the words itself in the user's time zone. When the two dates differ, or
   the server can't read the words, the card has no day and asks "Which day…?" like any card without one; never one of
-  the two picked quietly. A time the words can't mean is left off the same way. A promise's day is today or later; a
+  the two picked quietly. In one case it doesn't ask and the server's date is used: the words are one plain weekday
+  ("Friday", "fri", "on Friday", "this Friday") the user typed in this message, nothing else in the message names
+  another day or moves it, and the model's date is the day right before or after the server's. That is the model
+  miscounting across the end of a month ("Friday" on Wed, Dec 30, 2026 read as Jan 2). A date further off still asks:
+  after "dinner next week", a "Friday" can rightly be the later one. So do "next Friday", "before Friday", dates, months,
+  a message with two different days ("Friday or Saturday"), and a weekday from an earlier message, an open card or a
+  note, whenever the dates differ; and a "Friday" that follows a "before" or "after" in the user's own messages ("Call
+  Noah the day after the party", then "Friday"). This goes for a card's day and a ping's, and pings counted from the
+  card's day follow the server's date. Nudge's own words that name the model's wrong day are dropped for the server's
+  line. A time the words can't mean is left off the same way. A promise's day is today or later; a
   ping or a reminder's day already past is left off, and a reminder left with no day, or with a time the user gave lost this way, asks "When do you want the
   reminder?", so one past ping never costs the whole answer (a reminder with a day and no time has no ping and
   asks nothing). The card shows the day it chose ("Today", "Sun 27",

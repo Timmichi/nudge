@@ -241,12 +241,55 @@ export function pingDayFor(said: string, today: string, cardDay: string | null):
 
 // The day code read from the words, checked against the date the model read them as: code's when they agree or the
 // model gave none; null when they disagree or code can't read the words, so the card asks which day (Tim, 2026-12-20:
-// dates are worked out by code, and never silently one of two).
+// dates are worked out by code, and never silently one of two). The one exception is `miscounted`.
 // A month alone said in that month is today for code and its 1st for the model (the prompt says a month alone is its
 // 1st), so `alsoRead` (monthFirstIfThisMonth) is the one other date the model may have read.
 export function agreedDay(read: string | null, modelRead: string | null, alsoRead: string | null = null): string | null {
   if (read === null) return null;
   return modelRead === null || modelRead === read || modelRead === alsoRead ? read : null;
+}
+
+// A message's words, plain ("1/8" stays one).
+const wordsOf = (text: string): string[] => text.toLowerCase().split(/[^\p{L}\p{N}/]+/u).filter((word) => word !== "");
+
+// Whether the model's date is its own miscount, so code's is kept (spec 010, "Days and times come from code"): it's the
+// day right before or after code's ("Friday" on Wed, Dec 30, 2026 read as Jan 2), and `said` is one plain weekday
+// ("Friday", "fri", "on Friday", "this Friday") typed in this message, the last of `yours`, with nothing else in it that
+// names another day or moves this one, and no "the day after" in your messages up to it. A date further off may be right:
+// "next week" was said a message ago (all from /code-review).
+export function miscounted(modelRead: string, said: string, yours: string[], today: string): boolean {
+  const name = spoken(said).replace(/^this /, "");
+  const weekday = WEEKDAYS.get(name);
+  const day = weekday === undefined ? null : dayFor(name, today);
+  if (day === null || Math.abs(dayNumber(modelRead) - dayNumber(day)) !== 1) return false;
+  // The model's own word counts too, for a typo it copied ("firday").
+  const copied = wordsOf(said).at(-1);
+  const isIt = (word: string): boolean => WEEKDAYS.get(word) === weekday || word === copied;
+  const message = yours.at(-1) ?? "";
+  const typed = wordsOf(message);
+  if (!typed.some(isIt)) return false;
+  // "before our Friday dinner", or "the day after the party", then "Friday" when Nudge asks when the party is.
+  const upToIt = [...yours.slice(0, -1).flatMap(wordsOf), ...typed.slice(0, typed.findLastIndex(isIt))];
+  if (upToIt.some((word) => ["before", "after", "prior", "later"].includes(word))) return false;
+  // A date in figures: "2027-01-02", "1.2".
+  if (/\d[-.]\d/.test(message)) return false;
+  // "text" is a letter off "next" ("send Noah a text Friday").
+  const words = typed.map((word) => (isIt(word) ? name : word === "text" ? word : typoFixed(word)));
+  // More words the model may leave out of the day's: "a week from Friday", "the Friday after next", "the second", "New
+  // Year's Eve". "Remind me the day before" is a ping, so it moves nothing.
+  const moved = new RegExp(
+    `\\b(from|last|following|not) (this )?${name}\\b|\\bthe ${name} after\\b|(?<!\\bremind me )\\bthe day (before|after)\\b|` +
+      "(?<!\\bthis )\\b(week|month)s?\\b|\\beve\\b|\\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\\w+(teenth|tieth))\\b",
+  );
+  if (moved.test(words.join(" "))) return false;
+  // Up to 4 words in a row that code reads as another day ("next friday", "saturday", "the 8th", "in 2 weeks"). A month
+  // alone isn't one: June is also a friend.
+  const another = (part: string[]): boolean => {
+    if (!part.every((word) => SAID_AS.has(word) || /^\d/.test(word)) || MONTHS.has(part.join(" "))) return false;
+    const read = dayFor(part.join(" "), today);
+    return read !== null && read !== day;
+  };
+  return !words.some((_, i) => [1, 2, 3, 4].some((count) => another(words.slice(i, i + count))));
 }
 
 // The 1st of this month when the words are the month we're in alone ("in December" said in December), else null.

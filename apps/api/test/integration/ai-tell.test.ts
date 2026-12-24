@@ -277,6 +277,23 @@ describe("tell", () => {
     expect(half).not.toHaveProperty("guessed.time");
   });
 
+  // Spec 010, "Days and times come from code": "Friday" typed on Wed, Dec 30 is Jan 1, though the model wrote Jan 2.
+  // Break: the message you typed never reaching the check, so the card asks which day.
+  it("keeps the day of a weekday you typed when the model is a day off", async () => {
+    const user = await newUser();
+    const now = new Date("2026-12-30T20:00:00Z");
+    const say = async (text: string, turns: TellAsk["turns"] = []) => {
+      const friday = { ...dinner, details: "", friends: [who("Noah", "f1")], day: "Friday", dayAsDate: "2027-01-02", pings: [] };
+      const asked = { ...ask(text), turns, today: "2026-12-30", date: "2026-12-30", clock: now };
+      return tell(fakeAnthropic(message(cards(friday))).ai, pool, user, asked, randomUUID(), now);
+    };
+    expect(await say("Dinner with Noah Friday at 7")).toMatchObject({ answer: { cards: [{ day: "2027-01-01", needed: [] }] } });
+    expect(await say("Dinner with Noah at 7")).toMatchObject({ answer: { cards: [{ day: null, needed: ["day"] }] } });
+    // "Friday" says when the party is, and the message before says the call is the day after it (from /code-review).
+    const party = [{ from: "you" as const, text: "Call Noah the day after the party" }, { from: "nudge" as const, text: "When's the party?" }];
+    expect(await say("Friday", party)).toMatchObject({ answer: { cards: [{ day: null, needed: ["day"] }] } });
+  });
+
   // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,
   // "tonight" has no time, and a reminder with a day and no time has no ping, as one made by hand (Tim, 2026-12-22),
   // whatever the model would have picked; words code can't read ask which day. Break: the model's date or time used, or

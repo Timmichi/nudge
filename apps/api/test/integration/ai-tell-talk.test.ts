@@ -132,6 +132,23 @@ describe("a talk answer", () => {
     expect((await results(user.id)).sort()).toEqual(["bad_answer", "ok"]);
   });
 
+  // Spec, "Days and times come from code": the card says Fri, Jan 1 though the model wrote Jan 2, so words with the model's
+  // day give way to Nudge's own line (from /code-review). Break: "Make it a promise for Jan 2?" over a card for Jan 1.
+  it("drops words that name the day the model miscounted", async () => {
+    const user = await newUser();
+    const now = new Date("2026-12-30T20:00:00Z");
+    const say = (words: string) => {
+      const asked = { ...ask("maybe dinner with Priya friday?"), today: "2026-12-30", date: "2026-12-30", clock: now };
+      return tell(talking(words, [{ ...dinner, day: "friday", dayAsDate: "2027-01-02" }]).ai, pool, user, asked, randomUUID(), now);
+    };
+    const card = { day: "2027-01-01", needed: [] };
+    const fine = "Sounds fun. Make it a promise for Friday?";
+    expect(await say(fine)).toMatchObject({ line: fine, answer: { kind: "talk", cards: [card] } });
+    for (const words of ["Make it a promise for Jan 2?", "Make it a promise for January 2nd?", "Sounds fun. Make it a promise for Saturday?"]) {
+      expect(await say(words)).toMatchObject({ line: "Here's a plan for Priya.", answer: { kind: "cards", cards: [card] } });
+    }
+  });
+
   // Spec: Nudge asks only for what's missing ("Who is Lily?", "Which day…?"), also under an offer (from /code-review).
   // Break: an offered card with a stranger on it, and nobody asks who.
   it("asks who a name is when an offered card has a stranger on it", async () => {
