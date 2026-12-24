@@ -299,3 +299,5 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - A mark on each ping picked by hand. Until then the server guesses from the times (Smaller rules), so a ping picked at
   the promise's own time counts as the default, and a default a move shifted counts as picked.
 - A line on the New promise card when a time picked by hand ends up after the promise (its day moved earlier).
+- A paste that ends in a line break, in a new reminder's title, counts as Return and moves on (seen 2026-12-23). In the
+  chat it's a space (`specs/010-nudge-agent`, "Changing a card by hand"); the title should do the same.

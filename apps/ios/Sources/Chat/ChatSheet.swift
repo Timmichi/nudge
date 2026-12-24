@@ -24,6 +24,8 @@ struct ChatSheet: View {
     let close: () -> Void
     /// The box has the keyboard, for your message or, while a card's words or Details are open, for them.
     @FocusState private var typing: Bool
+    /// In a feedback card's own field, not the box.
+    @FocusState private var typingFeedback: Bool
     /// It had it when they opened: ✓, × and Return leave it up.
     @State private var wasTyping = false
     @State private var suggestions: [String] = []
@@ -69,6 +71,7 @@ struct ChatSheet: View {
     /// The chat is scrolling itself to the newest exchange. On the way it's briefly far from its end, which is no
     /// reason for ⌄, or for counting the answer as new.
     @State private var following = false
+    @State private var drag = DragRule()
     @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
@@ -180,14 +183,26 @@ struct ChatSheet: View {
                 height = $0
                 viewport = max(viewport, height)
             }
-            .scrollDismissesKeyboard(.interactively)
+            // The chat puts the keyboard away itself, below. iOS's own drag dropped it in one frame as you let go, the
+            // box came down alone, and at each step under the finger the whole chat was built again.
+            .scrollDismissesKeyboard(.never)
             .onScrollGeometryChange(for: [CGFloat].self) { geometry in
                 [
                     geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY,
                     // Only to hear when the keyboard's room is there.
                     geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom,
+                    geometry.contentOffset.y,
                 ]
             } action: { _, sizes in
+                // With a Bluetooth keyboard there's nothing to put away, and the box keeps taking your typing.
+                if drag.moved(to: sizes[2], fromBottom: sizes[0]), bottomInset > Self.keyboardFloor {
+                    // Just after the scroll's own step. Within it the box went down at once, without the keyboard's
+                    // motion, and the keyboard covered it as it left (7 of 8 slow drags on film; 0 of 8 this way).
+                    Task {
+                        typing = false
+                        typingFeedback = false
+                    }
+                }
                 // Any sooner, the exchange gets short before the keyboard's room is there, and the chat slides back.
                 // Until it's short, its empty end is no reason for ⌄.
                 if viewport > height {
@@ -198,6 +213,7 @@ struct ChatSheet: View {
             }
             .onScrollPhaseChange { before, phase, context in
                 if phase == .idle || phase == .interacting { following = false }
+                drag.held(phase == .interacting, at: context.geometry.contentOffset.y)
                 // "Earlier" asks for a line a short history can't bring down to the box. iOS stops at the top, and
                 // asked again the next time anything changed, which moved the chat: the top is where it stays.
                 let top = context.geometry.contentOffset.y + context.geometry.contentInsets.top
@@ -339,8 +355,7 @@ struct ChatSheet: View {
     /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
     /// while a tray is open they keep their place under it, so nothing above moves.
     private var bottom: some View {
-        // Off while the box is an editor, and as the chat closes: Today's own chips come up behind them.
-        let chipsOff = store.edit?.typed == true || closing
+        let typed = store.edit?.typed == true
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 // Back to the newest at the row's right end (spec 010); hidden with the row while the box is an editor.
@@ -350,13 +365,13 @@ struct ChatSheet: View {
                     onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
                     onNote: { store.say("Notes are coming soon") }
                 )
-                .opacity(chipsOff ? 0 : 1)
-                .allowsHitTesting(!chipsOff)
+                .opacity(typed ? 0 : 1)
+                .allowsHitTesting(!typed)
                 // Under a tray their glass lit up as a finger took its ×.
                 .environment(\.nudgeGlassReacts, store.edit == nil)
-                .accessibilityHidden(chipsOff)
+                .accessibilityHidden(typed)
                 // Gone before the editor is over them: fading as it came, they showed through it.
-                .animation(chipsOff ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: chipsOff)
+                .animation(typed ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: typed)
                 if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
@@ -370,6 +385,8 @@ struct ChatSheet: View {
             .padding(NudgeChrome.keyboardInset)
             .fixedSize(horizontal: false, vertical: true)
             .offset(y: toRise)
+            // Gone at once as the chat closes: Today's own chips and pill come up here, and both showed.
+            .animation(.easeOut(duration: 0.1)) { $0.opacity(closing ? 0 : 1) }
             .accessibilityHidden(store.edit?.typed == false)
             // Read again as a part closes: a spoken message's tidied words can change the box under a tray.
             .onGeometryChange(for: CGFloat?.self) { [open = store.edit != nil] in
@@ -684,7 +701,9 @@ struct ChatSheet: View {
                         words
                     } set: {
                         store.editFeedback(id, words: $0)
-                    }, axis: .vertical)
+                    }, axis: .vertical
+                )
+                .focused($typingFeedback)
             }
         } footer: {
             NudgeButton("Send feedback", systemImage: "paperplane") {

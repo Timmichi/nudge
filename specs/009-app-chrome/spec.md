@@ -96,3 +96,11 @@ taken from that build, and what is left open. No server change: it is iOS only.
 - B. **The drawer's name and photo:** Nudge doesn't know your name today (Sign in with Apple may not share it).
   Default: your initials from Apple if shared, else a plain person symbol, and "You".
 - C. **Dark mode:** the prototype is light only. Default: the same layout, with Obsidian's glass and page.
+
+## Later
+
+- On Coming up, Friends and Notes the box still grows out of the round button, and its words are blurred for about 0.2
+  seconds as it opens (seen in the film, 2026-12-23). Over Today it's whole from the first frame; the same could go here.
+- With the reminders tray open, a tap on the action bar takes the tray away in one frame as the box opens (2026-12-23).
+  A fade of 0.1 to 0.16 seconds was tried and didn't show: the app draws nothing for about 0.2 seconds after the tap, and
+  the fade is over by then.
