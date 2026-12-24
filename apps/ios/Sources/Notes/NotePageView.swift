@@ -20,8 +20,7 @@ struct NotePageView: View {
     @State private var typing = false
     /// The page has stopped growing out of the button or the row.
     @State private var grown = false
-    /// The row over the keyboard shows. Follows `typing` in an animation of its own: the keyboard's focus changes
-    /// without one.
+    /// The row over the keyboard shows.
     @State private var writing = false
     /// Done or back was tapped: nothing brings the keyboard back.
     @State private var leaving = false
@@ -62,7 +61,9 @@ struct NotePageView: View {
         }
         .onChange(of: typing) { _, now in
             guard !leaving else { return }
-            withAnimation(NudgeMotion.settle) { writing = now || listening }
+            // Its room is there at once, only its look settles: iOS scrolls the cursor over it when the keyboard is up, and
+            // room that comes later would hide the line you type on.
+            writing = now || listening
         }
         // The keyboard goes once the microphone is on, and comes back after ✓ or ✕ to change the words.
         .onChange(of: listening) { _, now in if !leaving { typing = !now } }
@@ -174,6 +175,7 @@ struct NotePageView: View {
         }
         .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.m)
         .animation(NudgeMotion.settle, value: said)
+        .animation(NudgeMotion.settle, value: writing)
         .task(id: said) {
             guard said != nil else { return }
             try? await Task.sleep(for: NudgeMotion.undoWindow)

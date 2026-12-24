@@ -105,14 +105,24 @@ import UIKit
         #expect(page.text == "Priya moved\nNoah called")
     }
 
-    // Break: typing on under the keyboard, or below the end of the page, in a long note.
-    @Test func aLongNoteKeepsTheCursorInSight() async throws {
+    // Break: typing on under the keyboard, or below the end of the page, in a long note. Or a word that goes on to the
+    // next line, or Return, taking the cursor out of sight until the next letter. Or a letter typed right after the tap,
+    // on a phone that's busy while the keyboard comes up.
+    @Test(arguments: [false, true]) func aLongNoteKeepsTheCursorInSight(busy: Bool) async throws {
         let words = String(repeating: "Noah called, he starts on Tuesday. ", count: 80)
         let (screen, _, field) = try await open(words)
         defer { screen.window.isHidden = true }
         field.keyboard(up: true)
-        for typed in ["\n", "Priya", "\n", "\n"] {
+        for typed in [
+            "We ", "can ", "only ", "wait ", "and ", "see ", "what ", "he ", "says ", "\n", "Priya", "\n", "\n",
+        ] {
             field.insertText(typed)
+            for _ in 1...50 where busy && !screen.keyboardIsUp {
+                usleep(200_000)
+                try await Task.sleep(for: .milliseconds(1))
+            }
+            // The page moves a frame later: until then the cursor is where it was.
+            try await Task.sleep(for: .milliseconds(100))
             #expect(await eventually { screen.cursorIsInSight }, "After typing \(typed.debugDescription)")
         }
     }

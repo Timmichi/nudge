@@ -37,6 +37,8 @@ import Testing
     let server = FakeServer([.json(.ok, #"{"notes":[],"more":false}"#)])
     let notes: NoteListStore
     let window: UIWindow
+    /// iOS has said the keyboard is up. It scrolls to the cursor then.
+    private(set) var keyboardIsUp = false
 
     init() async throws {
         let api = APIClient.make(
@@ -47,15 +49,19 @@ import Testing
             rootView: Screen(
                 opened: opened, notes: notes, friends: FriendsStore(api: api), chrome: chrome, keyboard: keyboard))
         window.makeKeyAndVisible()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(keyboardCameUp), name: UIResponder.keyboardDidShowNotification, object: nil)
         await notes.load()
         try await Task.sleep(for: .milliseconds(200))
     }
+
+    @objc private func keyboardCameUp() { keyboardIsUp = true }
 
     /// The field on the page.
     var field: NoteTextView? { Self.field(in: window) }
 
     private static func field(in view: UIView) -> NoteTextView? {
-        view as? NoteTextView ?? view.subviews.lazy.compactMap(field).first
+        view as? NoteTextView ?? view.subviews.reduce(nil) { $0 ?? field(in: $1) }
     }
 
     /// The cursor is on the page's visible part, above the keyboard.
@@ -78,7 +84,7 @@ import Testing
     /// The field with the keyboard.
     func typingIn(_ view: UIView? = nil) -> UIView? {
         let view = view ?? window
-        return view.isFirstResponder ? view : view.subviews.lazy.compactMap { [self] in typingIn($0) }.first
+        return view.isFirstResponder ? view : view.subviews.reduce(nil) { $0 ?? typingIn($1) }
     }
 
     /// The page is still growing out of the button or its row, or shrinking back.
@@ -107,6 +113,6 @@ import Testing
     }
 
     private static func pages(_ controller: UIViewController?) -> UINavigationController? {
-        controller as? UINavigationController ?? controller?.children.lazy.compactMap(pages).first
+        controller as? UINavigationController ?? controller?.children.reduce(nil) { $0 ?? pages($1) }
     }
 }
