@@ -1015,6 +1015,8 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
   frame (filmed 2026-12-23, also in the app before the redesign). It isn't the drag's doing; the cause isn't found yet.
 - "Not now", when Nudge asks to use AI, swaps the question for its line in one frame (filmed 2026-12-23). It should fade,
   as the chat's other changes do.
+- A slow drag that starts on a card's "Counts as" row doesn't move the chat, so it doesn't put the keyboard away: that
+  row is iOS's own menu, which keeps the finger (filmed 2026-12-23, the same before the chat put the keyboard away).
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
 - A paid tier with more AI (Q18).
 - A quick reply under an older set of ideas: today it's read as after the newest set, so "Only texts" under "3 ideas
