@@ -148,10 +148,11 @@ public struct FaceRow: View {
         }
         .buttonStyle(.plain)
         .opacity(full ? 0.4 : 1)
-        .disabled(full)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Add a friend")
         .accessibilityAddTraits(.isButton)
+        // After the lines above, or VoiceOver would still offer it at five.
+        .disabled(full)
     }
 }
 

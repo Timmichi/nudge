@@ -40,7 +40,9 @@ struct PromiseSheet: View {
     @State private var typing = false
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
-    /// The friend list shows, from ＋ Add, slid in over the card.
+    /// "Who else?" shows over the day, time and counts as, from ＋ Add.
+    @State private var adding = false
+    /// Its More: the whole friend list, slid in over the card.
     @State private var pickingFriends = false
     /// The card was short when the friend list opened, and goes back to short.
     @State private var wasShort = false
@@ -222,6 +224,7 @@ struct PromiseSheet: View {
                     next.friendIds =
                         draft.friendIds.filter(picked.contains) + picked.filter { !draft.friendIds.contains($0) }
                     draft = next
+                    adding = false
                     showFriendList(false)
                 }
                 .keepsSheetHeight()
@@ -337,6 +340,15 @@ struct PromiseSheet: View {
                 }
                 if !friends.isEmpty { countsAs }
             }
+            .allowsHitTesting(!adding).accessibilityHidden(adding)
+            // Gone once "Who else?" has faded in over them, or they would show through it as More slides in. Back at
+            // once, under it, as it fades out.
+            .opacity(adding ? 0 : 1)
+            .animation(adding ? .easeOut(duration: 0.1).delay(0.3) : nil, value: adding)
+            // Laid over the rows, which keep their place, so it has their height and nothing moves. Taps go through it to
+            // them from the moment Done is tapped, while it's still fading out.
+            .overlay { whoElse.opacity(adding ? 1 : 0).allowsHitTesting(adding).accessibilityHidden(!adding) }
+            .animation(NudgeMotion.settle, value: adding)
             if promise == nil {
                 FieldGroup {
                     RemindMeRow(
@@ -485,9 +497,35 @@ struct PromiseSheet: View {
         FaceRow(
             faces: PromiseFaces.faces(friends, renewing: renewing) { photos.photo(for: $0) },
             // On the short card a tap does nothing, so a stray tap there can't take anyone off.
-            onTap: detailsShown ? { openMenu($0) } : nil, add: { showFriendList(true) }
+            onTap: detailsShown ? { openMenu($0) } : nil, add: { adding = true }
         )
         .accessibilityElement(children: .contain).accessibilityIdentifier("promise-faces")
+    }
+
+    /// "Who else?": your closest four who aren't on it, then More.
+    private var whoElse: some View {
+        WhoElseCard(
+            friends: PromiseFaces.addable(friendList.all, on: draft.friendIds) { photos.photo(for: $0) },
+            full: draft.friendIds.count >= FriendPicker.most,
+            none: friendList.all.isEmpty ? NewPromiseWho.noFaces(friendList.state) : "All your friends are on it.",
+            tap: putOn, more: { showFriendList(true) }, done: { adding = false }
+        )
+        .accessibilityElement(children: .contain).accessibilityIdentifier("who-else")
+        .task(id: adding) { if adding, friendList.all.isEmpty { await friendList.load() } }
+    }
+
+    /// One tap in "Who else?" puts a friend on. The faces are still there for a moment as they fade at five.
+    private func putOn(_ id: String) {
+        guard !draft.friendIds.contains(id), draft.friendIds.count < FriendPicker.most else { return }
+        remember(id)
+        draft.friendIds.append(id)
+    }
+
+    /// A friend from your list has a face on the card.
+    private func remember(_ id: String) {
+        guard let friend = friendList.all.first(where: { $0.id == id }), !known.contains(where: { $0.id == id })
+        else { return }
+        known.append(.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open"))
     }
 
     /// The friend list, sliding in as the sheet grows to full height, or back out to the card as it was.
@@ -644,9 +682,7 @@ struct PromiseSheet: View {
     /// A tap on a face: picks it or takes it off, and the card's friends follow.
     private func tapFace(_ id: String) {
         whoPick.tap(id)
-        if let friend = friendList.all.first(where: { $0.id == id }), !known.contains(where: { $0.id == id }) {
-            known.append(.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open"))
-        }
+        remember(id)
         var next = draft
         next.friendIds = whoPick.friendIds
         draft = next

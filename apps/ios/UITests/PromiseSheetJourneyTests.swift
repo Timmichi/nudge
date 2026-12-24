@@ -191,8 +191,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
 
         // Add Mia, then open the card again: short, with both faces, where a tap does nothing.
         faces.buttons["Add a friend"].tap()
-        app.buttons["Mia"].tap()
-        app.buttons["Done · 2 of 5"].tap()
+        app.otherElements["who-else"].buttons["Mia"].tap()
         XCTAssertTrue(mia.waitForExistence(timeout: 5), "Mia's face should join the row")
         let undo = app.buttons["saved-undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Adding Mia should save, with Undo")
@@ -226,19 +225,35 @@ final class PromiseSheetJourneyTests: XCTestCase {
         attachScreenshot(named: "faces-undone")
     }
 
-    /// Tim, 2026-12-23 (spec F4, "Everyone on a promise"): the friend list opens from the short card with a tick on who's
-    /// on it, and its Done brings the short card back as it was. Break: Done losing a pick, the list left
+    /// Tim, 2026-12-23 (spec F4, "Everyone on a promise"): ＋ Add shows "Who else?" over the day, time and counts as, and
+    /// nothing moves: the closest four, then More with everyone, ticked if they're on it. Break: the card moving as Add
+    /// opens or a friend joins, a tap on a face not putting them on, More's Done losing a pick, the list left
     /// squeezed after a drag down, or the card tall or moved after it.
     @MainActor
-    func testAddFromTheFriendList() throws {
+    func testAddFromWhoElseAndMore() throws {
         let app = try launchWithJeun()
-        try addFriend(app, "Mia")
+        let names = ["Mia", "Noah", "Leo", "Priya", "Ava", "Zoe"]
+        for name in names { try addFriend(app, name) }
         _ = try openLunchTomorrow(app)
         let faces = app.otherElements["promise-faces"]
+        let whoElse = app.otherElements["who-else"]
         let places = { [app.descendants(matching: .any)["title-words"].frame, app.buttons["Call it off"].frame] }
         let before = places()
+        let day = app.buttons["promise-day"].frame
         faces.buttons["Add a friend"].tap()
-        XCTAssertTrue(app.buttons["Done · 1 of 5"].waitForExistence(timeout: 5), "The list should tick who's on it")
+        XCTAssertTrue(whoElse.buttons["2 more friends"].waitForExistence(timeout: 5), "Four of six, then More")
+        sleep(1)
+        XCTAssertEqual(places(), before, "Who else? shouldn't move the card")
+        attachScreenshot(named: "who-else")
+        let next = try XCTUnwrap(names.first { whoElse.buttons[$0].exists })
+        whoElse.buttons[next].tap()
+        XCTAssertTrue(faces.buttons[next].waitForExistence(timeout: 5), "One tap should put \(next) on")
+        sleep(1)
+        XCTAssertEqual(places(), before, "The card shouldn't move as \(next) joins")
+
+        let hidden = try XCTUnwrap(names.first { $0 != next && !whoElse.buttons[$0].exists })
+        whoElse.buttons["1 more friend"].tap()
+        XCTAssertTrue(app.buttons["Done · 2 of 5"].waitForExistence(timeout: 5), "More should tick who's on it")
         // Dragged down to the short card's height, the list goes back up.
         sleep(1)
         let listTop = app.buttons["sheet-back"].frame
@@ -246,13 +261,29 @@ final class PromiseSheetJourneyTests: XCTestCase {
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
         sleep(2)
         XCTAssertEqual(app.buttons["sheet-back"].frame, listTop, "The list should stay at full height")
-        app.buttons["Mia"].tap()
-        attachScreenshot(named: "friend-list")
-        app.buttons["Done · 2 of 5"].tap()
-        XCTAssertTrue(faces.buttons["Mia"].waitForExistence(timeout: 5), "Mia should join the row")
+        app.buttons[hidden].tap()
+        attachScreenshot(named: "who-else-more")
+        app.buttons["Done · 3 of 5"].tap()
+        XCTAssertTrue(faces.buttons[hidden].waitForExistence(timeout: 5), "\(hidden) should join the row")
+        XCTAssertFalse(whoElse.exists, "Done in More should bring the day, time and counts as back")
         sleep(1)
         XCTAssertFalse(app.staticTexts["Details"].exists, "Opened short, the card should be short again")
         XCTAssertEqual(places(), before, "The card should be back where it was")
+
+        faces.buttons["Add a friend"].tap()
+        XCTAssertTrue(whoElse.buttons["Done"].waitForExistence(timeout: 5), "Add should show Who else? again")
+        XCTAssertFalse(whoElse.buttons["1 more friend"].exists, "With four others there is no More")
+        for name in names.filter({ !faces.buttons[$0].exists }).prefix(2) { whoElse.buttons[name].tap() }
+        XCTAssertTrue(waitUntil { !faces.buttons["Add a friend"].isEnabled }, "With five on it, Add should be off")
+        // Move is tapped by its place, with no wait, so the tap can land while "Who else?" is still fading out over it.
+        whoElse.buttons["Done"].tap()
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: day.maxX - 30, dy: day.midY)).tap()
+        let back = app.buttons["sheet-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Move tapped right after Done should open the Day page")
+        back.tap()
+        XCTAssertTrue(app.buttons["promise-day"].waitForExistence(timeout: 5), "Back should show the card's rows")
+        XCTAssertFalse(whoElse.exists, "Done should bring the day, time and counts as back")
+        attachScreenshot(named: "who-else-done")
     }
 
     /// Code review, 2026-12-16: once a move saves in place the sheet goes by the new day. Break: a promise moved to
