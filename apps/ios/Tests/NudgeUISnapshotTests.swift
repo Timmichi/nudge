@@ -436,9 +436,15 @@ struct NudgeUISnapshotTests {
             RepeatsRowStates([part]), named: "repeats-row-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    // The rows by themselves: with the rest of the card the picture is over 200 KB.
     @Test func repeatsRowLargestText() async throws {
+        let long = "Every 2 weeks on Mon, Wed, Fri"
         try await assertSnapshot(
-            RepeatsRowStates([.promise]), named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
+            FieldGroup {
+                RepeatsRow(RepeatsLine(value: "Every Tue"))
+                RepeatsRow(RepeatsLine(value: long, lit: true))
+                RepeatsRow(RepeatsLine(value: long, history: "Kept 9 of the last 12"))
+            }, named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
     }
 
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
