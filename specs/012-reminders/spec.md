@@ -37,6 +37,8 @@ reminders tray and Nudge's own notifications.
    too. Deleted, moved to a new day or made a promise, it leaves the tray at once, and that is saved after its swipes.
    The tray shows four rows and scrolls the rest: a drag that sets off up or down scrolls them wherever on a row it
    starts, and only one that sets off sideways swipes the row (Tim, 2026-12-23).
+   Swiped left to delete, the red also shows faintly through the row itself, coming and going with the red beside it;
+   the bin never shows through (Tim, 2026-12-23: "kind of like a hazy red").
    Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
    Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom", "Just me" or "No day · Just me"), and a
