@@ -345,13 +345,16 @@ import SwiftUI
         redraw()
     }
 
-    /// Its row has a reminder as its Undo gave it back, before Today is read again: a read that fails keeps this board.
-    /// One that had left the tray comes back with the read, in its place.
+    /// Its row has a reminder as its change or Undo left it, before Today is read again: a read that fails keeps this
+    /// board. One that had left the tray comes back with the read, in its place.
     func savedReminder(_ reminder: ReminderItem) {
         guard var board = serverBoard, let row = board.reminders.firstIndex(where: { $0.id == reminder.id })
         else { return }
         // A read started before this may have it on the other day: its answer no longer counts.
         readShown = readsStarted
+        var reminder = reminder
+        // How late it is comes only with Today, and on the same day it's as late as it was.
+        if reminder.day == board.reminders[row].day { reminder.daysLate = board.reminders[row].daysLate }
         board.reminders[row] = reminder
         serverBoard = board
         redraw()

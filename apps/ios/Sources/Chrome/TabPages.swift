@@ -52,7 +52,7 @@ struct ComingUpTab: View, Equatable {
             store: comingUp, photos: photos,
             friend: { id in friends.all.first { $0.id == id } },
             onOpen: { today.sheet = .card(.edit($0)) },
-            onOpenReminder: { today.editReminder($0) })
+            onOpenReminder: { today.editFromComingUp($0) })
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
