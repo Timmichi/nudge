@@ -66,11 +66,12 @@ export const RegularShape = z
 // The first day with one still to do, on or after `from`, the day its dates were read from: the soonest already made (one
 // you moved counts on its new day) or the first not made yet, which one skipped weeks ahead is; null once it has
 // stopped or ended.
-export function nextOf({ repeat, madeThrough, endedAt, dates }: Regular, from: string): string | null {
+export function nextOf({ repeat, madeThrough, endedAt, dates, made: madeDates }: Regular, from: string): string | null {
   if (endedAt !== null) return null;
   const made = dates.find((date) => !date.done)?.day ?? null;
   const notMadeFrom = madeThrough !== null && madeThrough >= from ? addDays(madeThrough, 1) : from;
-  const toMake = nextUnmade(repeat, notMadeFrom, dates.map((date) => date.day));
+  // One made weeks ahead from a saved reminder is already there, and a day you moved another to gets no second one.
+  const toMake = nextUnmade(repeat, notMadeFrom, [...madeDates, ...dates.map((date) => date.day)]);
   if (made === null || toMake === null) return made ?? toMake;
   return made < toMake ? made : toMake;
 }

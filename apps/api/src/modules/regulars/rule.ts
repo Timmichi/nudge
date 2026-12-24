@@ -45,9 +45,8 @@ export interface OpenDate {
 // The open ones that stay under a new repeat: those on its dates, and any you moved, unless it now ends before them. The
 // others go for good. One you moved onto a day it now names becomes that date's, so its old date can be made again; of
 // two on one day, only the first does.
-export async function keepNamed<T extends OpenDate>(db: Db, table: "reminders" | "bubbles", id: string, open: T[], repeat: Repeat, today: string): Promise<T[]> {
-  const days = open.map((date) => date.day).sort();
-  const named = new Set(datesBetween(repeat, days[0] ?? today, days.at(-1) ?? today));
+export async function keepNamed<T extends OpenDate>(db: Db, table: "reminders" | "bubbles", id: string, open: T[], repeat: Repeat): Promise<T[]> {
+  const named = new Set(open.flatMap((date) => datesBetween(repeat, date.day, date.day)));
   const ended = (day: string) => repeat.endsOn !== null && day > repeat.endsOn;
   const stays = (date: T) =>
     date.stays === true || (date.day === date.regularDay ? named.has(date.day) : !(ended(date.day) && ended(date.regularDay)));
