@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fallbackFor, fallbacks } from "./fallbacks.js";
-import { checkWritten, firstPassing, nightNudges, noteKey, nudgesFor, quoteIn, type NightFriend, type NoteWanted, type OnBoard } from "./nudges.js";
+import { birthdayNudgesToCome, checkWritten, firstPassing, nightNudges, noteKey, nudgesFor, quoteIn, type NightFriend, type NoteWanted, type OnBoard } from "./nudges.js";
 import { countsAsKinds } from "./stars.js";
 import { titleFits } from "./title.js";
 
@@ -100,6 +100,71 @@ describe("birthday nudges", () => {
     expect(keysOf(nudgesFor(priya, "2026-12-15", none, []))).toEqual(["birthday:priya:2026:before"]);
     expect(keysOf(nudgesFor(priya, "2026-12-17", none, []))).toEqual(["birthday:priya:2026:before"]);
     expect(nudgesFor(priya, "2026-12-18", none, [])).toEqual([]);
+  });
+});
+
+// specs/010-nudge-agent "Say what Nudge already does, then ask". Today is Wed Dec 23, 2026, and tonight's boards are made
+// up to it. Mia's birthday is Sun May 16, so a week before is Sun May 9; Leo's is Fri Feb 5.
+describe("the birthday nudges still to come", () => {
+  const mia = friend({ id: "mia", birthday: { month: 5, day: 16, year: null } });
+  const leo = friend({ id: "leo", birthday: { month: 2, day: 5, year: null } });
+  const toCome = (who: NightFriend, today = "2026-12-23", madeKeys: { key: string; openOn: string | null }[] = []) =>
+    birthdayNudgesToCome(who, today, today, madeKeys).map((n) => `${n.onToday ? "on Today, " : ""}${n.onTheDay ? "the day" : "before"} ${n.day}`);
+  const before = (openOn: string | null, year = 2027) => ({ key: `birthday:mia:${String(year)}:before`, openOn });
+
+  // Break: counting the week from the wrong year, or leaving one of the two out.
+  it("are the week-before one and the day's own", () => {
+    expect(toCome(mia)).toEqual(["before 2027-05-09", "the day 2027-05-16"]);
+    expect(toCome(friend({ id: "kai", birthday: { month: 2, day: 29, year: 1996 } }))).toEqual(["before 2027-02-21", "the day 2027-02-28"]);
+  });
+
+  // A birthday nudge is for its own day: unanswered, it leaves Today when the day ends and waits in the check-in
+  // (nudge-rebuild-spec F5, F5b). Break: naming one already answered or gone by, or taking last year's for this year's.
+  it("leave out one already answered or whose day has gone by, and say one open today is on Today", () => {
+    expect(toCome(mia, "2027-05-10", [before(null)])).toEqual(["the day 2027-05-16"]);
+    expect(toCome(mia, "2027-05-09", [before("2027-05-09")])).toEqual(["on Today, before 2027-05-09", "the day 2027-05-16"]);
+    expect(toCome(mia, "2027-05-10", [before("2027-05-09")])).toEqual(["the day 2027-05-16"]);
+    expect(toCome(mia, "2026-12-23", [before(null, 2026)])).toEqual(["before 2027-05-09", "the day 2027-05-16"]);
+    expect(toCome(mia, "2027-05-16", [before(null), { key: "birthday:mia:2027:day", openOn: "2027-05-16" }])).toEqual(["on Today, the day 2027-05-16"]);
+    expect(toCome(mia, "2027-05-16", [before(null), { key: "birthday:mia:2027:day", openOn: null }])).toEqual([]);
+  });
+
+  // Break: promising the week-before nudge a day the night never makes it (specs/006-nudges 5c: a later night, while
+  // the birthday is still 2 or more days away). A birthday saved Thu May 13 gets it on Fri May 14; saved on the 14th, no.
+  it("come the next night for a birthday saved late, and only while it's 2 or more days away", () => {
+    expect(toCome(mia, "2027-05-13")).toEqual(["before 2027-05-14", "the day 2027-05-16"]);
+    expect(toCome(mia, "2027-05-14")).toEqual(["the day 2027-05-16"]);
+  });
+
+  // Break: starting the night after today when no night has run yet, so today's own nudge is never named.
+  it("count today's board while it isn't made yet", () => {
+    expect(birthdayNudgesToCome(mia, "2027-05-14", null, [])).toEqual([
+      { day: "2027-05-14", onTheDay: false, onToday: false },
+      { day: "2027-05-16", onTheDay: true, onToday: false },
+    ]);
+  });
+
+  // Break: promising a nudge with the switch off or during a break.
+  it("are none with birthday nudges off, no birthday, or on a break past the birthday", () => {
+    expect(toCome({ ...mia, birthdayNudges: false })).toEqual([]);
+    expect(toCome({ ...mia, birthday: null })).toEqual([]);
+    expect(toCome({ ...leo, breakStartedOn: "2026-12-20", breakUntil: "2027-03-01" })).toEqual([]);
+    expect(toCome({ ...leo, breakStartedOn: "2026-12-20", breakUntil: null })).toEqual([]);
+  });
+
+  // Break: keeping the date the break covers. Back on Wed May 12, the week-before one is made for that day; back on
+  // Sat May 15, a day before, it isn't. One already made for a day in the break never comes back to Today.
+  it("wait for a break to end, when that's soon enough", () => {
+    const away = (breakUntil: string) => ({ ...mia, breakStartedOn: "2026-12-20", breakUntil });
+    expect(toCome(away("2027-05-12"))).toEqual(["before 2027-05-12", "the day 2027-05-16"]);
+    expect(toCome(away("2027-05-15"))).toEqual(["the day 2027-05-16"]);
+    expect(toCome(away("2027-05-12"), "2027-05-09", [before("2027-05-09")])).toEqual(["the day 2027-05-16"]);
+    expect(toCome(away("2027-05-18"), "2027-05-09", [before("2027-05-09")])).toEqual([]);
+  });
+
+  // Break: saying one is on Today when a changed birthday moved it to a day ahead (specs/006-nudges "One set of rules").
+  it("keep the day of one re-dated by a changed birthday", () => {
+    expect(toCome(mia, "2027-05-01", [before("2027-05-09")])).toEqual(["before 2027-05-09", "the day 2027-05-16"]);
   });
 });
 

@@ -73,6 +73,8 @@ export function nextBirthday(birthday: Birthday, day: string): string {
   return thisYear >= day ? thisYear : birthdayIn(birthday, year + 1);
 }
 
+type BirthdayWanted = Extract<Wanted, { nudgeType: "birthday" }>;
+
 // The birthday nudges whose night this is. On the day: "Text happy birthday". The week before: "Plan something
 // special", made on the night 7 days before, or on a later night if it wasn't made then (a birthday or a friend added
 // late, a break, the setting full) while the birthday is still 2 or more days away (5c).
@@ -80,7 +82,7 @@ export function birthdayNudges(
   friend: Pick<NightFriend, "id" | "birthday" | "birthdayNudges">,
   day: string,
   keys: ReadonlySet<string>,
-): Wanted[] {
+): BirthdayWanted[] {
   if (friend.birthday === null || !friend.birthdayNudges) return [];
   const birthday = nextBirthday(friend.birthday, day);
   const key = `birthday:${friend.id}:${birthday.slice(0, 4)}`;
@@ -94,6 +96,46 @@ export function birthdayNudges(
     return [{ nudgeType: "birthday", day, onTheDay: false, ...before }];
   }
   return [];
+}
+
+// A birthday nudge still to come, or already on Today (its day is then today).
+export interface BirthdayNudgeToCome {
+  day: string;
+  onTheDay: boolean;
+  onToday: boolean;
+}
+
+// The nudges still to come for this friend's next birthday, by the night's own rules (birthdayNudges), soonest first, for
+// the chat to say before it offers a reminder (specs/010-nudge-agent, "Say what Nudge already does, then ask"). `made`
+// are the birthday nudges ever made for them, `openOn` the day of one still open (null once answered); `madeFor` is the
+// last day whose nudges are made. One already made shows on its own day only (rules/today.ts isOnBoard). A break holds
+// back one not made yet to the day it ends, and past the birthday it never comes. One held back a night by nudges a day
+// isn't foreseen.
+export function birthdayNudgesToCome(
+  friend: Pick<NightFriend, "id" | "birthday" | "birthdayNudges" | "breakStartedOn" | "breakUntil">,
+  today: string,
+  madeFor: string | null,
+  made: { key: string; openOn: string | null }[],
+): BirthdayNudgeToCome[] {
+  if (friend.birthday === null || !friend.birthdayNudges) return [];
+  const birthday = nextBirthday(friend.birthday, today);
+  const latest = (a: string, b: string): string => (a > b ? a : b);
+  const toCome: BirthdayNudgeToCome[] = [];
+  for (const { key, openOn } of made) {
+    if (openOn === null || openOn < today || onBreakOn(friend, openOn)) continue;
+    if (!key.startsWith(`birthday:${friend.id}:${birthday.slice(0, 4)}:`)) continue;
+    toCome.push({ day: openOn, onTheDay: key.endsWith(":day"), onToday: openOn === today });
+  }
+  const keys = new Set(made.map((m) => m.key));
+  const nextNight = madeFor === null ? today : latest(today, addDays(madeFor, 1));
+  for (let day = latest(nextNight, addDays(birthday, -7)); day <= birthday; day = addDays(day, 1)) {
+    if (onBreakOn(friend, day)) continue;
+    for (const { key, onTheDay } of birthdayNudges(friend, day, keys)) {
+      keys.add(key);
+      toCome.push({ day, onTheDay, onToday: false });
+    }
+  }
+  return toCome.sort((a, b) => (a.day === b.day ? Number(a.onTheDay) - Number(b.onTheDay) : a.day < b.day ? -1 : 1));
 }
 
 // Their rhythm nudge, once the stretch's shows-from day has come, unless one is open already. It starts on tonight's day, which is its shows-from day unless it

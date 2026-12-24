@@ -195,6 +195,22 @@ describe("pingDayFor", () => {
     ]);
   });
 
+  // Spec 010, "Say what Nudge already does, then ask": "a month before Mia's birthday". Break: read as no day, so the
+  // card asks when although the user said it.
+  it("counts back months, and the week or month before", () => {
+    expect(["a month before", "two months before", "the week before", "the month before"].map((w) => pingDayFor(w, WED, "2027-05-31"))).toEqual([
+      "2027-04-30",
+      "2027-03-31",
+      "2027-05-24",
+      "2027-04-30",
+    ]);
+  });
+
+  // From /code-review. Break: "weeks before" set for one week before, a day nobody said.
+  it("reads no day in weeks or days with no number", () => {
+    expect(["weeks before", "days before", "months before"].map((w) => pingDayFor(w, WED, "2027-05-31"))).toEqual([null, null, null]);
+  });
+
   // From /code-review of #564: counted back past today, a ping is today, as a reminder made by hand is
   // (defaultReminderPings: a week before, or today when that is sooner). Break: Dec 11, a ping that never rings.
   it("counts back no further than today", () => {
