@@ -69,6 +69,16 @@ const idOf = async (who: Signed, day: number): Promise<string> => {
 };
 
 describe("PATCH /v1/regulars/:id", () => {
+  // "One you moved by itself keeps its day." Break: every day up to it worked out, which blocks the server for seconds.
+  it("answers in time with one moved thousands of years ahead", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await repeats(a, { repeat: { every: "week", weekdays: [2, 4], startsOn } });
+    const moved = await idOf(a, 17);
+    await answer(a, moved, "new-day", "9998-12-30");
+    await changed(a, id, { repeat: { every: "day", startsOn } });
+    expect((await rows(a)).at(-1)?.id).toBe(moved);
+  });
+
   // "Changing a repeating reminder changes the rule, so today's reminder if it's still open and every later one, with no
   // question; finished ones keep what they said." Break: only the dates not made yet changing, or a done one rewritten.
   it("changes today's open one and every later one, never a finished one", async () => {
