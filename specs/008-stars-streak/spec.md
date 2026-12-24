@@ -30,6 +30,10 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
 5. **Moments.** The streak going up rolls the header flame up by one with a short glow; it takes over the screen only
    when the flame changes colour (7, 30, 100, 365 days; Tim, 2026-12-20, "Finishing the check-in" below). The
    streak-lost sheet shows once, and tapping the chips opens the streak and stars sheets.
+6. **A way to the stars sheet from the streak sheet** (Tim, 2026-12-23). Right under the streak's number, before the month,
+   the streak sheet has one settings row: "Stars", the same count as the top of Today, and a chevron. The count is short,
+   so it fits: from 10,000 it reads "12.4k", rounded down, and near the week's limit "770 / 800". Tapping the row opens the
+   stars sheet in the streak sheet's place. The row is there with no streak too, and when the streak can't be loaded.
 
 Not in F7: the check-in's "Anything else happen? Tell Nudge…" understanding what you typed (F9: the line opens Tell Nudge
 as it is today), the "closes in 1 hour" notification (F11), pausing (none in v1: Q37, answered 2026-12-14), stars buying anything (Q19, v1.1).
