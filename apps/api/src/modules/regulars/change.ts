@@ -6,10 +6,9 @@ import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import { allToCome } from "../../rules/reminders.js";
 import { datesBetween, nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
-import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { addPings, type Db } from "../reminders/store.js";
-import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
+import { byId, makeDates, oneAtATime, type Person, type Regular } from "./dates.js";
 
 // Only the fields sent change.
 export interface RegularChange {
@@ -26,18 +25,12 @@ export interface RegularChange {
 // past_day: moved to start before today. bad_request: the new repeat has no date from today on.
 export type ChangedRegular = { status: "changed"; regular: Regular } | { status: "not_found" | "past_day" | "bad_request" };
 
-async function byId(db: Db, userId: string, id: string, today: string): Promise<Regular | null> {
-  if (!isFriendId(id)) return null;
-  const found = await db.query<Row>(`${REGULARS} and g.id = $3 and g.ended_at is null and g.makes = 'reminder'`, [userId, today, id]);
-  return found.rows[0] === undefined ? null : regularFrom(found.rows[0]);
-}
-
 export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: string, sent: RegularChange): Promise<ChangedRegular> {
   const today = todayFor(person, now).date;
   return inTransaction(pool, async (db) => {
     await oneAtATime(db, person.id);
     const before = await byId(db, person.id, id, today);
-    if (before === null) return { status: "not_found" };
+    if (before === null || before.endedAt !== null) return { status: "not_found" };
     const friendIds = sent.friendId == null ? [] : [sent.friendId];
     // The friend it has now too, so it can't change while they're in Recently deleted; locked before its reminders, the
     // order deleting a friend takes them in.

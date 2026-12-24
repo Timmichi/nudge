@@ -130,7 +130,7 @@ export interface ReminderStore {
   restore(userId: string, id: string): Promise<Reminder | null>;
   // Gone for good; false when it isn't yours or isn't in Recently deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
-  // Your deleted reminders, newest first, leaving out any the wipe is due to take (as of `realToday`, your real date).
+  // Your deleted reminders, newest first, leaving out the later dates of a repeat you stopped and any the wipe is due to take (as of `realToday`, your real date).
   recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedReminder[]>;
 }
 
@@ -386,7 +386,15 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
 
     async restore(userId, id) {
       if (!isFriendId(id)) return null;
-      await pool.query("update reminders set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
+      // One of a repeat that has stopped comes back as a reminder that doesn't repeat (specs/016-repeats, 8), so it's in
+      // the tray until it's done.
+      await pool.query(
+        `update reminders r set deleted_at = null,
+           regular_id = (select g.id from regulars g where g.id = r.regular_id and g.ended_at is null),
+           regular_day = (select r.regular_day from regulars g where g.id = r.regular_id and g.ended_at is null)
+         where r.user_id = $1 and r.id = $2 and r.deleted_at is not null`,
+        [userId, id],
+      );
       const reminder = await read(pool, userId, id);
       return reminder === null ? null : shown(reminder);
     },
@@ -403,7 +411,11 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
     async recentlyDeleted(userId, timeZone, realToday) {
       const found = await pool.query<StoredReminder & { deleted: boolean; deletedAt: Date; deletedOn: string }>(
         `select ${reminderColumns}, true as deleted, r.deleted_at as "deletedAt", ${daySql("r.deleted_at", "$2")}::text as "deletedOn"
-         from reminders r where r.user_id = $1 and r.deleted_at is not null order by r.deleted_at desc, r.id`,
+         from reminders r where r.user_id = $1 and r.deleted_at is not null
+           -- Stop repeating deletes a week of them at once: only the one for its day is worth bringing back.
+           and not exists (select 1 from regulars g where g.id = r.regular_id and g.ended_at = r.deleted_at
+                           and r.day > ${daySql("r.deleted_at", "$2")})
+         order by r.deleted_at desc, r.id`,
         [userId, timeZone],
       );
       return found.rows

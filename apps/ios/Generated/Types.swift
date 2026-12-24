@@ -454,6 +454,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
     func changeRegular(_ input: Operations.changeRegular.Input) async throws -> Operations.changeRegular.Output
+    /// Stop repeating
+    ///
+    /// Ends the repeat and deletes its reminders still open, today's and every later one; finished ones stay. Today's is in Recently deleted, where it comes back as a reminder that doesn't repeat. Already stopped: answered as it is. 404 when it isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/end`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/end/post(endRegular)`.
+    func endRegular(_ input: Operations.endRegular.Input) async throws -> Operations.endRegular.Output
+    /// Undo Stop repeating, from the toast
+    ///
+    /// Repeats again, with every reminder that stopping deleted back as it was. Within 10 seconds (409 too_late). Not stopped, or undone already: answered as it is. 404 when it isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/undo/post(undoEndRegular)`.
+    func undoEndRegular(_ input: Operations.undoEndRegular.Input) async throws -> Operations.undoEndRegular.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -1595,6 +1609,36 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Stop repeating
+    ///
+    /// Ends the repeat and deletes its reminders still open, today's and every later one; finished ones stay. Today's is in Recently deleted, where it comes back as a reminder that doesn't repeat. Already stopped: answered as it is. 404 when it isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/end`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/end/post(endRegular)`.
+    internal func endRegular(
+        path: Operations.endRegular.Input.Path,
+        headers: Operations.endRegular.Input.Headers = .init()
+    ) async throws -> Operations.endRegular.Output {
+        try await endRegular(Operations.endRegular.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Undo Stop repeating, from the toast
+    ///
+    /// Repeats again, with every reminder that stopping deleted back as it was. Within 10 seconds (409 too_late). Not stopped, or undone already: answered as it is. 404 when it isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/undo/post(undoEndRegular)`.
+    internal func undoEndRegular(
+        path: Operations.undoEndRegular.Input.Path,
+        headers: Operations.undoEndRegular.Input.Headers = .init()
+    ) async throws -> Operations.undoEndRegular.Output {
+        try await undoEndRegular(Operations.undoEndRegular.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Bring a promise back from Recently deleted

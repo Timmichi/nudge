@@ -22,7 +22,7 @@ Server
   - [ ] **S3d.** Change and stop a repeat:
     - [x] one date keeps its day, and never lands on another of its repeat;
     - [x] `PATCH /regulars/:id`;
-    - [ ] Stop repeating and its Undo;
+    - [x] Stop repeating and its Undo;
     - [ ] `fromReminderId`: a saved reminder becomes the first date.
   - [ ] **S3e.** `GET /repeats/preview`, and `GET /regulars` with how it's going.
 - [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:

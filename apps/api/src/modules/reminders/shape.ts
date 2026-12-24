@@ -22,7 +22,7 @@ export const reminderColumns = `r.id, r.friend_id as "friendId", r.what, r.detai
               and (p.sent_at <= (r.undo ->> 'movedAt')::timestamptz) is not true), '[]') as pings,
   (select json_build_object('id', g.id, 'every', g.every, 'interval', g.interval, 'weekdays', g.weekdays, 'monthDay', g.month_day,
                             'startsOn', g.starts_on, 'endsOn', g.ends_on)
-   from regulars g where g.id = r.regular_id) as regular,
+   from regulars g where g.id = r.regular_id and g.ended_at is null) as regular,
   ${namesSql("r")} as names, (select b.counts_as from bubbles b where b.id = r.promise_id) as "countsAs"`;
 
 // SQL: the friends a reminder's line names (docs/copy.md, "Names in sentences"), from the reminders row `row`: its own

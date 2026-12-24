@@ -6,6 +6,7 @@ import { todayFor } from "../../rules/day.js";
 import { allToCome } from "../../rules/reminders.js";
 import { datesBetween, pingsOn, type Remind, type Repeat, type RulePing } from "../../rules/repeats.js";
 import { addDays } from "../../rules/today.js";
+import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { addPings, type Db } from "../reminders/store.js";
 import { repeatOf, type SentRepeat } from "./shape.js";
@@ -85,6 +86,13 @@ export function regularFrom(row: Row): Regular {
     endedAt: row.ended_at,
     dates: row.dates,
   };
+}
+
+// Your repeating reminder with this id, stopped or not.
+export async function byId(db: Db, userId: string, id: string, today: string): Promise<Regular | null> {
+  if (!isFriendId(id)) return null;
+  const found = await db.query<Row>(`${REGULARS} and g.id = $3 and g.makes = 'reminder'`, [userId, today, id]);
+  return found.rows[0] === undefined ? null : regularFrom(found.rows[0]);
 }
 
 // One action at a time for you, as every change to your bubbles takes it, so a save and the job never make dates at once.
