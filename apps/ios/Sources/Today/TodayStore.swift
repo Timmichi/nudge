@@ -10,13 +10,17 @@ import SwiftUI
 @MainActor @Observable final class TodayStore {
     /// The pill under the day strip (the toast; board "Exploring · F4 promises", d).
     struct Pill: Identifiable, Equatable {
+        /// The line under "Deleted".
+        static let deletedTo = "In Settings → Recently deleted for 30 days"
+
         enum Kind: Equatable {
             /// The done pill: the kind and the friends' names. `noStars` is
             /// the second line saying why nothing was added ("Already got stars for Noah today"); `weekFull` on the one
             /// that reached the week's 800, which brings "Full week ★" under it.
             case done(CountsAs, String, stars: Int, keptYourWord: Int, noStars: String? = nil, weekFull: Bool = false)
-            /// What you changed: "Called off" over "Basketball with Sam".
-            case note(String, detail: String?)
+            /// What you changed: "Called off" over "Basketball with Sam", on one line however long. A `sentence` of the
+            /// app's own ("Pick a later one") shows whole instead.
+            case note(String, detail: String?, sentence: Bool = false)
             /// A save that didn't get through; tapping it tries again.
             case couldntSave
             /// A change from a sheet that didn't get through after the sheet closed: "Couldn't save your change" over
@@ -610,7 +614,7 @@ import SwiftUI
         await save("Delete", hiding: promise.id) { [api] in
             await PromiseCalls.delete(api, id: promise.id)
         } then: { [weak self] _ in
-            self?.show(.note("Deleted", detail: "In Settings → Recently deleted for 30 days"))
+            self?.show(.note("Deleted", detail: Pill.deletedTo, sentence: true))
         }
     }
 
@@ -796,7 +800,9 @@ import SwiftUI
             if reason != Saving.unreadable { moveStars(by: -stars) }
             redraw()
             // Said before Today is read: what waited for this answer can have a pill of its own by then.
-            if reason != Saving.unreadable, wanted() { show(.note("Couldn't save that", detail: Self.why(reason))) }
+            if reason != Saving.unreadable, wanted() {
+                show(.note("Couldn't save that", detail: Self.why(reason), sentence: true))
+            }
             await load()
             // An answer the phone couldn't read may well have saved: Today, read again, shows which, and Coming up
             // reads again too, where a promise for a later day shows.
@@ -808,7 +814,7 @@ import SwiftUI
             guard wanted() else { return false }
             if ended() {
                 // Try again stays for anything else that couldn't be saved.
-                let why = Pill.Kind.note("Couldn't save that", detail: Self.why("nothing_to_undo"))
+                let why = Pill.Kind.note("Couldn't save that", detail: Self.why("nothing_to_undo"), sentence: true)
                 show(retries.isEmpty ? why : .couldntSave)
                 return false
             }
