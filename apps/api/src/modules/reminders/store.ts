@@ -386,7 +386,15 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
 
     async restore(userId, id) {
       if (!isFriendId(id)) return null;
-      await pool.query("update reminders set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
+      // One of a repeat that has stopped comes back as a reminder that doesn't repeat (specs/016-repeats, 8), so it's in
+      // the tray until it's done.
+      await pool.query(
+        `update reminders r set deleted_at = null,
+           regular_id = (select g.id from regulars g where g.id = r.regular_id and g.ended_at is null),
+           regular_day = (select r.regular_day from regulars g where g.id = r.regular_id and g.ended_at is null)
+         where r.user_id = $1 and r.id = $2 and r.deleted_at is not null`,
+        [userId, id],
+      );
       const reminder = await read(pool, userId, id);
       return reminder === null ? null : shown(reminder);
     },

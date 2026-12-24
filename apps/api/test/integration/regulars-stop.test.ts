@@ -13,7 +13,7 @@ let accounts: TestAccounts;
 const at = (iso: string) => {
   accounts.clock.now = new Date(iso);
 };
-const { call, signedUp } = promiseHelpers(() => accounts);
+const { call, friend, signedUp } = promiseHelpers(() => accounts);
 
 beforeAll(async () => {
   accounts = await testAccounts(pool);
@@ -33,10 +33,14 @@ interface Listed {
   done: boolean;
   repeat?: object;
 }
-// "Take vitamins" every day at 11 AM from Mon Dec 14, with Monday's done; it's Tuesday. The repeat's id.
-const vitamins = async (who: Signed): Promise<string> => {
-  const sent = { actionId: randomUUID(), makes: "reminder", friendIds: [], text: "Take vitamins", time: "11:00", repeat: { every: "day", startsOn: "2026-12-14" } };
-  const id = (await call(who, "POST", "/v1/regulars", sent)).json<{ regular: { id: string } }>().regular.id;
+const saved = async (who: Signed, body: object): Promise<string> => {
+  const sent = { actionId: randomUUID(), makes: "reminder", friendIds: [], text: "Take vitamins", time: "11:00", ...body };
+  return (await call(who, "POST", "/v1/regulars", sent)).json<{ regular: { id: string } }>().regular.id;
+};
+// "Take vitamins" at 11 AM from Mon Dec 14, every day unless it says otherwise, with Monday's done; it's Tuesday. The
+// repeat's id.
+const vitamins = async (who: Signed, body: { friendIds?: string[]; repeat?: object } = {}): Promise<string> => {
+  const id = await saved(who, { repeat: { every: "day", startsOn: "2026-12-14" }, ...body });
   expect((await call(who, "POST", `/v1/reminders/${(await tray(who))[0]?.id ?? ""}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
   at("2026-12-15T15:00:00Z");
   return id;
@@ -44,14 +48,16 @@ const vitamins = async (who: Signed): Promise<string> => {
 const tray = async (who: Signed) => (await call(who, "GET", "/v1/today")).json<{ reminders: Listed[] }>().reminders;
 const deleted = async (who: Signed) =>
   (await call(who, "GET", "/v1/recently-deleted")).json<{ reminders: Listed[] }>().reminders;
-// Every reminder not in Recently deleted, by its day of the month.
-const live = async (who: Signed): Promise<number[]> =>
+// Every "Take vitamins" not in Recently deleted, with its day of the month.
+const rows = async (who: Signed) =>
   (
-    await pool.query<{ day: number }>(
-      "select extract(day from day)::int as day from reminders where user_id = $1 and deleted_at is null order by day",
+    await pool.query<{ id: string; day: number }>(
+      `select id, extract(day from day)::int as day from reminders
+       where user_id = $1 and what = 'Take vitamins' and deleted_at is null order by day`,
       [who.id],
     )
-  ).rows.map((row) => row.day);
+  ).rows;
+const live = async (who: Signed): Promise<number[]> => (await rows(who)).map((row) => row.day);
 const end = (who: Signed, id: string) => call(who, "POST", `/v1/regulars/${id}/end`);
 const undo = (who: Signed, id: string) => call(who, "POST", `/v1/regulars/${id}/undo`);
 // Saved on the 14th, so made up to the 21st.
@@ -61,6 +67,8 @@ describe("POST /v1/regulars/:id/end", () => {
   // Break: a later date left behind, a finished one deleted, or the hourly job making more.
   it("deletes today's open one and every later one, and makes no more", async () => {
     const a = await signedUp("America/New_York");
+    // Another one goes on, so the hourly job still comes by.
+    await saved(a, { text: "Water the plants", repeat: { every: "week", weekdays: [5], startsOn: "2026-12-18" } });
     const id = await vitamins(a);
     const [todays] = await tray(a);
     const ended = await end(a, id);
@@ -81,6 +89,36 @@ describe("POST /v1/regulars/:id/end", () => {
     expect(back).not.toHaveProperty("repeat");
     expect((await call(a, "PATCH", `/v1/regulars/${id}`, { text: "Take iron" })).statusCode).toBe(404);
   });
+
+  // "It comes back as a reminder that doesn't repeat", so like any reminder it's in the tray until it's done. Break: it
+  // leaves both lists, because a date of a repeat goes when its day ends.
+  it("puts today's back in the tray when you restore it the day after", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await vitamins(a);
+    const [todays] = await tray(a);
+    await end(a, id);
+    at("2026-12-16T15:00:00Z");
+    expect((await call(a, "POST", `/v1/reminders/${todays?.id ?? ""}/restore`)).statusCode).toBe(200);
+    expect((await tray(a)).map((reminder) => reminder.id)).toEqual([todays?.id]);
+    expect(await deleted(a)).toEqual([]);
+  });
+
+  // While they're in Recently deleted, so are their reminders. Break: a stopped repeat's week back with them, or Undo
+  // bringing back reminders for someone you deleted.
+  it("leaves a repeat alone while its friend is in Recently deleted", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    const id = await vitamins(a, { friendIds: [sam] });
+    expect((await call(a, "DELETE", `/v1/friends/${sam}`)).statusCode).toBe(204);
+    expect((await end(a, id)).statusCode).toBe(404);
+    expect((await call(a, "POST", `/v1/friends/${sam}/restore`)).statusCode).toBe(200);
+    // It goes on from the day they're restored: a week from Tuesday the 15th.
+    expect(await live(a)).toEqual([...WEEK, 22]);
+    expect((await end(a, id)).statusCode).toBe(200);
+    expect((await call(a, "DELETE", `/v1/friends/${sam}`)).statusCode).toBe(204);
+    expect((await undo(a, id)).statusCode).toBe(404);
+    expect(await live(a)).toEqual([]);
+  });
 });
 
 describe("POST /v1/regulars/:id/undo", () => {
@@ -88,20 +126,23 @@ describe("POST /v1/regulars/:id/undo", () => {
   // back on its old day.
   it("brings every one back as it was, for 10 seconds", async () => {
     const a = await signedUp("America/New_York");
-    const id = await vitamins(a);
-    const ids = (await pool.query<{ id: string }>("select id from reminders where user_id = $1 order by day", [a.id])).rows.map((row) => row.id);
+    // Mondays to Thursdays: the 16th's deleted, the 17th's moved to the 19th.
+    const id = await vitamins(a, { repeat: { every: "week", weekdays: [1, 2, 3, 4], startsOn: "2026-12-14" } });
+    const [, , wednesday, thursday] = await rows(a);
     at("2026-12-15T14:59:00Z");
-    expect((await call(a, "DELETE", `/v1/reminders/${ids[3] ?? ""}`)).statusCode).toBe(204);
+    expect((await call(a, "DELETE", `/v1/reminders/${wednesday?.id ?? ""}`)).statusCode).toBe(204);
+    const moved = { actionId: randomUUID(), day: "2026-12-19" };
+    expect((await call(a, "POST", `/v1/reminders/${thursday?.id ?? ""}/new-day`, moved)).statusCode).toBe(200);
     at("2026-12-15T15:00:00Z");
-    const week = WEEK.filter((day) => day !== 17);
-    expect(await live(a)).toEqual(week);
+    const before = await rows(a);
+    expect(before.map((row) => row.day)).toEqual([14, 15, 19, 21]);
     await end(a, id);
     at("2026-12-15T15:00:10Z");
     const undone = await undo(a, id);
     expect(undone.statusCode).toBe(200);
     expect(undone.json()).toMatchObject({ regular: { next: "2026-12-15", endedAt: null } });
-    expect(await live(a)).toEqual(week);
-    expect((await tray(a))[0]).toMatchObject({ day: "2026-12-15", repeat: { words: "Every day" } });
+    expect(await rows(a)).toEqual(before);
+    expect((await tray(a))[0]).toMatchObject({ day: "2026-12-15", repeat: { words: "Mon, Tue, Wed, Thu" } });
     // Sent again: answered as it is.
     expect((await undo(a, id)).statusCode).toBe(200);
     await end(a, id);
