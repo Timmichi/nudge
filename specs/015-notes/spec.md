@@ -33,6 +33,9 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
   room for both. A tap higher up never moves the page, and neither does a new tag or a line from another phone while
   you read further up.
 - **A long note is cut short with "More".** Tap any note to read or change it on its own page.
+- **Hold a note** to read more of it without opening it. It lifts up with its day, faces, words and date, as tall as the
+  note; a very long one fades out. Tap it to open it, or tap outside to put it back. Under it: Edit opens it with the
+  keyboard up, after the last word; Copy takes every word; Delete note is the same as below.
 - **Delete a note** from its ··· menu, or swipe its row left, the same swipe as a reminder's. "Deleted · In Recently
   deleted for 30 days" offers Undo.
 - **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its

@@ -10,6 +10,8 @@ struct NoteListView: View {
     /// Opens a new note that starts with these words: an example tapped, the first time.
     let write: (String) -> Void
     let onOpen: (Note) -> Void
+    /// Opens a note with the keyboard up.
+    let onEdit: (Note) -> Void
 
     @Environment(ChromeState.self) private var chrome
     /// Notes is the tab showing; it stays mounted under the others (spec 009).
@@ -55,15 +57,18 @@ struct NoteListView: View {
         // Lazy, so the spinner at the end reads older notes only once it scrolls into view.
         return LazyVStack(alignment: .leading, spacing: NudgeSpace.l) {
             ForEach(NoteDays.days(list.notes)) { day in
+                let written = NoteDays.label(day.id, today: NudgeDay.of(.now))
                 VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                    NoteDayLabel(NoteDays.label(day.id, today: NudgeDay.of(.now)))
+                    NoteDayLabel(written)
                     SettingsGroup {
                         ForEach(day.notes) { note in
                             NoteListRow(
-                                words: note.lines.map(\.text).joined(separator: "\n"), tags: chips.tags(note.lines),
+                                day: written, lines: note.lines.map(\.text), tags: chips.tags(note.lines),
                                 dates: chips.dates(note.lines), cardEdge: NudgeSpace.l
                             ) {
                                 onOpen(note)
+                            } edit: {
+                                onEdit(note)
                             } delete: {
                                 await store.delete(note)
                             }

@@ -62,7 +62,7 @@ struct TabPagesTests {
         }
 
         func notesPage(open: @escaping (Note) -> Void) -> NotesTab {
-            NotesTab(notes: notes, friends: friends, photos: photos, write: { _ in }, open: open)
+            NotesTab(notes: notes, friends: friends, photos: photos, write: { _ in }, open: open, edit: { _ in })
         }
     }
 }
