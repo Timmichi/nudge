@@ -84,6 +84,8 @@ public struct ComponentsGallery: View {
                 Text("Closest faces").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ClosestFacesStates(.four)
                 ClosestFacesStates(.five)
+                Text("Who else?").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                WhoElseCardStates()
                 Text("Quick picks").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 QuickPicksStates()
                 Text("Typed field row").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

@@ -161,6 +161,15 @@ struct NudgeUISnapshotTests {
             ClosestFacesStates(.five), named: "closest-faces-picked-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// "Who else?" over a promise's rows (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 3), at their
+    /// height: many friends, two, five on it already, and nobody left. Break: the card taller than the rows it covers,
+    /// Done lost, or the faces not faded at five.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func whoElseCard(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WhoElseCardStates(), named: "who-else-card-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// The friend list's rows (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 4): ticked, not ticked
     /// with a long name, and two that can't change. Break: a row drawing its own box again, the tick lost, or a long
     /// name pushing it off the row.

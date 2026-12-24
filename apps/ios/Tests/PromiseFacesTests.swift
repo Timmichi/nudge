@@ -58,6 +58,17 @@ import Testing
         #expect(!PromiseFaces.stays("mia", savedFriends: Self.onIt, fromItsDay: false))
     }
 
+    /// Break: "Who else?" offering friends already on the promise, or changing the Friends tab's order.
+    @Test func whoElseOffersOnlyFriendsNotOnIt() {
+        let friends = ["mia", "sam", "noah", "leo"].map {
+            FriendItem(
+                id: $0, name: $0.capitalized, firstName: $0.capitalized, middleName: nil, lastName: nil,
+                contactId: nil, rhythmDays: nil, birthday: nil, pips: 3, onBreak: nil, status: "")
+        }
+        let offered = PromiseFaces.addable(friends, on: Self.taco.friendIds, photo: { _ in nil })
+        #expect(offered.map(\.id) == ["mia", "noah"])
+    }
+
     /// Break: the ↻ badge on a friend whose rhythm it doesn't renew, or missing on one it does.
     @Test func theBadgeIsOnlyOnFriendsWhoseRhythmItRenews() {
         let faces = PromiseFaces.faces(Self.onIt, renewing: ["priya"], photo: { _ in nil })
