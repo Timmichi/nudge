@@ -146,7 +146,8 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
   constants, and tests hold both, so it can't go stale quietly. A PR that changes what the app does changes its line.
 - **The next catch-up nudge** is worked out by code (`rules/rhythm.ts`, by the nightly job's and Today's own rules) and
   sent with each friend the chat is about: its day, "already on Today", or why none is coming (no rhythm, a break, a
-  promise that covers it). A night when nudges a day are full isn't foreseen.
+  promise that covers it, or one left open that waits in the check-in). After a break it's the day the nudge comes back.
+  A night when nudges a day are full isn't foreseen.
 - **A phone number or email in your notes** shows in Nudge's answer when you ask for it. Claude still gets and writes only
   its marker ("[phone 1]"), and code puts the real one back. The AI log keeps the marker, so the same message sent again
   (a lost connection) is asked again. A marker Claude made up drops the answer. Cards, ideas and text drafts keep the

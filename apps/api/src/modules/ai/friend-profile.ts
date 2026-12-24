@@ -42,7 +42,8 @@ function nudgesWords(name: string, { birthdayNudges, toCome, onBreak }: FriendPr
 
 // Their next catch-up nudge, as words to go after "Noah's next catch-up nudge is", or why none comes.
 function catchUpWords(name: string, { catchUp, onBreak }: FriendProfile, today: string): string {
-  if ("on" in catchUp) return catchUp.on === today ? "already on Today" : `on ${dateOf(catchUp.on)}`;
+  if ("on" in catchUp) return catchUp.on !== today ? `on ${dateOf(catchUp.on)}` : catchUp.made ? "already on Today" : "today";
+  if ("checkIn" in catchUp) return `none for now: the one from ${dateOf(catchUp.checkIn)} is waiting in the check-in`;
   if ("coveredBy" in catchUp) return `none for now: the promise on ${dateOf(catchUp.coveredBy)} covers it`;
   return catchUp.none === "break" ? `none: you're on a break from ${name} ${untilWords(onBreak?.until ?? null)}` : `none: no rhythm is set for ${name}`;
 }

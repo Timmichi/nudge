@@ -14,7 +14,7 @@ const mia: FriendProfile = {
   nudgesADay: 1,
   pronouns: null,
   onBreak: null,
-  catchUp: { on: "2026-12-25" },
+  catchUp: { on: "2026-12-25", made: false },
 };
 const nudges = (more: Partial<FriendProfile>, today = TODAY) => profileSent("Mia", { ...mia, ...more }, today).birthdayNudges;
 
@@ -66,7 +66,9 @@ describe("a friend's page as the chat reads it", () => {
   // coming, or "none" with no reason.
   it("says when the next catch-up nudge comes, or why none does", () => {
     const next = (more: Partial<FriendProfile>) => profileSent("Mia", { ...mia, ...more }, TODAY).catchUpNudge;
-    expect(next({ catchUp: { on: TODAY } })).toBe("already on Today");
+    expect(next({ catchUp: { on: TODAY, made: true } })).toBe("already on Today");
+    expect(next({ catchUp: { on: TODAY, made: false } })).toBe("today");
+    expect(next({ catchUp: { checkIn: "2026-12-22" } })).toBe("none for now: the one from Tue, Dec 22 is waiting in the check-in");
     expect(next({ catchUp: { coveredBy: "2026-12-26" } })).toBe("none for now: the promise on Sat, Dec 26 covers it");
     expect(next({ catchUp: { none: "no rhythm" } })).toBe("none: no rhythm is set for Mia");
     expect(next({ catchUp: { none: "break" }, onBreak: { until: "2027-03-01" } })).toBe("none: you're on a break from Mia until Mon, Mar 1");

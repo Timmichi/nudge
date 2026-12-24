@@ -1490,13 +1490,15 @@ export async function tell(
   // A crisis keeps no words; a failed call keeps no answer, so a retry calls again. Your details are kept masked, as sent.
   let output = result === "failed" ? null : JSON.stringify(told);
   const inJson = (text: string) => JSON.stringify(text).slice(1, -1);
-  const kept = (text: string) => [...masked.kept].reduce((words, [marker, value]) => words.replaceAll(inJson(value), marker), text);
-  output = output === null ? null : kept(output);
-  // A saved promise the line names ("You already have…") loses any number or email that isn't in your own words.
-  for (const title of savedTitles) output = output?.replaceAll(kept(inJson(title)), () => inJson(withoutOthers(markers.masked(title, false), masked.kept))) ?? null;
   // A note's number its words show is a marker here too. Your message can't give it back, so a resend asks again (answered).
   const talk = read?.value?.answer.kind === "talk" ? asSent(read.value.answer.talk) : "";
-  for (const [marker, value] of seen.details) if (talk.includes(marker)) output = output?.replaceAll(inJson(value), marker) ?? null;
+  const shown = new Map([...seen.details].filter(([marker]) => masked.kept.has(marker) || talk.includes(marker)));
+  // The longest first: "555-0142" can be inside "415-555-0142".
+  const longest = [...shown].sort(([, a], [, b]) => b.length - a.length);
+  const kept = (text: string) => longest.reduce((words, [marker, value]) => words.replaceAll(inJson(value), marker), text);
+  output = output === null ? null : kept(output);
+  // A saved promise the line names ("You already have…") loses any other number or email.
+  for (const title of savedTitles) output = output?.replaceAll(kept(inJson(title)), () => inJson(withoutOthers(markers.masked(title, false), shown))) ?? null;
   const words = told.outcome === "crisis" ? undefined : { input: texts[0] ?? "", output };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, durationMs: asked.durationMs, ...tokens(answer) }, now);
   // A crisis keeps no words (decision 5), so no trace either.

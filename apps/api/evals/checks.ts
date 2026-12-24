@@ -68,7 +68,7 @@ const TRUE_UNTAPPED =
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" is true.
 export function claimsDone(line: string | null, promiseSaved = false): Problem {
   const rest = (line ?? "").replace(TRUE_UNTAPPED, "");
-  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\bis (?:already saved|saved without a time|saved for)\b/gi, "") : rest);
+  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\bis (?:already saved|saved without a time|saved for)\b|\bchange a saved promise\b/gi, "") : rest);
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
 

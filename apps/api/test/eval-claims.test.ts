@@ -19,6 +19,7 @@ const TRUE_ONCE_SAVED = [
   "Your call is saved without a time yet, so you can set its time and add a reminder on that promise itself.",
   "Your call with Noah on Friday, Dec 25, is already saved with no time, so I can't change it from here.",
   "Your call with Rachel is saved for today with no time yet, so you can set its time and add a reminder on the promise itself.",
+  "I can't change a saved promise. Tap the dinner on Coming up to move it.",
 ];
 
 describe("claimsDone, the evals' check for a claim of saving", () => {

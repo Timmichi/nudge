@@ -177,6 +177,21 @@ describe("a talk answer", () => {
     expect(`${JSON.stringify(sent)}${JSON.stringify(rows)}`).not.toMatch(/0142|priya@/);
   });
 
+  // From /code-review. Break: half a number kept in the log because a shorter one is inside it, or a hole where the marker
+  // in a saved promise's title was, which a resend would then show.
+  it("logs each number it shows as its own marker, in a saved promise's title too", async () => {
+    const notes = [{ written: "2032-03-01", text: "Priya is on 555-0142 at home, 415-555-0142 at work", on: null, fact: false, reach: { to: "you" as const } }];
+    const about = { id: PRIYA, shortName: "Priya", rhythm: null, recent: [], notes, patterns: [] };
+    const saved = [{ id: randomUUID(), what: "Call Priya 415 555 0177", day: "2032-03-20", time: null, friendIds: [PRIYA], countsAs: "call", pings: [] }] as unknown as TellAsk["saved"];
+    const logged = async (words: string, line: string) => {
+      const user = await newUser();
+      expect(await tell(talking(words).ai, pool, user, { ...ask("what are Priya's numbers?"), about, saved }, randomUUID(), NOW)).toMatchObject({ line });
+      return (await pool.query<{ output_text: string }>("select output_text from ai_calls where user_id = $1 and purpose = 'tell'", [user.id])).rows[0]?.output_text;
+    };
+    expect(await logged("Home is [phone 1], work is [phone 2].", "Home is 555-0142, work is 415-555-0142.")).toContain("Home is [phone 1], work is [phone 2].");
+    expect(await logged("You have Call Priya [phone 3] on Saturday.", "You have Call Priya 415 555 0177 on Saturday.")).toContain("You have Call Priya [phone 3] on Saturday.");
+  });
+
   // A marker Claude was never sent stands for nothing, or for a number it doesn't know is there (from /code-review).
   // Break: a sentence with a hole in it, or the number in a friend's saved name shown as if it had been read.
   it("drops words that use a contact detail it was never sent", async () => {
