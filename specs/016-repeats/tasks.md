@@ -43,10 +43,11 @@ Server
   - [x] **S5b.** Skip one date, and `askToEnd` at the second in a row.
   - [x] **S5c.** One date moved onto another of its repeat is refused (`PATCH /bubbles/:id`, 409 `same_rule_day`).
   - [x] **S5d.** Each date scores like a promise made by hand.
-- [ ] **S6. Coming up and Today** (`repeating`, one next date per rule, the `repeat` field). Shows: a daily reminder
+- [x] **S6. Coming up and Today** (`repeating`, one next date per rule, the `repeat` field). Shows: a daily reminder
   and a weekly promise each appear once in the next 2 weeks, and once under Repeating.
   - [x] **S6a.** Coming up shows a repeating promise once, on its next date.
   - [x] **S6b.** `repeating`: every repeat that goes on, once, soonest first.
+  - [x] **S6c.** A next date not made yet (a monthly one's) is on its day in Coming up, as the repeat itself.
 - [ ] **S7. The chat** (`repeat-words.ts`, the card's `repeat`). Shows: "remind me every day at 9 to take vitamins"
   and "gym with June every Tuesday" read by code; words the code can't read leave Repeats empty; eval cases
   written, not run.

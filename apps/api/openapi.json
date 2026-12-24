@@ -14706,7 +14706,7 @@
       "get": {
         "operationId": "getComingUp",
         "summary": "Coming up: your open promises and reminders after today",
-        "description": "The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.",
+        "description": "The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date after today: as a repeat while that date's promise or reminder isn't made yet. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.",
         "security": [
           {
             "bearerAuth": []
@@ -14738,7 +14738,7 @@
                               "properties": {
                                 "type": {
                                   "type": "string",
-                                  "description": "\"promise\" or \"reminder\", with the field of that name; skip any other"
+                                  "description": "\"promise\", \"reminder\" or \"repeat\", with the field of that name; skip any other"
                                 },
                                 "promise": {
                                   "allOf": [
@@ -14751,6 +14751,13 @@
                                   "allOf": [
                                     {
                                       "$ref": "#/components/schemas/Reminder"
+                                    }
+                                  ]
+                                },
+                                "repeat": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/components/schemas/Regular"
                                     }
                                   ]
                                 }
@@ -14802,7 +14809,7 @@
                                     "properties": {
                                       "type": {
                                         "type": "string",
-                                        "description": "\"promise\" or \"reminder\", with the field of that name; skip any other"
+                                        "description": "\"promise\", \"reminder\" or \"repeat\", with the field of that name; skip any other"
                                       },
                                       "promise": {
                                         "allOf": [
@@ -14815,6 +14822,13 @@
                                         "allOf": [
                                           {
                                             "$ref": "#/components/schemas/Reminder"
+                                          }
+                                        ]
+                                      },
+                                      "repeat": {
+                                        "allOf": [
+                                          {
+                                            "$ref": "#/components/schemas/Regular"
                                           }
                                         ]
                                       }

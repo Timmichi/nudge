@@ -33649,7 +33649,7 @@ internal enum Operations {
     }
     /// Coming up: your open promises and reminders after today
     ///
-    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date after today: as a repeat while that date's promise or reminder isn't made yet. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.
     ///
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
@@ -33690,7 +33690,7 @@ internal enum Operations {
                             internal var name: Swift.String
                             /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload`.
                             internal struct itemsPayloadPayload: Codable, Hashable, Sendable {
-                                /// "promise" or "reminder", with the field of that name; skip any other
+                                /// "promise", "reminder" or "repeat", with the field of that name; skip any other
                                 ///
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/type`.
                                 internal var _type: Swift.String
@@ -33734,25 +33734,49 @@ internal enum Operations {
                                 }
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/reminder`.
                                 internal var reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload?
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/repeat`.
+                                internal struct _repeatPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/repeat/value1`.
+                                    internal var value1: Components.Schemas.Regular
+                                    /// Creates a new `_repeatPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - value1:
+                                    internal init(value1: Components.Schemas.Regular) {
+                                        self.value1 = value1
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        self.value1 = try .init(from: decoder)
+                                    }
+                                    internal func encode(to encoder: any Swift.Encoder) throws {
+                                        try self.value1.encode(to: encoder)
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/repeat`.
+                                internal var _repeat: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._repeatPayload?
                                 /// Creates a new `itemsPayloadPayload`.
                                 ///
                                 /// - Parameters:
-                                ///   - _type: "promise" or "reminder", with the field of that name; skip any other
+                                ///   - _type: "promise", "reminder" or "repeat", with the field of that name; skip any other
                                 ///   - promise:
                                 ///   - reminder:
+                                ///   - _repeat:
                                 internal init(
                                     _type: Swift.String,
                                     promise: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.promisePayload? = nil,
-                                    reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload? = nil
+                                    reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload? = nil,
+                                    _repeat: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._repeatPayload? = nil
                                 ) {
                                     self._type = _type
                                     self.promise = promise
                                     self.reminder = reminder
+                                    self._repeat = _repeat
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case _type = "type"
                                     case promise
                                     case reminder
+                                    case _repeat = "repeat"
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/items`.
@@ -33800,7 +33824,7 @@ internal enum Operations {
                                 internal var name: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload`.
                                 internal struct itemsPayloadPayload: Codable, Hashable, Sendable {
-                                    /// "promise" or "reminder", with the field of that name; skip any other
+                                    /// "promise", "reminder" or "repeat", with the field of that name; skip any other
                                     ///
                                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/type`.
                                     internal var _type: Swift.String
@@ -33844,25 +33868,49 @@ internal enum Operations {
                                     }
                                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/reminder`.
                                     internal var reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload?
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/repeat`.
+                                    internal struct _repeatPayload: Codable, Hashable, Sendable {
+                                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/repeat/value1`.
+                                        internal var value1: Components.Schemas.Regular
+                                        /// Creates a new `_repeatPayload`.
+                                        ///
+                                        /// - Parameters:
+                                        ///   - value1:
+                                        internal init(value1: Components.Schemas.Regular) {
+                                            self.value1 = value1
+                                        }
+                                        internal init(from decoder: any Swift.Decoder) throws {
+                                            self.value1 = try .init(from: decoder)
+                                        }
+                                        internal func encode(to encoder: any Swift.Encoder) throws {
+                                            try self.value1.encode(to: encoder)
+                                        }
+                                    }
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/repeat`.
+                                    internal var _repeat: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._repeatPayload?
                                     /// Creates a new `itemsPayloadPayload`.
                                     ///
                                     /// - Parameters:
-                                    ///   - _type: "promise" or "reminder", with the field of that name; skip any other
+                                    ///   - _type: "promise", "reminder" or "repeat", with the field of that name; skip any other
                                     ///   - promise:
                                     ///   - reminder:
+                                    ///   - _repeat:
                                     internal init(
                                         _type: Swift.String,
                                         promise: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.promisePayload? = nil,
-                                        reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload? = nil
+                                        reminder: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload.reminderPayload? = nil,
+                                        _repeat: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._repeatPayload? = nil
                                     ) {
                                         self._type = _type
                                         self.promise = promise
                                         self.reminder = reminder
+                                        self._repeat = _repeat
                                     }
                                     internal enum CodingKeys: String, CodingKey {
                                         case _type = "type"
                                         case promise
                                         case reminder
+                                        case _repeat = "repeat"
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/items`.

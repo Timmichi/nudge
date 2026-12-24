@@ -63,16 +63,22 @@ export const RegularShape = z
   })
   .meta({ id: "Regular" });
 
-// The first day with one still to do, on or after `from`, the day its dates were read from: the soonest already made (one
-// you moved counts on its new day) or the first not made yet, which one skipped weeks ahead is; null once it has
-// stopped or ended.
+// The first day with one still to do, on or after `from`, the day its dates were read from or a later one: the soonest
+// already made (one you moved counts on its new day) or the first not made yet, which one skipped weeks ahead is; null
+// once it has stopped or ended.
 export function nextOf({ repeat, madeThrough, endedAt, dates, taken }: Regular, from: string): string | null {
   if (endedAt !== null) return null;
-  const made = dates.find((date) => !date.done)?.day ?? null;
+  const made = dates.find((date) => !date.done && date.day >= from)?.day ?? null;
   const notMadeFrom = madeThrough !== null && madeThrough >= from ? addDays(madeThrough, 1) : from;
   const toMake = nextUnmade(repeat, notMadeFrom, taken);
   if (made === null || toMake === null) return made ?? toMake;
   return made < toMake ? made : toMake;
+}
+
+// That day when its promise or reminder isn't made yet, such as next month's; null when it is, or there is none.
+export function nextNotMade(regular: Regular, from: string): string | null {
+  const next = nextOf(regular, from);
+  return regular.dates.some(({ day }) => day === next) ? null : next;
 }
 
 export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
