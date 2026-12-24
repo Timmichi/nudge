@@ -39,8 +39,8 @@ extension CheckInStore {
         days.filter { $0.rows.contains { $0.needsAnswer && unanswered($0) } }.min { $0.closesAt < $1.closesAt }
     }
 
-    /// A row with no saved answer, on a day still open.
-    func unanswered(_ row: CheckInRow) -> Bool { given[row.id] == nil && !closedDays.contains(row.day) }
+    /// A row with no saved answer that can still have one.
+    func unanswered(_ row: CheckInRow) -> Bool { given[row.id] == nil && !isQuiet(row) }
 
     /// nil when `date` is today, "tomorrow", or its weekday ("Thursday") further out.
     static func dayWord(_ date: Date, now: Date) -> String? {
