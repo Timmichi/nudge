@@ -48,9 +48,12 @@ extension TodayStore {
         }
     }
 
-    /// "Make it a promise" in a reminder's menu: the promise card with its words, its friend and its day; saving the
-    /// promise deletes the reminder (specs/012-reminders, "Smaller rules").
-    func makePromise(from reminder: ReminderItem, friend: FriendItem?) {
+    /// "Make it a promise" in a reminder's menu: the promise card with its words, its friend and its day, once an Undo on
+    /// its way has its answer (`onceSaved`); saving the promise deletes the reminder (specs/012-reminders, "Smaller
+    /// rules").
+    func makePromise(
+        from reminder: ReminderItem, friend: FriendItem?, busy: @autoclosure @escaping () -> Bool = false
+    ) {
         // Their friend not loaded yet: never a promise to yourself in their place.
         if reminder.friendId != nil, friend == nil {
             return show(
@@ -60,8 +63,11 @@ extension TodayStore {
         let with = friend.map {
             [PromiseItem.Friend(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open")]
         }
-        // A promise's title is shorter than a reminder's: cut to fit, as the chat's cards are.
-        sheet = .card(.new(with ?? [], text: WhatField.fitted(reminder.what), day: reminder.day, from: reminder))
+        onceSaved(reminder, busy: busy()) { [weak self] reminder in
+            // A promise's title is shorter than a reminder's: cut to fit, as the chat's cards are.
+            self?.sheet = .card(
+                .new(with ?? [], text: WhatField.fitted(reminder.what), day: reminder.day, from: reminder))
+        }
     }
 
     /// The promise made from it is saved: the reminder is deleted, quietly, so the plan shows once, as the promise (Tim,
@@ -83,6 +89,34 @@ extension TodayStore {
         sheet = .editReminder(reminder, what: what, page: page)
     }
 
+    /// A reminder tapped in Coming up: its card, once an Undo on its way has its answer. It opens as Today has it when
+    /// it's there, since Coming up is read after Today.
+    func editFromComingUp(_ reminder: ReminderItem) {
+        let tapped = tab
+        let now = board?.reminders.first { $0.id == reminder.id && !$0.done } ?? reminder
+        onceSaved(now, busy: self.tab != tapped) { [weak self] in self?.editReminder($0) }
+    }
+
+    /// Opens something on a reminder as it's saved (from /code-review). While `saving` or an Undo is on its way, that's
+    /// once Today shows it, or can't be read: an Undo can move it, and a ping picked before that would be left on the day
+    /// it moved from. Not at all when one couldn't be saved (the pill says so, with Try again), when the reminder has
+    /// left the tray, or when something else was opened meanwhile (`busy`).
+    func onceSaved(
+        _ reminder: ReminderItem, after saving: Task<Bool, Never>? = nil, busy: @autoclosure @escaping () -> Bool,
+        open: @escaping (ReminderItem) -> Void
+    ) {
+        let undo = undosOnTheirWay[reminder.id]
+        guard saving != nil || undo != nil else { return open(reminder) }
+        Task {
+            // Undo can also be tapped while `saving` is still on its way.
+            guard await saving?.value ?? true, await (undosOnTheirWay[reminder.id] ?? undo)?.value ?? true,
+                sheet == nil, !busy(),
+                let now = board?.reminders.first(where: { $0.id == reminder.id && !$0.done })
+            else { return }
+            open(now)
+        }
+    }
+
     /// The words changed right in the tray (Tim, 2026-12-21): only they are sent, without the spaces around them. Left
     /// empty or unchanged, nothing is sent. `was`: the words last sent, which can be newer than the board's while an
     /// earlier change is still on its way. Answers whether it's saved (so does `changeInRow`): the pencil waits for it.
@@ -99,7 +133,8 @@ extension TodayStore {
         dropBeforeChange(of: reminder.id)
         return await save("Change reminder words", hiding: nil, turn: takeTurn(reminder.id)) { [api] in
             await ReminderCalls.change(api, before, to: fields)
-        } then: { _ in
+        } then: { [weak self] in
+            self?.savedReminder($0)
         }
     }
 
@@ -128,6 +163,7 @@ extension TodayStore {
             await ReminderCalls.change(api, reminder, to: fields, actionId: actionId)
         } then: { [weak self] reminder in
             pings = !reminder.pings.isEmpty
+            self?.savedReminder(reminder)
             // A tick or a delete made since has the pill.
             guard let self, let movedTo, let actionId, !self.overtaken(reminder.id) else { return }
             self.show(
@@ -154,7 +190,10 @@ extension TodayStore {
     /// Made, or changed (`changed`, with its words): the pill says so, and Today and Coming up read again so the tray
     /// has it.
     func reminderSaved(_ reminder: ReminderItem, changed: Bool = false) async {
-        if changed { dropStale(of: reminder.id) }
+        if changed {
+            dropStale(of: reminder.id)
+            savedReminder(reminder)
+        }
         show(changed ? .note("Reminder changed", detail: reminder.what) : .note("Reminder saved", detail: nil))
         await load()
         if let afterSave { Task { await afterSave() } }

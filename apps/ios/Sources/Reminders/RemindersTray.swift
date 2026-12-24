@@ -88,6 +88,9 @@ struct RemindersTray: View {
             // The row whose words were changing is done or deleted: nothing to save, and the bar comes back.
             if let id = changing?.reminder.id, !left.contains(where: { $0.id == id }) { changing = nil }
         }
+        .onChange(of: pickedIsUndone) { _, undone in
+            if undone { endPicking() }
+        }
         // Only for the details, whose Return adds a line. The words have no bar: Return or a tap outside the row saves
         // them (Tim, 2026-12-22: "too many bubbles on my screen").
         .toolbar {
@@ -148,7 +151,7 @@ struct RemindersTray: View {
             peeking: peeking == reminder.id ? peekWords : nil,
             changing: changing?.reminder.id == reminder.id ? words : nil,
             beforeCard: finishChanging, peek: { peek(reminder) }, addDetails: { addDetails(reminder) },
-            changeDay: { changeDay(reminder) }, open: { open(reminder, $0) }
+            makePromise: { makePromise(reminder) }, changeDay: { changeDay(reminder) }, open: { open(reminder, $0) }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
@@ -212,7 +215,14 @@ struct RemindersTray: View {
                     cancel: endPicking, keep: keepPicked)))
     }
 
-    /// × on the small tray: the row stays as it was.
+    /// Undo was tapped for the reminder whose time or day is picked: the small tray is on the day it's about to leave.
+    private var pickedIsUndone: Bool {
+        guard let picking else { return false }
+        if case .who = picking.part { return false }
+        return store.undosOnTheirWay[picking.reminder.id] != nil
+    }
+
+    /// × on the small tray, or Undo while it's open: the row stays as it was.
     private func endPicking() {
         guard picking != nil else { return }
         withAnimation(NudgeMotion.keyboard()) { picking = nil }
@@ -258,12 +268,29 @@ struct RemindersTray: View {
         }
     }
 
+    /// Make it a promise, from the row's menu: the promise card over the tray.
+    private func makePromise(_ reminder: ReminderItem) {
+        closePeek()
+        finishChanging()
+        endPicking()
+        store.makePromise(from: reminder, friend: reminder.friendId.flatMap(friend), busy: busy)
+    }
+
     /// Change the day, from the row's menu: the small tray with the week's days.
     private func changeDay(_ reminder: ReminderItem) {
         closePeek()
         finishChanging()
-        guard let opened = TrayPicking(opening: reminder, part: .day) else { return }
-        withAnimation(NudgeMotion.keyboard()) { picking = opened }
+        openPicker(reminder, .day)
+    }
+
+    /// The small tray on the reminder's time or day, once an Undo on its way has its answer.
+    private func openPicker(_ reminder: ReminderItem, _ part: TrayPicking.Opening) {
+        // One open for something else goes at once, so it isn't what the wait finds open.
+        endPicking()
+        store.onceSaved(reminder, busy: busy) { reminder in
+            guard let opened = TrayPicking(opening: reminder, part: part) else { return }
+            withAnimation(NudgeMotion.keyboard()) { picking = opened }
+        }
     }
 
     private func close() {
@@ -278,13 +305,12 @@ struct RemindersTray: View {
         switch part {
         case .card:
             endPicking()
-            openCard(reminder)
+            // Once the row's own changes are saved too.
+            store.onceSaved(reminder, after: saves[reminder.id], busy: busy) { store.editReminder($0) }
         case .words:
             endPicking()
             changing = (reminder, sent[reminder.id] ?? reminder.what)
-        case .time:
-            guard let opened = TrayPicking(opening: reminder, part: .time) else { return }
-            withAnimation(NudgeMotion.keyboard()) { picking = opened }
+        case .time: openPicker(reminder, .time)
         case .who:
             withAnimation(NudgeMotion.keyboard()) { picking = TrayPicking(opening: reminder, part: .who) }
         }
@@ -322,18 +348,8 @@ struct RemindersTray: View {
         }
     }
 
-    /// The pencil's card, once the row's own changes are saved, so it opens on the reminder as saved (from
-    /// /code-review). It doesn't open when one couldn't be saved (the pill says so, with Try again), when the reminder
-    /// has left the tray, or when something else was opened meanwhile.
-    private func openCard(_ reminder: ReminderItem) {
-        guard let saving = saves[reminder.id] else { return store.editReminder(reminder) }
-        Task {
-            guard await saving.value, chrome.trayOpen, store.sheet == nil, changing == nil, picking == nil,
-                peeking == nil, let now = store.board?.reminders.first(where: { $0.id == reminder.id && !$0.done })
-            else { return }
-            store.editReminder(now)
-        }
-    }
+    /// Something else was opened while a tap waited, or the tray has closed.
+    private var busy: Bool { !chrome.trayOpen || changing != nil || picking != nil || peeking != nil }
 }
 
 /// One row, with the motion prototype's swipes (Tim, 2026-12-21 and 2026-12-22): swiped right, the row fills with green
@@ -359,6 +375,8 @@ private struct TrayRow: View {
     let peek: () -> Void
     /// Add details in its menu, for one with none.
     let addDetails: () -> Void
+    /// Make it a promise in its menu.
+    let makePromise: () -> Void
     /// Change the day in its menu.
     let changeDay: () -> Void
     /// Its words, time, name or face, or pencil were tapped.
@@ -432,10 +450,7 @@ private struct TrayRow: View {
             // Not while its words are typed: a hold in the field is iOS's own, for Select and Paste.
             if !reminder.done && changing == nil {
                 ReminderRowMenu(
-                    makePromise: {
-                        beforeCard()
-                        store.makePromise(from: reminder, friend: friend)
-                    }, done: tick, edit: edit, changeDay: changeDay,
+                    makePromise: makePromise, done: tick, edit: edit, changeDay: changeDay,
                     addDetails: reminder.details.isEmpty ? addDetails : nil,
                     delete: { Task { await store.delete(reminder) } })
             }

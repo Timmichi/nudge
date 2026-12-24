@@ -25,7 +25,8 @@ taken from that build, and what is left open. No server change: it is iOS only.
   them is one backdrop, Today's sky or the soft page, swapping with the page. The lists' header bar swaps with Today's
   header in the same frame, so the menu stays put. Every tab's page stays loaded while another shows, so it keeps its
   scroll and state, and coming back shows what was there, never a loading state. A hidden page takes no taps, is
-  hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art). Friends, Coming up and Notes
+  hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art). VoiceOver finds only what shows:
+  one menu button and one page name, never the closed menu, words behind an open tray, or a decoration. Friends, Coming up and Notes
   share one header bar; Today keeps its own, with its chips. Going between any two tabs, Today included, the menu
   stays put and the page's name changes in the same frame as the page. The bar frosts over with the list showing.
 - **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink

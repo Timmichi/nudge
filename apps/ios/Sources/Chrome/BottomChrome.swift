@@ -245,7 +245,7 @@ struct BottomChrome: View {
                 lowerHeight = $0
             }
             // Under the keyboard while the tray rides on it.
-            .accessibilityHidden(riding)
+            .accessibilityHidden(true, isEnabled: riding)
             if onToday && chrome.trayOpen {
                 tray
                     .environment(\.reminderTrayReach, ride.reach)

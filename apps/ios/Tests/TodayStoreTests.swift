@@ -384,8 +384,8 @@ import Testing
     }
 
     // Spec F4 8 and 1: Delete before its day goes to Recently deleted; "Add Sam to it?" sends the promise's friends
-    // with the new ones after them, at most 5. Break: deleting another promise, dropping a friend already on it, or
-    // sending more than the server's 5.
+    // with the new ones after them, at most 5. Break: deleting another promise, dropping a friend already on it,
+    // sending more than the server's 5, or the promise's words in the pill's title, where long ones wrap.
     @Test func deleteAndAddToIt() async throws {
         let (store, transport) = await store(then: [
             .json(.noContent, ""), Self.today([]), .json(.ok, #"{"bubble":\#(Self.bubbleJSON)}"#), Self.today([]),
@@ -399,6 +399,7 @@ import Testing
         await store.add(["priya", "sam", "leo", "noah", "mom", "ben"], to: promise)
         let sent = try #require(sent(transport, to: "/v1/bubbles/p1").first)
         #expect(sent["friendIds"] as? [String] == ["sam", "priya", "leo", "noah", "mom"])
+        #expect(store.pill?.kind == .note("Added to", detail: promise.text))
     }
 
     // Spec F4 5: "I went anyway" names Sam, so only his cancelled part is kept. Break: keeping every friend's part.

@@ -97,6 +97,6 @@ struct ListTabsHeader: View {
         .animation(nil, value: collapse)
         .animation(nil) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
-        .accessibilityHidden(!shown)
+        .accessibilityHidden(true, isEnabled: !shown)
     }
 }
