@@ -95,7 +95,7 @@ import os
         self.clock = clock
     }
 
-    var isToday: Bool { day == NotesStore.today() }
+    var isToday: Bool { day == NudgeDay.of(.now) }
 
     /// The page as the server has it. While something typed is unsaved, the save coming up reads it again instead.
     func load() async {

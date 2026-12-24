@@ -27,7 +27,7 @@ struct NoteLineTray: View {
     let keep: (String) -> Void
     @State private var picked: String?
 
-    private let today = NotesStore.today()
+    private let today = NudgeDay.of(.now)
 
     var body: some View {
         PickerTray(
