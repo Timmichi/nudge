@@ -116,6 +116,18 @@ struct MentionedTextTests {
         #expect(text.friendIds == ["Sam Lee", "Noah Carter"])
     }
 
+    /// Break: the words changed between the list opening and the tap, and the pick writes over others or crashes.
+    @Test(arguments: ["Dinner with ", "", "Dinner with Noah", "Dinner with @no"])
+    func neverOverWordsThatChanged(_ now: String) throws {
+        var text = Self.typing("Dinner with @sa")
+        let asked = try #require(text.asked(at: 15))
+        _ = text.type(now)
+        let cursor = text.pick(Self.friends[2], for: asked, among: Self.friends)
+        #expect(cursor == nil)
+        #expect(text.text == now)
+        #expect(text.friendIds.isEmpty)
+    }
+
     /// Break: a friend picked twice sent twice.
     @Test func eachFriendOnce() throws {
         let twice = try Self.picking("Sam Lee", after: "or @sa", in: Self.picking("Sam Lee", after: "@sa"))

@@ -48,8 +48,9 @@ struct MentionedText: Equatable, Codable {
     }
 
     /// Puts the friend's name and a space where the @ and the letters after it were, and marks the name. Returns where
-    /// the cursor goes: after the space.
-    mutating func pick(_ friend: FriendItem, for asked: Asked, among friends: [FriendItem]) -> Int {
+    /// the cursor goes: after the space. Nil, and nothing changes, when the words are no longer the ones `asked` is from.
+    mutating func pick(_ friend: FriendItem, for asked: Asked, among friends: [FriendItem]) -> Int? {
+        guard self.asked(at: NSMaxRange(asked.range)) == asked else { return nil }
         let name = plainName(Self.shown(friend, among: friends))
         let length = (name as NSString).length
         // A space that's already there does ("@sa and Priya", picked with the cursor after "sa").
