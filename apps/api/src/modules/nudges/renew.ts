@@ -3,7 +3,7 @@
 // with, and the open rhythm nudge floats off (not_needed) or is re-dated. Runs inside the caller's transaction, before
 // the catch-up itself is written, so it reads each friend as they were; Undo puts back what it changed (restore).
 import { daySql } from "../../rules/day.js";
-import { changeRhythm, renew, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
+import { afterBreak, changeRhythm, renew, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
 import { cancelledOnSql, firstNameShared, shortNameOf } from "../friends/friends.js";
 import type { Db } from "../promises/read.js";
 
@@ -47,6 +47,7 @@ interface Row {
   break_until: string | null;
   cancelled_on: string[];
   nudge_id: string | null;
+  nudge_day: string | null;
   nudge_due_on: string | null;
   nudge_text: string | null;
   nudge_written_by: "nudge" | "you" | null;
@@ -60,9 +61,9 @@ const FRIENDS = `
     ${daySql("f.created_at", "u.time_zone")}::text as added_on, f.last_caught_up_on::text as last_caught_up_on,
     f.break_started_on::text as break_started_on, f.break_until::text as break_until,
     ${cancelledOnSql("f")} as cancelled_on,
-    n.id as nudge_id, n.due_on::text as nudge_due_on, n.text as nudge_text, n.written_by as nudge_written_by
+    n.id as nudge_id, n.day::text as nudge_day, n.due_on::text as nudge_due_on, n.text as nudge_text, n.written_by as nudge_written_by
   from friends f join users u on u.id = f.user_id
-  left join lateral (select b.id, b.due_on, b.text, b.written_by from bubble_members p join bubbles b on b.id = p.bubble_id
+  left join lateral (select b.id, b.day, b.due_on, b.text, b.written_by from bubble_members p join bubbles b on b.id = p.bubble_id
                      where p.user_id = f.user_id and p.nudge_key = 'rhythm:' || f.id and p.state = 'open'
                        and b.kind = 'nudge') n on true
   where f.user_id = $1 and f.id = any($2::uuid[]) and f.deleted_at is null
@@ -188,6 +189,27 @@ export async function restoreRhythms(db: Db, userId: string, before: RhythmBefor
       [b.nudge.bubbleId, userId, b.nudge.did],
     );
     if (reopened.rowCount !== 0) await db.query("update bubbles set due_on = $2 where id = $1", [b.nudge.bubbleId, b.nudge.dueOn]);
+  }
+}
+
+// Every friend of yours back from a break by `today`: their rhythm nudge still open from before it gets the new
+// stretch's dates (rules/rhythm.ts afterBreak). For when a break is ended by hand, the nightly job (one that ran to
+// its day), a friend restored after it, and the check-in, whose `answered` nudges (moved to today, or left blank when
+// it closes) no longer wait in it. moved_at says when, so a day it lands on after that day started clears without an
+// answer to it. Runs inside the caller's transaction.
+export async function redateAfterBreaks(db: Db, userId: string, today: string, answered: string[] = []): Promise<void> {
+  await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+  const back = await db.query<{ id: string }>("select id from friends where user_id = $1 and break_until <= $2::date", [
+    userId,
+    today,
+  ]);
+  const rows = (await db.query<Row>(FRIENDS, [userId, back.rows.map((r) => r.id)])).rows;
+  for (const row of rows) {
+    if (row.nudge_id === null || row.nudge_day === null || row.nudge_due_on === null) continue;
+    const nudge = { day: row.nudge_day, dueOn: row.nudge_due_on };
+    const dates = afterBreak(rhythmFriend(row), nudge, today, answered.includes(row.nudge_id));
+    if (dates === null) continue;
+    await db.query("update bubbles set day = $2, due_on = $3, moved_at = now() where id = $1", [row.nudge_id, dates.day, dates.dueOn]);
   }
 }
 

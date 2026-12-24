@@ -17,6 +17,7 @@ import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import { CONSENTED_SQL } from "../me/users.js";
 import { insertNudge } from "./birthday-nudges.js";
 import { noteCandidates } from "./note-lines.js";
+import { redateAfterBreaks } from "./renew.js";
 
 // Someone whose day to prepare. daysAhead is Next day's (0 in production).
 export interface Person {
@@ -219,6 +220,8 @@ async function save(
     const you = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1", [person.id]);
     const daysAhead = you.rows[0]?.days_ahead;
     if (daysAhead === undefined || (pretendDays && daysAhead !== person.daysAhead)) return [];
+    // Before the rules are asked, so a nudge back on this day's board counts toward nudges a day.
+    await redateAfterBreaks(db, person.id, day);
     const words = new Map(toMake.map((m) => [m.wanted.key, m]));
     const made: MadeNudge[] = [];
     for (const { wanted } of await wantedOn(db, person.id, day, notes)) {

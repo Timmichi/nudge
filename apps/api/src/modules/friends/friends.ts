@@ -4,7 +4,7 @@ import { wipedOn } from "../../rules/recently-deleted.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { onBreakOn } from "../../rules/rhythm.js";
 import { birthdayNudgeNow, endPassedBirthdayNudges, followBirthday } from "../nudges/birthday-nudges.js";
-import { changeRhythmOf } from "../nudges/renew.js";
+import { changeRhythmOf, redateAfterBreaks } from "../nudges/renew.js";
 
 export interface Birthday {
   month: number;
@@ -393,6 +393,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         if (sets.length > 0) {
           await client.query(`update friends set ${sets.join(", ")} where user_id = $1 and id = $2`, values);
         }
+        if (breakChange?.kind === "break_ended") await redateAfterBreaks(client, userId, today);
         // The rhythm by 5a (more often now, less often after the next catch-up), after any break change above.
         if (changes.rhythmDays !== undefined) await changeRhythmOf(client, userId, id, changes.rhythmDays, today);
         // The history keeps the rhythm you chose: one waiting for the next catch-up counts, so choosing it again logs
@@ -475,6 +476,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
     restore(userId, timeZone, today, realToday, id) {
       if (!isFriendId(id)) return Promise.resolve(null);
       return inTransaction(pool, async (db) => {
+        // Your one-answer-at-a-time lock first, as in change: their rhythm nudge may get new dates below.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         // Locked, so the wipe or "Delete now" at the same moment either finds them back or wipes them first.
         const found = await db.query<{ deleted_at: Date | null }>(
           "select deleted_at from friends where user_id = $1 and id = $2 for update",
@@ -507,6 +510,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
                                  and c.kind in ('done', 'cancelled') and c.undone_at is null and c.created_at >= $4)))`,
             [userId, id, today, deletedAt, dayAt(timeZone, deletedAt).date],
           );
+          // A break that ran out while they were hidden: the nightly job passed them by.
+          await redateAfterBreaks(db, userId, today);
         }
         const after = await db.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
           userId,

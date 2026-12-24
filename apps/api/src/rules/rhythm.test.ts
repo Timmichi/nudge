@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
 import {
+  afterBreak,
   changeRhythm,
   covers,
   daysOverdue,
@@ -92,6 +93,32 @@ describe('"Sam cancelled"', () => {
     expect(cancelled.nudge).toBe("redate");
     expect(stretch(cancelled.friend, "2026-12-20").dueOn).toBe("2026-12-22");
     expect(renew(cancelled.friend, "2026-12-19", "cancelled", "2026-12-20").nudge).toBe("unchanged");
+  });
+});
+
+// Noah's nudge shows from Sat Dec 12, the day the break starts. Back on Mon Dec 21: the new stretch is due Mon Dec 28
+// and shows from Sat Dec 26 (specs/003-friends "Taking a break from a friend").
+describe("an open rhythm nudge after a break", () => {
+  const back = withNoah({ breakStartedOn: "2026-12-12", breakUntil: "2026-12-21" });
+  const opened = { day: "2026-12-12", dueOn: "2026-12-14" };
+  it.each([
+    ["the day they're back", back, opened, "2026-12-21", { day: "2026-12-26", dueOn: "2026-12-28" }],
+    // Break: a day already gone, so it's on no board.
+    ["found late, when it already shows", back, opened, "2026-12-27", { day: "2026-12-27", dueOn: "2026-12-28" }],
+    ["overdue before the break", { ...back, breakStartedOn: "2026-12-16" }, { day: "2026-12-15", dueOn: "2026-12-14" }, "2026-12-21", { day: "2026-12-26", dueOn: "2026-12-28" }],
+    ["still on the break", back, opened, "2026-12-20", null],
+    ["Until I'm ready", { ...back, breakUntil: null }, opened, "2026-12-21", null],
+    ["with rhythm None", { ...back, rhythmDays: null }, opened, "2026-12-21", null],
+    // Break: Not today undone every night.
+    ["already on the new stretch", back, { day: "2026-12-28", dueOn: "2026-12-28" }, "2026-12-27", null],
+    // Weekly now, chosen during the break, so due the same day as before it. Break: the old day kept, on no board for good.
+    ["due the same day as before the break", back, { day: "2026-12-12", dueOn: "2026-12-28" }, "2026-12-21", { day: "2026-12-26", dueOn: "2026-12-28" }],
+    ["moved to today the day they're back", back, { day: "2026-12-21", dueOn: "2026-12-28" }, "2026-12-22", null],
+    ["caught up since the break", { ...back, lastCaughtUpOn: "2026-12-23" }, opened, "2026-12-24", null],
+    ["waiting in the check-in for the day before the break", { ...back, breakStartedOn: "2026-12-13" }, opened, "2026-12-21", null],
+    ["never on a break", noah, opened, "2026-12-21", null],
+  ])("%s", (_name, friend, nudge, today, dates) => {
+    expect(afterBreak(friend, nudge, today)).toEqual(dates);
   });
 });
 
