@@ -29,11 +29,12 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    one for every three separate days you did something for that friend, at most one change per friend a day.
 5. **Moments.** The streak going up rolls the header flame up by one with a short glow; it takes over the screen only
    when the flame changes colour (7, 30, 100, 365 days; Tim, 2026-12-20, "Finishing the check-in" below). The
-   streak-lost sheet shows once, and tapping the chips opens the streak and stars page.
+   streak-lost sheet shows once, and tapping the pill at the top of Today opens the streak and
+   stars page.
 6. **One page for the streak and the stars** (Tim, 2026-12-23; board "Star page"). One sheet with two equal tiles at the
    top: the flame over "41 day streak" and the star over "12.4k stars" (thousands from 10,000, rounded down). The picked
-   tile is navy with white words, plum in dark; the other is glass. The streak chip opens it with the streak picked, the
-   stars chip with the stars. A tap on a tile swaps only what's under the tiles: the page is as tall as its taller side,
+   tile is navy with white words, plum in dark; the other is glass. The pill at the top of Today opens it with the
+   streak picked. A tap on a tile swaps only what's under the tiles: the page is as tall as its taller side,
    so nothing moves.
    - **Streak:** the month, "Never miss twice", and three numbers (Best streak, In all, Next milestone). Never miss twice
      says exactly: "A day adds 1 when you do something for a friend and answer everything else for your friends. Miss one
@@ -42,6 +43,12 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
      `GET /stars`. No worked example and none of the limits' math (Tim, 2026-12-15).
    - With no streak the flame is grey, over a 0. One swipe down closes the page, at every text size. VoiceOver reads each
      tile as one button with its number, and says which one is picked.
+7. **One pill for the streak and the stars** (Tim, 2026-12-23; board "Exploring · streak and stars, 3 ways", the middle one).
+   At the top of Today both sit in one glass pill, with the menu button's glass and height: 16 at each side, 14 between the
+   two, 6 between each picture and its number. The whole pill is one button that opens the page, also with no streak,
+   when only the stars are in it. VoiceOver: "41 day streak, 45 stars", then "Opens your streak and stars". From 10,000
+   the stars read "12.4k". As a day is finished the number rolls and glows inside the pill, and flying stars land on its
+   star. The menu and the page's name never move for it. The drawer keeps its own two chips.
 
 Not in F7: the check-in's "Anything else happen? Tell Nudge…" understanding what you typed (F9: the line opens Tell Nudge
 as it is today), the "closes in 1 hour" notification (F11), pausing (none in v1: Q37, answered 2026-12-14), stars buying anything (Q19, v1.1).
