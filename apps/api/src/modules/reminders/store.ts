@@ -91,8 +91,11 @@ export type Made =
   | { status: "not_open" | "not_skippable" | "bad_request" };
 // not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row; no_undo: an actionId sent for a
 // promise's own reminder, whose Remind me Undo wouldn't switch back; past_day: WHEN IT HAPPENS sent for a day before
-// today.
-export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" | "no_undo" | "past_day" };
+// today; one_date: WHEN IT HAPPENS sent for one date of a repeat, which has none.
+export type Changed =
+  | { status: "changed"; reminder: Reminder }
+  | Refused
+  | { status: "not_a_promise" | "no_undo" | "past_day" | "one_date" };
 
 // A day before today (your Nudge day): with no ping needed, it would land in the tray days late as it's made.
 const beforeToday = (timeZone: string, now: Date, day: string | null | undefined): boolean =>
@@ -306,6 +309,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         if (sent.on !== undefined && before.promiseId === null) return { status: "not_a_promise" };
         if (actionId !== undefined && before.promiseId !== null) return { status: "no_undo" };
         if (beforeToday(timeZone, now, sent.happensOn)) return { status: "past_day" };
+        if (before.regularDay !== null && sent.happensOn != null) return { status: "one_date" };
         // A promise's row switched on with its default passed gets the default for now, as new pings.
         const fresh =
           sent.on === true && sent.pings === undefined && before.promiseId !== null
@@ -319,8 +323,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
         // IT HAPPENS: No day yet). Any other change keeps the day, so No day yet stays. WHEN IT HAPPENS alone, on one
         // that has a day, counts its sent pings too (spec 2: "Send Sam the photos" is in the tray after Friday's ping,
-        // and gets Sunday there). A day needs no ping: with none it waits in the tray on its day (Tim, 2026-12-22).
-        const timing = change.pings !== undefined || change.happensOn !== undefined;
+        // and gets Sunday there). A day needs no ping: with none it waits in the tray on its day (Tim, 2026-12-22). One
+        // date of a repeat keeps its day whatever its pings.
+        const timing = before.regularDay === null && (change.pings !== undefined || change.happensOn !== undefined);
         const dayPings = change.pings === undefined && before.day !== null ? before.pings : toCome;
         if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
         // A promise's Remind me row on with nothing still to come would show on and never ping.

@@ -28,6 +28,7 @@ interface Row {
   id: string;
   what: string;
   day: string;
+  happensOn: string | null;
   done: boolean;
   daysLate?: number | null;
   repeat?: { words: string; regularId: string };
@@ -144,5 +145,42 @@ describe("a repeating reminder in the lists", () => {
     expect((await call(a, "DELETE", `/v1/friends/${sam}`)).statusCode).toBeLessThan(300);
     expect((await call(a, "DELETE", `/v1/recently-deleted/friends/${sam}`)).statusCode).toBe(204);
     expect(await tray(a)).toEqual([]);
+  });
+});
+
+describe("one date of a repeat", () => {
+  const change = (who: Signed, id: string, body: object) => call(who, "PATCH", `/v1/reminders/${id}`, body);
+  const newDay = async (who: Signed, id: string, day?: string) => {
+    const answered = await call(who, "POST", `/v1/reminders/${id}/new-day`, { actionId: randomUUID(), day });
+    return answered.statusCode === 200 ? answered.json<Row>().day : answered.json<{ error: string }>().error;
+  };
+
+  // "A repeating reminder has no WHEN IT HAPPENS and no No day yet." Break: its day worked out again from its pings, so
+  // one with none left never leaves the tray, or a day of its own set beside the repeat's.
+  it("keeps its day when its pings change, and has no WHEN IT HAPPENS or No day yet", async () => {
+    const a = await signedUp("America/New_York");
+    await repeats(a);
+    const { id } = await today(a);
+    expect((await change(a, id, { pings: [] })).json()).toMatchObject({ day: "2026-12-14", pings: [] });
+    expect((await change(a, id, { happensOn: "2026-12-16" })).statusCode).toBe(400);
+    expect(await newDay(a, id)).toBe("bad_request");
+    expect(await tray(a)).toMatchObject([{ day: "2026-12-14", happensOn: null }]);
+    at("2026-12-15T15:00:00Z");
+    expect(brief(await tray(a))).toEqual(["Take vitamins 2026-12-15"]);
+  });
+
+  // "Moving a date onto a day that already has a date of the same rule isn't allowed." Mondays and Thursdays: not onto
+  // Thursday, nor a Thursday not made yet, nor the Wednesday another was moved to; its own Monday is fine. Break: two of
+  // one repeat on a day, where the tray shows one and hides the other.
+  it("moves to a free day, never onto another date of its repeat", async () => {
+    const a = await signedUp("America/New_York");
+    await repeats(a, { repeat: { every: "week", weekdays: [1, 4], startsOn } });
+    const [monday, thursday] = [await today(a), (await ahead(a))[0]];
+    expect(await newDay(a, monday.id, "2026-12-17")).toBe("same_rule_day");
+    expect(await newDay(a, monday.id, "2026-12-24")).toBe("same_rule_day");
+    expect(await newDay(a, monday.id, "2026-12-16")).toBe("2026-12-16");
+    expect(await newDay(a, thursday?.id ?? "", "2026-12-16")).toBe("same_rule_day");
+    expect(await newDay(a, monday.id, "2026-12-14")).toBe("2026-12-14");
+    expect(await tray(a)).toMatchObject([{ day: "2026-12-14", happensOn: null }]);
   });
 });

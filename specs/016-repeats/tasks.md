@@ -13,13 +13,17 @@ Server
   daylight-saving night and the 3 AM day end; words for each.
 - [x] **S2. The migration** (`regulars`, `regular_friends`, and `regular_id` and `regular_day` on `bubbles` and
   `reminders`). Shows: the migration test; existing promises and reminders read back unchanged.
-- [ ] **S3. Repeating reminders**, in five pull requests of at most 400 lines each. Shows: "Take vitamins, every day
+- [ ] **S3. Repeating reminders**, in small pull requests of at most 400 lines each. Shows: "Take vitamins, every day
   9 AM" makes one reminder a day, once, even with two runs at once; a done one stays done; a missed one leaves the tray
   with no `daysLate`; Stop repeating; B gets 404.
   - [x] **S3a.** The nightly job makes each rule's dates.
   - [x] **S3b.** `POST /regulars` saves a rule and makes its first dates.
   - [x] **S3c.** The tray, Coming up and Done know a repeating reminder.
-  - [ ] **S3d.** `PATCH`, Stop repeating and its Undo.
+  - [ ] **S3d.** Change and stop a repeat:
+    - [x] one date keeps its day, and never lands on another of its repeat;
+    - [ ] `PATCH /regulars/:id`;
+    - [ ] Stop repeating and its Undo;
+    - [ ] `fromReminderId`: a saved reminder becomes the first date.
   - [ ] **S3e.** `GET /repeats/preview`, and `GET /regulars` with how it's going.
 - [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:
   Gym with June every Tue makes the Tuesdays in the next 7 days, once, even with two runs at once; each date's

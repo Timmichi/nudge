@@ -25286,7 +25286,7 @@ internal enum Operations {
     }
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day; a day needs no ping, and its pings stay where they are (the app sends them moved with the day). 400 past_ping, and bad_request for happensOn before today, as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. One date of a repeat keeps its day whatever its pings, and happensOn is 400 bad_request. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request. With actionId, POST /v1/reminders/:id/undo gives back its day, happensOn and pings not sent yet (no other field) within 10 seconds, and a resend answers it as it is, unless another change came between; on a promise's reminder it's 400 bad_request. Without it there is no Undo. Either way the last Undo is over.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
@@ -26645,6 +26645,7 @@ internal enum Operations {
                             case bad_request = "bad_request"
                             case past_day = "past_day"
                             case past_ping = "past_ping"
+                            case same_rule_day = "same_rule_day"
                         }
                         /// - Remark: Generated from `#/paths/v1/reminders/{id}/done/POST/responses/400/content/json/error`.
                         internal var error: Operations.reminderDone.Output.BadRequest.Body.jsonPayload.errorPayload
@@ -27011,6 +27012,7 @@ internal enum Operations {
                             case bad_request = "bad_request"
                             case past_day = "past_day"
                             case past_ping = "past_ping"
+                            case same_rule_day = "same_rule_day"
                         }
                         /// - Remark: Generated from `#/paths/v1/reminders/{id}/not-done/POST/responses/400/content/json/error`.
                         internal var error: Operations.reminderNotDone.Output.BadRequest.Body.jsonPayload.errorPayload
@@ -27246,7 +27248,7 @@ internal enum Operations {
     }
     /// New day on "Still need it?": move a reminder to a day, or to No day yet
     ///
-    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today.
+    /// With day: that day becomes its day and WHEN IT HAPPENS, and its pings, sent or not, move with it, as many days before it as before the old day, in place of those not sent yet; one that would be in the past is left off, and with none it waits in the tray on that day; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today. One date of a repeat has no WHEN IT HAPPENS and no No day yet (400 bad_request), and can't move onto another of its repeat's dates (400 same_rule_day).
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.
@@ -27385,6 +27387,7 @@ internal enum Operations {
                             case bad_request = "bad_request"
                             case past_day = "past_day"
                             case past_ping = "past_ping"
+                            case same_rule_day = "same_rule_day"
                         }
                         /// - Remark: Generated from `#/paths/v1/reminders/{id}/new-day/POST/responses/400/content/json/error`.
                         internal var error: Operations.reminderNewDay.Output.BadRequest.Body.jsonPayload.errorPayload
@@ -27751,6 +27754,7 @@ internal enum Operations {
                             case bad_request = "bad_request"
                             case past_day = "past_day"
                             case past_ping = "past_ping"
+                            case same_rule_day = "same_rule_day"
                         }
                         /// - Remark: Generated from `#/paths/v1/reminders/{id}/undo/POST/responses/400/content/json/error`.
                         internal var error: Operations.undoReminderAnswer.Output.BadRequest.Body.jsonPayload.errorPayload
