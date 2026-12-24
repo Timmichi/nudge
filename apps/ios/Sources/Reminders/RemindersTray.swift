@@ -605,6 +605,7 @@ private struct Uncovered: View, Animatable {
     }
 
     var body: some View {
+        let strength = min(max(right ? offset : -offset, 0) / Swipe.revealFull, 1)
         // Only the icons pop. On the whole view, the pop would hold the cut back while the row jumps on in a fast swipe.
         HStack {
             Image(systemName: done ? "arrow.uturn.backward" : "checkmark")
@@ -618,13 +619,16 @@ private struct Uncovered: View, Animatable {
         .padding(.horizontal, NudgeSpace.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(right ? NudgeColor.swipeDone : NudgeColor.swipeDelete, in: shape)
-        .opacity(min(max(right ? offset : -offset, 0) / Swipe.revealFull, 1))
+        .opacity(strength)
         // Only what the row uncovers (its own fill is see-through), cut along the row's round end so the two read as one
         // piece (Tim, 2026-12-22). It reaches half a point under that end, so no light shows between them.
         .mask {
             shape.overlay { shape.offset(x: offset + (right ? 0.5 : -0.5)).blendMode(.destinationOut) }
                 .compositingGroup()
         }
+        // Swiped to delete, a little of the red under the row as well, moving with it: without the bin, which would show
+        // through too.
+        .background { shape.fill(NudgeColor.swipeDelete).opacity(right ? 0 : Swipe.haze * strength).offset(x: offset) }
         .accessibilityHidden(true)
     }
 }

@@ -332,6 +332,9 @@ public enum NudgeMotion {
         public static let pull: CGFloat = 0.35
         /// The colour behind the row is full strength this far out.
         public static let revealFull: CGFloat = 40
+        /// How much of the red also lies under a row swiped to delete, so its see-through fill turns pink (Tim,
+        /// 2026-12-23: "kind of like a hazy red"). The prototype has all of it, under a row less see-through.
+        public static let haze: Double = 0.3
         /// How much green fills the row at the tick line, and its words and icons turn white past `whiteAt`. All of it,
         /// so the row and the green it uncovers become one piece (Tim, 2026-12-22; the prototype stops at 0.9).
         public static let fill: Double = 1
