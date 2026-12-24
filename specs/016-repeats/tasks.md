@@ -32,7 +32,7 @@ Server
   reminder follows the rule's Remind me; Every Tuesday from now keeps a moved date's day.
   - [x] **S4a.** `POST /regulars` saves a promise's rule and makes its first dates; the nightly job makes the later ones.
   - [x] **S4b.** A promise says its repeat, and `GET /regulars` lists a friend's.
-  - [ ] **S4c.** Each date's reminder follows the rule's Remind me.
+  - [x] **S4c.** Each date's reminder follows the rule's Remind me.
   - [ ] **S4d.** `PATCH /regulars/:id` for a promise.
   - [ ] **S4e.** `fromBubbleId`: a saved promise becomes the first date.
 - [ ] **S5. Skip, stop and the counts.** Shows: the second skip in a row answers `askToEnd`; Stop repeating keeps

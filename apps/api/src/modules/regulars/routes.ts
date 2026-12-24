@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayFor } from "../../rules/day.js";
+import { remindsByDefault } from "../../rules/reminders.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
@@ -26,7 +27,7 @@ const NewRegular = z.object({
   place: Place.optional(),
   time: Clock.optional(),
   repeat: RepeatShape,
-  // Left out: on, with the default pings.
+  // Left out: on, with the default pings; for a promise with no time, off, as on a one-time promise.
   remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).max(20).optional() }).optional(),
   // Your saved reminder that becomes the first date; not for a promise.
   fromReminderId: z.string().optional(),
@@ -103,8 +104,10 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
             "later ones. A promise needs 1 to 5 friends, countsAs, and text of at most 40 characters; place only with help or " +
             "meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs or place. " +
             "repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a " +
-            "clock time; remind.pings left out is one ping at time, or none without a time. A reminder saved after today's last " +
-            "ping starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat " +
+            "clock time; remind.pings left out is one ping at time, or none without a time. Each date of a promise has its own " +
+            "reminder: remind.pings left out is a one-time promise's default (an hour before, or 9 AM), and remind left out is " +
+            "on with a time and off without. A reminder saved after today's last ping starts on its next date, and " +
+            "repeat.startsOn says which. A resend with the same actionId answers the repeat " +
             "already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in " +
             "place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, " +
             "bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when a friend " +
@@ -117,7 +120,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { actionId, friendIds, details, place, time, remind, fromReminderId } = request.body;
+        const { actionId, friendIds, details, place, time: at = null, remind, fromReminderId } = request.body;
         const repeat = repeatOf(request.body.repeat);
         const fits = fitting(request.body);
         if (repeat === null || fits === null) return reply.code(400).send({ error: "bad_request" });
@@ -129,7 +132,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           details: details ?? "",
           place: place ?? null,
           repeat,
-          remind: { time: time ?? null, on: remind?.on ?? true, pings: remind?.pings ?? null },
+          remind: { time: at, on: remind?.on ?? (fits.countsAs === null || remindsByDefault({ time: at })), pings: remind?.pings ?? null },
           fromReminderId: fromReminderId ?? null,
         });
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
@@ -143,7 +146,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       {
         schema: {
           operationId: "changeRegular",
-          summary: "Change a repeating reminder",
+          summary: "Change a repeating reminder, or a repeating promise's Remind me",
           description:
             "Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later " +
             "one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time " +
@@ -151,7 +154,8 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
             "ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand " +
             "keeps its day, unless the repeat now ends before it. Sending the same change again changes nothing more. 400 " +
             "past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 " +
-            "when it or the friend isn't yours, its friend is in Recently deleted, or it has stopped.",
+            "when it or the friend isn't yours, its friend is in Recently deleted, or it has stopped. A promise takes remind " +
+            "only, for every date still open from today on: off stops their pings, and on again brings them back.",
           security: [{ bearerAuth: [] }],
           params: RegularId,
           body: ChangeRegular,
