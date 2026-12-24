@@ -19,6 +19,7 @@ import { strike } from "../agent/gate.js";
 import type pg from "pg";
 import { logCall, MODEL, type AiUser, type CallResult } from "./calls.js";
 import { hasOtherMarker, mask, masker, putBack, withoutOthers } from "./contact-details.js";
+import { profileSent, type FriendProfile } from "./friend-profile.js";
 import { askWithLookups, lookLog, type Look } from "./look-loop.js";
 import { LOOK_RULES } from "./look-rules.js";
 import { LOOKUPS } from "./lookups.js";
@@ -102,6 +103,8 @@ export interface AboutFriend {
   notesInAll?: number | undefined;
   // The patterns from What Nudge knows ("You mostly text Noah"), as sentences.
   patterns: string[];
+  // What's saved on their page: birthday and its nudges to come, pronouns, a break (friend-profile.ts).
+  profile?: FriendProfile | undefined;
 }
 
 // One saved note as the chat reads it: a line with code's date for its words, or a fact from What Nudge knows (Nudge's
@@ -632,12 +635,13 @@ function readFrom({ sent, lookup, input, result }: Look): string[] {
 // "40 of 63" for a friend's block: how many of the lines about them went.
 const inAll = ({ notes, notesInAll }: AboutFriend) => (notesInAll === undefined ? undefined : { shown: notes.length, of: Math.max(notesInAll, notes.length) });
 
-// What is sent about the friend: as for a nudge (sentAbout), or with no rhythm their name and last bubbles.
-// `titles` are the bubbles' titles as sent (masked).
-function aboutSent({ shortName, rhythm, recent: bubbles }: AboutFriend, titles: string[]) {
+// What is sent about the friend: as for a nudge (sentAbout), or with no rhythm their name and last bubbles, and what's
+// saved on their page. `titles` are the bubbles' titles as sent (masked), and the name is as sent too.
+function aboutSent({ shortName, rhythm, recent: bubbles, profile }: AboutFriend, titles: string[], today: string) {
   const recent = bubbles.map((bubble, i) => ({ ...bubble, title: titles[i] ?? "" }));
-  if (rhythm !== null) return sentAbout({ shortName, rhythmDays: rhythm.days, dueOn: rhythm.dueOn, recent });
-  return { name: shortName, recent: recent.slice(0, 10) };
+  const about =
+    rhythm === null ? { name: shortName, recent: recent.slice(0, 10) } : sentAbout({ shortName, rhythmDays: rhythm.days, dueOn: rhythm.dueOn, recent });
+  return profile === undefined ? about : { ...about, ...profileSent(shortName, profile, today) };
 }
 
 // The friends sent with the message, each with the ref Nudge picks them by ("f1"): all of them up to 50, else the 20
@@ -936,8 +940,8 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
     ...(ask.pinned === null ? {} : { pinned }),
     // The friend the message names, and the others the chat is about as background, apart: ideas are only ever for
     // the first (from /code-review).
-    ...(named === undefined ? {} : { about: aboutSent(named.friend, named.titles) }),
-    ...(others.length === 0 ? {} : { alsoAbout: others.map(({ friend, titles }) => aboutSent(friend, titles)) }),
+    ...(named === undefined ? {} : { about: aboutSent(named.friend, named.titles, ask.today) }),
+    ...(others.length === 0 ? {} : { alsoAbout: others.map(({ friend, titles }) => aboutSent(friend, titles, ask.today)) }),
     ...(saved.length === 0 ? {} : { saved }),
     ...(places.length === 0 ? {} : { places }),
     message,

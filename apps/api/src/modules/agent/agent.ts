@@ -6,7 +6,7 @@ import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
 import { besidePicks, mentionedAt, mentionedIn, plainName, withoutNames } from "../../rules/friend-names.js";
-import { stretchOf } from "../../rules/rhythm.js";
+import { onBreakOn, stretchOf } from "../../rules/rhythm.js";
 import type { SavedPromise } from "../../rules/same-promise.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
@@ -33,6 +33,7 @@ import { type AiLine, chatLinesAbout, countLines, currentKnown, linesAbout, type
 import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { allYourFriends } from "../promises/store.js";
+import { birthdayNudgesComing } from "../nudges/birthday-nudges.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
 import { keptLookLines, lookLines } from "./look-lines.js";
@@ -194,9 +195,9 @@ async function linesFor(pool: pg.Pool, userId: string, friend: StoredFriend, tod
   return chatLinesAbout(pool, userId, friend.id, { dated, words: withoutNames(text, [friend.shortName, friend.firstName]), writtenFrom: null, most: TELL_LINES, today });
 }
 
-// The friend as the chat reads them: rhythm, last 10 bubbles, the lines `job` picks (crisis lines never), and What Nudge
-// knows. The chat's answer is for you, so every share goes, each line and fact with who a text drafted with it may go to
-// (reachOf); a line whose fact you removed never goes ("from then on the AI never gets it").
+// The friend as the chat reads them: rhythm, last 10 bubbles, the lines `job` picks (crisis lines never), What Nudge
+// knows and what's saved on their page. The chat's answer is for you, so every share goes, each line and fact with who a
+// text drafted with it may go to (reachOf); a line whose fact you removed never goes ("from then on the AI never gets it").
 async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, job: LinesFor, text: string): Promise<AboutFriend> {
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
   const lines = await linesFor(pool, userId, friend, today, job, text);
@@ -215,6 +216,14 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
       ...known.facts.map((f): ChatNote => ({ written: f.writtenOn, text: f.text, on: null, fact: true, reach: reach(f) })),
     ],
     patterns: known.patterns,
+    profile: {
+      birthday: friend.birthday,
+      birthdayNudges: friend.birthdayNudges,
+      toCome: await birthdayNudgesComing(pool, userId, friend, today),
+      nudgesADay: friend.nudgesADay,
+      pronouns: friend.pronouns,
+      onBreak: onBreakOn(friend, today) ? { until: friend.breakUntil } : null,
+    },
   };
 }
 

@@ -493,13 +493,13 @@ theirs at the first Allow. If Voyage AI is down, they wait for the next ask.
 saved only while the line still has the words they were made from. Deleting a line or the account deletes its numbers,
 and so does marking the line or its note; Let Nudge use this has them made again.
 
-**Who.** Only someone whose Allow covers the words naming Voyage AI: version 3 (spec 010, "Fixed words"). The check is
-its own: the rest of Nudge's AI still needs version 2.
+**Who.** Only someone whose Allow covers the words naming Voyage AI: version 3 (spec 010, "Fixed words"). The rest of
+Nudge's AI needs version 3 too (2026-12-23), but each has its own check.
 - `searchConsent` on `GET /v1/me` says whether the Allow is version 3 or more: from it the phone knows to show the
   sheet, and whether Settings names Voyage AI.
-- Someone on version 2 sees the sheet with the new words the first time they open Notes search. **Allow** covers both.
-  **Not now** there sends nothing to the server, so their version 2 Allow stands: the chat works as before and search
-  goes by words. The phone remembers it.
+- Someone on version 2 sees the sheet with the new words the first time they open Notes search or send the chat a
+  message. **Allow** covers both. **Not now** in Notes search sends nothing to the server: search goes by words, and
+  the chat still asks. The phone remembers it.
 - It never comes up by itself again until its words change. To say yes later, switch "Let Nudge use AI" off and on in
   Settings › Privacy, which shows the current words.
 

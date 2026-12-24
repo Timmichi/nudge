@@ -797,10 +797,10 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
     AI, a MongoDB company, gets your notes about friends and your note searches, and deletes them right after reading them.
   - Allow sends which words the sheet showed, as a number (1 for the words before talk first, 2 for talk first's, 3 for
     these, the first to name Voyage AI, one more each time the words change; the app's `AgentConsentSheet.version`), and
-    the server keeps it. The chat and the rest of Nudge's AI need 2 or more (`CONSENT_VERSION` in
-    `modules/me/users.ts`): an Allow on older words counts as none, and the chat answers `no_consent`, so the sheet
-    shows the new words (Tim, 2026-12-21). Sending anything to Voyage AI needs 3 or more, so an Allow on version 2 keeps
-    the chat and nothing goes to Voyage AI (spec 015, "Searching notes").
+    the server keeps it. The chat and the rest of Nudge's AI need 3 or more (`CONSENT_VERSION` in
+    `modules/me/users.ts`; 2 until the chat was sent what's saved about each friend, 2026-12-23): an Allow on older
+    words counts as none, and the chat answers `no_consent`, so the sheet shows the new words (Tim, 2026-12-21).
+    Sending anything to Voyage AI needs 3 or more too (spec 015, "Searching notes").
 
 **What Allow covers** (Tim, 2026-12-16: "Yeah, this is all fine."; nightly ideas and rerolls added 2026-12-21,
 `docs/decisions/2026-12-21-allow-covers-nightly.md`): the chat, tidying speech, Text drafts, rerolls and the nightly

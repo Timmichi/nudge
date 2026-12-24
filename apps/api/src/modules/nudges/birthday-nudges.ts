@@ -1,7 +1,7 @@
 // What a change to a friend's birthday or birthday nudges does to their birthday nudges (specs/006-nudges "Birthday"),
 // and saving one nudge Nudge made. Each runs inside the caller's transaction, after your 'keep:' lock.
 import type { Db } from "../promises/read.js";
-import { birthdayIn, birthdayNudges, nextBirthday, type Birthday, type Wanted } from "../../rules/nudges.js";
+import { birthdayIn, birthdayNudges, birthdayNudgesToCome, nextBirthday, type Birthday, type BirthdayNudgeToCome, type Wanted } from "../../rules/nudges.js";
 import { onBreakOn } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, dayNumber } from "../../rules/today.js";
@@ -127,6 +127,19 @@ export async function followBirthday(
     await db.query("update bubbles set day = $2 where id = $1", [row.bubble_id, day]);
     await db.query("update bubble_members set state = 'open' where id = $1", [row.id]);
   }
+}
+
+// The nudges still to come for this friend's next birthday (birthdayNudgesToCome), for the chat to say.
+export async function birthdayNudgesComing(db: Db, userId: string, friend: BirthdayFriend, today: string): Promise<BirthdayNudgeToCome[]> {
+  const found = await db.query<{ made_for: string | null; key: string | null; open_on: string | null }>(
+    `select u.nudges_made_for::text as made_for, p.nudge_key as key, case when p.state = 'open' then b.day::text end as open_on
+     from users u left join (bubble_members p join bubbles b on b.id = p.bubble_id)
+       on p.user_id = u.id and p.friend_id = $2 and p.nudge_key like 'birthday:%'
+     where u.id = $1`,
+    [userId, friend.id],
+  );
+  const made = found.rows.flatMap(({ key, open_on }) => (key === null ? [] : [{ key, openOn: open_on }]));
+  return birthdayNudgesToCome(friend, today, found.rows[0]?.made_for ?? null, made);
 }
 
 // Saving a birthday that falls today, or on a coming day already prepared, makes that day's "Text happy birthday" at
