@@ -106,6 +106,13 @@ const blocksSent = (): string[] => {
 type SentNote = { note?: number; written?: string; text?: string; fact?: string; pattern?: string; on?: string; sure?: boolean; share?: string };
 const notesSent = (): SentNote[][] =>
   blocksSent().map((block) => block.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as SentNote));
+// The friends the chat is about, as sent for a message with these words.
+const aboutFriends = async (who: Signed, text: string) => {
+  expect((await tell(who, { text })).statusCode).toBe(200);
+  const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+  const content = request?.messages[0]?.content as { text: string }[];
+  return JSON.parse(content[0]?.text ?? "{}") as { about?: Record<string, unknown>; alsoAbout?: Record<string, unknown>[] };
+};
 // The first friend's saved notes in the last chat call, each line's or fact's words to its share.
 const sharesSent = (): Record<string, string> => Object.fromEntries((notesSent()[0] ?? []).map((n) => [n.text ?? n.fact ?? "", n.share ?? ""]));
 
@@ -202,12 +209,7 @@ describe("POST /v1/agent/messages", () => {
     const key = `birthday:${leo}:2031:before`;
     const nudge = { nudgeType: "birthday" as const, key, day: "2031-08-15", text: "Plan something special", countsAs: "think_of_them" as const, onTheDay: false };
     await insertNudge(pool, a.id, leo, nudge, { ...nudge, details: "" }, 0);
-    const aboutSent = async (text: string) => {
-      await tell(a, { text });
-      const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
-      const content = request?.messages[0]?.content as { text: string }[];
-      return JSON.parse(content[0]?.text ?? "{}") as { about?: Record<string, unknown>; alsoAbout?: Record<string, unknown>[] };
-    };
+    const aboutSent = (text: string) => aboutFriends(a, text);
 
     const saved = { name: "Leo", birthday: "Tue, Aug 19 (2031-08-19)", born: 2001, turns: 30, pronouns: "he/him", nudgesADay: 2 };
     const first = await aboutSent("Remind me about Leo's birthday");
@@ -228,6 +230,34 @@ describe("POST /v1/agent/messages", () => {
     fake.cards = [{ kind: "reminder", ref: "", what: "Leo's birthday", details: "", friend: { name: "Leoo", friend: "f1", between: [] }, happensOn: "Leoo's birthday", happensOnAsDate: "2031-08-19", dayFromNote: 0, pings: [], needed: [] }];
     const told = await tell(a, { text: "Remind me about Leoo's birthday" }).finally(() => (fake.cards = null));
     expect(told.json()).toMatchObject({ answer: { cards: [{ friendIds: [leo], happensOn: "2031-08-19", needed: [] }] } });
+  });
+
+  // Spec 010, "Answers about Nudge itself": when the next catch-up nudge comes. Leo is weekly, last caught up Thu Aug 14,
+  // so due Thu Aug 21 and shown from Tue Aug 19. Break: a day read from another friend's nudge or promise, one sent to
+  // tomorrow with Not today still "on Today", or a nudge promised while a promise covers it.
+  it("sends when each friend's next catch-up nudge comes", async () => {
+    const a = await consented();
+    const leo = await friend(a, "Leo");
+    const ana = await friend(a, "Ana");
+    await pool.query("update users set nudges_made_for = '2031-08-15' where id = $1", [a.id]);
+    await pool.query("update friends set rhythm_days = 7, last_caught_up_on = '2031-08-14' where id = $1", [leo]);
+    await pool.query("update friends set rhythm_days = null where id = $1", [ana]);
+    const next = async (text: string) => (await aboutFriends(a, text)).about?.catchUpNudge;
+    expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
+      { name: "Leo", catchUpNudge: "on Tue, Aug 19" },
+      { name: "Ana", catchUpNudge: "none: no rhythm is set for Ana" },
+    ]);
+
+    const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-15", dueOn: "2031-08-21" };
+    const open = await insertNudge(pool, a.id, leo, nudge, { text: "Call Leo", details: "", countsAs: "call" }, 0);
+    expect(await next("When will you nudge me about Leo?")).toBe("already on Today");
+    await pool.query("update bubbles set day = '2031-08-16' where id = $1", [open]);
+    expect(await next("When will you nudge me about Leo?")).toBe("on Sat, Aug 16");
+
+    const promise = (await make(a, { text: "Dinner", friendIds: [leo, ana], day: "2031-08-20" })).json<{ id: string }>().id;
+    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 covers it");
+    expect((await call(a, "DELETE", `/v1/bubbles/${promise}`)).statusCode).toBe(204);
+    expect(await next("When will you nudge me about Leo?")).toBe("on Sat, Aug 16");
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order

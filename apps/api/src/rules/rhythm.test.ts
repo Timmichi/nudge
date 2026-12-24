@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
 import {
   afterBreak,
+  catchUpNudge,
   changeRhythm,
   covers,
   daysOverdue,
@@ -153,6 +154,43 @@ describe("a promise covering the rhythm", () => {
     expect(covers(s, "2026-12-24", "2026-12-16")).toBe(false);
     expect(covers(s, "2027-03-02", "2026-12-16")).toBe(false);
     expect(covers(s, "2026-12-20", "2026-12-21")).toBe(false);
+  });
+});
+
+// "When will you nudge me about Noah?" (specs/010-nudge-agent, "Answers about Nudge itself").
+describe("the next catch-up nudge", () => {
+  const next = (today: string, more: Partial<Parameters<typeof catchUpNudge>[2]> = {}, friend = noah) =>
+    catchUpNudge(friend, today, { madeFor: today, openOn: null, promised: [], ...more });
+
+  // Break: giving the due day for the day the nudge comes, or a day whose nudges are made already.
+  it("comes on its shows-from day, or the next night once that has gone by", () => {
+    expect(next("2026-12-09")).toEqual({ on: "2026-12-12" });
+    // Held back on the 12th by nudges a day.
+    expect(next("2026-12-12")).toEqual({ on: "2026-12-13" });
+    // Today's nudges aren't made yet.
+    expect(next("2026-12-12", { madeFor: "2026-12-11" })).toEqual({ on: "2026-12-12" });
+    expect(next("2026-12-12", { madeFor: null })).toEqual({ on: "2026-12-12" });
+  });
+
+  // Break: promising a second one while the first waits on Today, or forgetting Not today.
+  it("is the open one: today until it's answered, or the day Not today sent it to", () => {
+    expect(next("2026-12-12", { openOn: "2026-12-12" })).toEqual({ on: "2026-12-12" });
+    expect(next("2026-12-16", { openOn: "2026-12-12" })).toEqual({ on: "2026-12-16" });
+    expect(next("2026-12-12", { openOn: "2026-12-13" })).toEqual({ on: "2026-12-13" });
+  });
+
+  // Break: promising a nudge Today hides, or letting a promise after the due day, or from before the last catch-up, hide it.
+  it("doesn't come while a promise covers it", () => {
+    expect(next("2026-12-09", { promised: ["2026-12-13"] })).toEqual({ coveredBy: "2026-12-13" });
+    expect(next("2026-12-12", { openOn: "2026-12-12", promised: ["2026-12-14", "2026-12-13"] })).toEqual({ coveredBy: "2026-12-14" });
+    expect(next("2026-12-09", { promised: ["2026-12-18"] })).toEqual({ on: "2026-12-12" });
+    expect(next("2026-12-09", { promised: ["2026-12-05"] })).toEqual({ on: "2026-12-12" });
+  });
+
+  // Break: a day given for a friend Nudge won't nudge you about.
+  it("is none with no rhythm or on a break, and says which", () => {
+    expect(next("2026-12-09", {}, withNoah({ rhythmDays: null }))).toEqual({ none: "no rhythm" });
+    expect(next("2026-12-09", {}, withNoah({ breakStartedOn: "2026-12-01", breakUntil: null }))).toEqual({ none: "break" });
   });
 });
 

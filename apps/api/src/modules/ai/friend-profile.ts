@@ -3,6 +3,7 @@
 // Claude never works one out.
 import { nextBirthday, type Birthday, type BirthdayNudgeToCome } from "../../rules/nudges.js";
 import { dayNumber } from "../../rules/today.js";
+import type { CatchUpNudge } from "../../rules/rhythm.js";
 import { dateOf } from "../../rules/words.js";
 import type { Pronouns } from "../friends/friends.js";
 
@@ -15,6 +16,8 @@ export interface FriendProfile {
   pronouns: Pronouns | null;
   // null when you're not on one; until null is "Until I'm ready".
   onBreak: { until: string | null } | null;
+  // When their next catch-up nudge comes (rules/rhythm.ts).
+  catchUp: CatchUpNudge;
 }
 
 const PRONOUNS: Record<Pronouns, string> = { she: "she/her", he: "he/him", they: "they/them" };
@@ -37,6 +40,13 @@ function nudgesWords(name: string, { birthdayNudges, toCome, onBreak }: FriendPr
   return toCome.map((nudge, i) => `${i === 0 ? "a nudge" : "another"} ${when(nudge)}`).join(", and ");
 }
 
+// Their next catch-up nudge, as words to go after "Noah's next catch-up nudge is", or why none comes.
+function catchUpWords(name: string, { catchUp, onBreak }: FriendProfile, today: string): string {
+  if ("on" in catchUp) return catchUp.on === today ? "already on Today" : `on ${dateOf(catchUp.on)}`;
+  if ("coveredBy" in catchUp) return `none for now: the promise on ${dateOf(catchUp.coveredBy)} covers it`;
+  return catchUp.none === "break" ? `none: you're on a break from ${name} ${untilWords(onBreak?.until ?? null)}` : `none: no rhythm is set for ${name}`;
+}
+
 // `name`: the friend's name as sent, with no number or email in it. A field with nothing saved is left out, but the
 // birthday, which Nudge says isn't saved yet.
 export function profileSent(name: string, profile: FriendProfile, today: string) {
@@ -47,6 +57,7 @@ export function profileSent(name: string, profile: FriendProfile, today: string)
     birthday: next === null ? "none saved" : `${dateOf(next)} (${next})`,
     ...(next === null || born === null ? {} : { born, turns: Number(next.slice(0, 4)) - born }),
     birthdayNudges: nudgesWords(name, profile, next),
+    catchUpNudge: catchUpWords(name, profile, today),
     ...(pronouns === null ? {} : { pronouns: PRONOUNS[pronouns] }),
     ...(onBreak === null ? {} : { break: untilWords(onBreak.until) }),
     nudgesADay,

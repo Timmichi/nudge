@@ -97,6 +97,23 @@ export const covers = (stretch: Pick<Stretch, "start" | "dueOn">, promiseDay: st
 // can go to tomorrow again every day.
 export const notToday = (dueOn: string, today: string): string | null => (today === dueOn ? null : addDays(today, 1));
 
+// When their next rhythm nudge comes, for the chat to say (specs/010-nudge-agent, "Answers about Nudge itself"): `on` is
+// today while it's on Today. `openOn` is the day of the one open now, `promised` the days of your open promises with them,
+// `madeFor` the last day whose nudges are made. One held back a night by nudges a day isn't foreseen.
+export type CatchUpNudge = { on: string } | { coveredBy: string } | { none: "no rhythm" | "break" };
+export function catchUpNudge(
+  friend: RhythmFriend,
+  today: string,
+  { madeFor, openOn, promised }: { madeFor: string | null; openOn: string | null; promised: string[] },
+): CatchUpNudge {
+  const stretch = stretchOf(friend, today);
+  if (stretch === null) return { none: friend.rhythmDays === null ? "no rhythm" : "break" };
+  const coveredBy = latest(promised.filter((day) => covers(stretch, day, today)));
+  if (coveredBy !== null) return { coveredBy };
+  const nextNight = madeFor === null ? today : addDays(madeFor, 1);
+  return { on: latest([today, openOn ?? latest([stretch.showsFrom, nextNight])]) ?? today };
+}
+
 // The days a promise made from a rhythm nudge may take: today to the due day; once overdue, today to 7 days ahead.
 export const promiseDays = (stretch: Stretch, today: string): { first: string; last: string } => ({
   first: today,
