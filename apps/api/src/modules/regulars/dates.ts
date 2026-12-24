@@ -180,12 +180,14 @@ export const choiceOn = (day: string, remind: Remind, timeZone: string, now: Dat
 });
 
 // Each is a promise like one made by hand that day (promises/store.ts), with its own reminder. A friend in Recently
-// deleted is put on it too, hidden with them, so restoring them brings their part back.
+// deleted is put on it too, hidden with them, so restoring them brings their part back. A day with a make-up of another of
+// its dates gets no second one.
 export async function makePromises(db: Db, { id: userId, timeZone }: Omit<Person, "daysAhead">, rule: Regular, days: string[], today: string, now: Date): Promise<void> {
   const made = await db.query<{ id: string; day: string }>(
     `insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, place, regular_id, regular_day)
      select 'promise', $2, $3, $4, $4, d, d, $5, $6, $1, d from unnest($7::date[]) as d
-     where not exists (select 1 from bubbles b where b.regular_id = $1 and b.day = d)
+     where not exists (select 1 from bubbles b left join bubbles made_up on made_up.makes_up_for_bubble_id = b.id
+                       where b.regular_id = $1 and d in (b.day, made_up.day))
      on conflict (regular_id, regular_day) where regular_id is not null do nothing
      returning id, day::text as day`,
     [rule.id, rule.text, rule.details, rule.countsAs, rule.time, rule.place, days],

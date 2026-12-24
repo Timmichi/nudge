@@ -54,12 +54,15 @@ added NOT VALID then validated)
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),
   `POST /regulars/:id/skip` (`actionId`, `day`: a date not made yet, such as Coming up's next monthly one, is made
   as called off) → `{ askToEnd }`, true on the second skip in a row.
+  Skip refuses as `/bubbles/:id/call-off` does: 409 `not_open`, `would_break` (its day has come) or `in_check_in`.
+  Stop also calls off what's left of a later date you've answered part of, and Undo opens it again.
 - **Changed:** `POST /regulars` also takes `makes`, and `fromReminderId` for a saved reminder that becomes the first
   date. Done on a rule's reminder answers the reminder with one more field, `next`, the rule's next date (not
   wrapped in `{ reminder, next }`, which app builds already in use couldn't read). A bubble and a reminder shape gain
   `repeat: { words, regularId? }`, left out when it doesn't repeat. Call-off of a rule date before its day answers
   `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`), and
-  so does `POST /reminders/:id/new-day` (400, as its other refusals). `GET /today`'s
+  so do `POST /reminders/:id/new-day`, `POST /bubbles/:id/new-day` and the check-in's `newDay` (400, as their other
+  refusals); Undo of a move answers 409 `too_late` once another date took the day. `GET /today`'s
   tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating`, a list of
   `regular` as `GET /regulars` gives it, each rule once, soonest first (`next` is today's date while it's still open;
   `countsAs` is null for a reminder's), and lists only each rule's next date after today in its days and months, with
