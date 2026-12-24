@@ -45,7 +45,7 @@ public struct NoteRow: View {
                             text(flowing)
                             VStack(alignment: .leading, spacing: 3) {
                                 text(flowing).lineLimit(Self.lines)
-                                Text("More").font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+                                Text("More").font(NudgeFont.body(13.5, .bold, relativeTo: .subheadline))
                                     .foregroundStyle(NudgeColor.inkSoft)
                             }
                         }

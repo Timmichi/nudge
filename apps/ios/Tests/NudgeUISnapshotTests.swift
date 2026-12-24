@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Testing
 import UIKit
@@ -684,6 +685,8 @@ struct NudgeUISnapshotTests {
         if difference.map({ $0 > 0.001 }) ?? true {
             let failed = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
             try? image.write(to: failed)
+            // In the test results too, so GitHub's run hands it over.
+            Attachment.record(image, named: "\(name).png")
             let how = difference.map { "looks different (\($0 * 100)% of its pixels)" } ?? "changed size"
             Issue.record("\(name) \(how); the new picture: \(failed.path)")
         }

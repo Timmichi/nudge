@@ -14,7 +14,7 @@ struct NoteField: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if page.text.isEmpty {
-                Text(Self.prompt).font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing)
+                Text(Self.prompt).font(NoteLineFont.words).lineSpacing(NoteLineFont.pageSpacing)
                     .foregroundStyle(.placeholder).allowsHitTesting(false).accessibilityHidden(true)
             }
             Words(page: page, text: page.text, typing: $typing, keyboard: keyboard, grown: grown)
@@ -41,7 +41,7 @@ private struct Words: UIViewRepresentable {
 
     func updateUIView(_ holder: Holder, context: Context) {
         if grown, let early = keyboard.give(to: page) { holder.take(early, typing: $typing) }
-        let font = NoteLineFont.page.resolve(in: context.environment.fontResolutionContext).ctFont as UIFont
+        let font = NoteLineFont.words.resolve(in: context.environment.fontResolutionContext).ctFont as UIFont
         let early = keyboard.field(for: page)
         early?.show(text, in: font)
         holder.field?.show(text, in: font)

@@ -343,7 +343,7 @@ struct BottomChrome: View {
             if chrome.tab == .notes {
                 // Kept free for search, which Notes gets later (spec 015): its button here would search friends.
                 Color.clear.frame(width: NudgeChrome.rowHeight, height: 1)
-                NewNoteButton(folded: condensed, action: onNote).growsNote(corner: NudgeChrome.rowHeight / 2)
+                NewNoteButton(action: onNote).growsNote(corner: NudgeChrome.rowHeight / 2)
                     .glassEffectID("search", in: glass)
             } else {
                 SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
