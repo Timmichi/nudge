@@ -35,13 +35,14 @@ function fits(repeat: Repeat, day: string): boolean {
   return date === repeat.monthDay || (lastOfMonth && date < repeat.monthDay);
 }
 
-// Every date it names from one day to another, both included, in order.
+// Every date it names from one day to another, both included, in order. None from the year 9999 on: the day after its
+// last isn't written YYYY-MM-DD and sorts first, so the count would never end.
 export function datesBetween(repeat: Repeat, from: string, to: string): string[] {
   if (repeat.every === "week" && repeat.weekdays.length === 0) return [];
   const first = firstNamed(repeat);
   const last = repeat.endsOn !== null && repeat.endsOn < to ? repeat.endsOn : to;
   const dates: string[] = [];
-  for (let day = from > first ? from : first; day <= last; day = addDays(day, 1)) {
+  for (let day = from > first ? from : first; day <= last && day < "9999"; day = addDays(day, 1)) {
     if (!fits(repeat, day)) continue;
     const weeks = (dayNumber(mondayOf(day)) - dayNumber(mondayOf(first))) / 7;
     if (repeat.every === "week" && weeks % repeat.interval !== 0) continue;
