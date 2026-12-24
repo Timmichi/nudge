@@ -69,8 +69,10 @@ const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() })
 const UndoIt = z.object({ changeId: z.string() });
 // countsAsBroken: the app has said calling it off now breaks it (on its day).
 const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
-const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), ...ClearedStreak });
-const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
+// askToEnd: true on the second skip in a row of a repeat, for "Stop repeating Gym with June?" (specs/016-repeats, 6);
+// left out for a promise that doesn't repeat.
+const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), askToEnd: z.boolean().optional(), ...ClearedStreak });
+export const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
 const MadeReminderShape = z.object({ bubble: BubbleShape, reminder: ReminderShape });
 const TakenBackShape = z.object({ reminder: ReminderShape.nullable() });
 const SomeoneCancelled = z.object({ friendId: z.string() });
@@ -154,7 +156,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM " +
             "that arrives after 3 AM, when its day starts, asks first). " +
             "friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes " +
-            "nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
+            "nothing. askToEnd, on one date of a repeat, is true when this date and the one right before or after it are " +
+            "both called off before their day, and false on its day. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
             "promise; 409 in_check_in for a promise from an earlier day (F7).",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
@@ -175,7 +178,12 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
-        return { bubble: present(result.bubble, now), changeId: result.changeId, streak: await streakAfter(checkIns, request, account, moment) };
+        return {
+          bubble: present(result.bubble, now),
+          changeId: result.changeId,
+          ...(result.askToEnd === null ? {} : { askToEnd: result.askToEnd }),
+          streak: await streakAfter(checkIns, request, account, moment),
+        };
       },
     );
 

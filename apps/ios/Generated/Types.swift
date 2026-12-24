@@ -148,7 +148,7 @@ internal protocol APIProtocol: Sendable {
     func keepBubble(_ input: Operations.keepBubble.Input) async throws -> Operations.keepBubble.Output
     /// Call it off: free before its day, broken on it
     ///
-    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. askToEnd, on one date of a repeat, is true when this date and the one right before or after it are both called off before their day, and false on its day. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
@@ -482,6 +482,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/regulars/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/undo/post(undoEndRegular)`.
     func undoEndRegular(_ input: Operations.undoEndRegular.Input) async throws -> Operations.undoEndRegular.Output
+    /// Skip one date of a repeating promise
+    ///
+    /// Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it are both called off: ask "Stop repeating Gym with June?". A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has stopped, everyone on it is in Recently deleted, or it has no date on this day.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/skip`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/skip/post(skipRegularDate)`.
+    func skipRegularDate(_ input: Operations.skipRegularDate.Input) async throws -> Operations.skipRegularDate.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -931,7 +938,7 @@ extension APIProtocol {
     }
     /// Call it off: free before its day, broken on it
     ///
-    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. askToEnd, on one date of a repeat, is true when this date and the one right before or after it are both called off before their day, and false on its day. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
@@ -1683,6 +1690,23 @@ extension APIProtocol {
         try await undoEndRegular(Operations.undoEndRegular.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Skip one date of a repeating promise
+    ///
+    /// Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it are both called off: ask "Stop repeating Gym with June?". A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has stopped, everyone on it is in Recently deleted, or it has no date on this day.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars/{id}/skip`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/skip/post(skipRegularDate)`.
+    internal func skipRegularDate(
+        path: Operations.skipRegularDate.Input.Path,
+        headers: Operations.skipRegularDate.Input.Headers = .init(),
+        body: Operations.skipRegularDate.Input.Body
+    ) async throws -> Operations.skipRegularDate.Output {
+        try await skipRegularDate(Operations.skipRegularDate.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Bring a promise back from Recently deleted

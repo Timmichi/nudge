@@ -15,6 +15,7 @@ import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular
 import { becomeFirstPromise, canRepeat } from "./from-promise.js";
 import { repeatColumns } from "./rule.js";
 import { nextOf } from "./shape.js";
+import { skipDate, type Skipped } from "./skip.js";
 import { endRegular, undoEnd, type UndoneEnd } from "./stop.js";
 
 export interface NewRegular {
@@ -48,6 +49,8 @@ export interface RegularStore {
   // Stop repeating (stop.ts): null when it isn't yours. Already stopped: answered as it is.
   end(person: Person, now: Date, id: string): Promise<Regular | null>;
   undoEnd(person: Person, now: Date, id: string): Promise<UndoneEnd>;
+  // Skips a promise's date on this day (skip.ts). A resend with the same actionId changes nothing.
+  skip(person: Person, now: Date, id: string, actionId: string, day: string): Promise<Skipped>;
   // The first date still to do after the one this reminder was made for, or from today when that one is over; null when
   // its repeat has none, or it isn't yours.
   next(userId: string, reminderId: string, today: string): Promise<string | null>;
@@ -150,6 +153,7 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
     change: (person, now, id, sent) => changeRegular(pool, person, now, id, sent),
     end: (person, now, id) => endRegular(pool, person, now, id),
     undoEnd: (person, now, id) => undoEnd(pool, person, now, id),
+    skip: (person, now, id, actionId, day) => skipDate(pool, person, now, id, actionId, day),
 
     async next(userId, reminderId, today) {
       const one = await pool.query<{ id: string; day: string }>(

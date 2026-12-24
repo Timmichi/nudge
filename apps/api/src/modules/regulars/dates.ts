@@ -174,7 +174,7 @@ export const choiceOn = (day: string, remind: Remind, timeZone: string, now: Dat
 
 // Each is a promise like one made by hand that day (promises/store.ts), with its own reminder. A friend in Recently
 // deleted is put on it too, hidden with them, so restoring them brings their part back.
-async function makePromises(db: Db, { id: userId, timeZone }: Omit<Person, "daysAhead">, rule: Regular, days: string[], today: string, now: Date): Promise<void> {
+export async function makePromises(db: Db, { id: userId, timeZone }: Omit<Person, "daysAhead">, rule: Regular, days: string[], today: string, now: Date): Promise<void> {
   const made = await db.query<{ id: string; day: string }>(
     `insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, place, regular_id, regular_day)
      select 'promise', $2, $3, $4, $4, d, d, $5, $6, $1, d from unnest($7::date[]) as d

@@ -56,6 +56,13 @@ export function nextDate(repeat: Repeat, onOrAfter: string): string | null {
   return datesBetween(repeat, from, addDays(from, 31))[0] ?? null;
 }
 
+// The first date on or after a day that isn't one of the days already made, or null when it has ended.
+export function nextUnmade(repeat: Repeat, onOrAfter: string, made: string[]): string | null {
+  let day = nextDate(repeat, onOrAfter);
+  while (day !== null && made.includes(day)) day = nextDate(repeat, addDays(day, 1));
+  return day;
+}
+
 // A repeating reminder's time and Remind me: `pings` are its own, each some days before the date at a clock time; null
 // is the default, one at its time.
 export interface RulePing {

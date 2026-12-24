@@ -40,7 +40,7 @@ Server
   today's date and Undo brings the rest back; three Tuesdays kept, skipped and broken score like three hand-made
   promises (stars, streak, pips, rhythm).
   - [x] **S5a.** Stop repeating a promise, and its Undo.
-  - [ ] **S5b.** Skip one date, and `askToEnd` at the second in a row.
+  - [x] **S5b.** Skip one date, and `askToEnd` at the second in a row.
   - [ ] **S5c.** One date moved onto another of its repeat is refused (`PATCH /bubbles/:id`, 409 `same_rule_day`).
   - [ ] **S5d.** Each date scores like a promise made by hand.
 - [ ] **S6. Coming up and Today** (`repeating`, one next date per rule, the `repeat` field). Shows: a daily reminder
