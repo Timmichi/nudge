@@ -447,6 +447,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
     func makeRegular(_ input: Operations.makeRegular.Input) async throws -> Operations.makeRegular.Output
+    /// Change a repeating reminder
+    ///
+    /// Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day while the repeat still names its date. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or the friend isn't yours, or it has stopped.
+    ///
+    /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
+    func changeRegular(_ input: Operations.changeRegular.Input) async throws -> Operations.changeRegular.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -1569,6 +1576,23 @@ extension APIProtocol {
         body: Operations.makeRegular.Input.Body
     ) async throws -> Operations.makeRegular.Output {
         try await makeRegular(Operations.makeRegular.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Change a repeating reminder
+    ///
+    /// Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day while the repeat still names its date. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or the friend isn't yours, or it has stopped.
+    ///
+    /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
+    internal func changeRegular(
+        path: Operations.changeRegular.Input.Path,
+        headers: Operations.changeRegular.Input.Headers = .init(),
+        body: Operations.changeRegular.Input.Body
+    ) async throws -> Operations.changeRegular.Output {
+        try await changeRegular(Operations.changeRegular.Input(
+            path: path,
             headers: headers,
             body: body
         ))
