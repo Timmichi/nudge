@@ -489,6 +489,26 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/BubbleInput/reminder`.
             internal var reminder: Components.Schemas.BubbleInput.reminderPayload?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/repeat`.
+            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/repeat/value1`.
+                internal var value1: Components.Schemas.RepeatOfOneInput
+                /// Creates a new `_repeatPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.RepeatOfOneInput) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/repeat`.
+            internal var _repeat: Components.Schemas.BubbleInput._repeatPayload?
             /// Creates a new `BubbleInput`.
             ///
             /// - Parameters:
@@ -513,6 +533,7 @@ extension Components {
             ///   - makesUpForBubbleId:
             ///   - friends:
             ///   - reminder:
+            ///   - _repeat:
             internal init(
                 id: Swift.String,
                 kind: Components.Schemas.BubbleInput.kindPayload,
@@ -534,7 +555,8 @@ extension Components {
                 bonusStars: Swift.Int,
                 makesUpForBubbleId: Swift.String? = nil,
                 friends: Components.Schemas.BubbleInput.friendsPayload,
-                reminder: Components.Schemas.BubbleInput.reminderPayload? = nil
+                reminder: Components.Schemas.BubbleInput.reminderPayload? = nil,
+                _repeat: Components.Schemas.BubbleInput._repeatPayload? = nil
             ) {
                 self.id = id
                 self.kind = kind
@@ -557,6 +579,7 @@ extension Components {
                 self.makesUpForBubbleId = makesUpForBubbleId
                 self.friends = friends
                 self.reminder = reminder
+                self._repeat = _repeat
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -580,6 +603,7 @@ extension Components {
                 case makesUpForBubbleId
                 case friends
                 case reminder
+                case _repeat = "repeat"
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrayReminderInput`.
@@ -1817,6 +1841,26 @@ extension Components {
             }
             /// - Remark: Generated from `#/components/schemas/Bubble/reminder`.
             internal var reminder: Components.Schemas.Bubble.reminderPayload?
+            /// - Remark: Generated from `#/components/schemas/Bubble/repeat`.
+            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Bubble/repeat/value1`.
+                internal var value1: Components.Schemas.RepeatOfOne
+                /// Creates a new `_repeatPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.RepeatOfOne) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/repeat`.
+            internal var _repeat: Components.Schemas.Bubble._repeatPayload?
             /// Creates a new `Bubble`.
             ///
             /// - Parameters:
@@ -1841,6 +1885,7 @@ extension Components {
             ///   - makesUpForBubbleId:
             ///   - friends:
             ///   - reminder:
+            ///   - _repeat:
             internal init(
                 id: Swift.String,
                 kind: Components.Schemas.Bubble.kindPayload,
@@ -1862,7 +1907,8 @@ extension Components {
                 bonusStars: Swift.Int,
                 makesUpForBubbleId: Swift.String? = nil,
                 friends: Components.Schemas.Bubble.friendsPayload,
-                reminder: Components.Schemas.Bubble.reminderPayload? = nil
+                reminder: Components.Schemas.Bubble.reminderPayload? = nil,
+                _repeat: Components.Schemas.Bubble._repeatPayload? = nil
             ) {
                 self.id = id
                 self.kind = kind
@@ -1885,6 +1931,7 @@ extension Components {
                 self.makesUpForBubbleId = makesUpForBubbleId
                 self.friends = friends
                 self.reminder = reminder
+                self._repeat = _repeat
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -1908,6 +1955,7 @@ extension Components {
                 case makesUpForBubbleId
                 case friends
                 case reminder
+                case _repeat = "repeat"
             }
         }
         /// - Remark: Generated from `#/components/schemas/TrayReminder`.

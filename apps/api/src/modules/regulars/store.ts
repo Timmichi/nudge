@@ -73,7 +73,7 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
     async forFriend(userId, friendId, today) {
       if (!(await allYourFriends(pool, userId, [friendId]))) return null;
       const found = await pool.query<Row>(
-        `${REGULARS} and g.makes = 'reminder' and g.ended_at is null
+        `${REGULARS} and g.ended_at is null
            and exists (select 1 from regular_friends f where f.regular_id = g.id and f.friend_id = $3) order by g.created_at, g.id`,
         [userId, today, friendId],
       );

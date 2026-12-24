@@ -76,11 +76,11 @@ export function nextOf({ repeat, madeThrough, endedAt, dates, made: madeDates }:
 }
 
 export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
-  const { id, friendIds, text, details, countsAs, place, time, remind, endedAt, recent } = regular;
+  const { id, friendIds, hiddenIds, text, details, countsAs, place, time, remind, endedAt, recent } = regular;
   const { endsOn, ...repeat } = regular.repeat;
   return {
     id,
-    friendIds,
+    friendIds: friendIds.filter((friendId) => !hiddenIds.includes(friendId)),
     text,
     details,
     countsAs,

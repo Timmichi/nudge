@@ -5177,6 +5177,26 @@ internal enum Operations {
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/reminder`.
                                 internal var reminder: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.reminderPayload?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/repeat`.
+                                internal struct _repeatPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/repeat/value1`.
+                                    internal var value1: Components.Schemas.RepeatOfOne
+                                    /// Creates a new `_repeatPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - value1:
+                                    internal init(value1: Components.Schemas.RepeatOfOne) {
+                                        self.value1 = value1
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        self.value1 = try .init(from: decoder)
+                                    }
+                                    internal func encode(to encoder: any Swift.Encoder) throws {
+                                        try self.value1.encode(to: encoder)
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/repeat`.
+                                internal var _repeat: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload._repeatPayload?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend`.
                                 internal struct friendPayload: Codable, Hashable, Sendable {
                                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend/id`.
@@ -5279,6 +5299,7 @@ internal enum Operations {
                                 ///   - makesUpForBubbleId:
                                 ///   - friends:
                                 ///   - reminder:
+                                ///   - _repeat:
                                 ///   - friend:
                                 ///   - writtenBy:
                                 ///   - rerollsLeft:
@@ -5308,6 +5329,7 @@ internal enum Operations {
                                     makesUpForBubbleId: Swift.String? = nil,
                                     friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayload,
                                     reminder: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.reminderPayload? = nil,
+                                    _repeat: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload._repeatPayload? = nil,
                                     friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload? = nil,
                                     writtenBy: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.writtenByPayload? = nil,
                                     rerollsLeft: Swift.Int? = nil,
@@ -5337,6 +5359,7 @@ internal enum Operations {
                                     self.makesUpForBubbleId = makesUpForBubbleId
                                     self.friends = friends
                                     self.reminder = reminder
+                                    self._repeat = _repeat
                                     self.friend = friend
                                     self.writtenBy = writtenBy
                                     self.rerollsLeft = rerollsLeft
@@ -5367,6 +5390,7 @@ internal enum Operations {
                                     case makesUpForBubbleId
                                     case friends
                                     case reminder
+                                    case _repeat = "repeat"
                                     case friend
                                     case writtenBy
                                     case rerollsLeft
@@ -28806,9 +28830,9 @@ internal enum Operations {
             }
         }
     }
-    /// A friend's repeating reminders
+    /// A friend's repeating promises and reminders
     ///
-    /// The ones for this friend that still have a date to come, soonest first. recent is how a repeat's last 7 dates went, counting only dates whose day has ended and today's once it's done. 404 when the friend isn't yours or is in Recently deleted.
+    /// The ones for this friend that still have a date to come, soonest first. recent is how a reminder's last 7 dates went, counting only dates whose day has ended and today's once it's done; null for a promise. 404 when the friend isn't yours or is in Recently deleted.
     ///
     /// - Remark: HTTP `GET /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/get(listRegulars)`.
@@ -31338,6 +31362,26 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/reminder`.
                             internal var reminder: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.reminderPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/repeat`.
+                            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/repeat/value1`.
+                                internal var value1: Components.Schemas.RepeatOfOne
+                                /// Creates a new `_repeatPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - value1:
+                                internal init(value1: Components.Schemas.RepeatOfOne) {
+                                    self.value1 = value1
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    self.value1 = try .init(from: decoder)
+                                }
+                                internal func encode(to encoder: any Swift.Encoder) throws {
+                                    try self.value1.encode(to: encoder)
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/repeat`.
+                            internal var _repeat: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload._repeatPayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/deletedAt`.
                             internal var deletedAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/wipedOn`.
@@ -31366,6 +31410,7 @@ internal enum Operations {
                             ///   - makesUpForBubbleId:
                             ///   - friends:
                             ///   - reminder:
+                            ///   - _repeat:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
@@ -31390,6 +31435,7 @@ internal enum Operations {
                                 makesUpForBubbleId: Swift.String? = nil,
                                 friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayload,
                                 reminder: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.reminderPayload? = nil,
+                                _repeat: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload._repeatPayload? = nil,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
@@ -31414,6 +31460,7 @@ internal enum Operations {
                                 self.makesUpForBubbleId = makesUpForBubbleId
                                 self.friends = friends
                                 self.reminder = reminder
+                                self._repeat = _repeat
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
                             }
@@ -31439,6 +31486,7 @@ internal enum Operations {
                                 case makesUpForBubbleId
                                 case friends
                                 case reminder
+                                case _repeat = "repeat"
                                 case deletedAt
                                 case wipedOn
                             }
