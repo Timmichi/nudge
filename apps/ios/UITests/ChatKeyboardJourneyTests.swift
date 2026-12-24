@@ -6,7 +6,7 @@ final class ChatKeyboardJourneyTests: XCTestCase {
     /// Tim, 2026-12-23, from a recording on an iPhone: "Glitch when closing keyboard". With "hi" in the
     /// box, a drag up and one of a few points keep the keyboard. A slow drag down that starts on the card, held halfway
     /// down the keyboard, has it gone and the box at the bottom while the finger still holds. Break: the keyboard still
-    /// up under the finger, to drop in one frame as it's let go; the chat's words staying behind the finger; the box
+    /// up under the finger, to drop in one frame as it's let go; the chat staying behind the finger; the box
     /// moving after; "hi" lost.
     @MainActor
     func testADragDownPutsTheKeyboardAwayAndTheWordsFollow() throws {
@@ -21,7 +21,8 @@ final class ChatKeyboardJourneyTests: XCTestCase {
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "The chat should open with the keyboard")
         Thread.sleep(forTimeInterval: 1)
 
-        let box = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Tell Nudge anything…'")).firstMatch
+        // Not by its placeholder, which goes once there are words in the box.
+        let box = app.textFields.firstMatch
         for key in ["h", "i"] {
             let small = keyboard.keys[key]
             (small.exists ? small : keyboard.keys[key.uppercased()]).tap()
@@ -29,10 +30,10 @@ final class ChatKeyboardJourneyTests: XCTestCase {
         let typed = box.value as? String
         XCTAssertEqual(typed?.lowercased(), "hi", "The box should take the words")
 
-        let words = app.staticTexts["Here's a plan."].firstMatch
+        let row = app.buttons["Add details"].firstMatch
         let up = keyboard.frame
         let start = app.coordinate(withNormalizedOffset: .zero).withOffset(
-            CGVector(dx: up.midX, dy: app.buttons["New promise"].firstMatch.frame.minY - 60))
+            CGVector(dx: up.midX, dy: row.frame.midY))
         for (move, what) in [(-60.0, "up"), (16, "of a few points")] {
             start.press(
                 forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: move)), withVelocity: 150,
@@ -41,9 +42,9 @@ final class ChatKeyboardJourneyTests: XCTestCase {
             XCTAssertTrue(keyboard.exists, "A drag \(what) should keep the keyboard")
         }
 
-        let wordsBefore = words.frame.minY
+        let rowBefore = row.frame.minY
         let far = up.midY - start.screenPoint.y
-        let drag = Watch(every: 0.2) { (keyboard: keyboard.exists, box: box.frame.maxY, words: words.frame.minY) }
+        let drag = Watch(every: 0.2) { (keyboard: keyboard.exists, box: box.frame.maxY, row: row.frame.minY) }
         start.press(
             forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: far)), withVelocity: 150,
             thenHoldForDuration: 2)
@@ -52,7 +53,7 @@ final class ChatKeyboardJourneyTests: XCTestCase {
         XCTAssertFalse(held.keyboard, "The keyboard should be gone while the finger still holds")
         XCTAssertGreaterThan(held.box, up.midY, "The box should be down where the keyboard was")
         // A finger moves about 10 points before iOS calls it a drag.
-        XCTAssertEqual(held.words - wordsBefore, far, accuracy: 14, "The words should follow the finger")
+        XCTAssertEqual(held.row - rowBefore, far, accuracy: 14, "The chat should follow the finger")
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(box.frame.maxY, held.box, accuracy: 1, "Nothing should move once it's let go")
         XCTAssertEqual(box.value as? String, typed, "What you typed should stay in the box")
