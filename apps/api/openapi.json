@@ -8002,6 +8002,9 @@
                             "nullable": true,
                             "type": "string"
                           },
+                          "wontUse": {
+                            "type": "boolean"
+                          },
                           "lines": {
                             "type": "array",
                             "items": {
@@ -8074,6 +8077,9 @@
                                     "you",
                                     "nudge"
                                   ]
+                                },
+                                "wontUse": {
+                                  "type": "boolean"
                                 },
                                 "dates": {
                                   "type": "array",
@@ -8233,6 +8239,9 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "wontUse": {
+                      "type": "boolean"
+                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -8305,6 +8314,9 @@
                               "you",
                               "nudge"
                             ]
+                          },
+                          "wontUse": {
+                            "type": "boolean"
                           },
                           "dates": {
                             "type": "array",
@@ -8494,6 +8506,9 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "wontUse": {
+                      "type": "boolean"
+                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -8566,6 +8581,9 @@
                               "you",
                               "nudge"
                             ]
+                          },
+                          "wontUse": {
+                            "type": "boolean"
                           },
                           "dates": {
                             "type": "array",
@@ -8832,6 +8850,9 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "wontUse": {
+                      "type": "boolean"
+                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -8904,6 +8925,9 @@
                               "you",
                               "nudge"
                             ]
+                          },
+                          "wontUse": {
+                            "type": "boolean"
                           },
                           "dates": {
                             "type": "array",
@@ -9168,6 +9192,9 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "wontUse": {
+                      "type": "boolean"
+                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -9240,6 +9267,9 @@
                               "you",
                               "nudge"
                             ]
+                          },
+                          "wontUse": {
+                            "type": "boolean"
                           },
                           "dates": {
                             "type": "array",
@@ -9434,6 +9464,9 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "wontUse": {
+                      "type": "boolean"
+                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -9506,6 +9539,9 @@
                               "you",
                               "nudge"
                             ]
+                          },
+                          "wontUse": {
+                            "type": "boolean"
                           },
                           "dates": {
                             "type": "array",
@@ -9771,6 +9807,9 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "wontUse": {
+                      "type": "boolean"
+                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -9843,6 +9882,9 @@
                               "you",
                               "nudge"
                             ]
+                          },
+                          "wontUse": {
+                            "type": "boolean"
                           },
                           "dates": {
                             "type": "array",
@@ -9955,7 +9997,7 @@
       "patch": {
         "operationId": "changeNoteLine",
         "summary": "Change one line's tags, Me tag, date or place in What Nudge knows",
-        "description": "Any of: tags added (yours) or removed (a removed tag never comes back on that line); a \"Sam?\" or \"Who?\" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or removed from it for good; replaced false (Not replaced) makes a struck-through fact current again. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no \"Who?\" with those words, or no date at that place.",
+        "description": "Any of: tags added (yours) or removed (a removed tag never comes back on that line); a \"Sam?\" or \"Who?\" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words (known you), marked \"Nudge won't use this\" (removed) or let Nudge use it again (allowed), or with wholeNote the line's whole note marked or allowed; replaced false (Not replaced) makes a struck-through fact current again. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no \"Who?\" with those words, no date at that place, or wholeNote without removed or allowed.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10026,7 +10068,14 @@
                     "type": "string",
                     "enum": [
                       "you",
-                      "removed"
+                      "removed",
+                      "allowed"
+                    ]
+                  },
+                  "wholeNote": {
+                    "type": "boolean",
+                    "enum": [
+                      true
                     ]
                   },
                   "replaced": {
@@ -10125,6 +10174,9 @@
                       "nullable": true,
                       "type": "string"
                     },
+                    "wontUse": {
+                      "type": "boolean"
+                    },
                     "lines": {
                       "type": "array",
                       "items": {
@@ -10197,6 +10249,9 @@
                               "you",
                               "nudge"
                             ]
+                          },
+                          "wontUse": {
+                            "type": "boolean"
                           },
                           "dates": {
                             "type": "array",
@@ -10460,6 +10515,9 @@
                               "nudge"
                             ]
                           },
+                          "wontUse": {
+                            "type": "boolean"
+                          },
                           "dates": {
                             "type": "array",
                             "items": {
@@ -10719,6 +10777,9 @@
                               "nudge"
                             ]
                           },
+                          "wontUse": {
+                            "type": "boolean"
+                          },
                           "dates": {
                             "type": "array",
                             "items": {
@@ -10949,6 +11010,9 @@
                               "nudge"
                             ]
                           },
+                          "wontUse": {
+                            "type": "boolean"
+                          },
                           "dates": {
                             "type": "array",
                             "items": {
@@ -11024,6 +11088,13 @@
                               },
                               "text": {
                                 "type": "string"
+                              },
+                              "by": {
+                                "type": "string",
+                                "enum": [
+                                  "you",
+                                  "nudge"
+                                ]
                               }
                             },
                             "required": [
@@ -11176,6 +11247,13 @@
                           },
                           "day": {
                             "type": "string"
+                          },
+                          "by": {
+                            "type": "string",
+                            "enum": [
+                              "you",
+                              "nudge"
+                            ]
                           }
                         },
                         "required": [

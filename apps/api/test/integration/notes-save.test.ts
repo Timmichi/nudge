@@ -64,7 +64,7 @@ describe("PUT /v1/notes/:day", () => {
   // Spec: "Write 'Priya got the Figma job' and Priya's tag appears"; each line carries the day it was written. Break:
   // code's tag missing, the page saved under another day, or the written day not today.
   it("saves today's page, tagging names code knows, each line written today", async () => {
-    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, lines: [] });
+    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, wontUse: false, lines: [] });
     const job = line("Priya got the Figma job, starts Jan 4");
     const pasta = line("Need to try that lemon pasta recipe");
     const saved = await save(a, "2026-12-21", null, [job, pasta]);

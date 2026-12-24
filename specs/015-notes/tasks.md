@@ -98,6 +98,6 @@ K2 and K3 merge after the new Notes pages.
 - [x] **K2b. Marking and allowing.** Shows, each seen failing first: an edit, a split and a join keep the mark; the fact a
   marked one replaced stays struck through; the open nudge ends and a promise stays; allowed brings the same words back,
   or has the line read again.
-- [ ] **K3. The fields** (`allowed`, `wholeNote`, `wontUse`, `by`). Shows: B can't mark A's line; an app that sends
+- [x] **K3. The fields** (`allowed`, `wholeNote`, `wontUse`, `by`). Shows: B can't mark A's line; an app that sends
   `removed` as today gets what it always did.
 - [ ] **K4. The phone**: the mark in the note and the list, the ⋯ menu, × in What Nudge knows, Undo.

@@ -14,6 +14,8 @@ export interface PageLine {
   me: "you" | "auto" | null;
   // In What Nudge knows: you or Nudge put it there; removed ones aren't sent.
   known: "you" | "nudge" | null;
+  // The line's own mark, "Nudge won't use this".
+  wontUse: boolean;
   dates: { place: number; on: string; until: string | null; span: "day" | "days" | "week" | "month"; sure: boolean }[];
 }
 
@@ -24,6 +26,8 @@ export interface Page {
   title: string;
   // The note's last change, to send back with the next save; null before the first save.
   version: string | null;
+  // The whole note is marked "Nudge won't use this"; its lines' own marks are theirs.
+  wontUse: boolean;
   lines: PageLine[];
 }
 
@@ -60,7 +64,7 @@ export const LINE_COLUMNS = `l.id::text as id, l.text, l.written_on::text as "wr
                             where t.line_id = l.id and t.user_id = l.user_id and t.state = 'unsure'
                             group by t.said, t.person) u), '[]') as unsure,
             case when l.about_me in ('you', 'auto') then l.about_me end as me,
-            case when l.known in ('you', 'nudge') then l.known end as known,
+            case when l.known in ('you', 'nudge') then l.known end as known, l.known is not distinct from 'removed' as "wontUse",
             coalesce((select json_agg(json_build_object('place', d.place, 'on', d.starts_on, 'until', d.ends_on, 'span', d.span,
                                                         'sure', d.state <> 'guessed') order by d.place)
                       from note_line_dates d where d.line_id = l.id and d.user_id = l.user_id and d.state <> 'removed'), '[]') as dates`;
@@ -100,8 +104,8 @@ export async function yourNote(db: Db, userId: string, noteId: string): Promise<
 
 // Your note with its lines, or null when it isn't yours or is in Recently deleted.
 export async function readNote(db: Db, userId: string, noteId: string): Promise<Page | null> {
-  const note = await db.query<{ id: string; day: string; title: string; version: string }>(
-    `select n.id::text as id, n.day::text as day, n.title, ${VERSION} as version
+  const note = await db.query<{ id: string; day: string; title: string; version: string; wontUse: boolean }>(
+    `select n.id::text as id, n.day::text as day, n.title, ${VERSION} as version, n.wont_use as "wontUse"
      from notes n where n.user_id = $1 and n.id = $2::uuid and n.deleted_at is null`,
     [userId, noteId],
   );
@@ -119,7 +123,7 @@ export async function readNote(db: Db, userId: string, noteId: string): Promise<
 export async function readPage(db: Db, userId: string, day: string): Promise<Page> {
   const note = await dayNote(db, userId, day);
   const page = note === null ? null : await readNote(db, userId, note.id);
-  return page ?? { id: null, day, title: titleFor(day), version: null, lines: [] };
+  return page ?? { id: null, day, title: titleFor(day), version: null, wontUse: false, lines: [] };
 }
 
 export function createPageStore(pool: pg.Pool): PageStore {

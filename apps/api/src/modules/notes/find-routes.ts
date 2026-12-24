@@ -24,11 +24,14 @@ const Before = z.iso.date().optional();
 const TrueOrFalse = z.preprocess((said) => (said === "true" ? true : said === "false" ? false : said), z.boolean());
 // In a URL one friend is text and several are a list, so one is made a list of one.
 const PickedFriends = z.preprocess((ids) => (typeof ids === "string" ? [ids] : ids), z.array(z.uuid()).max(50)).optional();
+// Always sent, and optional as wontUse is.
+const AddedBy = z.enum(["you", "nudge"]).optional();
 const FriendPage = Found.extend({
   // What Nudge knows about them, on the first page only (empty when `before` is sent).
   knows: z.object({
-    // Every one, newest first. `text` is Nudge's short wording or your line's own words; `day` is the line's page.
-    facts: z.array(z.object({ lineId: z.string(), day: z.string(), text: z.string() })),
+    // Every one, newest first. `text` is Nudge's short wording or your line's own words; `day` is the line's page; `by` is
+    // who added it, for Undo after a removal.
+    facts: z.array(z.object({ lineId: z.string(), day: z.string(), text: z.string(), by: AddedBy })),
     // Counted by code from the last 90 days: "You mostly text Priya", "Usually Saturdays".
     patterns: z.array(z.object({ key: z.string(), text: z.string() })),
     // The 5 newest facts a newer line replaced, shown struck through: `until` is the newer line's day.
@@ -38,8 +41,9 @@ const FriendPage = Found.extend({
 
 // How you talk joins as its own list (specs/015-notes, "How you talk").
 const Known = z.object({
-  // Facts about you, newest day first. `text` is Nudge's short wording or your line's own words; `day` is the line's page.
-  you: z.array(z.object({ lineId: z.string(), text: z.string(), from: z.enum(["notes"]), day: z.string() })),
+  // Facts about you, newest day first. `text` is Nudge's short wording or your line's own words; `day` is the line's page;
+  // `by` is who added it, for Undo after a removal.
+  you: z.array(z.object({ lineId: z.string(), text: z.string(), from: z.enum(["notes"]), day: z.string(), by: AddedBy })),
   // Friends Nudge knows something about, the most first: how many facts and patterns, and the newest one's words.
   friends: z.array(z.object({ friendId: z.string(), count: z.int(), newest: z.string() })),
 });
@@ -136,7 +140,7 @@ export function findRoutes(notes: LineFinder & CloseFinder & KnowsStore, users: 
         if (found === null) return reply.code(404).send({ error: "not_found" });
         const knows = before === null ? await notes.knows(account.id, friendId, todayFor(account, clock()).date) : null;
         // Each fact without its private flag, which is for Nudge's own use.
-        const facts = (knows?.facts ?? []).map(({ lineId, day, text }) => ({ lineId, day, text }));
+        const facts = (knows?.facts ?? []).map(({ lineId, day, text, by }) => ({ lineId, day, text, by }));
         return reply.send({ ...found, knows: { facts, patterns: knows?.patterns ?? [], replaced: knows?.replaced ?? [] } });
       },
     );

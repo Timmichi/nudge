@@ -11,6 +11,8 @@ import type { PageStore } from "./pages.js";
 import type { PageSaver } from "./save-page.js";
 
 export const Day = z.object({ day: z.iso.date() });
+// Always sent. Optional here so an app that knows it still reads the answer of a server that doesn't yet.
+export const WontUse = z.boolean().optional();
 export const PageLine = z.object({
   id: z.string(),
   text: z.string(),
@@ -22,6 +24,8 @@ export const PageLine = z.object({
   me: z.enum(["you", "auto"]).nullable(),
   // In What Nudge knows: you or Nudge put it there (a fact you removed reads null).
   known: z.enum(["you", "nudge"]).nullable(),
+  // This line is marked "Nudge won't use this". A line in a marked note says only its own mark; the note says the note's.
+  wontUse: WontUse,
   // Up to 2, in the line's order. `sure` is false only for a guess from vague words ("Week of Dec 28?").
   dates: z.array(
     z.object({ place: z.number().int(), on: z.string(), until: z.string().nullable(), span: z.enum(["day", "days", "week", "month"]), sure: z.boolean() }),
@@ -33,6 +37,8 @@ export const Page = z.object({
   title: z.string().optional(),
   // Send it back with the next save; null before the page's first save.
   version: z.string().nullable(),
+  // The whole note is marked "Nudge won't use this", lines added later too.
+  wontUse: WontUse,
   lines: z.array(PageLine),
 });
 const SavedPage = Page.extend({
