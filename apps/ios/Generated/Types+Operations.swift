@@ -30284,7 +30284,7 @@ internal enum Operations {
     }
     /// Stop repeating
     ///
-    /// Ends the repeat and deletes its reminders still open, today's and every later one; finished ones stay. Today's is in Recently deleted, where it comes back as a reminder that doesn't repeat. Already stopped: answered as it is. 404 when it isn't yours.
+    /// Ends the repeat and deletes its reminders still open, today's and every later one; finished ones stay. Today's is in Recently deleted, where it comes back as a reminder that doesn't repeat. A promise's dates after today go; today's and earlier stay and still count. A later one you've answered for only some of its friends stays, called off for the rest. Already stopped: answered as it is. 404 when it isn't yours, or everyone on it is in Recently deleted.
     ///
     /// - Remark: HTTP `POST /v1/regulars/{id}/end`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/end/post(endRegular)`.
@@ -30577,7 +30577,7 @@ internal enum Operations {
     }
     /// Undo Stop repeating, from the toast
     ///
-    /// Repeats again, with every reminder that stopping deleted back as it was. Within 10 seconds (409 too_late). Not stopped, or undone already: answered as it is. 404 when it isn't yours.
+    /// Repeats again, with every promise or reminder that stopping deleted back as it was. Within 10 seconds (409 too_late). Not stopped, or undone already: answered as it is. 404 when it isn't yours, or everyone on it is in Recently deleted.
     ///
     /// - Remark: HTTP `POST /v1/regulars/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/undo/post(undoEndRegular)`.

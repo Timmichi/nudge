@@ -197,8 +197,10 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           summary: "Stop repeating",
           description:
             "Ends the repeat and deletes its reminders still open, today's and every later one; finished ones stay. Today's " +
-            "is in Recently deleted, where it comes back as a reminder that doesn't repeat. Already stopped: answered as " +
-            "it is. 404 when it isn't yours.",
+            "is in Recently deleted, where it comes back as a reminder that doesn't repeat. A promise's dates after today " +
+            "go; today's and earlier stay and still count. A later one you've answered for only some of its friends stays, " +
+            "called off for the rest. Already stopped: answered as it is. 404 when it isn't yours, or everyone on it is in " +
+            "Recently deleted.",
           security: [{ bearerAuth: [] }],
           params: RegularId,
           response: { 200: MadeRegular, 401: Unauthorized, 404: NotFound },
@@ -220,8 +222,9 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           operationId: "undoEndRegular",
           summary: "Undo Stop repeating, from the toast",
           description:
-            "Repeats again, with every reminder that stopping deleted back as it was. Within 10 seconds (409 too_late). " +
-            "Not stopped, or undone already: answered as it is. 404 when it isn't yours.",
+            "Repeats again, with every promise or reminder that stopping deleted back as it was. Within 10 seconds (409 " +
+            "too_late). Not stopped, or undone already: answered as it is. 404 when it isn't yours, or everyone on it is " +
+            "in Recently deleted.",
           security: [{ bearerAuth: [] }],
           params: RegularId,
           response: { 200: MadeRegular, 401: Unauthorized, 404: NotFound, 409: TooLate },

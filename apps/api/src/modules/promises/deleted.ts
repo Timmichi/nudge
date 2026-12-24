@@ -24,7 +24,8 @@ export interface DeletedStore {
   // the wipe counts them.
   restore(userId: string, timeZone: string, today: string, realToday: string, id: string): Promise<YourBubble | null>;
   // Your promises in Recently deleted, newest first, with the day each was deleted in `timeZone`; none past its wipe day
-  // (by `realToday`, as restore), whether or not the job has run yet.
+  // (by `realToday`, as restore), whether or not the job has run yet. Not the week of dates that Stop repeating deletes at
+  // once (specs/016-repeats, 8): today's promise stays.
   recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedPromise[]>;
   // Gone for good ("Delete now"); false when it isn't yours or isn't in Recently deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
@@ -80,7 +81,11 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
       });
     },
     async recentlyDeleted(userId, timeZone, realToday) {
-      const bubbles = await readBubbles(pool, userId, "b.deleted_at is not null");
+      const bubbles = await readBubbles(
+        pool,
+        userId,
+        "b.deleted_at is not null and not exists (select 1 from regulars g where g.id = b.regular_id and g.ended_at = b.deleted_at)",
+      );
       return bubbles
         .flatMap((bubble) => (bubble.deletedAt === null ? [] : [{ bubble, deletedAt: bubble.deletedAt }]))
         .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime())

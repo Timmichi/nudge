@@ -90,13 +90,15 @@ export async function setDateFriends(db: Db, userId: string, bubble: YourBubble,
   await setFriends(db, userId, bubble, [...new Set([...friendIds, ...staying])], today);
 }
 
+// SQL: whether you've answered a part of the promise `b`, also one with someone now in Recently deleted, which readBubble
+// doesn't show. Such a date stays under a new repeat and when it stops (stop.ts).
+export const ANSWERED = "exists (select 1 from bubble_members m where m.bubble_id = b.id and m.state <> 'open')";
+
 // Its promises still to keep, from today on, locked for the change. Today's, and one with a part already answered, stay
 // under a new repeat.
 async function openDates(db: Db, userId: string, id: string, today: string): Promise<(OpenDate & { bubble: YourBubble })[]> {
   const found = await db.query<OpenDate & { answered: boolean }>(
-    // A part answered with someone now in Recently deleted counts too: readBubble doesn't show it.
-    `select id, day::text as day, regular_day::text as "regularDay",
-            exists (select 1 from bubble_members m where m.bubble_id = b.id and m.state <> 'open') as answered
+    `select id, day::text as day, regular_day::text as "regularDay", ${ANSWERED} as answered
      from bubbles b where regular_id = $1 and day >= $2::date and deleted_at is null order by regular_day for update`,
     [id, today],
   );
