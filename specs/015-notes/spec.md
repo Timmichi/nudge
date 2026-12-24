@@ -19,19 +19,27 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 
 - **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
 - **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
-- **New note** is a glass button at the bottom right, right of the action bar's orb. Scrolling folds it to its pencil, as
-  the tabs fold. + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
+- **New note** is a pencil in a glass circle at the bottom right, with no words (VoiceOver: "New note"). The action bar's
+  orb, search and the pencil sit side by side (Tim, 2026-12-24). + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
   a swipe), you're on Notes with it at the top. An empty one leaves you where you were.
 - **It opens a blank page**, asking "What's new with your friends?", with the mic. The keyboard comes up with the tap, so
   you can type right away. A note with words opens without it, to read; tap the words to change them.
 - **A note saves itself as you type.** "Saved" shows by the day once the server has the words, never before. There is no
   Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and
   are sent later.
-- **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
-  at its right and its date under it, no name tags.
+- **Each line shows its own names and dates under it** as you type; tap one to change it on that line only. Return starts
+  the next line, which gets its own (Tim, 2026-12-24). A line about nobody shows the empty tag spot. The note is still one
+  text: you can select, cut and delete across lines. A chip row moves the lines below it down and never covers words.
+- **In the list** a note shows small faces at its right and its date under it, no name tags. Its words are 15 pt, the
+  app's regular text; 17 pt on its own page (Tim, 2026-12-24).
+- **Search** is the button between the orb and the pencil. Words only for now: it lists the lines that have every word
+  typed, under their days, and a tap opens the line's note. Friends and meaning come later ("Searching notes").
 - **A long note is cut short with "More".** Tap any note to read or change it on its own page.
-- **Delete a note** from its ··· menu, or swipe its row left, the same swipe as a reminder's. "Deleted · In Recently
-  deleted for 30 days" offers Undo.
+- **Delete a note** from its ··· menu, or swipe its row left and tap the red **Delete** it uncovers (Tim, 2026-12-24).
+  Letting go never deletes, however far or fast the swipe. One row is open at a time; it closes when you tap a note,
+  scroll, or swipe it back. A reminder's swipe stays as it is.
+- **"Note deleted · Undo"** drops from the top, under the title, where Coming up and Friends show theirs (Tim,
+  2026-12-24). The title stays.
 - **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its
   words, to change.
 - **Notes are opened, saved and deleted one by one,** not by day, and the list can be asked for one friend's notes.
