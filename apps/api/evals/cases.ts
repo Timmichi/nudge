@@ -68,6 +68,8 @@ export interface ChatCase extends Shared {
   spoken?: boolean;
   // A message sent first in the same chat; its answer goes back as the turns, as the app sends them.
   before?: string;
+  // Friends picked with @ in `say`, by the name the app shows ("Sam L.").
+  picks?: string[];
   // Sent as an app from before card refs (#562) does: the turns alone, no open cards.
   noOpenCards?: true;
   // The follow-up adds a card; any other follow-up changes the card the first message made (apps/ios AgentAnswerTests).
