@@ -196,8 +196,12 @@ struct ChatSheet: View {
             } action: { _, sizes in
                 // With a Bluetooth keyboard there's nothing to put away, and the box keeps taking your typing.
                 if drag.moved(to: sizes[2], fromBottom: sizes[0]), bottomInset > Self.keyboardFloor {
-                    typing = false
-                    typingFeedback = false
+                    // Just after the scroll's own step. Within it the box went down at once, without the keyboard's
+                    // motion, and the keyboard covered it as it left (7 of 8 slow drags on film; 0 of 8 this way).
+                    Task {
+                        typing = false
+                        typingFeedback = false
+                    }
                 }
                 // Any sooner, the exchange gets short before the keyboard's room is there, and the chat slides back.
                 // Until it's short, its empty end is no reason for ⌄.
