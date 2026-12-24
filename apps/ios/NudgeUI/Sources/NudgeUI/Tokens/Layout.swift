@@ -393,6 +393,11 @@ public enum NudgeCount {
     public static let plainSide: CGFloat = 6
     /// The stars chip's star, across at the standard text size: where flying stars land.
     public static let chipStar: CGFloat = 20
+    /// Between the streak and the stars in Today's pill.
+    public static let pillGap: CGFloat = 14
+    /// How far the glow of a finished day reaches past the flame and its number, inside Today's pill.
+    public static let glowSide: CGFloat = 6
+    public static let glowAbove: CGFloat = 9
     /// Between a bubble's star and its number.
     public static let bubbleGap: CGFloat = 5
 }
@@ -409,6 +414,8 @@ public enum NudgeChrome {
     public static let side: CGFloat = 16
     /// The box and search, docked on the keyboard: this far from its sides and above it, like the keyboard's own inset.
     public static let keyboardInset: CGFloat = 8
+    /// The menu button, across, and the height of the streak and stars' pill on the same row.
+    public static let menuSide: CGFloat = 44
     /// The header's side margin.
     public static let headerSide: CGFloat = 22
     /// Clear space under the day strip, before the board (Tim, 2026-12-23).
