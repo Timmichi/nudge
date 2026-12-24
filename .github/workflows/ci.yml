@@ -38,6 +38,8 @@ jobs:
         run: scripts/test-promote-target.sh
       - name: Staging's upload skips only for a newer run's upload (against a stand-in gh)
         run: scripts/test-newer-staging-upload.sh
+      - name: TestFlight's notes say what changed (against a stand-in GitHub and App Store Connect)
+        run: node --test scripts/test-testflight-notes.mjs
       - name: The outside check requires the commit just deployed (against a stand-in server)
         run: scripts/test-check-live.sh
       - name: Evals runs only when it should (against a stand-in gh)
