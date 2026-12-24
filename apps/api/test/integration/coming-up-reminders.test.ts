@@ -132,6 +132,6 @@ describe("reminders in Coming up", () => {
     const answer = await comingUp(a);
     expect(listed(answer.days)).toEqual(["2026-12-12: promise Dinner, reminder Stays"]);
     expect(answer.noDayYet).toEqual([]);
-    expect(await comingUp(b)).toEqual({ days: [], months: [], noDayYet: [] });
+    expect(await comingUp(b)).toEqual({ days: [], months: [], noDayYet: [], repeating: [] });
   });
 });

@@ -13,6 +13,8 @@ import { NotFound } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 import { ReminderShape } from "../reminders/shape.js";
 import type { Reminder, ReminderStore } from "../reminders/store.js";
+import { present as presentRepeat, RegularShape } from "../regulars/shape.js";
+import type { RegularStore } from "../regulars/store.js";
 
 // Coming up lists the next 14 days, starting tomorrow (Today has today), then one line per later month.
 const DAYS = 14;
@@ -37,6 +39,10 @@ const ComingUp = z.object({
   months: z.array(Month),
   // Reminders with No day yet, newest first (specs/012-reminders, spec 6).
   noDayYet: z.array(ReminderShape),
+  // Your repeating promises and reminders that still have a date to come, each once, soonest first (specs/016-repeats,
+  // 9): as GET /regulars gives a friend's, so `next` is today's date while it's still to do. Always sent, but optional
+  // here so the app's Coming up fixtures keep building until it reads it (A3).
+  repeating: z.array(RegularShape).optional(),
 });
 
 // A month's name: "January", or "January 2028" when it's 12 months or more after today's month.
@@ -54,6 +60,7 @@ export function comingUpRoutes(
   users: UserStore,
   clock: () => Date,
   reminders: Pick<ReminderStore, "comingUp">,
+  regulars?: Pick<RegularStore, "toCome">,
 ) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
@@ -67,7 +74,8 @@ export function comingUpRoutes(
             "something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made " +
             "first; then the reminders, by next ping. One that repeats is there once, on its next date. Never nudges, " +
             "never anything deleted, kept, done or called off. " +
-            "Reminders with No day yet come in their own list.",
+            "Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, " +
+            "once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.",
           security: [{ bearerAuth: [] }],
           response: { 200: ComingUp, 401: Unauthorized, 404: NotFound },
         },
@@ -103,7 +111,8 @@ export function comingUpRoutes(
           const count = days.reduce((n, d) => n + d.items.filter((item) => item.type === "promise").length, 0);
           return { month, name: monthName(month, now.date), count, days };
         });
-        return { days: dates.filter((date) => date <= last).map(dayOf), months, noDayYet };
+        const repeating = (await regulars?.toCome(request.userId, now.date))?.map((regular) => presentRepeat(regular, now.date));
+        return { days: dates.filter((date) => date <= last).map(dayOf), months, noDayYet, repeating };
       },
     );
   };

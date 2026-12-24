@@ -60,8 +60,10 @@ added NOT VALID then validated)
   `repeat: { words, regularId? }`, left out when it doesn't repeat. Call-off of a rule date before its day answers
   `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`), and
   so does `POST /reminders/:id/new-day` (400, as its other refusals). `GET /today`'s
-  tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating: [{ kind, regular |
-  reminder, next }]` and lists only each rule's next date in its days and months, with `repeat` set. The chat's card
+  tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating`, a list of
+  `regular` as `GET /regulars` gives it, each rule once, soonest first (`next` is today's date while it's still open;
+  `countsAs` is null for a reminder's), and lists only each rule's next date after today in its days and months, with
+  `repeat` set. The chat's card
   gains `repeat: { words, reading } | null`; code reads `words` with `repeatFor` and leaves Repeats empty when they
   differ. A repeating card saves through `POST /regulars`, for a promise or a reminder.
 

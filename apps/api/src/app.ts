@@ -214,7 +214,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now, readSoon));
       if (config.traces != null) traceRoutes(config.traces)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.reminders, config.notes, config.users, config.now)(signedIn);
-      comingUpRoutes(config.bubbles, config.users, config.now, config.reminders)(signedIn);
+      comingUpRoutes(config.bubbles, config.users, config.now, config.reminders, config.regulars)(signedIn);
       checkInRoutes(config.checkIns, config.users, config.now)(signedIn);
       streakRoutes(config.checkIns, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
