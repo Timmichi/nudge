@@ -135,6 +135,16 @@ describe("the look-up loop", () => {
     expect(given.map((text) => [text.includes("Lena"), /phone|415/.test(text)])).toEqual([[true, false], [true, false], [true, false], [true, false]]);
   });
 
+  // Spec, "Answers about Nudge itself": a number in a note only a look-up found is shown as one Nudge was sent with the
+  // message is. Break: "can't help" for "What's Priya's number?", or the number in what the look-up gives back.
+  it("shows a number from a note a look-up found", async () => {
+    const lines = [{ id: randomUUID(), text: "Priya's work phone is 415 555 0166" }];
+    expect((await call(a, "PUT", "/v1/notes/2036-11-16", { title: null, version: null, lines })).statusCode).toBeLessThan(300);
+    const { ai, sent } = fake([uses(["find_notes", { words: ["phone"], friends: [], when: "" }]), talk("Priya's work number is [phone 1].", { refs: [1] })]);
+    expect(await say(ai, "What's Priya's work number?")).toMatchObject({ line: "Priya's work number is 415 555 0166." });
+    expect(JSON.stringify(sent)).not.toContain("0166");
+  });
+
   // Spec: "At most 3 look-ups in 2 rounds". Break: a fourth look-up run, or Claude free to ask forever.
   it("gives a fourth look-up an error, and then lets Claude only answer", async () => {
     const { ai, sent } = fake([uses(sushi, sushi, sushi, sushi), talk("Priya.")]);

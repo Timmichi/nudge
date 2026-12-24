@@ -20,7 +20,7 @@ import { clockWord, dateOf, dayWord, onDay } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import type pg from "pg";
 import { logCall, MODEL, type AiUser, type CallResult } from "./calls.js";
-import { hasOtherMarker, mask, masker, putBack, withoutOthers } from "./contact-details.js";
+import { asSent, hasOtherMarker, mask, masker, putBack, withoutOthers } from "./contact-details.js";
 import { profileSent, type FriendProfile } from "./friend-profile.js";
 import { askWithLookups, lookLog, type Look } from "./look-loop.js";
 import { LOOK_RULES } from "./look-rules.js";
@@ -644,6 +644,8 @@ interface Seen {
   // Whether the answer read a look-up.
   looked: boolean;
   texts: string[];
+  // The phone numbers and emails it read as markers, yours and your notes', by marker: put back in Nudge's own words only.
+  details: Map<string, string>;
 }
 
 // How many of each kind a days look-up found ("6 reminder"), as the result only has them all together; none when it was cut.
@@ -1028,12 +1030,12 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     // An offer that fails a check throws the answer away, as cards that fail do.
     const cards = answer.cards.length === 0 ? [] : shownCards(answer.cards, ask, seen, kept, now, torn);
     if (cards === null) return null;
-    // Nudge's own words (talk first), held to 400 characters, never claiming a save, using a note's contact detail or
+    // Nudge's own words (talk first), held to 400 characters, never claiming a save, using a contact detail or
     // giving a number it wasn't given, and followed by the server's question when an offered card still needs something
     // ("Who is Lily?"). Words that fail leave the offer under the server's line, as a clear ask's cards; with nothing
     // offered, can't help.
     const talk = withPlainDates(answer.talk, ask.today);
-    const said = putBack(talk, kept);
+    const said = putBack(talk, seen.details);
     // Saved promises' titles, as you see them and as Nudge read them.
     const titles = (saved: SavedPromise[]) => saved.flatMap((p) => [p.what, seen.hide(p.what)]);
     const about = titles(savedAbout(ask).map(({ promise }) => promise));
@@ -1042,7 +1044,7 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
     const words = ofSaved && cards.length === 0 ? withoutTimeOffer(said, titles(ask.saved)) : said;
     const asked = askFor(cards, ask, torn);
     const names = seen.listed.flatMap((f) => [f.shortName, f.fullName ?? ""]);
-    const untrue = namesMiscount(words, answer.cards, ask) || claimsSave(words) || hasOtherMarker(answer.talk, kept) || numbersNotGiven(talk, seen.texts, ask.today, names).length > 0;
+    const untrue = namesMiscount(words, answer.cards, ask) || claimsSave(words) || hasOtherMarker(answer.talk, seen.details) || numbersNotGiven(talk, seen.texts, ask.today, names).length > 0;
     const fits = (text: string) => (untrue ? null : fittedTalk(text));
     const line = asked === null ? fits(words) : fits(`${words} ${asked}`);
     // Each note's day once, in the order Nudge gave them, the first 2: more would squeeze the chips beside the AI tag
@@ -1388,14 +1390,14 @@ export async function tell(
   trace?: (steps: TellTrace) => void,
   looks?: (ran: Look[], used: string[]) => void,
 ): Promise<Told> {
-  // Phone numbers and emails never go (decision 11): yours come back in the answer, the notes' never do.
-  // The friend's bubble titles and notes are masked too, never put back.
+  // Phone numbers and emails never go (decision 11): yours come back in the answer, the notes' only in Nudge's own words.
+  // The friend's bubble titles and notes are masked too.
   const yours = yourWords(ask);
   // Friend by friend: their bubbles' titles, their notes, then their patterns (tellRequest reads them back in that order).
   const theirs = chatFriends(ask).flatMap((f) => [...f.recent.map((b) => b.title), ...f.notes.map((n) => n.text), ...f.patterns]);
-  // Your Me lines after them, masked the same way and never put back.
+  // Your Me lines after them, masked the same way.
   const mine = ask.me.map((n) => n.text);
-  // Your saved promises' titles, masked the same way and never put back.
+  // Your saved promises' titles, masked the same way.
   const savedTitles = ask.saved.map((p) => p.what);
   // One set of markers for the message, so a detail a look-up finds goes the same way.
   const markers = masker();
@@ -1464,13 +1466,16 @@ export async function tell(
   looks?.(looked, read?.value == null ? [] : notesUsed(read.value, sent.notes));
   const joined = sent.friends.slice(listed.length).flatMap(({ ref, id }) => ask.friends.filter((f) => f.id === id).map((f) => listedAs(f, ref, hide, ask)));
   const all = [...listed, ...joined];
+  const given = [...request.messages.flatMap(({ content }) => (typeof content === "string" ? [content] : content.flatMap((b) => (b.type === "text" ? [b.text] : [])))), ...looked.flatMap(readFrom)];
   const seen: Seen = {
     hide,
     listed: all,
     notes: sent.notes,
     found: sent.found,
     looked: looked.length > 0,
-    texts: [...request.messages.flatMap(({ content }) => (typeof content === "string" ? [content] : content.flatMap((b) => (b.type === "text" ? [b.text] : [])))), ...looked.flatMap(readFrom)],
+    texts: given,
+    // Never one it wasn't given, as the number in a friend's saved name (hide): it can't know whose that is.
+    details: new Map([...markers.all].filter(([marker]) => masked.kept.has(marker) || given.some((text) => text.includes(marker)))),
   };
   // The names Nudge couldn't choose between, for "Which Sam do you mean?" in any of the lines below.
   const torn = new Map<string, string[]>();
@@ -1489,6 +1494,9 @@ export async function tell(
   output = output === null ? null : kept(output);
   // A saved promise the line names ("You already have…") loses any number or email that isn't in your own words.
   for (const title of savedTitles) output = output?.replaceAll(kept(inJson(title)), () => inJson(withoutOthers(markers.masked(title, false), masked.kept))) ?? null;
+  // A note's number its words show is a marker here too. Your message can't give it back, so a resend asks again (answered).
+  const talk = read?.value?.answer.kind === "talk" ? asSent(read.value.answer.talk) : "";
+  for (const [marker, value] of seen.details) if (talk.includes(marker)) output = output?.replaceAll(inJson(value), marker) ?? null;
   const words = told.outcome === "crisis" ? undefined : { input: texts[0] ?? "", output };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, durationMs: asked.durationMs, ...tokens(answer) }, now);
   // A crisis keeps no words (decision 5), so no trace either.

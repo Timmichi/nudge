@@ -24,7 +24,8 @@ const reply = (json: unknown): Message =>
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
 // The next call fails (Anthropic unreachable) when set; each answer waits `slow` ms.
-const fake = { failNext: false, slow: 0, cards: null as unknown[] | null };
+// It answers the cards of `cards`, or the words of `talk`, when set.
+const fake = { failNext: false, slow: 0, cards: null as unknown[] | null, talk: null as string | null };
 const ai: Ai = {
   ask: async (request) => {
     sent.push(request);
@@ -34,6 +35,7 @@ const ai: Ai = {
       throw new Anthropic.APIConnectionError({ message: "down" });
     }
     if (request.max_tokens === SCREEN_MAX_TOKENS) return reply({ harmful: false, self_harm: false });
+    if (fake.talk !== null) return reply(formAnswer({ kind: "talk", talk: fake.talk }));
     // A change to the first open card the app sent, by its ref (none sent: a new card).
     const read = JSON.parse((request.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: { ref: string }[] };
     const ref = read.cards?.[0]?.ref ?? ""; // "1", the first card's place
@@ -136,6 +138,22 @@ describe("POST /v1/agent/messages", () => {
     const calls = sent.length;
     expect((await tell(a, { actionId, text: "Dinner with Noah at 7, call 415 555 0132" })).json()).toEqual(first.json());
     expect(sent.length).toBe(calls);
+  });
+
+  // Spec, "Answers about Nudge itself": a number from your notes is only a marker in the log, and your message can't give
+  // it back, so a resend asks again. Later messages have the number in Nudge's turn. Break: a resend showing "[phone 1]"
+  // or can't help, or the number sent with the chat's next message.
+  it("asks again when an answer that showed a number from your notes is resent, and never sends the number after", async () => {
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    await noted(a, [{ text: "Noah's number is 415 555 0177", share: null, writtenOn: "2031-08-01", tagged: [noah] }]);
+    fake.talk = "Noah's number is [phone 1].";
+    const body = { actionId: randomUUID(), text: "What's Noah's number?" };
+    const [first, again] = [await tell(a, body), await tell(a, body)].map((r) => r.json<{ line: string }>());
+    fake.talk = null;
+    expect([first?.line, again?.line]).toEqual(["Noah's number is 415 555 0177.", "Noah's number is 415 555 0177."]);
+    await tell(a, { text: "thanks", turns: [{ from: "you", text: body.text }, { from: "nudge", text: "Noah's number is 415 555 0177." }] });
+    expect(JSON.stringify(sent)).not.toContain("0177");
   });
 
   // Spec 010, "What's logged" (Tim, 2026-12-20: "yes record the edits"): which fields of a card you changed before

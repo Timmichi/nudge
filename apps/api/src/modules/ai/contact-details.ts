@@ -75,10 +75,12 @@ export interface Masked {
 }
 
 // One set of markers for a whole message, so a detail seen again gets the same one, in the notes sent first and in what
-// a look-up finds after. Only the details first seen in a text said to be kept (`keep`) are put back after the call.
-export function masker(): { kept: Map<string, string>; masked: (text: string, keep: boolean) => string } {
+// a look-up finds after. Only the details first seen in a text said to be kept (`keep`) are put back after the call,
+// and in the chat's own words any of them (`all`: each marker's detail).
+export function masker(): { kept: Map<string, string>; all: Map<string, string>; masked: (text: string, keep: boolean) => string } {
   const markers = new Map<string, string>();
   const kept = new Map<string, string>();
+  const all = new Map<string, string>();
   let emails = 0;
   let phones = 0;
   const swap = (value: string, kind: "email" | "phone", keep: boolean): string => {
@@ -86,12 +88,14 @@ export function masker(): { kept: Map<string, string>; masked: (text: string, ke
     if (marker === undefined) {
       marker = kind === "email" ? `[email ${String((emails += 1))}]` : `[phone ${String((phones += 1))}]`;
       markers.set(value, marker);
+      all.set(marker, value);
       if (keep) kept.set(marker, value);
     }
     return marker;
   };
   return {
     kept,
+    all,
     masked: (text, keep) =>
       text.replace(EMAIL, (email) => swap(email, "email", keep)).replace(RUN, (run) => withoutPhones(run, (phone) => swap(phone, "phone", keep))),
   };
@@ -116,8 +120,7 @@ export function unmask(answer: string, kept: Map<string, string>): string | null
   return text.replace(MARKER, "").trim();
 }
 
-// Whether the answer has a marker that isn't one of yours: a note's number or email, never put back, so words using it
-// would read "Her number is, from your note."
+// Whether the answer has a marker that isn't put back, so words using it would read "Her number is, from your note."
 export function hasOtherMarker(answer: string, kept: Map<string, string>): boolean {
   let text = asSent(answer);
   for (const marker of kept.keys()) text = text.replaceAll(marker, "");

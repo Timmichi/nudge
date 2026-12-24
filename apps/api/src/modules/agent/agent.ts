@@ -25,6 +25,7 @@ import {
   type Told,
 } from "../ai/tell.js";
 import type { LookupLog } from "../ai/calls.js";
+import { hasOtherMarker } from "../ai/contact-details.js";
 import type { Look } from "../ai/look-loop.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
@@ -91,8 +92,8 @@ const NOTES_OTHERS = 5;
 const ASKS_IDEAS = /\bideas\b/i;
 const IDEA_REPLIES = new Set(["low-key", "outdoors", "big gesture", "only calls", "only texts", "something new", "more like the first"]);
 
-// The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, or when its
-// call failed (Try again calls again). A crisis kept no words; one whose words were cleared after 14 days answers can't
+// The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, when its call
+// failed (Try again calls again), or when it showed a number from your notes, which its kept words don't have. A crisis kept no words; one whose words were cleared after 14 days answers can't
 // help.
 async function answered(pool: pg.Pool, userId: string, message: AgentMessage): Promise<(Told & { noted?: string[] }) | { outcome: "crisis" } | null> {
   const found = await pool.query<{ result: string; output_text: string | null }>(
@@ -107,7 +108,8 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   if (row.output_text === null) return { outcome: "cannot_help" };
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
   const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
-  return JSON.parse(withYourDetails(row.output_text, yours)) as Told & { noted?: string[] };
+  const words = withYourDetails(row.output_text, yours);
+  return hasOtherMarker(words, new Map()) ? null : (JSON.parse(words) as Told & { noted?: string[] });
 }
 
 // The look-ups an answer was made with, as logged. Not those of a try before it that failed or came back empty: an answer
