@@ -99,6 +99,12 @@ import Testing
     /// The page is still growing out of the button or its row, or shrinking back.
     var isMoving: Bool { Self.pages(window.rootViewController)?.transitionCoordinator != nil }
 
+    /// So many pages are open over the tab, and none still grows or shrinks.
+    func isStill(pages: Int) -> Bool {
+        guard let stack = Self.pages(window.rootViewController) else { return false }
+        return stack.viewControllers.count == pages + 1 && stack.transitionCoordinator == nil
+    }
+
     /// What iOS does when you swipe back from the page: it goes without Done or back being tapped.
     func swipeBack() async throws {
         let pages = try await pageIn()
