@@ -262,7 +262,7 @@ async function apply(db: Db, person: Person, row: Waiting, tap: Tap, today: stri
     return plain("skipped");
   }
   if (tap.answer === "move_to_today") {
-    await toToday(db, bubble.id, today, clock);
+    await toToday(db, userId, bubble.id, today, clock);
     return plain("moved", { day: bubble.day, moved_at: bubble.movedAt });
   }
   // A No, and what was picked under it.

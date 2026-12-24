@@ -372,7 +372,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
             );
           if (g?.answer === "yes") await keep(row.day);
           else if (g?.answer === "skip") await answer("skipped");
-          else if (g?.answer === "move_to_today") await toToday(db, row.bubble.id, today, clock);
+          else if (g?.answer === "move_to_today") await toToday(db, person.id, row.bubble.id, today, clock);
           else if (g?.after === "friend_cancelled") {
             await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
             await answer("friend_cancelled");

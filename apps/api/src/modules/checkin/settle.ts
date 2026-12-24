@@ -8,6 +8,7 @@ import type { PipChange } from "../../rules/pips.js";
 import { dayResult, streakOf, type DayResult, type Settled } from "../../rules/streak.js";
 import { addDays, stillOverdue } from "../../rules/today.js";
 import { nudgeHidden } from "../../rules/nudges.js";
+import { redateAfterBreaks } from "../nudges/renew.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { doneFor, settlePips } from "./settle-pips.js";
 
@@ -58,14 +59,18 @@ export const asOn = <T extends { breakStartedOn: string | null; breakUntil: stri
   friend.breakStartedOn !== null && friend.breakStartedOn > day ? { ...friend, breakStartedOn: null, breakUntil: null } : friend;
 
 // Open rows settle as they stand when their check-in closes or is submitted: a promise is broken (missed), a
-// just-in-time or birthday nudge is gone (expired), a rhythm nudge stays on Today, overdue (its board is today's).
+// just-in-time or birthday nudge is gone (expired), a rhythm nudge stays on Today, overdue (its board is today's), or,
+// from before a break that has ended meanwhile, waits for the new stretch.
 // `at` is the check-in's clock (Next day's pretend one included).
 export async function closeRows(db: Db, you: You, rows: Waiting[], today: string, at: Date): Promise<void> {
+  const rhythm = rows.filter((row) => row.kind === "nudge" && row.nudgeType === "rhythm");
+  if (rhythm.length > 0) {
+    const ids = rhythm.map((row) => row.bubble.id);
+    await redateAfterBreaks(db, you.id, today, ids);
+    await db.query("update bubbles set day = greatest(day, $2::date), moved_at = $3 where id = any($1::uuid[])", [ids, today, at]);
+  }
   for (const row of rows) {
-    if (row.kind === "nudge" && row.nudgeType === "rhythm") {
-      await toToday(db, row.bubble.id, today, at);
-      continue;
-    }
+    if (rhythm.includes(row)) continue;
     await db.query(
       `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid
          and state = 'open'`,
@@ -74,9 +79,11 @@ export async function closeRows(db: Db, you: You, rows: Waiting[], today: string
   }
 }
 
-// A rhythm nudge back on today's board: re-dated now, after today started, so today never needs it answered (main
-// spec F7). moved_at says when; a nudge's never touches its stars (Kept your word is for promises).
-export async function toToday(db: Db, bubbleId: string, today: string, at: Date): Promise<void> {
+// "Move to today": a rhythm nudge on today's board, re-dated now, after today started, so today never needs it answered
+// (main spec F7). moved_at says when; a nudge's never touches its stars (Kept your word is for promises). One from
+// before a break that has ended meanwhile gets the new stretch's due day with it.
+export async function toToday(db: Db, userId: string, bubbleId: string, today: string, at: Date): Promise<void> {
+  await redateAfterBreaks(db, userId, today, [bubbleId]);
   await db.query("update bubbles set day = $2, moved_at = $3 where id = $1", [bubbleId, today, at]);
 }
 

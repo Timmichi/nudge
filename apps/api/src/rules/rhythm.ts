@@ -63,6 +63,23 @@ function stretchAt(friend: RhythmFriend): Stretch | null {
 export const stretchOf = (friend: RhythmFriend, today: string): Stretch | null =>
   onBreakOn(friend, today) ? null : stretchAt(friend);
 
+// The new dates of a rhythm nudge still open from before their latest break, once that break is over (specs/003-friends
+// "Taking a break from a friend"): the new stretch's, on Today at once if it already shows. null while the break is on,
+// when the nudge has those dates, when the rhythm has started again since (renew() saw to it), and while the nudge
+// still waits in the check-in for a day before the break (not `answered` yet).
+export function afterBreak(
+  friend: RhythmFriend,
+  nudge: { day: string; dueOn: string },
+  today: string,
+  answered = false,
+): { day: string; dueOn: string } | null {
+  const stretch = stretchOf(friend, today);
+  if (stretch === null || friend.breakStartedOn === null || stretch.start !== friend.breakUntil) return null;
+  const waits = !answered && nudge.day < friend.breakStartedOn && nudge.dueOn >= nudge.day;
+  if (waits || (nudge.dueOn === stretch.dueOn && nudge.day >= stretch.start)) return null;
+  return { day: latest([today, stretch.showsFrom]) ?? today, dueOn: stretch.dueOn };
+}
+
 export const daysOverdue = (stretch: Stretch, today: string): number =>
   Math.max(0, dayNumber(today) - dayNumber(stretch.dueOn));
 
