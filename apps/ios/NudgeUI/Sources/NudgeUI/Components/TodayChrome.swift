@@ -408,6 +408,7 @@ public struct ReminderTray<Rows: View>: View {
     /// A one-line row's height (`ReminderRow.height`, and 1 to spare so the last row shows whole), growing with the
     /// text size.
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = ReminderRow.height + 1
+    @Environment(\.reminderTrayReach) private var reach
 
     /// - Parameters:
     ///   - count: how many are left to do, ticked ones included until they move under Done.
@@ -432,6 +433,7 @@ public struct ReminderTray<Rows: View>: View {
     }
 
     public var body: some View {
+        let glass = ReachingCard(reach: reach)
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             top
             if let detail { Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
@@ -461,7 +463,9 @@ public struct ReminderTray<Rows: View>: View {
         }
         .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: NudgeRadius.card), onSoftPage: false, interactive: false)
+        .nudgeChromeGlass(in: glass, onSoftPage: false, interactive: false)
+        // A tap on the part that reaches down is a tap on the tray, not on the page.
+        .contentShape(glass)
     }
 
     /// With `rowsShown`, as tall as its rows, up to that many or the room it's given, then they scroll; the same scroll
@@ -506,6 +510,27 @@ public struct ReminderTray<Rows: View>: View {
                 if swipe.translation.height > 30 { onClose() }
             }
         )
+    }
+}
+
+extension EnvironmentValues {
+    /// How far the reminders tray's glass reaches below its content, behind the keyboard or small tray it rides on. Only
+    /// drawn: the tray keeps its size and its place.
+    @Entry public var reminderTrayReach: CGFloat = 0
+}
+
+/// The reminders tray's card, its bottom `reach` lower than the view.
+private struct ReachingCard: Shape {
+    var reach: CGFloat
+
+    var animatableData: CGFloat {
+        get { reach }
+        set { reach = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let tall = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: max(rect.height + reach, 0))
+        return RoundedRectangle(cornerRadius: NudgeRadius.card).path(in: tall)
     }
 }
 
@@ -671,6 +696,19 @@ public struct NotificationsOffLine: View {
         }
     }
     .padding(.horizontal, NudgeChrome.side).nudgeSky().preferredColorScheme(.dark)
+}
+
+#Preview("The tray, its glass going on behind the keyboard") {
+    VStack(spacing: NudgeChrome.keyboardInset) {
+        Spacer()
+        ReminderTray(count: 1, add: {}, onClose: {}) {
+            ReminderRow(what: "Pick up Sam's jersey", time: "6 PM", who: "Sam", person: .sam, tick: {})
+        }
+        .environment(\.reminderTrayReach, 120)
+        // In the keyboard's place.
+        NudgeColor.background.frame(height: 322).padding(.horizontal, -NudgeChrome.side)
+    }
+    .padding(.horizontal, NudgeChrome.side).nudgeSky()
 }
 
 /// While swiping to another day: that day's name waits at the screen's edge, a little above the middle, and goes solid
