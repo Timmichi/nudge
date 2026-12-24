@@ -42,14 +42,32 @@ struct Note: Codable, Equatable, Identifiable {
     private(set) var state: State = .loading
     /// The last read of older notes failed: the end of the list shows Try again in place of the spinner.
     private(set) var moreFailed = false
+    /// What the pill at the top says.
+    private(set) var message: Message?
     /// A note left before its save answered has words about suicide or self-harm.
     var crisisShown = false
+
+    struct Message: Equatable {
+        enum Kind: Equatable {
+            /// A note deleted, by its id: Undo brings it back.
+            case deleted(String)
+            /// Undo didn't get through.
+            case couldntRestore(String)
+            /// A note couldn't be deleted: it's back in the list.
+            case couldntDelete(Note)
+        }
+
+        let id = UUID()
+        let kind: Kind
+    }
 
     /// Reads started. One that ends shows only if nothing newer has: a later read, or a change here.
     private var reads = 0
     private var shown = 0
     private var lastChange = 0
     private var rereading: Task<Void, Never>?
+    /// The notes above and below each one taken off the list, so Undo puts it back in the same place.
+    private var wasBetween: [String: (above: String?, below: String?)] = [:]
     /// The pages left with words still being sent, or that couldn't be saved, in the order they were left. Opening one
     /// again gives back the same page with its words, so a note never has two at once.
     private var open: [NotePageStore] = []
@@ -102,11 +120,11 @@ struct Note: Codable, Equatable, Identifiable {
         let read = reads
         do {
             let older = try await page(before: last.id)
-            // A note deleted or saved here since: this answer may be from before it.
+            // A note deleted, put back or saved here since: this answer may be from before it.
             guard read > lastChange else { return await loadMore() }
             // The list ends on another note now: its own end reads from there.
             guard var now = self.list, now.notes.last?.id == last.id else { return }
-            // One moved by another phone never shows twice.
+            // One put back here meanwhile, or moved by another phone, never shows twice.
             let here = Set(now.notes.map(\.id))
             now.notes += older.notes.filter { !here.contains($0.id) }
             now.more = older.more
@@ -140,24 +158,30 @@ struct Note: Codable, Equatable, Identifiable {
 
     // MARK: Changing
 
-    /// Puts a note new here, or changed, in its place in the list. A new one goes above the others of its day.
+    /// Puts a note new here, changed or restored, in its place in the list. A new one goes above the others of its day.
     func put(_ note: Note) {
         lastChange = reads
         guard var list else { return }
         let at = list.notes.firstIndex { $0.id == note.id }
         if let at { list.notes.remove(at: at) }
         if !note.lines.isEmpty {
-            let spot = at ?? list.notes.firstIndex { $0.day <= note.day }
+            let was = wasBetween[note.id]
+            let spot =
+                at ?? list.notes.firstIndex { $0.id == was?.below }
+                ?? list.notes.firstIndex { $0.id == was?.above }.map { $0 + 1 }
+                ?? list.notes.firstIndex { $0.day <= note.day }
             // Older than all that's read: it comes with the rest, further down.
             if let spot { list.notes.insert(note, at: spot) } else if !list.more { list.notes.append(note) }
         }
         state = .loaded(list)
+        wasBetween[note.id] = nil
     }
 
     /// Takes a deleted note off the list at once.
     func remove(_ id: String) {
         lastChange = reads
         guard var list, let at = list.notes.firstIndex(where: { $0.id == id }) else { return }
+        wasBetween[id] = (list.notes[..<at].last?.id, list.notes[(at + 1)...].first?.id)
         list.notes.remove(at: at)
         state = .loaded(list)
     }
@@ -181,14 +205,18 @@ struct Note: Codable, Equatable, Identifiable {
         return page
     }
 
-    /// Back from a note: the list shows its words at once, while the last of them are sent.
+    /// Back from a note: the list shows its words at once, while the last of them are sent. One left with no words is
+    /// deleted, as its words last were, with Undo.
     func left(_ page: NotePageStore) async {
         if showing === page { showing = nil }
         if page.deleted {
             open.removeAll { $0 === page }
             remove(page.id)
+            takeCrisis(page)
+            show(.deleted(page.id))
             return await readIfUnread()
         }
+        if page.emptied { return await delete(page) }
         if !isOpen(page) { open.append(page) }
         put(page.note)
         await finish(page)
@@ -202,14 +230,78 @@ struct Note: Codable, Equatable, Identifiable {
         // Opened again, or deleted, while they were on their way.
         guard showing !== page, isOpen(page) else { return }
         if page.problem == nil { open.removeAll { $0 === page } }
-        if page.crisisShown {
-            page.crisisShown = false
-            crisisShown = true
-        }
+        takeCrisis(page)
         put(page.note)
     }
 
+    /// The crisis screen a page would have shown, had it still been open, shows over the list.
+    private func takeCrisis(_ page: NotePageStore) {
+        guard page.crisisShown else { return }
+        page.crisisShown = false
+        crisisShown = true
+    }
+
     private func isOpen(_ page: NotePageStore) -> Bool { open.contains { $0 === page } }
+
+    // MARK: Deleting
+
+    /// A note left with no words is deleted, as its words last were.
+    private func delete(_ page: NotePageStore) async {
+        let note = page.note
+        open.removeAll { $0 === page }
+        remove(note.id)
+        let gone = await page.delete()
+        takeCrisis(page)
+        if gone {
+            // Again, for a list read before the delete got through.
+            remove(note.id)
+            show(.deleted(note.id))
+        } else {
+            put(note)
+            show(.couldntDelete(note))
+        }
+        await readIfUnread()
+    }
+
+    /// Try again on "Couldn't delete this note".
+    func deleteAgain() async {
+        guard case .couldntDelete(let note)? = message?.kind else { return }
+        message = nil
+        await delete(NotePageStore(api: api, note: note, clock: clock))
+    }
+
+    /// Undo on "Deleted", and Try again when that didn't get through: the note comes back from Recently deleted, in its
+    /// old place.
+    func undoDelete() async {
+        guard let shown = message else { return }
+        switch shown.kind {
+        case .deleted(let id), .couldntRestore(let id): await restore(id, shown)
+        case .couldntDelete: break
+        }
+    }
+
+    private func restore(_ id: String, _ shown: Message) async {
+        do {
+            put(try Note(await api.restoreOneNote(path: .init(id: id)).ok.body.json))
+            if message == shown { message = nil }
+            await readIfUnread()
+        } catch {
+            Self.log.error(
+                "POST /v1/notes/one/:id/restore failed: \(String(describing: type(of: error)), privacy: .public)")
+            if message == shown { show(.couldntRestore(id)) }
+        }
+    }
+
+    /// Shows a message for as long as other Undos show. A note that couldn't be restored still waits in Settings →
+    /// Recently deleted.
+    private func show(_ kind: Message.Kind) {
+        let shown = Message(kind: kind)
+        message = shown
+        Task { [clock] in
+            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            if self.message == shown { self.message = nil }
+        }
+    }
 
     /// A change drops the reads already out. If the list was still waiting for its first, it's read again.
     private func readIfUnread() async { if list == nil { await load() } }

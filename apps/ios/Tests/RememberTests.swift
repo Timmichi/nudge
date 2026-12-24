@@ -74,7 +74,7 @@ import Testing
             clock: ManualClock(), retryPause: .zero)
         let ask = try #require(RememberAsk.after(Self.showUp(.call), friendIds: ["priya"]))
         let result = await store.remember(ask, line: "Priya got the job", actionId: UUID())
-        #expect(result == .problem("Today's page is in Recently deleted · Restore it to add lines"))
+        #expect(result == .problem("Today's note is in Recently deleted · Restore it to add to it"))
         #expect(server.requests.count == 1)
     }
 

@@ -613,7 +613,7 @@ import Testing
         await store.send("Sam's 10K is Dec 6")
         let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
         await store.save(card.id, savedWords: "Saved")
-        #expect(store.problems[card.id] == "Today's page is in Recently deleted · Restore it to add lines")
+        #expect(store.problems[card.id] == "Today's note is in Recently deleted · Restore it to add to it")
         #expect(server.requests.last?.path == "/v1/notes/today/lines/batch")
     }
 
