@@ -627,7 +627,7 @@ import SwiftUI
         await save("Add to it", hiding: nil, bubble: promise.id) { [api, after] in
             await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: before, to: after)
         } then: { [weak self] _ in
-            self?.show(.note("Added to ‘\(promise.text)’", detail: nil))
+            self?.show(.note("Added to", detail: promise.text))
         }
     }
 
