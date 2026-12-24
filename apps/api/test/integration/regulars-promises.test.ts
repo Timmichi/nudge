@@ -177,12 +177,4 @@ describe("the hourly job, for a promise", () => {
     await pool.query("update friends set deleted_at = '2026-11-01' where id = $1", [friendId]);
     await wipeRecentlyDeleted(pool, MONDAY);
   };
-
-  // Stop repeating a promise comes with the next step (tasks S5). Break: it ending the rule with its promises left behind.
-  it("can't be stopped yet", async () => {
-    const a = await signedUp("America/New_York");
-    const { regular } = (await save(a, [await friend(a, "June")])).json<Made>();
-    expect((await call(a, "POST", `/v1/regulars/${regular.id}/end`)).statusCode).toBe(404);
-    expect((await call(a, "POST", `/v1/regulars/${regular.id}/undo`)).statusCode).toBe(404);
-  });
 });
