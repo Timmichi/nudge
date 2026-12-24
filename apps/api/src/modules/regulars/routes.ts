@@ -32,10 +32,10 @@ const NewRegular = z.object({
   // Your saved reminder that becomes the first date; not for a promise.
   fromReminderId: z.string().optional(),
 });
-// Reminders only, until changing a repeating promise (specs/016-repeats, tasks S4).
-const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, countsAs: true, place: true, fromReminderId: true })
+// What only a promise or only a reminder takes is told by the rule it changes (change.ts, change-promise.ts).
+const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminderId: true })
   .partial()
-  .extend({ friendIds: z.array(z.uuid().toLowerCase()).max(1).optional(), text: What.optional() })
+  .extend({ text: What.optional() })
   // Fields to empty: time (any time).
   .extend({ remove: z.array(z.enum(["time"])).max(1).optional() });
 
@@ -146,16 +146,17 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       {
         schema: {
           operationId: "changeRegular",
-          summary: "Change a repeating reminder, or a repeating promise's Remind me",
+          summary: "Change a repeating promise or reminder from now on",
           description:
-            "Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later " +
-            "one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time " +
-            "and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never " +
+            "Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and " +
+            "every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties " +
+            "time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never " +
             "ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand " +
-            "keeps its day, unless the repeat now ends before it. Sending the same change again changes nothing more. 400 " +
-            "past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 " +
-            "when it or the friend isn't yours, its friend is in Recently deleted, or it has stopped. A promise takes remind " +
-            "only, for every date still open from today on: off stops their pings, and on again brings them back.",
+            "keeps its day, unless the repeat now ends before it. A promise's repeat can't change yet (400), and its today keeps " +
+            "everyone on it. Its remind is for every open date: off stops their pings, on again brings them back, and left out " +
+            "its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no " +
+            "date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't " +
+            "yours, everyone on it is in Recently deleted, or it has stopped.",
           security: [{ bearerAuth: [] }],
           params: RegularId,
           body: ChangeRegular,
@@ -165,15 +166,13 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { friendIds, text, details, time, remind, remove = [], ...body } = request.body;
+        const { time, remind, remove = [], ...body } = request.body;
         const repeat = body.repeat === undefined ? undefined : repeatOf(body.repeat);
         const noTime = remove.includes("time");
         if (repeat === null || (noTime && time !== undefined)) return reply.code(400).send({ error: "bad_request" });
         const now = clock();
         const changed = await regulars.change(account, now, request.params.id, {
-          friendId: friendIds === undefined ? undefined : (friendIds[0] ?? null),
-          text,
-          details,
+          ...body,
           time: noTime ? null : time,
           repeat,
           remind: remind === undefined ? undefined : { on: remind.on, pings: remind.pings ?? null },

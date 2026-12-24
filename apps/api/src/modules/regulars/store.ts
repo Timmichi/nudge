@@ -9,8 +9,9 @@ import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { allYourFriends } from "../promises/store.js";
 import { addPings, read, type Db, type StoredReminder } from "../reminders/store.js";
-import { changeRegular, repeatColumns, type ChangedRegular, type RegularChange } from "./change.js";
+import { changeRegular, type ChangedRegular, type RegularChange } from "./change.js";
 import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
+import { repeatColumns } from "./rule.js";
 import { nextOf } from "./shape.js";
 import { endRegular, undoEnd, type UndoneEnd } from "./stop.js";
 
@@ -38,7 +39,7 @@ export interface RegularStore {
   forFriend(userId: string, friendId: string, today: string): Promise<Regular[] | null>;
   // Saves a repeating promise or reminder and makes its dates. A resend with the same actionId answers the one already made.
   make(person: Person, now: Date, sent: NewRegular): Promise<MadeRegular>;
-  // Changes the rule, today's reminder if it's still open and every later one (change.ts).
+  // Changes the rule, today's promise or reminder if it's still open and every later one (change.ts).
   change(person: Person, now: Date, id: string, sent: RegularChange): Promise<ChangedRegular>;
   // Stop repeating (stop.ts): null when it isn't yours. Already stopped: answered as it is.
   end(person: Person, now: Date, id: string): Promise<Regular | null>;

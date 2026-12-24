@@ -29756,9 +29756,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change a repeating reminder, or a repeating promise's Remind me
+    /// Change a repeating promise or reminder from now on
     ///
-    /// Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or the friend isn't yours, its friend is in Recently deleted, or it has stopped. A promise takes remind only, for every date still open from today on: off stops their pings, and on again brings them back.
+    /// Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's repeat can't change yet (400), and its today keeps everyone on it. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.
     ///
     /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
@@ -29800,6 +29800,20 @@ internal enum Operations {
                     internal var text: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/details`.
                     internal var details: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/countsAs`.
+                    internal var countsAs: Operations.changeRegular.Input.Body.jsonPayload.countsAsPayload?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/place`.
+                    internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/time`.
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/repeat`.
@@ -29886,6 +29900,8 @@ internal enum Operations {
                     ///   - friendIds:
                     ///   - text:
                     ///   - details:
+                    ///   - countsAs:
+                    ///   - place:
                     ///   - time:
                     ///   - _repeat:
                     ///   - remind:
@@ -29894,6 +29910,8 @@ internal enum Operations {
                         friendIds: [Swift.String]? = nil,
                         text: Swift.String? = nil,
                         details: Swift.String? = nil,
+                        countsAs: Operations.changeRegular.Input.Body.jsonPayload.countsAsPayload? = nil,
+                        place: Swift.String? = nil,
                         time: Swift.String? = nil,
                         _repeat: Operations.changeRegular.Input.Body.jsonPayload._repeatPayload? = nil,
                         remind: Operations.changeRegular.Input.Body.jsonPayload.remindPayload? = nil,
@@ -29902,6 +29920,8 @@ internal enum Operations {
                         self.friendIds = friendIds
                         self.text = text
                         self.details = details
+                        self.countsAs = countsAs
+                        self.place = place
                         self.time = time
                         self._repeat = _repeat
                         self.remind = remind
@@ -29911,6 +29931,8 @@ internal enum Operations {
                         case friendIds
                         case text
                         case details
+                        case countsAs
+                        case place
                         case time
                         case _repeat = "repeat"
                         case remind
