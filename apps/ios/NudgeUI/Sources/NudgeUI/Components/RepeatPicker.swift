@@ -57,19 +57,14 @@ public struct RepeatPicker: View {
 
         /// The pill `pick` lights on a card for `day`. Days no other pill says are Custom's.
         init(_ pick: RepeatPick?, day: String) {
-            guard let pick else {
-                self = .never
-                return
-            }
-            switch pick.every {
-            case .day: self = .everyDay
-            case .month: self = .everyMonth
-            case .week:
-                if pick.weekdays == [LocalDay.weekday(day)] {
-                    self = pick.interval == 2 ? .everyTwoWeeks : .everyWeek
-                } else {
-                    self = pick.interval == 1 && pick.weekdays == Self.mondayToFriday ? .weekdays : .custom
-                }
+            switch (pick?.every, pick?.interval, pick?.weekdays) {
+            case (nil, _, _): self = .never
+            case (.day, _, _): self = .everyDay
+            case (.month, _, _): self = .everyMonth
+            case (.week, 1, [LocalDay.weekday(day)]): self = .everyWeek
+            case (.week, 2, [LocalDay.weekday(day)]): self = .everyTwoWeeks
+            case (.week, 1, Self.mondayToFriday): self = .weekdays
+            case (.week, _, _): self = .custom
             }
         }
 
@@ -102,6 +97,7 @@ public struct RepeatPicker: View {
     let sentence: String?
     let change: (RepeatPick?) -> Void
     let show: (Page) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - pick: what's picked; nil for Never.
@@ -202,13 +198,13 @@ public struct RepeatPicker: View {
 
     private var endsRow: some View {
         let ends = pick?.endsOn.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+        // At large text the badge would sit on the "E" of Ends.
+        let icon = typeSize.isAccessibilitySize ? "calendar" : "calendar.badge.minus"
         return Button {
             show(.ends)
         } label: {
             FieldGroup {
-                FieldRow(
-                    systemImage: "calendar.badge.minus", value: "Ends",
-                    trailing: .link(ends ?? "Never"))
+                FieldRow(systemImage: icon, value: "Ends", trailing: .link(ends ?? "Never"))
             }
         }
         .buttonStyle(.plain)
