@@ -1017,6 +1017,8 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
   as the chat's other changes do.
 - A slow drag that starts on a card's "Counts as" row doesn't move the chat, so it doesn't put the keyboard away: that
   row is iOS's own menu, which keeps the finger (filmed 2026-12-23, the same before the chat put the keyboard away).
+- The chat asks for the keyboard once, as it opens. A test's box missed its keyboard that way once, on GitHub (#1088).
+  The app was never seen doing it, and a tap on the box brings the keyboard.
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
 - A paid tier with more AI (Q18).
 - A quick reply under an older set of ideas: today it's read as after the newest set, so "Only texts" under "3 ideas
