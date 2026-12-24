@@ -53,7 +53,9 @@ extension TodayStore {
     func makePromise(from reminder: ReminderItem, friend: FriendItem?) {
         // Their friend not loaded yet: never a promise to yourself in their place.
         if reminder.friendId != nil, friend == nil {
-            return show(.note("Couldn't open the promise", detail: "Your friends are still loading. Try again."))
+            return show(
+                .note(
+                    "Couldn't open the promise", detail: "Your friends are still loading. Try again.", sentence: true))
         }
         let with = friend.map {
             [PromiseItem.Friend(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open")]
@@ -312,7 +314,7 @@ extension TodayStore {
             await ReminderCalls.delete(api, id: reminder.id)
         } then: { [weak self] _ in
             self?.show(
-                .note("Deleted", detail: "In Settings → Recently deleted for 30 days"),
+                .note("Deleted", detail: Pill.deletedTo, sentence: true),
                 // The pill's own id: deleting it again after an Undo gets a new pill with its full 6 s.
                 undo: Undo(bubbleId: reminder.id, changeId: UUID().uuidString, reminder: .delete))
         }

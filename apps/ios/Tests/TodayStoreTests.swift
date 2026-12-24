@@ -393,7 +393,9 @@ import Testing
         let promise = try basketball(store)
         await store.delete(promise)
         #expect(transport.requests.contains { $0.method == .delete && $0.path == "/v1/bubbles/p1" })
-        #expect(store.pill?.kind == .note("Deleted", detail: "In Settings → Recently deleted for 30 days"))
+        #expect(
+            store.pill?.kind
+                == .note("Deleted", detail: "In Settings → Recently deleted for 30 days", sentence: true))
         await store.add(["priya", "sam", "leo", "noah", "mom", "ben"], to: promise)
         let sent = try #require(sent(transport, to: "/v1/bubbles/p1").first)
         #expect(sent["friendIds"] as? [String] == ["sam", "priya", "leo", "noah", "mom"])

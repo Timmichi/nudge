@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import SwiftUI
 import Testing
 import UIKit
@@ -125,8 +126,49 @@ struct LatestRuleTests {
         #expect(abs(chat.contentOffset.y - top) < 2, "At \(chat.contentOffset.y), its top is \(top)")
     }
 
+    /// As the chat closes, its box and ＋ chips are gone at once (spec 010, "Opening and closing"). Break: "Tell Nudge
+    /// anything…" twice, in Today's pill and in the chat's own box under it.
+    @Test func theBoxGoesAtOnceAsTheChatCloses() async throws {
+        let page = Page()
+        let (window, _) = try Self.open([], in: page)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .light
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(try Self.darkestAtTheBox(window) < 150, "The box's words and its maroon mic show at first")
+        page.closing = true
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(try Self.darkestAtTheBox(window) > 220)
+    }
+
+    /// Whether the page the chat is on is closing.
+    @Observable final class Page { var closing = false }
+
+    private struct OnPage: View {
+        let page: Page
+        let chat: ChatSheet
+        var body: some View { chat.environment(\.nudgePageClosing, page.closing) }
+    }
+
+    /// The darkest spot in the 90 points over the home bar, where the box is: 0 is black, 255 white.
+    private static func darkestAtTheBox(_ window: UIWindow) throws -> UInt8 {
+        let size = CGSize(width: window.bounds.width, height: 90)
+        let up = window.bounds.height - window.safeAreaInsets.bottom - size.height
+        let picture = UIGraphicsImageRenderer(size: size).image { _ in
+            window.drawHierarchy(in: window.bounds.offsetBy(dx: 0, dy: -up), afterScreenUpdates: true)
+        }
+        let grey = try #require(
+            CGContext(
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        grey.draw(try #require(picture.cgImage), in: CGRect(origin: .zero, size: size))
+        let spots = UnsafeRawBufferPointer(start: grey.data, count: grey.bytesPerRow * grey.height)
+        return try #require((0..<grey.height).flatMap { spots[($0 * grey.bytesPerRow)...].prefix(grey.width) }.min())
+    }
+
     /// The chat on the sample, on screen.
-    private static func open(_ answers: [FakeServer.Answer]) throws -> (UIWindow, ChatStore) {
+    private static func open(
+        _ answers: [FakeServer.Answer], in page: Page = Page()
+    ) throws -> (UIWindow, ChatStore) {
         let api = APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer(answers),
             accessToken: { realToken })
@@ -135,10 +177,12 @@ struct LatestRuleTests {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(
-            rootView: ChatSheet(
-                store: store, speaking: Speaking(api: api, listener: SpeakingTests.FakeListener()),
-                friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] }, onPromise: {},
-                openFriend: { _ in }, close: {}))
+            rootView: OnPage(
+                page: page,
+                chat: ChatSheet(
+                    store: store, speaking: Speaking(api: api, listener: SpeakingTests.FakeListener()),
+                    friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] }, onPromise: {},
+                    openFriend: { _ in }, close: {})))
         window.makeKeyAndVisible()
         return (window, store)
     }

@@ -140,10 +140,14 @@ struct HomeView: View {
                     // empty or failed Today (from CodeRabbit). It shows and hides with its tab and never slides in
                     // again.
                     .overlay(alignment: .top) {
+                        let underStrip = NudgeSpace.xxl * 6
+                        if !boardDrawsPill {
+                            PillPlace(chrome: chrome).padding(.top, underStrip).padding(.horizontal, NudgeSpace.l)
+                        }
                         if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
                             let here = pill.tab == chrome.tab
                             // Under Today's strip, or under a list's filters.
-                            let top = NudgeSpace.xxl * (pill.tab == .today ? 6 : 4)
+                            let top = pill.tab == .today ? underStrip : NudgeSpace.xxl * 4
                             TodayPill(pill: pill, store: today)
                                 .toastFrame(in: chrome, shown: here, above: top)
                                 // Another tab's message is another pill, which comes in there as its own.

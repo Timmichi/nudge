@@ -409,7 +409,7 @@ struct ReminderSheet: View {
         case .refused("not_found") where draft.friendId == reminder.friendId:
             // Not the friend, so the reminder itself: deleted meanwhile, on another phone or with its friend.
             close()
-            store.show(.note("Couldn't save that", detail: "That reminder was deleted."))
+            store.show(.note("Couldn't save that", detail: "That reminder was deleted.", sentence: true))
             await store.load()
         case .refused(let reason):
             problem = ReminderCalls.why(reason)

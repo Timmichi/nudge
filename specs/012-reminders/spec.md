@@ -39,6 +39,11 @@ reminders tray and Nudge's own notifications.
    starts, and only one that sets off sideways swipes the row (Tim, 2026-12-23).
    Swiped left to delete, the red also shows faintly through the row itself, coming and going with the red beside it;
    the bin never shows through (Tim, 2026-12-23: "kind of like a hazy red").
+   It shows fewer where four would bring it up to the pill under the day strip: on a small phone, with larger text, or
+   when "Notifications are off" takes a line. It stops 8 points under where a pill ends, so the whole pill and its Undo
+   stay clear of it (Tim, 2026-12-22), and the last row is cut part-way, so it's clear there are more. That height comes
+   from the phone and the text size, whether or not a pill is showing, so the tray never changes as one comes or goes. A
+   row and a half always shows, even where that covers the pill's place (the largest text on a small phone).
    Each row has its friend's face (none for Just me),
    its words, a quiet line under them with a bell and its ping time when it has one, and who it's for ("🔔 Pings 6 PM ·
    Sam", "🔔 Pinged 9 AM · for Sun · Mom" when its day is later; with no ping, just "Sun · Mom", "Just me" or "No day · Just me"), and a
@@ -299,3 +304,5 @@ Approved on the board "Exploring · when a reminder pings", frames A1 to A6.
 - A mark on each ping picked by hand. Until then the server guesses from the times (Smaller rules), so a ping picked at
   the promise's own time counts as the default, and a default a move shifted counts as picked.
 - A line on the New promise card when a time picked by hand ends up after the promise (its day moved earlier).
+- A paste that ends in a line break, in a new reminder's title, counts as Return and moves on (seen 2026-12-23). In the
+  chat it's a space (`specs/010-nudge-agent`, "Changing a card by hand"); the title should do the same.

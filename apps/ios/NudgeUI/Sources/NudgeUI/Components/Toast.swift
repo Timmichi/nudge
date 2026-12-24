@@ -19,6 +19,7 @@ public struct Toast: View {
 
     let title: String
     let detail: String?
+    let ownWords: Bool
     let systemImage: String?
     let stars: Int?
     let star: Bool
@@ -49,6 +50,7 @@ public struct Toast: View {
     /// - Parameters:
     ///   - detail: a quieter second line, only to say why no stars were added ("Full week of stars"), or what was
     ///     changed ("Basketball with Sam").
+    ///   - ownWords: `detail` is what someone typed, however long: one line, ending in "…".
     ///   - stars: the stars just earned, shown after the title; nil for none.
     ///   - star: the star alone after the title, with no number ("Full week ★").
     ///   - streak: the streak after the title, past a thin line, with its flame ("Monday cleared | 🔥 42"; frame
@@ -57,12 +59,13 @@ public struct Toast: View {
     ///   - undo: puts it back; nil for a pill with nothing to undo ("Reminders are coming soon").
     ///   - tap: what a tap anywhere on the pill does ("Couldn't save · Try again"); nil for none.
     public init(
-        _ title: String, detail: String? = nil, systemImage: String? = nil, stars: Int? = nil,
+        _ title: String, detail: String? = nil, ownWords: Bool = false, systemImage: String? = nil, stars: Int? = nil,
         star: Bool = false, streak: Int? = nil, style: Style = .ink, next: Next? = nil,
         undo: (() -> Void)? = nil, tap: (() -> Void)? = nil
     ) {
         self.title = title
         self.detail = detail
+        self.ownWords = ownWords
         self.systemImage = systemImage
         self.stars = stars
         self.star = star
@@ -157,6 +160,7 @@ public struct Toast: View {
                     titleLine.font(NudgeFont.pill)
                     if let detail {
                         Text(detail).font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.7))
+                            .lineLimit(ownWords ? 1 : nil)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -381,6 +385,26 @@ struct ToastStates: View {
             // The top while a held bubble is over an action: a done, or setting aside.
             Toast("Let go: did it", systemImage: "checkmark", style: .maroon)
             Toast("Let go: call it off · counts as broken", systemImage: "xmark")
+            Toast("Done", detail: ToastOwnWordsStates.long, ownWords: true) {}
+            ToastOwnWordsStates()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// A long sentence of someone's own on one line, beside a line of the app's own, which wraps. Without Undo, so the
+/// snapshot can lock it: Undo's ring runs down from when it appears.
+public struct ToastOwnWordsStates: View {
+    static let long = "Order a cake for Priya's birthday from the bakery by the station, chocolate with raspberries"
+
+    public init() {}
+
+    public var body: some View {
+        VStack(spacing: NudgeSpace.m) {
+            Toast("Done", detail: Self.long, ownWords: true)
+            Toast(
+                "Couldn't save that",
+                detail: "That friend isn't on your list anymore. Tap × by their name, then save.")
         }
         .frame(maxWidth: .infinity)
     }

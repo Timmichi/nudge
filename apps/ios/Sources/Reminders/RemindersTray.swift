@@ -226,7 +226,7 @@ struct RemindersTray: View {
         switch picking.part {
         case .time(let ping):
             if ping != picking.was, ReminderWords.moment(ping).map({ $0 <= .now }) ?? false {
-                store.show(.note("That time has passed", detail: "Pick a later one"))
+                store.show(.note("That time has passed", detail: "Pick a later one", sentence: true))
                 return
             }
             endPicking()

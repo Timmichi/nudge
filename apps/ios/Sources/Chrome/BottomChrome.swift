@@ -50,6 +50,8 @@ struct BottomChrome: View {
     @State private var peekHang: CGFloat = 0
     /// Today's row and the tabs, measured: the tray sits on them when it isn't riding on the keyboard.
     @State private var lowerHeight: CGFloat = 0
+    /// The tray's height as drawn.
+    @State private var trayHeight: CGFloat = 0
     /// The make chips' height, which a question keeps for them.
     @State private var chipsHeight: CGFloat = 36
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
@@ -166,6 +168,7 @@ struct BottomChrome: View {
             typing = open
             if open { suggestions = ChatWords.suggestions(friends: friendNames) }
         }
+        .onChange(of: coversPill) { _, now in chrome.trayCoversPill = now }
         .onChange(of: searching) { _, now in chrome.searchTyping = now }
         .onChange(of: chrome.searchTyping) { _, now in searching = now }
         .sensoryFeedback(.selection, trigger: chrome.tab)
@@ -242,6 +245,12 @@ struct BottomChrome: View {
             if onToday && chrome.trayOpen {
                 tray
                     .environment(\.reminderTrayReach, ride.reach)
+                    .environment(\.reminderTrayMost, trayMost)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        trayHeight = $0
+                    }
                     .glassEffectID("reminders", in: glass)
                     .transformAnchorPreference(key: TrayPeek.Key.self, value: .bounds) { $0?.tray = $1 }
                     .padding(.bottom, ride.lift)
@@ -262,6 +271,15 @@ struct BottomChrome: View {
             // A details bubble being typed in, hanging below the tray, stays above the keyboard too.
             hanging: chrome.trayTyping ? peekHang : 0)
     }
+
+    /// The tallest the tray may be: in its place on Today's row, up to 8 points under where a pill ends
+    /// (specs/012-reminders, the four rows). It keeps to it while it rides, so its height never changes.
+    private var trayMost: CGFloat? {
+        chrome.pillFoot.map { bottomEdge - lowerHeight - NudgeChrome.gap - NudgeSpace.s - $0 }
+    }
+
+    /// Taller all the same: a row and a half doesn't fit under the pill. (A point to spare for rounding.)
+    private var coversPill: Bool { !riding && trayMost.map { trayHeight > $0 + 1 } ?? false }
 
     /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.
     @ViewBuilder private var todayRow: some View {
