@@ -27,7 +27,7 @@ struct NoteListRow: View {
             .offset(x: offset)
             .background(alignment: .trailing) {
                 DeleteBlock(offset: offset, action: leave).padding(.trailing, -cardEdge)
-                    .accessibilityHidden(!uncovered)
+                    .accessibilityHidden(true, isEnabled: !uncovered)
             }
             .allowsHitTesting(!leaving)
             .onGeometryChange(for: CGFloat.self) {

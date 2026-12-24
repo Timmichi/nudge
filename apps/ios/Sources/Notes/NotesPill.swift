@@ -28,7 +28,7 @@ private struct NotesPill: ViewModifier {
                         .toastFrame(in: chrome, shown: here, above: NudgeChrome.underHeader)
                         .padding(.top, NudgeChrome.underHeader).padding(.horizontal, NudgeSpace.l)
                         .animation(nil) { $0.opacity(here ? 1 : 0) }
-                        .allowsHitTesting(here).accessibilityHidden(!here)
+                        .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
