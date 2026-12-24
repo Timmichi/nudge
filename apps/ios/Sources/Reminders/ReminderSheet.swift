@@ -407,7 +407,7 @@ struct ReminderSheet: View {
             if !reminder.pings.isEmpty { await push?.askAfterSave() }
         case .refused(Saving.unreadable):
             // It may well have saved, so Promise it can't be tried again from the old words.
-            store.dropPromise(insteadOf: reminder.id)
+            store.dropStale(of: reminder.id)
             close()
             await store.load()
         case .refused("not_found") where draft.friendId == reminder.friendId:

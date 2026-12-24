@@ -146,7 +146,7 @@ import Testing
         #expect(await eventually { transport.requests.count == 7 && store.question == nil })
         let sending = Task { await store.tryAgain() }
         await first.sent()
-        store.dropPromise(insteadOf: "r1")
+        store.dropStale(of: "r1")
         first.release()
         await sending.value
         #expect(transport.requests.filter { $0.method == .post }.count == 3)

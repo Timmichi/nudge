@@ -226,15 +226,10 @@ struct RemindersTray: View {
                 return
             }
             endPicking()
-            // Moved to another day, it leaves today's tray: once saved, the pill says where it went.
-            let moved =
-                picking.was.map { ping.day != $0.day } == true && ping.day != today
-                ? TodayStore.Pill.Kind.note(
-                    "Moved to \(ReminderWords.ping(ping, today: today))", detail: picking.reminder.what)
-                : nil
             save(picking.reminder) {
                 await store.changeInRow(
-                    picking.reminder, saved: moved, askPush: { await push?.askAfterSave() }
+                    picking.reminder, movedTo: picking.movedTo(today: today),
+                    askPush: { await push?.askAfterSave() }
                 ) { fields in
                     fields.pings = picking.pings(with: ping)
                 }
@@ -243,11 +238,8 @@ struct RemindersTray: View {
             endPicking()
             let reminder = picking.reminder
             guard day != reminder.day else { return }
-            let moved =
-                day != today
-                ? TodayStore.Pill.Kind.note("Moved to \(ReminderWords.happens(day))", detail: reminder.what) : nil
             save(reminder) {
-                await store.changeInRow(reminder, saved: moved) { fields in
+                await store.changeInRow(reminder, movedTo: picking.movedTo(today: today)) { fields in
                     fields.happensOn = day
                     // No day yet has no pings to move.
                     if let from = reminder.day {

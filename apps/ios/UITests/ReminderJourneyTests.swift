@@ -545,6 +545,11 @@ final class ReminderJourneyTests: XCTestCase {
         tapOnceStill(app.buttons["Keep it"])
         XCTAssertTrue(
             app.buttons["Reminders, 0 left"].waitForExistence(timeout: 10), "✓ should move it to that day, off today")
+        // Undo on the pill puts it back in today's tray. Break: the move sent with no action id, or Undo with another.
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The pill should have Undo")
+        undo.tap()
+        XCTAssertTrue(app.buttons["Reminders, 1 left"].waitForExistence(timeout: 10), "Undo should bring it back")
     }
 
     /// Spec 012, "Smaller rules" (Tim, 2026-12-22): Make it a promise from a reminder's hold menu deletes the reminder
