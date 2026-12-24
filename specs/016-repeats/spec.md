@@ -135,6 +135,13 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 - A saved promise made to repeat while one of its friends is in Recently deleted: restored, that friend is on the first
   date only.
 - Undo of a move, pressed within 10 seconds of making that promise repeat, puts the first date back on its old day.
+- You stop a repeat with June and Leo while Leo is in Recently deleted, with June's part of a later date already answered:
+  restored, Leo's part of that date is still open.
+- A make-up you delete no longer counts as that day's, so changing the repeat can make a date there.
+- June cancels Tuesday's Gym with June and Leo and picks Friday, then Gym changes to Fridays: that Friday has only
+  June's, and Leo's next one is the Friday after.
+- Skip a date, stop the repeat, then undo the skip, all within 10 seconds: that date is open again. The same goes for a
+  friend you delete between Stop repeating and its Undo.
 - A ping 7 days before whose new time falls on the 8th day before stays at 7.
 - Remind me switched on for a repeat with no time, then a time added and taken away: dates already made keep pinging,
   later ones don't.

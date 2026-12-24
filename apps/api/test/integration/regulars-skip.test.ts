@@ -116,6 +116,27 @@ describe("POST /v1/regulars/:id/skip", () => {
     expect((await skip(a, id, "2026-12-15")).json()).toEqual({ error: "not_open" });
   });
 
+  // Break: only the date before the one you skip looked at.
+  it("asks when you skip the later date first", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await gym(a, [await friend(a, "June")]);
+    expect((await skip(a, id, "2026-12-22")).json()).toEqual({ askToEnd: false });
+    expect((await skip(a, id, "2026-12-15")).json()).toEqual({ askToEnd: true });
+  });
+
+  // Tuesday the 15th skipped, and on Friday it becomes Tuesdays and Thursdays. The 17th had gone by, so it never was
+  // one. Break: the 17th counted as still on between the two, so the second skip doesn't ask.
+  it("doesn't count a day that had gone by when the repeat changed", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await gym(a, [await friend(a, "June")]);
+    await skip(a, id, "2026-12-15");
+    await morningOf("2026-12-18");
+    expect((await call(a, "PATCH", `/v1/regulars/${id}`, { repeat: weekly(2, 4) })).statusCode).toBe(200);
+    expect((await skip(a, id, "2026-12-22")).json()).toEqual({ askToEnd: true });
+    // Thursday the 24th is still on.
+    expect((await skip(a, id, "2026-12-29")).json()).toEqual({ askToEnd: false });
+  });
+
   // Break: one friend's part off counted as a skipped Tuesday, a one-time promise asking to stop repeating, or a date
   // you deleted keeping two skips apart.
   it("counts only whole dates of the same repeat", async () => {
