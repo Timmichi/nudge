@@ -40,8 +40,12 @@ struct PromiseSheet: View {
     @State private var typing = false
     /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
-    /// Who is it with? shows, from ＋ Add.
+    /// The friend list shows, from ＋ Add, slid in over the card.
     @State private var pickingFriends = false
+    /// The card was short when the friend list opened, and goes back to short.
+    @State private var wasShort = false
+    /// The most height the bonus line has had.
+    @State private var bonusHeight: CGFloat = 0
     /// The face whose Remove menu shows.
     @State private var menuFace: String?
     /// The part below the fold shows: swiped up, on a screen too short to fold it away, or with VoiceOver.
@@ -171,6 +175,8 @@ struct PromiseSheet: View {
     /// Its day as saved: a move saved in place counts at once, even past Today's 7 days.
     private var day: String? { edits?.saved.day ?? current?.day }
     private var onItsDay: Bool { day == today }
+    /// Nobody comes off from its day on.
+    private var fromItsDay: Bool { (day ?? draft.day) <= today }
     /// This promise as Today last read it (its next 7 days), which carries the rhythm fields: opened from Coming up,
     /// the card's own copy doesn't.
     private var onToday: PromiseItem? {
@@ -201,18 +207,25 @@ struct PromiseSheet: View {
             } else if pickingFriends {
                 FriendPicker(
                     friends: friendList, photos: photos, chosen: friends,
-                    // On its day a person can be added, not taken off; any day, someone whose part is answered stays.
+                    // As saved, not as opened: on its day a friend just added stays too, but one whose save failed can
+                    // still come off.
                     locked: Set(
-                        promise?.friends.filter { onItsDay || $0.state != "open" }.map(\.id) ?? [])
+                        (edits?.saved.friendIds ?? draft.friendIds).filter {
+                            PromiseFaces.stays($0, savedFriends: promise?.friends ?? [], fromItsDay: fromItsDay)
+                        }),
+                    back: SheetBack(hasWords ? draft.text : "Promise") { showFriendList(false) }
                 ) { chosen in
                     known += chosen.filter { friend in !known.contains { $0.id == friend.id } }
+                    let picked = chosen.map(\.id)
                     var next = draft
-                    next.friendIds = chosen.map(\.id)
+                    // Anyone already on it keeps their place, unticked and ticked again too.
+                    next.friendIds =
+                        draft.friendIds.filter(picked.contains) + picked.filter { !draft.friendIds.contains($0) }
                     draft = next
-                    pickingFriends = false
-                } cancel: {
-                    pickingFriends = false
+                    showFriendList(false)
                 }
+                .keepsSheetHeight()
+                .transition(.sheetPage(reduceMotion: reduceMotion))
             } else {
                 card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
             }
@@ -268,9 +281,10 @@ struct PromiseSheet: View {
         .opensReadyToType(promise == nil && (whoPick.choosing || !hasWords), typing: $titleTyping)
         .onChange(of: dayTyping) { _, now in if !now, step == .day { step = nil } }
         .onChange(of: timeTyping) { _, now in if !now, step == .time { step = nil } }
-        // Who is it with? opens the sheet to full height first, so going there and back never changes its height under
-        // the buttons (a fitted sheet never shrinks while it's open). The Day page does it in its own motion.
-        .onChange(of: pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
+        // The friend list needs the full height: dragged down, it goes back up.
+        .onChange(of: pickingFriends && expanded?.wrappedValue == false) { _, low in
+            if low { expanded?.wrappedValue = true }
+        }
         // Swiped back down, the short card's faces take no taps: the menu goes too.
         .onChange(of: detailsShown) { _, shown in if !shown { menuFace = nil } }
     }
@@ -471,9 +485,18 @@ struct PromiseSheet: View {
         FaceRow(
             faces: PromiseFaces.faces(friends, renewing: renewing) { photos.photo(for: $0) },
             // On the short card a tap does nothing, so a stray tap there can't take anyone off.
-            onTap: detailsShown ? { openMenu($0) } : nil, add: { pickingFriends = true }
+            onTap: detailsShown ? { openMenu($0) } : nil, add: { showFriendList(true) }
         )
         .accessibilityElement(children: .contain).accessibilityIdentifier("promise-faces")
+    }
+
+    /// The friend list, sliding in as the sheet grows to full height, or back out to the card as it was.
+    private func showFriendList(_ shown: Bool) {
+        if shown { wasShort = expanded?.wrappedValue == false }
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
+            if shown || wasShort { expanded?.wrappedValue = shown }
+            pickingFriends = shown
+        }
     }
 
     /// Under the details: who sees it.
@@ -486,7 +509,7 @@ struct PromiseSheet: View {
     private func openMenu(_ id: String) {
         guard let promise,
             PromiseFaces.removable(
-                id, friendIds: draft.friendIds, savedFriends: promise.friends, fromItsDay: (day ?? draft.day) <= today)
+                id, friendIds: draft.friendIds, savedFriends: promise.friends, fromItsDay: fromItsDay)
         else { return }
         menuFace = id
     }
@@ -565,7 +588,7 @@ struct PromiseSheet: View {
             // Before its day, while the bonus is on offer: keeping it now ends it, said first, never asked (Tim,
             // 2026-12-16).
             if let line = saved.flatMap({ MoveCost.earlyKeep($0, today: today) }) {
-                EarlyKeepLine(line: line)
+                EarlyKeepLine(line: line, tallest: $bonusHeight)
             }
             NudgeButton("Already showed up", systemImage: "checkmark") {
                 close()

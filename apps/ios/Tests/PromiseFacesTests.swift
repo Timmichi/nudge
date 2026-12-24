@@ -52,6 +52,12 @@ import Testing
         #expect(PromiseFaces.removable("sam", friendIds: ["sam", "leo"], savedFriends: Self.onIt, fromItsDay: false))
     }
 
+    /// Break: on its day, a friend put on a moment ago can be unticked in the friend list, which the server refuses.
+    @Test func aFriendAddedOnItsDayIsLockedInTheList() {
+        #expect(PromiseFaces.stays("mia", savedFriends: Self.onIt, fromItsDay: true))
+        #expect(!PromiseFaces.stays("mia", savedFriends: Self.onIt, fromItsDay: false))
+    }
+
     /// Break: the ↻ badge on a friend whose rhythm it doesn't renew, or missing on one it does.
     @Test func theBadgeIsOnlyOnFriendsWhoseRhythmItRenews() {
         let faces = PromiseFaces.faces(Self.onIt, renewing: ["priya"], photo: { _ in nil })

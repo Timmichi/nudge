@@ -729,6 +729,29 @@ extension EnvironmentValues {
     @Entry public var nudgeSheetExpanded: Binding<Bool>?
 }
 
+extension View {
+    /// For a page that opens at full height over a short sheet and can be longer than the screen (a friend list): the
+    /// sheet keeps its own height under the page, so it grows to full height and comes back down in one move.
+    public func keepsSheetHeight() -> some View { modifier(KeepsSheetHeight()) }
+}
+
+private struct KeepsSheetHeight: ViewModifier {
+    @Environment(\.nudgeSheetFit) private var fit
+
+    func body(content: Content) -> some View {
+        // The page still says whether a swipe opens the sheet, but not how tall it is or that it was typed in.
+        content.environment(
+            \.nudgeSheetFit,
+            fit.map { fit in
+                Binding {
+                    fit.wrappedValue
+                } set: {
+                    fit.wrappedValue.swipeOpens = $0.swipeOpens
+                }
+            })
+    }
+}
+
 /// A field inside a sheet: a small label over its value, on white ("WHAT · Help Noah move"). Part of the Sheet card on
 /// the board (the fields drawn in every sheet). In a `FieldGroup` the group's card is its box.
 public struct NudgeField<Value: View>: View {

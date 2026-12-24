@@ -192,7 +192,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         // Add Mia, then open the card again: short, with both faces, where a tap does nothing.
         faces.buttons["Add a friend"].tap()
         app.buttons["Mia"].tap()
-        app.buttons["Done · Jeun & Mia"].tap()
+        app.buttons["Done · 2 of 5"].tap()
         XCTAssertTrue(mia.waitForExistence(timeout: 5), "Mia's face should join the row")
         let undo = app.buttons["saved-undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Adding Mia should save, with Undo")
@@ -224,6 +224,35 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertEqual(bonusLine.frame.minY, before, accuracy: 1, "The bonus line should keep its height")
         XCTAssertLessThan(jeun.frame.minX, mia.frame.minX, "Jeun should be back in the old place, before Mia")
         attachScreenshot(named: "faces-undone")
+    }
+
+    /// Tim, 2026-12-23 (spec F4, "Everyone on a promise"): the friend list opens from the short card with a tick on who's
+    /// on it, and its Done brings the short card back as it was. Break: Done losing a pick, the list left
+    /// squeezed after a drag down, or the card tall or moved after it.
+    @MainActor
+    func testAddFromTheFriendList() throws {
+        let app = try launchWithJeun()
+        try addFriend(app, "Mia")
+        _ = try openLunchTomorrow(app)
+        let faces = app.otherElements["promise-faces"]
+        let places = { [app.descendants(matching: .any)["title-words"].frame, app.buttons["Call it off"].frame] }
+        let before = places()
+        faces.buttons["Add a friend"].tap()
+        XCTAssertTrue(app.buttons["Done · 1 of 5"].waitForExistence(timeout: 5), "The list should tick who's on it")
+        // Dragged down to the short card's height, the list goes back up.
+        sleep(1)
+        let listTop = app.buttons["sheet-back"].frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: listTop.minY - 10))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        sleep(2)
+        XCTAssertEqual(app.buttons["sheet-back"].frame, listTop, "The list should stay at full height")
+        app.buttons["Mia"].tap()
+        attachScreenshot(named: "friend-list")
+        app.buttons["Done · 2 of 5"].tap()
+        XCTAssertTrue(faces.buttons["Mia"].waitForExistence(timeout: 5), "Mia should join the row")
+        sleep(1)
+        XCTAssertFalse(app.staticTexts["Details"].exists, "Opened short, the card should be short again")
+        XCTAssertEqual(places(), before, "The card should be back where it was")
     }
 
     /// Code review, 2026-12-16: once a move saves in place the sheet goes by the new day. Break: a promise moved to

@@ -4,17 +4,20 @@ import SwiftUI
 /// Everyone on a made promise, as the row of faces under its title (spec F4, "Everyone on a promise"; Tim,
 /// 2026-12-21): who can come off, and the faces.
 enum PromiseFaces {
-    /// A tap on this face offers Remove. The only friend on a promise stays: a promise always has someone. From its day
-    /// on nobody comes off, even a friend added today, as the server refuses it (`lockedOnItsDay`); any day, nor does
-    /// someone whose part is answered.
+    /// Someone who's on it and has to stay: from its day on everyone, even a friend added today, as the server refuses it
+    /// (`lockedOnItsDay`); any day, someone whose part is answered. The friend list shows them ticked and locked.
     /// - Parameters:
     ///   - savedFriends: who was on it when the card opened, with their parts.
     ///   - fromItsDay: today is its day, or after it.
+    static func stays(_ id: String, savedFriends: [PromiseItem.Friend], fromItsDay: Bool) -> Bool {
+        fromItsDay || savedFriends.contains { $0.id == id && $0.state != "open" }
+    }
+
+    /// A tap on this face offers Remove. The only friend on a promise stays: a promise always has someone.
     static func removable(
         _ id: String, friendIds: [String], savedFriends: [PromiseItem.Friend], fromItsDay: Bool
     ) -> Bool {
-        guard friendIds.contains(id), friendIds.count > 1, !fromItsDay else { return false }
-        return savedFriends.first { $0.id == id }.map { $0.state == "open" } ?? true
+        friendIds.contains(id) && friendIds.count > 1 && !stays(id, savedFriends: savedFriends, fromItsDay: fromItsDay)
     }
 
     /// The row's faces: the friends on it, in its order, with ↻ on those whose rhythm keeping it renews.

@@ -103,7 +103,8 @@ struct MoveCostLine: View {
 /// the card would drop a row under your finger as you add friends.
 struct EarlyKeepLine: View {
     let line: String
-    @State private var tallest: CGFloat = 0
+    /// Kept by the sheet, so it's the same after its Day page or friend list too.
+    @Binding var tallest: CGFloat
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
