@@ -44,7 +44,7 @@ afterAll(async () => {
 describe("GET /v1/notes/:day", () => {
   // Plan: "A day with no note answers an empty page (it's made on the first save)". Break: a 404, or no title.
   it("answers an empty page for a day with no note", async () => {
-    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, lines: [] });
+    expect(await page(a, "2026-12-21")).toEqual({ day: "2026-12-21", title: "Monday, Dec 21", version: null, wontUse: false, lines: [] });
   });
 
   // Plan: each line with its tags, "Sam?", Me and dates; a date's "?" only on a guess (Tim, 2026-12-21). Break: a

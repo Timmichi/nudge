@@ -16585,6 +16585,8 @@ internal enum Operations {
                             internal var day: Swift.String
                             /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/version`.
                             internal var version: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload`.
                             internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/id`.
@@ -16666,6 +16668,8 @@ internal enum Operations {
                                 }
                                 /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/known`.
                                 internal var known: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.knownPayload?
+                                /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/wontUse`.
+                                internal var wontUse: Swift.Bool?
                                 /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload`.
                                 internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                     /// - Remark: Generated from `#/paths/v1/notes/list/GET/responses/200/content/json/notesPayload/linesPayload/datesPayload/place`.
@@ -16728,6 +16732,7 @@ internal enum Operations {
                                 ///   - unsure:
                                 ///   - me:
                                 ///   - known:
+                                ///   - wontUse:
                                 ///   - dates:
                                 internal init(
                                     id: Swift.String,
@@ -16737,6 +16742,7 @@ internal enum Operations {
                                     unsure: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.unsurePayload,
                                     me: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.mePayload? = nil,
                                     known: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.knownPayload? = nil,
+                                    wontUse: Swift.Bool? = nil,
                                     dates: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayloadPayload.datesPayload
                                 ) {
                                     self.id = id
@@ -16746,6 +16752,7 @@ internal enum Operations {
                                     self.unsure = unsure
                                     self.me = me
                                     self.known = known
+                                    self.wontUse = wontUse
                                     self.dates = dates
                                 }
                                 internal enum CodingKeys: String, CodingKey {
@@ -16756,6 +16763,7 @@ internal enum Operations {
                                     case unsure
                                     case me
                                     case known
+                                    case wontUse
                                     case dates
                                 }
                             }
@@ -16769,22 +16777,26 @@ internal enum Operations {
                             ///   - id:
                             ///   - day:
                             ///   - version:
+                            ///   - wontUse:
                             ///   - lines:
                             internal init(
                                 id: Swift.String,
                                 day: Swift.String,
                                 version: Swift.String? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 lines: Operations.listNotesByNote.Output.Ok.Body.jsonPayload.notesPayloadPayload.linesPayload
                             ) {
                                 self.id = id
                                 self.day = day
                                 self.version = version
+                                self.wontUse = wontUse
                                 self.lines = lines
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case id
                                 case day
                                 case version
+                                case wontUse
                                 case lines
                             }
                         }
@@ -17089,6 +17101,8 @@ internal enum Operations {
                         internal var day: Swift.String
                         /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/version`.
                         internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/wontUse`.
+                        internal var wontUse: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload`.
                         internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/id`.
@@ -17170,6 +17184,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/one/{id}/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -17232,6 +17248,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -17241,6 +17258,7 @@ internal enum Operations {
                                 unsure: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -17250,6 +17268,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -17260,6 +17279,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                             }
                         }
@@ -17273,22 +17293,26 @@ internal enum Operations {
                         ///   - id:
                         ///   - day:
                         ///   - version:
+                        ///   - wontUse:
                         ///   - lines:
                         internal init(
                             id: Swift.String,
                             day: Swift.String,
                             version: Swift.String? = nil,
+                            wontUse: Swift.Bool? = nil,
                             lines: Operations.getOneNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.id = id
                             self.day = day
                             self.version = version
+                            self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case id
                             case day
                             case version
+                            case wontUse
                             case lines
                         }
                     }
@@ -17627,6 +17651,8 @@ internal enum Operations {
                         internal var day: Swift.String
                         /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/version`.
                         internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/wontUse`.
+                        internal var wontUse: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/linesPayload`.
                         internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/linesPayload/id`.
@@ -17708,6 +17734,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.saveOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -17770,6 +17798,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -17779,6 +17808,7 @@ internal enum Operations {
                                 unsure: Operations.saveOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.saveOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.saveOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.saveOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -17788,6 +17818,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -17798,6 +17829,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                             }
                         }
@@ -17813,18 +17845,21 @@ internal enum Operations {
                         ///   - id:
                         ///   - day:
                         ///   - version:
+                        ///   - wontUse:
                         ///   - lines:
                         ///   - crisis:
                         internal init(
                             id: Swift.String,
                             day: Swift.String,
                             version: Swift.String? = nil,
+                            wontUse: Swift.Bool? = nil,
                             lines: Operations.saveOneNote.Output.Ok.Body.jsonPayload.linesPayload,
                             crisis: Swift.Bool
                         ) {
                             self.id = id
                             self.day = day
                             self.version = version
+                            self.wontUse = wontUse
                             self.lines = lines
                             self.crisis = crisis
                         }
@@ -17832,6 +17867,7 @@ internal enum Operations {
                             case id
                             case day
                             case version
+                            case wontUse
                             case lines
                             case crisis
                         }
@@ -18510,6 +18546,8 @@ internal enum Operations {
                         internal var day: Swift.String
                         /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/version`.
                         internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/wontUse`.
+                        internal var wontUse: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload`.
                         internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/id`.
@@ -18591,6 +18629,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/one/{id}/restore/POST/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -18653,6 +18693,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -18662,6 +18703,7 @@ internal enum Operations {
                                 unsure: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -18671,6 +18713,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -18681,6 +18724,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                             }
                         }
@@ -18694,22 +18738,26 @@ internal enum Operations {
                         ///   - id:
                         ///   - day:
                         ///   - version:
+                        ///   - wontUse:
                         ///   - lines:
                         internal init(
                             id: Swift.String,
                             day: Swift.String,
                             version: Swift.String? = nil,
+                            wontUse: Swift.Bool? = nil,
                             lines: Operations.restoreOneNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.id = id
                             self.day = day
                             self.version = version
+                            self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case id
                             case day
                             case version
+                            case wontUse
                             case lines
                         }
                     }
@@ -19321,6 +19369,8 @@ internal enum Operations {
                         internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/version`.
                         internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/wontUse`.
+                        internal var wontUse: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload`.
                         internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/id`.
@@ -19402,6 +19452,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/{day}/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -19464,6 +19516,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -19473,6 +19526,7 @@ internal enum Operations {
                                 unsure: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -19482,6 +19536,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -19492,6 +19547,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                             }
                         }
@@ -19505,22 +19561,26 @@ internal enum Operations {
                         ///   - day:
                         ///   - title:
                         ///   - version:
+                        ///   - wontUse:
                         ///   - lines:
                         internal init(
                             day: Swift.String,
                             title: Swift.String? = nil,
                             version: Swift.String? = nil,
+                            wontUse: Swift.Bool? = nil,
                             lines: Operations.getNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.day = day
                             self.title = title
                             self.version = version
+                            self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case day
                             case title
                             case version
+                            case wontUse
                             case lines
                         }
                     }
@@ -19865,6 +19925,8 @@ internal enum Operations {
                         internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/version`.
                         internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/wontUse`.
+                        internal var wontUse: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload`.
                         internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/id`.
@@ -19946,6 +20008,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/{day}/PUT/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -20008,6 +20072,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -20017,6 +20082,7 @@ internal enum Operations {
                                 unsure: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -20026,6 +20092,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -20036,6 +20103,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                             }
                         }
@@ -20051,18 +20119,21 @@ internal enum Operations {
                         ///   - day:
                         ///   - title:
                         ///   - version:
+                        ///   - wontUse:
                         ///   - lines:
                         ///   - crisis:
                         internal init(
                             day: Swift.String,
                             title: Swift.String? = nil,
                             version: Swift.String? = nil,
+                            wontUse: Swift.Bool? = nil,
                             lines: Operations.saveNote.Output.Ok.Body.jsonPayload.linesPayload,
                             crisis: Swift.Bool
                         ) {
                             self.day = day
                             self.title = title
                             self.version = version
+                            self.wontUse = wontUse
                             self.lines = lines
                             self.crisis = crisis
                         }
@@ -20070,6 +20141,7 @@ internal enum Operations {
                             case day
                             case title
                             case version
+                            case wontUse
                             case lines
                             case crisis
                         }
@@ -20748,6 +20820,8 @@ internal enum Operations {
                         internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/version`.
                         internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/wontUse`.
+                        internal var wontUse: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload`.
                         internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/id`.
@@ -20829,6 +20903,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/{day}/restore/POST/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -20891,6 +20967,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -20900,6 +20977,7 @@ internal enum Operations {
                                 unsure: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -20909,6 +20987,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -20919,6 +20998,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                             }
                         }
@@ -20932,22 +21012,26 @@ internal enum Operations {
                         ///   - day:
                         ///   - title:
                         ///   - version:
+                        ///   - wontUse:
                         ///   - lines:
                         internal init(
                             day: Swift.String,
                             title: Swift.String? = nil,
                             version: Swift.String? = nil,
+                            wontUse: Swift.Bool? = nil,
                             lines: Operations.restoreNote.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.day = day
                             self.title = title
                             self.version = version
+                            self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case day
                             case title
                             case version
+                            case wontUse
                             case lines
                         }
                     }
@@ -21172,7 +21256,7 @@ internal enum Operations {
     }
     /// Change one line's tags, Me tag, date or place in What Nudge knows
     ///
-    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words, or removed from it for good; replaced false (Not replaced) makes a struck-through fact current again. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, or no date at that place.
+    /// Any of: tags added (yours) or removed (a removed tag never comes back on that line); a "Sam?" or "Who?" answered, which answers it on every line of the page about the same person; Me set or removed; the date at a place confirmed, moved to one day, or removed; added to What Nudge knows in your words (known you), marked "Nudge won't use this" (removed) or let Nudge use it again (allowed), or with wholeNote the line's whole note marked or allowed; replaced false (Not replaced) makes a struck-through fact current again. Answers the line's page as GET does; its version doesn't change. 404 when the line isn't yours or its page is in Recently deleted; 400 for a friend who isn't yours, no "Who?" with those words, no date at that place, or wholeNote without removed or allowed.
     ///
     /// - Remark: HTTP `PATCH /v1/notes/lines/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/lines/{id}/patch(changeNoteLine)`.
@@ -21320,9 +21404,12 @@ internal enum Operations {
                     internal enum knownPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case you = "you"
                         case removed = "removed"
+                        case allowed = "allowed"
                     }
                     /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/known`.
                     internal var known: Operations.changeNoteLine.Input.Body.jsonPayload.knownPayload?
+                    /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/wholeNote`.
+                    internal var wholeNote: Swift.Bool?
                     /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/replaced`.
                     internal var replaced: Swift.Bool?
                     /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/requestBody/json/date`.
@@ -21471,6 +21558,7 @@ internal enum Operations {
                     ///   - who:
                     ///   - me:
                     ///   - known:
+                    ///   - wholeNote:
                     ///   - replaced:
                     ///   - date:
                     internal init(
@@ -21478,6 +21566,7 @@ internal enum Operations {
                         who: Operations.changeNoteLine.Input.Body.jsonPayload.whoPayload? = nil,
                         me: Operations.changeNoteLine.Input.Body.jsonPayload.mePayload? = nil,
                         known: Operations.changeNoteLine.Input.Body.jsonPayload.knownPayload? = nil,
+                        wholeNote: Swift.Bool? = nil,
                         replaced: Swift.Bool? = nil,
                         date: Operations.changeNoteLine.Input.Body.jsonPayload.datePayload? = nil
                     ) {
@@ -21485,6 +21574,7 @@ internal enum Operations {
                         self.who = who
                         self.me = me
                         self.known = known
+                        self.wholeNote = wholeNote
                         self.replaced = replaced
                         self.date = date
                     }
@@ -21493,6 +21583,7 @@ internal enum Operations {
                         case who
                         case me
                         case known
+                        case wholeNote
                         case replaced
                         case date
                     }
@@ -21529,6 +21620,8 @@ internal enum Operations {
                         internal var title: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/version`.
                         internal var version: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/wontUse`.
+                        internal var wontUse: Swift.Bool?
                         /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload`.
                         internal struct linesPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/id`.
@@ -21610,6 +21703,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/lines/{id}/PATCH/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -21672,6 +21767,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             internal init(
                                 id: Swift.String,
@@ -21681,6 +21777,7 @@ internal enum Operations {
                                 unsure: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload
                             ) {
                                 self.id = id
@@ -21690,6 +21787,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                             }
                             internal enum CodingKeys: String, CodingKey {
@@ -21700,6 +21798,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                             }
                         }
@@ -21713,22 +21812,26 @@ internal enum Operations {
                         ///   - day:
                         ///   - title:
                         ///   - version:
+                        ///   - wontUse:
                         ///   - lines:
                         internal init(
                             day: Swift.String,
                             title: Swift.String? = nil,
                             version: Swift.String? = nil,
+                            wontUse: Swift.Bool? = nil,
                             lines: Operations.changeNoteLine.Output.Ok.Body.jsonPayload.linesPayload
                         ) {
                             self.day = day
                             self.title = title
                             self.version = version
+                            self.wontUse = wontUse
                             self.lines = lines
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case day
                             case title
                             case version
+                            case wontUse
                             case lines
                         }
                     }
@@ -22172,6 +22275,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/search/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -22240,6 +22345,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             ///   - noteId:
                             ///   - day:
@@ -22252,6 +22358,7 @@ internal enum Operations {
                                 unsure: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.searchNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload,
                                 noteId: Swift.String,
                                 day: Swift.String,
@@ -22264,6 +22371,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                                 self.noteId = noteId
                                 self.day = day
@@ -22277,6 +22385,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                                 case noteId
                                 case day
@@ -22736,6 +22845,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/notes/search/close/GET/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.searchNotesClose.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/notes/search/close/GET/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/notes/search/close/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/notes/search/close/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -22804,6 +22915,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             ///   - noteId:
                             ///   - day:
@@ -22816,6 +22928,7 @@ internal enum Operations {
                                 unsure: Operations.searchNotesClose.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.searchNotesClose.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.searchNotesClose.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.searchNotesClose.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload,
                                 noteId: Swift.String,
                                 day: Swift.String,
@@ -22828,6 +22941,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                                 self.noteId = noteId
                                 self.day = day
@@ -22841,6 +22955,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                                 case noteId
                                 case day
@@ -23231,6 +23346,8 @@ internal enum Operations {
                             }
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/known`.
                             internal var known: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload?
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/wontUse`.
+                            internal var wontUse: Swift.Bool?
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/datesPayload`.
                             internal struct datesPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/linesPayload/datesPayload/place`.
@@ -23295,6 +23412,7 @@ internal enum Operations {
                             ///   - unsure:
                             ///   - me:
                             ///   - known:
+                            ///   - wontUse:
                             ///   - dates:
                             ///   - day:
                             internal init(
@@ -23305,6 +23423,7 @@ internal enum Operations {
                                 unsure: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.unsurePayload,
                                 me: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.mePayload? = nil,
                                 known: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.knownPayload? = nil,
+                                wontUse: Swift.Bool? = nil,
                                 dates: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.linesPayloadPayload.datesPayload,
                                 day: Swift.String
                             ) {
@@ -23315,6 +23434,7 @@ internal enum Operations {
                                 self.unsure = unsure
                                 self.me = me
                                 self.known = known
+                                self.wontUse = wontUse
                                 self.dates = dates
                                 self.day = day
                             }
@@ -23326,6 +23446,7 @@ internal enum Operations {
                                 case unsure
                                 case me
                                 case known
+                                case wontUse
                                 case dates
                                 case day
                             }
@@ -23346,25 +23467,36 @@ internal enum Operations {
                                 internal var day: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/factsPayload/text`.
                                 internal var text: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/factsPayload/by`.
+                                internal enum byPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case you = "you"
+                                    case nudge = "nudge"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/factsPayload/by`.
+                                internal var by: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.factsPayloadPayload.byPayload?
                                 /// Creates a new `factsPayloadPayload`.
                                 ///
                                 /// - Parameters:
                                 ///   - lineId:
                                 ///   - day:
                                 ///   - text:
+                                ///   - by:
                                 internal init(
                                     lineId: Swift.String,
                                     day: Swift.String,
-                                    text: Swift.String
+                                    text: Swift.String,
+                                    by: Operations.getFriendNotes.Output.Ok.Body.jsonPayload.knowsPayload.factsPayloadPayload.byPayload? = nil
                                 ) {
                                     self.lineId = lineId
                                     self.day = day
                                     self.text = text
+                                    self.by = by
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case lineId
                                     case day
                                     case text
+                                    case by
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/notes/GET/responses/200/content/json/knows/facts`.
@@ -23749,6 +23881,13 @@ internal enum Operations {
                             internal var from: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayloadPayload.fromPayload
                             /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/day`.
                             internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/by`.
+                            internal enum byPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case you = "you"
+                                case nudge = "nudge"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/youPayload/by`.
+                            internal var by: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayloadPayload.byPayload?
                             /// Creates a new `youPayloadPayload`.
                             ///
                             /// - Parameters:
@@ -23756,22 +23895,26 @@ internal enum Operations {
                             ///   - text:
                             ///   - from:
                             ///   - day:
+                            ///   - by:
                             internal init(
                                 lineId: Swift.String,
                                 text: Swift.String,
                                 from: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayloadPayload.fromPayload,
-                                day: Swift.String
+                                day: Swift.String,
+                                by: Operations.getKnows.Output.Ok.Body.jsonPayload.youPayloadPayload.byPayload? = nil
                             ) {
                                 self.lineId = lineId
                                 self.text = text
                                 self.from = from
                                 self.day = day
+                                self.by = by
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case lineId
                                 case text
                                 case from
                                 case day
+                                case by
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/knows/GET/responses/200/content/json/you`.
