@@ -6,7 +6,7 @@ final class ChatKeyboardJourneyTests: XCTestCase {
     /// Tim, 2026-12-23, from a recording on an iPhone: "Glitch when closing keyboard". With "hi" in the
     /// box, a drag up and one of a few points keep the keyboard. A slow drag down that starts on the card, held halfway
     /// down the keyboard, has it gone and the box at the bottom while the finger still holds. Break: the keyboard still
-    /// up under the finger, to drop in one frame as it's let go; the chat staying behind the finger; the box
+    /// up under the finger, to drop in one frame as it's let go; the chat staying behind the finger or the box; the box
     /// moving after; "hi" lost.
     @MainActor
     func testADragDownPutsTheKeyboardAwayAndTheWordsFollow() throws {
@@ -42,18 +42,24 @@ final class ChatKeyboardJourneyTests: XCTestCase {
             XCTAssertTrue(keyboard.exists, "A drag \(what) should keep the keyboard")
         }
 
-        let rowBefore = row.frame.minY
+        let before = (box: box.frame.maxY, row: row.frame.minY)
         let far = up.midY - start.screenPoint.y
         let drag = Watch(every: 0.2) { (keyboard: keyboard.exists, box: box.frame.maxY, row: row.frame.minY) }
         start.press(
             forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: far)), withVelocity: 150,
             thenHoldForDuration: 2)
         drag.stop()
-        let held = try XCTUnwrap(drag.seen.last, "The drag should be watched")
+        // The first look with the row at rest: the finger has stopped, and holds for two more seconds.
+        let atRest = zip(drag.seen, drag.seen.dropFirst()).first {
+            abs($0.row - before.row) > 20 && abs($0.row - $1.row) < 1
+        }
+        let held = try XCTUnwrap(atRest?.1, "The drag should be watched")
         XCTAssertFalse(held.keyboard, "The keyboard should be gone while the finger still holds")
         XCTAssertGreaterThan(held.box, up.midY, "The box should be down where the keyboard was")
-        // A finger moves about 10 points before iOS calls it a drag.
-        XCTAssertEqual(held.row - rowBefore, far, accuracy: 14, "The chat should follow the finger")
+        // At its end the chat comes down with the box, too. A finger moves about 10 points before iOS calls it a drag.
+        XCTAssertEqual(
+            held.row - before.row, far + held.box - before.box, accuracy: 14,
+            "The chat should follow the finger and the box")
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(box.frame.maxY, held.box, accuracy: 1, "Nothing should move once it's let go")
         XCTAssertEqual(box.value as? String, typed, "What you typed should stay in the box")
