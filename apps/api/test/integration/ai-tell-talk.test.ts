@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { APP_GUIDE } from "../../src/modules/ai/app-guide.js";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { tell, type TellAsk } from "../../src/modules/ai/tell.js";
@@ -43,13 +44,15 @@ const message = (json: unknown): Message =>
   }) as Message;
 // Anthropic, faked: the safety check (the small request) passes, the message answers `talk` with the cards it offers
 // (`offer`) and the numbers of the notes it used (`refs`).
-function talking(talk: string, offer: unknown[] = [], refs: number[] = []) {
+const talking = (talk: string, offer: unknown[] = [], refs: number[] = []) =>
+  answering({ kind: "talk", talk, cards: offer, refs });
+function answering(answer: Parameters<typeof formAnswer>[0]) {
   const sent: MessageCreateParamsNonStreaming[] = [];
   const ai: Ai = {
     ask: (request) => {
       sent.push(request);
       if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(message({ harmful: false, self_harm: false }));
-      return Promise.resolve(message(formAnswer({ kind: "talk", talk, cards: offer, refs })));
+      return Promise.resolve(message(formAnswer(answer)));
     },
     report: () => undefined,
   };
@@ -198,6 +201,37 @@ describe("a talk answer", () => {
     const named = { ...ask("what's Priya's new number?"), friends: [{ id: PRIYA, shortName: "Priya 415 555 0142" }] };
     expect(await tell(talking("Her new number is [phone 2].").ai, pool, await newUser(), named, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
     expect(await tell(talking("Her new number is [phone 1].").ai, pool, await newUser(), named, randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+  });
+
+  // How Nudge works (spec, "Answers about Nudge itself"). Break: the guide not sent, or sent apart from the cached rules, so
+  // every message pays for it; the guide's numbers taken for made-up ones; or a made-up count let through with them.
+  it("explains Nudge from its guide, whose numbers never back up a count of yours", async () => {
+    const stars = "You get stars for showing up for a friend: 10 for a text, 40 for a call, 80 for meeting up. They don't buy anything yet.";
+    const { ai, sent } = talking(stars);
+    expect(await tell(ai, pool, await newUser(), ask("what's a star?"), randomUUID(), NOW)).toMatchObject({ outcome: "answered", line: stars, answer: { kind: "talk", cards: [] } });
+    const system = sent.find((request) => request.max_tokens !== SCREEN_MAX_TOKENS)?.system;
+    expect(system?.[0]).toMatchObject({ text: expect.stringContaining(APP_GUIDE) as string, cache_control: { type: "ephemeral" } });
+    expect(await tell(talking("You've earned 80 stars with Priya.").ai, pool, await newUser(), ask("how am I doing?"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+  });
+
+  // Spec: "Can I share a promise with Noah?" isn't in the guide, so Nudge offers to send it as feedback, and a yes gives
+  // the feedback card with the question as its words. Break: the offer dropped as a claim, the yes sent without the
+  // question it answers, a card that says "yes", or Nudge asking again after the yes.
+  it("offers to send a question it can't answer as feedback, and a yes gives the card with that question", async () => {
+    const user = await newUser();
+    const question = "Can I share a promise with Priya?";
+    const offer = "I don't know that one. Want to send it as feedback?";
+    expect(await tell(talking(offer).ai, pool, user, { ...ask(question), turns: [] }, randomUUID(), NOW)).toMatchObject({ line: offer, answer: { kind: "talk", cards: [] } });
+    const { ai, sent } = answering({ kind: "feedback", words: question });
+    const turns: TellAsk["turns"] = [{ from: "you", text: question }, { from: "nudge", text: offer }];
+    expect(await tell(ai, pool, user, { ...ask("yes"), turns }, randomUUID(), NOW)).toMatchObject({
+      outcome: "answered",
+      line: "Here it is as feedback. Change anything you like, then send it.",
+      answer: { kind: "feedback", words: question },
+    });
+    const said = JSON.stringify(sent.find((request) => request.max_tokens !== SCREEN_MAX_TOKENS)?.messages);
+    expect(said).toContain(question);
+    expect(said).toContain(offer);
   });
 
   // Coordinator's pick under Tim's "working well over strict rules" (2026-12-20): a long reply is cut at the last

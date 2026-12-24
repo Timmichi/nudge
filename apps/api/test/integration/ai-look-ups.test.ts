@@ -249,6 +249,10 @@ describe("an answer made from look-ups", () => {
     expect(await say(ai)).toEqual({ outcome: "cannot_help" });
     const { ai: right } = fake([uses(sushi), talk("1 friend: Priya.")]);
     expect(await say(right)).toMatchObject({ line: "1 friend: Priya." });
+    // How Nudge works says 40 stars for a call: no answer to what was looked up, but it does say what a thing is worth.
+    expect(await say(fake([uses(sushi), talk("Sushi with Priya earned 40 stars.")]).ai)).toEqual({ outcome: "cannot_help" });
+    const worth = "Sushi with Priya is meeting up, so it's 80 stars.";
+    expect(await say(fake([uses(sushi), talk(worth)]).ai)).toMatchObject({ line: worth });
   });
 
   // Found by asking the real model "Who are my closest friends?" (2026-12-22). Break: a right answer dropped because

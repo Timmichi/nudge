@@ -148,6 +148,43 @@ describe("a talk reply that claims a save", () => {
     expect(claimsSave(reply)).toBe(false);
   });
 
+  // How Nudge works: something is saved when you tap (fresh review, 2026-12-23). Break: "When does it save?" answered with
+  // can't help.
+  it.each([
+    "Your note is saved when you tap Save.",
+    "Your reminder is set once you tap Save.",
+    "Your promise is done after you tap Did it on Today.",
+    "It's added to your reminders as soon as you tap Save.",
+    "When you tap Save, your note is saved.",
+    "Tap Save on the card and it's added to your notes.",
+    "Your reminder is set for Friday once you tap Save.",
+    "I can't save it for you, but tap Promise it, and then your promise is made.",
+    "You need to tap Add to notes, and it's added to your notes.",
+    "Your reminder is set for Friday once you tap Remind me.",
+    "Tap **Save** and it's added to your notes.",
+    "Tap ‘Remind me’ and your reminder is set.",
+  ])("lets through %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
+  });
+
+  // Break: a claim let through because its answer also says where to tap.
+  it.each([
+    "Your note is saved.",
+    "Your note is saved, and when you tap it you can change it.",
+    "Your note is saved and opens when you tap it.",
+    "Your reminder is set. When you tap it, you can change its day.",
+    "Tap the card to change it. Your note is saved.",
+    "Added to your notes. Tap one to change it.",
+    "Tap the card to change it, your note is saved.",
+    "No need to tap Save, your note is saved.",
+    "You don't have to tap Save, and it's added to your notes.",
+    "Your note is saved so it opens when you tap it.",
+    "Your reminder is set for Friday so you can change it once you tap it.",
+    "Your reminder is set for Friday, and you can change it when you tap Save.",
+  ])("still catches %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
+  });
+
   // Reviews of 2026-12-23: a true one can't be told from a false one, so all of them go. Break: any let through for what
   // is saved, or for how its day or time is written.
   it.each([
