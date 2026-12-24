@@ -83,6 +83,26 @@ extension TodayStore {
         sheet = .editReminder(reminder, what: what, page: page)
     }
 
+    /// Opens something on a reminder as it's saved (from /code-review). While `saving` or an Undo is on its way, that's
+    /// once Today shows it, or can't be read: an Undo can move it, and a ping picked before that would be left on the day
+    /// it moved from. Not at all when one couldn't be saved (the pill says so, with Try again), when the reminder has
+    /// left the tray, or when something else was opened meanwhile (`busy`).
+    func onceSaved(
+        _ reminder: ReminderItem, after saving: Task<Bool, Never>? = nil, busy: @autoclosure @escaping () -> Bool,
+        open: @escaping (ReminderItem) -> Void
+    ) {
+        let undo = undosOnTheirWay[reminder.id]
+        guard saving != nil || undo != nil else { return open(reminder) }
+        Task {
+            // Undo can also be tapped while `saving` is still on its way.
+            guard await saving?.value ?? true, await (undosOnTheirWay[reminder.id] ?? undo)?.value ?? true,
+                sheet == nil, !busy(),
+                let now = board?.reminders.first(where: { $0.id == reminder.id && !$0.done })
+            else { return }
+            open(now)
+        }
+    }
+
     /// The words changed right in the tray (Tim, 2026-12-21): only they are sent, without the spaces around them. Left
     /// empty or unchanged, nothing is sent. `was`: the words last sent, which can be newer than the board's while an
     /// earlier change is still on its way. Answers whether it's saved (so does `changeInRow`): the pencil waits for it.
