@@ -49,13 +49,19 @@ struct NoteListView: View {
                     NoteDayLabel(NoteDays.label(day.id, today: NudgeDay.of(.now)))
                     SettingsGroup {
                         ForEach(day.notes) { note in
-                            NoteRow(
+                            NoteListRow(
                                 words: note.lines.map(\.text).joined(separator: "\n"), tags: chips.tags(note.lines),
-                                dates: chips.dates(note.lines)
-                            ) { onOpen(note) }
+                                dates: chips.dates(note.lines), cardEdge: NudgeSpace.l
+                            ) {
+                                onOpen(note)
+                            } delete: {
+                                await store.delete(note)
+                            }
                             .transition(NudgeMotion.makingRoom)
                         }
                     }
+                    // A row swiped away slides inside the card.
+                    .clipShape(RoundedRectangle(cornerRadius: NudgeRadius.row))
                 }
                 .transition(NudgeMotion.makingRoom)
             }
