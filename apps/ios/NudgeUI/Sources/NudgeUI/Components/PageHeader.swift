@@ -14,7 +14,7 @@ public struct MenuButton: View {
         Button(action: action) {
             Image(systemName: "line.3.horizontal").font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(NudgeColor.ink)
-                .frame(width: 44, height: 44)
+                .frame(width: NudgeChrome.menuSide, height: NudgeChrome.menuSide)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

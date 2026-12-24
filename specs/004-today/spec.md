@@ -83,7 +83,8 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
   your time zone, like F2's status line (decision D): "Promise · 6 PM", "Rhythm · due Fri" with the line "This, or
   any catch-up by Fri", "Rhythm · 3 days overdue", "Birthday · today", "Nudge · today only" (a just-in-time nudge with
   no day of its own, as in the frames), "Nudge · Thu".
-- The header's stars chip always shows, and its streak chip once there's a streak (decision F); the Header stays as approved.
+- The header's pill always shows the stars, and the streak beside them once there's one (decision F). It opens the streak
+  and stars page either way (`specs/008-stars-streak`, item 7).
 - The words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so the app also reloads Today at 6 pm.
 
 ## How a bubble looks (approved by the founder, 2026-12-06)
@@ -129,7 +130,7 @@ Someone else's bubble never appears; the two-account test checks B's board never
 - **D.** The server writes the label and line ("the backend should hold all that text"). Nudge's own titles never
   name the friend; the chip shows who. Your own words stay as written (F4 offers "Remove the name").
 - **E.** All 7 days in one answer, with the strip; no `?date=`. Days beyond these 7 belong to Coming up.
-- **F.** Show the stars chip, and the streak chip once there's a streak (main spec F7), the Header as approved.
+- **F.** Show the stars, and the streak once there's one, in one glass pill (main spec F7; Tim, 2026-12-23).
 - **G.** The staging-only samples button.
 - **H.** Today's card never changes colour after 6 pm (Q23 c: "I don't think the Today card should turn any color").
 
@@ -152,7 +153,7 @@ Someone else's bubble never appears; the two-account test checks B's board never
   double tap can't award twice; spending (later) checks the balance inside a locked transaction; the app ignores an
   older answer that arrives after a newer one.
 - **For F4 and F6: an action that fails to save is undone on screen.** The app retries it quietly a couple of times;
-  if it still fails, it rolls back on screen (the bubble returns to its place, the stars and streak chips go back) and
+  if it still fails, it rolls back on screen (the bubble returns to its place, the stars and streak go back) and
   shows the pill "Couldn't save · Try again". Founder: "show a pill error and show reverse, like the action. It should
   undo the action. The bubble should come back, and it should say 'Try again'".
 - The phone's time zone sent with `GET /v1/today` itself, so the board never depends on the last `PUT /v1/me` having
