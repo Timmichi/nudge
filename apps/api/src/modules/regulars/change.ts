@@ -96,9 +96,10 @@ export const repeatColumns = (repeat: Repeat) => [
   repeat.endsOn,
 ];
 
-// Whether today already has its reminder: the one made for today, or one you moved here, done or not.
+// Whether today already has its reminder, done or not: the one made for today, unless you moved it away, or one you
+// moved here.
 async function hasTodays(db: Db, id: string, today: string): Promise<boolean> {
-  const todays = await db.query("select 1 from reminders where regular_id = $1 and (regular_day = $2 or day = $2)", [id, today]);
+  const todays = await db.query("select 1 from reminders where regular_id = $1 and day = $2", [id, today]);
   return todays.rows.length > 0;
 }
 
@@ -120,7 +121,8 @@ async function openDates(db: Db, id: string, today: string): Promise<OpenDate[]>
 }
 
 // The open ones that stay under a new repeat: those on its dates, and any you moved, unless it now ends before them. The
-// others go for good. One you moved onto a day it now names becomes that date's, so its old date can be made again.
+// others go for good. One you moved onto a day it now names becomes that date's, so its old date can be made again; of
+// two on one day, only the first does.
 async function keepNamed(db: Db, id: string, open: OpenDate[], repeat: Repeat, today: string): Promise<OpenDate[]> {
   const days = open.map((date) => date.day).sort();
   const named = new Set(datesBetween(repeat, days[0] ?? today, days.at(-1) ?? today));
@@ -129,8 +131,10 @@ async function keepNamed(db: Db, id: string, open: OpenDate[], repeat: Repeat, t
   await db.query("delete from reminders where id = any($1::uuid[])", [open.filter((date) => !stays(date)).map((date) => date.id)]);
   const kept = open.filter(stays);
   await db.query(
-    `update reminders r set regular_day = r.day where r.id = any($1::uuid[]) and r.day <> r.regular_day
-       and not exists (select 1 from reminders other where other.regular_id = $2 and other.regular_day = r.day)`,
+    `update reminders set regular_day = day where id in (
+       select distinct on (r.day) r.id from reminders r where r.id = any($1::uuid[]) and r.day <> r.regular_day
+         and not exists (select 1 from reminders other where other.regular_id = $2 and other.regular_day = r.day)
+       order by r.day, r.regular_day)`,
     [kept.filter((date) => named.has(date.day)).map((date) => date.id), id],
   );
   return kept;

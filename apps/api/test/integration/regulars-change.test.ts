@@ -151,6 +151,32 @@ describe("PATCH /v1/regulars/:id", () => {
     expect(await idOf(a, 15)).toBe(moved);
   });
 
+  // Tuesdays and Thursdays: the 15th's moved to the 19th and deleted, the 17th's moved there too, the first one restored.
+  // Break: both taking the 19th as their date, which the database refuses (a 500).
+  it("changes to every day with two moved onto one day", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await repeats(a, { repeat: { every: "week", weekdays: [2, 4], startsOn } });
+    const first = await idOf(a, 15);
+    await answer(a, first, "new-day", "2026-12-19");
+    expect((await call(a, "DELETE", `/v1/reminders/${first}`)).statusCode).toBe(204);
+    await answer(a, await idOf(a, 17), "new-day", "2026-12-19");
+    expect((await call(a, "POST", `/v1/reminders/${first}/restore`)).statusCode).toBe(200);
+    await changed(a, id, { repeat: { every: "day", startsOn } });
+    // The first is now the 19th's, so the 15th has its own again; the second is still the 17th's, moved.
+    expect(await lines(a)).toEqual([14, 15, 16, 18, 19, 19, 20, 21].map((day) => `${String(day)} Take vitamins 11:00`));
+  });
+
+  // Monday's moved to Wednesday; at 3 PM on Monday, after its time, every day. "Saved after today's last ping starts on
+  // its next date." Break: Monday's made again, with no ping.
+  it("doesn't make today's again after its time when you moved it away", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await repeats(a, { repeat: { every: "week", weekdays: [1], startsOn } });
+    await answer(a, await idOf(a, 14), "new-day", "2026-12-16");
+    at("2026-12-14T20:00:00Z");
+    await changed(a, id, { repeat: { every: "day", startsOn } });
+    expect(await lines(a)).toEqual([15, 16, 17, 18, 19, 20, 21].map((day) => `${String(day)} Take vitamins 11:00`));
+  });
+
   // Break: a moved one still pinging after the repeat's new end.
   it("lets a moved one go when the repeat now ends before it", async () => {
     const a = await signedUp("America/New_York");
