@@ -229,7 +229,7 @@ import Testing
         ])
         await desk.start()
         await desk.change(.warmer)
-        transport.holding = true
+        transport.hold()
         let undo = Task { await desk.undo() }
         while !transport.isHeld { await Task.yield() }
         await desk.change(.shorter)
@@ -255,22 +255,31 @@ import Testing
 
 /// Answers each request with the next scripted answer and keeps the bodies sent. No network.
 final class RecordingTransport: ClientTransport, @unchecked Sendable {
+    /// Requests come in on other threads than the test's. Without it, `isHeld` read just as a reply began to wait could
+    /// free that reply, and the test never ended.
+    private let lock = NSLock()
     private var answers: [(HTTPResponse.Status, String)]
-    private var bodies: [String] = []
-
-    /// While true, the next request waits until `letGo()`: a reply still on its way.
-    var holding = false
+    private var sent: [String] = []
+    private var holding = false
     private var held: CheckedContinuation<Void, Never>?
-    var isHeld: Bool { held != nil }
 
     init(_ answers: [(HTTPResponse.Status, String)]) { self.answers = answers }
 
+    /// The next request waits until `letGo()`: a reply still on its way.
+    func hold() { lock.withLock { holding = true } }
+
+    var isHeld: Bool { lock.withLock { held != nil } }
+
     func letGo() {
-        holding = false
-        held?.resume()
-        held = nil
+        let waiting = lock.withLock {
+            holding = false
+            defer { held = nil }
+            return held
+        }
+        waiting?.resume()
     }
 
+    private var bodies: [String] { lock.withLock { sent } }
     var count: Int { bodies.count }
     /// Requests sent with a body (a draft, a change, an Undo), not reads.
     var posts: Int { bodies.filter { !$0.isEmpty }.count }
@@ -284,10 +293,18 @@ final class RecordingTransport: ClientTransport, @unchecked Sendable {
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
-        if let body { bodies.append(try await String(collecting: body, upTo: 10_000)) } else { bodies.append("") }
-        // Only one reply waits; any request after it is answered at once, so a test can't hang.
-        if holding, held == nil { await withCheckedContinuation { held = $0 } }
-        let (status, json) = answers.isEmpty ? (.internalServerError, "") : answers.removeFirst()
+        let text = if let body { try await String(collecting: body, upTo: 10_000) } else { "" }
+        lock.withLock { sent.append(text) }
+        await withCheckedContinuation { (wake: CheckedContinuation<Void, Never>) in
+            // Only one reply waits; any request after it is answered at once, so a test can't hang.
+            let waits = lock.withLock {
+                guard holding, held == nil else { return false }
+                held = wake
+                return true
+            }
+            if !waits { wake.resume() }
+        }
+        let (status, json) = lock.withLock { answers.isEmpty ? (.internalServerError, "") : answers.removeFirst() }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
