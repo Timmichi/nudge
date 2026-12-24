@@ -12,7 +12,7 @@ import Testing
         let config = appConfig(apiBaseURL: "https://api.example.com")
         return NoteListStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }),
-            clock: clock)
+            account: UUID().uuidString, clock: clock)
     }
 
     /// A note of one line, "Words of <id>", with its friends tagged.
@@ -40,6 +40,13 @@ import Testing
     }
 
     private func sent(_ server: FakeServer) -> [String] { server.requests.map { "\($0.method) \($0.path ?? "")" } }
+
+    /// Words written on a new page, which is then left.
+    private func write(_ store: NoteListStore, _ words: String) async {
+        let page = store.newPage()
+        page.type(words)
+        await store.left(page)
+    }
 
     // Break: older notes scrolled to dropped each time the tab shows, so the list jumps back to its first page.
     @Test func readingAgainKeepsTheOlderNotesHere() async {
@@ -96,6 +103,36 @@ import Testing
         await leaving.value
         #expect(ids(notes) == [page.id, "a"])
         #expect(notes.unsaved.isEmpty)
+    }
+
+    // Break: a blank page left empty sent to the server, or showing as an empty row or a "Deleted".
+    @Test func aPageLeftEmptyLeavesNothing() async {
+        let server = FakeServer([Self.list([Self.note("a")])])
+        let notes = store(server)
+        await notes.load()
+        await write(notes, "")
+        await write(notes, " \n ")
+        #expect(sent(server).count == 1)
+        #expect(ids(notes) == ["a"])
+        #expect(notes.message == nil)
+        #expect(notes.unsaved.isEmpty)
+    }
+
+    // Break: words typed on a new page and cleared again before it's left staying in the list and on the server.
+    @Test func aNewNoteClearedAfterItSavedIsDeletedWithUndo() async {
+        let server = FakeServer([Self.list([Self.note("a")])])
+        let notes = store(server)
+        await notes.load()
+        let page = notes.newPage()
+        page.type("Words of mine")
+        server.then(.json(.ok, Self.answer(page)))
+        await page.flush()
+        page.type("")
+        server.then(.json(.noContent, ""))
+        await notes.left(page)
+        #expect(sent(server).last == "DELETE /v1/notes/one/\(page.id)")
+        #expect(ids(notes) == ["a"])
+        #expect(notes.message?.kind == .deleted(page.id))
     }
 
     // Break: the crisis screen lost because the page closed before its save answered.

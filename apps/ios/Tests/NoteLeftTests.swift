@@ -12,7 +12,7 @@ import Testing
         let config = appConfig(apiBaseURL: "https://api.example.com")
         return NoteListStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }),
-            clock: clock)
+            account: UUID().uuidString, clock: clock)
     }
 
     private static func json(_ id: String, _ text: String) -> String {

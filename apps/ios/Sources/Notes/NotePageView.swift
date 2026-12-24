@@ -41,7 +41,11 @@ struct NotePageView: View {
         .overlay(alignment: .bottom) { trayShown }
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .task { await store.load() }
+        // Words kept from last time go first, so the note read back has them.
+        .task {
+            await store.flush()
+            await store.load()
+        }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
         .onDisappear { if !store.deleted { Task { await left(store) } } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { Task { await store.flush() } } }

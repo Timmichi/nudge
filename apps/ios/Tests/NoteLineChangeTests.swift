@@ -222,7 +222,7 @@ import Testing
         let list = NoteListStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }))
+                accessToken: { realToken }), account: "ana")
         await notes.load()
         let tap = Task { await notes.change([Self.noah]) }
         await slow.sent()
