@@ -22,9 +22,10 @@ let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const message = (json: unknown): Message =>
   ({ content: [{ type: "text", text: JSON.stringify(json), citations: null }], stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 200 } }) as Message;
-// What the fake answers: a promise with Noah (f1) on `day`, or Nudge talking with no card; `look` asks for
-// these look-ups first, and `empty` answers them with nothing.
-const fake: { answer: "card" | "talk"; day: string; look: [string, unknown][]; empty: boolean } = { answer: "card", day: "2031-09-17", look: [], empty: false };
+// What the fake answers: a promise with Noah (f1) on `day`, Nudge talking with no card, or the `form` given; `look`
+// asks for these look-ups first, and `empty` answers them with nothing.
+type Form = Parameters<typeof formAnswer>[0];
+const fake: { answer: "card" | "talk" | Form; day: string; look: [string, unknown][]; empty: boolean } = { answer: "card", day: "2031-09-17", look: [], empty: false };
 const ai: Ai = {
   ask: (request) => {
     if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(message({ harmful: false, self_harm: false }));
@@ -33,6 +34,7 @@ const ai: Ai = {
       const content = fake.look.map(([name, input], i) => ({ type: "tool_use", id: `use_${String(i)}`, name, input }));
       return Promise.resolve({ ...message({}), content, stop_reason: "tool_use" } as Message);
     }
+    if (typeof fake.answer === "object") return Promise.resolve(message(formAnswer(fake.answer)));
     if (fake.answer === "talk") return Promise.resolve(message(formAnswer({ kind: "talk", talk: "That's big news. How long is he away?" })));
     const card = {
       kind: "promise", ref: "", what: "Dinner with Noah", details: "", day: fake.day, dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "",
@@ -60,8 +62,8 @@ const consented = async (): Promise<Signed> => {
   await allowAi(pool, who.id);
   return who;
 };
-const tell = async (who: Signed, text: string, actionId = randomUUID()) =>
-  (await call(who, "POST", "/v1/agent/messages", { actionId, text, spoken: false, turns: [] })).json<{ looked?: unknown[] }>();
+const tell = async (who: Signed, text: string, actionId = randomUUID(), more: { turns?: { from: "you" | "nudge"; text: string }[]; pinnedId?: string } = {}) =>
+  (await call(who, "POST", "/v1/agent/messages", { actionId, text, spoken: false, turns: [], ...more })).json<{ looked?: unknown[] }>();
 // One line on Sep 1's page, saved as the app does; its friend is tagged by name.
 const noteAbout = async (who: Signed, text: string) => {
   const now = accounts.clock.now;
@@ -135,6 +137,60 @@ describe("what Nudge looked at", () => {
     expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([]);
     await noteAbout(a, "Noah loves ramen");
     expect((await tell(a, "Noah's leaving for Lisbon")).looked).toEqual([{ text: "Looked at your notes about Noah", details: [], friendId: noah }]);
+  });
+
+  // Spec 010, "What Nudge looked at". Break: a line about a friend only an earlier message named ("Who is Ava", then
+  // "Remind me about Mia's birthday"), whose notes went as background and had nothing to do with the reply.
+  it("has a notes line only for a friend the reply is about", async () => {
+    const a = await consented();
+    const ava = await friend(a, "Ava");
+    await friend(a, "Mia");
+    await noteAbout(a, "Ava starts a new job at the bakery");
+    const line = { text: "Looked at your notes about Ava", details: [], friendId: ava };
+    const turns = [{ from: "you" as const, text: "Who is Ava" }, { from: "nudge" as const, text: "Ava starts a new job at the bakery." }];
+    const ask = { kind: "talk", talk: "Do you still want a reminder?" };
+
+    fake.answer = ask;
+    expect((await tell(a, "Who is Ava")).looked).toEqual([line]);
+    const resent = randomUUID();
+    expect((await tell(a, "Remind me about Mia's birthday", resent, { turns })).looked).toEqual([]);
+    expect((await tell(a, "Remind me about Mia's birthday", resent, { turns })).looked).toEqual([]);
+
+    // The answer used Ava's note (its number, 1), though the message doesn't name her; the same when sent again.
+    fake.answer = { kind: "talk", talk: "It's at the bakery.", refs: [1] };
+    const followUp = randomUUID();
+    expect((await tell(a, "What about her job?", followUp, { turns })).looked).toEqual([line]);
+    fake.answer = ask;
+    expect((await tell(a, "What about her job?", followUp, { turns })).looked).toEqual([line]);
+  });
+
+  // The other ways a reply can be about her. Break: each one leaving her line out.
+  it("has the line for a card with a day from her note, ideas for her, and a bubble with her", async () => {
+    const a = await consented();
+    const [ava, mia] = [await friend(a, "Ava"), await friend(a, "Mia")];
+    await noteAbout(a, "Ava starts a new job at the bakery Sep 17");
+    const line = { text: "Looked at your notes about Ava", details: [], friendId: ava };
+    const turns = [{ from: "you" as const, text: "Who is Ava" }, { from: "nudge" as const, text: "Ava starts a new job at the bakery." }];
+
+    const reminder = {
+      kind: "reminder", ref: "", what: "Wish her luck", details: "", friend: null, happensOn: "Sep 17", happensOnAsDate: "2031-09-17", dayFromNote: 1,
+      pings: [{ day: "Sep 17", dayAsDate: "2031-09-17", time: "09:00", timeWords: "9am" }], needed: [],
+    };
+    fake.answer = { kind: "cards", cards: [reminder] };
+    expect((await tell(a, "Remind me at 9am to wish her luck when it starts", randomUUID(), { turns })).looked).toEqual([line]);
+
+    // "Only texts" after ideas for Ava is still for her.
+    const ideas = ["Text her good luck", "Send her a photo", "Ask how it went"].map((text) => ({ text, details: "", countsAs: "text", friends: ["f1"] }));
+    fake.answer = { kind: "ideas", ideas };
+    const forAva = [{ from: "you" as const, text: "Ideas for Ava" }, { from: "nudge" as const, text: "3 ideas for Ava" }];
+    expect((await tell(a, "Only texts", randomUUID(), { turns: forAva })).looked).toEqual([line]);
+
+    // A message about a promise with her, or with someone else.
+    fake.answer = { kind: "talk", talk: "Do you still want a reminder?" };
+    const [withAva, withMia] = await Promise.all([ava, mia].map(async (id) =>
+      (await make(a, { friendIds: [id], day: "2031-09-17", text: "Brunch" })).json<{ id: string }>().id));
+    expect((await tell(a, "What should I bring?", randomUUID(), { turns, pinnedId: withAva ?? "" })).looked).toEqual([line]);
+    expect((await tell(a, "What should I bring?", randomUUID(), { turns, pinnedId: withMia ?? "" })).looked).toEqual([]);
   });
 
   // docs/copy.md, "Names in sentences". Break: a name saved with an emoji shown as saved inside a sentence.

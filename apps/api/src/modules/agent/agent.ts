@@ -256,6 +256,11 @@ async function pinnedBubble(pool: pg.Pool, userId: string, id: string): Promise<
   return bubble === undefined ? null : JSON.stringify(bubble);
 }
 
+// The friends on a bubble of yours.
+async function friendsOn(pool: pg.Pool, userId: string, bubbleId: string): Promise<string[]> {
+  const found = await pool.query<{ friend_id: string }>("select friend_id from bubble_members where user_id = $1 and bubble_id = $2 and friend_id is not null", [userId, bubbleId]);
+  return found.rows.map((r) => r.friend_id);
+}
 
 // The off switches (specs/010-nudge-agent, "Off switches"; Railway variables, no deploy needed): AGENT_ENABLED=false
 // turns all of it off, and AGENT_JOBS, when set, lists the jobs left on (tell, ideas, draft, tidy, read: Notes'
@@ -422,8 +427,10 @@ export function createAgent(
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
     let looked: Look[] = [];
-    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran) => { looked = ran; });
-    const noted = notedFriends(about);
+    let used: string[] = [];
+    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran, notesOf) => { looked = ran; used = notesOf; });
+    const asked = [...mentionedIn(message.text, yours).map((f) => f.id), ...(message.pinnedId === undefined ? [] : await friendsOn(pool, userId, message.pinnedId))];
+    const noted = notedFriends(about, told, { asked, used });
     return withLooked(userId, told, { looks: () => lookLines(looked, yours, today), noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
   }
 
