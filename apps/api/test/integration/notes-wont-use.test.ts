@@ -161,15 +161,16 @@ const marks: [string, (id: string, note: string) => Promise<unknown>][] = [
 ];
 
 // "Nudge's tags stay on it; only a friend the old words named and the new ones don't comes off." Break: an edit that
-// drops Nudge's tags as on any line, which the reading call would never put back.
+// drops Nudge's tags as on any line, which the reading call would never put back; or one refused because the mark, set
+// while the note was open, counted as a change to its words.
 it.each(marks)("an edit keeps Nudge's tags once %s is marked, but not a friend its words no longer name", async (_name, mark) => {
   const [noah, sick] = [await friend(a, "Noah"), line("Noah and she are sick")];
   const note = await write(sick);
   await pool.query("insert into note_tags (note_id, user_id, line_id, friend_id, state) values ($1, $2, $3, $4, 'auto')", [note, a.id, sick.id, priya]);
   await pool.query("update note_lines set about_me = 'auto' where id = $1", [sick.id]);
-  await mark(sick.id, note);
   const now = (await call(a, "GET", `/v1/notes/one/${note}`)).json<{ version: string; lines: { tags: { friendId: string }[] }[] }>();
   expect(now.lines[0]?.tags.map((t) => t.friendId)).toEqual([noah, priya]);
+  await mark(sick.id, note);
   const saved = await call(a, "PUT", `/v1/notes/one/${note}`, { version: now.version, lines: [{ ...sick, text: "She is sick" }] });
   expect(saved.json()).toMatchObject({ lines: [{ tags: [{ friendId: priya }], me: "auto" }] });
 });
