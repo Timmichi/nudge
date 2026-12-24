@@ -6,11 +6,10 @@ import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import { allToCome } from "../../rules/reminders.js";
 import { datesBetween, nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
-import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { addPings, type Db } from "../reminders/store.js";
-import { DAYS_AHEAD, makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
+import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
 
 // Only the fields sent change.
 export interface RegularChange {
@@ -40,31 +39,34 @@ export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: stri
     const before = await byId(db, person.id, id, today);
     if (before === null) return { status: "not_found" };
     const friendIds = sent.friendId == null ? [] : [sent.friendId];
-    if (!(await allYourFriends(db, person.id, friendIds))) return { status: "not_found" };
+    // The friend it has now too, so it can't change while they're in Recently deleted; locked before its reminders, the
+    // order deleting a friend takes them in.
+    if (!(await allYourFriends(db, person.id, [...before.friendIds, ...friendIds]))) return { status: "not_found" };
     const time = sent.time === undefined ? before.time : sent.time;
     const remind: Remind = { ...before.remind, ...sent.remind, time };
     const remade = sent.repeat !== undefined && !isDeepStrictEqual(sent.repeat, before.repeat);
-    let repeat = before.repeat;
-    if (sent.repeat !== undefined && remade) {
-      if (sent.repeat.startsOn < today && sent.repeat.startsOn !== before.repeat.startsOn) return { status: "past_day" };
-      const starting = await startOf(db, id, sent.repeat, remind, person.timeZone, today, now);
-      if (starting === null) return { status: "bad_request" };
-      repeat = starting;
+    const repeat = sent.repeat ?? before.repeat;
+    // A new repeat's dates are made again from today, or from tomorrow when it's too late for today's.
+    let madeThrough = before.madeThrough;
+    if (remade) {
+      if (repeat.startsOn < today && repeat.startsOn !== before.repeat.startsOn) return { status: "past_day" };
+      const starting = (await hasTodays(db, id, today)) ? repeat : startingFrom(repeat, remind, person.timeZone, today, now);
+      if (starting === null || nextDate(starting, today) === null) return { status: "bad_request" };
+      madeThrough = starting.startsOn === repeat.startsOn ? null : today;
     }
-    // A new repeat's dates are worked out again from today (makeDates).
     await db.query(
       `update regulars set text = coalesce($2, text), details = coalesce($3, details), time = $4, remind_on = $5, pings = $6,
          every = $7, interval = $8, weekdays = $9, month_day = $10, starts_on = $11, ends_on = $12,
-         made_through = case when $13 then null else made_through end
+         made_through = $13
        where id = $1`,
-      [id, sent.text ?? null, sent.details ?? null, time, remind.on, remind.pings === null ? null : JSON.stringify(remind.pings), ...repeatColumns(repeat), remade],
+      [id, sent.text ?? null, sent.details ?? null, time, remind.on, remind.pings === null ? null : JSON.stringify(remind.pings), ...repeatColumns(repeat), madeThrough],
     );
     if (sent.friendId !== undefined) {
       await db.query("delete from regular_friends where regular_id = $1", [id]);
       await db.query("insert into regular_friends (regular_id, user_id, friend_id) select $1, $2, f from unnest($3::uuid[]) as f", [id, person.id, friendIds]);
     }
     const open = await openDates(db, id, today);
-    const kept = remade ? await keepNamed(db, open, repeat, today) : open;
+    const kept = remade ? await keepNamed(db, id, open, repeat, today) : open;
     await db.query(
       `update reminders set what = coalesce($2, what), details = coalesce($3, details),
          friend_id = case when $4 then $5::uuid else friend_id end, undo = undo || '{"ended": true}'
@@ -94,12 +96,11 @@ export const repeatColumns = (repeat: Repeat) => [
   repeat.endsOn,
 ];
 
-// A new repeat as it is saved: as a new rule's (startingFrom), unless today already has its reminder, done or not.
-// null when it names no date from today on.
-async function startOf(db: Db, id: string, repeat: Repeat, remind: Remind, timeZone: string, today: string, now: Date): Promise<Repeat | null> {
-  const todays = await db.query("select 1 from reminders where regular_id = $1 and regular_day = $2", [id, today]);
-  if (todays.rowCount === 0) return startingFrom(repeat, remind, timeZone, today, now);
-  return nextDate(repeat, today) === null ? null : repeat;
+// Whether today already has its reminder, done or not: the one made for today, unless you moved it away, or one you
+// moved here.
+async function hasTodays(db: Db, id: string, today: string): Promise<boolean> {
+  const todays = await db.query("select 1 from reminders where regular_id = $1 and day = $2", [id, today]);
+  return todays.rows.length > 0;
 }
 
 interface OpenDate {
@@ -119,11 +120,22 @@ async function openDates(db: Db, id: string, today: string): Promise<OpenDate[]>
   return found.rows;
 }
 
-// The open ones a new repeat still names; the others go for good, and so does one you moved onto a day it now names.
-async function keepNamed(db: Db, open: OpenDate[], repeat: Repeat, today: string): Promise<OpenDate[]> {
-  const days = open.flatMap((date) => [date.day, date.regularDay]).sort();
-  const named = new Set(datesBetween(repeat, days[0] ?? today, days.at(-1) ?? addDays(today, DAYS_AHEAD)));
-  const stays = (date: OpenDate) => named.has(date.regularDay) && (date.day === date.regularDay || !named.has(date.day));
+// The open ones that stay under a new repeat: those on its dates, and any you moved, unless it now ends before them. The
+// others go for good. One you moved onto a day it now names becomes that date's, so its old date can be made again; of
+// two on one day, only the first does.
+async function keepNamed(db: Db, id: string, open: OpenDate[], repeat: Repeat, today: string): Promise<OpenDate[]> {
+  const days = open.map((date) => date.day).sort();
+  const named = new Set(datesBetween(repeat, days[0] ?? today, days.at(-1) ?? today));
+  const ended = (day: string) => repeat.endsOn !== null && day > repeat.endsOn;
+  const stays = (date: OpenDate) => (date.day === date.regularDay ? named.has(date.day) : !(ended(date.day) && ended(date.regularDay)));
   await db.query("delete from reminders where id = any($1::uuid[])", [open.filter((date) => !stays(date)).map((date) => date.id)]);
-  return open.filter(stays);
+  const kept = open.filter(stays);
+  await db.query(
+    `update reminders set regular_day = day where id in (
+       select distinct on (r.day) r.id from reminders r where r.id = any($1::uuid[]) and r.day <> r.regular_day
+         and not exists (select 1 from reminders other where other.regular_id = $2 and other.regular_day = r.day)
+       order by r.day, r.regular_day)`,
+    [kept.filter((date) => named.has(date.day)).map((date) => date.id), id],
+  );
+  return kept;
 }

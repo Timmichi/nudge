@@ -124,4 +124,6 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 - Monthly on a weekday ("Dinner with Mom, 1st Fri"), and "10 times".
 - A repeating promise shared with a friend (v1.1, F15); the month calendar (v1.1, Q27).
 - A date you deleted and then removed with Delete now comes back if you change its repeat in the same week.
+- A date you moved onto a day a new repeat names counts as that day's own from then on, so changing the repeat back
+  puts it on its old day again.
 - One check-in row for several missed dates of one rule ("Call Mom · Mon, Tue, Wed").

@@ -32,7 +32,7 @@ export interface Regular {
   dates: { day: string; done: boolean }[];
 }
 
-export const DAYS_AHEAD = 7;
+const DAYS_AHEAD = 7;
 
 export interface Row {
   id: string;
@@ -91,7 +91,8 @@ export function regularFrom(row: Row): Regular {
 export const oneAtATime = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
 // Makes the dates your rules name from today to 7 days ahead that aren't made yet, each with its pings still to come.
-// A date already made is left alone, also one you deleted (the unique index on the rule and its date).
+// A date already made is left alone, also one you deleted (the unique index on the rule and its date), and a day you moved
+// another of its dates to gets no second one.
 export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today: string, now: Date): Promise<void> {
   const through = addDays(today, DAYS_AHEAD);
   const rules = await db.query<Row>(
@@ -105,6 +106,7 @@ export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today
     const made = await db.query<{ id: string; day: string }>(
       `insert into reminders (user_id, friend_id, what, details, day, regular_id, regular_day, action_id)
        select $1, $2, $3, $4, d, $5, d, gen_random_uuid() from unnest($6::date[]) as d
+       where not exists (select 1 from reminders r where r.regular_id = $5 and r.day = d)
        on conflict (regular_id, regular_day) where regular_id is not null do nothing
        returning id, regular_day::text as day`,
       [person.id, rule.friendIds[0] ?? null, rule.text, rule.details, rule.id, datesBetween(rule.repeat, from, through)],
