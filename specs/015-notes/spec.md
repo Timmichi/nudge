@@ -527,17 +527,19 @@ chat, a note and search. The chat gets them first (spec 010, "Picking a friend w
 - **Height:** four friends and half of the fifth, so you can see it scrolls. With four or fewer it's as tall as they
   are. Where less fits (a small phone, large text), it shows fewer, still with half a row. A name too long for its row
   ends in "…".
-- **Names:** as they're saved. When two friends share a first name, both show with their last names ("Sam Lee", "Sam
-  Ortiz"), also when only one of them is in the list.
-- **It narrows as you type.** "@sa" is both Sams and "@sam o" is Sam Ortiz. What you typed has to start a word of the
-  name, so "@lee" is Sam Lee too. Capitals and accents don't matter ("@jose" is José).
+- **Names:** the first name, as saved ("Noah", "Mom ❤️"). When two friends share a first name, both show with their last
+  names ("Sam Lee", "Sam Ortiz"), also when only one of them is in the list. Middle names never show.
+- **It narrows as you type.** "@sa" is both Sams and "@sam o" is Sam Ortiz. What you typed has to start the first or
+  last name, so "@lee" is Sam Lee too, and "@car" is Noah Carter, shown as Noah. Capitals and accents don't matter
+  ("@jose" is José).
 - **No match closes it,** and what you typed stays as plain text. So does a space right after the @. Taking letters
   back until a friend matches opens it again. With no friends saved it never opens.
 - **Which @ counts:** the one before the cursor, with nothing selected. It counts at the start, or after a space or a
   mark like "(". After a letter, a digit or one of . _ % + - it's part of an email address and does nothing.
 
-**A pick.** Tapping a friend swaps the @ and what you typed after it for their name and a space, and marks the name:
-semibold on a soft tag. In a sentence the name has no emoji (`docs/copy.md`): "Mom ❤️" in the list, "Mom" in your words.
+**A pick.** Tapping a friend swaps the @ and what you typed after it for the name their row shows and a space, and marks
+the name: semibold on a soft tag. In a sentence the name has no emoji (`docs/copy.md`): "Mom ❤️" in the list, "Mom" in
+your words.
 - **Backspace** at the end of a marked name, or inside it, takes the whole name. So does deleting a selection that
   covers any part of it.
 - **Changing a letter inside it** takes the mark off, and the words stay as plain text. The friend is then no longer

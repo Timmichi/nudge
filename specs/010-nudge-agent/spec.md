@@ -566,6 +566,10 @@ show how many messages use them (`look_up` rows). To check against the first eva
     picked, the most a message takes, another @ stays plain text.
   - The picks stay with the words: closing and opening the chat keeps them, Retry and Try again send the same ones, and
     a message that comes back to the box has its names marked again.
+  - Before each send, a pick who is no longer your friend loses the mark and isn't sent, so a deleted friend never stops a
+    message. Words that come back to a box with picks of its own can hold more than 20: the first 20 keep their marks.
+  - "Sam Lee" in an earlier message of the chat is that Sam, as "Sam L." is, so "What should I ask him?" is still about
+    the friend you picked.
   - While the box changes a part of a card, @ is plain text: those words go on the card, not to Nudge.
 - **One running chat** (agent feel): one long chat kept on the phone with day dividers, never cleared by itself;
   the model gets only today's turns (section "The chat feels like an agent"). The server keeps no chat history, only
