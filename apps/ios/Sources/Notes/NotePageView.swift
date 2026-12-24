@@ -13,9 +13,13 @@ struct NotePageView: View {
     /// The mic's listening; nil in the sample, where the mic does nothing.
     let speaking: Speaking?
     let chrome: ChromeState
+    /// Already up when the page is opened blank.
+    let keyboard: EarlyKeyboard
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var typing = false
+    /// The page has stopped growing out of the button or the row.
+    @State private var grown = false
     /// The row over the keyboard shows. Follows `typing` in an animation of its own: the keyboard's focus changes
     /// without one.
     @State private var writing = false
@@ -46,17 +50,16 @@ struct NotePageView: View {
         .animation(NudgeMotion.settle, value: tray)
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .grownNote(from: store.isNew && !store.hasWords ? NoteZoom.newNote : store.id) {
-            if store.isNew, !leaving { typing = true }
+            grown = true
         } going: {
             setBehind()
         }
+        .onAppear { if keyboard.field(for: store) != nil { typing = true } }
         // Words kept from last time go first, so the note read back has them.
         .task {
             await store.flush()
             await store.load()
         }
-        // The row is there from the start, and rides up on the keyboard.
-        .onAppear { if store.isNew { writing = true } }
         .onChange(of: typing) { _, now in
             guard !leaving else { return }
             withAnimation(NudgeMotion.settle) { writing = now || listening }
@@ -67,10 +70,15 @@ struct NotePageView: View {
         .onChange(of: store.page) { if store.hasWords { list.put(store.note) } }
         // Whatever waits for the pause is saved on the way out, and when the app goes to the background.
         .onDisappear {
+            keyboard.lower(for: store)
             if let speaking { Task { await speaking.cancel(in: .notes) } }
             if !store.deleted { Task { await list.left(store) } }
         }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { Task { await store.flush() } } }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active else { return }
+            keyboard.lower(for: store)
+            Task { await store.flush() }
+        }
     }
 
     private var more: some View {
@@ -91,6 +99,7 @@ struct NotePageView: View {
     private func close() {
         leaving = true
         typing = false
+        keyboard.lower(for: store)
         setBehind()
         dismiss()
     }
@@ -124,7 +133,7 @@ struct NotePageView: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             NoteDayLabel(NoteDays.label(store.day, today: NudgeDay.of(.now)), saved: store.isSaved)
                 .animation(NudgeMotion.settle, value: store.isSaved)
-            NoteField(page: store, typing: $typing).limited(words, to: limit)
+            NoteField(page: store, typing: $typing, keyboard: keyboard, grown: grown).limited(words, to: limit)
             LimitCounter(text: store.text, limit: limit)
             about
             // The empty room under a short note: a tap goes on writing it.

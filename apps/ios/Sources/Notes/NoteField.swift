@@ -7,6 +7,9 @@ struct NoteField: View {
     let page: NotePageStore
     /// The keyboard is up for these words. Set it to bring it up, after the last word, or to put it away.
     @Binding var typing: Bool
+    let keyboard: EarlyKeyboard
+    /// The page has stopped growing. Until then its field, if it has the keyboard already, stays on the window.
+    let grown: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -14,7 +17,7 @@ struct NoteField: View {
                 Text(Self.prompt).font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing)
                     .foregroundStyle(.placeholder).allowsHitTesting(false).accessibilityHidden(true)
             }
-            Words(page: page, text: page.text, typing: $typing)
+            Words(page: page, text: page.text, typing: $typing, keyboard: keyboard, grown: grown)
         }
     }
 }
@@ -25,17 +28,26 @@ private struct Words: UIViewRepresentable {
     let page: NotePageStore
     let text: String
     @Binding var typing: Bool
+    let keyboard: EarlyKeyboard
+    let grown: Bool
 
     func makeUIView(context: Context) -> Holder {
         let holder = Holder()
         holder.take(NoteTextView(page), typing: $typing)
+        // Once the field on the window has lost the keyboard, the page doesn't ask for it back: it may be another page's.
+        if let early = keyboard.field(for: page) { holder.follow(early, typing: $typing) }
         return holder
     }
 
     func updateUIView(_ holder: Holder, context: Context) {
-        guard let field = holder.field else { return }
-        field.show(text, in: NoteLineFont.page.resolve(in: context.environment.fontResolutionContext).ctFont as UIFont)
-        guard typing != holder.typing else { return }
+        if grown, let early = keyboard.give(to: page) { holder.take(early, typing: $typing) }
+        let font = NoteLineFont.page.resolve(in: context.environment.fontResolutionContext).ctFont as UIFont
+        let early = keyboard.field(for: page)
+        early?.show(text, in: font)
+        holder.field?.show(text, in: font)
+        // Until the page has the field you type in, a tap on the words would give the keyboard to the one it replaces.
+        holder.field?.isUserInteractionEnabled = early == nil
+        guard let field = early ?? holder.field, typing != holder.typing else { return }
         holder.typing = typing
         // Not while the page is being drawn: the field tells the page about it at once.
         Task { [typing] in field.keyboard(up: typing) }
@@ -53,15 +65,24 @@ private struct Words: UIViewRepresentable {
         /// `typing` as last asked for here or told to the page: only a change moves the keyboard.
         var typing = false
 
-        func take(_ field: NoteTextView, typing: Binding<Bool>) {
-            self.field?.removeFromSuperview()
-            self.field = field
+        /// The page knows from here on when this field gets the keyboard or loses it.
+        func follow(_ field: NoteTextView, typing: Binding<Bool>) {
             field.typing = { [weak self] up in
                 self?.typing = up
                 typing.wrappedValue = up
             }
+        }
+
+        func take(_ field: NoteTextView, typing: Binding<Bool>) {
+            self.field?.removeFromSuperview()
+            self.field = field
+            follow(field, typing: typing)
             field.frame = bounds
+            field.accessibilityElementsHidden = false
+            // Straight from the window, never removed in between, so it keeps the keyboard.
             addSubview(field)
+            self.typing = field.isFirstResponder
+            if self.typing { UIAccessibility.post(notification: .layoutChanged, argument: field) }
         }
 
         override func layoutSubviews() {
@@ -72,7 +93,7 @@ private struct Words: UIViewRepresentable {
 }
 
 final class NoteTextView: UITextView, UITextViewDelegate {
-    private let page: NotePageStore
+    let page: NotePageStore
     /// The keyboard came up for this field, or went.
     var typing: (_ up: Bool) -> Void = { _ in }
     private var shownIn: UIFont?

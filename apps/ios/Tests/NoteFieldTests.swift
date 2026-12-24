@@ -9,8 +9,7 @@ import UIKit
     @Test func whatYouTypeIsInTheNote() async throws {
         let screen = try await NoteOnScreen()
         defer { screen.window.isHidden = true }
-        let page = screen.notes.newPage()
-        screen.opened.page = page
+        let page = screen.write()
         #expect(await eventually { screen.field?.isFirstResponder == true })
         screen.field?.insertText("Noah called")
         screen.field?.insertText("\n")

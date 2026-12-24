@@ -24,6 +24,7 @@ struct HomeView: View {
     @State private var notes: NoteListStore
     /// The note open on its own page, a new one or one from the list.
     @State private var notePage: NotePageStore?
+    @State private var noteKeyboard = EarlyKeyboard()
     @Namespace private var noteZoom
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
@@ -115,7 +116,7 @@ struct HomeView: View {
                             }
                             tabPage(.notes) {
                                 NotesTab(notes: notes, friends: friends, photos: photos) {
-                                    notePage = notes.newPage($0)
+                                    newNote($0)
                                 } open: {
                                     notePage = notes.page($0)
                                 }
@@ -171,7 +172,7 @@ struct HomeView: View {
                         friendNames: friends.all.map(\.firstName),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
-                        onNote: { notePage = notes.newPage() },
+                        onNote: { newNote() },
                         onSend: { text in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
@@ -222,7 +223,10 @@ struct HomeView: View {
                     .navigationDestination(item: $notePage) { page in
                         NotePageView(
                             store: page, list: notes, friends: friends, photos: photos, speaking: speaking,
-                            chrome: chrome)
+                            chrome: chrome, keyboard: noteKeyboard
+                        )
+                        // New note tapped again as the page opens starts another one: the keyboard is up for that.
+                        .id(page.id)
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
@@ -425,6 +429,12 @@ struct HomeView: View {
             NSTimeZone.resetSystemTimeZone()
             attempt += 1
         }
+    }
+
+    /// Opens a blank page, or one that starts with an example's words.
+    private func newNote(_ words: String = "") {
+        let page = notes.newPage(words)
+        noteKeyboard.raise(for: page) { notePage = page }
     }
 
     /// Words that never reached the server go first, so the list read after has them.
