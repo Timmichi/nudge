@@ -76,14 +76,19 @@ struct Note: Codable, Equatable, Identifiable {
 
     private let api: Client
     private let kept: KeptNotes
+    private let friends: () -> [FriendItem]
     private let clock: any Clock<Duration>
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    /// - Parameter account: who's signed in, so the words kept on this phone are theirs alone.
+    /// - Parameters:
+    ///   - account: who's signed in, so the words kept on this phone are theirs alone.
+    ///   - friends: your friends, for the names in words not saved yet.
     init(
-        api: Client, account: String, defaults: UserDefaults = .standard, clock: any Clock<Duration> = ContinuousClock()
+        api: Client, account: String, friends: @escaping () -> [FriendItem], defaults: UserDefaults = .standard,
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.api = api
+        self.friends = friends
         self.clock = clock
         kept = KeptNotes(account: account, defaults: defaults)
     }
@@ -221,7 +226,7 @@ struct Note: Codable, Equatable, Identifiable {
     private func openPage(_ note: Note) -> NotePageStore { open.first { $0.id == note.id } ?? make(note) }
 
     private func make(_ note: Note, isNew: Bool = false) -> NotePageStore {
-        NotePageStore(api: api, note: note, isNew: isNew, kept: kept, clock: clock)
+        NotePageStore(api: api, note: note, isNew: isNew, kept: kept, friends: friends, clock: clock)
     }
 
     /// Back from a note: the list shows its words at once, while the last of them are sent. One left with no words is

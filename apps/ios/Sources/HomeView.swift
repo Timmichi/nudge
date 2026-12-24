@@ -75,7 +75,7 @@ struct HomeView: View {
         _today = State(initialValue: today)
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
-        _notes = State(initialValue: NoteListStore(api: api, account: account))
+        _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))

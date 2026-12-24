@@ -45,9 +45,11 @@ public struct NoteLine<Words: View>: View {
             words.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if showsSpot || !tags.isEmpty || !dates.isEmpty {
                 ChipFlow(spacing: 6) {
-                    ForEach(tags) { tag in self.tag(tag) }
+                    ForEach(tags) { tag in self.tag(tag).transition(NudgeMotion.makingRoom) }
                     if showsSpot { spot }
-                    ForEach(Array(dates.enumerated()), id: \.offset) { place, date in self.date(date, place: place) }
+                    ForEach(Array(dates.enumerated()), id: \.offset) { place, date in
+                        self.date(date, place: place).transition(NudgeMotion.makingRoom)
+                    }
                 }
             }
             if offersSplit { splitButton }
