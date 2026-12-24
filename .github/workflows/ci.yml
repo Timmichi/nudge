@@ -44,6 +44,8 @@ jobs:
         run: scripts/test-evals-plan.sh
       - name: The iOS job runs only when it should, once per stack (against a stand-in gh)
         run: scripts/test-ios-needed.sh
+      - name: The test database comes from the second mirror when the first refuses (against a stand-in docker)
+        run: scripts/test-ci-postgres.sh
 
   api:
     runs-on: ubuntu-latest
@@ -95,21 +97,6 @@ jobs:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
       # A throwaway database for this run only. Its name ends in _test, or the tests refuse to run.
       DATABASE_URL: postgresql://nudge:nudge-ci-only@localhost:5432/nudge_test
-    services:
-      postgres:
-        # Amazon's public mirror of the official image: Docker Hub refused pulls from GitHub's machines (429, 2026-12-16).
-        image: public.ecr.aws/docker/library/postgres:17-alpine
-        env:
-          POSTGRES_DB: nudge_test
-          POSTGRES_USER: nudge
-          POSTGRES_PASSWORD: nudge-ci-only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U nudge -d nudge_test"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
     defaults:
       run:
         working-directory: apps/api
@@ -121,14 +108,9 @@ jobs:
       - name: Install pnpm (the version pinned in package.json)
         run: corepack enable pnpm
       - run: pnpm install --frozen-lockfile
-      # GitHub's machines sometimes stall disk writes for seconds, and Postgres waits for the disk on every save, so
-      # tests timed out at random (PR #461's run, 2026-12-16). This database is thrown away after the run, so it
-      # needn't survive a crash: it stops waiting for the disk.
-      - name: The test database doesn't wait for the disk (throwaway, so nothing to lose)
-        run: >-
-          docker exec ${{ job.services.postgres.id }} psql -U nudge -d nudge_test
-          -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
-          -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
+      - name: Start the test database (throwaway)
+        working-directory: .
+        run: scripts/ci-postgres.sh
       - name: Integration tests (migrations applied first)
         run: pnpm test:integration
       - name: The agent's staging role allows only what plan.md says (throwaway Postgres, not staging)
