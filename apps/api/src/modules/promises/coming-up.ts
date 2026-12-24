@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { oneOfEachRepeat } from "../../rules/repeats.js";
 import { addDays, boardOrder } from "../../rules/today.js";
 import { onDay } from "../../rules/words.js";
 import type { YourBubble } from "./read.js";
@@ -64,7 +65,8 @@ export function comingUpRoutes(
           description:
             "The next 14 days from tomorrow, only days with something on them, then one line per later month with " +
             "something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made " +
-            "first; then the reminders, by next ping. Never nudges, never anything deleted, kept, done or called off. " +
+            "first; then the reminders, by next ping. One that repeats is there once, on its next date. Never nudges, " +
+            "never anything deleted, kept, done or called off. " +
             "Reminders with No day yet come in their own list.",
           security: [{ bearerAuth: [] }],
           response: { 200: ComingUp, 401: Unauthorized, 404: NotFound },
@@ -74,11 +76,12 @@ export function comingUpRoutes(
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const now = todayFor(account, clock());
-        // Each day's promises, grouped once.
+        // Each day's promises, grouped once: a repeating one only on its next date (specs/016-repeats, 9).
+        const open = (await bubbles.ahead(request.userId, now.date))
+          .flatMap((b) => (b.state === "open" && b.day !== null ? [{ ...b, day: b.day }] : []))
+          .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
         const byDay = new Map<string, YourBubble[]>();
-        for (const b of await bubbles.ahead(request.userId, now.date)) {
-          if (b.state === "open" && b.day !== null) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
-        }
+        for (const b of oneOfEachRepeat(open, (promise) => promise.regular?.id)) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
         // Each day's reminders, in the order they come (by next ping).
         const { ahead, noDayYet } = await reminders.comingUp(request.userId, now.date);
         const remindersOn = new Map<string, Reminder[]>();

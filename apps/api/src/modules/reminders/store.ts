@@ -11,6 +11,7 @@ import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
 import { reminderColumns, savedNames, shown, type Rule, type StoredName } from "./shape.js";
 import { lastUndo, undoOf } from "./undo.js";
+import { oneOfEachRepeat } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
 
 export type Db = Pick<pg.PoolClient, "query">;
@@ -180,16 +181,8 @@ const soonest = (a: Reminder, b: Reminder): number => {
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 
-// Only the first date of each repeat, from reminders sorted by day: a list never shows two of one (specs/016-repeats).
-function oneOfEachRepeat(sorted: Reminder[]): Reminder[] {
-  const seen = new Set<string>();
-  return sorted.filter(({ repeat }) => {
-    if (repeat === undefined) return true;
-    if (seen.has(repeat.regularId)) return false;
-    seen.add(repeat.regularId);
-    return true;
-  });
-}
+// The repeat a reminder is a date of, for oneOfEachRepeat (rules/repeats.ts).
+const repeatId = (reminder: Reminder) => reminder.repeat?.regularId;
 
 // The reminders a list shows (the tray, Coming up), from `reminders r` with your id as $1: not deleted and, by
 // default, not done; its friend not deleted. Never a promise's own pings: they are notifications on the promise, shown
@@ -224,7 +217,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         [userId, ticked.timeZone, ticked.today],
       );
       // Only what the tray holds: not one for a later day ticked from Coming up.
-      const rows = oneOfEachRepeat(found.rows.filter((r) => inTray(r, today)).map(shown).sort(soonest));
+      const rows = oneOfEachRepeat(found.rows.filter((r) => inTray(r, today)).map(shown).sort(soonest), repeatId);
       const open = rows.filter((r) => !r.done);
       const done = rows.filter((r) => r.done);
       return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));
@@ -247,7 +240,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       };
       const rows = found.rows.map(shown);
       return {
-        ahead: oneOfEachRepeat(rows.filter((r) => r.day !== null).sort(byNextPing)),
+        ahead: oneOfEachRepeat(rows.filter((r) => r.day !== null).sort(byNextPing), repeatId),
         noDayYet: rows.filter((r) => r.day === null),
       };
     },
