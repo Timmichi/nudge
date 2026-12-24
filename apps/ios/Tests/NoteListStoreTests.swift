@@ -4,21 +4,34 @@ import Testing
 
 @testable import Nudge
 
-/// Notes as one running list (spec 015): newest first.
+/// Notes as one running list (spec 015): newest first, with a new note at its top as soon as its page closes.
 @MainActor struct NoteListStoreTests {
+    private let clock = ManualClock()
+
     private func store(_ server: FakeServer) -> NoteListStore {
         let config = appConfig(apiBaseURL: "https://api.example.com")
-        return NoteListStore(api: APIClient.make(config: config, transport: server, accessToken: { realToken }))
+        return NoteListStore(
+            api: APIClient.make(config: config, transport: server, accessToken: { realToken }),
+            clock: clock)
     }
 
-    /// A note of one line, "Words of <id>".
-    private static func note(_ id: String, day: String = "2026-12-21") -> String {
-        #"{"id":"\#(id)","day":"\#(day)","version":"v1","lines":[{"id":"line-\#(id)","text":"Words of \#(id)","#
-            + #""writtenOn":"\#(day)","tags":[],"unsure":[],"me":null,"dates":[],"known":null}]}"#
+    /// A note of one line, "Words of <id>", with its friends tagged.
+    private static func note(_ id: String, day: String = "2026-12-21", about friends: [String] = []) -> String {
+        let tags = friends.map { #"{"friendId":"\#($0)","state":"auto"}"# }.joined(separator: ",")
+        return #"{"id":"\#(id)","day":"\#(day)","version":"v1","lines":[{"id":"line-\#(id)","text":"Words of \#(id)","#
+            + #""writtenOn":"\#(day)","tags":[\#(tags)],"unsure":[],"me":null,"dates":[],"known":null}]}"#
     }
 
     private static func list(_ notes: [String], more: Bool = false) -> FakeServer.Answer {
         .json(.ok, #"{"notes":[\#(notes.joined(separator: ","))],"more":\#(more)}"#)
+    }
+
+    /// The answer to a page's save, with its words as they are now.
+    private static func answer(_ page: NotePageStore, crisis: Bool = false) -> String {
+        let line = page.lines[0]
+        return
+            #"{"crisis":\#(crisis),"id":"\#(page.id)","day":"\#(page.day)","version":"v1","lines":[{"id":"\#(line.id)","#
+            + #""text":"\#(line.text)","writtenOn":"\#(page.day)","tags":[],"unsure":[],"me":null,"dates":[],"known":null}]}"#
     }
 
     private func ids(_ store: NoteListStore) -> [String]? {
@@ -59,5 +72,92 @@ import Testing
         await notes.loadMore()
         #expect(!notes.moreFailed)
         #expect(ids(notes) == ["b"])
+    }
+
+    // Break: a note just written missing from the list until its save answers, or taken away again by a read sent before
+    // it was saved.
+    @Test func aNewNoteGoesOnTopAndStays() async {
+        let before = FakeServer.Held(Self.list([Self.note("a")]))
+        let server = FakeServer([Self.list([Self.note("a")]), .held(before)])
+        let notes = store(server)
+        await notes.load()
+        let reading = Task { await notes.load() }
+        await before.sent()
+        let page = notes.newPage()
+        page.type("Words of mine", into: page.lines[0].id)
+        let saving = FakeServer.Held(.json(.ok, Self.answer(page)))
+        server.answers = [.held(saving), .offline]
+        let leaving = Task { await notes.left(page) }
+        await saving.sent()
+        #expect(ids(notes) == [page.id, "a"])
+        before.release()
+        await reading.value
+        saving.release()
+        await leaving.value
+        #expect(ids(notes) == [page.id, "a"])
+        #expect(notes.unsaved.isEmpty)
+    }
+
+    // Break: the crisis screen lost because the page closed before its save answered.
+    @Test func theCrisisScreenShowsForANoteLeftBeforeItsSaveAnswers() async {
+        let server = FakeServer([Self.list([])])
+        let notes = store(server)
+        await notes.load()
+        let page = notes.newPage()
+        page.type("I want to die", into: page.lines[0].id)
+        server.answers = [.json(.ok, Self.answer(page, crisis: true)), Self.list([])]
+        await notes.left(page)
+        #expect(notes.crisisShown)
+        #expect(!page.crisisShown)
+    }
+
+    // Break: Nudge's own tags on a new note not showing until the app is opened again.
+    @Test func aNewNoteIsReadAgainOnceNudgeHasReadIt() async {
+        let server = FakeServer([Self.list([])])
+        let notes = store(server)
+        await notes.load()
+        let page = notes.newPage()
+        page.type("She got the job", into: page.lines[0].id)
+        let read = Self.list([Self.note(page.id, about: ["nova"])])
+        server.answers = [.json(.ok, Self.answer(page)), Self.list([Self.note(page.id)]), read, read]
+        await notes.left(page)
+        await clock.waitForSleepers(1, dueWithin: .seconds(5))
+        clock.advance(by: .seconds(5))
+        #expect(
+            await eventually {
+                guard case .loaded(let list) = notes.state else { return false }
+                return list.notes.first?.lines[0].tags.map(\.friendId) == ["nova"]
+            })
+    }
+
+    // Break: a note saved before the list was first read dropping that read, so the tab spins for good.
+    @Test func aNoteWrittenBeforeTheListIsReadStillReadsIt() async {
+        let first = FakeServer.Held(Self.list([Self.note("a")]))
+        let server = FakeServer([.held(first)])
+        let notes = store(server)
+        let reading = Task { await notes.load() }
+        await first.sent()
+        let page = notes.newPage()
+        page.type("Words of mine", into: page.lines[0].id)
+        server.answers += [.json(.ok, Self.answer(page)), Self.list([Self.note(page.id), Self.note("a")])]
+        await notes.left(page)
+        first.release()
+        await reading.value
+        #expect(ids(notes) == [page.id, "a"])
+    }
+
+    // Break: a note deleted while older ones were on their way coming back with them, or one already here showing twice.
+    @Test func olderNotesNeverBringBackADeletedOneOrShowOneTwice() async {
+        let older = FakeServer.Held(Self.list([Self.note("c"), Self.note("d")]))
+        let server = FakeServer([Self.list([Self.note("a"), Self.note("b")], more: true), .held(older)])
+        let notes = store(server)
+        await notes.load()
+        let reading = Task { await notes.loadMore() }
+        await older.sent()
+        notes.remove("c")
+        server.then(Self.list([Self.note("b"), Self.note("d")]))
+        older.release()
+        await reading.value
+        #expect(ids(notes) == ["a", "b", "d"])
     }
 }

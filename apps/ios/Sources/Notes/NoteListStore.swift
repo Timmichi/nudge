@@ -24,7 +24,8 @@ struct Note: Codable, Equatable, Identifiable {
     }
 }
 
-/// Your notes as one running list, newest first (spec 015).
+/// Your notes as one running list, newest first (spec 015), and the pages opened from it. A note is written and changed on
+/// its own page (`NotePageStore`); one left before its words are saved shows here with them, and stays open until they are.
 @MainActor @Observable final class NoteListStore {
     struct Notes: Equatable {
         var notes: [Note]
@@ -41,14 +42,28 @@ struct Note: Codable, Equatable, Identifiable {
     private(set) var state: State = .loading
     /// The last read of older notes failed: the end of the list shows Try again in place of the spinner.
     private(set) var moreFailed = false
-    /// Reads started. One that ends shows only if no later one has.
+    /// A note left before its save answered has words about suicide or self-harm.
+    var crisisShown = false
+
+    /// Reads started. One that ends shows only if nothing newer has: a later read, or a change here.
     private var reads = 0
     private var shown = 0
+    private var lastChange = 0
+    private var rereading: Task<Void, Never>?
+    /// The pages left with words still being sent, or that couldn't be saved, in the order they were left. Opening one
+    /// again gives back the same page with its words, so a note never has two at once.
+    private var open: [NotePageStore] = []
+    /// The page on screen.
+    private(set) var showing: NotePageStore?
 
     private let api: Client
+    private let clock: any Clock<Duration>
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    init(api: Client) { self.api = api }
+    init(api: Client, clock: any Clock<Duration> = ContinuousClock()) {
+        self.api = api
+        self.clock = clock
+    }
 
     /// The notes read so far; nil until the first read.
     private var list: Notes? { if case .loaded(let list) = state { list } else { nil } }
@@ -64,12 +79,12 @@ struct Note: Codable, Equatable, Identifiable {
         let read = reads
         do {
             let fresh = try await page(before: nil)
-            guard read > shown else { return }
+            guard read > lastChange, read > shown else { return }
             shown = read
             moreFailed = false
             state = .loaded(whole ? fresh : Self.joined(fresh, list))
         } catch {
-            guard !Task.isCancelled, read > shown else { return }
+            guard !Task.isCancelled, read > lastChange, read > shown else { return }
             Self.log.error("GET /v1/notes/list failed: \(String(describing: type(of: error)), privacy: .public)")
             // The end of the list asked for this read, so it offers Try again.
             if whole { moreFailed = true }
@@ -83,8 +98,12 @@ struct Note: Codable, Equatable, Identifiable {
         guard let list else { return await load() }
         guard list.more, let last = list.notes.last else { return }
         moreFailed = false
+        reads += 1
+        let read = reads
         do {
             let older = try await page(before: last.id)
+            // A note deleted or saved here since: this answer may be from before it.
+            guard read > lastChange else { return await loadMore() }
             // The list ends on another note now: its own end reads from there.
             guard var now = self.list, now.notes.last?.id == last.id else { return }
             // One moved by another phone never shows twice.
@@ -117,5 +136,94 @@ struct Note: Codable, Equatable, Identifiable {
             return fresh
         }
         return Notes(notes: fresh.notes + here.notes[(last + 1)...], more: here.more)
+    }
+
+    // MARK: Changing
+
+    /// Puts a note new here, or changed, in its place in the list. A new one goes above the others of its day.
+    func put(_ note: Note) {
+        lastChange = reads
+        guard var list else { return }
+        let at = list.notes.firstIndex { $0.id == note.id }
+        if let at { list.notes.remove(at: at) }
+        if !note.lines.isEmpty {
+            let spot = at ?? list.notes.firstIndex { $0.day <= note.day }
+            // Older than all that's read: it comes with the rest, further down.
+            if let spot { list.notes.insert(note, at: spot) } else if !list.more { list.notes.append(note) }
+        }
+        state = .loaded(list)
+    }
+
+    /// Takes a deleted note off the list at once.
+    func remove(_ id: String) {
+        lastChange = reads
+        guard var list, let at = list.notes.firstIndex(where: { $0.id == id }) else { return }
+        list.notes.remove(at: at)
+        state = .loaded(list)
+    }
+
+    // MARK: A note's own page
+
+    /// The notes left whose words didn't save, newest first.
+    var unsaved: [NotePageStore] { open.filter { $0.problem != nil }.sorted { $0.day > $1.day } }
+
+    /// The page to open for a note: the one left with words not saved yet, or a new one.
+    func page(_ note: Note) -> NotePageStore {
+        let page = open.first { $0.id == note.id } ?? NotePageStore(api: api, note: note, clock: clock)
+        showing = page
+        return page
+    }
+
+    /// A blank page to write a new note on, or one that starts with an example's words.
+    func newPage(_ words: String = "") -> NotePageStore {
+        let page = page(Note(id: UUID().uuidString.lowercased(), day: NudgeDay.of(.now), version: nil, lines: []))
+        page.type(words, into: page.lines[0].id)
+        return page
+    }
+
+    /// Back from a note: the list shows its words at once, while the last of them are sent.
+    func left(_ page: NotePageStore) async {
+        if showing === page { showing = nil }
+        if page.deleted {
+            open.removeAll { $0 === page }
+            remove(page.id)
+            return await readIfUnread()
+        }
+        if !isOpen(page) { open.append(page) }
+        put(page.note)
+        await finish(page)
+        rereadSoon()
+        await load()
+    }
+
+    /// Sends the last words of a page that's been left. One that couldn't save them stays open.
+    private func finish(_ page: NotePageStore) async {
+        await page.finish()
+        // Opened again, or deleted, while they were on their way.
+        guard showing !== page, isOpen(page) else { return }
+        if page.problem == nil { open.removeAll { $0 === page } }
+        if page.crisisShown {
+            page.crisisShown = false
+            crisisShown = true
+        }
+        put(page.note)
+    }
+
+    private func isOpen(_ page: NotePageStore) -> Bool { open.contains { $0 === page } }
+
+    /// A change drops the reads already out. If the list was still waiting for its first, it's read again.
+    private func readIfUnread() async { if list == nil { await load() } }
+
+    /// Nudge's own reading of a new note runs within seconds, and in the next minute for later ones: the list is read
+    /// again then, so its tags show.
+    private func rereadSoon() {
+        rereading?.cancel()
+        rereading = Task { [clock] in
+            for wait in NotePageStore.rereads {
+                try? await clock.sleep(for: wait)
+                guard !Task.isCancelled else { return }
+                await self.load()
+            }
+        }
     }
 }
