@@ -10,6 +10,12 @@ public struct NudgeButton: View {
         case outlined
         /// Setting a nudge or a promise aside ("Not today", "Skip", "Call it off"): white with a soft grey edge, ink-soft words at medium weight.
         case setAside
+        /// One of a question's answers when none is the main one ("Just Tue Nov 24"): white with a soft grey edge, ink
+        /// words, both lines centred (board "Exploring · repeats and new day, no date strips", frames 8 and 10).
+        case choice
+        /// Ends something that comes back, at no cost ("Stop repeating", frame 11): navy, filled. It does nothing for the
+        /// friend, so it's never maroon; nothing is lost, so it's never red.
+        case stop
         /// A calm alternative ("Keep it as it was"): soft grey, filled.
         case soft
         /// A link under the buttons ("Make it a reminder instead"): words only.
@@ -76,11 +82,12 @@ public struct NudgeButton: View {
                     Image(systemName: systemImage).font(font).accessibilityHidden(true)
                 }
                 if let detail {
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: kind == .choice ? .center : .leading, spacing: 1) {
                         Text(title).font(font)
-                        Text(detail).font(NudgeFont.caption).foregroundStyle(kind.detail)
+                        Text(detail).font(kind == .choice ? NudgeFont.rowStatus : NudgeFont.caption)
+                            .foregroundStyle(kind.detail)
                     }
-                    .multilineTextAlignment(.leading)
+                    .multilineTextAlignment(kind == .choice ? .center : .leading)
                 } else {
                     Text(title).font(font)
                 }
@@ -110,8 +117,9 @@ private struct NudgeButtonStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(kind.foreground)
             // 52, as drawn (2026-12-15); a quiet text link keeps 44, the least a tap target can be.
-            .frame(minHeight: kind == .quiet ? 44 : tall ? 62 : 52)
-            .padding(.vertical, tall ? NudgeSpace.xs : 0)
+            .frame(minHeight: kind == .quiet ? 44 : !tall ? 52 : kind == .choice ? 46 : 62)
+            // A choice is 62 with this, as drawn; its words keep the room as they wrap.
+            .padding(.vertical, !tall ? 0 : kind == .choice ? NudgeSpace.s : NudgeSpace.xs)
             .padding(.horizontal, kind == .quiet ? 0 : NudgeSpace.l)
             .background {
                 switch kind {
@@ -122,23 +130,30 @@ private struct NudgeButtonStyle: ButtonStyle {
                 case .setAside:
                     Capsule().fill(NudgeColor.paper).overlay(
                         Capsule().strokeBorder(NudgeColor.chipEdge, lineWidth: 1.5))
+                case .choice:
+                    choice.fill(NudgeColor.paper).overlay(choice.strokeBorder(NudgeColor.chipEdge, lineWidth: 1.5))
+                case .stop:
+                    Capsule().fill(NudgeColor.toast).overlay(Capsule().strokeBorder(NudgeColor.toastEdge))
                 case .soft: Capsule().fill(NudgeColor.ink.opacity(0.07))
                 case .quiet: EmptyView()
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(kind == .choice ? AnyShape(choice) : AnyShape(Capsule()))
             .opacity(isEnabled ? (pressed ? 0.75 : 1) : 0.4)
             .scaleEffect(pressed && kind != .quiet ? 0.97 : 1)
             .animation(NudgeMotion.settle, value: pressed)
     }
+
+    /// A one-line button's round ends, kept as a choice grows, so words that wrap never reach a capsule's curve.
+    private var choice: RoundedRectangle { RoundedRectangle(cornerRadius: 52 / 2) }
 }
 
 extension NudgeButton.Kind {
     fileprivate var foreground: Color {
         switch self {
-        case .main, .danger: .white
+        case .main, .danger, .stop: .white
         case .outlined: NudgeColor.maroon
-        case .soft: NudgeColor.ink
+        case .soft, .choice: NudgeColor.ink
         case .quiet, .setAside: NudgeColor.inkSoft
         }
     }
@@ -146,8 +161,9 @@ extension NudgeButton.Kind {
     /// A second line's colour: quieter than the title.
     fileprivate var detail: Color {
         switch self {
-        case .main, .danger: .white.opacity(0.85)
+        case .main, .danger, .stop: .white.opacity(0.85)
         case .outlined: NudgeColor.maroon.opacity(0.8)
+        case .choice: NudgeColor.inkSoft
         case .soft, .quiet, .setAside: NudgeColor.inkSoft.opacity(0.8)
         }
     }
@@ -183,6 +199,8 @@ struct NudgeSheetActions: View {
         NudgeSheetActions()
         NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
         NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
+        NudgeButton("Just Tue Nov 24", detail: "Dec 1 and later stay at 6 PM", kind: .choice) {}
+        NudgeButton("Stop repeating", kind: .stop) {}
         NudgeButton("Saving", kind: .main, isLoading: true) {}
         NudgeButton("Can't tap me", kind: .main) {}.disabled(true)
     }

@@ -152,6 +152,7 @@ public struct ComponentsGallery: View {
                 NudgeButton("Saving", isLoading: true) {}
                 NudgeButton("Not available", kind: .main) {}.disabled(true)
                 NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
+                RepeatQuestionStates()
                 Text("Settings groups").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettingsGroup {
                     SettingsRow("Your look", value: "3") {}
@@ -172,6 +173,7 @@ public struct ComponentsGallery: View {
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
                 NudgeButton("Open the sample question", kind: .outlined) { questionShown = true }
+                RepeatQuestionOpeners()
                 NudgeButton("Open the sample promise", kind: .outlined) { promiseShown = true }
                 NudgeButton("Open the consent sheet", kind: .outlined) { consentShown = true }
             }

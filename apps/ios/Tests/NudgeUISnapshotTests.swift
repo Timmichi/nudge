@@ -590,6 +590,22 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeMarkStills(), named: "nudge-mark", .light)
     }
 
+    /// The buttons of the questions about something that repeats (spec 016, rules 7 and 8; board "Exploring · repeats and
+    /// new day, no date strips", frames 8, 10 and 11): a choice between two, one with long words, and Stop repeating
+    /// over Keep it. Break: a choice losing its second line or its centring, long words cut or reaching the edge, or
+    /// Stop repeating turning maroon or red. The sheets themselves are in the PR's simulator screenshots.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func repeatQuestions(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            RepeatQuestionStates(), named: "repeat-questions-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func repeatQuestionsLargestText() async throws {
+        try await assertSnapshot(
+            RepeatQuestionButtons(question: .longMove), named: "repeat-questions-largest-text", .light,
+            typeSize: .accessibility5)
+    }
+
     /// Back on a page inside a sheet (the Day page, 2026-12-16): "‹ Basketball with Sam" where the eyebrow goes.
     /// Break: Back taking more than the eyebrow's height (the title moving down), wrapping to two lines, or turning
     /// maroon or blue instead of ink soft.
