@@ -58,8 +58,9 @@ private struct GrowingPage<Page: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // Under the page, VoiceOver reads only the page, as under a sheet.
-            .accessibilityHidden(shown && isPresented)
+            // Under the page, VoiceOver reads only the page, as under a sheet. With no page this is switched off: `false`
+            // would bring back everything hidden inside it.
+            .accessibilityHidden(true, isEnabled: shown && isPresented)
             .overlay {
                 // While it shrinks away, taps go through to what's under it.
                 if shown { overlay.allowsHitTesting(isPresented) }

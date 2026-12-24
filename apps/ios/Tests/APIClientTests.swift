@@ -19,6 +19,8 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
     private(set) var requests: [HTTPRequest] = []
     /// The body of each request, as text.
     private(set) var bodies: [String] = []
+    /// A whole screen sends several requests at once.
+    private let lock = NSLock()
 
     init(status: HTTPResponse.Status = .ok, json: String) {
         self.status = status
@@ -28,9 +30,12 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
-        requests.append(request)
+        lock.withLock { requests.append(request) }
         // Room for the chat's longest message: 2,000 characters and 10 turns of 2,000.
-        if let body { bodies.append(try await String(collecting: body, upTo: 100_000)) }
+        if let body {
+            let text = try await String(collecting: body, upTo: 100_000)
+            lock.withLock { bodies.append(text) }
+        }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
