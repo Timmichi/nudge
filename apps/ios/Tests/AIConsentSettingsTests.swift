@@ -1,5 +1,6 @@
 import Foundation
 import HTTPTypes
+import NudgeUI
 import OpenAPIRuntime
 import Testing
 
@@ -11,9 +12,9 @@ import Testing
 @MainActor struct AIConsentSettingsTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
-    private static func me(allowed: Bool) -> String {
-        #"{"id":"u1","timeZone":"America/New_York","agentConsent":\#(allowed),"notifications":{"reviewOn":true,"#
-            + #""reviewAt":"20:00","stillOpenOn":true,"stillOpenAt":"18:00","checkInWarningOn":true}}"#
+    private static func me(allowed: Bool, search: Bool = false) -> String {
+        #"{"id":"u1","timeZone":"America/New_York","agentConsent":\#(allowed),"searchConsent":\#(search),"#
+            + #""notifications":{"reviewOn":true,"reviewAt":"20:00","stillOpenOn":true,"stillOpenAt":"18:00","checkInWarningOn":true}}"#
     }
 
     private func store(_ transport: some ClientTransport) -> AIConsentStore {
@@ -25,13 +26,14 @@ import Testing
         ScriptedTransport([(.ok, me(allowed: allowed)), (.noContent, "")])
     }
 
-    /// `allow` in the last body sent.
-    private static func sentAllow(_ transport: ScriptedTransport) -> Bool? {
-        guard let body = transport.bodies.last?.data(using: .utf8),
-            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
-        else { return nil }
-        return json["allow"] as? Bool
+    /// The last body sent.
+    private static func sent(_ transport: ScriptedTransport) -> [String: Any]? {
+        guard let body = transport.bodies.last?.data(using: .utf8) else { return nil }
+        return try? JSONSerialization.jsonObject(with: body) as? [String: Any]
     }
+
+    /// `allow` in the last body sent.
+    private static func sentAllow(_ transport: ScriptedTransport) -> Bool? { sent(transport)?["allow"] as? Bool }
 
     // Break: the switch shows on for someone who never tapped Allow (or off for someone who did), or reads another route.
     @Test(arguments: [true, false]) func showsYourAllowFromMe(_ allowed: Bool) async {
@@ -70,6 +72,37 @@ import Testing
         #expect(Self.sentAllow(transport) == true)
     }
 
+    // "3 for these, the first to name Voyage AI": the server sends notes there only for an Allow on 3. Break: the new
+    // words sent under the old number, so notes are never found by meaning; or 3 sent for words that leave Voyage AI out.
+    @Test func allowSendsTheNumberOfTheWordsNamingVoyage() async {
+        let transport = Self.server(allowed: false)
+        let consent = store(transport)
+        await consent.load()
+        await consent.turn(on: true)
+        await consent.allow()
+        #expect(Self.sent(transport)?["version"] as? Int == 3)
+        #expect(AgentConsentSheet.message.contains("Voyage AI"))
+    }
+
+    // Break: Settings says your notes go to Voyage AI while your Allow is on words that didn't name it, or leaves it out
+    // once you allow the new ones.
+    @Test func namesVoyageOnceYourAllowCoversIt() async {
+        let transport = ScriptedTransport([
+            (.ok, Self.me(allowed: true)), (.noContent, ""), (.noContent, ""),
+        ])
+        let consent = store(transport)
+        await consent.load()
+        #expect(consent.subtitle == "Your words, notes and plans go to Anthropic (Claude)")
+        await consent.turn(on: false)
+        await consent.turn(on: true)
+        await consent.allow()
+        #expect(consent.subtitle.contains("also go to Voyage AI"))
+
+        let covered = store(StubTransport(json: Self.me(allowed: true, search: true)))
+        await covered.load()
+        #expect(covered.subtitle.contains("also go to Voyage AI"))
+    }
+
     // Break: Not now on the sheet turns the switch on anyway, or sends something.
     @Test func notNowLeavesItOff() async {
         let transport = StubTransport(json: Self.me(allowed: false))
@@ -92,6 +125,30 @@ import Testing
         await consent.load()
         #expect(!consent.loadFailed)
         #expect(consent.allowed == true)
+    }
+
+    // Break: Allow tapped in the chat, then Settings opened offline still says "Nothing goes to Anthropic or Voyage AI"
+    // from the read before it (from /code-review).
+    @Test func aReadThatFailsLaterNeverSaysNothingGoes() async {
+        let consent = store(ScriptedTransport([(.ok, Self.me(allowed: false)), (.internalServerError, "")]))
+        await consent.load()
+        #expect(consent.note?.hasPrefix("Nothing goes to Anthropic or Voyage AI.") == true)
+        await consent.load()
+        #expect(consent.loadFailed)
+        #expect(consent.allowed == nil)
+        #expect(consent.note == nil)
+    }
+
+    // Break: the switch turned on just before a read fails, and after Allow the page still says it couldn't check.
+    @Test func allowClearsAFailedRead() async {
+        let consent = store(
+            ScriptedTransport([(.ok, Self.me(allowed: false)), (.internalServerError, ""), (.noContent, "")]))
+        await consent.load()
+        await consent.turn(on: true)
+        await consent.load()
+        await consent.allow()
+        #expect(consent.allowed == true)
+        #expect(!consent.loadFailed)
     }
 
     // Break: an off that didn't save (offline, or refused) shows off, so you think nothing goes to Anthropic when it

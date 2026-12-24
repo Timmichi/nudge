@@ -8,14 +8,12 @@ public struct AgentConsentSheet: View {
     let allow: () -> Void
     let notNow: () -> Void
 
-    /// The spec's words (approved 2026-12-14, what Allow covers 2026-12-16), with talking and sorting your notes added
-    /// for talk first and spec 015 (2026-12-20).
+    /// The spec's words (Tim, 2026-12-23). The chat's card shows them too. What they leave out, like how long Anthropic
+    /// keeps what it's sent, is for the privacy policy.
     public static let message =
-        "Nudge uses AI from Anthropic (Claude) to talk with you about your friends and plans, turn what you say into "
-        + "cards, suggest ideas and texts, sort your notes by who they're about, and each night to suggest nudges for "
-        + "your friends. For that we send Anthropic your words, your friends' first names, your notes, and your recent "
-        + "plans with them (what, when, and how they went). Anthropic doesn't train on it and deletes it within 30 "
-        + "days, unless its safety systems flag it, which it may keep longer."
+        "Nudge uses AI to chat with you, sort and search your notes, and suggest nudges. For that, it sends what you "
+        + "write and save in Nudge, including about your friends, to Anthropic (Claude) and Voyage AI. Neither one "
+        + "trains on it."
 
     /// - Parameter allowing: Allow is on its way to the server: its spinner shows.
     public init(allowing: Bool = false, allow: @escaping () -> Void, notNow: @escaping () -> Void) {
@@ -24,9 +22,10 @@ public struct AgentConsentSheet: View {
         self.notNow = notNow
     }
 
-    /// Which words `message` is (spec 010, "Fixed words"): 1 before talk first, 2 since. Raise it by one with any change
-    /// to `message`. Allow sends it, so the server knows which words you agreed to and asks again when they change.
-    public static let version = 2
+    /// Which words `message` is (spec 010, "Fixed words"): 3 is the first to name Voyage AI, so an Allow on it lets your
+    /// notes about friends go there. Raise it by one with any change to `message`. Allow sends it, so the server knows
+    /// which words you agreed to and asks again when they change.
+    public static let version = 3
 
     public var body: some View {
         NudgeSheet(title: "Let Nudge use AI?", message: Self.message) {

@@ -9,6 +9,8 @@ import os
 @MainActor @Observable final class AIConsentStore {
     /// Allow, as the server has it; nil until it's read (the switch waits for it).
     private(set) var allowed: Bool?
+    /// Your Allow is on the words that name Voyage AI (`searchConsent`, spec 015, "Searching notes").
+    private var coversVoyage = false
     /// The consent sheet is up, after you turned the switch on.
     var sheetShown = false
     /// Allow is on its way to the server: the sheet's button spins.
@@ -18,8 +20,23 @@ import os
     private var turningOff = false
     /// The last change didn't save; the switch went back to what is saved.
     private(set) var saveFailed = false
-    /// GET /v1/me failed: the group says so, with Try again.
+    /// The last GET /v1/me failed: the group says so, with Try again. The switch waits, and nothing says your words
+    /// stay put, since an Allow in the chat may have changed that (from /code-review).
     private(set) var loadFailed = false
+    /// Under the switch's name: who your words go to. An Allow on older words sends nothing to Voyage AI, so it isn't
+    /// named (spec 010, decision 8).
+    var subtitle: String {
+        let anthropic = "Your words, notes and plans go to Anthropic (Claude)"
+        if allowed == true, !coversVoyage { return anthropic }
+        return anthropic + ". Your notes about friends and your note searches also go to Voyage AI."
+    }
+    /// Under the group: what the switch as it is means; nil until Allow is read.
+    var note: String? {
+        guard let allowed else { return nil }
+        return allowed
+            ? "You can turn it off at any time and still make everything by hand."
+            : "Nothing goes to Anthropic or Voyage AI. Nudge asks again the next time you send it a message."
+    }
     private let api: Client
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
@@ -29,14 +46,17 @@ import os
     func load() async {
         guard !saving else { return }
         do {
-            let read = try await api.getMe().ok.body.json.agentConsent
+            let me = try await api.getMe().ok.body.json
             guard !saving else { return }
-            allowed = read
+            allowed = me.agentConsent
+            coversVoyage = me.searchConsent == true
             loadFailed = false
         } catch {
             guard !Task.isCancelled else { return }
             Self.log.error("GET /v1/me failed: \(String(describing: type(of: error)), privacy: .public)")
-            loadFailed = allowed == nil
+            guard !saving else { return }
+            allowed = nil
+            loadFailed = true
         }
     }
 
@@ -71,6 +91,8 @@ import os
             return
         }
         allowed = true
+        coversVoyage = true
+        loadFailed = false
     }
 
     /// Not now on the sheet: nothing is sent, and the switch stays off.

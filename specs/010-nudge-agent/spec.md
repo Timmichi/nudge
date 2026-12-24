@@ -649,10 +649,11 @@ way past, and each has a test.
    is published in Settings › Help and on the App Store page.
    **Settings › Privacy** (Tim, 2026-12-21): a Privacy group with one switch, "Let Nudge use AI", subtitle "Your
    words, notes and plans go to Anthropic (Claude). Your notes about friends and your note searches also go to Voyage
-   AI." (the second sentence only for an Allow on version 3; Tim, 2026-12-23). Off saves Not now at once, with no
-   confirm; under it, "Nothing goes to Anthropic or Voyage AI. Nudge asks again the next time you send it a message."
-   On shows the consent sheet first, and only
-   Allow turns it on ("You can turn it off at any time and still make everything by hand." under it).
+   AI." (while your Allow is on older words, only the first sentence, since nothing goes to Voyage AI; Tim,
+   2026-12-23). Off saves Not now at once, with no confirm; under it, "Nothing goes to Anthropic or Voyage AI. Nudge
+   asks again the next time you send it a message." On shows the consent sheet first, and only Allow turns it on ("You
+   can turn it off at any time and still make everything by hand." under it). When Nudge can't check your Allow, the
+   group says "Couldn't check this. Try again" and never that nothing goes.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Pasted or spoken text is never cut:
    all of it goes in the box, and Send gives the line "Too long for Nudge ·
@@ -745,22 +746,19 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Over the daily limit / AI unavailable:** "Nudge can't answer right now. Your words are still here. Try again later,
   or make it by hand." (The cause may be today's limit, the month's, or Nudge switched off.) The words go back in the box; nothing is saved (Tim, 2026-12-16).
 - **Not now:** "Nudge needs your OK before it reads messages. Your words are still here." The words go back in the box.
-- **Consent sheet** (talk first, with spec 015's tagging): "Nudge uses AI from Anthropic (Claude) to talk with you
-  about your friends and plans, turn what you say into cards, suggest ideas and texts, sort your notes by who they're
-  about, and each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first
-  names, your notes, and your recent plans with them (what, when, and how they went). Anthropic doesn't train on it
-  and deletes it within 30 days, unless its safety systems flag it, which it may keep longer. So you can
-  search notes by meaning, Nudge also sends your notes about friends and your note searches to Voyage AI, a MongoDB
-  company. Voyage AI doesn't train on them and deletes them right after reading them." (Version 3, Tim, 2026-12-23;
-  version 2 ends before "So you can search".) Was: "…to turn what you
-  say into cards, suggest ideas and texts, and each night to suggest nudges for your friends. For that we send
-  Anthropic your words, your friends' first names, what you've noted about them, and your recent plans…". Buttons
-  **Allow** and **Not now**. Settings › Privacy can change it later. Allow sends which words the sheet showed, as a
-  number (1 for the words before talk first, 2 for talk first's, 3 for the ones naming Voyage AI, one more each time the
-  words change; the app's `AgentConsentSheet.version`), and the server keeps it. The chat and the rest of Nudge's AI
-  need 2 or more (`CONSENT_VERSION` in `modules/me/users.ts`): an Allow on older words counts as none, and the chat
-  answers `no_consent`, so the sheet shows the new words (Tim, 2026-12-21). Sending anything to Voyage AI needs 3
-  or more, so an Allow on version 2 keeps the chat and nothing goes to Voyage AI (spec 015, "Searching notes").
+- **Consent sheet** (Tim, 2026-12-23): "Nudge uses AI to chat with you, sort and search your notes, and suggest nudges.
+  For that, it sends what you write and save in Nudge, including about your friends, to Anthropic (Claude) and Voyage
+  AI. Neither one trains on it." Buttons **Allow** and **Not now**. The chat's card shows the same words. Settings ›
+  Privacy can change it later.
+  - What the short words leave out goes in the privacy policy (decision 10), which must be published before real users:
+    Anthropic deletes what it's sent within 30 days, unless its safety systems flag it, which it may keep longer. Voyage
+    AI, a MongoDB company, gets your notes about friends and your note searches, and deletes them right after reading them.
+  - Allow sends which words the sheet showed, as a number (1 for the words before talk first, 2 for talk first's, 3 for
+    these, the first to name Voyage AI, one more each time the words change; the app's `AgentConsentSheet.version`), and
+    the server keeps it. The chat and the rest of Nudge's AI need 2 or more (`CONSENT_VERSION` in
+    `modules/me/users.ts`): an Allow on older words counts as none, and the chat answers `no_consent`, so the sheet
+    shows the new words (Tim, 2026-12-21). Sending anything to Voyage AI needs 3 or more, so an Allow on version 2 keeps
+    the chat and nothing goes to Voyage AI (spec 015, "Searching notes").
 
 **What Allow covers** (Tim, 2026-12-16: "Yeah, this is all fine."; nightly ideas and rerolls added 2026-12-21,
 `docs/decisions/2026-12-21-allow-covers-nightly.md`): the chat, tidying speech, Text drafts, rerolls and the nightly
