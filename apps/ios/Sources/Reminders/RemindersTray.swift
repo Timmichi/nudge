@@ -311,12 +311,13 @@ struct RemindersTray: View {
         }
     }
 
-    /// Sends a change made in the row, after any before it.
-    private func save(_ reminder: ReminderItem, _ send: @escaping () async -> Bool) {
+    /// Sends a change made in the row, at once: the store keeps it in line behind any before it.
+    private func save(_ reminder: ReminderItem, _ change: @escaping () async -> Bool) {
         let before = saves[reminder.id]
+        let sending = Task { await change() }
         let now = Task {
             let earlier = await before?.value ?? true
-            return await send() && earlier
+            return await sending.value && earlier
         }
         saves[reminder.id] = now
         Task {

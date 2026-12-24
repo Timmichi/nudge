@@ -116,6 +116,8 @@ import SwiftUI
     var flying: String?
     /// Reminders ticked, or brought back, that the server doesn't have yet: Today shows each as last swiped.
     var answering: [String: ReminderAnswer] = [:]
+    /// Each reminder's latest turn, answered or not (`takeTurn`).
+    var line: [String: ReminderTurn] = [:]
     /// The Show up now welcome back will ask about, kept on the phone.
     private let showUps: ShowUpMemory
     /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
@@ -638,22 +640,35 @@ import SwiftUI
         if change.reminder == .done, let ticked = board?.reminders.first(where: { $0.id == change.bubbleId }) {
             return await answer(ticked, done: false, undoing: change.changeId)
         }
+        await sendUndo(change)
+    }
+
+    /// In line with what else is sent for a reminder. One that fails says nothing over something newer: a tick, a delete
+    /// or a pill with an Undo of its own.
+    private func sendUndo(_ change: Undo) async {
+        let id = change.bubbleId
+        let turn = change.reminder == nil ? nil : takeTurn(id)
         // The stars it earned go back at once, and come back if the undo can't be saved.
-        await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
-            switch change.reminder {
-            case .done, .newDay:
-                await ReminderCalls.undo(api, id: change.bubbleId, actionId: change.changeId).map { _ in Saving.Saved()
+        await save(
+            "Undo", hiding: nil, bubble: id, stars: -change.stars, turn: turn,
+            again: { [weak self] in await self?.sendUndo(change) },
+            wanted: { turn == nil || !overtaken(id) && pill?.undo?.bubbleId != id },
+            { [api] in
+                switch change.reminder {
+                case .done, .newDay:
+                    await ReminderCalls.undo(api, id: id, actionId: change.changeId).map { _ in Saving.Saved() }
+                case .delete: await ReminderCalls.restore(api, id: id).map { _ in Saving.Saved() }
+                case .made: await ReminderCalls.forget(api, id: id)
+                case .promised: await PromiseCalls.takeBack(api, id: id)
+                case nil: await PromiseCalls.undo(api, id: id, changeId: change.changeId)
                 }
-            case .delete: await ReminderCalls.restore(api, id: change.bubbleId).map { _ in Saving.Saved() }
-            case .made: await ReminderCalls.forget(api, id: change.bubbleId)
-            case .promised: await PromiseCalls.takeBack(api, id: change.bubbleId)
-            case nil: await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
+            },
+            then: { [weak self] _ in
+                guard let self else { return }
+                // Undone, a call-off's "Still want to?" or new day no longer applies.
+                if self.sheet?.promiseId == id { self.sheet = nil }
             }
-        } then: { [weak self] _ in
-            guard let self else { return }
-            // Undone, a call-off's "Still want to?" or new day no longer applies.
-            if self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
-        }
+        )
     }
 
     /// "Couldn't save · Try again": every save that didn't get through, sent again.
@@ -721,10 +736,11 @@ import SwiftUI
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
     /// `again` is what Try again does instead of resending this very save; one no longer `wanted` when it fails says
     /// nothing. `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it saves.
+    /// `turn`: a reminder's place in line, waited for before this is sent, and over once it's answered.
     @discardableResult
     func save<Value: Sendable>(
         _ name: String, hiding: String?, toTomorrow: Bool = false, bubble: String? = nil, stars: Int = 0,
-        again: (() async -> Void)? = nil, wanted: () -> Bool = { true },
+        turn: ReminderTurn? = nil, again: (() async -> Void)? = nil, wanted: () -> Bool = { true },
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
@@ -746,7 +762,9 @@ import SwiftUI
         if let key = bubble ?? hiding, let edits = inPlace[String(key.prefix { $0 != "/" })] { await edits.settle() }
         // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.
         unanswered += 1
+        await turn?.comes()
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
+        turn?.end()
         unanswered -= 1
         if let hiding {
             saving.remove(hiding)
@@ -787,8 +805,9 @@ import SwiftUI
                 (
                     bubble ?? hiding, nil,
                     again ?? { [weak self] in
+                        if let turn { self?.join(turn) }
                         await self?.save(
-                            name, hiding: hiding, toTomorrow: toTomorrow, bubble: bubble, stars: stars,
+                            name, hiding: hiding, toTomorrow: toTomorrow, bubble: bubble, stars: stars, turn: turn,
                             attempt, then: then)
                     }
                 ))

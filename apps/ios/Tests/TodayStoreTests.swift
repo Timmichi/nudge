@@ -449,7 +449,7 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         let answer: Answer
         private let lock = NSLock()
         private var released = false
-        private var waiter: CheckedContinuation<Void, Never>?
+        private var waiters: [CheckedContinuation<Void, Never>] = []
         private var asked = false
 
         init(_ answer: Answer) { self.answer = answer }
@@ -462,10 +462,10 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         func release() {
             let waiting = lock.withLock {
                 released = true
-                defer { waiter = nil }
-                return waiter
+                defer { waiters = [] }
+                return waiters
             }
-            waiting?.resume()
+            for waiter in waiting { waiter.resume() }
         }
 
         fileprivate func wait() async -> Answer {
@@ -473,7 +473,7 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
                 let now = lock.withLock {
                     asked = true
                     if released { return true }
-                    waiter = wake
+                    waiters.append(wake)
                     return false
                 }
                 if now { wake.resume() }
@@ -484,6 +484,7 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
 
     private let lock = NSLock()
     private var queued: [Answer]
+    private var everyRead: Answer?
     private var sent: [(HTTPRequest, String)] = []
 
     /// Adds an answer once the test knows it (a card's ref is its chat item's id).
@@ -495,6 +496,11 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         get { lock.withLock { queued } }
         set { lock.withLock { queued = newValue } }
     }
+    /// What every read of Today gets, once set: a read and a change sent together can't take each other's answer.
+    var today: Answer? {
+        get { lock.withLock { everyRead } }
+        set { lock.withLock { everyRead = newValue } }
+    }
     var requests: [HTTPRequest] { lock.withLock { sent.map(\.0) } }
     var bodies: [String] { lock.withLock { sent.map(\.1) } }
 
@@ -505,6 +511,7 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         if let body { text = try await String(collecting: body, upTo: 10_000) }
         var answer = lock.withLock {
             sent.append((request, text))
+            if let everyRead, request.path == "/v1/today" { return everyRead }
             return queued.isEmpty ? Answer.offline : queued.removeFirst()
         }
         if case .held(let held) = answer { answer = await held.wait() }

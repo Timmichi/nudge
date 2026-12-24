@@ -130,6 +130,176 @@ import Testing
         #expect(asked == 1)
     }
 
+    // From /code-review: ticked while its move is still on its way, the tick is sent after it. Break: the move
+    // reaching the server last, so "Done" shows an Undo the server refuses.
+    @Test func aTickWaitsForASlowMove() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        var done = gym
+        done.done = true
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [.held(slow), Self.answer(done: true)], reads: Self.today([done]))
+        let moving = Task { await store.changeInRow(gym) { $0.happensOn = "2026-12-17" } }
+        await slow.sent()
+        let ticking = Task { await store.markDone(gym) }
+        try await wrongOnesGoOut()
+        #expect(store.board?.reminders.map(\.done) == [true])
+        #expect(changes(server) == ["PATCH /v1/reminders/r1"])
+        slow.release()
+        #expect(await moving.value)
+        await ticking.value
+        #expect(changes(server) == ["PATCH /v1/reminders/r1", "POST /v1/reminders/r1/done"])
+        #expect(store.pill?.kind == .note("Done", detail: "Gym"))
+        #expect(store.pill?.undo?.reminder == .done)
+    }
+
+    // From /code-review: deleted while its new words wait for a slow move, they're sent before the delete. Break: the
+    // words sent for a reminder that's gone, and "Couldn't save that" over the "Deleted" pill and its Undo.
+    @Test func aDeleteWaitsForChangesInLine() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [("2026-12-14", "18:00")])
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let words = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [.held(slow), .held(words), .json(.noContent, "")], reads: Self.today([]))
+        let moving = Task { await store.changeInRow(gym) { $0.happensOn = "2026-12-17" } }
+        await slow.sent()
+        let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
+        let deleting = Task { await store.delete(gym) }
+        try await wrongOnesGoOut()
+        slow.release()
+        #expect(await moving.value)
+        await words.sent()
+        try await wrongOnesGoOut()
+        #expect(changes(server) == ["PATCH /v1/reminders/r1", "PATCH /v1/reminders/r1"])
+        words.release()
+        #expect(await changing.value)
+        #expect(await deleting.value)
+        #expect(changes(server).last == "DELETE /v1/reminders/r1")
+        #expect(store.pill?.undo?.reminder == .delete)
+    }
+
+    // From /code-review: new words typed while a swipe back is still on its way are sent after it, and go out as soon as
+    // it's answered, with Today still being read. Break: the words getting there first, or waiting for the read, where
+    // closing Nudge would lose them.
+    @Test func newWordsWaitForASwipeAndNotForToday() async throws {
+        var gym = reminder(day: "2026-12-14", pings: [])
+        gym.done = true
+        let back = FakeServer.Held(Self.answer(done: false))
+        let reading = FakeServer.Held(Self.today([gym]))
+        let (store, server) = await store(
+            with: [gym], then: [.held(back), Self.answer(done: false)], reads: .held(reading))
+        let swiping = Task { await store.notDone(gym) }
+        await back.sent()
+        let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
+        try await wrongOnesGoOut()
+        #expect(changes(server) == ["POST /v1/reminders/r1/not-done"])
+        back.release()
+        await reading.sent()
+        #expect(await eventually { changes(server).last == "PATCH /v1/reminders/r1" })
+        reading.release()
+        await swiping.value
+        #expect(await changing.value)
+    }
+
+    // From /code-review: swiped back, given new words, then swiped again before any of it is answered: the last swipe
+    // goes after the words. Break: it joining the first swipe, so "Done" shows an Undo the words then end.
+    @Test func aSwipeAfterNewWordsGoesAfterThem() async throws {
+        var gym = reminder(day: "2026-12-14", pings: [])
+        gym.done = true
+        let back = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [.held(back), Self.answer(done: false), Self.answer(done: true)],
+            reads: Self.today([gym]))
+        let first = Task { await store.notDone(gym) }
+        await back.sent()
+        let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
+        try await wrongOnesGoOut()
+        let last = Task { await store.markDone(gym) }
+        try await wrongOnesGoOut()
+        #expect(store.board?.reminders.map(\.done) == [true])
+        back.release()
+        await first.value
+        #expect(await changing.value)
+        await last.value
+        #expect(
+            changes(server)
+                == ["POST /v1/reminders/r1/not-done", "PATCH /v1/reminders/r1", "POST /v1/reminders/r1/done"])
+        #expect(store.pill?.undo?.reminder == .done)
+    }
+
+    // From /code-review: a change sent with Try again is in line again. Break: a tick made meanwhile getting there first,
+    // so "Done" shows an Undo the older change then ends.
+    @Test func aTickWaitsForAChangeTriedAgain() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let again = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [.offline, .offline, .offline, .held(again), Self.answer(done: true)],
+            reads: Self.today([gym]))
+        let changing = Task { await store.changeInRow(gym) { $0.details = "Bring shoes" } }
+        for _ in 0..<2 {
+            await clock.waitForSleepers(dueWithin: .seconds(1))
+            clock.advance(by: .seconds(1))
+        }
+        #expect(await !changing.value)
+        let trying = Task { await store.tryAgain() }
+        await again.sent()
+        let ticking = Task { await store.markDone(gym) }
+        try await wrongOnesGoOut()
+        // The three that failed and the one sent again: the tick waits.
+        #expect(changes(server).count == 4)
+        again.release()
+        await trying.value
+        await ticking.value
+        #expect(changes(server).last == "POST /v1/reminders/r1/done")
+        #expect(store.pill?.undo?.reminder == .done)
+    }
+
+    // From /code-review: the server counts an Undo's 10 s from the first time a change got to it. Break: Try again
+    // starting them over, so a change that had been saved all along offers an Undo that's too late.
+    @Test func sentAgainItsTenSecondsHaveStarted() async {
+        let (last, turn) = (ReminderTurn("r1"), ReminderTurn("r1"))
+        last.wait(for: nil)
+        turn.wait(for: last)
+        last.end()
+        await turn.comes()
+        let first = turn.began
+        turn.wait(for: last)
+        await turn.comes()
+        #expect(turn.began == first)
+    }
+
+    // From /code-review: an Undo that's refused after you changed something else on the reminder says so, since the row
+    // stays as it was. Ticked since, "Done" stays. Break: nothing said, or "Couldn't save that" over "Done".
+    @Test(arguments: [false, true]) func anUndoThatFailsSaysSoUnlessTickedSince(ticked: Bool) async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let slow = FakeServer.Held(.json(.conflict, #"{"error":"too_late"}"#))
+        let reading = FakeServer.Held(Self.today([gym]))
+        let (store, server) = await store(
+            with: [gym], then: [.held(slow), Self.answer(done: ticked)], reads: .held(reading))
+        let undoing = Task { await store.undo(TodayStore.Undo(bubbleId: "r1", changeId: "c1", reminder: .newDay)) }
+        await slow.sent()
+        let next = Task {
+            if ticked { await store.markDone(gym) } else { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
+        }
+        try await wrongOnesGoOut()
+        slow.release()
+        #expect(await eventually { changes(server).count == 2 && (!ticked || store.pill != nil) })
+        reading.release()
+        await undoing.value
+        _ = await next.value
+        #expect(
+            store.pill?.kind
+                == (ticked ? .note("Done", detail: "Gym") : .note("Couldn't save that", detail: "Too late to undo.")))
+    }
+
+    /// What was asked of the server, without Today being read.
+    private func changes(_ server: FakeServer) -> [String] {
+        server.requests.filter { $0.method != .get }.map { "\($0.method.rawValue) \($0.path ?? "")" }
+    }
+
+    /// Time for a request that should have waited its turn to go out.
+    private func wrongOnesGoOut() async throws { try await Task.sleep(for: .milliseconds(50)) }
+
     // Spec 4 and 5: a tick with nothing still to come moves it under Done at once, with the Undo pill; Undo sends the
     // same action id back and it's back to do. Break: Undo going to the bubbles' route, or the row leaving the tray.
     @Test func tickThenUndo() async throws {
@@ -407,14 +577,16 @@ import Testing
             pings: pings.map { .init(day: $0.0, time: $0.1) }, daysLate: daysLate)
     }
 
-    private func store(with reminders: [ReminderItem], then answers: [FakeServer.Answer]) async -> (
-        TodayStore, FakeServer
-    ) {
+    /// `reads`: what every read of Today after the first gets, so `answers` are only for what's changed.
+    private func store(
+        with reminders: [ReminderItem], then answers: [FakeServer.Answer], reads: FakeServer.Answer? = nil
+    ) async -> (TodayStore, FakeServer) {
         let server = FakeServer([Self.today(reminders)] + answers)
         let store = TodayStore(
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }), clock: clock,
             retryPause: .seconds(1))
         await store.load()
+        server.today = reads
         return (store, server)
     }
 
