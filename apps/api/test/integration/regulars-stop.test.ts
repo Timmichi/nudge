@@ -103,6 +103,20 @@ describe("POST /v1/regulars/:id/end", () => {
     expect(await deleted(a)).toEqual([]);
   });
 
+  // "Just today's", restored once its day has ended, while the repeat goes on: it comes back the same way. Break: it
+  // leaves Recently deleted and is in no list.
+  it("puts one you deleted by itself back in the tray when you restore it the day after", async () => {
+    const a = await signedUp("America/New_York");
+    await vitamins(a);
+    const [todays] = await tray(a);
+    expect((await call(a, "DELETE", `/v1/reminders/${todays?.id ?? ""}`)).statusCode).toBeLessThan(300);
+    at("2026-12-16T15:00:00Z");
+    const [next] = await tray(a);
+    const back = await call(a, "POST", `/v1/reminders/${todays?.id ?? ""}/restore`);
+    expect(back.json()).not.toHaveProperty("repeat");
+    expect((await tray(a)).map((reminder) => reminder.id)).toEqual([todays?.id, next?.id]);
+  });
+
   // While they're in Recently deleted, so are their reminders. Break: a stopped repeat's week back with them, or Undo
   // bringing back reminders for someone you deleted.
   it("leaves a repeat alone while its friend is in Recently deleted", async () => {

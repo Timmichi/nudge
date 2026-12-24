@@ -165,7 +165,7 @@ export async function testAccounts(
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagingRoutes,
-    nudges: { maker: createNudgeMaker(pool, null, { pretendDays: stagingRoutes }), days: pretendDays(pool) },
+    nudges: { maker: createNudgeMaker(pool, null, { pretendDays: stagingRoutes }), days: pretendDays(pool, makeDates) },
     checkIns: checkInStore(pool, { pretendDays: stagingRoutes }),
     readSoon: (userId) => readAsked.push(userId),
   });

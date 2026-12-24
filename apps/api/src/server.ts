@@ -137,7 +137,7 @@ const app = buildApp(
           },
     commit: buildCommit(process.env),
     stagingRoutes,
-    nudges: { maker: nudges, days: pretendDays(pool) },
+    nudges: { maker: nudges, days: pretendDays(pool, makeDates) },
     checkIns,
     ready: async () => {
       const missing = await databaseReady();

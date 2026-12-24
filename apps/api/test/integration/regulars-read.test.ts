@@ -112,4 +112,23 @@ describe("GET /v1/regulars", () => {
     on(18);
     expect(await recent(a, june)).toEqual({ done: 0, of: 1 });
   });
+
+  // "Each rule once, with who, its repeat and its next date", the day it's on now. Break: `next` as the date a moved one
+  // was made for, the repeat gone from the list before its last one's new day, or a far one hiding a nearer date.
+  it("says a moved one's new day is next, unless another date comes first", async () => {
+    const a = await signedUp("America/New_York");
+    const [june, noah] = [await friend(a, "June"), await friend(a, "Noah")];
+    const move = async (day: string) => {
+      expect((await call(a, "POST", `/v1/reminders/${await todays(a)}/new-day`, { day, actionId: randomUUID() })).statusCode).toBe(200);
+    };
+    await make(a, [june], "Call June", { every: "week", weekdays: [1], startsOn: "2026-12-14", endsOn: "2026-12-14" });
+    await move("2026-12-16");
+    await make(a, [noah], "Call Noah", { every: "month", monthDay: 14, startsOn: "2026-12-14" });
+    await move("2027-01-20");
+    expect((await listed(a, noah)).map(({ next }) => next)).toEqual(["2027-01-14"]);
+    on(15);
+    expect((await listed(a, june)).map(({ next }) => next)).toEqual(["2026-12-16"]);
+    on(17);
+    expect(await listed(a, june)).toEqual([]);
+  });
 });

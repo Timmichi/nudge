@@ -43,7 +43,8 @@ promises, the same rules and code, built once); this file holds only the current
    today. Today's date never changes day, as for any promise on its day.
 8. **Stop it.** Deleting a repeating reminder asks "Just today's" or "Stop repeating": the first deletes that one
    reminder, the second ends the rule and deletes its open reminders, with Undo; finished ones stay as they are
-   (Tim, 2026-12-23). Recently deleted then has today's only, and it comes back as a reminder that doesn't repeat. A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
+   (Tim, 2026-12-23). Recently deleted then has today's only, and it comes back as a reminder that doesn't repeat. So does
+   one you deleted by itself, once its day has ended. A repeating promise has Stop repeating on its card: the dates after today go, today's and earlier stay as they are, never a miss, with
    Undo for 10 s. Today's stays because calling off a promise on its day breaks it, and stopping can't be a way
    around that.
 9. **See them in Coming up.** Repeating is one line at the top ("Repeating · 3"), opened in place: each rule once,
@@ -127,3 +128,9 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 - A date you moved onto a day a new repeat names counts as that day's own from then on, so changing the repeat back
   puts it on its old day again.
 - One check-in row for several missed dates of one rule ("Call Mom · Mon, Tue, Wed").
+- Un-ticking one you finished before its repeat changed opens it with its old words; after Stop repeating it doesn't
+  say it repeated, and it goes when its day ends.
+- A date you deleted, restored after its repeat changed, has its old words, time and day.
+- Days a friend was in Recently deleted count as missed in "Done 5 of the last 7 days".
+- A stopped repeat's words stay in the database until you delete your account; Recently deleted wipes only its
+  reminders.
