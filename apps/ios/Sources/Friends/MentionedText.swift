@@ -133,7 +133,8 @@ struct MentionedText: Equatable, Codable {
         /// How many letters of the names it touches go beyond the change itself.
         private func extra(_ marks: [Mark]) -> Int {
             let touched = marks.filter { touches($0) }
-            return touched.reduce(removed) { NSUnionRange($0, $1.range) }.length - removed.length        }
+            return touched.reduce(removed) { NSUnionRange($0, $1.range) }.length - removed.length
+        }
 
         /// Whether it takes letters out of the name, or puts some between them. Right before or after it doesn't count.
         func touches(_ mark: Mark) -> Bool {
