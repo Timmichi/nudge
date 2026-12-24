@@ -32,7 +32,7 @@ export interface Regular {
   dates: { day: string; done: boolean }[];
 }
 
-const DAYS_AHEAD = 7;
+export const DAYS_AHEAD = 7;
 
 export interface Row {
   id: string;

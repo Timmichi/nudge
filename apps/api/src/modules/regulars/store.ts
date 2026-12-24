@@ -7,6 +7,7 @@ import { startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
 import { addDays } from "../../rules/today.js";
 import { allYourFriends } from "../promises/store.js";
 import type { Db } from "../reminders/store.js";
+import { changeRegular, repeatColumns, type ChangedRegular, type RegularChange } from "./change.js";
 import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
 import { nextOf } from "./shape.js";
 
@@ -26,6 +27,8 @@ export type MadeRegular = { status: "made" | "resent"; regular: Regular } | { st
 export interface RegularStore {
   // Saves a repeating reminder and makes its dates. A resend with the same actionId answers the one already made.
   make(person: Person, now: Date, sent: NewRegular): Promise<MadeRegular>;
+  // Changes the rule, today's reminder if it's still open and every later one (change.ts).
+  change(person: Person, now: Date, id: string, sent: RegularChange): Promise<ChangedRegular>;
   // The first date still to do after the one this reminder was made for, or from today when that one is over; null when
   // its repeat has none, or it isn't yours.
   next(userId: string, reminderId: string, today: string): Promise<string | null>;
@@ -58,12 +61,7 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
            select made.id, made.user_id, f from made, unnest($14::uuid[]) as f`,
           [
             person.id,
-            repeat.every,
-            repeat.every === "week" ? repeat.interval : 1,
-            repeat.every === "week" ? repeat.weekdays : null,
-            repeat.every === "month" ? repeat.monthDay : null,
-            repeat.startsOn,
-            repeat.endsOn,
+            ...repeatColumns(repeat),
             sent.text,
             sent.details,
             sent.remind.time,
@@ -79,6 +77,8 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
         return { status: "made", regular };
       });
     },
+
+    change: (person, now, id, sent) => changeRegular(pool, person, now, id, sent),
 
     async next(userId, reminderId, today) {
       const one = await pool.query<{ id: string; day: string }>(

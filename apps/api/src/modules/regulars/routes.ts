@@ -7,6 +7,7 @@ import type { UserStore } from "../me/users.js";
 import { Details, NotFound } from "../promises/routes.js";
 import { What } from "../reminders/routes.js";
 import { Clock } from "../reminders/shape.js";
+import type { Regular } from "./dates.js";
 import { present, RegularShape, repeatOf, RepeatShape, RulePingShape } from "./shape.js";
 import type { RegularStore } from "./store.js";
 
@@ -24,6 +25,10 @@ const NewRegular = z.object({
   // Left out: on, with the default pings.
   remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).max(20).optional() }).optional(),
 });
+const ChangeRegular = NewRegular.omit({ actionId: true, makes: true })
+  .partial()
+  // Fields to empty: time (any time).
+  .extend({ remove: z.array(z.enum(["time"])).max(1).optional() });
 // past_day: it starts before today in your time zone.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_day"]) });
 // The dates made so far, today to 7 days ahead.
@@ -33,7 +38,12 @@ const MadeRegular = z.object({ regular: RegularShape, dates: z.array(z.string())
 // never 403.
 export function regularRoutes(regulars: RegularStore, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
-    app.withTypeProvider<ZodTypeProvider>().post(
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+    const answer = (regular: Regular, today: string): z.infer<typeof MadeRegular> => ({
+      regular: present(regular, today),
+      dates: regular.dates.map((date) => date.day),
+    });
+    routes.post(
       "/v1/regulars",
       {
         schema: {
@@ -68,8 +78,49 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
         });
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (made.status !== "made" && made.status !== "resent") return reply.code(400).send({ error: made.status });
-        const answer = { regular: present(made.regular, todayFor(account, now).date), dates: made.regular.dates.map((date) => date.day) };
-        return reply.code(made.status === "made" ? 201 : 200).send(answer);
+        return reply.code(made.status === "made" ? 201 : 200).send(answer(made.regular, todayFor(account, now).date));
+      },
+    );
+
+    routes.patch(
+      "/v1/regulars/:id",
+      {
+        schema: {
+          operationId: "changeRegular",
+          summary: "Change a repeating reminder",
+          description:
+            "Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later " +
+            "one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time " +
+            "and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never " +
+            "ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand " +
+            "keeps its day while the repeat still names its date. Sending the same change again changes nothing more. 400 past_day when " +
+            "repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or " +
+            "the friend isn't yours, or it has stopped.",
+          security: [{ bearerAuth: [] }],
+          params: z.object({ id: z.string() }),
+          body: ChangeRegular,
+          response: { 200: MadeRegular, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const { friendIds, text, details, time, remind, remove = [], ...body } = request.body;
+        const repeat = body.repeat === undefined ? undefined : repeatOf(body.repeat);
+        const noTime = remove.includes("time");
+        if (repeat === null || (noTime && time !== undefined)) return reply.code(400).send({ error: "bad_request" });
+        const now = clock();
+        const changed = await regulars.change(account, now, request.params.id, {
+          friendId: friendIds === undefined ? undefined : (friendIds[0] ?? null),
+          text,
+          details,
+          time: noTime ? null : time,
+          repeat,
+          remind: remind === undefined ? undefined : { on: remind.on, pings: remind.pings ?? null },
+        });
+        if (changed.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (changed.status !== "changed") return reply.code(400).send({ error: changed.status });
+        return answer(changed.regular, todayFor(account, now).date);
       },
     );
   };

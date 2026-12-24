@@ -28946,6 +28946,504 @@ internal enum Operations {
             }
         }
     }
+    /// Change a repeating reminder
+    ///
+    /// Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day while the repeat still names its date. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or the friend isn't yours, or it has stopped.
+    ///
+    /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
+    /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
+    internal enum changeRegular {
+        internal static let id: Swift.String = "changeRegular"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.changeRegular.Input.Path
+            /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.changeRegular.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.changeRegular.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.changeRegular.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/friendIds`.
+                    internal var friendIds: [Swift.String]?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/text`.
+                    internal var text: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/details`.
+                    internal var details: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/time`.
+                    internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/repeat`.
+                    internal struct _repeatPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/repeat/value1`.
+                        internal var value1: Components.Schemas.RepeatInput
+                        /// Creates a new `_repeatPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        internal init(value1: Components.Schemas.RepeatInput) {
+                            self.value1 = value1
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                        }
+                        internal func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/repeat`.
+                    internal var _repeat: Operations.changeRegular.Input.Body.jsonPayload._repeatPayload?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind`.
+                    internal struct remindPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind/on`.
+                        internal var on: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind/pingsPayload`.
+                        internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind/pingsPayload/daysBefore`.
+                            internal var daysBefore: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind/pingsPayload/time`.
+                            internal var time: Swift.String
+                            /// Creates a new `pingsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - daysBefore:
+                            ///   - time:
+                            internal init(
+                                daysBefore: Swift.Int,
+                                time: Swift.String
+                            ) {
+                                self.daysBefore = daysBefore
+                                self.time = time
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case daysBefore
+                                case time
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind/pings`.
+                        internal typealias pingsPayload = [Operations.changeRegular.Input.Body.jsonPayload.remindPayload.pingsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind/pings`.
+                        internal var pings: Operations.changeRegular.Input.Body.jsonPayload.remindPayload.pingsPayload?
+                        /// Creates a new `remindPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - on:
+                        ///   - pings:
+                        internal init(
+                            on: Swift.Bool,
+                            pings: Operations.changeRegular.Input.Body.jsonPayload.remindPayload.pingsPayload? = nil
+                        ) {
+                            self.on = on
+                            self.pings = pings
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case on
+                            case pings
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remind`.
+                    internal var remind: Operations.changeRegular.Input.Body.jsonPayload.remindPayload?
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/removePayload`.
+                    internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case time = "time"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remove`.
+                    internal typealias removePayload = [Operations.changeRegular.Input.Body.jsonPayload.removePayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remove`.
+                    internal var remove: Operations.changeRegular.Input.Body.jsonPayload.removePayload?
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - friendIds:
+                    ///   - text:
+                    ///   - details:
+                    ///   - time:
+                    ///   - _repeat:
+                    ///   - remind:
+                    ///   - remove:
+                    internal init(
+                        friendIds: [Swift.String]? = nil,
+                        text: Swift.String? = nil,
+                        details: Swift.String? = nil,
+                        time: Swift.String? = nil,
+                        _repeat: Operations.changeRegular.Input.Body.jsonPayload._repeatPayload? = nil,
+                        remind: Operations.changeRegular.Input.Body.jsonPayload.remindPayload? = nil,
+                        remove: Operations.changeRegular.Input.Body.jsonPayload.removePayload? = nil
+                    ) {
+                        self.friendIds = friendIds
+                        self.text = text
+                        self.details = details
+                        self.time = time
+                        self._repeat = _repeat
+                        self.remind = remind
+                        self.remove = remove
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case friendIds
+                        case text
+                        case details
+                        case time
+                        case _repeat = "repeat"
+                        case remind
+                        case remove
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/content/application\/json`.
+                case json(Operations.changeRegular.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.changeRegular.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                path: Operations.changeRegular.Input.Path,
+                headers: Operations.changeRegular.Input.Headers = .init(),
+                body: Operations.changeRegular.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/200/content/json/regular`.
+                        internal var regular: Components.Schemas.Regular
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/200/content/json/dates`.
+                        internal var dates: [Swift.String]
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - regular:
+                        ///   - dates:
+                        internal init(
+                            regular: Components.Schemas.Regular,
+                            dates: [Swift.String]
+                        ) {
+                            self.regular = regular
+                            self.dates = dates
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case regular
+                            case dates
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/200/content/application\/json`.
+                    case json(Operations.changeRegular.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeRegular.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeRegular.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeRegular.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.changeRegular.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.changeRegular.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                            case past_day = "past_day"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/400/content/json/error`.
+                        internal var error: Operations.changeRegular.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeRegular.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/400/content/application\/json`.
+                    case json(Operations.changeRegular.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeRegular.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeRegular.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeRegular.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.changeRegular.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.changeRegular.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/401/content/json/error`.
+                        internal var error: Operations.changeRegular.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeRegular.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/401/content/application\/json`.
+                    case json(Operations.changeRegular.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeRegular.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeRegular.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeRegular.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.changeRegular.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.changeRegular.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/404/content/json/error`.
+                        internal var error: Operations.changeRegular.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeRegular.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/responses/404/content/application\/json`.
+                    case json(Operations.changeRegular.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeRegular.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeRegular.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeRegular.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.changeRegular.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.changeRegular.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.

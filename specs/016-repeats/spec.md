@@ -37,6 +37,7 @@ promises, the same rules and code, built once); this file holds only the current
    it). A repeating promise needs a friend, like every promise; one just for you is a repeating reminder.
 7. **Change it.** Changing a repeating reminder (a new time, new words, a new repeat) changes the rule, so today's
    reminder if it's still open and every later one, with no question; finished ones keep what they said.
+   One you moved by itself keeps its day and takes the other changes. A new repeat makes the open dates again, today's too.
    A repeating promise's date asks first, with the real day: "Just Tue Dec 22" or "Every Tuesday from now" (Q27). Every Tuesday from now changes the rule and every open date from today on: a date you
    moved by itself keeps its day and takes the other changes; a new repeat (Tue to Thu) remakes the dates after
    today. Today's date never changes day, as for any promise on its day.
@@ -122,4 +123,5 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
 
 - Monthly on a weekday ("Dinner with Mom, 1st Fri"), and "10 times".
 - A repeating promise shared with a friend (v1.1, F15); the month calendar (v1.1, Q27).
+- A date you deleted and then removed with Delete now comes back if you change its repeat in the same week.
 - One check-in row for several missed dates of one rule ("Call Mom · Mon, Tue, Wed").

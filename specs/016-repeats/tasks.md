@@ -21,7 +21,7 @@ Server
   - [x] **S3c.** The tray, Coming up and Done know a repeating reminder.
   - [ ] **S3d.** Change and stop a repeat:
     - [x] one date keeps its day, and never lands on another of its repeat;
-    - [ ] `PATCH /regulars/:id`;
+    - [x] `PATCH /regulars/:id`;
     - [ ] Stop repeating and its Undo;
     - [ ] `fromReminderId`: a saved reminder becomes the first date.
   - [ ] **S3e.** `GET /repeats/preview`, and `GET /regulars` with how it's going.
