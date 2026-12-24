@@ -110,7 +110,7 @@ struct SettingsView: View {
         return VStack(alignment: .leading, spacing: NudgeSpace.s) {
             SettingsGroup("Privacy") {
                 SettingsSwitchRow(
-                    "Let Nudge use AI", subtitle: "Your words, notes and plans go to Anthropic (Claude)",
+                    "Let Nudge use AI", subtitle: aiConsent.subtitle,
                     isOn: Binding {
                         allowed
                     } set: { on in
@@ -129,7 +129,7 @@ struct SettingsView: View {
                 Text(
                     allowed
                         ? "You can turn it off at any time and still make everything by hand."
-                        : "Nothing goes to Anthropic. Nudge asks again the next time you send it a message."
+                        : "Nothing goes to Anthropic or Voyage AI. Nudge asks again the next time you send it a message."
                 )
                 .foregroundStyle(NudgeColor.quiet)
             }
