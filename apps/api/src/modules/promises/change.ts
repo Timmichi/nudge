@@ -8,6 +8,7 @@ import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from ".
 import { placeAllowed, placeFits } from "./routes.js";
 import { inTransaction } from "../../db.js";
 import { addRows, allYourFriends, reread } from "./store.js";
+import { isAnothersDay } from "../regulars/same-day.js";
 import { defaultChoice, movePromiseReminder, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
 
 // A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time or place null removes it.
@@ -37,7 +38,7 @@ export type NudgePromised = Pick<PromiseChanges, "text" | "details" | "countsAs"
 // The answer to a change, or why there's none. changeId: the move, for Undo.
 export type Changed =
   | { status: "changed"; bubble: YourBubble; changeId: string | null }
-  | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" | "bad_request" };
+  | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "same_rule_day" | "bad_place" | "bad_request" };
 
 // Turning a nudge into a promise (POST /v1/bubbles/:id/promise): its day, and anything else that changes.
 // changeId: the promise, for Undo; null for one made before Undo could take it back, or already undone.
@@ -164,6 +165,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           return { status: "locked_on_its_day" };
         }
         if (moves && changes.day !== undefined && changes.day < today) return { status: "past_day" };
+        if (moves && changes.day !== undefined && (await isAnothersDay(db, userId, bubble.id, changes.day))) return { status: "same_rule_day" };
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
         const fields: Record<string, unknown> = { ...place };
