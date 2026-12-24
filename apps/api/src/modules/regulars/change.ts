@@ -6,13 +6,13 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import { allToCome } from "../../rules/reminders.js";
-import { datesBetween, nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
+import { nextDate, pingsOn, startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { allYourFriends } from "../promises/store.js";
 import { addPings, type Db } from "../reminders/store.js";
 import { changePromises } from "./change-promise.js";
 import { byId, makeDates, oneAtATime, type Person, type Regular } from "./dates.js";
-import { writeRule } from "./rule.js";
+import { keepNamed, writeRule, type OpenDate } from "./rule.js";
 
 // Only the fields sent change.
 export interface RegularChange {
@@ -62,7 +62,7 @@ export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: stri
     const rule = { ...before, text: sent.text ?? before.text, details: sent.details ?? before.details, repeat, remind, madeThrough };
     await writeRule(db, person.id, rule, sent.friendIds ?? null);
     const open = await openDates(db, id, today);
-    const kept = remade ? await keepNamed(db, id, open, repeat) : open;
+    const kept = remade ? await keepNamed(db, "reminders", id, open, repeat) : open;
     await db.query(
       `update reminders set what = coalesce($2, what), details = coalesce($3, details),
          friend_id = case when $4 then $5::uuid else friend_id end, undo = undo || '{"ended": true}'
@@ -93,13 +93,6 @@ async function hasTodays(db: Db, id: string, today: string): Promise<boolean> {
   return todays.rows.length > 0;
 }
 
-interface OpenDate {
-  id: string;
-  // Its day now, and the repeat's date it was made for.
-  day: string;
-  regularDay: string;
-}
-
 // Its reminders still to do, from today on, locked for the change.
 async function openDates(db: Db, id: string, today: string): Promise<OpenDate[]> {
   const found = await db.query<OpenDate>(
@@ -108,23 +101,4 @@ async function openDates(db: Db, id: string, today: string): Promise<OpenDate[]>
     [id, today],
   );
   return found.rows;
-}
-
-// The open ones that stay under a new repeat: those on its dates, and any you moved, unless it now ends before them. The
-// others go for good. One you moved onto a day it now names becomes that date's, so its old date can be made again; of
-// two on one day, only the first does.
-async function keepNamed(db: Db, id: string, open: OpenDate[], repeat: Repeat): Promise<OpenDate[]> {
-  const named = new Set(open.flatMap((date) => datesBetween(repeat, date.day, date.day)));
-  const ended = (day: string) => repeat.endsOn !== null && day > repeat.endsOn;
-  const stays = (date: OpenDate) => (date.day === date.regularDay ? named.has(date.day) : !(ended(date.day) && ended(date.regularDay)));
-  await db.query("delete from reminders where id = any($1::uuid[])", [open.filter((date) => !stays(date)).map((date) => date.id)]);
-  const kept = open.filter(stays);
-  await db.query(
-    `update reminders set regular_day = day where id in (
-       select distinct on (r.day) r.id from reminders r where r.id = any($1::uuid[]) and r.day <> r.regular_day
-         and not exists (select 1 from reminders other where other.regular_id = $2 and other.regular_day = r.day)
-       order by r.day, r.regular_day)`,
-    [kept.filter((date) => named.has(date.day)).map((date) => date.id), id],
-  );
-  return kept;
 }

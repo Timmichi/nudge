@@ -75,6 +75,39 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
     expect(await lines(a)).toEqual(["18 Swim call", "21 Swim call"]);
   });
 
+  // "A new repeat (Tue to Thu) remakes the dates after today. Today's date never changes day." Break: today's promise gone
+  // or moved, a moved one put back or doubled, or a kept one gone with its stars.
+  it("makes the dates after today again for a new repeat", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await gym(a, [await friend(a, "June")], { repeat: weekly(1, 2, 3) });
+    const [today, tuesday] = [await idOn(a, 14), await idOn(a, 15)];
+    await moved(a, 15, 18);
+    expect((await call(a, "POST", `/v1/bubbles/${await idOn(a, 16)}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
+    const thursdays = await changed(a, id, { repeat: weekly(4) });
+    expect(thursdays).toMatchObject({ regular: { words: "Every Thu" }, dates: ["2026-12-14", "2026-12-16", "2026-12-17", "2026-12-18"] });
+    expect(await idOn(a, 14)).toBe(today);
+    const daily = await changed(a, id, { repeat: { every: "day", startsOn } });
+    expect(daily.dates).toEqual([14, 15, 16, 17, 18, 19, 20, 21].map((day) => `2026-12-${String(day)}`));
+    expect([await idOn(a, 14), await idOn(a, 18)]).toEqual([today, tuesday]);
+  });
+
+  // On Monday, Tuesdays become Mondays: with today as its first date there's one today, as on a new repeat; first date
+  // unchanged, it starts next Monday. Break: today's promise missing, or one appearing that nobody asked for.
+  it("makes one today only when it's told to start today", async () => {
+    const a = await signedUp("America/New_York");
+    const june = await friend(a, "June");
+    const later = await gym(a, [june], { repeat: { ...weekly(2), startsOn: "2026-12-15" } });
+    expect((await changed(a, later, { repeat: weekly(1) })).dates).toEqual(["2026-12-14", "2026-12-21"]);
+    const id = await gym(a, [june], { repeat: weekly(3) });
+    accounts.clock.now = new Date("2026-12-15T15:00:00Z");
+    // Only today is left before it ends, and today has no promise of it to keep: refused, or the repeat would be over.
+    expect((await change(a, id, { repeat: { ...weekly(2), endsOn: "2026-12-15" } })).statusCode).toBe(400);
+    expect((await changed(a, id, { repeat: weekly(2) })).dates).toEqual(["2026-12-22"]);
+    // With one today, ending it today keeps that one.
+    const today = await gym(a, [june], { repeat: { ...weekly(2), startsOn: "2026-12-15" } });
+    expect((await changed(a, today, { repeat: { ...weekly(2), startsOn: "2026-12-15", endsOn: "2026-12-15" } })).dates).toEqual(["2026-12-15"]);
+  });
+
   // "Before its day … nobody is taken off on its day" (specs/005-promises). Break: Noah taken off today's promise, so its
   // miss with him never counts, left on later ones, or lost for good because he's in Recently deleted.
   it("changes who it's with, and keeps everyone on today's", async () => {
@@ -150,6 +183,8 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
     for (const body of [{ friendIds: [] }, { friendIds: [june, june] }, { text: "a".repeat(41) }, { place: "The Y" }]) {
       expect(await refused({ details: "Bring shoes", ...body })).toEqual(bad);
     }
+    expect(await refused({ repeat: { ...weekly(2), endsOn: "2026-12-14" } })).toEqual(bad);
+    expect(await refused({ repeat: { ...weekly(2), startsOn: "2026-12-13" } })).toEqual([400, "past_day"]);
     expect(await refused({ friendIds: [await friend(b, "Noah")] })).toEqual([404, "not_found"]);
     expect(await lines(a)).toEqual(["15 Gym call"]);
     const reminder = { actionId: randomUUID(), makes: "reminder", friendIds: [], text: "Take vitamins", repeat: weekly(2) };

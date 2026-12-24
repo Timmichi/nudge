@@ -34,7 +34,7 @@ Server
   - [x] **S4b.** A promise says its repeat, and `GET /regulars` lists a friend's.
   - [x] **S4c.** Each date's reminder follows the rule's Remind me.
   - [x] **S4d.** `PATCH /regulars/:id` for a promise: its words, time, place, kind and friends.
-  - [ ] **S4e.** The same with a new repeat (Tue to Thu).
+  - [x] **S4e.** The same with a new repeat (Tue to Thu).
   - [ ] **S4f.** `fromBubbleId`: a saved promise becomes the first date.
 - [ ] **S5. Skip, stop and the counts.** Shows: the second skip in a row answers `askToEnd`; Stop repeating keeps
   today's date and Undo brings the rest back; three Tuesdays kept, skipped and broken score like three hand-made

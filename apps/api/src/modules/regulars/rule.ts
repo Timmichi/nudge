@@ -1,6 +1,6 @@
-// Writing a repeat's rule as it is after a change (specs/016-repeats, 7), for reminders (change.ts) and promises
-// (change-promise.ts).
-import type { Repeat } from "../../rules/repeats.js";
+// Writing a repeat's rule as it is after a change, and which of its open dates stay under a new repeat (specs/016-repeats,
+// 7). Reminders (change.ts) and promises (change-promise.ts) share both.
+import { datesBetween, type Repeat } from "../../rules/repeats.js";
 import type { Db } from "../reminders/store.js";
 import type { Regular } from "./dates.js";
 
@@ -31,4 +31,33 @@ export async function writeRule(db: Db, userId: string, rule: Omit<Regular, "fri
      select $1, $2, friend, now() + make_interval(secs => n / 1000.0) from unnest($3::uuid[]) with ordinality as given(friend, n)`,
     [id, userId, friendIds],
   );
+}
+
+export interface OpenDate {
+  id: string;
+  // Its day now, and the repeat's date it was made for.
+  day: string;
+  regularDay: string;
+  // It stays whatever the new repeat says.
+  stays?: boolean;
+}
+
+// The open ones that stay under a new repeat: those on its dates, and any you moved, unless it now ends before them. The
+// others go for good. One you moved onto a day it now names becomes that date's, so its old date can be made again; of
+// two on one day, only the first does.
+export async function keepNamed<T extends OpenDate>(db: Db, table: "reminders" | "bubbles", id: string, open: T[], repeat: Repeat): Promise<T[]> {
+  const named = new Set(open.flatMap((date) => datesBetween(repeat, date.day, date.day)));
+  const ended = (day: string) => repeat.endsOn !== null && day > repeat.endsOn;
+  const stays = (date: T) =>
+    date.stays === true || (date.day === date.regularDay ? named.has(date.day) : !(ended(date.day) && ended(date.regularDay)));
+  await db.query(`delete from ${table} where id = any($1::uuid[])`, [open.filter((date) => !stays(date)).map((date) => date.id)]);
+  const kept = open.filter(stays);
+  await db.query(
+    `update ${table} set regular_day = day where id in (
+       select distinct on (r.day) r.id from ${table} r where r.id = any($1::uuid[]) and r.day <> r.regular_day
+         and not exists (select 1 from ${table} other where other.regular_id = $2 and other.regular_day = r.day)
+       order by r.day, r.regular_day)`,
+    [kept.filter((date) => named.has(date.day)).map((date) => date.id), id],
+  );
+  return kept;
 }
