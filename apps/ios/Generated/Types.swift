@@ -442,7 +442,7 @@ internal protocol APIProtocol: Sendable {
     func saveDevice(_ input: Operations.saveDevice.Input) async throws -> Operations.saveDevice.Output
     /// Make a repeating reminder
     ///
-    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). 400 past_day when it starts before today, bad_request when it ends before its first date; 404 when the friend isn't yours.
+    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend or the reminder isn't yours, or the reminder is a promise's or deleted.
     ///
     /// - Remark: HTTP `POST /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
@@ -1581,7 +1581,7 @@ extension APIProtocol {
     }
     /// Make a repeating reminder
     ///
-    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). 400 past_day when it starts before today, bad_request when it ends before its first date; 404 when the friend isn't yours.
+    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend or the reminder isn't yours, or the reminder is a promise's or deleted.
     ///
     /// - Remark: HTTP `POST /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.

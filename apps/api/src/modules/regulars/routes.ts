@@ -24,8 +24,10 @@ const NewRegular = z.object({
   repeat: RepeatShape,
   // Left out: on, with the default pings.
   remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).max(20).optional() }).optional(),
+  // Your saved reminder that becomes the first date.
+  fromReminderId: z.string().optional(),
 });
-const ChangeRegular = NewRegular.omit({ actionId: true, makes: true })
+const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminderId: true })
   .partial()
   // Fields to empty: time (any time).
   .extend({ remove: z.array(z.enum(["time"])).max(1).optional() });
@@ -56,8 +58,10 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
             "repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a " +
             "clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it " +
             "starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat " +
-            "already made (200). 400 past_day when it starts before today, bad_request when it ends before its first date; " +
-            "404 when the friend isn't yours.",
+            "already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in " +
+            "place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, " +
+            "bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend " +
+            "or the reminder isn't yours, or the reminder is a promise's or deleted.",
           security: [{ bearerAuth: [] }],
           body: NewRegular,
           response: { 200: MadeRegular, 201: MadeRegular, 400: BadRequest, 401: Unauthorized, 404: NotFound },
@@ -66,7 +70,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { actionId, friendIds, text, details, time, remind, ...body } = request.body;
+        const { actionId, friendIds, text, details, time, remind, fromReminderId, ...body } = request.body;
         const repeat = repeatOf(body.repeat);
         if (repeat === null) return reply.code(400).send({ error: "bad_request" });
         const now = clock();
@@ -77,6 +81,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           details: details ?? "",
           repeat,
           remind: { time: time ?? null, on: remind?.on ?? true, pings: remind?.pings ?? null },
+          fromReminderId: fromReminderId ?? null,
         });
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (made.status !== "made" && made.status !== "resent") return reply.code(400).send({ error: made.status });
