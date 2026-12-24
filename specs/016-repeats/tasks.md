@@ -18,7 +18,7 @@ Server
   with no `daysLate`; Stop repeating; B gets 404.
   - [x] **S3a.** The nightly job makes each rule's dates.
   - [x] **S3b.** `POST /regulars` saves a rule and makes its first dates.
-  - [ ] **S3c.** The tray, Coming up and Done know a repeating reminder.
+  - [x] **S3c.** The tray, Coming up and Done know a repeating reminder.
   - [ ] **S3d.** `PATCH`, Stop repeating and its Undo.
   - [ ] **S3e.** `GET /repeats/preview`, and `GET /regulars` with how it's going.
 - [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:

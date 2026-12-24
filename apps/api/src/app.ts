@@ -206,7 +206,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       findRoutes(config.notes, config.users, config.now)(signedIn);
       defaultPingsRoute(config.users, config.now)(signedIn);
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
-      reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);
+      reminderAnswerRoutes(config.reminders, config.users, config.now, config.regulars)(signedIn);
       deviceRoutes(config.reminders, config.users)(signedIn);
       if (config.regulars !== undefined) regularRoutes(config.regulars, config.users, config.now)(signedIn);
       if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now, readSoon));

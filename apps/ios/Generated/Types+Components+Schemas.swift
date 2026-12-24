@@ -175,6 +175,29 @@ extension Components {
                 case nextRhythm
             }
         }
+        /// - Remark: Generated from `#/components/schemas/RepeatOfOneInput`.
+        internal struct RepeatOfOneInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RepeatOfOneInput/words`.
+            internal var words: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RepeatOfOneInput/regularId`.
+            internal var regularId: Swift.String
+            /// Creates a new `RepeatOfOneInput`.
+            ///
+            /// - Parameters:
+            ///   - words:
+            ///   - regularId:
+            internal init(
+                words: Swift.String,
+                regularId: Swift.String
+            ) {
+                self.words = words
+                self.regularId = regularId
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case words
+                case regularId
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ReminderInput`.
         internal struct ReminderInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ReminderInput/id`.
@@ -232,6 +255,28 @@ extension Components {
             internal var on: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/ReminderInput/done`.
             internal var done: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/repeat`.
+            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ReminderInput/repeat/value1`.
+                internal var value1: Components.Schemas.RepeatOfOneInput
+                /// Creates a new `_repeatPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.RepeatOfOneInput) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/repeat`.
+            internal var _repeat: Components.Schemas.ReminderInput._repeatPayload?
+            /// - Remark: Generated from `#/components/schemas/ReminderInput/next`.
+            internal var next: Swift.String?
             /// Creates a new `ReminderInput`.
             ///
             /// - Parameters:
@@ -247,6 +292,8 @@ extension Components {
             ///   - promiseId:
             ///   - on:
             ///   - done:
+            ///   - _repeat:
+            ///   - next:
             internal init(
                 id: Swift.String,
                 friendId: Swift.String? = nil,
@@ -259,7 +306,9 @@ extension Components {
                 pings: Components.Schemas.ReminderInput.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
-                done: Swift.Bool
+                done: Swift.Bool,
+                _repeat: Components.Schemas.ReminderInput._repeatPayload? = nil,
+                next: Swift.String? = nil
             ) {
                 self.id = id
                 self.friendId = friendId
@@ -273,6 +322,8 @@ extension Components {
                 self.promiseId = promiseId
                 self.on = on
                 self.done = done
+                self._repeat = _repeat
+                self.next = next
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -287,6 +338,8 @@ extension Components {
                 case promiseId
                 case on
                 case done
+                case _repeat = "repeat"
+                case next
             }
         }
         /// - Remark: Generated from `#/components/schemas/BubbleInput`.
@@ -586,6 +639,28 @@ extension Components {
             internal var on: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/done`.
             internal var done: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/repeat`.
+            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminderInput/repeat/value1`.
+                internal var value1: Components.Schemas.RepeatOfOneInput
+                /// Creates a new `_repeatPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.RepeatOfOneInput) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/repeat`.
+            internal var _repeat: Components.Schemas.TrayReminderInput._repeatPayload?
+            /// - Remark: Generated from `#/components/schemas/TrayReminderInput/next`.
+            internal var next: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminderInput/daysLate`.
             internal var daysLate: Swift.Int?
             /// Creates a new `TrayReminderInput`.
@@ -603,6 +678,8 @@ extension Components {
             ///   - promiseId:
             ///   - on:
             ///   - done:
+            ///   - _repeat:
+            ///   - next:
             ///   - daysLate:
             internal init(
                 id: Swift.String,
@@ -617,6 +694,8 @@ extension Components {
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
                 done: Swift.Bool,
+                _repeat: Components.Schemas.TrayReminderInput._repeatPayload? = nil,
+                next: Swift.String? = nil,
                 daysLate: Swift.Int? = nil
             ) {
                 self.id = id
@@ -631,6 +710,8 @@ extension Components {
                 self.promiseId = promiseId
                 self.on = on
                 self.done = done
+                self._repeat = _repeat
+                self.next = next
                 self.daysLate = daysLate
             }
             internal enum CodingKeys: String, CodingKey {
@@ -646,6 +727,8 @@ extension Components {
                 case promiseId
                 case on
                 case done
+                case _repeat = "repeat"
+                case next
                 case daysLate
             }
         }
@@ -1369,6 +1452,29 @@ extension Components {
                 case nextRhythm
             }
         }
+        /// - Remark: Generated from `#/components/schemas/RepeatOfOne`.
+        internal struct RepeatOfOne: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RepeatOfOne/words`.
+            internal var words: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RepeatOfOne/regularId`.
+            internal var regularId: Swift.String
+            /// Creates a new `RepeatOfOne`.
+            ///
+            /// - Parameters:
+            ///   - words:
+            ///   - regularId:
+            internal init(
+                words: Swift.String,
+                regularId: Swift.String
+            ) {
+                self.words = words
+                self.regularId = regularId
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case words
+                case regularId
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Reminder`.
         internal struct Reminder: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Reminder/id`.
@@ -1426,6 +1532,28 @@ extension Components {
             internal var on: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/Reminder/done`.
             internal var done: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Reminder/repeat`.
+            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Reminder/repeat/value1`.
+                internal var value1: Components.Schemas.RepeatOfOne
+                /// Creates a new `_repeatPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.RepeatOfOne) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Reminder/repeat`.
+            internal var _repeat: Components.Schemas.Reminder._repeatPayload?
+            /// - Remark: Generated from `#/components/schemas/Reminder/next`.
+            internal var next: Swift.String?
             /// Creates a new `Reminder`.
             ///
             /// - Parameters:
@@ -1441,6 +1569,8 @@ extension Components {
             ///   - promiseId:
             ///   - on:
             ///   - done:
+            ///   - _repeat:
+            ///   - next:
             internal init(
                 id: Swift.String,
                 friendId: Swift.String? = nil,
@@ -1453,7 +1583,9 @@ extension Components {
                 pings: Components.Schemas.Reminder.pingsPayload,
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
-                done: Swift.Bool
+                done: Swift.Bool,
+                _repeat: Components.Schemas.Reminder._repeatPayload? = nil,
+                next: Swift.String? = nil
             ) {
                 self.id = id
                 self.friendId = friendId
@@ -1467,6 +1599,8 @@ extension Components {
                 self.promiseId = promiseId
                 self.on = on
                 self.done = done
+                self._repeat = _repeat
+                self.next = next
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -1481,6 +1615,8 @@ extension Components {
                 case promiseId
                 case on
                 case done
+                case _repeat = "repeat"
+                case next
             }
         }
         /// - Remark: Generated from `#/components/schemas/Bubble`.
@@ -1780,6 +1916,28 @@ extension Components {
             internal var on: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/TrayReminder/done`.
             internal var done: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/repeat`.
+            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TrayReminder/repeat/value1`.
+                internal var value1: Components.Schemas.RepeatOfOne
+                /// Creates a new `_repeatPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                internal init(value1: Components.Schemas.RepeatOfOne) {
+                    self.value1 = value1
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/repeat`.
+            internal var _repeat: Components.Schemas.TrayReminder._repeatPayload?
+            /// - Remark: Generated from `#/components/schemas/TrayReminder/next`.
+            internal var next: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TrayReminder/daysLate`.
             internal var daysLate: Swift.Int?
             /// Creates a new `TrayReminder`.
@@ -1797,6 +1955,8 @@ extension Components {
             ///   - promiseId:
             ///   - on:
             ///   - done:
+            ///   - _repeat:
+            ///   - next:
             ///   - daysLate:
             internal init(
                 id: Swift.String,
@@ -1811,6 +1971,8 @@ extension Components {
                 promiseId: Swift.String? = nil,
                 on: Swift.Bool,
                 done: Swift.Bool,
+                _repeat: Components.Schemas.TrayReminder._repeatPayload? = nil,
+                next: Swift.String? = nil,
                 daysLate: Swift.Int? = nil
             ) {
                 self.id = id
@@ -1825,6 +1987,8 @@ extension Components {
                 self.promiseId = promiseId
                 self.on = on
                 self.done = done
+                self._repeat = _repeat
+                self.next = next
                 self.daysLate = daysLate
             }
             internal enum CodingKeys: String, CodingKey {
@@ -1840,6 +2004,8 @@ extension Components {
                 case promiseId
                 case on
                 case done
+                case _repeat = "repeat"
+                case next
                 case daysLate
             }
         }

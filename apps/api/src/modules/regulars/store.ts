@@ -4,9 +4,11 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import { startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
+import { addDays } from "../../rules/today.js";
 import { allYourFriends } from "../promises/store.js";
 import type { Db } from "../reminders/store.js";
 import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
+import { nextOf } from "./shape.js";
 
 export interface NewRegular {
   actionId: string;
@@ -24,6 +26,9 @@ export type MadeRegular = { status: "made" | "resent"; regular: Regular } | { st
 export interface RegularStore {
   // Saves a repeating reminder and makes its dates. A resend with the same actionId answers the one already made.
   make(person: Person, now: Date, sent: NewRegular): Promise<MadeRegular>;
+  // The first date still to do after the one this reminder was made for, or from today when that one is over; null when
+  // its repeat has none, or it isn't yours.
+  next(userId: string, reminderId: string, today: string): Promise<string | null>;
 }
 
 async function byAction(db: Db, userId: string, actionId: string, today: string): Promise<Regular | null> {
@@ -73,6 +78,18 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
         if (regular === null) throw new Error("a repeat just made can't be read");
         return { status: "made", regular };
       });
+    },
+
+    async next(userId, reminderId, today) {
+      const one = await pool.query<{ id: string; day: string }>(
+        `select regular_id as id, regular_day::text as day from reminders where id = $2 and user_id = $1 and regular_id is not null`,
+        [userId, reminderId],
+      );
+      if (one.rows[0] === undefined) return null;
+      const { id, day } = one.rows[0];
+      const from = day >= today ? addDays(day, 1) : today;
+      const found = await pool.query<Row>(`${REGULARS} and g.id = $3`, [userId, from, id]);
+      return found.rows[0] === undefined ? null : nextOf(regularFrom(found.rows[0]), from);
     },
   };
 }

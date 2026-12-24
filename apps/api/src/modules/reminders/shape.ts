@@ -1,6 +1,7 @@
 // How a reminder reads, in SQL and in the API, in a file of its own so the promises module can read a promise's
 // reminder without importing the reminders routes (which import the promises module).
 import { z } from "zod";
+import { repeatWords } from "../../rules/repeats.js";
 import { sentenceOf } from "../../rules/sentences.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 import type { Reminder, StoredReminder } from "./store.js";
@@ -14,11 +15,14 @@ export const Ping = z.object({ day: z.iso.date(), time: Clock });
 // day (`movedAt`, answers.ts) stay in reminder_pings but aren't read: they were for its old day, so they don't keep it in
 // the tray or move with it again.
 export const reminderColumns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_on::text as "happensOn",
-  r.day::text as day, r.promise_id as "promiseId", r.switched_off_at is null as on, r.done_at is not null as done,
+  r.day::text as day, r.regular_day::text as "regularDay", r.promise_id as "promiseId", r.switched_off_at is null as on, r.done_at is not null as done,
   coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI'),
                                               'sent', p.sent_at is not null) order by p.day, p.time)
             from reminder_pings p where p.reminder_id = r.id
               and (p.sent_at <= (r.undo ->> 'movedAt')::timestamptz) is not true), '[]') as pings,
+  (select json_build_object('id', g.id, 'every', g.every, 'interval', g.interval, 'weekdays', g.weekdays, 'monthDay', g.month_day,
+                            'startsOn', g.starts_on, 'endsOn', g.ends_on)
+   from regulars g where g.id = r.regular_id) as regular,
   ${namesSql("r")} as names, (select b.counts_as from bubbles b where b.id = r.promise_id) as "countsAs"`;
 
 // SQL: the friends a reminder's line names (docs/copy.md, "Names in sentences"), from the reminders row `row`: its own
@@ -52,7 +56,8 @@ export const savedNames = (names: StoredName[]): string[] => names.map((n) => sh
 export const shown = (row: StoredReminder): Reminder => {
   const { id, friendId, what, details, happensOn, day, pings, promiseId, on, done } = row;
   const line = sentenceOf(what, savedNames(row.names), row.countsAs);
-  return { id, friendId, what, ...line, details, happensOn, day, pings, promiseId, on, done };
+  const repeat = row.regular === null ? {} : { repeat: { words: repeatWords(row.regular), regularId: row.regular.id } };
+  return { id, friendId, what, ...line, details, happensOn, day, pings, promiseId, on, done, ...repeat };
 };
 
 export const ReminderShape = z
@@ -72,5 +77,9 @@ export const ReminderShape = z
     promiseId: z.string().nullable(),
     on: z.boolean(),
     done: z.boolean(),
+    // The repeat it is one date of (specs/016-repeats); left out when it doesn't repeat.
+    repeat: z.object({ words: z.string(), regularId: z.string() }).meta({ id: "RepeatOfOne" }).optional(),
+    // Only in the answer to Done: its repeat's next date, for "Next one tomorrow at 9 AM". Left out when there is none.
+    next: z.string().optional(),
   })
   .meta({ id: "Reminder" });
