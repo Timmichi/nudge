@@ -28,6 +28,8 @@ import Testing
         .json(.ok, #"{"crisis":\#(crisis),"# + note(page, words).dropFirst())
     }
 
+    /// An empty list, as it reads before the words here are sent.
+    private static let none = FakeServer.Answer.json(.ok, #"{"notes":[],"more":false}"#)
     private static let changed = FakeServer.Answer.json(.conflict, #"{"error":"changed"}"#)
 
     /// The notes PUT, in order: the id the app made, and whether it says it started from the first version.
@@ -50,7 +52,7 @@ import Testing
         let there = Self.note(page, "Nova got the job")
         let list = FakeServer.Answer.json(.ok, #"{"notes":[\#(there)],"more":false}"#)
         let saved = Self.saved(page, "Nova got the job")
-        server.answers = [Self.changed, .json(.ok, there), saved, saved, list]
+        server.answers = [list, Self.changed, .json(.ok, there), saved, saved, list]
         let later = store(server)
         await later.sendUnsent()
         await later.load()
@@ -59,19 +61,73 @@ import Testing
         #expect(defaults.data(forKey: "notes-ana") == nil)
     }
 
-    // Break: a note that still can't be saved after the app opens again missing from the list, with nothing to say so.
-    @Test func wordsThatStillCantBeSavedShowInTheList() async {
-        let server = FakeServer([])
-        let page = store(server).newPage()
+    // Break: a note left with no signal gone the next time the list is read, or once the app opens again, with nothing to
+    // say so; or never sent.
+    @Test(arguments: [false, true]) func wordsThatStillCantBeSavedShowInTheList(closed: Bool) async {
+        let server = FakeServer([.offline, Self.none])
+        let first = store(server)
+        let page = first.newPage()
         page.type("Nova got the job")
-        let later = store(server)
-        server.answers = [.offline, .json(.ok, #"{"notes":[],"more":false}"#)]
+        await first.left(page)
+        let later = closed ? store(server) : first
+        server.answers = closed ? [Self.none, .offline, Self.none] : [.offline, Self.none]
         await later.sendUnsent()
         await later.load()
         #expect(later.unsaved.map(\.id) == [page.id])
         guard case .loaded(let list) = later.state else { return #expect(Bool(false)) }
         #expect(list.notes.map { $0.lines.map(\.text) } == [["Nova got the job"]])
-        #expect(later.page(list.notes[0]).text == "Nova got the job")
+        let again = later.page(list.notes[0])
+        #expect(again.text == "Nova got the job")
+        server.answers = [.offline, Self.none, Self.saved(page, "Nova got the job")]
+        await later.left(again)
+        await later.sendUnsent()
+        #expect(later.unsaved.isEmpty)
+    }
+
+    // Break: the list waiting for words still being sent when the app opens, so on a slow signal Notes only spins.
+    @Test func theListShowsWhileKeptWordsAreSent() async {
+        let server = FakeServer([])
+        let page = store(server).newPage()
+        page.type("Nova got the job")
+        let slow = FakeServer.Held(Self.saved(page, "Nova got the job"))
+        server.answers = [Self.none, .held(slow)]
+        let later = store(server)
+        let sending = Task { await later.sendUnsent() }
+        await slow.sent()
+        if case .loaded(let list) = later.state {
+            #expect(list.notes.map(\.id) == [page.id])
+        } else {
+            #expect(Bool(false))
+        }
+        slow.release()
+        await sending.value
+        #expect(later.unsaved.isEmpty)
+    }
+
+    // Break: signing out throwing away a note that could still be saved.
+    @Test func signingOutSavesTheWordsFirst() async {
+        let server = FakeServer([.offline, Self.none])
+        let notes = store(server)
+        let page = notes.newPage()
+        page.type("Nova got the job")
+        await notes.left(page)
+        server.answers = [Self.saved(page, "Nova got the job")]
+        await notes.signOut()
+        #expect(written(server).count == 2)
+        #expect(notes.unsaved.isEmpty)
+        #expect(defaults.data(forKey: "notes-ana") == nil)
+    }
+
+    // Break: a note left with no signal sent after its account was deleted.
+    @Test func forgottenWordsAreNeverSent() async {
+        let server = FakeServer([.offline, Self.none])
+        let notes = store(server)
+        let page = notes.newPage()
+        page.type("Nova got the job")
+        await notes.left(page)
+        notes.forget()
+        await notes.sendUnsent()
+        #expect(written(server).count == 1)
     }
 
     // Break: signing out leaving someone's words on the phone, or a page still closing putting them back.
@@ -93,7 +149,7 @@ import Testing
         page.type("I want to die")
         await page.flush()
         server.answers = [
-            Self.changed, .json(.ok, Self.note(page, "I want to die")),
+            Self.none, Self.changed, .json(.ok, Self.note(page, "I want to die")),
             Self.saved(page, "I want to die", crisis: true),
         ]
         let later = store(server)
@@ -111,7 +167,7 @@ import Testing
         #expect(page.crisisShown)
         page.type("I want to die today")
         let later = store(server)
-        server.then(Self.saved(page, "I want to die today", crisis: true))
+        server.answers = [Self.none, Self.saved(page, "I want to die today", crisis: true)]
         await later.sendUnsent()
         #expect(later.unsaved.isEmpty)
         #expect(!later.crisisShown)
