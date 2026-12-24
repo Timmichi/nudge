@@ -38,6 +38,7 @@ Server
 - [ ] **S7. The chat** (`repeat-words.ts`, the card's `repeat`). Shows: "remind me every day at 9 to take vitamins"
   and "gym with June every Tuesday" read by code; words the code can't read leave Repeats empty; eval cases
   written, not run.
+  - The chat's look at your days reads 30 rows at most and calls a missed date "open": a few daily repeats fill it.
 
 NudgeUI (each needs Tim's OK on previews and screenshots)
 - [ ] **U1. Repeats row** on the reminder and promise cards.

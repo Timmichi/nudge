@@ -127,7 +127,7 @@ export interface ReminderStore {
   // Into Recently deleted; false when it isn't yours. Already deleted: true.
   remove(userId: string, id: string, now: Date): Promise<boolean>;
   // Out of Recently deleted; null when it isn't yours. Not deleted: answered as it is.
-  restore(userId: string, id: string): Promise<Reminder | null>;
+  restore(userId: string, id: string, today: string): Promise<Reminder | null>;
   // Gone for good; false when it isn't yours or isn't in Recently deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
   // Your deleted reminders, newest first, leaving out the later dates of a repeat you stopped and any the wipe is due to take (as of `realToday`, your real date).
@@ -384,16 +384,16 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       return hideReminder(pool, userId, id, now);
     },
 
-    async restore(userId, id) {
+    async restore(userId, id, today) {
       if (!isFriendId(id)) return null;
-      // One of a repeat that has stopped comes back as a reminder that doesn't repeat (specs/016-repeats, 8), so it's in
-      // the tray until it's done.
+      // One of a repeat that has stopped, or whose day has ended, comes back as a reminder that doesn't repeat
+      // (specs/016-repeats, 8), so it's in the tray until it's done.
       await pool.query(
         `update reminders r set deleted_at = null,
-           regular_id = (select g.id from regulars g where g.id = r.regular_id and g.ended_at is null),
-           regular_day = (select r.regular_day from regulars g where g.id = r.regular_id and g.ended_at is null)
+           (regular_id, regular_day) = (select g.id, r.regular_day from regulars g
+             where g.id = r.regular_id and g.ended_at is null and (r.day >= $3::date or r.done_at is not null))
          where r.user_id = $1 and r.id = $2 and r.deleted_at is not null`,
-        [userId, id],
+        [userId, id, today],
       );
       const reminder = await read(pool, userId, id);
       return reminder === null ? null : shown(reminder);

@@ -133,6 +133,16 @@ describe("a repeating reminder in the lists", () => {
     expect((await answer(a, id, "done", randomUUID())).next).toBe("2026-12-17");
   });
 
+  // Next Monday's was moved to the Wednesday after it. Break: "Next one Monday" for a day with nothing on it.
+  it("answers with the day the next one was moved to", async () => {
+    const a = await signedUp("America/New_York");
+    await repeats(a, { repeat: { every: "week", weekdays: [1], startsOn } });
+    const { id } = await today(a);
+    const [next] = await ahead(a);
+    expect((await call(a, "POST", `/v1/reminders/${next?.id ?? ""}/new-day`, { actionId: randomUUID(), day: "2026-12-23" })).statusCode).toBe(200);
+    expect((await answer(a, id, "done", randomUUID())).next).toBe("2026-12-23");
+  });
+
   // Monday's was changed to Just me and missed; then Sam, and the repeat with them, is deleted for good. Break: the
   // missed one coming back days late once its repeat is gone.
   it("keeps a missed one out of the tray after its repeat is gone", async () => {

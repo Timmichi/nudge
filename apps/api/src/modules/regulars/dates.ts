@@ -29,7 +29,7 @@ export interface Regular {
   // The last day its dates are made up to; null before any.
   madeThrough: string | null;
   endedAt: Date | null;
-  // Its reminders from today on, soonest first, none in Recently deleted.
+  // The days its reminders are on now, from today on, soonest first, none in Recently deleted.
   dates: { day: string; done: boolean }[];
   // How its last 7 dates went: those whose day has ended, and today's once it's done. One you moved counts on the day it
   // is on now, and one you deleted doesn't count.
@@ -63,8 +63,8 @@ export const REGULARS = `
   select g.id, g.text, g.details, to_char(g.time, 'HH24:MI') as time, g.every, g.interval, g.weekdays, g.month_day,
     g.starts_on::text, g.ends_on::text, g.remind_on, g.pings, g.made_through::text, g.ended_at,
     array(select f.friend_id::text from regular_friends f where f.regular_id = g.id order by f.created_at, f.id) as friend_ids,
-    coalesce((select json_agg(json_build_object('day', r.regular_day, 'done', r.done_at is not null) order by r.regular_day)
-              from reminders r where r.regular_id = g.id and r.deleted_at is null and r.regular_day >= $2::date), '[]') as dates,
+    coalesce((select json_agg(json_build_object('day', r.day, 'done', r.done_at is not null) order by r.day)
+              from reminders r where r.regular_id = g.id and r.deleted_at is null and r.day >= $2::date), '[]') as dates,
     (select json_build_object('done', count(l.done_at), 'of', count(*))
      from (select r.done_at from reminders r
            where r.regular_id = g.id and r.deleted_at is null and (r.day < $2::date or (r.day = $2::date and r.done_at is not null))

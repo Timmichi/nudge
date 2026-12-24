@@ -179,7 +179,9 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
         },
       },
       async (request, reply) => {
-        const reminder = await reminders.restore(request.userId, request.params.id);
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const reminder = await reminders.restore(account.id, request.params.id, todayFor(account, clock()).date);
         if (reminder === null) return reply.code(404).send({ error: "not_found" });
         return present(reminder);
       },

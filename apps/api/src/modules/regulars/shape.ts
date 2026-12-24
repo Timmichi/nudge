@@ -58,12 +58,14 @@ export const RegularShape = z
   })
   .meta({ id: "Regular" });
 
-// The first date still to do on or after `from`, the day its dates were read from: one already made, or the first not
-// made yet; null once it has stopped or ended.
+// The first day with one still to do, on or after `from`, the day its dates were read from: the soonest already made (one
+// you moved counts on its new day) or the first not made yet; null once it has stopped or ended.
 export function nextOf({ repeat, madeThrough, endedAt, dates }: Regular, from: string): string | null {
   if (endedAt !== null) return null;
-  const open = dates.find((date) => !date.done)?.day;
-  return open ?? nextDate(repeat, madeThrough !== null && madeThrough >= from ? addDays(madeThrough, 1) : from);
+  const made = dates.find((date) => !date.done)?.day ?? null;
+  const toMake = nextDate(repeat, madeThrough !== null && madeThrough >= from ? addDays(madeThrough, 1) : from);
+  if (made === null || toMake === null) return made ?? toMake;
+  return made < toMake ? made : toMake;
 }
 
 export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
