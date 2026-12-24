@@ -76,6 +76,8 @@ change nothing the chat does until L6 offers the tools.
   run, details of up to 5, "Couldn't look at your notes" on a failure, still at most 3 lines.
 - [ ] **L8. Evals: "Looks things up"** (12 cases) and the look-up speed targets in `evals.md`; written, run by hand.
 - [ ] **L9. F: run the look-up evals by hand** on staging; then decide whether the chat needs Voyage too (spec 015, "Later").
+- [x] **P1. The AI is told who you picked with @** (`picked`; after spec 015's M6). Shows: with two Sams and one picked,
+  the right label goes; with nobody picked, no field. Its eval cases are run by hand before it merges.
 - [ ] **W1 and on. Write tools, one per PR, each after its own OK** (`tools.md`, "Write tools"): `propose_change`,
   `propose_call_off`, `propose_done`, `propose_delete`, then `find_deleted` and `propose_restore`. Each needs its card
   in NudgeUI (F's OK) and the answer form's new card kind (an API change, F's OK) first.
