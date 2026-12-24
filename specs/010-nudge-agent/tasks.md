@@ -31,7 +31,8 @@ can do. Server (S) and iOS (I) run as two tracks once F6 is merged; I1 to I4 don
   that claims a save dropped; 101st chat message stopped while a reroll still works; the offer's four board states on
   the simulator; the consent sheet's new words.
 - [ ] **A0. F: OK `looked` and `GET /v1/knows`** (spec, "The chat feels like an agent", For Tim's OK).
-- [ ] **A1. Server: `looked`.** Shows: "Looked at your notes about Noah" only when Noah's lines or facts went;
+- [ ] **A1. Server: `looked`.** Shows: "Looked at your notes about Noah" only when Noah's lines or facts went and the
+  reply is about him;
   "Checked your Saturday" with "Sat, Dec 26: nothing else planned" for a card on an empty day, and the plan's name
   when one is there; none for a talk answer with no card.
 - [ ] **A2. Server: replies with light formatting.** The prompt's Markdown set and the list of at most 3; eval cases
