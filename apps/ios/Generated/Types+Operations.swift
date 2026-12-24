@@ -29161,9 +29161,9 @@ internal enum Operations {
             }
         }
     }
-    /// Make a repeating reminder
+    /// Make a repeating promise or reminder
     ///
-    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend or the reminder isn't yours, or the reminder is a promise's or deleted.
+    /// Makes one promise or reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. A promise needs 1 to 5 friends, countsAs, and text of at most 40 characters; place only with help or meet_up. It can start today, whatever its time. A reminder has at most one friend, and no countsAs or place. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. A reminder saved after today's last ping starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when a friend or the reminder isn't yours, or the reminder is a promise's or deleted.
     ///
     /// - Remark: HTTP `POST /v1/regulars`.
     /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
@@ -29191,6 +29191,7 @@ internal enum Operations {
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/makes`.
                     internal enum makesPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case reminder = "reminder"
+                        case promise = "promise"
                     }
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/makes`.
                     internal var makes: Operations.makeRegular.Input.Body.jsonPayload.makesPayload
@@ -29200,6 +29201,20 @@ internal enum Operations {
                     internal var text: Swift.String
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/details`.
                     internal var details: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/countsAs`.
+                    internal var countsAs: Operations.makeRegular.Input.Body.jsonPayload.countsAsPayload?
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/place`.
+                    internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/time`.
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/repeat`.
@@ -29264,6 +29279,8 @@ internal enum Operations {
                     ///   - friendIds:
                     ///   - text:
                     ///   - details:
+                    ///   - countsAs:
+                    ///   - place:
                     ///   - time:
                     ///   - _repeat:
                     ///   - remind:
@@ -29274,6 +29291,8 @@ internal enum Operations {
                         friendIds: [Swift.String],
                         text: Swift.String,
                         details: Swift.String? = nil,
+                        countsAs: Operations.makeRegular.Input.Body.jsonPayload.countsAsPayload? = nil,
+                        place: Swift.String? = nil,
                         time: Swift.String? = nil,
                         _repeat: Components.Schemas.RepeatInput,
                         remind: Operations.makeRegular.Input.Body.jsonPayload.remindPayload? = nil,
@@ -29284,6 +29303,8 @@ internal enum Operations {
                         self.friendIds = friendIds
                         self.text = text
                         self.details = details
+                        self.countsAs = countsAs
+                        self.place = place
                         self.time = time
                         self._repeat = _repeat
                         self.remind = remind
@@ -29295,6 +29316,8 @@ internal enum Operations {
                         case friendIds
                         case text
                         case details
+                        case countsAs
+                        case place
                         case time
                         case _repeat = "repeat"
                         case remind

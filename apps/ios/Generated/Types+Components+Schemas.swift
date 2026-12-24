@@ -795,6 +795,20 @@ extension Components {
             internal var text: Swift.String
             /// - Remark: Generated from `#/components/schemas/RegularInput/details`.
             internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RegularInput/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
+            }
+            /// - Remark: Generated from `#/components/schemas/RegularInput/countsAs`.
+            internal var countsAs: Components.Schemas.RegularInput.countsAsPayload?
+            /// - Remark: Generated from `#/components/schemas/RegularInput/place`.
+            internal var place: Swift.String?
             /// - Remark: Generated from `#/components/schemas/RegularInput/time`.
             internal var time: Swift.String?
             /// - Remark: Generated from `#/components/schemas/RegularInput/repeat`.
@@ -887,6 +901,8 @@ extension Components {
             ///   - friendIds:
             ///   - text:
             ///   - details:
+            ///   - countsAs:
+            ///   - place:
             ///   - time:
             ///   - _repeat:
             ///   - words:
@@ -899,6 +915,8 @@ extension Components {
                 friendIds: [Swift.String],
                 text: Swift.String,
                 details: Swift.String,
+                countsAs: Components.Schemas.RegularInput.countsAsPayload? = nil,
+                place: Swift.String? = nil,
                 time: Swift.String? = nil,
                 _repeat: Components.Schemas.RepeatInput,
                 words: Swift.String,
@@ -911,6 +929,8 @@ extension Components {
                 self.friendIds = friendIds
                 self.text = text
                 self.details = details
+                self.countsAs = countsAs
+                self.place = place
                 self.time = time
                 self._repeat = _repeat
                 self.words = words
@@ -924,6 +944,8 @@ extension Components {
                 case friendIds
                 case text
                 case details
+                case countsAs
+                case place
                 case time
                 case _repeat = "repeat"
                 case words
@@ -2101,6 +2123,20 @@ extension Components {
             internal var text: Swift.String
             /// - Remark: Generated from `#/components/schemas/Regular/details`.
             internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Regular/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
+            }
+            /// - Remark: Generated from `#/components/schemas/Regular/countsAs`.
+            internal var countsAs: Components.Schemas.Regular.countsAsPayload?
+            /// - Remark: Generated from `#/components/schemas/Regular/place`.
+            internal var place: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Regular/time`.
             internal var time: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Regular/repeat`.
@@ -2193,6 +2229,8 @@ extension Components {
             ///   - friendIds:
             ///   - text:
             ///   - details:
+            ///   - countsAs:
+            ///   - place:
             ///   - time:
             ///   - _repeat:
             ///   - words:
@@ -2205,6 +2243,8 @@ extension Components {
                 friendIds: [Swift.String],
                 text: Swift.String,
                 details: Swift.String,
+                countsAs: Components.Schemas.Regular.countsAsPayload? = nil,
+                place: Swift.String? = nil,
                 time: Swift.String? = nil,
                 _repeat: Components.Schemas.Repeat,
                 words: Swift.String,
@@ -2217,6 +2257,8 @@ extension Components {
                 self.friendIds = friendIds
                 self.text = text
                 self.details = details
+                self.countsAs = countsAs
+                self.place = place
                 self.time = time
                 self._repeat = _repeat
                 self.words = words
@@ -2230,6 +2272,8 @@ extension Components {
                 case friendIds
                 case text
                 case details
+                case countsAs
+                case place
                 case time
                 case _repeat = "repeat"
                 case words

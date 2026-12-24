@@ -2,6 +2,7 @@
 // left out are left out, never null (the generated Swift client can't send null).
 import { z } from "zod";
 import { nextUnmade, repeatWords, type Repeat } from "../../rules/repeats.js";
+import { countsAsKinds } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { Clock } from "../reminders/shape.js";
 import type { Regular } from "./dates.js";
@@ -44,6 +45,9 @@ export const RegularShape = z
     friendIds: z.array(z.string()),
     text: z.string(),
     details: z.string(),
+    // null on a reminder.
+    countsAs: z.enum(countsAsKinds).nullable(),
+    place: z.string().nullable(),
     time: z.string().nullable(),
     repeat: RepeatShape,
     // "Every day", "Mon, Wed, Fri".
@@ -53,7 +57,8 @@ export const RegularShape = z
     // pings null: each date's default, one at its time.
     remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).nullable() }),
     endedAt: z.string().nullable(),
-    // How its last 7 dates went ("Done 5 of the last 7 days"); null before its first one is over or done.
+    // How a reminder's last 7 dates went ("Done 5 of the last 7 days"); null before its first one is over or done, and
+    // always for a promise.
     recent: z.object({ done: z.int(), of: z.int() }).nullable(),
   })
   .meta({ id: "Regular" });
@@ -71,13 +76,15 @@ export function nextOf({ repeat, madeThrough, endedAt, dates, made: madeDates }:
 }
 
 export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
-  const { id, friendIds, text, details, time, remind, endedAt, recent } = regular;
+  const { id, friendIds, text, details, countsAs, place, time, remind, endedAt, recent } = regular;
   const { endsOn, ...repeat } = regular.repeat;
   return {
     id,
     friendIds,
     text,
     details,
+    countsAs,
+    place,
     time,
     repeat: { ...repeat, ...(endsOn === null ? {} : { endsOn }) },
     words: repeatWords(regular.repeat),

@@ -38,17 +38,19 @@ export interface PromiseStore {
   make(userId: string, today: string, now: Date, promise: NewPromise): Promise<Made>;
 }
 
-// Whether every id is one of your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks
-// them) until the transaction ends, so a friend deleted meanwhile waits instead of hiding the rows written next.
-export async function allYourFriends(db: Db, userId: string, friendIds: string[]): Promise<boolean> {
-  if (friendIds.length === 0) return true;
-  if (!friendIds.every(isFriendId)) return false;
-  const found = await db.query(
+// Which of these ids are your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks them)
+// until the transaction ends, so a friend deleted meanwhile waits instead of hiding the rows written next.
+export async function yourFriends(db: Db, userId: string, friendIds: string[]): Promise<string[]> {
+  const found = await db.query<{ id: string }>(
     "select id from friends where user_id = $1 and id = any($2::uuid[]) and deleted_at is null order by id for share",
-    [userId, friendIds],
+    [userId, friendIds.filter(isFriendId)],
   );
-  return found.rowCount === new Set(friendIds).size;
+  return found.rows.map((friend) => friend.id);
 }
+
+// Whether every id is one of them.
+export const allYourFriends = async (db: Db, userId: string, friendIds: string[]): Promise<boolean> =>
+  (await yourFriends(db, userId, friendIds)).length === new Set(friendIds).size;
 
 // Puts friends on a promise, each promised `today`, a millisecond apart in the order given (one transaction has one
 // now(), and reads list friends in the order they were put on). A friend already on it is left as they are.

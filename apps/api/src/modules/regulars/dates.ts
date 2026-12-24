@@ -1,13 +1,14 @@
-// The dates of repeats (specs/016-repeats, plan.md): a rule makes one reminder for each date it names, up to 7 days
-// ahead, when it is saved (store.ts) and then by the nightly job. Every query is by your own user_id.
+// The dates of repeats (specs/016-repeats, plan.md): a rule makes one promise or reminder for each date it names, up to
+// 7 days ahead, when it is saved (store.ts) and then by the nightly job. Every query is by your own user_id.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { todayFor } from "../../rules/day.js";
 import { allToCome } from "../../rules/reminders.js";
 import { datesBetween, pingsOn, type Remind, type Repeat, type RulePing } from "../../rules/repeats.js";
+import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
-import { allYourFriends } from "../promises/store.js";
+import { addRows, yourFriends } from "../promises/store.js";
 import { addPings, type Db } from "../reminders/store.js";
 import { repeatOf, type SentRepeat } from "./shape.js";
 
@@ -23,18 +24,22 @@ export interface Regular {
   friendIds: string[];
   text: string;
   details: string;
+  // What its promises count as, and where; null on a reminder.
+  countsAs: CountsAs | null;
+  place: string | null;
   time: string | null;
   repeat: Repeat;
   remind: Remind;
   // The last day its dates are made up to; null before any.
   madeThrough: string | null;
   endedAt: Date | null;
-  // The days its reminders are on now, from today on, soonest first, none in Recently deleted.
+  // The days its promises or reminders are on now, from today on, soonest first, none in Recently deleted. A promise is
+  // done here once it has nobody's answer to wait for, kept or called off.
   dates: { day: string; done: boolean }[];
   // The dates from today on it won't make again: each already made, wherever it is now and also when deleted.
   made: string[];
-  // How its last 7 dates went: those whose day has ended, and today's once it's done. One you moved counts on the day it
-  // is on now, and one you deleted doesn't count.
+  // How a reminder's last 7 dates went: those whose day has ended, and today's once it's done. One you moved counts on
+  // the day it is on now, and one you deleted doesn't count. A promise's aren't counted.
   recent: { done: number; of: number };
 }
 
@@ -45,6 +50,8 @@ export interface Row {
   friend_ids: string[];
   text: string;
   details: string;
+  counts_as: CountsAs | null;
+  place: string | null;
   time: string | null;
   every: SentRepeat["every"];
   interval: number;
@@ -63,12 +70,19 @@ export interface Row {
 
 // Your rules, for `regularFrom`; more conditions go after it. $1 is you, $2 is today.
 export const REGULARS = `
-  select g.id, g.text, g.details, to_char(g.time, 'HH24:MI') as time, g.every, g.interval, g.weekdays, g.month_day,
+  select g.id, g.text, g.details, g.counts_as, g.place, to_char(g.time, 'HH24:MI') as time, g.every, g.interval, g.weekdays, g.month_day,
     g.starts_on::text, g.ends_on::text, g.remind_on, g.pings, g.made_through::text, g.ended_at,
     array(select f.friend_id::text from regular_friends f where f.regular_id = g.id order by f.created_at, f.id) as friend_ids,
-    coalesce((select json_agg(json_build_object('day', r.day, 'done', r.done_at is not null) order by r.day)
-              from reminders r where r.regular_id = g.id and r.deleted_at is null and r.day >= $2::date), '[]') as dates,
-    array(select r.regular_day::text from reminders r where r.regular_id = g.id and r.regular_day >= $2::date) as made,
+    coalesce((select json_agg(json_build_object('day', d.day, 'done', d.done) order by d.day) from (
+       select r.day, r.done_at is not null as done from reminders r
+       where r.regular_id = g.id and r.deleted_at is null and r.day >= $2::date
+       union all
+       select b.day, not exists (select 1 from bubble_members p join friends f on f.id = p.friend_id
+                                 where p.bubble_id = b.id and p.user_id = g.user_id and p.state = 'open' and f.deleted_at is null)
+       from bubbles b where b.regular_id = g.id and b.deleted_at is null and b.day >= $2::date) d), '[]') as dates,
+    array(select r.regular_day::text from reminders r where r.regular_id = g.id and r.regular_day >= $2::date
+          union all
+          select b.regular_day::text from bubbles b where b.regular_id = g.id and b.regular_day >= $2::date) as made,
     (select json_build_object('done', count(l.done_at), 'of', count(*))
      from (select r.done_at from reminders r
            where r.regular_id = g.id and r.deleted_at is null and (r.day < $2::date or (r.day = $2::date and r.done_at is not null))
@@ -91,6 +105,8 @@ export function regularFrom(row: Row): Regular {
     friendIds: row.friend_ids,
     text: row.text,
     details: row.details,
+    countsAs: row.counts_as,
+    place: row.place,
     time: row.time,
     repeat,
     remind: { time: row.time, on: row.remind_on, pings: row.pings },
@@ -102,7 +118,8 @@ export function regularFrom(row: Row): Regular {
   };
 }
 
-// Your repeating reminder with this id, stopped or not.
+// Your repeating reminder with this id, stopped or not. A promise's rule isn't found here: changing and stopping one come
+// with their own steps (specs/016-repeats, tasks S4 and S5).
 export async function byId(db: Db, userId: string, id: string, today: string): Promise<Regular | null> {
   if (!isFriendId(id)) return null;
   const found = await db.query<Row>(`${REGULARS} and g.id = $3 and g.makes = 'reminder'`, [userId, today, id]);
@@ -112,32 +129,51 @@ export async function byId(db: Db, userId: string, id: string, today: string): P
 // One action at a time for you, as every change to your bubbles takes it, so a save and the job never make dates at once.
 export const oneAtATime = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
-// Makes the dates your rules name from today to 7 days ahead that aren't made yet, each with its pings still to come.
+// Makes the dates your rules name from today to 7 days ahead that aren't made yet, a reminder's with its pings still to come.
 // A date already made is left alone, also one you deleted (the unique index on the rule and its date), and a day you moved
 // another of its dates to gets no second one.
 export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today: string, now: Date): Promise<void> {
   const through = addDays(today, DAYS_AHEAD);
   const rules = await db.query<Row>(
-    `${REGULARS} and g.makes = 'reminder' and g.ended_at is null and (g.made_through is null or g.made_through < $3) order by g.id`,
+    `${REGULARS} and g.ended_at is null and (g.made_through is null or g.made_through < $3) order by g.id`,
     [person.id, today, through],
   );
   for (const rule of rules.rows.map(regularFrom)) {
-    // Its friend is in Recently deleted: nothing is made until they're restored.
-    if (!(await allYourFriends(db, person.id, rule.friendIds))) continue;
+    // Everyone on it is in Recently deleted: nothing is made until someone is restored.
+    if (rule.friendIds.length > 0 && (await yourFriends(db, person.id, rule.friendIds)).length === 0) continue;
     const from = rule.madeThrough !== null && rule.madeThrough >= today ? addDays(rule.madeThrough, 1) : today;
+    const days = datesBetween(rule.repeat, from, through);
+    await db.query("update regulars set made_through = $2 where id = $1", [rule.id, through]);
+    if (rule.countsAs !== null) {
+      await makePromises(db, person.id, rule, days, today);
+      continue;
+    }
     const made = await db.query<{ id: string; day: string }>(
       `insert into reminders (user_id, friend_id, what, details, day, regular_id, regular_day, action_id)
        select $1, $2, $3, $4, d, $5, d, gen_random_uuid() from unnest($6::date[]) as d
        where not exists (select 1 from reminders r where r.regular_id = $5 and r.day = d)
        on conflict (regular_id, regular_day) where regular_id is not null do nothing
        returning id, regular_day::text as day`,
-      [person.id, rule.friendIds[0] ?? null, rule.text, rule.details, rule.id, datesBetween(rule.repeat, from, through)],
+      [person.id, rule.friendIds[0] ?? null, rule.text, rule.details, rule.id, days],
     );
     for (const { id, day } of made.rows) {
       await addPings(db, id, pingsOn(day, rule.remind).filter((ping) => allToCome(person.timeZone, [ping], now)));
     }
-    await db.query("update regulars set made_through = $2 where id = $1", [rule.id, through]);
   }
+}
+
+// Each is a promise like one made by hand that day (promises/store.ts). A friend in Recently deleted is put on it too,
+// hidden with them, so restoring them brings their part back.
+async function makePromises(db: Db, userId: string, rule: Regular, days: string[], today: string): Promise<void> {
+  const made = await db.query<{ id: string }>(
+    `insert into bubbles (kind, text, details, counts_as, promised_counts_as, day, first_day, time, place, regular_id, regular_day)
+     select 'promise', $2, $3, $4, $4, d, d, $5, $6, $1, d from unnest($7::date[]) as d
+     where not exists (select 1 from bubbles b where b.regular_id = $1 and b.day = d)
+     on conflict (regular_id, regular_day) where regular_id is not null do nothing
+     returning id`,
+    [rule.id, rule.text, rule.details, rule.countsAs, rule.time, rule.place, days],
+  );
+  for (const { id } of made.rows) await addRows(db, userId, id, rule.friendIds, today);
 }
 
 // The nightly job, run every hour: everyone's dates up to 7 days after the day it is an hour from `now`, so a day's are
