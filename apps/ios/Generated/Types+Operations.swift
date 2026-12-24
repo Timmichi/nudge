@@ -28948,7 +28948,7 @@ internal enum Operations {
     }
     /// Change a repeating reminder
     ///
-    /// Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day while the repeat still names its date. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or the friend isn't yours, or it has stopped.
+    /// Only the fields sent change. The rule changes, and with it today's reminder if it's still open and every later one; finished ones keep what they said. An empty friendIds is Just me; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on; 404 when it or the friend isn't yours, its friend is in Recently deleted, or it has stopped.
     ///
     /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
