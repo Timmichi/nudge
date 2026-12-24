@@ -358,6 +358,7 @@ public struct ReminderTray<Rows: View>: View {
     /// A one-line row's height (`ReminderRow.height`, and 1 to spare so the last row shows whole), growing with the
     /// text size.
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = ReminderRow.height + 1
+    @Environment(\.reminderTrayMost) private var most
     @Environment(\.reminderTrayReach) private var reach
 
     /// - Parameters:
@@ -365,7 +366,8 @@ public struct ReminderTray<Rows: View>: View {
     ///   - done: how many are done today; with none left to do either, it's the empty tray.
     ///   - add: "Add reminder" was tapped: open the reminder card.
     ///   - turnOn: "Turn on" was tapped: open iOS Settings.
-    ///   - rowsShown: how many one-line rows show before the rest scroll; nil shows them all.
+    ///   - rowsShown: how many one-line rows show before the rest scroll, or fewer where `reminderTrayMost` leaves less
+    ///     room; nil shows them all.
     public init(
         count: Int, done: Int = 0, notificationsOff: Bool = false, turnOn: @escaping () -> Void = {},
         add: @escaping () -> Void,
@@ -384,7 +386,12 @@ public struct ReminderTray<Rows: View>: View {
 
     public var body: some View {
         let glass = ReachingCard(reach: reach)
-        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+        let column =
+            rowsShown.map { shown in
+                // Less the card's padding, above and below.
+                AnyLayout(TrayColumn(most: most.map { $0 - 2 * NudgeSpace.s }, row: rowHeight, shown: CGFloat(shown)))
+            } ?? AnyLayout(VStackLayout(alignment: .leading, spacing: NudgeSpace.s))
+        column {
             top
             if let detail { Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
             if notificationsOff { NotificationsOffLine(turnOn: turnOn) }
@@ -418,16 +425,15 @@ public struct ReminderTray<Rows: View>: View {
         .contentShape(glass)
     }
 
-    /// With `rowsShown`, as tall as its rows, up to that many or the room it's given, then they scroll; the same scroll
+    /// With `rowsShown`, as tall as its rows, up to the height `TrayColumn` gives, then they scroll; the same scroll
     /// view throughout. Choosing between it and a plain stack as they changed (`ViewThatFits`) took the scroll view,
     /// four rows tall, for one row being typed in, and the swap dropped the keyboard (Tim, 2026-12-22). Without it, a
     /// plain stack of them all, which the snapshot tests can draw (they draw a scroll view empty).
     @ViewBuilder private func rowList(_ rows: Rows) -> some View {
-        if let rowsShown {
-            UpToRows(most: CGFloat(rowsShown) * rowHeight + CGFloat(rowsShown - 1) * NudgeSpace.s) {
-                ScrollView { VStack(spacing: NudgeSpace.s) { rows } }.scrollBounceBehavior(.basedOnSize)
-                    .dissolvingEdges()
-            }
+        if rowsShown != nil {
+            ScrollView { VStack(spacing: NudgeSpace.s) { rows } }.scrollBounceBehavior(.basedOnSize)
+                .dissolvingEdges()
+                .layoutValue(key: TrayColumn.Scrolls.self, value: true)
         } else {
             VStack(spacing: NudgeSpace.s) { rows }
         }
@@ -464,6 +470,9 @@ public struct ReminderTray<Rows: View>: View {
 }
 
 extension EnvironmentValues {
+    /// The tallest the reminders tray may be, so it stops under the pill's place (specs/012-reminders, the four rows);
+    /// nil for no limit. It never says whether a pill is showing, so the tray keeps its height as one comes or goes.
+    @Entry public var reminderTrayMost: CGFloat?
     /// How far the reminders tray's glass reaches below its content, behind the keyboard or small tray it rides on. Only
     /// drawn: the tray keeps its size and its place.
     @Entry public var reminderTrayReach: CGFloat = 0
@@ -484,20 +493,53 @@ private struct ReachingCard: Shape {
     }
 }
 
-/// The tray's scrolling rows: as tall as they are, but no taller than `most` or the room offered.
-private struct UpToRows: Layout {
-    let most: CGFloat
+/// The reminders tray's lines, one under another. The rows, which scroll, get the height the other lines leave them.
+private struct TrayColumn: Layout {
+    /// The tallest it may be; nil for no limit.
+    let most: CGFloat?
+    /// A one-line row's height, and how many show when there's room.
+    let row: CGFloat
+    let shown: CGFloat
+
+    /// Marks the line that is the rows.
+    struct Scrolls: LayoutValueKey { static let defaultValue = false }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let rows = subviews.first else { return .zero }
-        // A scroll view asked for its own height answers with its content's.
-        let content = rows.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
-        return CGSize(
-            width: proposal.width ?? content.width, height: min(content.height, most, proposal.height ?? .infinity))
+        CGSize(
+            width: proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0,
+            height: heights(proposal, subviews).reduce(-NudgeSpace.s) { $0 + $1 + NudgeSpace.s })
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        var top = bounds.minY
+        for (line, height) in zip(subviews, heights(ProposedViewSize(bounds.size), subviews)) {
+            line.place(
+                at: CGPoint(x: bounds.minX, y: top), proposal: ProposedViewSize(width: bounds.width, height: height))
+            top += height + NudgeSpace.s
+        }
+    }
+
+    /// Each line at its own height, but the rows no taller than the limit and the room offered leave them.
+    private func heights(_ offered: ProposedViewSize, _ lines: Subviews) -> [CGFloat] {
+        // A scroll view asked for its own height answers with its content's.
+        var heights = lines.map { $0.sizeThatFits(ProposedViewSize(width: offered.width, height: nil)).height }
+        guard let rows = lines.firstIndex(where: { $0[Scrolls.self] }) else { return heights }
+        let others = heights.reduce(-NudgeSpace.s) { $0 + $1 + NudgeSpace.s } - heights[rows]
+        let room = max((offered.height ?? .infinity) - others, 0)
+        heights[rows] = min(tall(heights[rows], within: most.map { $0 - others }), room)
+        return heights
+    }
+
+    /// How tall the rows are: all of them, or `shown`. Where the limit leaves less, what it leaves, a little shorter if
+    /// that would end between two rows: the last one is cut part-way, so it's clear there are more. Never less than a row
+    /// and a half.
+    private func tall(_ content: CGFloat, within limit: CGFloat?) -> CGFloat {
+        let whole = min(content, shown * row + (shown - 1) * NudgeSpace.s)
+        guard let limit, limit < whole else { return whole }
+        // How far into the last row the limit comes.
+        let into = limit.truncatingRemainder(dividingBy: row + NudgeSpace.s)
+        let spare = into < row / 4 ? into + NudgeSpace.s + row / 4 : max(into - row * 3 / 4, 0)
+        return max(limit - spare, min(whole, row * 1.5))
     }
 }
 

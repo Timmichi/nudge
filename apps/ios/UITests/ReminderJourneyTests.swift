@@ -868,8 +868,25 @@ final class ReminderJourneyTests: XCTestCase {
     /// Break: the tray growing over the pill again.
     @MainActor
     func testALongTrayLeavesUndoInSight() throws {
+        checkUndoStaysInSight(notifications: "on")
+    }
+
+    /// With notifications off the tray has one more line, "Notifications are off · Turn on", and the rows give up its
+    /// height. Run both on a 13 mini and an SE too. Break: the line on top of four whole rows, which put the tray over
+    /// the lower half of Undo.
+    @MainActor
+    func testUndoStaysInSightWithNotificationsOff() throws {
+        checkUndoStaysInSight(notifications: "off")
+    }
+
+    /// Deletes three of 7 reminders, so 6, 5 and then 4 are left under the pill, and measures the room between the two
+    /// each time, and the tray's height before, during and after a pill, which never changes it. Four rows make it 4
+    /// points shorter than five or more, so four are measured again once the pill has gone. `notifications` ("on" or
+    /// "off") is the test's own, whatever an earlier one told iOS.
+    @MainActor
+    private func checkUndoStaysInSight(notifications: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launchArguments = ["--reset-session", "-appearance", "light", "--notifications-\(notifications)"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
         let plus = app.buttons["New reminder"]
@@ -885,20 +902,47 @@ final class ReminderJourneyTests: XCTestCase {
         }
         XCTAssertTrue(app.staticTexts["Reminder saved"].waitForNonExistence(timeout: 10))
         app.buttons["Reminders, 7 left"].tap()
-        let row = app.buttons["Buy milk"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "The tray should list it")
+        let tray = app.descendants(matching: .any)["reminders-tray"]
+        let undo = app.buttons["Undo"]
+
+        XCTAssertTrue(app.buttons["Book a haircut"].waitForExistence(timeout: 5), "The tray should list them")
+        var room: [Int: CGFloat] = [:]
+        // By how many are left, 5 for any more too.
+        var heights = [5: [tray.frame.height]]
+        // Always the top row, which shows on every phone. The rows go from A to Z.
+        for (what, left) in [("Book a haircut", 6), ("Buy milk", 5), ("Call the dentist", 4)] {
+            swipeAway(what, leaving: left, in: app)
+            attachScreenshot(named: "8-\(left)-left-notifications-\(notifications)")
+            room[left] = tray.frame.minY - undo.frame.maxY
+            heights[min(left, 5), default: []].append(tray.frame.height)
+        }
+        XCTAssertEqual(app.buttons["Notifications are off"].exists, notifications == "off")
+        XCTAssertTrue(room.values.allSatisfy { $0 > 0 }, "The tray should stay below the Undo pill: \(room)")
+
+        undo.tap()
+        XCTAssertTrue(app.buttons["Reminders, 5 left"].waitForExistence(timeout: 10), "Undo should bring it back")
+        XCTAssertTrue(app.buttons["Close reminders"].exists, "Undo shouldn't close the tray")
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10))
+        heights[5, default: []].append(tray.frame.height)
+        swipeAway("Call the dentist", leaving: 4, in: app)
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 15))
+        heights[4, default: []].append(tray.frame.height)
+        for same in [heights[5, default: []], heights[4, default: []]] {
+            let steady = same.count > 1 && same.allSatisfy { abs($0 - same[0]) < 1 }
+            XCTAssertTrue(steady, "A pill shouldn't resize the tray: \(heights)")
+        }
+    }
+
+    /// Swipes a row of the tray left, which deletes it at once and shows Undo.
+    @MainActor
+    private func swipeAway(_ what: String, leaving left: Int, in app: XCUIApplication) {
+        let row = app.buttons[what]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The tray should list \(what)")
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: -0.6, dy: 0.5)))
-        let undo = app.buttons["Undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Deleting it should show the Undo pill")
-        XCTAssertTrue(app.buttons["Reminders, 6 left"].exists, "A swipe left should delete it")
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 10), "Deleting it should show the Undo pill")
+        XCTAssertTrue(app.buttons["Reminders, \(left) left"].waitForExistence(timeout: 5), "Left should delete it")
         XCTAssertFalse(app.buttons["Done, 1"].exists, "A swipe left shouldn't tick it")
-        attachScreenshot(named: "8-long-tray")
-        let tray = app.descendants(matching: .any)["reminders-tray"]
-        XCTAssertLessThan(undo.frame.maxY, tray.frame.minY, "The tray should stay below the Undo pill")
-        undo.tap()
-        XCTAssertTrue(app.buttons["Reminders, 7 left"].waitForExistence(timeout: 10), "Undo should bring it back")
-        XCTAssertTrue(app.buttons["Close reminders"].exists, "Undo shouldn't close the tray")
     }
 
     /// Settings' "Fill Today with samples" (Debug and Staging builds), then back to Today.
