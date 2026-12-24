@@ -223,19 +223,20 @@ export function pingBefore(said: string, cardDay: string | null, cardTime: strin
 }
 
 // A ping's day: the words for a day (dayFor), or a day counted from the card's own day ("the day before", "the night
-// before", "2 days before", "a week before", "that morning"), so a reminder for a plan lands where the plan is. Counted
-// back past today it's today, as a reminder made by hand (defaultReminderPings). A card day that isn't one is null.
+// before", "2 days before", "a week before", "the month before", "that morning"), so a reminder for a plan lands where
+// the plan is. Counted back past today it's today, as a reminder made by hand (defaultReminderPings). A card day that
+// isn't one is null.
 export function pingDayFor(said: string, today: string, cardDay: string | null): string | null {
   const words = said.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(?:the|that) /, "");
   const sameDay = /^(same day|day|day of|morning|morning of|evening|afternoon)$/.test(words);
-  const dayBefore = /^(day|night|evening) before$/.test(words);
-  const before = /^(\d{1,2}|[a-z]+) (day|week)s? before$/.exec(words);
-  const count = before?.[1] === undefined ? undefined : countOf(before[1]);
-  if (!sameDay && !dayBefore && count === undefined) return dayFor(words, today);
+  const before = /^(?:(\d{1,2}|[a-z]+) (day|night|evening|week|month)s?|(day|night|evening|week|month)) before$/.exec(words);
+  const count = before === null ? undefined : countOf(before[1] ?? "one");
+  const unit = before?.[2] ?? before?.[3];
+  if (!sameDay && count === undefined) return dayFor(words, today);
   if (cardDay === null || !isDay(cardDay)) return null;
   if (sameDay) return cardDay;
-  const back = dayBefore ? 1 : (count ?? 0) * (before?.[2] === "week" ? 7 : 1);
-  const day = addDays(cardDay, -back);
+  const back = -(count ?? 0);
+  const day = unit === "month" ? addMonths(cardDay, back) : addDays(cardDay, back * (unit === "week" ? 7 : 1));
   return dayNumber(day) < dayNumber(today) ? today : day;
 }
 
