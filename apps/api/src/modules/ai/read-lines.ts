@@ -116,6 +116,7 @@ interface PageLine {
   text: string;
   friendIds: string[];
   me: boolean;
+  marked: boolean;
 }
 
 // "more": read, and more lines wait for another call.
@@ -130,10 +131,12 @@ export async function readLines(ai: Ai | null, pool: pg.Pool, userId: string, no
   );
   const you = user.rows[0];
   if (ai === null || !enabled || you === undefined || !you.allowed) return "not_allowed";
+  // Never a line marked "Nudge won't use this", nor one in a marked note (spec decision 24): it stays unread, so it's
+  // read once you let Nudge use it.
   const unread = await pool.query<Unread>(
     `select l.id::text, l.note_id::text as "noteId", l.position, l.text, l.written_on::text as "writtenOn"
-     from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
-     where l.user_id = $1 and l.read_at is null order by n.day, n.created_at, n.id, l.position limit $2`,
+     from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null and not n.wont_use
+     where l.user_id = $1 and l.read_at is null and l.known is distinct from 'removed' order by n.day, n.created_at, n.id, l.position limit $2`,
     [userId, MOST_LINES],
   );
   // Lines with crisis words are never sent: marked read as they are.
@@ -182,7 +185,7 @@ async function knownFacts(db: pg.Pool, userId: string, lines: Unread[], today: s
 // Every line of the pages the unread lines are on, with who each is tagged to, for the lines above.
 async function pagesOf(db: pg.Pool, userId: string, lines: Unread[]): Promise<PageLine[]> {
   const found = await db.query<PageLine>(
-    `select l.note_id::text as "noteId", l.position, l.text, l.about_me in ('you', 'auto') as me,
+    `select l.note_id::text as "noteId", l.position, l.text, l.about_me in ('you', 'auto') as me, l.known is not distinct from 'removed' as marked,
             array(select t.friend_id::text from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                   where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
                   order by t.created_at, t.friend_id) as "friendIds"
@@ -199,11 +202,15 @@ function requestFor(
   known: Known[],
 ): MessageCreateParamsNonStreaming {
   const refOf = new Map(friends.map((f) => [f.id, f.ref]));
-  // The tagged lines just above: never a line about nobody, nor one with crisis words.
-  const above = (line: Unread) =>
-    Array.from({ length: ABOVE }, (_, i) => pages.find((p) => p.noteId === line.noteId && p.position === line.position - ABOVE + i))
+  // The tagged lines just above: never a line about nobody, nor one with crisis words, nor one marked "Nudge won't use
+  // this" or anything above it, since "she" could be the person in it.
+  const above = (line: Unread) => {
+    const near = Array.from({ length: ABOVE }, (_, i) => pages.find((p) => p.noteId === line.noteId && p.position === line.position - ABOVE + i));
+    return near
+      .slice(near.findLastIndex((p) => p?.marked) + 1)
       .filter((p): p is PageLine => p !== undefined && (p.me || p.friendIds.some((id) => refOf.has(id))) && !soundsLikeCrisis(p.text))
       .map((p) => ({ text: p.text, about: [...p.friendIds.flatMap((id) => refOf.get(id) ?? []), ...(p.me ? ["me"] : [])] }));
+  };
   // One set of markers for every text and name sent; none are put back.
   const hide = hiding();
   const sent = {
@@ -225,14 +232,15 @@ function requestFor(
   };
 }
 
-// Marks the line read if its words are still the ones read; false when it changed since (the next call reads it).
+// Marks the line read if its words are still the ones read; false when it changed since (the next call reads it), or was
+// marked "Nudge won't use this" meanwhile, itself or its note: then nothing Nudge read in it is kept.
 async function markRead(db: Pick<pg.PoolClient, "query">, userId: string, line: Unread, now: Date): Promise<boolean> {
-  const marked = await db.query("update note_lines set read_at = $3 where id = $1 and user_id = $2 and text = $4 and read_at is null", [
-    line.id,
-    userId,
-    now,
-    line.text,
-  ]);
+  const marked = await db.query(
+    `update note_lines l set read_at = $3 from notes n
+     where l.id = $1 and l.user_id = $2 and l.text = $4 and l.read_at is null and l.known is distinct from 'removed'
+       and n.id = l.note_id and not n.wont_use`,
+    [line.id, userId, now, line.text],
+  );
   return marked.rowCount === 1;
 }
 

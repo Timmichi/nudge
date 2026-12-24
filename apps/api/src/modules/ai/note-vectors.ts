@@ -12,12 +12,13 @@ const MOST_CHARACTERS = 500_000;
 // No one is waiting on screen.
 const WAIT_MS = 30_000;
 
-// Whether line `l` may go to Voyage AI, and its numbers be searched: its owner allowed the words that name Voyage AI, its
-// fact wasn't removed, its note isn't in Recently deleted, and it's tagged to a friend who isn't there either. Crisis
-// words are checked in code (fillVectors): a note with them sends none of its lines.
+// Whether line `l` may go to Voyage AI, and its numbers be searched: its owner allowed the words that name Voyage AI,
+// neither it nor its note is marked "Nudge won't use this", its note isn't in Recently deleted, and it's tagged to a
+// friend who isn't there either. Crisis words are checked in code (fillVectors): a note with them sends none of its
+// lines.
 export const MAY_GO = `l.known is distinct from 'removed'
   and exists (select 1 from users where id = l.user_id and ${SEARCH_CONSENTED_SQL})
-  and exists (select 1 from notes n where n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null)
+  and exists (select 1 from notes n where n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null and not n.wont_use)
   and exists (select 1 from note_tags t join friends f on f.id = t.friend_id and f.user_id = t.user_id
               where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto') and f.deleted_at is null)`;
 
@@ -58,15 +59,16 @@ export async function fillVectors(voyage: Voyage | null, pool: pg.Pool, userId: 
   }
   if (batch.length === 0) return false;
   const vectors = await numbersFor(voyage, pool, userId, batch.map((l) => asSent(l.text)), "document", WAIT_MS);
-  // Only for lines that still have the words that were sent and may still go. One being saved right now is skipped, so a
-  // save never waits on this.
+  // Only for lines that still have the words that were sent and may still go. One being saved right now, or in a note being
+  // marked right now, is skipped, so neither waits on this and no numbers are left behind the mark.
   const saved = await pool.query(
     `insert into note_line_vectors (line_id, user_id, vector, model)
      select l.id, l.user_id, sent.vector, $5
      from unnest($2::uuid[], $3::text[], $4::bytea[]) as sent (id, words, vector)
      join note_lines l on l.id = sent.id and l.user_id = $1 and l.text = sent.words
+     join notes its on its.id = l.note_id and its.user_id = l.user_id and not its.wont_use
      where ${MAY_GO}
-     for share of l skip locked
+     for share of l, its skip locked
      on conflict (line_id, user_id) do update set vector = excluded.vector, model = excluded.model`,
     [userId, batch.map((l) => l.id), batch.map((l) => l.text), vectors.map((v) => Buffer.from(v.buffer, v.byteOffset, v.byteLength)), MADE_BY],
   );

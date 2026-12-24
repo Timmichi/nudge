@@ -389,7 +389,8 @@ it, and your own word search still finds it. It isn't struck through, which mean
   fact or not. Marking shows a pill, "Nudge won't use this / It's still in your note", with **Undo**. Offline nothing is
   marked: the pill waits for the server's yes.
 - **What stops.** The chat, nudges from notes, rhythm ideas, rerolls, text drafts, search by meaning and the reading
-  call (to read, or as context for another line) never get it. The line's numbers for search are deleted. An open
+  call (to read, or as context for another line) never get it. Nor is a line above it context for one below it, where
+  "she" could be the person in the marked line. The line's numbers for search are deleted. An open
   nudge made from it ends (`not_needed`), and Undo doesn't bring it back. A promise you made from it stays.
 - **It stays marked** when you edit it. The reading call doesn't read the new words, so Nudge's tags stay on it; only a
   friend the old words named and the new ones don't comes off. Split it and every piece is marked; join it to another
@@ -403,8 +404,8 @@ it, and your own word search still finds it. It isn't struck through, which mean
 - **Facts removed before this** show the mark by themselves. Their short wording is gone, so Let Nudge use this reads
   the line again.
 
-What it can't do: a marked line cut and pasted into another note arrives unmarked. What today's chat already quoted
-stays in that chat until 3 AM. Lines about nobody, lines with crisis words and replaced facts are skipped too, with no
+What it can't do: a marked line cut and pasted into another note arrives unmarked. Split a marked line, and the later
+pieces show only the friends they name. What today's chat already quoted stays in that chat until 3 AM. Lines about nobody, lines with crisis words and replaced facts are skipped too, with no
 mark.
 
 ## What the AI reads, job by job (new)
