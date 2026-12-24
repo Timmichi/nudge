@@ -69,6 +69,8 @@ struct ChatSheet: View {
     /// The chat is scrolling itself to the newest exchange. On the way it's briefly far from its end, which is no
     /// reason for ⌄, or for counting the answer as new.
     @State private var following = false
+    /// Where the chat was as a finger began to move it, while the finger does.
+    @State private var dragFrom: CGFloat?
     @Environment(\.nudgePageClosing) private var closing
 
     var body: some View {
@@ -180,14 +182,18 @@ struct ChatSheet: View {
                 height = $0
                 viewport = max(viewport, height)
             }
-            .scrollDismissesKeyboard(.interactively)
+            // The chat puts the keyboard away itself, below. iOS's own drag dropped it in one frame as you let go, the
+            // box came down alone, and at each step under the finger the whole chat was built again.
+            .scrollDismissesKeyboard(.never)
             .onScrollGeometryChange(for: [CGFloat].self) { geometry in
                 [
                     geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY,
                     // Only to hear when the keyboard's room is there.
                     geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom,
+                    geometry.contentOffset.y,
                 ]
             } action: { _, sizes in
+                if typing, let dragFrom, sizes[2] < dragFrom - NudgeSpace.m { typing = false }
                 // Any sooner, the exchange gets short before the keyboard's room is there, and the chat slides back.
                 // Until it's short, its empty end is no reason for ⌄.
                 if viewport > height {
@@ -198,6 +204,7 @@ struct ChatSheet: View {
             }
             .onScrollPhaseChange { before, phase, context in
                 if phase == .idle || phase == .interacting { following = false }
+                dragFrom = phase == .interacting ? context.geometry.contentOffset.y : nil
                 // "Earlier" asks for a line a short history can't bring down to the box. iOS stops at the top, and
                 // asked again the next time anything changed, which moved the chat: the top is where it stays.
                 let top = context.geometry.contentOffset.y + context.geometry.contentInsets.top
