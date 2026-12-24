@@ -295,7 +295,7 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   new Nudge day (from 3 AM). Within an hour of your last message, the pill opens the whole chat where you left off.
   An Ask Nudge pill always opens the whole chat with its card pinned, as today.
 - **The chat is a hazy glass** (Tim, 2026-12-23: "Also i feel like nudge chat should be a hazy glass"). Its page is a
-  strong blur of Today, under white at 64% going to 55% in light and #14161F at 55% in dark, with a bright edge:
+  strong blur of Today, under white at 42% going to 36% in light and #14161F at 70% in dark, with a bright edge:
   glossy, never dull or grey. As the chat opens, Today's words fade out (the title and its chips, the row of days, the
   words on the bubbles, the action bar and the tabs), so nothing dark sits behind the messages; the bubbles and faces
   stay as soft colour. The words come back as it closes, in the same motion. Cards stay solid. The box, ⋯, Done and

@@ -22,11 +22,12 @@ public enum NudgeGlass {
             : (.white.opacity(0.75), .white.opacity(0.62))
     }
 
-    /// The chat's page's tint over its blur, at its top and its bottom (`NudgeChatPage`).
+    /// The chat's page's tint over its blur, at its top and its bottom (`NudgeChatPage`). The blur adds some white or
+    /// grey of its own: together they are the approved picture's colour.
     static func chatTint(dark: Bool) -> (top: Color, bottom: Color) {
         dark
-            ? (Color(hex: 0x14161F).opacity(0.55), Color(hex: 0x14161F).opacity(0.55))
-            : (.white.opacity(0.64), .white.opacity(0.55))
+            ? (Color(hex: 0x14161F).opacity(0.7), Color(hex: 0x14161F).opacity(0.7))
+            : (.white.opacity(0.42), .white.opacity(0.36))
     }
 }
 
