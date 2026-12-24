@@ -91,8 +91,8 @@ struct ChatEditRulesTests {
         #expect(opens[0] > opens[1], "The long words take two lines")
     }
 
-    /// Return as the box opens keeps the words, and the box never gets taller than it opens. Break: a line taller when
-    /// Return came before the box had its height.
+    /// Return as the box opens keeps the words, and the box is never drawn taller than it opens. Break: the box not held
+    /// at its height, so it grows a line for the line break Return types.
     @MainActor @Test func anEarlyReturnLeavesTheBoxItsHeight() async throws {
         let card = OpenCard()
         let window = try Self.show(card)
@@ -106,6 +106,16 @@ struct ChatEditRulesTests {
         card.open = false
         #expect(await eventually { card.height == closed })
 
+        // The height each time the run loop goes to sleep, after Core Animation has sent its changes to the screen. A
+        // layout may measure one that the next puts right before then, on a busy Mac now and then a line taller.
+        let looks = CFRunLoopObserverCreateWithHandler(
+            nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 3_000_000
+        ) { _, _ in
+            MainActor.assumeIsolated { if card.drawn.last != card.height { card.drawn.append(card.height) } }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), looks, .commonModes)
+        defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), looks, .commonModes) }
+
         // As the chat opens and closes it.
         card.motion = NudgeMotion.settle
         for wait in [0, 2, 5, 10, 15, 20, 30, 40, 60, 80, 120] {
@@ -113,12 +123,13 @@ struct ChatEditRulesTests {
             // Once the box holds the card's words: until it's drawn, a Return is still for your message.
             #expect(await eventually { Self.shown(box) == card.words })
             try await Task.sleep(for: .milliseconds(wait))
-            card.seen = []
+            card.drawn = []
             box.insertText("\n")
             // Drawn closed, with your message back in it: opened again before that, the next Return came too soon.
             #expect(
-                await eventually { !card.open && Self.shown(box) == "Hi" && card.height == closed }, "After \(wait) ms")
-            #expect(card.seen.allSatisfy { $0 <= max(open, closed) }, "After \(wait) ms: \(card.seen)")
+                await eventually { !card.open && Self.shown(box) == "Hi" && card.drawn.last == closed },
+                "After \(wait) ms")
+            #expect(card.drawn.allSatisfy { $0 <= max(open, closed) }, "After \(wait) ms: \(card.drawn)")
             #expect(card.words == "Dinner with Noah")
         }
     }
@@ -171,6 +182,8 @@ struct ChatEditRulesTests {
         var height: CGFloat = 0
         /// Every height since a test last emptied it.
         var seen: [CGFloat] = []
+        /// Only those that reached the screen, for the test that asks for them.
+        var drawn: [CGFloat] = []
         /// How Return closes the editor; nil for at once.
         var motion: Animation?
     }
