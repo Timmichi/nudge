@@ -209,14 +209,14 @@ describe("PATCH /v1/regulars/:id", () => {
     expect(await changed(a, id, body)).toEqual(first);
   });
 
-  // Who it's for, in the words of docs/copy.md ("Read bible with Rachel"). Break: a change to the words clearing the friend, or the friend changing only the dates to come.
+  // Who it's for, in the words of docs/copy.md ("Read poems with Ingrid"). Break: a change to the words clearing the friend, or the friend changing only the dates to come.
   it("changes who it's for", async () => {
     const a = await signedUp("America/New_York");
     const sam = await friend(a, "Sam");
-    const id = await repeats(a, { text: "Read bible", repeat: { every: "week", weekdays: [1], startsOn } });
+    const id = await repeats(a, { text: "Read poems", repeat: { every: "week", weekdays: [1], startsOn } });
     const first = async () => (await call(a, "GET", "/v1/today")).json<{ reminders: { sentence: string }[] }>().reminders[0]?.sentence;
     expect((await changed(a, id, { friendIds: [sam] })).regular.friendIds).toEqual([sam]);
-    expect(await first()).toBe("Read bible with Sam");
+    expect(await first()).toBe("Read poems with Sam");
     await changed(a, id, { text: "Dinner" });
     expect(await first()).toBe("Dinner with Sam");
     await changed(a, id, { friendIds: [] });

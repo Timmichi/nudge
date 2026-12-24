@@ -9,7 +9,7 @@ import { allowAi } from "../support/consent.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 import { formAnswer } from "../support/tell-form.js";
 
-// No second copy of a saved promise (specs/010-nudge-agent): Tim promised "Call Rachel about Bible reading" from the
+// No second copy of a saved promise (specs/010-nudge-agent): someone promised "Call Ingrid about garden layout" from the
 // chat, asked for a reminder on it, and got a new promise card with the same words, which he saved (staging,
 // 2026-12-22). POST /v1/agent/messages with Anthropic faked and the real database. Tue Sep 13 2033, 11 AM in Los
 // Angeles: a month only this test's calls use.
@@ -35,18 +35,18 @@ const ai: Ai = {
 // What the last chat request told Nudge, besides the notes.
 const lastSent = (): Record<string, unknown> =>
   JSON.parse((sent.at(-1)?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as Record<string, unknown>;
-// A promise card as the model writes one: Rachel is the account's first friend (f1).
+// A promise card as the model writes one: Ingrid is the account's first friend (f1).
 const promiseCard = (what: string, day = TODAY) => ({
   kind: "promise",
   ref: "",
   what,
-  details: "Rachel is in Philly, so before midnight her time.",
+  details: "Ingrid is in Miami, so before midnight her time.",
   day,
   dayAsDate: "",
   dayFromNote: 0,
   time: "",
   timeWords: "",
-  friends: [{ name: "Rachel", friend: "f1", between: [] }],
+  friends: [{ name: "Ingrid", friend: "f1", between: [] }],
   countsAs: "call",
   pings: [],
   needed: [],
@@ -54,7 +54,7 @@ const promiseCard = (what: string, day = TODAY) => ({
 const reminderCard = {
   kind: "reminder",
   ref: "",
-  what: "Read Luke 22",
+  what: "Read page 22",
   details: "",
   friend: null,
   happensOn: "",
@@ -76,40 +76,40 @@ afterAll(async () => {
   await pool.end();
 });
 
-// An account in California with Rachel, and Tim's promise saved: "Call Rachel about Bible reading", today, no time.
-async function timWithRachel(): Promise<{ who: Signed; rachel: string; promise: string }> {
+// An account in California with Ingrid, and a promise saved: "Call Ingrid about garden layout", today, no time.
+async function timWithIngrid(): Promise<{ who: Signed; ingrid: string; promise: string }> {
   const who = await signedUp("America/Los_Angeles");
   await allowAi(pool, who.id);
-  const rachel = await friend(who, "Rachel");
-  const made = await make(who, { friendIds: [rachel], day: TODAY, text: "Call Rachel about Bible reading", countsAs: "call" });
+  const ingrid = await friend(who, "Ingrid");
+  const made = await make(who, { friendIds: [ingrid], day: TODAY, text: "Call Ingrid about garden layout", countsAs: "call" });
   expect(made.statusCode).toBe(201);
-  return { who, rachel, promise: made.json<{ id: string }>().id };
+  return { who, ingrid, promise: made.json<{ id: string }>().id };
 }
 // Tim's chat so far, as the app sends it back: his ask, then Nudge's line and the card it showed, saved since.
 const TURNS = [
-  { from: "you", text: "Could you create a promise for today, where I have to call Rachel about our Bible reading?" },
-  { from: "nudge", text: `Here's a plan for Rachel.\npromise: "Call Rachel about Bible reading", with Rachel, on ${TODAY}, counts as call` },
+  { from: "you", text: "Could you create a promise for today, where I have to call Ingrid about our garden layout?" },
+  { from: "nudge", text: `Here's a plan for Ingrid.\npromise: "Call Ingrid about garden layout", with Ingrid, on ${TODAY}, counts as call` },
 ];
 const tell = (who: Signed, text: string) =>
   call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text, spoken: false, turns: TURNS });
-const TIMS_MESSAGE = "can I also get a reminder for this like 4 hours before we call?";
-const ALREADY = `You already have "Call Rachel about Bible reading" today. You can change its time or reminder from the promise itself.`;
+const ASKS_REMINDER = "could you also remind me 4 hours ahead of that call?";
+const ALREADY = `You already have "Call Ingrid about garden layout" today. You can change its time or reminder from the promise itself.`;
 
 describe("an answer about a saved promise", () => {
   // Golden set #62, answered with no look-up. Break: Nudge offers to set a time the chat can't set, or cuts an offer to
   // remind you of something new.
   it("loses a closing offer to change it, and no other", async () => {
-    const { who } = await timWithRachel();
+    const { who } = await timWithIngrid();
     const said = async (talk: string): Promise<string> => {
       next.cards = [];
       next.talk = talk;
-      const sentBack = await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "What have I got planned with Rachel?", spoken: false, turns: [] });
+      const sentBack = await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "What have I got planned with Ingrid?", spoken: false, turns: [] });
       next.talk = null;
       return sentBack.json<{ line: string }>().line;
     };
-    const plan = "You have one plan with Rachel: Call Rachel about Bible reading, today.";
+    const plan = "You have one plan with Ingrid: Call Ingrid about garden layout, today.";
     expect(await said(`${plan} Do you want to set a time for it or add a reminder?`)).toBe(plan);
-    const offer = "Tomorrow works too. Do you want a reminder to text Rachel?";
+    const offer = "Tomorrow works too. Do you want a reminder to text Ingrid?";
     expect(await said(offer)).toBe(offer);
   });
 });
@@ -145,15 +145,15 @@ describe("a promise card at about the time of a saved promise", () => {
   // Tim, golden set #2: dinner at 8 with dinner at 7 already saved. Break: the card shown with no word about it, the
   // card itself lost, or its save refused because the answer talks.
   it("comes with a line naming the one you have, and can still be saved", async () => {
-    const { who, rachel } = await timWithRachel();
-    await make(who, { friendIds: [rachel], day: "2033-09-16", time: "19:00", text: "Dinner", countsAs: "meet_up" });
+    const { who, ingrid } = await timWithIngrid();
+    await make(who, { friendIds: [ingrid], day: "2033-09-16", time: "19:00", text: "Dinner", countsAs: "meet_up" });
     await friend(who, "Noah");
     const dinner = { ...promiseCard("Dinner with Noah", "2033-09-16"), friends: [{ name: "Noah", friend: "f2", between: [] }], countsAs: "meet_up" };
     next.cards = [{ ...dinner, time: "20:00" }];
     const actionId = randomUUID();
     const message = { actionId, text: "dinner with Noah on Friday at 8pm", spoken: false, turns: [] };
     expect((await call(who, "POST", "/v1/agent/messages", message)).json()).toMatchObject({
-      line: `You already have "Dinner" with Rachel on Fri at 7 PM. Do you still want to make this one?`,
+      line: `You already have "Dinner" with Ingrid on Fri at 7 PM. Do you still want to make this one?`,
       answer: { kind: "talk", cards: [{ kind: "promise", what: "Dinner with Noah", time: "20:00" }] },
     });
     expect((await call(who, "POST", "/v1/agent/saved", { actionId, card: 0, kind: "promise", edited: [] })).statusCode).toBeLessThan(300);
@@ -164,9 +164,9 @@ describe("a promise card at about the time of a saved promise", () => {
 
 describe("what a line about a clash says", () => {
   const two = async () => {
-    const { who, rachel } = await timWithRachel();
-    await make(who, { friendIds: [rachel], day: "2033-09-16", time: "19:00", text: "Call 555-123-4567", countsAs: "call" });
-    await make(who, { friendIds: [rachel], day: "2033-09-17", time: "11:00", text: "Brunch", countsAs: "meet_up" });
+    const { who, ingrid } = await timWithIngrid();
+    await make(who, { friendIds: [ingrid], day: "2033-09-16", time: "19:00", text: "Call 555-123-4567", countsAs: "call" });
+    await make(who, { friendIds: [ingrid], day: "2033-09-17", time: "11:00", text: "Brunch", countsAs: "meet_up" });
     return who;
   };
   const drinks = (over: object) => ({ ...promiseCard("Drinks", "2033-09-16"), friends: [], countsAs: "meet_up", time: "20:00", ...over });
@@ -177,7 +177,7 @@ describe("what a line about a clash says", () => {
     const who = await two();
     next.cards = [drinks({}), drinks({ what: "Lunch", day: "2033-09-17", dayAsDate: "2033-09-17", time: "11:30" })];
     const { line } = (await tell(who, "drinks Friday at 8 and lunch Saturday at 11:30")).json<{ line: string }>();
-    expect(line).toBe(`You already have "Call 555-123-4567" with Rachel on Fri at 7 PM and "Brunch" with Rachel on Sat at 11 AM. Do you still want to make these?`);
+    expect(line).toBe(`You already have "Call 555-123-4567" with Ingrid on Fri at 7 PM and "Brunch" with Ingrid on Sat at 11 AM. Do you still want to make these?`);
     const { rows } = await pool.query<{ output_text: string }>("select output_text from ai_calls where user_id = $1 and purpose = 'tell'", [who.id]);
     expect(rows[0]?.output_text).toContain("Brunch");
     expect(rows[0]?.output_text).not.toContain("555-123-4567");
@@ -186,13 +186,13 @@ describe("what a line about a clash says", () => {
   // From a review. Break: "$$" or "$'" in a saved title, or in your own email, read as a code, so the kept answer is
   // broken and a resend answers with other words or an error.
   it("answers a resend with the same words when a title or an email has a dollar sign", async () => {
-    const { who, rachel } = await timWithRachel();
-    await make(who, { friendIds: [rachel], day: "2033-09-16", time: "19:00", text: "Dinner $$ at Joe$'s", countsAs: "meet_up" });
+    const { who, ingrid } = await timWithIngrid();
+    await make(who, { friendIds: [ingrid], day: "2033-09-16", time: "19:00", text: "Dinner $$ at Joe$'s", countsAs: "meet_up" });
     next.cards = [drinks({ details: "Write to [email 1]" })];
     const message = { actionId: randomUUID(), text: "drinks Friday at 8, write to a$$b@example.com", spoken: false, turns: [] };
     const first = await call(who, "POST", "/v1/agent/messages", message);
     expect(first.json()).toMatchObject({
-      line: `You already have "Dinner $$ at Joe$'s" with Rachel on Fri at 7 PM. Do you still want to make this one?`,
+      line: `You already have "Dinner $$ at Joe$'s" with Ingrid on Fri at 7 PM. Do you still want to make this one?`,
       answer: { cards: [{ details: "Write to a$$b@example.com" }] },
     });
     const again = await call(who, "POST", "/v1/agent/messages", message);
@@ -223,7 +223,7 @@ describe("what a line about a clash says", () => {
     const listed = (sent.at(-1)?.system as { text: string }[])[1]?.text.split("\n")[1] ?? "[]";
     const sams = (JSON.parse(listed) as { ref: string; name: string }[]).filter((f) => f.name.startsWith("Sam")).map((f) => f.ref);
     next.cards = [drinks({ friends: [{ name: "Sam", friend: "", between: sams }] })];
-    const asks = /^You already have "Call 555-123-4567" with Rachel on Fri at 7 PM\. .*Which Sam do you mean, Sam K\. or Sam L\.\?$/;
+    const asks = /^You already have "Call 555-123-4567" with Ingrid on Fri at 7 PM\. .*Which Sam do you mean, Sam K\. or Sam L\.\?$/;
     expect((await tell(who, "drinks with Sam Friday at 8")).json<{ line: string }>().line).toMatch(asks);
     next.talk = "That sounds like a good night out. ".repeat(10).trim();
     expect((await tell(who, "drinks with Sam Friday at 8, what do you think")).json<{ line: string }>().line).toMatch(asks);
@@ -235,75 +235,75 @@ describe("a promise card repeating a saved promise", () => {
   // Tim's answer on staging: the same title, day and friend came back as a new card. Break: the guard missing, so the
   // card is shown again with Promise it.
   it("isn't shown: the answer says it's already saved and where to change it", async () => {
-    const { who } = await timWithRachel();
-    next.cards = [promiseCard("Call Rachel about Bible reading")];
-    const answer = await tell(who, TIMS_MESSAGE);
+    const { who } = await timWithIngrid();
+    next.cards = [promiseCard("Call Ingrid about garden layout")];
+    const answer = await tell(who, ASKS_REMINDER);
     expect(answer.statusCode).toBe(200);
     expect(answer.json()).toEqual({ outcome: "answered", line: ALREADY, answer: { kind: "talk", cards: [], notes: [] }, looked: [] });
   });
 
   // Break: titles compared letter for letter, so a changed last word lets a second copy through.
   it("isn't shown with nearly the same words either", async () => {
-    const { who } = await timWithRachel();
-    next.cards = [promiseCard("Call Rachel about Bible study")];
-    expect((await tell(who, TIMS_MESSAGE)).json()).toMatchObject({ line: ALREADY, answer: { kind: "talk", cards: [] } });
+    const { who } = await timWithIngrid();
+    next.cards = [promiseCard("Call Ingrid about garden fence")];
+    expect((await tell(who, ASKS_REMINDER)).json()).toMatchObject({ line: ALREADY, answer: { kind: "talk", cards: [] } });
   });
 
   // Break: the guard dropping the whole answer, so a reminder asked for alongside is lost too.
   it("leaves the answer's other cards, offered under the line", async () => {
-    const { who } = await timWithRachel();
-    next.cards = [promiseCard("Call Rachel about Bible reading"), reminderCard];
-    expect((await tell(who, TIMS_MESSAGE)).json()).toMatchObject({
+    const { who } = await timWithIngrid();
+    next.cards = [promiseCard("Call Ingrid about garden layout"), reminderCard];
+    expect((await tell(who, ASKS_REMINDER)).json()).toMatchObject({
       line: `${ALREADY} Here's a reminder.`,
-      answer: { kind: "talk", cards: [{ kind: "reminder", what: "Read Luke 22" }] },
+      answer: { kind: "talk", cards: [{ kind: "reminder", what: "Read page 22" }] },
     });
   });
 
   // Break: matching by title alone, so the same call on another day, or with another friend, can't be made.
   it("is shown for another day or another friend", async () => {
-    const { who } = await timWithRachel();
-    next.cards = [promiseCard("Call Rachel about Bible reading", "2033-09-14")];
-    expect((await tell(who, "call Rachel again tomorrow")).json()).toMatchObject({ answer: { kind: "cards", cards: [{ what: "Call Rachel about Bible reading" }] } });
+    const { who } = await timWithIngrid();
+    next.cards = [promiseCard("Call Ingrid about garden layout", "2033-09-14")];
+    expect((await tell(who, "call Ingrid again tomorrow")).json()).toMatchObject({ answer: { kind: "cards", cards: [{ what: "Call Ingrid about garden layout" }] } });
     await friend(who, "Noah");
     // Noah is f2 on the list sent: friends come in the order they were added.
-    next.cards = [{ ...promiseCard("Call Noah about Bible reading"), friends: [{ name: "Noah", friend: "f2", between: [] }] }];
-    expect((await tell(who, "call Noah about Bible reading today")).json()).toMatchObject({ line: "Here's a plan for Noah.", answer: { kind: "cards" } });
+    next.cards = [{ ...promiseCard("Call Noah about garden layout"), friends: [{ name: "Noah", friend: "f2", between: [] }] }];
+    expect((await tell(who, "call Noah about garden layout today")).json()).toMatchObject({ line: "Here's a plan for Noah.", answer: { kind: "cards" } });
   });
 
   // Break: counting a called-off or deleted promise as still there, so it can never be promised again.
   it("is shown once the saved promise is called off or deleted", async () => {
     const tomorrow = "2033-09-14";
-    const { who, rachel } = await timWithRachel();
-    const again = async () => (await make(who, { friendIds: [rachel], day: tomorrow, text: "Call Rachel about Bible reading", countsAs: "call" })).json<{ id: string }>().id;
-    next.cards = [promiseCard("Call Rachel about Bible reading", tomorrow)];
-    const ask = async (): Promise<unknown> => (await tell(who, "call Rachel tomorrow about Bible reading")).json();
+    const { who, ingrid } = await timWithIngrid();
+    const again = async () => (await make(who, { friendIds: [ingrid], day: tomorrow, text: "Call Ingrid about garden layout", countsAs: "call" })).json<{ id: string }>().id;
+    next.cards = [promiseCard("Call Ingrid about garden layout", tomorrow)];
+    const ask = async (): Promise<unknown> => (await tell(who, "call Ingrid tomorrow about garden layout")).json();
     const offOne = await again();
     expect(await ask()).toMatchObject({ answer: { kind: "talk", cards: [] } });
     expect((await call(who, "POST", `/v1/bubbles/${offOne}/call-off`, { actionId: randomUUID() })).statusCode).toBe(200);
-    expect(await ask()).toMatchObject({ answer: { kind: "cards", cards: [{ what: "Call Rachel about Bible reading" }] } });
+    expect(await ask()).toMatchObject({ answer: { kind: "cards", cards: [{ what: "Call Ingrid about garden layout" }] } });
     const deletedOne = await again();
     expect(await ask()).toMatchObject({ answer: { kind: "talk", cards: [] } });
     expect((await call(who, "DELETE", `/v1/bubbles/${deletedOne}`)).statusCode).toBe(204);
-    expect(await ask()).toMatchObject({ answer: { kind: "cards", cards: [{ what: "Call Rachel about Bible reading" }] } });
+    expect(await ask()).toMatchObject({ answer: { kind: "cards", cards: [{ what: "Call Ingrid about garden layout" }] } });
   });
 });
 
-// Tim's whole message on staging, 2026-12-22.
-const TIMS_WHOLE_MESSAGE =
-  "Hey, Nudge, can I also get a reminder for this like 4 hours before we call? Um, I'm thinking we need a call before 12 AM. So anytime before that is good. Also, note that she's in Philly right now. So I don't want it to be too late for her. So it should be like 12 AM for her. I'm in California obviously, as you know.";
+// A whole message with a reminder, a time on her clock and both places.
+const WHOLE_MESSAGE =
+  "Hey Nudge, could you also remind me 4 hours ahead of this call? It has to happen before 12 AM, and any time earlier works. She's in Miami this week, so I'd rather not keep her up. Call it 12 AM for her. I'm in California, as you know.";
 
 describe("what Nudge is told about saved promises and places", () => {
   // Spec 010, "No second copy of a saved promise" and "Times in another place". Break: the saved promise left out, so
-  // Nudge thinks the card it showed is still open; or the hours to Philly left for the model to work out.
+  // Nudge thinks the card it showed is still open; or the hours to Miami left for the model to work out.
   it("sends the chat's friends' saved promises with their pings, and the places named with code's hours", async () => {
-    const { who } = await timWithRachel();
+    const { who } = await timWithIngrid();
     next.cards = [];
-    await tell(who, TIMS_WHOLE_MESSAGE);
-    // 6 PM UTC is 11 AM in California and 2 PM in Philly (summer time in both).
+    await tell(who, WHOLE_MESSAGE);
+    // 6 PM UTC is 11 AM in California and 2 PM in Miami (summer time in both).
     expect(lastSent()).toMatchObject({
-      saved: [{ what: "Call Rachel about Bible reading", day: TODAY, time: null, friends: ["f1"], pings: [] }],
+      saved: [{ what: "Call Ingrid about garden layout", day: TODAY, time: null, friends: ["f1"], pings: [] }],
       places: [
-        { said: "Philly", timeZone: "America/New_York", now: "14:00", hoursAhead: 3 },
+        { said: "Miami", timeZone: "America/New_York", now: "14:00", hoursAhead: 3 },
         { said: "California", timeZone: "America/Los_Angeles", now: "11:00", hoursAhead: 0, yours: true },
       ],
     });
@@ -311,7 +311,7 @@ describe("what Nudge is told about saved promises and places", () => {
 
   // Break: another friend's promises sent with a chat that isn't about them.
   it("sends no saved promise of a friend the chat isn't about", async () => {
-    const { who } = await timWithRachel();
+    const { who } = await timWithIngrid();
     await friend(who, "Noah");
     await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "what should I do with Noah?", spoken: false, turns: [] });
     expect(lastSent().saved).toBeUndefined();
@@ -324,14 +324,14 @@ const timeOnCard = async (answer: ReturnType<typeof tell>): Promise<string | nul
 
 describe("a time on someone else's clock", () => {
   const tomorrow = "2033-09-14";
-  const lateCall = (time: string) => ({ ...promiseCard("Call Rachel about Luke 23", tomorrow), time, timeWords: "10 PM her time" });
+  const lateCall = (time: string) => ({ ...promiseCard("Call Ingrid about page 23", tomorrow), time, timeWords: "10 PM her time" });
 
-  // Spec 010, "Times in another place": 10 PM in Philly is 7 PM in California. Break: the model's own sum kept, or the
+  // Spec 010, "Times in another place": 10 PM in Miami is 7 PM in California. Break: the model's own sum kept, or the
   // words read on Tim's clock (10 PM).
   it("is put on your clock by code, and a wrong sum is no time", async () => {
-    const { who } = await timWithRachel();
+    const { who } = await timWithIngrid();
     next.cards = [lateCall("19:00")];
-    const say = "call Rachel tomorrow about Luke 23 at 10 PM her time, she's in Philly";
+    const say = "call Ingrid tomorrow about page 23 at 10 PM her time, she's in Miami";
     expect((await tell(who, say)).json()).toMatchObject({ answer: { cards: [{ day: tomorrow, time: "19:00" }] } });
     next.cards = [lateCall("22:00")];
     expect(await timeOnCard(tell(who, say))).toBeNull();
@@ -339,53 +339,53 @@ describe("a time on someone else's clock", () => {
 
   // Break: "her time" guessed when nobody said where she is, or the words lost with the time (from /code-review).
   it("is no time when code doesn't know where they are, and the words go in Details", async () => {
-    const { who } = await timWithRachel();
+    const { who } = await timWithIngrid();
     next.cards = [lateCall("19:00")];
-    const answer = (await tell(who, "call Rachel tomorrow about Luke 23 at 10 PM her time")).json<{ answer: { cards: { time?: string | null; details: string }[] } }>();
+    const answer = (await tell(who, "call Ingrid tomorrow about page 23 at 10 PM her time")).json<{ answer: { cards: { time?: string | null; details: string }[] } }>();
     expect(answer.answer.cards[0]?.time ?? null).toBeNull();
-    expect(answer.answer.cards[0]?.details).toBe("Rachel is in Philly, so before midnight her time.\nTime: 10 PM her time");
+    expect(answer.answer.cards[0]?.details).toBe("Ingrid is in Miami, so before midnight her time.\nTime: 10 PM her time");
   });
 
   // From /code-review. Break: 9 AM Friday in Tokyo saved as Friday when it's Thursday for Tim; or the time lost because
   // Details were full.
   it("moves the card to your day, as a guess, and makes room in Details for a time it can't place", async () => {
-    const { who } = await timWithRachel();
-    const tokyo = { ...promiseCard("Call Rachel about Luke 23", "2033-09-16"), time: "17:00", timeWords: "9 AM her time" };
+    const { who } = await timWithIngrid();
+    const tokyo = { ...promiseCard("Call Ingrid about page 23", "2033-09-16"), time: "17:00", timeWords: "9 AM her time" };
     next.cards = [tokyo];
-    const moved = (await tell(who, "call Rachel Friday at 9 AM her time, she's in Tokyo")).json<{ answer: { cards: Record<string, unknown>[] } }>();
+    const moved = (await tell(who, "call Ingrid Friday at 9 AM her time, she's in Tokyo")).json<{ answer: { cards: Record<string, unknown>[] } }>();
     expect(moved.answer.cards[0]).toMatchObject({ day: "2033-09-15", time: "17:00", guessed: { day: expect.any(String) as string } });
-    next.cards = [{ ...tokyo, details: "Ask about Luke 23. ".repeat(26).trim() }];
-    const full = (await tell(who, "call Rachel Friday at 9 AM her time")).json<{ answer: { cards: { details: string }[] } }>();
+    next.cards = [{ ...tokyo, details: "Ask about page 23. ".repeat(26).trim() }];
+    const full = (await tell(who, "call Ingrid Friday at 9 AM her time")).json<{ answer: { cards: { details: string }[] } }>();
     expect(full.answer.cards[0]?.details).toMatch(/\nTime: 9 AM her time$/u);
   });
 
   // From /code-review. Break: "add Sam" on a card already on your clock moves it a day again; or "the day before" kept
   // on the day said.
   it("isn't put on your clock twice, and a ping the day before moves with the card", async () => {
-    const { who } = await timWithRachel();
-    const said = "call Rachel Friday at 9 AM her time, she's in Tokyo, and remind me the day before at 5 pm";
-    const tokyo = { ...promiseCard("Call Rachel about Luke 23", "2033-09-16"), time: "17:00", timeWords: "9 AM her time" };
+    const { who } = await timWithIngrid();
+    const said = "call Ingrid Friday at 9 AM her time, she's in Tokyo, and remind me the day before at 5 pm";
+    const tokyo = { ...promiseCard("Call Ingrid about page 23", "2033-09-16"), time: "17:00", timeWords: "9 AM her time" };
     next.cards = [{ ...tokyo, pings: [{ day: "the day before", dayAsDate: "2033-09-15", time: "17:00", timeWords: "5 pm" }] }];
     const first = (await tell(who, said)).json<{ answer: { cards: Record<string, unknown>[] } }>();
     expect(first.answer.cards[0]).toMatchObject({ day: "2033-09-15", pings: [{ day: "2033-09-14", time: "17:00" }] });
     next.cards = [{ ...tokyo, ref: "1", day: "2033-09-15", dayAsDate: "2033-09-15" }];
-    const open = { ref: "c1", kind: "promise", what: "Call Rachel about Luke 23", day: "2033-09-15", time: "17:00", friendIds: [], pings: [] };
+    const open = { ref: "c1", kind: "promise", what: "Call Ingrid about page 23", day: "2033-09-15", time: "17:00", friendIds: [], pings: [] };
     const again = await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "make the details shorter", spoken: false, turns: [{ from: "you", text: said }], cards: [open] });
     expect(again.json()).toMatchObject({ answer: { cards: [{ day: "2033-09-15", time: "17:00" }] } });
   });
   // From a review. Break: renaming the card loses the time you said in her clock, which only its Details had.
   it("keeps the time it couldn't place through a rename, until there's a time", async () => {
-    const { who } = await timWithRachel();
-    const details = "Luke 23.\nTime: 10 PM her time";
-    const open = { ref: "c1", kind: "promise", what: "Call Rachel", details, day: "2033-09-16", friendIds: [], pings: [] };
+    const { who } = await timWithIngrid();
+    const details = "Page 23.\nTime: 10 PM her time";
+    const open = { ref: "c1", kind: "promise", what: "Call Ingrid", details, day: "2033-09-16", friendIds: [], pings: [] };
     const change = async (text: string, over: object): Promise<string | undefined> => {
-      next.cards = [{ ...promiseCard("Call Rachel about Luke", "2033-09-16"), ref: "1", details, ...over }];
+      next.cards = [{ ...promiseCard("Call Ingrid about page", "2033-09-16"), ref: "1", details, ...over }];
       const back = await call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text, spoken: false, turns: [], cards: [open] });
       return back.json<{ answer: { cards: { details: string }[] } }>().answer.cards[0]?.details;
     };
-    expect(await change("call it Call Rachel about Luke", {})).toBe(details);
-    expect(await change("make it in the evening instead", { timeWords: "in the evening" })).toBe("Luke 23.");
-    expect(await change("make it 8 PM", { time: "20:00", timeWords: "8 PM" })).toBe("Luke 23.");
-    expect(await change("make it 9 PM her time", { time: "18:00", timeWords: "9 PM her time" })).toBe("Luke 23.\nTime: 9 PM her time");
+    expect(await change("call it Call Ingrid about page", {})).toBe(details);
+    expect(await change("make it in the evening instead", { timeWords: "in the evening" })).toBe("Page 23.");
+    expect(await change("make it 8 PM", { time: "20:00", timeWords: "8 PM" })).toBe("Page 23.");
+    expect(await change("make it 9 PM her time", { time: "18:00", timeWords: "9 PM her time" })).toBe("Page 23.\nTime: 9 PM her time");
   });
 });
