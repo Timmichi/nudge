@@ -51,6 +51,9 @@ Server
 - [ ] **S7. The chat** (`repeat-words.ts`, the card's `repeat`). Shows: "remind me every day at 9 to take vitamins"
   and "gym with June every Tuesday" read by code; words the code can't read leave Repeats empty; eval cases
   written, not run.
+  - [x] **S7a.** Code reads the words (`repeat-words.ts`). "Every weekend" and "every second Tuesday" can mean two
+    things, so the card asks.
+  - [ ] **S7b.** The chat's card carries the repeat, after the open pull requests that change the chat have merged.
   - The chat's look at your days reads 30 rows at most and calls a missed date "open": a few daily repeats fill it.
   - The nightly nudges show the AI your last 10 bubbles with a friend (`night.ts`, `RECENT`): a daily promise fills them.
 
