@@ -67,6 +67,8 @@ describe("the nightly job", () => {
     await pool.query("update reminders set deleted_at = now() where user_id = $1 and day = '2026-12-17'", [a.id]);
     await job(a, "2026-12-16T06:05:00Z");
     expect((await days(a)).at(-1)).toBe("2026-12-22");
+    // Both connections open first, or the second run starts only once the first is done.
+    await Promise.all([1, 2].map(() => pool.query("select pg_sleep(0.05)")));
     await Promise.all([job(a, "2026-12-16T07:05:00Z"), job(a, "2026-12-16T07:05:00Z")]);
     expect(await days(a)).toEqual(december(14, 15, 16, 18, 19, 20, 21, 22, 23));
   });
