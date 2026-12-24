@@ -592,6 +592,9 @@ where the keyboard lives. The card never changes size. It behaves like the New p
   reminder (once `specs/012-reminders` I6 adds it to promises) and Details. Long words end in "…". An empty time reads
   "Add a time" and empty details "Add details", in quiet ink with "Optional"; a part Nudge must have keeps "Needed",
   and Promise it waits for it.
+  - **At the accessibility text sizes no words are cut.** The words, each row and the card's heading ("New promise ·
+    Noah") wrap, and the card is as tall as they need. "Change", "Optional" or "Needed" goes under a row's words when
+    both don't fit side by side. The chat's title, "Nudge", stays on one line and shrinks to fit (2026-12-23).
 - **Tap a part:** it turns pink on the card, which shows each change as you make it. One part is open at a time.
   - The words and Details: the chat's box becomes the editor, with a maroon edge, ✓ in place of the mic or send, and
     a bar where the ＋ chips sit: "Changing the words" ("Changing the details", "Adding details"), "Goes on the card,

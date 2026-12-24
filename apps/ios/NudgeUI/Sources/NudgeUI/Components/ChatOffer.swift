@@ -3,7 +3,8 @@ import SwiftUI
 /// The buttons under a card Nudge offers while talking (talk first; board `Chat/talk · the offer` and `· not now`): the
 /// card's save ("Promise it") and a quiet Not now beside it. Not now turns them into a quiet "Not saved" line with the
 /// save as a link, at the same height, so the card keeps its size; the link still saves while the chat is open. Once
-/// saved, the card's saved line takes their place (`ChatCard`'s `saved`).
+/// saved, the card's saved line takes their place (`ChatCard`'s `saved`). At the accessibility text sizes each gets its
+/// own line.
 public struct ChatOfferButtons: View {
     let save: String
     let systemImage: String
@@ -12,6 +13,7 @@ public struct ChatOfferButtons: View {
     let saving: Bool
     let onSave: () -> Void
     let onNotNow: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// - Parameters:
     ///   - save: the card's save, as on a card asked for ("Promise it", "Add to notes").
@@ -32,21 +34,33 @@ public struct ChatOfferButtons: View {
     }
 
     public var body: some View {
-        if notNow {
-            HStack(spacing: NudgeSpace.s) {
-                Text("Not saved").font(NudgeFont.buttonQuiet).foregroundStyle(NudgeColor.inkSoft)
-                Spacer(minLength: 0)
-                Button(save, action: onSave).font(NudgeFont.body(14, .bold, relativeTo: .body))
-                    .foregroundStyle(NudgeColor.maroon).buttonStyle(.plain).disabled(!canSave || saving)
+        if !notNow {
+            buttons
+        } else if textSize.isAccessibilitySize {
+            buttons.hidden().overlay(alignment: .leading) {
+                VStack(alignment: .leading, spacing: NudgeSpace.s) { notSaved }
             }
-            .frame(minHeight: 50)
         } else {
-            HStack(spacing: NudgeSpace.s) {
-                NudgeButton(save, systemImage: systemImage, isLoading: saving, action: onSave).disabled(!canSave)
-                NudgeButton("Not now", kind: .soft, action: onNotNow).fixedSize(horizontal: true, vertical: false)
-                    .disabled(saving)
-            }
+            HStack(spacing: NudgeSpace.s) { notSaved }.frame(minHeight: 50)
         }
+    }
+
+    private var buttons: some View {
+        let large = textSize.isAccessibilitySize
+        let layout =
+            large ? AnyLayout(VStackLayout(spacing: NudgeSpace.s)) : AnyLayout(HStackLayout(spacing: NudgeSpace.s))
+        return layout {
+            NudgeButton(save, systemImage: systemImage, isLoading: saving, action: onSave).disabled(!canSave)
+            NudgeButton("Not now", kind: .soft, action: onNotNow).fixedSize(horizontal: !large, vertical: false)
+                .disabled(saving)
+        }
+    }
+
+    @ViewBuilder private var notSaved: some View {
+        Text("Not saved").font(NudgeFont.buttonQuiet).foregroundStyle(NudgeColor.inkSoft)
+        Spacer(minLength: 0)
+        Button(save, action: onSave).font(NudgeFont.body(14, .bold, relativeTo: .body))
+            .foregroundStyle(NudgeColor.maroon).buttonStyle(.plain).disabled(!canSave || saving)
     }
 }
 

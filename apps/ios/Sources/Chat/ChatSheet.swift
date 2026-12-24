@@ -446,12 +446,14 @@ struct ChatSheet: View {
         HStack(spacing: NudgeSpace.s) {
             NudgeMark(size: 18)
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
+                .lineLimit(1).minimumScaleFactor(0.3)
             Spacer(minLength: 0)
             // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
             // Unseen rather than gone, so what it opened stays put.
             let waiting = store.waitingOnConsent != nil
             menu.opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
-            Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
+            // The title shrinks first.
+            Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink).fixedSize()
                 .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
         }
         .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
