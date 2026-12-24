@@ -57,7 +57,7 @@ async function withFriends(...names: string[]): Promise<{ who: Signed; ids: stri
 interface Shown {
   outcome: string;
   line: string;
-  answer: { cards: { friendIds: string[]; unknownNames: string[] }[]; ideas: { friendIds: string[] }[]; whoFor?: string[] };
+  answer: { cards: { what: string; friendIds: string[]; unknownNames: string[] }[]; ideas: { friendIds: string[] }[]; whoFor?: string[] };
 }
 const send = (who: Signed, text: string, more: Record<string, unknown> = {}) =>
   call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text, spoken: false, turns: [], ...more });
@@ -68,6 +68,8 @@ const plan = (friends: unknown[], ref = "") => ({
   kind: "promise", ref, what: "Dinner", details: "", day: "2034-08-18", dayAsDate: "", dayFromNote: 0, time: "", timeWords: "", friends, countsAs: "meet_up", pings: [], needed: [],
 });
 const cards = (...list: unknown[]) => formAnswer({ kind: "cards", cards: list });
+const ideas = (friends: string[]) =>
+  formAnswer({ kind: "ideas", ideas: ["Get tacos", "Go for a walk", "Watch a game"].map((text) => ({ text, details: "", countsAs: "meet_up", friends })) });
 // The names on the friends list the last chat call got, and the notes that went with it.
 const lastChat = () => sent.filter((request) => request.max_tokens !== SCREEN_MAX_TOKENS).at(-1);
 const listSent = (): string[] => {
@@ -166,5 +168,164 @@ describe("friends picked with @ in a message", () => {
     const calls = sent.length;
     expect(await told(who, "dinner with Sam friday", body)).toEqual(first);
     expect([sent.length, first.answer.cards[0]?.friendIds]).toEqual([calls, [ids[1]]]);
+  });
+
+  // Break: the other Sam on the card because Nudge gave him or nobody, "Which Sam do you mean?" about someone you picked,
+  // or the other Sam's notes sent.
+  it("uses the friend you picked, whatever Nudge gives", async () => {
+    for (const place of [0, 2]) {
+      const { who, ids } = await withFriends("Sam", "Noah", "Sam");
+      const id = ids[place];
+      for (const given of [person("Sam", "f1"), person("Sam", "f2"), person("Sam"), person("Sam", "", ["f1", "f2"])]) {
+        answer = cards(plan([given]));
+        const { line, answer: shown } = await told(who, "dinner with Sam friday", { friendIds: [id] });
+        expect([line, shown.cards[0]]).toEqual(["Here's a plan for Sam.", expect.objectContaining({ friendIds: [id], unknownNames: [] })]);
+        expect([...listSent()].sort()).toEqual(["Noah", "Sam"]);
+      }
+    }
+  });
+
+  // Break: the Sam you named yourself, or the one already on the card, swapped for the one you picked, or put on a card
+  // that isn't about them.
+  it("leaves the friends you didn't pick where they are", async () => {
+    const { who, ids } = await withFriends("Sam", "Noah", "Sam", "Sammy");
+    const [first, noah, second, sammy] = ids;
+    // The first Sam is on the open card, so he's on the list too, as f1.
+    const open = [{ ref: "card-1", kind: "promise", what: "Dinner", day: "2034-08-18", countsAs: "meet_up", friendIds: [first], pings: [] }];
+    answer = cards(plan([person("Sam", "f1"), person("Sam", "f1")], "1"));
+    const added = (await told(who, "add Sam", { friendIds: [second], cards: open })).answer.cards[0];
+    expect([added?.friendIds.toSorted(), added?.unknownNames]).toEqual([[first, second].toSorted(), []]);
+    // One place for the two of them: Nudge asks.
+    answer = cards(plan([person("Sam", "f1")], "1"));
+    expect((await told(who, "add Sam", { friendIds: [second], cards: open })).line).toBe("Which Sam do you mean?");
+    // Without that card: f1 Noah, f2 the other Sam, f3 Sammy.
+    answer = cards(plan([person("Noah", "f1")]));
+    expect((await told(who, "call Noah about Sam's birthday", { friendIds: [second] })).answer.cards[0]?.friendIds).toEqual([noah]);
+    answer = cards(plan([person("Sammy", "f3"), person("Sam", "f1")]));
+    expect((await told(who, "dinner with Sammy and Sam", { friendIds: [second] })).answer.cards[0]?.friendIds).toEqual([sammy, second]);
+  });
+
+  // From /code-review. Break: Nudge's label for the other Sam, on the list for another open card or named earlier, kept for
+  // a plain "Sam", or his name left in the title; or "Sam a photo" read as Sam Adams.
+  it("uses the friend you picked beside another on the list", async () => {
+    const { who, ids } = await withFriends("Sam Kim", "Sam Adams", "Noah Park");
+    const [kim, adams, noah] = ids;
+    const open = [{ ref: "card-1", kind: "promise", what: "Lunch", day: "2034-08-19", countsAs: "meet_up", friendIds: [kim], pings: [] }];
+    const earlier = [{ from: "you", text: "lunch with Sam Kim saturday" }];
+    for (const [what, more] of [["Dinner with Sam K.", { cards: open }], ["Dinner with Sam", { turns: earlier }]] as const) {
+      answer = cards({ ...plan([person("Sam", "f1")]), what });
+      const { answer: shown } = await told(who, "dinner with Sam friday", { friendIds: [adams], ...more });
+      expect([listSent().length, shown.cards[0]?.friendIds, shown.cards[0]?.what]).toEqual([3, [adams], "Dinner with Sam A."]);
+    }
+    await told(who, "text Sam a photo friday", { friendIds: [kim] });
+    expect([...listSent()].sort()).toEqual(["Noah", "Sam K."]);
+    // A picked friend's last name, which the list doesn't have. Break: "Who is Noah Park?".
+    answer = cards(plan([person("Noah Park")]));
+    expect((await told(who, "dinner with Noah Park friday", { friendIds: [noah] })).answer.cards[0]?.friendIds).toEqual([noah]);
+  });
+
+  // The other Sam by his own name, which you didn't write: alone, or beside the one you picked. Break: him on the card, or
+  // on the ideas because you named him earlier.
+  it("leaves out another friend Nudge names when you didn't", async () => {
+    const { who, ids } = await withFriends("Sam Kim", "Sam Adams");
+    const open = [{ ref: "card-1", kind: "promise", what: "Lunch", day: "2034-08-19", countsAs: "meet_up", friendIds: [ids[0]], pings: [] }];
+    for (const people of [[person("Sam K.", "f1")], [person("Sam", "f2"), person("Sam K.", "f1")]]) {
+      answer = cards(plan(people));
+      expect((await told(who, "dinner with Sam friday", { friendIds: [ids[1]], cards: open })).answer.cards[0]?.friendIds).toEqual([ids[1]]);
+    }
+    answer = ideas(["f1", "f2"]);
+    const turns = [{ from: "you", text: "lunch with Sam Kim saturday" }];
+    expect((await told(who, "ideas for Sam", { friendIds: [ids[1]], turns })).answer.ideas[0]?.friendIds).toEqual([ids[1]]);
+  });
+
+  // Break: "add Sam" with only Noah picked read as the Sam already on the card.
+  it("still asks which Sam when you picked someone else", async () => {
+    const { who, ids } = await withFriends("Sam Kim", "Sam Lee", "Noah");
+    const open = [{ ref: "card-1", kind: "promise", what: "Dinner", day: "2034-08-18", countsAs: "meet_up", friendIds: [ids[0]], pings: [] }];
+    for (const people of [[person("Sam K.", "f1"), person("Noah", "f3")], [person("Noah", "f3")]]) {
+      answer = cards(plan([...people, person("Sam", "", ["f1", "f2"])], "1"));
+      const { line, answer: shown } = await told(who, "add Noah and Sam", { friendIds: [ids[2]], cards: open });
+      expect([line, shown.cards[0]?.friendIds.at(-1)]).toEqual(["Which Sam do you mean, Sam K. or Sam L.?", ids[2]]);
+    }
+    // From /code-review. Break: asked too when you picked Sam L. and the card already has Sam K. by his whole name.
+    answer = cards(plan([person("Sam K.", "f1"), person("Sam", "f1")], "1"));
+    const added = (await told(who, "add Sam", { friendIds: [ids[1]], cards: open })).answer.cards[0];
+    expect([added?.friendIds.toSorted(), added?.unknownNames]).toEqual([ids.slice(0, 2).toSorted(), []]);
+  });
+
+  // Break: a friend you wrote with a last name of their own left off the list, or made the one you picked.
+  it("keeps the friend you named by last name beside the one you picked", async () => {
+    const { who, ids } = await withFriends("Sam Kim", "Sam Lee", "Sam Diaz");
+    for (const people of [[person("Sam", "f1"), person("Sam Lee", "f2")], [person("Sam", "f2"), person("Sam", "f1")]]) {
+      answer = cards(plan(people));
+      const card = (await told(who, "dinner with Sam K. and Sam Lee friday", { friendIds: [ids[0]] })).answer.cards[0];
+      expect([card?.friendIds.toSorted(), listSent()]).toEqual([ids.slice(0, 2).toSorted(), ["Sam K.", "Sam L."]]);
+    }
+    // Saved as plain "Sam", beside the one you picked.
+    const plain = await withFriends("Sam", "Sam Lee");
+    answer = cards(plan([person("Sam", "f1"), person("Sam L.")]));
+    expect((await told(plain.who, "dinner with Sam and Sam L. friday", { friendIds: [plain.ids[1]] })).answer.cards[0]?.friendIds).toEqual(plain.ids);
+    // From /code-review: each on a card of their own. Break: both cards for the one you picked.
+    answer = cards(plan([person("Sam L.", "f2")]), plan([person("Sam", "f1")]));
+    const each = await told(plain.who, "dinner with Sam L. friday and lunch with Sam saturday", { friendIds: [plain.ids[1]] });
+    expect(each.answer.cards.map((c) => c.friendIds)).toEqual([[plain.ids[1]], [plain.ids[0]]]);
+  });
+
+  // Two friends with one full name. Break: the one you didn't pick, on the list because you wrote the last name.
+  it("uses the friend you picked when another has the same full name", async () => {
+    const { who, ids } = await withFriends("Sam Lee", "Sam Lee");
+    for (const id of ids) {
+      answer = cards(plan([person("Sam Lee", id === ids[0] ? "f2" : "f1")]));
+      expect((await told(who, "dinner with Sam Lee friday", { friendIds: [id] })).answer.cards[0]?.friendIds).toEqual([id]);
+    }
+  });
+
+  // Two picks whose names tell them apart. Break: "Which Sam do you mean?" about a card that says, or one of them twice.
+  it("puts two picks with a name of their own where their name is", async () => {
+    const { who, ids } = await withFriends("Sam", "Sam Lee");
+    answer = cards(plan([person("Sam")]), plan([person("Sam L.")]));
+    const both = await told(who, "dinner with Sam friday and lunch with Sam L. saturday", { friendIds: ids });
+    expect(both.answer.cards.map((c) => c.friendIds)).toEqual([[ids[0]], [ids[1]]]);
+    const full = await withFriends("Sam Kim", "Sam Lee");
+    answer = cards(plan([person("Sam"), person("Sam K.", "f1")]));
+    expect((await told(full.who, "dinner with Sam and Sam K. friday", { friendIds: full.ids })).answer.cards[0]?.friendIds).toEqual(full.ids.toReversed());
+    // One label for both: each takes one. One plain "Sam" on each of two cards: nothing says whose is whose.
+    answer = cards(plan([person("Sam", "f1"), person("Sam", "f1")]));
+    expect((await told(full.who, "dinner with Sam and Sam friday", { friendIds: full.ids })).answer.cards[0]?.friendIds.toSorted()).toEqual(full.ids.toSorted());
+    answer = cards(plan([person("Sam", "f1")]), plan([person("Sam", "f1")]));
+    const { line, answer: apart } = await told(full.who, "dinner with Sam friday and lunch with Sam saturday", { friendIds: full.ids });
+    expect([line, apart.cards.map((c) => c.friendIds)]).toEqual(["Which Sam do you mean, Sam K. or Sam L.?", [[], []]]);
+  });
+
+  // Two friends saved under one name, both picked. Break: one of them twice, or a guess at which card is whose.
+  it("takes two picks of one name onto one card, and asks when there's room for one", async () => {
+    const { who, ids } = await withFriends("Sam", "Sam");
+    for (const given of [[person("Sam", "f1"), person("Sam", "f1")], [person("Sam"), person("Sam", "", ["f1", "f2"])]]) {
+      answer = cards(plan(given));
+      const both = (await told(who, "dinner with Sam and Sam friday", { friendIds: ids })).answer.cards[0];
+      expect([both?.friendIds.toSorted(), both?.unknownNames]).toEqual([ids.toSorted(), []]);
+    }
+    answer = cards(plan([person("Sam", "f1")]));
+    expect((await told(who, "dinner with Sam friday", { friendIds: ids })).line).toBe("Which Sam do you mean?");
+  });
+
+  // Break: "Who's it for?" asked about someone you picked, ideas for the other Sam, or for only one of the two you picked.
+  it("gives ideas for the friends you picked", async () => {
+    const { who, ids } = await withFriends("Sam", "Noah", "Sam");
+    const [, noah, second] = ids;
+    answer = ideas([]);
+    const one = await told(who, "ideas for Sam", { friendIds: [second] });
+    expect([one.line, one.answer.ideas.map((i) => i.friendIds)]).toEqual(["3 ideas for Sam", [[second], [second], [second]]]);
+    // Sent twice, and with the other Sam on the list for an open card.
+    answer = ideas(["f1", "f2", "f3"]);
+    const open = [{ ref: "card-1", kind: "promise", what: "Dinner", day: "2034-08-18", countsAs: "meet_up", friendIds: [ids[0]], pings: [] }];
+    const twice = await told(who, "ideas for Sam", { friendIds: [second, second], cards: open });
+    expect([listSent().length, twice.line, twice.answer.ideas[0]?.friendIds]).toEqual([3, "3 ideas for Sam", [second]]);
+    answer = ideas([]);
+    const two = await told(who, "ideas for Sam and Noah", { friendIds: [second, noah] });
+    expect([two.line, two.answer.whoFor, two.answer.ideas[0]?.friendIds.toSorted()]).toEqual(["3 ideas", undefined, [noah, second].toSorted()]);
+    // An empty list asks who it's for only when nobody is picked.
+    answer = formAnswer({ kind: "ideas", ideas: [] });
+    expect((await told(who, "ideas for Sam and Noah", { friendIds: [second, noah] })).outcome).toBe("cannot_help");
   });
 });

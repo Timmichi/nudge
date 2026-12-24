@@ -672,26 +672,30 @@ function tornBetween(people: PersonForm[], listed: Listed[]): Map<string, string
 // What code checks a pick against: your own words (the message, the pinned card and what you said in the turns), the
 // whole chat with Nudge's lines too ("make it 8" after "Dinner with Rachel"), as you see it and as it went ("Sam K." for
 // your "Sam 415 555 0142 K."), the friends on the chat's cards, the friends already chosen (on the open card a card
-// changes, or the one the chat is about), and the first name Nudge last asked "Which … do you mean?" about.
+// changes, the one the chat is about, or picked with @), and the first name Nudge last asked "Which … do you mean?" about.
 interface Basis {
   message: string;
   words: string;
   chat: string;
   onCards: string[];
   chosen: string[];
+  // Of those, the ones on the open card, and the ones picked with @ in this message.
+  open: string[];
+  picked: string[];
   asked: string | null;
   // The friends the look-ups gave back.
   found: Set<string>;
 }
 function basisOf(ask: TellAsk, ref: string | null, { found, hide }: Seen): Basis {
   const words = [ask.text, ask.pinned ?? "", ...ask.turns.filter((t) => t.from === "you").map((t) => t.text)].join("\n");
-  const open = ref === null ? undefined : ask.cards[Number(ref) - 1];
-  const chosen = [...(open?.friendIds ?? []), ...(ask.about === null ? [] : [ask.about.id])];
+  const open = ref === null ? [] : (ask.cards[Number(ref) - 1]?.friendIds ?? []);
+  const picked = pickedIds(ask);
+  const chosen = [...open, ...picked, ...(ask.about === null ? [] : [ask.about.id])];
   const last = ask.turns.filter((t) => t.from === "nudge").at(-1)?.text ?? "";
   const asked = /which (\S+) do you mean/iu.exec(last)?.[1]?.toLowerCase() ?? null;
   const texts = [ask.text, ask.pinned ?? "", ...ask.turns.map((t) => t.text)];
   const chat = [...texts, ...texts.map(hide)].join("\n");
-  return { message: ask.text, words, chat, onCards: [...ask.cards.flatMap((card) => card.friendIds), ...chosen], chosen, asked, found };
+  return { message: ask.text, words, chat, onCards: [...ask.cards.flatMap((card) => card.friendIds), ...chosen], chosen, open, picked, asked, found };
 }
 
 // Whether the words have this, as whole words in any case; a name with no capitals (Chinese) anywhere in them.
@@ -720,7 +724,55 @@ function toldApart(friend: Listed, same: Listed[], basis: Basis): boolean {
 function sameNameAs(friend: Listed, listed: Listed[], basis: Basis): Listed[] {
   const same = listed.filter((f) => firstWord(f) === firstWord(friend));
   if (same.length < 2 || basis.chosen.includes(friend.id)) return [];
-  return toldApart(friend, same, basis) ? [] : same;
+  // Beside one you picked, a friend your words don't name is asked about.
+  const named = besidePicks(basis.words, same, basis.picked);
+  if (!named.includes(friend)) return same;
+  const others = named.filter((f) => !basis.picked.includes(f.id));
+  return others.length < 2 || toldApart(friend, others, basis) ? [] : others;
+}
+
+// A card's people with the friends you picked with @ in their places, whatever friend Nudge gave (spec 010, "Friends you
+// picked with @"). When a name can be two of them, or one and a friend already on the open card, both go on a card with
+// room for both; with room for one, none does and Nudge asks: the ids don't say whose card is whose.
+function withPicks(people: PersonForm[], listed: Listed[], { message, words, picked, open }: Basis): PersonForm[] {
+  const settled = listed.filter((f) => picked.includes(f.id) || open.includes(f.id));
+  const lower = (name: string) => plainName(name).toLowerCase().replace(/\.$/u, "");
+  const called = (friend: Listed, name: string) => friend.names.some((n) => lower(n) === lower(name));
+  // Another friend's own name that your words don't have is read as the first name alone ("Sam K." for your "Sam").
+  const unsaid = listed.filter((f) => !settled.includes(f) && !besidePicks(words, listed, picked).includes(f));
+  // One your message names by their own whole name keeps it ("Sam" beside the Sam K. you picked).
+  const own = besidePicks(message, listed, picked).filter((f) => !settled.includes(f));
+  // The settled friends a name can be: by a whole name of theirs, else by how one starts ("Sam" for Sam L.). When you
+  // picked none of them, only the one Nudge gave by their whole name.
+  const canBe = (person: PersonForm): string[] => {
+    if (own.some((f) => called(f, person.name))) return [];
+    const name = unsaid.some((f) => called(f, person.name)) ? (person.name.split(" ")[0] ?? "") : person.name;
+    const starts = settled.filter((f) => f.names.some((n) => `${lower(n)} `.startsWith(`${lower(name)} `)));
+    const whole = starts.filter((f) => called(f, name));
+    const found = [whole, starts].find((all) => all.some((f) => picked.includes(f.id)));
+    return (found ?? whole.filter((f) => f.ref === person.friend)).map((f) => f.ref);
+  };
+  // Each friend goes to one person: first to the one with their whole name, then to the one Nudge gave them.
+  const rank = (p: PersonForm) => (settled.some((f) => called(f, p.name)) ? 0 : canBe(p).includes(p.friend ?? "") ? 1 : 2);
+  const inOrder = people.toSorted((a, b) => rank(a) - rank(b));
+  const taken = new Map<PersonForm, string>();
+  const free = (person: PersonForm) => canBe(person).filter((ref) => ![...taken.values()].includes(ref));
+  const take = (person: PersonForm) => {
+    const [ref] = free(person);
+    if (ref !== undefined) taken.set(person, ref);
+  };
+  inOrder.filter((p) => canBe(p).length === 1).forEach(take);
+  const between = new Map(people.filter((p) => !taken.has(p)).map((p) => [p, free(p)]));
+  const asks = (person: PersonForm) => {
+    const refs = between.get(person) ?? [];
+    return refs.length > [...between.values()].filter((other) => other.some((ref) => refs.includes(ref))).length;
+  };
+  inOrder.filter((p) => between.has(p) && !asks(p)).forEach(take);
+  return people.map((person) => {
+    const ref = taken.get(person);
+    if (ref !== undefined) return { ...person, friend: ref, between: [] };
+    return asks(person) ? { ...person, friend: null, between: between.get(person) ?? [] } : person;
+  });
 }
 
 // A person as code takes them: Nudge's pick only when it's on the chat's cards, the name it gives is in the chat, or a
@@ -742,20 +794,23 @@ function grounded(person: PersonForm, listed: Listed[], basis: Basis): PersonFor
 // or "Jeum" in "Jeum Park", who Nudge has no friend for).
 function spelled<T extends { what?: string; details?: string; line?: string }>(card: T, people: [PersonForm, PersonForm][], listed: Listed[], typed: string): T {
   const named = people.flatMap(([before, after]) => {
-    const friend = listed.find((f) => f.ref === before.friend);
+    const given = listed.find((f) => f.ref === before.friend);
+    // The one you picked with @, when Nudge gave another or nobody: the title may have that one's name.
+    const friend = listed.find((f) => f.ref === after.friend) ?? given;
     const name = before.name.trim();
     // The friend as the card's words name them: without the emoji they're saved with (docs/copy.md, "Names in sentences").
     if (name === "") return [];
-    return [friend === undefined ? { friend, name, plain: name, kept: true } : { friend, name, plain: plainName(friend.shortName), kept: after.friend !== null }];
+    const said = [name, given?.sent ?? ""];
+    return [friend === undefined ? { friend, name, said, plain: name, kept: true } : { friend, name, said, plain: plainName(friend.shortName), kept: after.friend !== null }];
   });
   // And a friend who isn't on the card, when you wrote their name as saved ("ask Noah if Lena 415 555 0142 can come").
   const others = listed
-    .map((friend) => ({ friend, name: friend.sent, plain: plainName(friend.shortName), kept: true }))
+    .map((friend) => ({ friend, name: friend.sent, said: [friend.sent], plain: plainName(friend.shortName), kept: true }))
     .filter(({ friend, name, plain }) => name !== plain && !named.some((p) => p.friend?.id === friend.id) && written(typed, plain));
   const inWords = (text: string): string => {
     const longest = (a: string, b: string) => b.length - a.length;
     const looks = [...named, ...others]
-      .map((p) => ({ ...p, look: [p.name, p.friend?.sent ?? "", p.plain].filter((name) => p.kept && written(text, name)).sort(longest)[0] ?? p.name }))
+      .map((p) => ({ ...p, look: [...p.said, p.friend?.sent ?? "", p.plain].filter((name) => p.kept && written(text, name)).sort(longest)[0] ?? p.name }))
       .sort((a, b) => longest(a.look, b.look));
     // Each name found is held by a letter of its own that no words use.
     const names: string[] = [];
@@ -971,7 +1026,8 @@ function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>
       const [sentence = ""] = putBack(idea.details, kept).split(/(?<!\b(?:Dr|Mr|Mrs|Ms|St|Mt|Jr|Sr|vs|No)\.)(?<=[.!?])\s+(?=[A-Z])/);
       const { what, details } = fitted(putBack(idea.text, kept), sentence, fitsTitle, [...kept.values()]);
       const named = (f: Listed) => written(`${basis.chat}\n${what}`, f.shortName) || written(`${basis.chat}\n${what}`, firstWord(f));
-      const picked = listed.filter((f) => friends.includes(f.ref) && named(f) && sameNameAs(f, listed, basis).length === 0);
+      const meant = besidePicks(ask.text, listed, basis.picked);
+      const picked = meant.filter((f) => friends.includes(f.ref) && named(f) && sameNameAs(f, listed, basis).length === 0);
       const friendIds = [...new Set([...basis.chosen, ...picked.map((f) => f.id)])].slice(0, IDEA_FRIENDS_MAX);
       return { ...idea, text: what, details, friendIds };
     });
@@ -1093,7 +1149,7 @@ function forYou(ask: TellAsk): boolean {
 // says who, the message is for you, or it asks for words to send ("my friend's dad died, help me text her": bad news
 // shouldn't be met with a question). An answer to it naming two friends ("Sam", with two) asks again with just them.
 function asksWho(ask: TellAsk): TellAsk["friends"] | null {
-  if (ask.about !== null || ask.pinned !== null || ask.friends.length === 0 || FOR_YOU.test(ask.text)) return null;
+  if (ask.about !== null || ask.picked?.length || ask.pinned !== null || ask.friends.length === 0 || FOR_YOU.test(ask.text)) return null;
   const last = lastNudgeLine(ask.turns);
   if (last === WHO) {
     // "Sam" with Sam K. and Sam L.: the first name each is saved under, as "Which Sam do you mean?" reads it.
@@ -1120,8 +1176,9 @@ function shownCards(
   const forms = written.map(readCard);
   const checkedForms = forms.map((card) => {
     const basis = basisOf(ask, card.ref, seen);
-    const people = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
-    const pairs = people.map((p): [PersonForm, PersonForm] => [p, grounded(p, listed, basis)]);
+    const given = "friends" in card ? card.friends : card.friend === null ? [] : [card.friend];
+    const people = withPicks(given, listed, basis);
+    const pairs = given.map((p, i): [PersonForm, PersonForm] => [p, grounded(people[i] ?? p, listed, basis)]);
     const after = pairs.map(([, p]) => p);
     const open = card.ref === null ? undefined : ask.cards[Number(card.ref) - 1];
     return "friends" in card
