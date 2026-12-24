@@ -184,13 +184,15 @@ final class ReminderTrayTypingJourneyTests: XCTestCase {
         app.buttons["Gym"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         let gym = app.textFields.matching(NSPredicate(format: "value == %@", "Gym")).firstMatch
+        // The field offers Paste only with words on the clipboard, and a new simulator has none.
+        UIPasteboard.general.string = pasted
         gym.press(forDuration: 1.0)
         let selectAll = app.menuItems["Select All"]
         if selectAll.waitForExistence(timeout: 3) { selectAll.tap() }
         // Selected, the menu shows again with Paste; a tap on the selection brings it back if it went.
         if !app.menuItems["Paste"].waitForExistence(timeout: 2) { gym.tap() }
         XCTAssertTrue(app.menuItems["Paste"].waitForExistence(timeout: 5), "The field should offer Paste")
-        // Set just before, as the simulator takes the Mac's clipboard whenever it changes.
+        // Set again just before, as the simulator takes the Mac's clipboard whenever it changes.
         UIPasteboard.general.string = pasted
         app.menuItems["Paste"].tap()
         let fitted = String(pasted.prefix(140))
