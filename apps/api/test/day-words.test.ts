@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreedDay, agreedTime, dayFor, dayGuessed, monthFirstIfThisMonth, movedBy, pingBefore, pingDayFor, timeGuessed } from "../src/rules/day-words.js";
+import { agreedDay, agreedTime, dayFor, dayGuessed, miscounted, monthFirstIfThisMonth, movedBy, pingBefore, pingDayFor, timeGuessed } from "../src/rules/day-words.js";
 
 // Wednesday Dec 16 2026, the day Tim's "on Friday" came back as Friday Dec 25.
 const WED = "2026-12-16";
@@ -234,6 +234,69 @@ describe("days on the edges", () => {
     expect(agreedDay("2026-12-27", "2026-12-27")).toBe("2026-12-27");
     expect(agreedDay("2026-12-27", "2026-12-20")).toBeNull();
     expect(agreedDay(null, "2026-12-27")).toBeNull();
+  });
+
+  // Spec 010, "Days and times come from code": the model a day off on a weekday typed in this message only miscounted.
+  // Break: a typed "fri" that asks which day, or a day the message or the chat means overruled by code's.
+  it("knows a miscounted weekday from another day", () => {
+    const today = "2026-12-30"; // Wednesday; Friday is Jan 1.
+    const typed = (said: string, message: string, modelRead = "2027-01-02", ...before: string[]): boolean => miscounted(modelRead, said, [...before, message], today);
+    const readAs = (modelRead: string): boolean => typed("Friday", "Dinner with Noah Friday", modelRead);
+    expect(["2026-12-31", "2027-01-02"].map(readAs)).toEqual([true, true]);
+    // A later Friday, right when "next week" was said a message ago, or 7 PM has passed on a Friday; or no date at all.
+    expect(["2027-01-08", "2027-01-09", "2027-01-03", "2026-12-30", "soon"].map(readAs)).toEqual(Array(5).fill(false));
+    for (const [said, message] of [
+      ["Friday", "Dinner with Noah Friday at 7"],
+      ["fri", "dinner w lily fri"],
+      ["Friday", "dinner w lily fri"],
+      ["on Friday", "um dinner with Sam on Friday, after work"],
+      ["this Friday", "Dinner with Noah this Friday."],
+      ["Firday", "dinner with noah firday"],
+      ["Friday", "Dinner with Noah on Friday, Jan 1"],
+      ["Friday", "Dinner with Noah Friday, remind me the day before"],
+      ["Friday", "Busy this week. Dinner with Noah Friday"],
+      // Friends whose names are months, or nearly.
+      ["Friday", "Dinner with June and Marc Friday"],
+      // "text" is a letter off "next".
+      ["Friday", "Send Noah a text Friday"],
+    ] as const) expect([message, typed(said, message)]).toEqual([message, true]);
+    for (const [said, message] of [
+      // Not this message's word.
+      ["Friday", "add Sam"],
+      ["Friday", "we always do Fridays"],
+      // Not a plain weekday.
+      ["next Friday", "dinner next Friday"],
+      ["Friday night", "dinner Friday night"],
+      ["Jan 1", "dinner Jan 1"],
+      ["tomorrow", "dinner tomorrow"],
+      // Words the model left out that make it another day.
+      ["Friday", "dinner next Friday"],
+      ["Friday", "dinner Friday next week"],
+      ["Friday", "dinner next week, on Friday"],
+      ["Friday", "dinner a week from Friday"],
+      ["Friday", "dinner Friday in 2 weeks"],
+      ["Friday", "dinner the Friday after next"],
+      ["Friday", "call Noah a day from Friday"],
+      ["Friday", "call Noah before Friday"],
+      ["Friday", "dinner the day after this Friday"],
+      ["Friday", "dinner Friday the 8th"],
+      ["Friday", "dinner Friday 1/8"],
+      ["Friday", "dinner Friday 2027-01-02"],
+      ["Friday", "dinner Friday 1-2"],
+      ["Friday", "dinner Friday January second"],
+      ["Friday", "New Year's Eve dinner Friday"],
+      ["Friday", "call Noah the day before our Friday dinner"],
+      ["Friday", "call Noah a day later than Friday"],
+      ["Friday", "call Noah after this coming Friday"],
+      ["Friday", "Dinner with Noah Friday and call Priya the day after"],
+      // Two days.
+      ["Friday", "dinner Friday or Saturday"],
+      ["Friday", "dinner friday or satuday"],
+      ["Friday", "Call Noah tomorrow and dinner with Priya Friday"],
+    ] as const) expect([message, typed(said, message)]).toEqual([message, false]);
+    // "When's the party?" "Friday": the call is the day after it, and only the message before says so.
+    expect(typed("Friday", "Friday", "2027-01-02", "Call Noah the day after the party")).toBe(false);
+    expect(typed("Friday", "Friday", "2027-01-02", "Dinner with Noah")).toBe(true);
   });
 
   // From /code-review: the prompt says a month alone is its 1st, and code says today when it's this month, so the
