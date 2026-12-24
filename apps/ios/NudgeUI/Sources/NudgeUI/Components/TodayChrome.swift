@@ -24,8 +24,8 @@ public struct TodayHeader: View {
     ///     the screen decides when.
     ///   - starsLanded: when stars last landed in the stars chip, so its star glows brighter for a moment.
     ///   - onMenu: tapping ≡ (opens the drawer).
-    ///   - onStreak: tapping the streak chip (opens the streak sheet); nil for a chip that only shows.
-    ///   - onStars: tapping the stars chip (opens the stars sheet); nil for a chip that only shows.
+    ///   - onStreak: tapping the streak chip (opens the streak and stars page); nil for a chip that only shows.
+    ///   - onStars: tapping the stars chip (opens it on the stars); nil for a chip that only shows.
     ///   - streakGlow: the streak chip glows warm while the streak goes up (frame `UpNext/check-in cleared · flame`);
     ///     its number rolls up as `streak` changes.
     public init(

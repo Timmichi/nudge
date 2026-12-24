@@ -1,15 +1,15 @@
 import XCTest
 
-/// Stars on Today, and the stars and streak sheets (main spec F7, "Stars" and "Streak"), run by hand with the "Nudge Journeys" scheme against
-/// `pnpm dev`, like the other journeys.
+/// Stars on Today, and the streak and stars page (main spec F7, "Stars" and "Streak"), run by hand with the "Nudge
+/// Journeys" scheme against `pnpm dev`, like the other journeys.
 final class StarsJourneyTests: XCTestCase {
     /// Main spec F7: "text Sam, and his meet-up goes from ★80 to ★70 … already met up, and his text shows no number,
     /// never ★ 0". With one friend the samples are all Noah's: Basketball (meet up, ★80), "Ask how the offer went" (a
     /// text, ★10) and his birthday (a text, ★10). Did it on the birthday: the others drop to what they'd still add.
-    /// Then the stars chip opens the sheet with each kind's value. Break: Today not read again after a done (the old
-    /// numbers stay), a bubble that would add nothing showing "★ 0", or the chip opening nothing.
+    /// Then the stars chip opens the page on the stars, with each kind's value. Break: Today not read again after a
+    /// done (the old numbers stay), a bubble that would add nothing showing "★ 0", or the chip opening nothing.
     @MainActor
-    func testAFriendsBubblesTakeTheirNewNumberAndTheSheetListsTheValues() {
+    func testAFriendsBubblesTakeTheirNewNumberAndThePageListsTheValues() {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session"]
         app.launch()
@@ -40,14 +40,14 @@ final class StarsJourneyTests: XCTestCase {
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.tap()
         let week = app.descendants(matching: .any)["This week, 10 of 800 stars"]
-        XCTAssertTrue(week.waitForExistence(timeout: 10), "The stars chip should open the stars sheet")
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "The stars chip should open the page on the stars")
         for row in [
             "Text, 10 stars", "Think of them, 20 stars", "Call, 40 stars", "Play, 40 stars", "Give, 40 stars",
             "Help, 80 stars", "Meet up, 80 stars",
         ] {
-            XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The sheet should list \(row)")
+            XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The page should list \(row)")
         }
-        attachScreenshot(named: "2-stars-sheet")
+        attachScreenshot(named: "2-stars-picked")
     }
 
     /// Main spec F7 (Tim, 2026-12-23): a new account has no streak, so there's no streak chip, on Today or in the

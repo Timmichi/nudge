@@ -52,9 +52,9 @@ struct TodayView: View {
     var undos = 0
     /// This week's stars, for the stars chip near the week's limit ("770 / 800"); nil when not known.
     var week: Int?
-    /// Tapping the stars chip: the stars sheet. Nil where there's none (the sample).
+    /// Tapping the stars chip: the streak and stars page, on the stars. Nil where there's none (the sample).
     var onStars: (() -> Void)?
-    /// Tapping the streak chip: the streak sheet. Nil where there's none (the sample).
+    /// Tapping the streak chip: the same page, on the streak. Nil where there's none (the sample).
     var onStreak: (() -> Void)?
     /// The streak chip glows while the streak goes up after the check-in (`FinishMoment`).
     var streakGlow = false

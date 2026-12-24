@@ -214,7 +214,7 @@ struct TodayScreen: View {
     }
 
     /// The chips after the check-in (frames `UpNext/check-in cleared · still`, `UpNext/missed day`): the dark one with
-    /// what the day came to, which opens the streak sheet, and under it whose pips moved.
+    /// what the day came to, which opens the streak and stars page, and under it whose pips moved.
     private func chips(_ finished: FinishedDay) -> some View {
         let rows = finished.pipRows { id in friend?(id).map { ($0.name, photos.photo(for: $0.contactId)) } }
         return VStack(spacing: NudgeSpace.s) {

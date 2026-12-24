@@ -88,37 +88,6 @@ public struct StarValues: View {
     }
 }
 
-/// A sheet's big number with its art beside it: the streak sheet's flame and "41", the stars sheet's star and "410";
-/// a quiet line under it when there's more to say ("days you showed up").
-public struct SheetCount<Art: View>: View {
-    let number: String
-    let caption: String?
-    let label: String
-    let art: Art
-
-    /// - Parameter label: what VoiceOver says ("41 days you showed up").
-    public init(_ number: String, caption: String? = nil, label: String, @ViewBuilder art: () -> Art) {
-        self.number = number
-        self.caption = caption
-        self.label = label
-        self.art = art()
-    }
-
-    public var body: some View {
-        VStack(spacing: NudgeSpace.xs) {
-            HStack(spacing: NudgeSpace.m) {
-                art
-                Text(number).font(NudgeFont.display(52, relativeTo: .largeTitle)).foregroundStyle(NudgeColor.ink)
-                    .contentTransition(.numericText())
-            }
-            if let caption { Text(caption).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-    }
-}
-
 /// The stars side's week in its states, for previews and the gallery: early on, near the limit and full. The page
 /// itself is `StreakSheetStates(.stars)`.
 struct StarsSheetStates: View {

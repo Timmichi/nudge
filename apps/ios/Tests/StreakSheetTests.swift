@@ -78,7 +78,6 @@ import Testing
         let grid = StreakRead.grid(today: "2026-12-24", firstWeekday: 1, month: read.month, left: read.left)
         #expect(grid.days.filter { $0.result == .showedUp }.count == read.daysShowedUp)
         #expect(grid.days[23].result == .showedUp && grid.days[23].isToday)
-        #expect(StreakRead.caption == "day streak")
         #expect(
             read.tiles.map { "\($0.label): \($0.value)" } == [
                 "Best streak: 1 day", "In all: 2 days", "Next milestone: 3 days",

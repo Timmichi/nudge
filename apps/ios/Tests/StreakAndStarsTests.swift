@@ -46,6 +46,41 @@ import UIKit
         #expect(height(.stars, streakSide, starsSide) == tall)
     }
 
+    // Break: the stars at the top of Today opening the page on the streak, or a side with the other's numbers.
+    @Test(arguments: [StreakStarsSide.streak, .stars])
+    func eachChipOpensThePageOnItsOwnSide(side: StreakStarsSide) async throws {
+        try await onScreen(sheet(side == .stars ? .stars : .streak, Self.streakAndStars)) { view in
+            let tile = try await find(side == .stars ? "12400 stars" : "41 day streak", in: view)
+            #expect(tile.accessibilityTraits.contains(.selected))
+            let says = read(in: view)
+            #expect(says.contains("In all, 212 days") == (side == .streak))
+            #expect(says.contains("This week, 320 of 800 stars") == (side == .stars))
+            #expect(says.contains("Meet up, 80 stars") == (side == .stars))
+        }
+    }
+
+    // Break: a page with a 0 for the stars when only the streak could be read.
+    @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
+        let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
+        try await onScreen(sheet(.streak, streakOnly)) { view in
+            _ = try await find("Couldn’t load your streak and stars. Close this and try again.", in: view)
+        }
+    }
+
+    /// GET /v1/streak and GET /v1/stars in one answer, since the page asks for both at once.
+    static let streakAndStars =
+        #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[],"total":12400,"week":320,"#
+        + #""weekLimit":800,"values":{"text":10,"call":40,"think_of_them":20,"play":40,"give":40,"help":80,"#
+        + #""meet_up":80},"yourself":10}"#
+
+    private func sheet(_ sheet: TodaySheet, _ json: String) -> some View {
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
+            accessToken: { realToken })
+        return TodaySheetView(
+            sheet: sheet, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
+    }
+
     private func page(opensOn: StreakStarsSide = .streak, streakSide: Double, starsSide: Double) -> some View {
         StreakStarsPage(streak: 41, stars: 12_400, opensOn: opensOn) {
             Text("Streak side").frame(height: streakSide)
