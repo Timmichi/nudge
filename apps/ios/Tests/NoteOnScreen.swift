@@ -46,6 +46,23 @@ import Testing
         try await Task.sleep(for: .milliseconds(200))
     }
 
+    /// The field on the page.
+    var field: NoteTextView? { Self.field(in: window) }
+
+    private static func field(in view: UIView) -> NoteTextView? {
+        view as? NoteTextView ?? view.subviews.lazy.compactMap(field).first
+    }
+
+    /// The cursor is on the page's visible part, above the keyboard.
+    var cursorIsInSight: Bool {
+        guard let field, let cursor = field.selectedTextRange?.end,
+            let page = sequence(first: field.superview, next: \.?.superview).lazy.compactMap({ $0 as? UIScrollView })
+                .first
+        else { return false }
+        return page.bounds.inset(by: page.adjustedContentInset).contains(
+            field.convert(field.caretRect(for: cursor), to: page))
+    }
+
     /// What iOS does when you swipe back from the page: it goes without Done or back being tapped.
     func swipeBack() async throws {
         let pages = try await pageIn()

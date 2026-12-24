@@ -1,0 +1,139 @@
+import NudgeUI
+import SwiftUI
+
+/// A note's words on its page, to read and to type in.
+struct NoteField: View {
+    static let prompt = "What's new with your friends?"
+    let page: NotePageStore
+    /// The keyboard is up for these words. Set it to bring it up, after the last word, or to put it away.
+    @Binding var typing: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if page.text.isEmpty {
+                Text(Self.prompt).font(NoteLineFont.page).lineSpacing(NoteLineFont.pageSpacing)
+                    .foregroundStyle(.placeholder).allowsHitTesting(false).accessibilityHidden(true)
+            }
+            Words(page: page, text: page.text, typing: $typing)
+        }
+    }
+}
+
+/// A text view of ours rather than a `TextField`: one that has the keyboard can move into the page, and its words can be
+/// styled one by one.
+private struct Words: UIViewRepresentable {
+    let page: NotePageStore
+    let text: String
+    @Binding var typing: Bool
+
+    func makeUIView(context: Context) -> Holder {
+        let holder = Holder()
+        holder.take(NoteTextView(page), typing: $typing)
+        return holder
+    }
+
+    func updateUIView(_ holder: Holder, context: Context) {
+        guard let field = holder.field else { return }
+        field.show(text, in: NoteLineFont.page.resolve(in: context.environment.fontResolutionContext).ctFont as UIFont)
+        guard typing != holder.typing else { return }
+        holder.typing = typing
+        // Not while the page is being drawn: the field tells the page about it at once.
+        Task { [typing] in field.keyboard(up: typing) }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView holder: Holder, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, let field = holder.field else { return nil }
+        return CGSize(
+            width: width, height: field.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+    }
+
+    /// Where the page keeps its field.
+    final class Holder: UIView {
+        private(set) var field: NoteTextView?
+        /// `typing` as last asked for here or told to the page: only a change moves the keyboard.
+        var typing = false
+
+        func take(_ field: NoteTextView, typing: Binding<Bool>) {
+            self.field?.removeFromSuperview()
+            self.field = field
+            field.typing = { [weak self] up in
+                self?.typing = up
+                typing.wrappedValue = up
+            }
+            field.frame = bounds
+            addSubview(field)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            field?.frame = bounds
+        }
+    }
+}
+
+final class NoteTextView: UITextView, UITextViewDelegate {
+    private let page: NotePageStore
+    /// The keyboard came up for this field, or went.
+    var typing: (_ up: Bool) -> Void = { _ in }
+    private var shownIn: UIFont?
+
+    init(_ page: NotePageStore) {
+        self.page = page
+        super.init(frame: .zero, textContainer: nil)
+        isScrollEnabled = false
+        backgroundColor = .clear
+        textContainerInset = .zero
+        textContainer.lineFragmentPadding = 0
+        accessibilityLabel = NoteField.prompt
+        delegate = self
+    }
+
+    required init?(coder: NSCoder) { fatalError("Only made in code") }
+
+    /// Shows words that weren't typed here: spoken, split into lines, cut at the limit or read from the server.
+    func show(_ words: String, in font: UIFont) {
+        // What's typed here comes back the same and is left alone: setting it again would let go of what you've selected.
+        guard words != self.words || font != shownIn else { return }
+        shownIn = font
+        let spaced = NSMutableParagraphStyle()
+        spaced.lineSpacing = NoteLineFont.pageSpacing
+        let look: [NSAttributedString.Key: Any] = [
+            .font: font, .foregroundColor: UIColor(NudgeColor.ink), .paragraphStyle: spaced,
+        ]
+        let at = selectedRange.location
+        let shown = self.words as NSString
+        let (before, after) = (shown.substring(to: at), shown.substring(from: at))
+        // Undo knows places, not words: it would take out the letters now standing where yours were.
+        if words != shown as String { undoManager?.removeAllActions() }
+        attributedText = NSAttributedString(string: words, attributes: look)
+        typingAttributes = look
+        // The cursor stays after the same words, or before them when it's those above it that changed.
+        let end = textStorage.length
+        let moved = !words.hasPrefix(before) && words.hasSuffix(after)
+        selectedRange = NSRange(location: moved ? end - (after as NSString).length : min(at, end), length: 0)
+    }
+
+    func keyboard(up: Bool) {
+        guard up != isFirstResponder else { return }
+        guard up else {
+            resignFirstResponder()
+            return
+        }
+        selectedRange = NSRange(location: textStorage.length, length: 0)
+        becomeFirstResponder()
+    }
+
+    /// The words as typed. The rest of a word that iOS offers in grey after the cursor is in `text` too.
+    private var words: String {
+        guard let offered = markedTextRange, let cursor = selectedTextRange,
+            compare(cursor.end, to: offered.start) == .orderedSame,
+            let before = textRange(from: beginningOfDocument, to: offered.start),
+            let after = textRange(from: offered.end, to: endOfDocument)
+        else { return text }
+        return (self.text(in: before) ?? "") + (self.text(in: after) ?? "")
+    }
+
+    func textViewDidChange(_ field: UITextView) { page.type(words) }
+    func textViewDidBeginEditing(_ field: UITextView) { typing(true) }
+    func textViewDidEndEditing(_ field: UITextView) { typing(false) }
+}

@@ -46,7 +46,7 @@ private struct Grown: UIViewControllerRepresentable {
     final class Teller: UIViewController {
         var action: (() -> Void)?
         var going: (() -> Void)?
-        /// It appears again when a screen over the page closes.
+        /// It appears again when a swipe back turns round.
         private var told = false
 
         override func viewDidAppear(_ animated: Bool) {
