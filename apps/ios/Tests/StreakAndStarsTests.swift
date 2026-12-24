@@ -46,6 +46,105 @@ import UIKit
         #expect(height(.stars, streakSide, starsSide) == tall)
     }
 
+    // Break: a missed day's open card spreading the stars' rows to fill the taller page, or the page jumping as its
+    // sides swap.
+    @Test func anOpenDaysCardLeavesTheStarsRowsAsTheyAre() async throws {
+        let closed = try await heights(missed: 0, opensOn: .stars)
+        for missed in [1, 3] {
+            let open = try await heights(missed: missed, opensOn: .stars)
+            #expect(abs(open.rows - closed.rows) < 0.5, "\(missed) missed: \(open.rows), not \(closed.rows)")
+            #expect(open.page > closed.page + 50)
+            #expect(try await abs(heights(missed: missed, opensOn: .streak).page - open.page) < 0.5)
+        }
+    }
+
+    // Break: at large text the stars' rows fill the streak side's height too, far apart from each other.
+    @Test func atLargeTextTheStarsRowsKeepTheirOwnHeight() {
+        let height = { (size: DynamicTypeSize) in
+            let list = StarValues("Stars for each", rows: StarsSheetStates.rows).dynamicTypeSize(size)
+            return UIHostingController(rootView: list).sizeThatFits(in: CGSize(width: 354, height: 2000)).height
+        }
+        // Rounded: each row ends on a whole pixel, and together they come to 2000.33.
+        #expect(height(.large).rounded() == 2000)
+        #expect(height(.xxxLarge) < 600)
+    }
+
+    // Break: at the largest text the stars' icons outgrow their column, over the words and out past the card's edge.
+    @Test func atTheLargestTextTheIconsStayOnTheCard() throws {
+        let list = StarValues("Stars for each", rows: StarsSheetStates.rows).frame(width: 354).padding(.leading, 20)
+        let image = try #require(ImageRenderer(content: list.dynamicTypeSize(.accessibility5)).cgImage)
+        let (width, height) = (19, image.height)
+        var besideTheCard = [UInt8](repeating: 0, count: width * height)
+        try besideTheCard.withUnsafeMutableBytes { bytes in
+            let context = try #require(
+                CGContext(
+                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: height))
+        }
+        #expect(besideTheCard.allSatisfy { $0 == 0 })
+    }
+
+    // Break: the stars at the top of Today opening the page on the streak, or a side with the other's numbers.
+    @Test(arguments: [StreakStarsSide.streak, .stars])
+    func eachChipOpensThePageOnItsOwnSide(side: StreakStarsSide) async throws {
+        try await onScreen(sheet(side == .stars ? .stars : .streak, Self.streakAndStars)) { view in
+            let tile = try await find(side == .stars ? "12400 stars" : "41 day streak", in: view)
+            #expect(tile.accessibilityTraits.contains(.selected))
+            let says = read(in: view)
+            #expect(says.contains("In all, 212 days") == (side == .streak))
+            #expect(says.contains("This week, 320 of 800 stars") == (side == .stars))
+            #expect(says.contains("Meet up, 80 stars") == (side == .stars))
+        }
+    }
+
+    // Break: a page with a 0 for the stars when only the streak could be read.
+    @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
+        let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
+        try await onScreen(sheet(.streak, streakOnly)) { view in
+            _ = try await find("Couldn’t load your streak and stars. Close this and try again.", in: view)
+        }
+    }
+
+    /// GET /v1/streak and GET /v1/stars in one answer, since the page asks for both at once.
+    static let streakAndStars =
+        #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[],"total":12400,"week":320,"#
+        + #""weekLimit":800,"values":{"text":10,"call":40,"think_of_them":20,"play":40,"give":40,"help":80,"#
+        + #""meet_up":80},"yourself":10}"#
+
+    private func sheet(_ sheet: TodaySheet, _ json: String) -> some View {
+        let api = APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: StubTransport(json: json),
+            accessToken: { realToken })
+        return TodaySheetView(
+            sheet: sheet, store: TodayStore(api: api), photos: ContactPhotos(), friends: FriendsStore(api: api))
+    }
+
+    /// How tall the stars' rows and the whole page are, with this many things missed on the day whose card is open.
+    private func heights(missed: Int, opensOn side: StreakStarsSide) async throws -> (rows: CGFloat, page: CGFloat) {
+        var (rows, page) = (CGFloat(0), CGFloat(0))
+        let left = (0..<missed).map { StreakDay.Left("Call Mom \($0)", "You didn’t answer it.") }
+        let day = StreakDay(id: "17", number: 17, result: .missed, date: "Tue, Nov 17", left: left)
+        let screen = StreakStarsPage(streak: 41, stars: 12_400, opensOn: side) {
+            StreakMonth(name: "November", missed: nil, weekdays: ["T"], leading: 0, days: [day], showing: "17")
+            Color.clear.frame(height: 400)
+        } starsSide: {
+            StarValues("Stars for each", rows: StarsSheetStates.rows)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    rows = $0
+                }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            page = $0
+        }
+        try await onScreen(screen) { _ in try await Task.sleep(for: .milliseconds(300)) }
+        return (rows, page)
+    }
+
     private func page(opensOn: StreakStarsSide = .streak, streakSide: Double, starsSide: Double) -> some View {
         StreakStarsPage(streak: 41, stars: 12_400, opensOn: opensOn) {
             Text("Streak side").frame(height: streakSide)

@@ -875,9 +875,9 @@ enum TodaySheet {
     case stillWant(PromiseItem)
     /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
     case stillWantNudge(StillWantNudge)
-    /// The stars chip: this week against 800, and what each kind is worth.
+    /// The stars chip: the streak and stars page, with the stars picked.
     case stars
-    /// The streak chip: this month's days, never miss twice, the best and the next milestone.
+    /// The streak chip: the streak and stars page, with the streak picked.
     case streak
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)

@@ -51,6 +51,7 @@ public struct StarValues: View {
 
     let label: String
     let rows: [Row]
+    @Environment(\.dynamicTypeSize) private var textSize
 
     public init(_ label: String, rows: [Row]) {
         self.label = label
@@ -63,7 +64,9 @@ public struct StarValues: View {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     HStack(spacing: NudgeSpace.m) {
+                        // No bigger than its column, or at large text it covers the word and leaves the card.
                         Image(systemName: row.systemImage).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                             .frame(width: 22).accessibilityHidden(true)
                         Text(row.title).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
                         Spacer(minLength: NudgeSpace.s)
@@ -72,8 +75,9 @@ public struct StarValues: View {
                             .monospacedDigit()
                     }
                     .padding(.vertical, 10)
-                    // On the streak and stars page the list fills the height the two sides share.
-                    .frame(maxHeight: .infinity)
+                    // On the streak and stars page the list fills the height the two sides share. At large text the
+                    // streak's side is so much taller that the rows would drift apart.
+                    .frame(maxHeight: textSize > .xLarge ? nil : .infinity)
                     .overlay(alignment: .top) {
                         if index > 0 { Rectangle().fill(NudgeColor.line).frame(height: 1) }
                     }
@@ -85,37 +89,6 @@ public struct StarValues: View {
             .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
             .overlay(RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.line))
         }
-    }
-}
-
-/// A sheet's big number with its art beside it: the streak sheet's flame and "41", the stars sheet's star and "410";
-/// a quiet line under it when there's more to say ("days you showed up").
-public struct SheetCount<Art: View>: View {
-    let number: String
-    let caption: String?
-    let label: String
-    let art: Art
-
-    /// - Parameter label: what VoiceOver says ("41 days you showed up").
-    public init(_ number: String, caption: String? = nil, label: String, @ViewBuilder art: () -> Art) {
-        self.number = number
-        self.caption = caption
-        self.label = label
-        self.art = art()
-    }
-
-    public var body: some View {
-        VStack(spacing: NudgeSpace.xs) {
-            HStack(spacing: NudgeSpace.m) {
-                art
-                Text(number).font(NudgeFont.display(52, relativeTo: .largeTitle)).foregroundStyle(NudgeColor.ink)
-                    .contentTransition(.numericText())
-            }
-            if let caption { Text(caption).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
     }
 }
 

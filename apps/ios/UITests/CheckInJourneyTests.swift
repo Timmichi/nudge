@@ -185,19 +185,25 @@ final class CheckInJourneyTests: XCTestCase {
         add(attachment)
     }
 
-    /// Main spec F7: tapping the streak chip opens the streak sheet: the streak, this month with today ringed, never
-    /// miss twice, and the next milestone. Break: the chip opening nothing, or the sheet stuck on its spinner
-    /// (GET /v1/streak not read).
+    /// Main spec F7: tapping the streak chip opens the streak and stars page: the streak, this month with today ringed,
+    /// never miss twice, and the next milestone; the star's tile swaps them for the week's stars, and one swipe down
+    /// closes it. Break: the chip or the tile opening nothing, or the page stuck on its spinner.
     @MainActor
     private func theStreakChipOpensTheMonth(_ app: XCUIApplication) {
         app.buttons["streak-chip"].firstMatch.tap()
         let any = app.descendants(matching: .any)
         let milestone = any.matching(NSPredicate(format: "label == 'Next milestone, 3 days'")).firstMatch
-        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The streak chip should open the streak sheet")
+        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The streak chip should open the page")
         XCTAssertTrue(any.matching(NSPredicate(format: "label ENDSWITH ', today'")).firstMatch.exists, "Today ringed")
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Never miss twice'")).firstMatch.exists)
-        attachScreenshot(named: "7-streak-sheet")
+        attachScreenshot(named: "7-streak-page")
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH ' stars' AND NOT identifier == 'stars-chip'"))
+            .firstMatch.tap()
+        let week = any.matching(NSPredicate(format: "label BEGINSWITH 'This week, '")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "The star's tile should show the week's stars")
+        XCTAssertFalse(milestone.exists, "The streak's side should be gone")
+        attachScreenshot(named: "8-stars-picked")
         app.swipeDown(velocity: .fast)
-        XCTAssertTrue(milestone.waitForNonExistence(timeout: 5), "A swipe down should close the streak sheet")
+        XCTAssertTrue(week.waitForNonExistence(timeout: 5), "A swipe down should close the page")
     }
 }

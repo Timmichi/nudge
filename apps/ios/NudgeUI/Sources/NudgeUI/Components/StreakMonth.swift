@@ -60,6 +60,7 @@ public struct StreakMonth: View {
     let leading: Int
     let days: [StreakDay]
     @State private var picked: String?
+    @State private var cardHeight: CGFloat = 0
 
     /// - Parameters:
     ///   - name: "November".
@@ -89,11 +90,17 @@ public struct StreakMonth: View {
     }
 
     public var body: some View {
+        let open = days.first { $0.id == picked && !$0.left.isEmpty }
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             grid
-            if let day = days.first(where: { $0.id == picked }), !day.left.isEmpty {
-                MissedDayCard(date: day.date, left: day.left)
+            if let open {
+                MissedDayCard(date: open.date, left: open.left)
                     .onTapGesture { picked = nil }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        cardHeight = $0
+                    }
                     .transition(.opacity)
             }
         }
@@ -101,6 +108,7 @@ public struct StreakMonth: View {
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.line))
         .animation(NudgeMotion.settle, value: picked)
+        .preference(key: OpenCardRoom.self, value: open == nil ? 0 : cardHeight + NudgeSpace.s)
     }
 
     private var grid: some View {
@@ -171,6 +179,12 @@ public struct StreakMonth: View {
     }
 }
 
+/// How much taller a missed day's open card makes the month.
+struct OpenCardRoom: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
+}
+
 /// Why a day was missed (frame `Sheet/streak · missed day`), under the month's days: its date, then each thing that made
 /// it a missed day, its title over what happened to it, on ink.
 private struct MissedDayCard: View {
@@ -218,17 +232,20 @@ public struct StatTiles: View {
             HStack(spacing: NudgeSpace.s) { tileViews(lines: 1) }
             VStack(spacing: NudgeSpace.s) { tileViews(lines: nil) }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func tileViews(lines: Int?) -> some View {
         ForEach(Array(tiles.enumerated()), id: \.offset) { _, tile in
             VStack(alignment: .leading, spacing: 2) {
+                // "Next milestone" is a little wider than a third of the narrowest phone.
                 Text(tile.label).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
+                    .minimumScaleFactor(0.7)
                 Text(tile.value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
             }
             .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .padding(NudgeSpace.m)
             .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
             .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
