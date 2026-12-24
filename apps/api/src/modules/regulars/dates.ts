@@ -92,7 +92,7 @@ export const oneAtATime = (db: Db, userId: string) => db.query("select pg_adviso
 
 // Makes the dates your rules name from today to 7 days ahead that aren't made yet, each with its pings still to come.
 // A date already made is left alone, also one you deleted (the unique index on the rule and its date).
-export async function makeDates(db: Db, person: Person, today: string, now: Date): Promise<void> {
+export async function makeDates(db: Db, person: Omit<Person, "daysAhead">, today: string, now: Date): Promise<void> {
   const through = addDays(today, DAYS_AHEAD);
   const rules = await db.query<Row>(
     `${REGULARS} and g.makes = 'reminder' and g.ended_at is null and (g.made_through is null or g.made_through < $3) order by g.id`,

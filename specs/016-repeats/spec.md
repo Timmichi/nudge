@@ -92,6 +92,8 @@ promises, the same rules and code, built once); this file holds only the current
 - Deleting a friend takes them off their repeats; a repeating promise left with nobody stops (its dates go with the
   friend, as promises do), and so does their repeating reminder. While they're in Recently deleted it makes no dates;
   restored, it goes on from that day.
+- A repeating reminder about a friend doesn't stop a nudge from that friend's notes, as a single one near the event
+  does (`specs/015-notes`): a daily one would stop them all.
 - A repeating reminder has no WHEN IT HAPPENS and no No day yet; the card hides both while Repeats is set.
 - "Make it a promise" on a repeating reminder opens a promise card with the same Repeats.
 
