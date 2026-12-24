@@ -85,7 +85,11 @@ public struct RepeatPicker: View {
             case .weekdays: return RepeatPick(every: .week, weekdays: Self.mondayToFriday, endsOn: ends)
             case .everyWeek: return RepeatPick(every: .week, weekdays: its, endsOn: ends)
             case .everyTwoWeeks: return RepeatPick(every: .week, interval: 2, weekdays: its, endsOn: ends)
-            case .everyMonth: return RepeatPick(every: .month, monthDay: LocalDay.dayOfMonth(day), endsOn: ends)
+            case .everyMonth:
+                let date = LocalDay.dayOfMonth(day)
+                // Every 31st, on its card for a short month's last day, stays every 31st.
+                let short = LocalDay.dayOfMonth(LocalDay.adding(1, to: day)) == 1
+                return RepeatPick(every: .month, monthDay: short ? max(date, now?.monthDay ?? 0) : date, endsOn: ends)
             case .custom: return now?.every == .week ? now : RepeatPick(every: .week, weekdays: its, endsOn: ends)
             }
         }
@@ -102,8 +106,8 @@ public struct RepeatPicker: View {
     /// - Parameters:
     ///   - pick: what's picked; nil for Never.
     ///   - day: the card's day ("2026-11-25"), which gives Every week its day and Every month its date.
-    ///   - first: the first date it makes; it can't end before it.
-    ///   - sentence: the server's line, "Pings at 9 AM every day, starting Wed, Nov 25."; nil for Never.
+    ///   - first: the first date it makes, the preview's `firstDay`; it can't end before it.
+    ///   - sentence: the preview's `line`, "Pings at 9 AM every day, starting Wed, Nov 25."; nil for Never.
     public init(
         page: Page, pick: RepeatPick?, day: String, first: String, sentence: String?,
         change: @escaping (RepeatPick?) -> Void, show: @escaping (Page) -> Void
@@ -122,6 +126,10 @@ public struct RepeatPicker: View {
         ViewThatFits(in: .vertical) {
             pages
             ScrollView { pages }.scrollBounceBehavior(.basedOnSize)
+        }
+        // A new choice can start after the day it was to end, which the server refuses: then Ends is Never again.
+        .onChange(of: first) { _, first in
+            if let endsOn = pick?.endsOn, endsOn < first { edit { $0.endsOn = nil } }
         }
     }
 
@@ -159,8 +167,7 @@ public struct RepeatPicker: View {
             FlowLine(spacing: NudgeSpace.s, lineSpacing: NudgeSpace.xs) {
                 ForEach(Choice.allCases, id: \.self) { choice in
                     pill(choice.rawValue, picked: choice == picked) {
-                        // The pill already lit keeps what it says: a repeat on the 31st stays on the 31st.
-                        if choice != picked { change(choice.pick(from: pick, day: day)) }
+                        change(choice.pick(from: pick, day: day))
                         if choice == .custom { show(.custom) }
                     }
                 }

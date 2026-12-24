@@ -19,6 +19,15 @@ struct RepeatPickerTests {
             ])
     }
 
+    // Break: Every month keeping the 22nd once the card moves to the 25th, or every 31st turning into every 28th.
+    @Test func everyMonthFollowsTheCardsDate() {
+        let every = { (monthDay: Int, day: String) in
+            RepeatPicker.Choice.everyMonth.pick(from: RepeatPick(every: .month, monthDay: monthDay), day: day)?.monthDay
+        }
+        #expect(every(22, "2026-12-25") == 25)
+        #expect(every(31, "2027-02-28") == 31)
+    }
+
     // Break: a saved repeat opening on the wrong pill, so ✓ would seem to change it.
     @Test(arguments: [
         ([1, 3, 5], 1, RepeatPicker.Choice.custom), ([1, 2, 3, 4, 5], 1, .weekdays), ([1, 2, 3, 4, 5], 2, .custom),
