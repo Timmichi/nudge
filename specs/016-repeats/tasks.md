@@ -24,7 +24,9 @@ Server
     - [x] `PATCH /regulars/:id`;
     - [x] Stop repeating and its Undo;
     - [x] `fromReminderId`: a saved reminder becomes the first date.
-  - [ ] **S3e.** `GET /repeats/preview`, and `GET /regulars` with how it's going.
+  - [ ] **S3e.** What a repeat says:
+    - [x] `GET /repeats/preview`, the tray's footer;
+    - [ ] `GET /regulars`, with how it's going.
 - [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:
   Gym with June every Tue makes the Tuesdays in the next 7 days, once, even with two runs at once; each date's
   reminder follows the rule's Remind me; Every Tuesday from now keeps a moved date's day.

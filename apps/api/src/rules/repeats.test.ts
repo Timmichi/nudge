@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
-import { datesBetween, nextDate, repeatWords, type Repeat } from "./repeats.js";
+import { datesBetween, nextDate, previewLine, repeatWords, type Repeat } from "./repeats.js";
 import { addDays } from "./today.js";
 
 // specs/016-repeats, "Dates, time zones and daylight saving" and "Acceptance criteria". Expected dates are read off a
@@ -102,4 +102,15 @@ it("says a repeat in words", () => {
   expect([1, 2, 3, 11, 12, 13, 21, 22, 31].map(monthly)).toEqual(
     ["1st", "2nd", "3rd", "11th", "12th", "13th", "21st", "22nd", "31st"].map((day) => `Every month on the ${day}`),
   );
+});
+
+// The tray's footer: the spec's own line first. Break: days or times that differ from what is saved, or "Pings" with none.
+it("says when a repeat pings and starts", () => {
+  const line = (repeat: Repeat, times: string[], first: string): string => previewLine(repeat, times, first);
+  expect(line(weekly("2026-12-22", [5, 1, 3]), ["09:00"], "2026-12-23")).toBe("Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23.");
+  expect(line({ every: "day", ...from("2026-12-22") }, ["18:30", "09:00"], "2026-12-22")).toBe("Pings at 9 AM and 6:30 PM every day, starting Tue, Dec 22.");
+  expect(line(weekly("2026-12-22", [1, 2, 3, 4, 5]), ["09:00"], "2026-12-23")).toBe("Pings at 9 AM on weekdays, starting Wed, Dec 23.");
+  expect(line(weekly("2026-12-22", [2]), ["09:00"], "2026-12-29")).toBe("Pings at 9 AM every Tue, starting Tue, Dec 29.");
+  expect(line(weekly("2026-12-22", [2, 4], 2), [], "2026-12-22")).toBe("Repeats every 2 weeks on Tue and Thu, starting Tue, Dec 22.");
+  expect(line({ every: "month", monthDay: 31, ...from("2026-12-22") }, [], "2026-12-31")).toBe("Repeats every month on the 31st, starting Thu, Dec 31.");
 });
