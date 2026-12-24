@@ -167,7 +167,8 @@ struct ChatSheet: View {
             // iOS's own soft edges: messages blur gently as they go under the header and the box (spec 010, "Soft glass
             // at the edges"). Room at both ends keeps the words clear of the blur where the chat comes to rest.
             .scrollEdgeEffectStyle(.soft, for: .all)
-            .contentMargins(.vertical, NudgeSpace.xxl, for: .scrollContent)
+            .contentMargins(.top, ChatFade.top.room, for: .scrollContent)
+            .contentMargins(.bottom, ChatFade.bottom.room, for: .scrollContent)
             // Read as the chat first shows, too: the scroll view reports only changes, so with the keyboard already down
             // the first exchange sat at the bottom and moved up as the answer came.
             .onGeometryChange(for: CGFloat.self) {
@@ -239,7 +240,7 @@ struct ChatSheet: View {
                 if before == 0, hasEarlier { Task { scroll.scrollTo(Self.exchange, anchor: .bottom) } }
                 guard let card = revealCard, heldKeyboard != nil else { return }
                 revealCard = nil
-                let fits = cardHeights[card, default: 0] <= viewport + 3 * NudgeSpace.xxl
+                let fits = cardHeights[card, default: 0] <= viewport + 4 * NudgeSpace.xxl - ChatFade.bottom.room
                 Task {
                     withAnimation(NudgeMotion.settle) {
                         if fits {
@@ -288,9 +289,7 @@ struct ChatSheet: View {
                 consent.id("consent").transition(Self.comesIn)
             }
         }
-        // Room between the last line and the box where the chat comes to rest.
-        .padding(.bottom, NudgeSpace.m)
-        .frame(minHeight: max(0, viewport - 2 * NudgeSpace.xxl), alignment: .top)
+        .frame(minHeight: max(0, viewport - ChatFade.top.room - ChatFade.bottom.room), alignment: .top)
         .id(Self.exchange)
     }
 
@@ -299,16 +298,16 @@ struct ChatSheet: View {
         store.items[..<exchangeStart].contains { !$0.isDay }
     }
 
-    /// The words are gone before they reach the title or the chips: iOS's soft edge alone left them readable there.
+    /// The words are gone before they reach the title or the chips.
     private var fade: some View {
         VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: NudgeSpace.xxl)
+            LinearGradient(stops: ChatFade.top.stops, startPoint: .top, endPoint: .bottom)
+                .frame(height: ChatFade.top.height)
             Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: NudgeSpace.xxl)
+            LinearGradient(stops: ChatFade.bottom.stops, startPoint: .bottom, endPoint: .top)
+                .frame(height: ChatFade.bottom.height)
         }
-        .padding(.vertical, -NudgeSpace.s).padding(.bottom, -toRise)
+        .padding(.top, -ChatFade.top.under).padding(.bottom, -ChatFade.bottom.under - toRise)
     }
 
     /// The gaps in the header and the box's bar take the tap, so nothing scrolled under them is pressed by accident;
