@@ -218,17 +218,20 @@ public struct StatTiles: View {
             HStack(spacing: NudgeSpace.s) { tileViews(lines: 1) }
             VStack(spacing: NudgeSpace.s) { tileViews(lines: nil) }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func tileViews(lines: Int?) -> some View {
         ForEach(Array(tiles.enumerated()), id: \.offset) { _, tile in
             VStack(alignment: .leading, spacing: 2) {
+                // "Next milestone" is a little wider than a third of the narrowest phone.
                 Text(tile.label).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
+                    .minimumScaleFactor(0.7)
                 Text(tile.value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
             }
             .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .padding(NudgeSpace.m)
             .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
             .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))

@@ -46,6 +46,33 @@ import UIKit
         #expect(height(.stars, streakSide, starsSide) == tall)
     }
 
+    // Break: at large text the stars' rows fill the streak side's height too, far apart from each other.
+    @Test func atLargeTextTheStarsRowsKeepTheirOwnHeight() {
+        let height = { (size: DynamicTypeSize) in
+            let list = StarValues("Stars for each", rows: StarsSheetStates.rows).dynamicTypeSize(size)
+            return UIHostingController(rootView: list).sizeThatFits(in: CGSize(width: 354, height: 2000)).height
+        }
+        // Rounded: each row ends on a whole pixel, and together they come to 2000.33.
+        #expect(height(.large).rounded() == 2000)
+        #expect(height(.xxxLarge) < 600)
+    }
+
+    // Break: at the largest text the stars' icons outgrow their column, over the words and out past the card's edge.
+    @Test func atTheLargestTextTheIconsStayOnTheCard() throws {
+        let list = StarValues("Stars for each", rows: StarsSheetStates.rows).frame(width: 354).padding(.leading, 20)
+        let image = try #require(ImageRenderer(content: list.dynamicTypeSize(.accessibility5)).cgImage)
+        let (width, height) = (19, image.height)
+        var besideTheCard = [UInt8](repeating: 0, count: width * height)
+        try besideTheCard.withUnsafeMutableBytes { bytes in
+            let context = try #require(
+                CGContext(
+                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: height))
+        }
+        #expect(besideTheCard.allSatisfy { $0 == 0 })
+    }
+
     // Break: the stars at the top of Today opening the page on the streak, or a side with the other's numbers.
     @Test(arguments: [StreakStarsSide.streak, .stars])
     func eachChipOpensThePageOnItsOwnSide(side: StreakStarsSide) async throws {
