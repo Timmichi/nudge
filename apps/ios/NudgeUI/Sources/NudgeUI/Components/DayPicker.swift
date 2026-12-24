@@ -40,6 +40,17 @@ public enum LocalDay {
         return date.formatted(style)
     }
 
+    /// The day of the week `day` is, counted as the API counts it: 0 is Sunday, 6 Saturday.
+    static func weekday(_ day: String) -> Int {
+        date(day).map { calendar.component(.weekday, from: $0) - 1 } ?? 0
+    }
+
+    /// "Monday" for 1, for VoiceOver.
+    static func weekdayName(_ weekday: Int) -> String { calendar.weekdaySymbols[weekday] }
+
+    /// The day's number in its month: 22 for "2026-12-22".
+    static func dayOfMonth(_ day: String) -> Int { Int(day.suffix(2)) ?? 1 }
+
     /// The first day of the month `day` is in.
     static func startOfMonth(_ day: String) -> String { String(day.prefix(8)) + "01" }
 

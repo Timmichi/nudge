@@ -447,6 +447,21 @@ struct NudgeUISnapshotTests {
             }, named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
     }
 
+    /// The "How it repeats" tray (`specs/016-repeats/spec.md`, rule 1; the board's frames 2 to 4): Never, every day,
+    /// Custom's days, and when it ends; then at the largest text. Break: a picked choice or day losing its maroon, Never
+    /// showing an Ends row, the week starting on Sunday, or a page cut short at large text.
+    @Test(arguments: [ColorScheme.light, .dark], RepeatPickerStates.Part.allCases)
+    func repeatPicker(_ scheme: ColorScheme, _ part: RepeatPickerStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatPickerStates([part]), named: "repeat-picker-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test(arguments: [RepeatPickerStates.Part.everyDay, .custom])
+    func repeatPickerLargestText(_ part: RepeatPickerStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatPickerStates([part]), named: "repeat-picker-largest-text-\(part)", .light, typeSize: .accessibility3)
+    }
+
     /// When a repeat ends (`specs/016-repeats/spec.md`, rule 1; the board's frame 4), then at the largest text. Break:
     /// the picked day or Never losing its maroon, days before the first one looking open to a tap, or a month of six
     /// weeks taller than one of five, so the tray jumps.
