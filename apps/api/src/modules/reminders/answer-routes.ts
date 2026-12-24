@@ -2,7 +2,6 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayFor } from "../../rules/day.js";
-import { addDays } from "../../rules/today.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
@@ -55,11 +54,8 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
         const result = await answersFor(request.userId, users, async (account) => {
           const done = await answers.done(account.id, clock(), request.params.id, actionId, withPromise);
           if (done.status === "not_found" || done.reminder.repeat === undefined) return done;
-          // After the date just done, or from today when that one's day is over.
-          const { day, repeat } = done.reminder;
-          const today = todayFor(account, clock()).date;
-          const from = day !== null && day >= today ? addDays(day, 1) : today;
-          return { ...done, next: (await regulars?.next(account.id, repeat.regularId, from)) ?? undefined };
+          const next = await regulars?.next(account.id, done.reminder.id, todayFor(account, clock()).date);
+          return { ...done, next: next ?? undefined };
         });
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         const next = "next" in result ? result.next : undefined;

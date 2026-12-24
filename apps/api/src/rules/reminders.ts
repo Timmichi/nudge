@@ -144,10 +144,11 @@ export function reminderDay(happensOn: string | null, pings: Ping[]): string | n
 // Whether a reminder is in the tray on `today` (a Nudge day): from its day, or its first ping's day if that is earlier,
 // ping or not (Tim, 2026-12-22), until it's ticked or deleted (the caller leaves those out; Keep it un-ticks it). One
 // with No day yet is in it every day until it's done or given a day (Tim, 2026-12-22). One date of a repeat leaves when
-// its day ends, done or not: the next date has its own (specs/016-repeats, 4).
-export function inTray(reminder: { day: string | null; pings: Ping[]; repeat?: object }, today: string): boolean {
+// its day ends, done or not: the next date has its own (specs/016-repeats, 4). `regularDay` is the date its repeat made
+// it for, there also once the repeat itself is gone.
+export function inTray(reminder: { day: string | null; pings: Ping[]; regularDay?: string | null }, today: string): boolean {
   if (reminder.day === null) return true;
-  if (reminder.repeat !== undefined && reminder.day < today) return false;
+  if (reminder.regularDay != null && reminder.day < today) return false;
   const first = earliest([reminder.day, ...reminder.pings.map(pingNudgeDay)]);
   return first !== null && first <= today;
 }

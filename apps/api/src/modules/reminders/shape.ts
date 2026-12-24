@@ -15,7 +15,7 @@ export const Ping = z.object({ day: z.iso.date(), time: Clock });
 // day (`movedAt`, answers.ts) stay in reminder_pings but aren't read: they were for its old day, so they don't keep it in
 // the tray or move with it again.
 export const reminderColumns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_on::text as "happensOn",
-  r.day::text as day, r.promise_id as "promiseId", r.switched_off_at is null as on, r.done_at is not null as done,
+  r.day::text as day, r.regular_day::text as "regularDay", r.promise_id as "promiseId", r.switched_off_at is null as on, r.done_at is not null as done,
   coalesce((select json_agg(json_build_object('day', p.day::text, 'time', to_char(p.time, 'HH24:MI'),
                                               'sent', p.sent_at is not null) order by p.day, p.time)
             from reminder_pings p where p.reminder_id = r.id

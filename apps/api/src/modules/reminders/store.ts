@@ -49,6 +49,8 @@ export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repe
   names: StoredName[];
   countsAs: CountsAs | null;
   regular: (Repeat & { id: string }) | null;
+  // The date its repeat made it for, also once the repeat is gone; null when it was made by itself.
+  regularDay: string | null;
 };
 
 export interface NewReminder {
@@ -220,7 +222,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         [userId, ticked.timeZone, ticked.today],
       );
       // Only what the tray holds: not one for a later day ticked from Coming up.
-      const rows = oneOfEachRepeat(found.rows.map(shown).filter((r) => inTray(r, today)).sort(soonest));
+      const rows = oneOfEachRepeat(found.rows.filter((r) => inTray(r, today)).map(shown).sort(soonest));
       const open = rows.filter((r) => !r.done);
       const done = rows.filter((r) => r.done);
       return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));

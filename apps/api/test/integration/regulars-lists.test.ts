@@ -11,7 +11,7 @@ let accounts: TestAccounts;
 const at = (iso: string) => {
   accounts.clock.now = new Date(iso);
 };
-const { call, signedUp } = promiseHelpers(() => accounts);
+const { call, friend, signedUp } = promiseHelpers(() => accounts);
 
 beforeAll(async () => {
   accounts = await testAccounts(pool);
@@ -121,5 +121,28 @@ describe("a repeating reminder in the lists", () => {
     expect(await answer(a, id, "done", actionId)).toMatchObject({ done: true, next: "2026-12-15" });
     expect(await answer(a, id, "undo", actionId)).toMatchObject({ day: "2026-12-14", done: false });
     expect(brief([...(await tray(a)), ...(await ahead(a))])).toEqual(["Take vitamins 2026-12-14", "Take vitamins 2026-12-15"]);
+  });
+
+  // Monday's, moved to Friday and done on Monday: Thursday's is next. Break: `next` counted from the day it was moved to.
+  it("answers with the date after its own when it was moved", async () => {
+    const a = await signedUp("America/New_York");
+    await repeats(a, { repeat: { every: "week", weekdays: [1, 4], startsOn } });
+    const { id } = await today(a);
+    expect((await call(a, "POST", `/v1/reminders/${id}/new-day`, { actionId: randomUUID(), day: "2026-12-18" })).statusCode).toBe(200);
+    expect((await answer(a, id, "done", randomUUID())).next).toBe("2026-12-17");
+  });
+
+  // Monday's was changed to Just me and missed; then Sam, and the repeat with them, is deleted for good. Break: the
+  // missed one coming back days late once its repeat is gone.
+  it("keeps a missed one out of the tray after its repeat is gone", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    await repeats(a, { friendIds: [sam] });
+    const { id } = await today(a);
+    expect((await call(a, "PATCH", `/v1/reminders/${id}`, { remove: ["friend"] })).statusCode).toBe(200);
+    at("2026-12-18T15:00:00Z");
+    expect((await call(a, "DELETE", `/v1/friends/${sam}`)).statusCode).toBeLessThan(300);
+    expect((await call(a, "DELETE", `/v1/recently-deleted/friends/${sam}`)).statusCode).toBe(204);
+    expect(await tray(a)).toEqual([]);
   });
 });
