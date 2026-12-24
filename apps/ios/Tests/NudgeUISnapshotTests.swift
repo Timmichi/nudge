@@ -497,12 +497,14 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(SheetBackStates(), named: "sheet-back-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The streak sheet (frames `Sheet/streak` and `Sheet/streak · missed day`) with a missed day open: one reason, and
-    /// three (Tim, 2026-12-16), with the flame held still (it moves). The day's card sits under the month's days, inside
-    /// the month's card. Break: the card hanging over the days or past the month's edge again (it was an overlay, drawn
-    /// over the next week and under the month's border), a reason dropped or run into the one before, or the open day
-    /// losing its ink.
-    @Test(arguments: [ColorScheme.light, .dark], [StreakSheetStates.Part.oneReason, .threeReasons])
+    /// The streak and stars page (board "Star page"; Tim, 2026-12-23) with each tile picked and with no streak, and the
+    /// month with a missed day open (frame `Sheet/streak · missed day`), the flame held still (it moves). Break: the
+    /// two tiles not the same size, the picked one not navy (plum in dark), the list of stars ending above or below the
+    /// streak's last row, a flame in colour at 0; or the missed day's card hanging over the days or past the month's
+    /// edge again, a reason dropped or run into the one before, or the open day losing its ink.
+    @Test(
+        arguments: [ColorScheme.light, .dark],
+        [StreakSheetStates.Part.streak, .stars, .noStreak, .threeReasons])
     func streakSheet(_ scheme: ColorScheme, _ part: StreakSheetStates.Part) async throws {
         try await assertSnapshot(
             StreakSheetStates(part).environment(\.tabShown, false),

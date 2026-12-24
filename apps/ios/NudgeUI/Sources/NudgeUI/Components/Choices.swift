@@ -146,13 +146,18 @@ public struct FilterChip: View {
             Text(title).font(NudgeFont.body(13, .bold, relativeTo: .footnote))
                 .foregroundStyle(selected ? Color.white : NudgeColor.ink)
                 .padding(.horizontal, 13).frame(minHeight: 33)
-                .background {
-                    if selected { Capsule().fill(NudgeColor.night) }
-                }
-                .nudgeGlass(.chip, in: Capsule())
+                .choiceGlass(picked: selected, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+extension View {
+    /// A choice on glass (`FilterChip`, the streak and stars page's tiles): navy when it's the picked one, plum in
+    /// dark; glass otherwise.
+    func choiceGlass(picked: Bool, in shape: some InsettableShape) -> some View {
+        background { if picked { shape.fill(NudgeColor.night) } }.nudgeGlass(.chip, in: shape)
     }
 }
 

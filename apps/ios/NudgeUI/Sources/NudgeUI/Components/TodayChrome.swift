@@ -355,7 +355,7 @@ private struct CardOrPill: Layout {
 
 /// Clear until halfway through the change, then in; and the other way, gone by halfway. Two of these passing from one to
 /// the other never show together.
-private struct SecondHalfFade: ViewModifier, Animatable {
+struct SecondHalfFade: ViewModifier, Animatable {
     var shown: CGFloat
 
     nonisolated var animatableData: CGFloat {

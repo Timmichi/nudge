@@ -29,7 +29,19 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    one for every three separate days you did something for that friend, at most one change per friend a day.
 5. **Moments.** The streak going up rolls the header flame up by one with a short glow; it takes over the screen only
    when the flame changes colour (7, 30, 100, 365 days; Tim, 2026-12-20, "Finishing the check-in" below). The
-   streak-lost sheet shows once, and tapping the chips opens the streak and stars sheets.
+   streak-lost sheet shows once, and tapping the chips opens the streak and stars page.
+6. **One page for the streak and the stars** (Tim, 2026-12-23; board "Star page"). One sheet with two equal tiles at the
+   top: the flame over "41 day streak" and the star over "12.4k stars" (thousands from 10,000, rounded down). The picked
+   tile is navy with white words, plum in dark; the other is glass. The streak chip opens it with the streak picked, the
+   stars chip with the stars. A tap on a tile swaps only what's under the tiles: the page is as tall as its taller side,
+   so nothing moves.
+   - **Streak:** the month, "Never miss twice", and three numbers (Best streak, In all, Next milestone). Never miss twice
+     says exactly: "A day adds 1 when you do something for a friend and answer everything else for your friends. Miss one
+     day and you keep your streak. Miss 2 in a row and it starts over."
+   - **Stars:** "This week 320 of 800" with a gold bar, then "Stars for each": every kind and what it's worth, all from
+     `GET /stars`. No worked example and none of the limits' math (Tim, 2026-12-15).
+   - With no streak the flame is grey, over a 0. One swipe down closes the page, at every text size. VoiceOver reads each
+     tile as one button with its number, and says which one is picked.
 
 Not in F7: the check-in's "Anything else happen? Tell Nudge…" understanding what you typed (F9: the line opens Tell Nudge
 as it is today), the "closes in 1 hour" notification (F11), pausing (none in v1: Q37, answered 2026-12-14), stars buying anything (Q19, v1.1).
@@ -246,7 +258,7 @@ What answering the last row and going back to Today shows. No new notifications,
 | `GET /check-in`, each day, and `POST /check-in/answers` | adds `standing` (Tim, 2026-12-20) | `standing: showed_up \| quiet \| missed \| open`: what the day comes to if nothing more is answered: `open` while a row on it that needs an answer waits, else the result settling it would write now (counting what was done or broken on Today that day). The answer gives the tapped row's day's, so the sheet's header follows each tap |
 | `GET /check-in`, each day | adds `answered` (2026-12-20) | the rows answered by tap whose day hasn't settled, each a row as above plus `{ answer, after, doneOn, newDay, changeId, stars }`, so a sheet opened again shows them answered; a day all answered is listed with `rows` empty |
 | `POST /bubbles/:id/new-day` (F4's) | optional `friendIds` | makes up only those friends' parts; 400 `not_missed` when one isn't missed (or is made up already). Left out, every part as before. The check-in's Pick a new day sends, per promise, the friends who picked the same day: Priya on Monday and Noah on Tuesday make two promises, and Noah left on Skip makes none (OK'd 2026-12-16). |
-| `GET /stars` | new | this week against 800 and the values, for the stars sheet: `{ total, week, weekLimit, values: { text, call, … } }` |
+| `GET /stars` | new | this week against 800 and the values, for the streak and stars page: `{ total, week, weekLimit, values: { text, call, … } }` |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone: `{ days, best, daysShowedUp, nextMilestone, month: [{ day, result, leftOpen: [{ title, how: unanswered \| broken }] }] }`; a quiet day has its own row, and so has today once it counts (`showed_up`, provisional like `days`, so the flames match the numbers; Tim, 2026-12-16); a day with none isn't settled (today before it counts, one still waiting, or before you joined) |
 | `GET /today`, finishing the check-in (OK'd 2026-12-20) | adds `finished`: the days settled since the app last showed the moment, of those that went through the check-in | `finished: { day, cleared, streak: { from, to }, pips: [{ friendId, from, to }] } \| null`: `day` the newest of them; `cleared` whether it was (showed up or quiet); `streak.from` the streak before the first of them, `streak.to` the streak as the header shows it; `pips` each friend whose pips changed from the first of them to the newest, net, up first, none when net zero (friends since deleted left out). A day that never went through the check-in, and every day settled before this shipped, counts as shown (migration `0023`, `settled_days.finish_seen_at`) |
 | `POST /check-in/finished/seen` | new | `{ day }`: the app has shown the moment for `day`; it and every earlier day's are shown, so a late call never hides a newer one. 204 |
@@ -259,7 +271,7 @@ Every new route has the two-account test (B never sees or answers A's check-in).
 Drawn: the check-in as each tap counts (row "Row · morning check-in", 2026-12-20; the Submit version is in a
 "superseded" row): `Sheet/check-in · did it another day`, `· can't count`, `· reopened`, `UpNext/after closing the
 check-in`, `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, `· welcome back, several days`, `Toast · to settle`,
-`Notify/check-in-closing` (F11), `Sheet/streak`, `Sheet/streak · missed day`, `Streak/lost`, `Sheet/stars`,
+`Notify/check-in-closing` (F11), `Star page` (item 6; it replaces `Sheet/streak` and `Sheet/stars`), `Sheet/streak · missed day`, `Streak/lost`,
 `Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0` (superseded 2026-12-23: no chip at 0), `Tell/welcome-back · what happened`.
 
 Not drawn yet: the full-screen moment when the flame changes colour (day 7, 30, 100 and 365), the header chip at risk and on hold, the evening pulse, and the month ring on the chip. They're
@@ -281,4 +293,4 @@ motion, so they're tried in the motion prototype first, like Today was, then dra
 - A check-in answer sent twice counts once (and an old build's Submit sent twice settles once); days answered out of order settle in date order; B can't read or answer A's check-in; nothing settles before 3 AM.
 - On your iPhone, with Next day: a day with a miss and the at-risk flame, the next day cleared (the streak kept), two
   misses in a row (the lost sheet once), the check-in after three days away, a pip down for a broken promise and up after three days,
-  "Already got stars for Noah today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "Full week ★", the flame rolling up after a cleared check-in and full screen at day 7, the streak and stars sheets (screenshots).
+  "Already got stars for Noah today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "Full week ★", the flame rolling up after a cleared check-in and full screen at day 7, the streak and stars page (screenshots).
