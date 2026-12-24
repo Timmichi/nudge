@@ -29,11 +29,12 @@ const NewRegular = z.object({
   repeat: RepeatShape,
   // Left out: on, with the default pings; for a promise with no time, off, as on a one-time promise.
   remind: z.object({ on: z.boolean(), pings: z.array(RulePingShape).max(20).optional() }).optional(),
-  // Your saved reminder that becomes the first date; not for a promise.
+  // Your saved reminder that becomes the first date, or for a promise your saved promise.
   fromReminderId: z.string().optional(),
+  fromBubbleId: z.string().optional(),
 });
 // What only a promise or only a reminder takes is told by the rule it changes (change.ts, change-promise.ts).
-const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminderId: true })
+const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminderId: true, fromBubbleId: true })
   .partial()
   .extend({ text: What.optional() })
   // Fields to empty: time (any time).
@@ -41,10 +42,11 @@ const ChangeRegular = NewRegular.omit({ actionId: true, makes: true, fromReminde
 
 // What a new repeat needs that its fields can't say one by one, with its text as it's saved; null: refused. A promise
 // is what the card for a single one takes (promises/routes.ts).
-function fitting({ makes, friendIds, text, countsAs, place, fromReminderId }: z.infer<typeof NewRegular>) {
+function fitting({ makes, friendIds, text, countsAs, place, fromReminderId, fromBubbleId }: z.infer<typeof NewRegular>) {
   if (makes === "reminder") {
     const what = What.safeParse(text);
-    return !what.success || friendIds.length > 1 || countsAs !== undefined || place !== undefined ? null : { text: what.data, countsAs: null };
+    if (!what.success || friendIds.length > 1 || countsAs !== undefined || place !== undefined || fromBubbleId !== undefined) return null;
+    return { text: what.data, countsAs: null };
   }
   const title = Title.safeParse(text);
   if (!title.success || friendIds.length === 0 || hasDuplicates(friendIds)) return null;
@@ -109,9 +111,11 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
             "on with a time and off without. A reminder saved after today's last ping starts on its next date, and " +
             "repeat.startsOn says which. A resend with the same actionId answers the repeat " +
             "already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in " +
-            "place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, " +
-            "bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when a friend " +
-            "or the reminder isn't yours, or the reminder is a promise's or deleted.",
+            "place of its own; today's stays today's, also after its ping. fromBubbleId is the same for a saved promise: " +
+            "today's stays on today with everyone on it, and moving to the first date costs its Kept your word. 400 past_day " +
+            "when it starts before today, bad_request when it ends before its first date, or the reminder or promise is done, " +
+            "over or already repeats; 404 when a friend, the reminder or the promise isn't yours, or it's deleted, or the " +
+            "reminder is a promise's.",
           security: [{ bearerAuth: [] }],
           body: NewRegular,
           response: { 200: MadeRegular, 201: MadeRegular, 400: BadRequest, 401: Unauthorized, 404: NotFound },
@@ -120,7 +124,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const { actionId, friendIds, details, place, time: at = null, remind, fromReminderId } = request.body;
+        const { actionId, friendIds, details, place, time: at = null, remind, fromReminderId, fromBubbleId } = request.body;
         const repeat = repeatOf(request.body.repeat);
         const fits = fitting(request.body);
         if (repeat === null || fits === null) return reply.code(400).send({ error: "bad_request" });
@@ -134,6 +138,7 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
           repeat,
           remind: { time: at, on: remind?.on ?? (fits.countsAs === null || remindsByDefault({ time: at })), pings: remind?.pings ?? null },
           fromReminderId: fromReminderId ?? null,
+          fromBubbleId: fromBubbleId ?? null,
         });
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (made.status !== "made" && made.status !== "resent") return reply.code(400).send({ error: made.status });
