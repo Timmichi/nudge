@@ -436,9 +436,15 @@ struct NudgeUISnapshotTests {
             RepeatsRowStates([part]), named: "repeats-row-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    // The rows by themselves: with the rest of the card the picture is over 200 KB.
     @Test func repeatsRowLargestText() async throws {
+        let long = "Every 2 weeks on Mon, Wed, Fri"
         try await assertSnapshot(
-            RepeatsRowStates([.promise]), named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
+            FieldGroup {
+                RepeatsRow(RepeatsLine(value: "Every Tue"))
+                RepeatsRow(RepeatsLine(value: long, lit: true))
+                RepeatsRow(RepeatsLine(value: long, history: "Kept 9 of the last 12"))
+            }, named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
     }
 
     /// When a repeat ends (`specs/016-repeats/spec.md`, rule 1; the board's frame 4), then at the largest text. Break:
