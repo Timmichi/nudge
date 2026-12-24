@@ -12,7 +12,13 @@ import os
         let id: String
         var text: String
 
-        static func empty() -> Typed { Typed(id: UUID().uuidString.lowercased(), text: "") }
+        init(id: String = UUID().uuidString.lowercased(), text: String = "") {
+            self.id = id
+            self.text = text
+        }
+
+        init(_ line: NotePage.Line) { self.init(id: line.id, text: line.text) }
+
         var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
@@ -99,7 +105,7 @@ import os
         id = note.id
         day = note.day
         page = NotePage(note)
-        lines = note.lines.map { Typed(id: $0.id, text: $0.text) } + [.empty()]
+        lines = note.lines.map { Typed($0) } + [Typed()]
         seen = Set(note.lines.map(\.id))
     }
 
@@ -154,7 +160,7 @@ import os
         if split?.pieces.contains(id) == true { split = nil }
         let pieces = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         lines[at].text = pieces[0]
-        var added = pieces.dropFirst().map { Typed(id: UUID().uuidString.lowercased(), text: $0) }
+        var added = pieces.dropFirst().map { Typed(text: $0) }
         var next = added.last?.id
         // Return at the end of the line above the empty last one moves down to it instead of adding another.
         if added.last?.text == "", at + 1 < lines.count, lines[at + 1].text.isEmpty {
@@ -162,7 +168,7 @@ import os
             next = added.last?.id ?? lines[at + 1].id
         }
         lines.insert(contentsOf: added, at: at + 1)
-        if lines.last?.text.isEmpty != true { lines.append(.empty()) }
+        if lines.last?.text.isEmpty != true { lines.append(Typed()) }
         changed()
         return next
     }
@@ -212,7 +218,7 @@ import os
         guard let at = lines.firstIndex(where: { $0.id == id }) else { return }
         let pieces = Self.sentences(lines[at].text)
         guard pieces.count > 1 else { return }
-        let typed = [Typed(id: id, text: pieces[0])] + pieces.dropFirst().map { Typed(id: Typed.empty().id, text: $0) }
+        let typed = [Typed(id: id, text: pieces[0])] + pieces.dropFirst().map { Typed(text: $0) }
         let shown = Split(was: lines[at], pieces: typed.map(\.id))
         // Crisis words in the line showed the crisis screen once already: its pieces don't show it again.
         if crisisLines.contains(id) { crisisLines.formUnion(typed.map(\.id)) }
@@ -380,6 +386,8 @@ import os
         edited = false
         sends += 1
         let new = Set(sent.filter { line in page.lines.first { $0.id == line.id }?.text != line.text }.map(\.id))
+        // Deleted here before this save's answer comes, they aren't words from another phone.
+        seen.formUnion(new)
         let body = Operations.saveOneNote.Input.Body.jsonPayload(
             version: page.version, lines: sent.map { .init(id: $0.id, text: $0.text) })
         do {
@@ -439,7 +447,7 @@ import os
     private func adopt(_ read: NotePage, words: Bool) {
         page = read
         seen.formUnion(read.lines.map(\.id))
-        let theirs = read.lines.map { Typed(id: $0.id, text: $0.text) }
+        let theirs = read.lines.map { Typed($0) }
         guard words, theirs != lines.filter({ !$0.isBlank }) else { return }
         // Words saved elsewhere into a piece end the split's Undo, which would put the old line back over them.
         if let split,
@@ -450,7 +458,7 @@ import os
             self.split = nil
         }
         moved = Self.lastPiece(of: lines, in: theirs)
-        lines = theirs + [lines.last.flatMap { $0.text.isEmpty ? $0 : nil } ?? .empty()]
+        lines = theirs + [lines.last.flatMap { $0.text.isEmpty ? $0 : nil } ?? Typed()]
     }
 
     /// A line here whose words came back cut short, followed by lines new to this phone: the pieces of a long paste.
@@ -470,6 +478,19 @@ import os
     /// any other line takes the words saved there, or goes if it was deleted there. Lines saved there that this phone
     /// never had join after the line they follow there, so the next save keeps both.
     private func catchUp(_ read: NotePage) {
+        lines = Self.sameWords(read, lines) ? read.lines.map { Typed($0) } + [Typed()] : merged(read)
+        page = read
+        seen.formUnion(read.lines.map(\.id))
+        edited = true
+    }
+
+    /// Every word is there already, from a save whose answer was lost: only the server's cuts in a long line differ.
+    private static func sameWords(_ there: NotePage, _ here: [Typed]) -> Bool {
+        let words = { (lines: [String]) in lines.joined().filter { !$0.isWhitespace } }
+        return words(there.lines.map(\.text)) == words(here.map(\.text))
+    }
+
+    private func merged(_ read: NotePage) -> [Typed] {
         let before = Dictionary(uniqueKeysWithValues: page.lines.map { ($0.id, $0.text) })
         let theirs = Dictionary(uniqueKeysWithValues: read.lines.map { ($0.id, $0.text) })
         var merged = lines.compactMap { line -> Typed? in
@@ -480,13 +501,10 @@ import os
         for (at, line) in read.lines.enumerated() where !seen.contains(line.id) && !here.contains(line.id) {
             let follows = read.lines[..<at].last { earlier in merged.contains { $0.id == earlier.id } }
             let spot = follows.flatMap { earlier in merged.firstIndex { $0.id == earlier.id } }.map { $0 + 1 } ?? 0
-            merged.insert(Typed(id: line.id, text: line.text), at: spot)
+            merged.insert(Typed(line), at: spot)
         }
-        if merged.last?.text.isEmpty != true { merged.append(.empty()) }
-        lines = merged
-        page = read
-        seen.formUnion(read.lines.map(\.id))
-        edited = true
+        if merged.last?.text.isEmpty != true { merged.append(Typed()) }
+        return merged
     }
 
     private func rereadSoon() {
