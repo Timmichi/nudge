@@ -211,27 +211,6 @@ import Testing
         #expect(server.requests.filter { $0.method == .patch }.count == 2)
     }
 
-    // Break: leaving the page right after a menu tap letting the page go before the change answers, so a change that
-    // fails says nothing on the Notes list.
-    @Test func leavingWaitsForAChange() async throws {
-        let slow = FakeServer.Held(.offline)
-        let server = FakeServer([.json(.ok, Self.page()), .held(slow), .json(.ok, #"{"days":[],"more":false}"#)])
-        let notes = Self.store(server)
-        let list = NotesStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }))
-        await notes.load()
-        let tap = Task { await notes.change("a", Self.noah) }
-        await slow.sent()
-        let leaving = Task { await list.left(notes) }
-        for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(1)) }
-        slow.release()
-        await tap.value
-        await leaving.value
-        #expect(list.unsaved.map(\.day) == ["2026-12-21"])
-    }
-
     // Break: two quick taps sent at once, so the first answer, landing last, shows the tags from before the second.
     @Test func quickChangesShowTheLastAnswer() async throws {
         let first = FakeServer.Held(.json(.ok, Self.page(tags: #"[{"friendId":"noah","state":"you"}]"#)))

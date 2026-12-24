@@ -1,0 +1,103 @@
+import NudgeUI
+import SwiftUI
+
+/// The Notes tab as one running list (spec 015; board "Notes, every step", approved 2026-12-23): every note, newest first,
+/// under the day it was written.
+struct NoteListView: View {
+    let store: NoteListStore
+    let friends: FriendsStore
+    let photos: ContactPhotos
+    /// Opens a new note that starts with these words: an example tapped, the first time.
+    let write: (String) -> Void
+    let onOpen: (Note) -> Void
+
+    /// Notes is the tab showing; it stays mounted under the others (spec 009).
+    @Environment(\.tabShown) private var shown
+
+    static let examples = [
+        "Noah has an interview on Tuesday", "Priya can't eat peanuts", "Mom wants to see the lights",
+    ]
+
+    var body: some View {
+        ListPage(tab: .notes) { list }
+            // Read whole, so a note changed or brought back elsewhere shows, however far down it is.
+            .refreshable { await store.load(whole: true) }
+            // Read again each time the tab shows: a note saved from the chat or another phone shows up.
+            .onChange(of: shown) { _, shown in if shown { Task { await store.load() } } }
+    }
+
+    @ViewBuilder private var list: some View {
+        switch store.state {
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
+        case .failed:
+            tryAgain("Couldn't load your notes.") { await store.load() }.padding(.top, NudgeSpace.xxl)
+        case .loaded where store.isFirstTime:
+            NoteExamples(Self.examples, use: write).padding(.top, NudgeSpace.xl)
+        case .loaded(let list):
+            notes(list)
+        }
+    }
+
+    private func notes(_ list: NoteListStore.Notes) -> some View {
+        let chips = NoteChips(friends: friends, photos: photos)
+        // Lazy, so the spinner at the end reads older notes only once it scrolls into view.
+        return LazyVStack(alignment: .leading, spacing: NudgeSpace.l) {
+            ForEach(NoteDays.days(list.notes)) { day in
+                VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                    NoteDayLabel(NoteDays.label(day.id, today: NudgeDay.of(.now)))
+                    SettingsGroup {
+                        ForEach(day.notes) { note in
+                            NoteRow(
+                                words: note.lines.map(\.text).joined(separator: "\n"), tags: chips.tags(note.lines),
+                                dates: chips.dates(note.lines)
+                            ) { onOpen(note) }
+                            .transition(NudgeMotion.makingRoom)
+                        }
+                    }
+                }
+                .transition(NudgeMotion.makingRoom)
+            }
+            if list.more, store.moreFailed {
+                tryAgain("Couldn't load older notes.") { await store.loadMore() }
+            } else if list.more {
+                ProgressView().frame(maxWidth: .infinity).task(id: list.notes.last?.id) { await store.loadMore() }
+            }
+        }
+        .animation(NudgeMotion.settle, value: list.notes)
+    }
+
+    private func tryAgain(_ words: String, _ read: @escaping () async -> Void) -> some View {
+        VStack(spacing: NudgeSpace.m) {
+            Text(words).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+            NudgeButton("Try again", kind: .outlined) { Task { await read() } }.fixedSize()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// The list's days: only labels over the notes written on them.
+enum NoteDays {
+    struct Day: Identifiable, Equatable {
+        /// YYYY-MM-DD.
+        let id: String
+        var notes: [Note]
+    }
+
+    static func days(_ notes: [Note]) -> [Day] {
+        notes.reduce(into: []) { days, note in
+            if days.last?.id == note.day {
+                days[days.count - 1].notes.append(note)
+            } else {
+                days.append(Day(id: note.day, notes: [note]))
+            }
+        }
+    }
+
+    /// "Today", "Sunday, Dec 20", and "Saturday, Dec 12, 2025" in another year.
+    static func label(_ day: String, today: String) -> String {
+        if day == today { return "Today" }
+        let sameYear = day.prefix(4) == today.prefix(4)
+        return NotePage.Line.LineDate.format(day, sameYear ? "EEEE, MMM d" : "EEEE, MMM d, yyyy")
+    }
+}
