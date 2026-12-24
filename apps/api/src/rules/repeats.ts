@@ -35,13 +35,14 @@ function fits(repeat: Repeat, day: string): boolean {
   return date === repeat.monthDay || (lastOfMonth && date < repeat.monthDay);
 }
 
-// Every date it names from one day to another, both included, in order.
+// Every date it names from one day to another, both included, in order. None from the year 9999 on: the day after its
+// last isn't written YYYY-MM-DD and sorts first, so the count would never end.
 export function datesBetween(repeat: Repeat, from: string, to: string): string[] {
   if (repeat.every === "week" && repeat.weekdays.length === 0) return [];
   const first = firstNamed(repeat);
   const last = repeat.endsOn !== null && repeat.endsOn < to ? repeat.endsOn : to;
   const dates: string[] = [];
-  for (let day = from > first ? from : first; day <= last; day = addDays(day, 1)) {
+  for (let day = from > first ? from : first; day <= last && day < "9999"; day = addDays(day, 1)) {
     if (!fits(repeat, day)) continue;
     const weeks = (dayNumber(mondayOf(day)) - dayNumber(mondayOf(first))) / 7;
     if (repeat.every === "week" && weeks % repeat.interval !== 0) continue;
@@ -54,6 +55,13 @@ export function datesBetween(repeat: Repeat, from: string, to: string): string[]
 export function nextDate(repeat: Repeat, onOrAfter: string): string | null {
   const from = onOrAfter > repeat.startsOn ? onOrAfter : repeat.startsOn;
   return datesBetween(repeat, from, addDays(from, 31))[0] ?? null;
+}
+
+// The first date on or after a day that isn't one of the days already made, or null when it has ended.
+export function nextUnmade(repeat: Repeat, onOrAfter: string, made: string[]): string | null {
+  let day = nextDate(repeat, onOrAfter);
+  while (day !== null && made.includes(day)) day = nextDate(repeat, addDays(day, 1));
+  return day;
 }
 
 // A repeating reminder's time and Remind me: `pings` are its own, each some days before the date at a clock time; null

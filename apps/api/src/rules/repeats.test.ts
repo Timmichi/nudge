@@ -49,6 +49,12 @@ describe("the dates a repeat names", () => {
     expect(nextDate(ends, "2027-01-06")).toBeNull();
   });
 
+  // Break: a count with no end, which stops the server for everyone: the day after Dec 31 9999 isn't written YYYY-MM-DD
+  // and sorts before it. The API takes no repeat from 9999 on (modules/regulars/shape.ts), so none names a day there.
+  it("ends its count before the year 9999", () => {
+    expect(datesBetween({ every: "day", ...from("2026-12-22") }, "9998-12-30", "9999-12-31")).toEqual(["9998-12-30", "9998-12-31"]);
+  });
+
   // Break: the next one not found across the longest gap, or one from before it starts.
   it("finds the next date", () => {
     expect(nextDate({ every: "month", monthDay: 31, ...from("2027-01-01") }, "2027-07-31")).toBe("2027-07-31");
