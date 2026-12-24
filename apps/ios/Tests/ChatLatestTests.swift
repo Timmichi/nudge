@@ -197,7 +197,7 @@ struct LatestRuleTests {
                 chat: ChatSheet(
                     store: store, speaking: Speaking(api: api, listener: SpeakingTests.FakeListener()),
                     friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] }, onPromise: {},
-                    openFriend: { _ in }, close: {})
+                    onReminder: {}, onNote: {}, openFriend: { _ in }, close: {})
             )
             .dynamicTypeSize(textSize))
         window.makeKeyAndVisible()

@@ -303,6 +303,15 @@ struct HomeView: View {
                             chatShown = false
                             today.newPromise(onToday: chrome.tab == .today)
                         },
+                        onReminder: {
+                            chatShown = false
+                            today.newReminder(onToday: chrome.tab == .today)
+                        },
+                        onNote: {
+                            chatShown = false
+                            chrome.trayOpen = false
+                            newNote()
+                        },
                         openFriend: { id in
                             chatShown = false
                             today.friendPage = id
