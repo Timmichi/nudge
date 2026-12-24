@@ -540,7 +540,7 @@ show how many messages use them (`look_up` rows). To check against the first eva
   the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
   box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as
   the keyboard goes down. Opening, it covers the box from the first frame, also as the box rides down with the
-  keyboard; closing, its ＋ chips go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
+  keyboard; closing, its ＋ chips and its box go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
   puts the keyboard away, so your words and the card both show.
 - **Dragging the keyboard away** (Tim, 2026-12-23): once a drag down has moved the chat a little (12 points), the
   keyboard, the box and the ＋ chips glide down as one piece, with the same gap between them all the way. The chat's
@@ -1012,6 +1012,8 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 - A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
 - Now and then, as the chat closes with the keyboard up, the keyboard stays about half a second and then goes in one
   frame (filmed 2026-12-23, also in the app before the redesign). It isn't the drag's doing; the cause isn't found yet.
+- "Not now", when Nudge asks to use AI, swaps the question for its line in one frame (filmed 2026-12-23). It should fade,
+  as the chat's other changes do.
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
 - A paid tier with more AI (Q18).
 - A quick reply under an older set of ideas: today it's read as after the newest set, so "Only texts" under "3 ideas
