@@ -542,6 +542,11 @@ show how many messages use them (`look_up` rows). To check against the first eva
   the keyboard goes down. Opening, it covers the box from the first frame, also as the box rides down with the
   keyboard; closing, its ＋ chips go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
   puts the keyboard away, so your words and the card both show.
+- **Dragging the keyboard away** (Tim, 2026-12-23): once a drag down has moved the chat a little (12 points), the
+  keyboard, the box and the ＋ chips glide down as one piece, with the same gap between them all the way. The chat's
+  words follow the finger the whole time, and nothing moves when you let go. A short chat pulled down springs back. A
+  drag up keeps the keyboard. The keyboard isn't held under the finger, iOS's own way: iOS drops it in one frame as you
+  let go, and the box comes down alone (filmed on a bare screen, 2026-12-23).
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows at the
   right end of the ＋ Promise, ＋ Reminder and ＋ Note row, with a count when messages came while you were up there.
   Tapping it scrolls smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you
