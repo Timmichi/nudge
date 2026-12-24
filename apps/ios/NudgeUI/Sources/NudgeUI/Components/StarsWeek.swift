@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The stars sheet's week (frame `Sheet/stars`): "This week" and "770 of 800", over a quiet bar filling toward the
+/// The week's stars, on the page's stars side: "This week" and "770 of 800", over a quiet bar filling toward the
 /// week's limit. The screen gives the numbers.
 public struct StarsWeek: View {
     let week: Int
@@ -63,14 +63,17 @@ public struct StarValues: View {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     HStack(spacing: NudgeSpace.m) {
-                        Image(systemName: row.systemImage).font(NudgeFont.label).foregroundStyle(NudgeColor.inkSoft)
+                        Image(systemName: row.systemImage).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
                             .frame(width: 22).accessibilityHidden(true)
                         Text(row.title).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
                         Spacer(minLength: NudgeSpace.s)
-                        RainbowStar(size: 14, relativeTo: .subheadline)
-                        Text("\(row.stars)").font(NudgeFont.label).foregroundStyle(NudgeColor.ink).monospacedDigit()
+                        RainbowStar(size: 17, relativeTo: .subheadline)
+                        Text("\(row.stars)").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                            .monospacedDigit()
                     }
                     .padding(.vertical, 10)
+                    // On the streak and stars page the list fills the height the two sides share.
+                    .frame(maxHeight: .infinity)
                     .overlay(alignment: .top) {
                         if index > 0 { Rectangle().fill(NudgeColor.line).frame(height: 1) }
                     }
@@ -116,26 +119,24 @@ public struct SheetCount<Art: View>: View {
     }
 }
 
-/// The stars sheet's parts in their states, for previews and the gallery: early in the week, near the limit and full;
-/// then the values.
+/// The stars side's week in its states, for previews and the gallery: early on, near the limit and full. The page
+/// itself is `StreakSheetStates(.stars)`.
 struct StarsSheetStates: View {
+    static let rows: [StarValues.Row] = [
+        .init(systemImage: "message", title: "Text", stars: 10),
+        .init(systemImage: "heart", title: "Think of them", stars: 20),
+        .init(systemImage: "phone", title: "Call", stars: 40),
+        .init(systemImage: "gamecontroller", title: "Play", stars: 40),
+        .init(systemImage: "gift", title: "Give", stars: 40),
+        .init(systemImage: "hand.raised", title: "Help", stars: 80),
+        .init(systemImage: "cup.and.saucer", title: "Meet up", stars: 80),
+    ]
+
     var body: some View {
         VStack(spacing: NudgeSpace.m) {
-            SheetCount("410", label: "410 stars") { RainbowStar(size: 30, relativeTo: .largeTitle) }
             StarsWeek(week: 120, limit: 800)
             StarsWeek(week: 770, limit: 800)
             StarsWeek(week: 800, limit: 800)
-            StarValues(
-                "Stars for each",
-                rows: [
-                    .init(systemImage: "message", title: "Text", stars: 10),
-                    .init(systemImage: "heart", title: "Think of them", stars: 20),
-                    .init(systemImage: "phone", title: "Call", stars: 40),
-                    .init(systemImage: "gamecontroller", title: "Play", stars: 40),
-                    .init(systemImage: "gift", title: "Give", stars: 40),
-                    .init(systemImage: "hand.raised", title: "Help", stars: 80),
-                    .init(systemImage: "cup.and.saucer", title: "Meet up", stars: 80),
-                ])
         }
     }
 }

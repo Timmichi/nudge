@@ -266,12 +266,16 @@ public struct RuleCard: View {
     }
 }
 
-/// The streak sheet's parts in their states, for previews, the gallery and the snapshot tests: the whole sheet with a
-/// missed day open (one thing made it one), and a month whose missed day had three.
+/// The streak and stars page's states, for previews, the gallery and the snapshot tests: the page with each tile picked
+/// and with no streak, and a month whose missed day had three reasons.
 public struct StreakSheetStates: View {
     public enum Part: Sendable {
-        /// The count, a month with every kind of day and the 17th open, never miss twice, and the tiles.
-        case oneReason
+        /// The page as the pill on Today opens it: a month with every kind of day, never miss twice, and the tiles.
+        case streak
+        /// The page with the stars tile picked: the week and what each kind is worth.
+        case stars
+        /// The page the day after a streak starts over: the flame is grey, over a 0.
+        case noStreak
         /// The month alone, with the 8th open: a promise you didn't keep and two things you didn't answer.
         case threeReasons
         /// The month with the 17th open, and the tiles: the parts whose layout changes at large text sizes.
@@ -280,25 +284,17 @@ public struct StreakSheetStates: View {
 
     let part: Part
 
-    public init(_ part: Part = .oneReason) { self.part = part }
+    public init(_ part: Part = .streak) { self.part = part }
 
     static let rule =
-        "A day adds 1 when you do something for a friend and answer everything else for your friends. If you leave "
-        + "something for a friend unanswered or break a promise to one, the day is missed and adds nothing. Miss 2 "
-        + "days in a row and your streak starts over. A day when you answer everything but do nothing for anyone "
-        + "doesn’t count either way."
+        "A day adds 1 when you do something for a friend and answer everything else for your friends. Miss one day and "
+        + "you keep your streak. Miss 2 in a row and it starts over."
 
     public var body: some View {
         switch part {
-        case .oneReason:
-            VStack(spacing: NudgeSpace.m) {
-                SheetCount("41", caption: "day streak", label: "41 day streak") {
-                    StreakFlame(days: 41, size: 44)
-                }
-                november
-                RuleCard("Never miss twice", words: Self.rule, systemImage: "flame")
-                tiles
-            }
+        case .streak: page(streak: 41, stars: 12_400, opensOn: .streak)
+        case .stars: page(streak: 41, stars: 12_400, opensOn: .stars)
+        case .noStreak: page(streak: 0, stars: 0, opensOn: .streak)
         case .threeReasons:
             StreakMonth(
                 name: "December", missed: "You missed 1 day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
@@ -316,13 +312,24 @@ public struct StreakSheetStates: View {
                 }, showing: "2026-12-8")
         case .monthAndTiles:
             VStack(spacing: NudgeSpace.m) {
-                november
+                november(showing: "2026-11-17")
                 tiles
             }
         }
     }
 
-    private var november: some View {
+    private func page(streak: Int, stars: Int, opensOn: StreakStarsSide) -> some View {
+        StreakStarsPage(streak: streak, stars: stars, opensOn: opensOn) {
+            november(showing: nil)
+            RuleCard("Never miss twice", words: Self.rule, systemImage: "flame")
+            tiles
+        } starsSide: {
+            StarsWeek(week: 320, limit: 800)
+            StarValues("Stars for each", rows: StarsSheetStates.rows)
+        }
+    }
+
+    private func november(showing: String?) -> some View {
         StreakMonth(
             name: "November", missed: "You missed 1 day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 0,
             days: (1...30).map { day in
@@ -331,20 +338,12 @@ public struct StreakSheetStates: View {
                     result: day == 17 ? .missed : day == 9 ? .quiet : day < 26 ? .showedUp : .notSettled,
                     isToday: day == 26, date: "Tue, Nov 17",
                     left: day == 17 ? [.init("Bring Noah some soup", "You didn’t answer it.")] : [])
-            }, showing: "2026-11-17")
+            }, showing: showing)
     }
 
     private var tiles: some View {
         StatTiles([.init("Best streak", "41 days"), .init("In all", "212 days"), .init("Next milestone", "50 days")])
     }
-}
-
-#Preview("Streak sheet, one reason") {
-    ScrollView { StreakSheetStates().padding(NudgeSpace.l) }.background(NudgeColor.sky)
-}
-
-#Preview("Streak sheet, dark") {
-    ScrollView { StreakSheetStates().padding(NudgeSpace.l) }.background(NudgeColor.sky).preferredColorScheme(.dark)
 }
 
 #Preview("A missed day with three reasons") {
