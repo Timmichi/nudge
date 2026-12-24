@@ -49,6 +49,21 @@ struct ChromeStateTests {
         #expect(!chrome.trayOpen)
     }
 
+    /// spec 009, "A tap outside": the pill is in front only of an open tray that covers its place. Break: it in front at
+    /// normal text, where Undo could lie on the tray's close button.
+    @Test func thePillIsInFrontOnlyOfATrayThatCoversIt() {
+        let chrome = ChromeState()
+        chrome.trayOpen = true
+        #expect(!chrome.pillInFront)
+        chrome.trayCoversPill = true
+        #expect(chrome.pillInFront)
+        chrome.trayOpen = false
+        #expect(!chrome.pillInFront)
+        chrome.trayOpen = true
+        chrome.select(.friends)
+        #expect(!chrome.pillInFront)
+    }
+
     /// Tim, 2026-12-21: tapping Undo with the reminders tray open closed the tray, and the Undo never happened. A tap
     /// on a pill isn't outside; one beside it, on the page, still is. Break: the area over the page covering the pills
     /// again, or a pill's hole landing in the wrong place once the page has moved (the drawer open).

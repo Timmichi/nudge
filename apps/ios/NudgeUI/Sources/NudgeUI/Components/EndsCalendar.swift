@@ -82,7 +82,7 @@ struct EndsCalendar: View {
             .background {
                 if picked {
                     RoundedRectangle(cornerRadius: NudgeRadius.small).fill(NudgeColor.maroonFill)
-                        .frame(width: 36).frame(maxHeight: 36)
+                        .aspectRatio(1, contentMode: .fit).frame(maxWidth: 36, maxHeight: 36)
                 }
             }
             .contentShape(Rectangle())

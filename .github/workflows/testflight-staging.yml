@@ -2,8 +2,9 @@ name: TestFlight staging
 
 # Spec 001, plan.md "deploy-staging.yml" and "TestFlight". CI's `publish-app` job calls this on a push to main once
 # the `ios` job has passed and `publish-image` (deploy-staging.yml) has put the staging API in place, so Nudge Staging
-# never reaches TestFlight before the staging API it calls. The upload lives apart from deploy-staging.yml so the
-# staging API never waits for the `ios` job's Mac (docs/decisions/2026-12-20-staging-api-first.md).
+# never reaches TestFlight before the staging API it calls. Then `notes` tells testers what changed. The upload lives
+# apart from deploy-staging.yml so the staging API never waits for the `ios` job's Mac
+# (docs/decisions/2026-12-20-staging-api-first.md).
 on:
   workflow_call:
     # A called workflow's job gets an environment secret only if the caller passes its name (ci.yml, publish-app):
@@ -40,6 +41,9 @@ jobs:
     permissions:
       contents: read
       actions: read # whether a newer run has uploaded
+    outputs:
+      # The build uploaded, for `notes`; empty if this run left it to a newer one.
+      build: ${{ steps.newest.outputs.upload == 'true' && format('{0}.{1}', github.run_number, github.run_attempt) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,3 +94,31 @@ jobs:
           # CI's run number, plus the attempt, so re-running the newest commit uploads a higher build, not a duplicate.
           BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: scripts/ios-archive.sh staging
+
+  notes:
+    # What changed, in TestFlight's "What to Test" (plan.md "TestFlight"). A job of its own, so waiting for Apple to
+    # list the build doesn't hold a Mac. The build is already uploaded, so a note that fails doesn't fail the run.
+    needs: app
+    if: needs.app.outputs.build != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    environment:
+      name: staging
+      deployment: false # as above
+    permissions:
+      contents: read
+      pull-requests: read # what changed, and what is still in progress
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Say in TestFlight what changed
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.app.outputs.build }}
+          FIRST_SINCE: e71c8a78c # the last build before notes began
+        run: node scripts/testflight-notes.mjs so.trynudge.app.staging "$BUILD" "$GITHUB_SHA"

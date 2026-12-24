@@ -565,8 +565,14 @@ show how many messages use them (`look_up` rows). To check against the first eva
   the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
   box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as
   the keyboard goes down. Opening, it covers the box from the first frame, also as the box rides down with the
-  keyboard; closing, its ＋ chips go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
+  keyboard; closing, its ＋ chips and its box go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
   puts the keyboard away, so your words and the card both show.
+- **Dragging the keyboard away** (Tim, 2026-12-23): once a drag down has moved the chat a little (12 points), the
+  keyboard, the box and the ＋ chips glide down together, and the keyboard never covers the box. The chat's
+  words follow the finger the whole time; at the end of the chat they come down with the box too, so no gap opens above
+  it. Nothing moves when you let go. A short chat pulled down springs back. A
+  drag up keeps the keyboard. The keyboard isn't held under the finger, iOS's own way: iOS drops it in one frame as you
+  let go, and the box comes down alone (filmed on a bare screen, 2026-12-23).
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a round glass ⌄ button shows at the
   right end of the ＋ Promise, ＋ Reminder and ＋ Note row, with a count when messages came while you were up there.
   Tapping it scrolls smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you
@@ -1045,6 +1051,14 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 - "Sounds like a gift · Count it as Give" on a chat card: it would grow the card, so it waits for a place that doesn't.
 - Report on a Text draft, somewhere other than press and hold (that moves the cursor in its words).
 - A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
+- Now and then, as the chat closes with the keyboard up, the keyboard stays about half a second and then goes in one
+  frame (filmed 2026-12-23, also in the app before the redesign). It isn't the drag's doing; the cause isn't found yet.
+- "Not now", when Nudge asks to use AI, swaps the question for its line in one frame (filmed 2026-12-23). It should fade,
+  as the chat's other changes do.
+- A slow drag that starts on a card's "Counts as" row doesn't move the chat, so it doesn't put the keyboard away: that
+  row is iOS's own menu, which keeps the finger (filmed 2026-12-23, the same before the chat put the keyboard away).
+- The chat asks for the keyboard once, as it opens. A test's box missed its keyboard that way once, on GitHub (#1088).
+  The app was never seen doing it, and a tap on the box brings the keyboard.
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
 - A paid tier with more AI (Q18).
 - A quick reply under an older set of ideas: today it's read as after the newest set, so "Only texts" under "3 ideas

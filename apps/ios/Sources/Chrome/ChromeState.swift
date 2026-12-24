@@ -33,6 +33,13 @@ import SwiftUI
     var toasts: [String: CGRect] = [:]
     /// A reminder's words are being changed in the tray: it rides on the keyboard, with the row and tabs under it gone.
     var trayTyping = false
+    /// Where a pill under Today's strip ends on screen, whether or not one shows (`PillPlace`); nil until it's measured.
+    var pillFoot: CGFloat?
+    /// The tray, in its place on Today's row, still covers the pill's place: with the largest text a row and a half
+    /// doesn't fit under it.
+    var trayCoversPill = false
+    /// Today's pill shows in front of the reminders tray (spec 009, "A tap outside").
+    var pillInFront: Bool { trayOpen && tab == .today && trayCoversPill }
     /// A bubble is held on Today: the row (the make chips, the action bar and the reminders button) steps aside for the
     /// hold stage.
     var staged = false
@@ -113,8 +120,42 @@ extension View {
     /// A pill on the page: kept in `chrome.toasts` while it shows, so a tap on it reaches it with the reminders tray or
     /// empty search open. `shown`: false while it takes no taps (hidden on another tab, or under a held bubble).
     /// `above`: the room above it in what it's drawn in, which it slides down through as it arrives.
-    func toastFrame(in chrome: ChromeState?, shown: Bool = true, above: CGFloat) -> some View {
-        modifier(ToastFrame(chrome: chrome, shown: shown, above: above))
+    /// `overTray`: false for one that is glass, which shows at any opacity, so it can't wait unseen over the tray.
+    func toastFrame(in chrome: ChromeState?, shown: Bool = true, above: CGFloat, overTray: Bool = true) -> some View {
+        modifier(ToastFrame(chrome: chrome, shown: shown, above: above, again: overTray ? AnyView(self) : nil))
+    }
+}
+
+/// Where Today's pill goes: a delete's, as tall as a pill with a line under its title, laid out there but never seen. The
+/// reminders tray stops under it, so its height comes from the phone and the text size and never from a pill showing
+/// (specs/012-reminders, the four rows).
+struct PillPlace: View {
+    let chrome: ChromeState?
+
+    var body: some View {
+        Toast("Deleted", detail: TodayStore.Pill.deletedTo, undo: {}).hidden()
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).maxY
+            } action: {
+                chrome?.pillFoot = $0
+            }
+    }
+}
+
+/// Today's pill once more, for the frame to draw over the tray at the same place while the tray covers it.
+struct PillInFront {
+    let id: String
+    let view: AnyView
+    let place: Anchor<CGRect>
+    /// This one shows, and the page's doesn't.
+    let shows: Bool
+
+    struct Key: PreferenceKey {
+        static var defaultValue: PillInFront? { nil }
+
+        static func reduce(value: inout PillInFront?, nextValue: () -> PillInFront?) {
+            value = value ?? nextValue()
+        }
     }
 }
 
@@ -122,6 +163,8 @@ private struct ToastFrame: ViewModifier {
     let chrome: ChromeState?
     let shown: Bool
     let above: CGFloat
+    /// The same pill, to draw over the tray.
+    let again: AnyView?
     /// This pill's own place in `toasts`: one still fading out never clears the next one's.
     @State private var id = UUID().uuidString
     @State private var frame: CGRect?
@@ -129,7 +172,16 @@ private struct ToastFrame: ViewModifier {
     @State private var arriving = true
 
     func body(content: Content) -> some View {
+        let inFront = again != nil && shown && chrome?.pillInFront == true
         content
+            .animation(nil) { $0.opacity(inFront ? 0 : 1) }
+            // Hiding it isn't enough: the page around it says it isn't hidden, which brings back all that is hidden
+            // inside it, and VoiceOver would read the pill twice.
+            .accessibilityElement(children: inFront ? .ignore : .contain)
+            .accessibilityHidden(inFront)
+            .anchorPreference(key: PillInFront.Key.self, value: .bounds) { place in
+                again.map { PillInFront(id: id, view: $0, place: place, shows: inFront) }
+            }
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: {

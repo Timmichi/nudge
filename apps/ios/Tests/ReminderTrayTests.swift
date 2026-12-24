@@ -341,7 +341,9 @@ import Testing
         _ = await next.value
         #expect(
             store.pill?.kind
-                == (ticked ? .note("Done", detail: "Gym") : .note("Couldn't save that", detail: "Too late to undo.")))
+                == (ticked
+                    ? .note("Done", detail: "Gym")
+                    : .note("Couldn't save that", detail: "Too late to undo.", sentence: true)))
     }
 
     // From /code-review: ticked while a move's Undo is on its way, the tick is sent after it, and an Undo that then
@@ -541,7 +543,9 @@ import Testing
         _ = await changing.value
         #expect(
             store.pill?.kind
-                == .note("Couldn't save that", detail: "It can't be undone now. You can still change it yourself."))
+                == .note(
+                    "Couldn't save that", detail: "It can't be undone now. You can still change it yourself.",
+                    sentence: true))
         await store.tryAgain()
         #expect(changes(server).count == 4)
     }
@@ -693,7 +697,9 @@ import Testing
         await refused.undo(try #require(refused.pill?.undo))
         #expect(
             refused.pill?.kind
-                == .note("Couldn't save that", detail: "It can't be undone now. You can still change it yourself."))
+                == .note(
+                    "Couldn't save that", detail: "It can't be undone now. You can still change it yourself.",
+                    sentence: true))
 
         let (offline, offlineServer) = await store(with: [gym], then: moved + [.offline, .offline, .offline])
         await offline.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
