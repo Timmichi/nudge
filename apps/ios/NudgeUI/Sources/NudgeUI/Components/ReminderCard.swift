@@ -5,10 +5,11 @@ import SwiftUI
 /// beside "+ Details", then one card with the day and its pings. No picking a friend: a name in the words brings its
 /// face, and × takes it off (Tim, 2026-12-22; board "One job each"). Each ping is a sentence counted from the day
 /// ("Pings you the day before", its date and time under it); with none, "No ping" and "+ Add a ping"; with No day yet,
-/// the day row alone. Details waits behind "+ Details" until used (shown from the start when it has something). The
-/// card keeps one height from the start, with room for Details, so nothing jumps when it opens. Made by hand it sits in
-/// a `NudgeSheet`, its words the sheet's `editableTitle` (`titleLimit: .reminder`), with `ReminderCardButtons` as its
-/// footer. The rows are drawn only: each tap goes to its closure, and the screen opens the picker tray.
+/// the day row alone. Repeats is the last row, when the screen gives it (`specs/016-repeats/spec.md`, rule 1). Details
+/// waits behind "+ Details" until used (shown from the start when it has something). The card keeps one height from the
+/// start, with room for Details, so nothing jumps when it opens. Made by hand it sits in a `NudgeSheet`, its words the
+/// sheet's `editableTitle` (`titleLimit: .reminder`), with `ReminderCardButtons` as its footer. The rows are drawn only:
+/// each tap goes to its closure, and the screen opens the picker tray.
 public struct ReminderFields<Details: View>: View {
     let details: Details
     let day: String?
@@ -16,6 +17,8 @@ public struct ReminderFields<Details: View>: View {
     let lit: Int?
     let who: Bubble.Person?
     let showsDetails: Bool
+    let repeats: RepeatsLine?
+    let changeRepeats: () -> Void
     let changeDay: () -> Void
     let changePing: (Int) -> Void
     let addPing: () -> Void
@@ -24,8 +27,9 @@ public struct ReminderFields<Details: View>: View {
 
     init(
         day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?, showsDetails: Bool,
-        changeDay: @escaping () -> Void, changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void,
-        removeWho: @escaping () -> Void, addDetails: @escaping () -> Void, details: Details
+        repeats: RepeatsLine? = nil, changeRepeats: @escaping () -> Void = {}, changeDay: @escaping () -> Void,
+        changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, removeWho: @escaping () -> Void,
+        addDetails: @escaping () -> Void, details: Details
     ) {
         self.details = details
         self.day = day
@@ -33,6 +37,8 @@ public struct ReminderFields<Details: View>: View {
         self.lit = lit
         self.who = who
         self.showsDetails = showsDetails
+        self.repeats = repeats
+        self.changeRepeats = changeRepeats
         self.changeDay = changeDay
         self.changePing = changePing
         self.addPing = addPing
@@ -94,6 +100,9 @@ public struct ReminderFields<Details: View>: View {
                     }
                     Button(action: addPing) { ReminderPingRow(.add(pings.isEmpty ? "Add a ping" : "Another ping")) }
                         .buttonStyle(.plain)
+                    if let repeats {
+                        Button(action: changeRepeats) { RepeatsRow(repeats) }.buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -144,11 +153,13 @@ private struct FriendChip: View {
 
 extension ReminderFields where Details == Text {
     /// The details drawn as they are, for the snapshot tests, which can't draw a text field.
-    init(details: String, day: String?, pings: [ReminderPingLine], lit: Int? = nil, who: Bubble.Person?) {
+    init(
+        details: String, day: String?, pings: [ReminderPingLine], lit: Int? = nil, who: Bubble.Person?,
+        repeats: RepeatsLine? = nil
+    ) {
         self.init(
-            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, changeDay: {},
-            changePing: { _ in },
-            addPing: {}, removeWho: {}, addDetails: {}, details: Text(details))
+            day: day, pings: pings, lit: lit, who: who, showsDetails: !details.isEmpty, repeats: repeats, changeDay: {},
+            changePing: { _ in }, addPing: {}, removeWho: {}, addDetails: {}, details: Text(details))
     }
 }
 
