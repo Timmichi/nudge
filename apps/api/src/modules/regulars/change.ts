@@ -62,7 +62,7 @@ export function changeRegular(pool: pg.Pool, person: Person, now: Date, id: stri
     const rule = { ...before, text: sent.text ?? before.text, details: sent.details ?? before.details, repeat, remind, madeThrough };
     await writeRule(db, person.id, rule, sent.friendIds ?? null);
     const open = await openDates(db, id, today);
-    const kept = remade ? await keepNamed(db, id, open, repeat, today) : open;
+    const kept = remade ? await keepNamed(db, id, open, repeat) : open;
     await db.query(
       `update reminders set what = coalesce($2, what), details = coalesce($3, details),
          friend_id = case when $4 then $5::uuid else friend_id end, undo = undo || '{"ended": true}'
@@ -113,9 +113,8 @@ async function openDates(db: Db, id: string, today: string): Promise<OpenDate[]>
 // The open ones that stay under a new repeat: those on its dates, and any you moved, unless it now ends before them. The
 // others go for good. One you moved onto a day it now names becomes that date's, so its old date can be made again; of
 // two on one day, only the first does.
-async function keepNamed(db: Db, id: string, open: OpenDate[], repeat: Repeat, today: string): Promise<OpenDate[]> {
-  const days = open.map((date) => date.day).sort();
-  const named = new Set(datesBetween(repeat, days[0] ?? today, days.at(-1) ?? today));
+async function keepNamed(db: Db, id: string, open: OpenDate[], repeat: Repeat): Promise<OpenDate[]> {
+  const named = new Set(open.flatMap((date) => datesBetween(repeat, date.day, date.day)));
   const ended = (day: string) => repeat.endsOn !== null && day > repeat.endsOn;
   const stays = (date: OpenDate) => (date.day === date.regularDay ? named.has(date.day) : !(ended(date.day) && ended(date.regularDay)));
   await db.query("delete from reminders where id = any($1::uuid[])", [open.filter((date) => !stays(date)).map((date) => date.id)]);
