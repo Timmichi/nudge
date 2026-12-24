@@ -75,6 +75,11 @@ struct BottomChrome: View {
                 bottom
             }
         }
+        // Opening over Today the box is whole at once: morphing out of the pill, its glass hid the words for 0.4 seconds
+        // (Tim, 2026-12-23, from the film). Closing, and the listening bar, still move.
+        .transaction(value: chrome.boxOpen) {
+            if onToday, chrome.boxOpen, speaking?.listeningIn != .today { $0.animation = nil }
+        }
         .nudgeChromeShadow(onSoftPage: !onToday)
         // A tray row's details bubble, over the tray and outside its glass: a tap on its words changes them, a tap
         // anywhere else in the tray closes it.

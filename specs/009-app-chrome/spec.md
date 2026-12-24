@@ -31,7 +31,10 @@ taken from that build, and what is left open. No server change: it is iOS only.
 - **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink
   at 8%, 0.75 pt. The bottom pieces share one glass group (spacing 12) with a shadow (black 10% on the soft page, 5%
   on Today; radius 14, y 4), so they morph into each other: the pill, the orb and the typing box are one piece; the
-  search button and the search field are one; the tab capsule and its condensed circle are one.
+  search button and the search field are one; the tab capsule and its condensed circle are one. Opening over Today, the
+  box doesn't grow out of the pill: morphing, it hid the words for 0.4 seconds. It's whole from the first frame, its
+  words in it, the tabs and buttons gone, and rides up on the keyboard (Tim, 2026-12-23, from the film); closing, it
+  goes back into the pill.
 - **Soft page:** light 0xF5F7FA with Today's sky at 8% fading to nothing over the top quarter; dark stays 0x0A0B0F.
   Cards: white, a 1 pt edge of ink at 6%, a soft shadow (black 3.5%, radius 8, y 2), radius 18 (20 for a group).
 - **Bottom:** 16 pt from the sides. Tab capsule 64 tall, 5 inside; icon 18 (semibold when picked), label 11
