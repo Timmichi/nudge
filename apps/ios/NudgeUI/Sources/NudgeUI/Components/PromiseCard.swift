@@ -28,11 +28,14 @@ public struct FieldRow: View {
     let oneLine: Bool
     let empty: Bool
     let guess: Guess
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - label: a quiet word before the value ("Counts as"); nil for none.
     ///   - value: what's set, in strong ink ("Tue, Dec 8", "Meet up").
-    ///   - oneLine: a long value ends in "…" instead of wrapping, so the row keeps one height (a chat card's rows).
+    ///   - oneLine: a long value ends in "…" instead of wrapping, so the row keeps one height (a chat card's rows). At the
+    ///     accessibility text sizes nothing is cut: the value wraps, with the link under it when both don't fit side by
+    ///     side.
     ///   - empty: nothing is set and `value` says what to add ("Add a time"): quiet ink, not strong.
     ///   - guess: the value is Nudge's guess, shown in its chip with a "?".
     public init(
@@ -67,24 +70,14 @@ public struct FieldRow: View {
     }
 
     public var body: some View {
-        HStack(spacing: NudgeSpace.s) {
-            Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(valueInk)
-                .frame(width: 22).accessibilityHidden(true)
-            if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).lineLimit(1) }
-            // The link on the right is never cut short ("Fixe…", Tim 2026-12-14): it keeps its own width, and a long
-            // value wraps onto a second line instead. The quiet label before the value gives way first.
-            if guess == .none {
-                Text(value).font(empty ? NudgeFont.text : NudgeFont.textStrong).foregroundStyle(valueInk)
-                    .lineLimit(oneLine ? 1 : nil)
-                    .fixedSize(horizontal: false, vertical: !oneLine).layoutPriority(1)
+        Group {
+            if oneLine, typeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    sideBySide
+                    stacked
+                }
             } else {
-                guessChip.layoutPriority(1)
-            }
-            Spacer(minLength: 0)
-            if let trailingWords {
-                Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).fixedSize()
-                Image(systemName: trailingIcon).font(NudgeFont.caption)
-                    .foregroundStyle(NudgeColor.inkSoft).accessibilityHidden(true)
+                sideBySide
             }
         }
         .padding(.horizontal, NudgeSpace.l)
@@ -105,12 +98,65 @@ public struct FieldRow: View {
         .accessibilityHint(trailing == .locked ? "" : trailingWords ?? "")
     }
 
+    private var sideBySide: some View {
+        HStack(spacing: NudgeSpace.s) {
+            icon
+            if let label { labelWords(label).lineLimit(1) }
+            // The link on the right is never cut short ("Fixe…", Tim 2026-12-14): it keeps its own width, and a long
+            // value wraps onto a second line instead. The quiet label before the value gives way first.
+            if guess == .none {
+                valueWords.lineLimit(oneLine ? 1 : nil)
+                    .fixedSize(horizontal: false, vertical: !oneLine).layoutPriority(1)
+            } else {
+                guessChip.lineLimit(1).layoutPriority(1)
+            }
+            Spacer(minLength: 0)
+            link
+        }
+    }
+
+    /// The largest text leaves no room beside the link: the label, the value and the link one under the other.
+    private var stacked: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+            icon
+            VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                if let label { labelWords(label) }
+                if guess == .none { valueWords } else { guessChip }
+                HStack(spacing: NudgeSpace.s) { link }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var icon: some View {
+        Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(valueInk)
+            // In a chat card it stops growing at its column's width: past that it ran into the words.
+            .dynamicTypeSize(...(oneLine ? DynamicTypeSize.xxxLarge : .accessibility5))
+            .frame(width: 22).accessibilityHidden(true)
+    }
+
+    private func labelWords(_ label: String) -> some View {
+        Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+    }
+
+    private var valueWords: some View {
+        Text(value).font(empty ? NudgeFont.text : NudgeFont.textStrong).foregroundStyle(valueInk)
+    }
+
+    @ViewBuilder private var link: some View {
+        if let trailingWords {
+            Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).fixedSize()
+            Image(systemName: trailingIcon).font(NudgeFont.caption)
+                .foregroundStyle(NudgeColor.inkSoft).accessibilityHidden(true)
+        }
+    }
+
     private var valueInk: Color { trailing == .locked || empty ? NudgeColor.inkSoft : NudgeColor.ink }
 
-    /// The guess in its chip, "Sat, Dec 26?": on one line, as a chat card's rows are.
+    /// The guess in its chip, "Sat, Dec 26?".
     private var guessChip: some View {
         let checking = guess == .checking
-        return Text("\(value)?").font(NudgeFont.textStrong).lineLimit(1)
+        return Text("\(value)?").font(NudgeFont.textStrong)
             .foregroundStyle(checking ? NudgeColor.maroon : NudgeColor.ink)
             .padding(.horizontal, NudgeSpace.s).frame(minHeight: 30)
             // While its tray is open the row's pink shows through, as on the board.

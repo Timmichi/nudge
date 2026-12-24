@@ -14,6 +14,7 @@ public struct ChatCard<Fields: View, Footer: View>: View {
     let fields: Fields
     let footer: Footer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - eyebrow: what it is, then who it's for ("New promise · Noah", "New note line · Sam").
@@ -33,8 +34,9 @@ public struct ChatCard<Fields: View, Footer: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            HStack(spacing: NudgeSpace.s) {
-                Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
+            HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: NudgeSpace.s) {
+                Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 Spacer(minLength: 0)
                 if fromAI { AITag() }
             }
@@ -70,6 +72,7 @@ public enum ChatPromisePart: Hashable, Sendable {
 /// Every row is always there at one height, filled or empty, and long words end in "…", so the card never changes size
 /// while you change it (spec 010, "Changing a card by hand"): an empty time reads "Add a time" and empty details "Add
 /// details", quiet, with "Optional". The part being changed at the bottom of the chat is pink until it's kept or put back.
+/// At the accessibility text sizes the words wrap instead, and the card is as tall as they need.
 public struct ChatPromiseFields: View {
     let what: String?
     let details: String
@@ -85,6 +88,7 @@ public struct ChatPromiseFields: View {
     let pickCountsAs: ((CountsAs) -> Void)?
     let saved: Bool
     let tap: (ChatPromisePart) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - what: the promise's words; nil when Nudge needs them.
@@ -131,12 +135,14 @@ public struct ChatPromiseFields: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             row(.what) {
+                let large = typeSize.isAccessibilitySize
                 NudgeField("What") {
                     Text(what ?? "What will you do?").foregroundStyle(what == nil ? NudgeColor.quiet : NudgeColor.ink)
-                        .lineLimit(1)
+                        .lineLimit(large ? nil : 1)
+                    if what == nil, large { neededWord }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if what == nil { neededWord.padding(NudgeSheetSpace.insideField) }
+                    if what == nil, !large { neededWord.padding(NudgeSheetSpace.insideField) }
                 }
             }
             FieldGroup {
