@@ -294,7 +294,7 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   Stop: Stop drops the answer when it comes, and the message still counts toward the day's 100. Real streaming is a
   later step (Later).
 - **What Nudge looked at.** Above a reply, a small line says what Nudge looked at: "Looked at your notes about
-  Noah" when Noah's notes or What Nudge knows went with the message and the reply is about Noah: your message or
+  Noah" when Noah's notes or What Nudge knows went with the message and the reply is about Noah: you picked him with @, your message or
   Nudge's reply names him, your message is about a bubble he's on, a card or idea in the answer is with him, or the
   answer used one of his notes. A friend
   whose notes went only because an earlier message named them has no line (2026-12-23). "Checked your Saturday" comes
@@ -697,9 +697,10 @@ way past, and each has a test.
     their own prices. Also today's date and your time zone,
     the pinned card, the open chat's turns and open cards, and for the friends the chat is about (talk first: at
     most 3; was one): their rhythm, the last 10 bubbles with them, and once Notes exist (F8), their lines and What
-    Nudge knows, chosen as `specs/015-notes` says. Which friends: the one your message names (or the one the ideas
-    just before were for), then the friends your message names in the order you wrote them, then those named in the
-    turns sent, Nudge's lines included, newest first; two friends saved under the same name count as neither. The
+    Nudge knows, chosen as `specs/015-notes` says. Which friends: those you picked with @, then the one
+    your message names (or the one the ideas just before were for), then the friends your message names in the order
+    you wrote them, then those named in the turns sent, Nudge's lines included, newest first; two friends saved under
+    the same name count as neither unless you picked them. The
     first gets up to 40 note lines, or 20 for ideas, picked as `specs/015-notes` says ("What the AI reads, job by job"),
     the others their newest 5 each, and each one What Nudge knows about them. Ideas and "Who's it
     for?" still go by the one friend your message names; the others are background for talk and cards
@@ -804,6 +805,16 @@ is reported to Sentry by name.
   "Who is Lily, and which Sam do you mean?". A question is asked once per card, not on every message. The card shows
   the friend before Promise it, so a wrong pick is seen and fixed by hand. Nobody picked: the promise is for just
   you, and the app shows no Counts as (the kind Nudge chose stays on the card for a friend added later).
+- **Friends you picked with @** (Tim, 2026-12-23) come with the message as `friendIds`, at most 20, and who you mean is
+  settled: code uses those ids and never works them out from the words.
+  - Friends with a picked friend's first name are left off the list the model gets for that message, and their notes
+    aren't sent, unless you name them too: by a name of their own ("Sam L."), or by the first name beside the picked
+    friend's longer one ("Sam K. and Sam"). One on an open card stays on the list. A saved promise names a friend
+    who's off the list.
+  - One friend picked and nobody else named: the message is about them, for their notes and for ideas.
+  - An id that isn't one of your friends is refused (400), before anything goes to the AI. With no `friendIds`, from an
+    older app, everything works as before. The ids themselves never go to the AI (decision 11).
+  - Only this message's picks are sent. Later messages find a friend by the open cards and the names in the chat.
 - "Who's it for?", in code: ideas with no friend (none named in the message, none picked by Nudge for any idea, and
   none from the ideas just before it: "Only texts" after "3 ideas for Noah" is still for Noah, also after one of them
   was tapped, but "ideas for myself" or "Priya and Sam" isn't) are asked about instead, unless the message says it's
@@ -899,8 +910,9 @@ is reported to Sentry by name.
   sent by the app after the save (`POST /agent/saved`, never waited on). Field names only, so the 14-day wipe leaves
   it. A field changed on more than 1 saved card in 5 over 30 days is where Nudge should ask instead of guess.
 
-**The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
-open chat's turns, at most 20 (talk first; was 10), and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`; `POST /agent/saved`. Saving uses the existing
+**The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the friends picked with @, the pinned
+card or nudge, the open chat's turns, at most 20 (talk first; was 10), and its open cards with their refs, at most 10)
+→ the answer above; `POST /agent/tidy`; `POST /agent/consent`; `POST /agent/saved`. Saving uses the existing
 endpoints. F9 also brings the server's note store (the `note` table from section 6 and "add a line") so note cards and
 "Save as a note" work; the Notes tab itself is F8, next.
 
@@ -991,3 +1003,9 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 - Meet-ups for a friend far away, decided in code: when a friend's saved city differs from yours, meet-up ideas are
   dropped or swapped for calls and texts. Today the model reads it from your notes ("Priya moved to Tokyo") and still
   gives one about 1 run in 3 (eval ideas-far-away).
+- A friend saved with a phone number in their name: the AI never gets the number, but a card's title or Nudge's line has
+  the name as saved, so the number can stay in `ai_calls` with the answer's words for the 14 days (decision 10).
+- Two friends saved with the same name: after ideas for the one you picked with @, a quick reply ("Only texts") doesn't
+  know which of the two it was. The app could send the pick again with it.
+- Another friend named by full name beside one you picked ("Sam K. and Sam Lee"): their notes aren't sent, as a message
+  finds friends by short name ("Sam L.").
