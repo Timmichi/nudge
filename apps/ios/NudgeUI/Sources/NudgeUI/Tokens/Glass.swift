@@ -96,14 +96,15 @@ private struct ChromeGlassModifier<S: Shape>: ViewModifier {
         content
             .background(reduceTransparency && shown ? NudgeColor.paper : .clear, in: shape)
             .glassEffect(reduceTransparency || !shown ? .identity : glass, in: shape)
+            // Unseen rather than gone while it isn't shown: taken out as the box changes size, they stayed behind.
             .overlay {
-                if shown {
-                    shape.stroke(rim(dark: dark), lineWidth: onGlass ? 1 : 0.75).allowsHitTesting(false)
-                }
+                shape.stroke(rim(dark: dark), lineWidth: onGlass ? 1 : 0.75).opacity(shown ? 1 : 0)
+                    .allowsHitTesting(false)
             }
             .background {
-                if shown, onGlass, !dark {
+                if onGlass, !dark {
                     OutsideShadow(shape: shape, color: Color(hex: 0x2A4A7A).opacity(0.15), radius: 8, y: 6)
+                        .opacity(shown ? 1 : 0)
                 }
             }
     }

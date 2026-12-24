@@ -126,6 +126,7 @@ struct HomeView: View {
                         .safeAreaBar(edge: .top) {
                             ListTabsHeader(chrome: chrome, onMenu: openDrawer) { addFriend("") }
                         }
+                        .nudgeFadesUnderGlass()
                     }
                     // One backdrop behind every tab's page (spec: one layer behind the whole screen): Today's sky or
                     // the soft page, swapping with the page.
@@ -156,6 +157,7 @@ struct HomeView: View {
                                 .padding(.top, top).padding(.horizontal, NudgeSpace.l)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
                                 .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
+                                .nudgeFadesUnderGlass()
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }

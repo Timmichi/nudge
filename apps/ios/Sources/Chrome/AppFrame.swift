@@ -99,6 +99,7 @@ private struct AppFrame: ViewModifier {
         .frame(width: place.width, height: place.height)
         .allowsHitTesting(pill.shows)
         .offset(x: place.minX, y: place.minY)
+        .nudgeFadesUnderGlass()
         .id(pill.id)
         .transition(reduceMotion ? .opacity : .offset(y: -NudgeSpace.s).combined(with: .opacity))
     }

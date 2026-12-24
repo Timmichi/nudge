@@ -298,9 +298,9 @@ changes Tim made on 2026-12-22 written in below (no "Saved to What Nudge knows" 
   strong blur of Today, under white at 42% going to 36% in light and #14161F at 70% in dark, with a bright edge:
   glossy, never dull or grey. As the chat opens, Today's words fade out (the title and its chips, the row of days, the
   words on the bubbles, the action bar and the tabs), so nothing dark sits behind the messages; the bubbles and faces
-  stay as soft colour. The words come back as it closes, in the same motion. Cards stay solid. The box, ⋯, Done and
-  the chips are clear bright glass, and in light your own messages are a deeper blue. With Reduce Transparency on, the
-  chat is solid.
+  stay as soft colour. On the other tabs the whole list fades out. All of it comes back as it closes, in the same
+  motion. Cards stay solid. The box, ⋯, Done and the chips are clear bright glass, and in light your own messages are a
+  deeper blue. With Reduce Transparency on, the chat is solid.
 - **Soft glass at the edges** (Tim, 2026-12-22: "a modern blurred glass feel like Claude or Muse as you scroll, at
   the top and bottom edges. It should be elegant, not annoying"). Messages scrolling under the header (Nudge, ⋯,
   Done) and under the box soften into a gentle blur that fades in over a short distance: no hard line, no dark band.
