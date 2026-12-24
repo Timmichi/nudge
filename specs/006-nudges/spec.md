@@ -56,7 +56,8 @@ nothing is made twice however often the job runs:
 - `rhythm:<friend id>`, no date: unique among **open** rows only (a partial unique index). A friend has at most one
   open rhythm nudge; when dates change (a new rhythm, a catch-up deleted, restored or added for a past day, a break
   ending) the job re-dates that one instead of making another, and once it closes the next stretch's nudge can take the
-  key. Like Move to today, one that lands on a day already started can be left unanswered.
+  key. One waiting for a later day after a break is never left past its due day when that day moves sooner. Like Move to
+  today, one that lands on a day already started can be left unanswered.
 - `birthday:<friend id>:<year>:before` or `:day`: unique among **all** rows, so an answered one never comes back
   that year. Changing a birthday re-dates that year's open birthday nudges.
 
