@@ -6,9 +6,11 @@ import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
 import { renewRhythms } from "../nudges/renew.js";
 import { silencePromiseReminder } from "../reminders/promise-reminder.js";
+import { askToEnd } from "../regulars/ask-to-end.js";
 
 export type CalledOff =
-  | { status: "called_off"; bubble: YourBubble; changeId: string }
+  // askToEnd: it's the second skip in a row of its repeat (regulars/ask-to-end.ts); null when it doesn't repeat.
+  | { status: "called_off"; bubble: YourBubble; changeId: string; askToEnd: boolean | null }
   | { status: "not_found" }
   | { status: "not_open" | "would_break" | "in_check_in" | "bad_request" };
 
@@ -56,9 +58,8 @@ export async function callOffIn(
       if (known.kind !== "cancelled" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
       const again = await readBubble(db, userId, known.bubbleId);
       // Deleted since (it, or the only friend on it): it's in Recently deleted, hidden everywhere.
-      return again === null || again.deletedAt !== null
-        ? { status: "not_found" }
-        : { status: "called_off", bubble: again, changeId: known.id };
+      if (again === null || again.deletedAt !== null) return { status: "not_found" };
+      return { status: "called_off", bubble: again, changeId: known.id, askToEnd: await askToEnd(db, userId, again) };
     }
     const bubble = await lockYours(db, userId, id);
     if (bubble === null) return { status: "not_found" };
@@ -91,7 +92,7 @@ export async function callOffIn(
       // Its day, for a rhythm nudge's back line ("Back: dinner called off") even if the rest of it moves later.
       [userId, bubble.id, actionId, old, { state, day: bubble.day, after: fingerprint(after) }, now],
     );
-    return { status: "called_off", bubble: after, changeId: insertedId(change.rows) };
+    return { status: "called_off", bubble: after, changeId: insertedId(change.rows), askToEnd: await askToEnd(db, userId, after) };
 }
 
 export function callOffStore(pool: pg.Pool): CallOffStore {

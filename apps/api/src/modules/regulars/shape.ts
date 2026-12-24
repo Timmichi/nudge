@@ -8,7 +8,7 @@ import { Clock } from "../reminders/shape.js";
 import type { Regular } from "./dates.js";
 
 // The dates code counts past the day it is given, and a date after 9999 no longer reads as YYYY-MM-DD.
-const Day = z.iso.date().refine((day) => day < "9999");
+export const Day = z.iso.date().refine((day) => day < "9999");
 
 export const RepeatShape = z
   .object({
@@ -64,7 +64,8 @@ export const RegularShape = z
   .meta({ id: "Regular" });
 
 // The first day with one still to do, on or after `from`, the day its dates were read from: the soonest already made (one
-// you moved counts on its new day) or the first not made yet; null once it has stopped or ended.
+// you moved counts on its new day) or the first not made yet, which one skipped weeks ahead is; null once it has
+// stopped or ended.
 export function nextOf({ repeat, madeThrough, endedAt, dates, made: madeDates }: Regular, from: string): string | null {
   if (endedAt !== null) return null;
   const made = dates.find((date) => !date.done)?.day ?? null;

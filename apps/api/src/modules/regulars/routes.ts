@@ -6,11 +6,12 @@ import { remindsByDefault } from "../../rules/reminders.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
+import { NotNow } from "../promises/answer-routes.js";
 import { Details, hasDuplicates, NotFound, Place, placeFits, Title } from "../promises/routes.js";
 import { What } from "../reminders/routes.js";
 import { Clock } from "../reminders/shape.js";
 import type { Regular } from "./dates.js";
-import { present, RegularShape, repeatOf, RepeatShape, RulePingShape } from "./shape.js";
+import { Day, present, RegularShape, repeatOf, RepeatShape, RulePingShape } from "./shape.js";
 import type { RegularStore } from "./store.js";
 
 const NewRegular = z.object({
@@ -238,6 +239,37 @@ export function regularRoutes(regulars: RegularStore, users: UserStore, clock: (
         if (undone.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (undone.status !== "undone") return reply.code(409).send({ error: undone.status });
         return answer(undone.regular, todayFor(account, now).date);
+      },
+    );
+
+    routes.post(
+      "/v1/regulars/:id/skip",
+      {
+        schema: {
+          operationId: "skipRegularDate",
+          summary: "Skip one date of a repeating promise",
+          description:
+            "Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, " +
+            "such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it " +
+            "are both called off: ask \"Stop repeating Gym with June?\". A resend with the same actionId changes nothing. 409 " +
+            "would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an " +
+            "earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has " +
+            "stopped, everyone on it is in Recently deleted, or it has no date on this day.",
+          security: [{ bearerAuth: [] }],
+          params: RegularId,
+          body: z.object({ actionId: z.uuid(), day: Day }),
+          response: { 200: z.object({ askToEnd: z.boolean() }), 400: Invalid, 401: Unauthorized, 404: NotFound, 409: NotNow },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const { actionId, day } = request.body;
+        const skipped = await regulars.skip(account, clock(), request.params.id, actionId, day);
+        if (skipped.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (skipped.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (skipped.status !== "skipped") return reply.code(409).send({ error: skipped.status });
+        return { askToEnd: skipped.askToEnd };
       },
     );
   };

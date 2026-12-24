@@ -19,7 +19,7 @@ export type UndoneEnd = { status: "undone"; regular: Regular } | { status: "not_
 
 // While its friend, or everyone on a promise, is in Recently deleted, its dates are hidden with them, so neither finds it.
 // Locks its friends before its dates, the order deleting a friend takes them in.
-async function isFound(db: Db, userId: string, { countsAs, friendIds }: Regular): Promise<boolean> {
+export async function isFound(db: Db, userId: string, { countsAs, friendIds }: Regular): Promise<boolean> {
   const live = await yourFriends(db, userId, friendIds);
   return countsAs === null ? live.length === friendIds.length : live.length > 0;
 }
