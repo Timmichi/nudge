@@ -6,7 +6,8 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // Repeating promises and reminders in GET /v1/coming-up (specs/016-repeats, 9), on the real database: "In the next 2
-// weeks each repeat shows only its next date." Expected answers from the spec, from Mon Dec 14 2026 at 10 AM in New York.
+// weeks each repeat shows only its next date", and "a date you moved by itself also shows, on its new day". Expected
+// answers from the spec, from Mon Dec 14 2026 at 10 AM in New York.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -88,20 +89,30 @@ describe("a repeating promise in Coming up", () => {
     expect(await days(b)).toEqual(["12-15 Walk"]);
   });
 
-  // Mondays, Wednesdays and Fridays until Mon Dec 21. Break: a skipped or kept date hiding the next one, a moved one
-  // counted on its old day, or one repeat both in the 2 weeks and in a later month.
-  it("passes over a date you skipped or kept, and counts a moved one where it is now", async () => {
+  // Mondays, Wednesdays and Fridays until Mon Dec 21. Break: a skipped or kept date hiding the next one, or a moved one
+  // on its old day, missing from its new one or left out of its month's count.
+  it("passes over a date you skipped or kept, and shows a moved one where it is now", async () => {
     const a = await signedUp("America/New_York");
     const id = await repeats(a, "Gym", [await friend(a, "June")], { ...monWedFri, endsOn: "2026-12-21" });
     expect((await call(a, "POST", `/v1/regulars/${id}/skip`, { actionId: randomUUID(), day: "2026-12-16" })).statusCode).toBe(200);
     expect(await days(a)).toEqual(["12-18 Gym"]);
     const friday = await idOf(a, "Gym");
     await move(a, friday, "2026-12-26");
-    expect(await days(a)).toEqual(["12-21 Gym"]);
+    expect(await days(a)).toEqual(["12-21 Gym", "12-26 Gym"]);
     await move(a, await idOf(a, "Gym"), "2027-01-04");
-    expect(await comingUp(a)).toMatchObject({ days: [{ date: "2026-12-26" }], months: [] });
+    const january = { month: "2027-01", count: 1, days: [{ date: "2027-01-04" }] };
+    expect(await comingUp(a)).toMatchObject({ days: [{ date: "2026-12-26" }], months: [january] });
     expect((await call(a, "POST", `/v1/bubbles/${friday}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
-    expect(await comingUp(a)).toMatchObject({ days: [], months: [{ month: "2027-01", count: 1, days: [{ date: "2027-01-04" }] }] });
+    expect(await comingUp(a)).toMatchObject({ days: [], months: [january] });
+  });
+
+  // Tuesday's Gym is moved to Friday, before the next Tuesday. Break: the next Tuesday there too, though Friday's is next.
+  it("shows one you moved to before the next date once, as the next", async () => {
+    const a = await signedUp("America/New_York");
+    await repeats(a, "Gym", [await friend(a, "June")], { every: "week", weekdays: [2] });
+    await move(a, await idOf(a, "Gym"), "2026-12-18");
+    expect(await days(a)).toEqual(["12-18 Gym"]);
+    expect(await repeating(a)).toEqual(["Gym 2026-12-18"]);
   });
 });
 
@@ -135,13 +146,14 @@ describe("a day a changed repeat already has something on", () => {
     expect(await repeating(a)).toEqual(["Gym 2027-01-31"]);
   });
 
-  // Bins goes out on Tuesdays; tomorrow's is moved to Jan 2. Break: Bins there twice, on its next Tuesday and on Jan 2.
-  it("shows a reminder you moved past its next date once", async () => {
+  // Bins goes out on Tuesdays; tomorrow's is moved to Jan 2. Break: Jan 2's gone from Coming up, though it still pings.
+  it("shows a reminder you moved past its next date, and its next date", async () => {
     const a = await signedUp("America/New_York");
     await repeats(a, "Bins", [], { every: "week", weekdays: [2] }, { time: "20:00" });
     const bins = (await comingUp(a)).days.flatMap((day) => day.items)[0]?.reminder?.id ?? "";
     expect((await call(a, "POST", `/v1/reminders/${bins}/new-day`, { actionId: randomUUID(), day: "2027-01-02" })).statusCode).toBe(200);
-    expect(await comingUp(a)).toMatchObject({ days: [{ date: "2026-12-22", items: [{ type: "repeat" }] }], months: [] });
+    const january = { month: "2027-01", count: 0, days: [{ date: "2027-01-02", items: [{ type: "reminder", reminder: { id: bins } }] }] };
+    expect(await comingUp(a)).toMatchObject({ days: [{ date: "2026-12-22", items: [{ type: "repeat" }] }], months: [january] });
   });
 });
 
@@ -237,16 +249,16 @@ describe("a next date that isn't made yet", () => {
     expect((await comingUp(a)).days[1]?.items.map(({ type }) => type)).toEqual(["promise"]);
   });
 
-  // Break: two rows for one repeat, the later date instead of the next, or today's own date holding the next one back.
-  it("comes before a made one you moved past it, and after today's", async () => {
+  // Break: a date you moved past it hiding it, or hidden by it, or today's own date holding the next one back.
+  it("is there with a made one you moved past it, and after today's", async () => {
     const a = await signedUp("America/New_York");
     const june = await friend(a, "June");
     await repeats(a, "Gym", [june], { every: "week", weekdays: [2] });
     await move(a, await idOf(a, "Gym"), "2027-01-04");
-    expect([await days(a), await months(a)]).toEqual([["12-22 Gym"], []]);
+    expect([await days(a), await months(a)]).toEqual([["12-22 Gym"], [["2027-01", 1, ["01-04 Gym"]]]]);
     await repeats(a, "Dinner", [june], monthly(14));
-    expect(await months(a)).toEqual([["2027-01", 1, ["01-14 Dinner"]]]);
-    expect((await comingUp(a)).months[0]?.days[0]?.items[0]?.repeat?.next).toBe("2027-01-14");
+    expect(await months(a)).toEqual([["2027-01", 2, ["01-04 Gym", "01-14 Dinner"]]]);
+    expect((await comingUp(a)).months[0]?.days[1]?.items[0]?.repeat?.next).toBe("2027-01-14");
     expect(await repeating(a)).toEqual(["Dinner 2026-12-14", "Gym 2026-12-22"]);
   });
 

@@ -120,8 +120,9 @@ export interface ReminderStore {
   // (spec, decision 2).
   tray(userId: string, today: string, ticked: { timeZone: string; today: string }): Promise<TrayReminder[]>;
   // Coming up's reminders (spec 6): those after `today` (a Nudge day) by their next ping still to come, and those with
-  // No day yet, newest first. Never done or deleted; a promise's own reminder as in the tray.
-  comingUp(userId: string, today: string): Promise<{ ahead: Reminder[]; noDayYet: Reminder[] }>;
+  // No day yet, newest first. Never done or deleted; a promise's own reminder as in the tray. A repeating one is there on
+  // its next date, and on any you `moved` by itself.
+  comingUp(userId: string, today: string): Promise<{ ahead: { reminder: Reminder; moved: boolean }[]; noDayYet: Reminder[] }>;
   make(userId: string, timeZone: string, now: Date, reminder: NewReminder): Promise<Made>;
   change(userId: string, timeZone: string, now: Date, id: string, change: ReminderChange): Promise<Changed>;
   // Into Recently deleted; false when it isn't yours. Already deleted: true.
@@ -238,10 +239,11 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         const key = (r: Reminder) => `${r.day ?? ""} ${nextPing(r)} ${r.what} ${r.id}`;
         return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
       };
-      const rows = found.rows.map(shown);
+      const rows = found.rows.map((row) => ({ reminder: shown(row), moved: row.regular !== null && row.day !== row.regularDay }));
+      const ahead = rows.filter(({ reminder }) => reminder.day !== null).sort((a, b) => byNextPing(a.reminder, b.reminder));
       return {
-        ahead: oneOfEachRepeat(rows.filter((r) => r.day !== null).sort(byNextPing), repeatId),
-        noDayYet: rows.filter((r) => r.day === null),
+        ahead: oneOfEachRepeat(ahead, ({ reminder }) => repeatId(reminder), ({ moved }) => moved),
+        noDayYet: rows.flatMap(({ reminder }) => (reminder.day === null ? [reminder] : [])),
       };
     },
 

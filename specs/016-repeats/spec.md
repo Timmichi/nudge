@@ -49,8 +49,9 @@ promises, the same rules and code, built once); this file holds only the current
    around that.
 9. **See them in Coming up.** Repeating is one line at the top ("Repeating · 3"), opened in place: each rule once,
    with who, its repeat and its next date ("Call Mom · For Mom · Every Sun · next Sun, Dec 27 · 10 AM"). In the next
-   2 weeks each repeat shows only its next date, with the repeat icon, never once per date (board frame 7). The
-   Reminders chip shows repeating reminders; the friend's page lists the rules for that friend.
+   2 weeks each repeat shows only its next date, with the repeat icon, never once per date (board frame 7). A date you
+   moved by itself also shows, on its new day: Tuesday's Gym moved to Jan 4 is on Jan 4, and the next Gym is still on
+   its Tuesday. The Reminders chip shows repeating reminders; the friend's page lists the rules for that friend.
 10. **Tell Nudge.** "Remind me every day at 9 to take vitamins" fills the reminder card with Repeats Every day and
     9 AM; "gym with June every Tuesday" fills the promise card with June, Every Tue and its first Tuesday. The AI
     copies your repeat words and gives its reading; code reads the words into a repeat and works out every date, as
@@ -149,4 +150,3 @@ See `plan.md` for the tables and routes. All 8 are answered, and the tables and 
   reminders.
 - The day picker, "Add Sam to it?" and the "+40 ★" in the move warning read Coming up for days past Today's 7, so
   there they know only a repeat's next date: the 7th day ahead of a daily promise looks free.
-- A date you moved to after its repeat's next one isn't in Coming up until the next one is done, skipped or over.
