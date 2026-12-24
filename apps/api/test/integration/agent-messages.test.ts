@@ -5,6 +5,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
+import { insertNudge } from "../../src/modules/nudges/birthday-nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { allowAi } from "../support/consent.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
@@ -185,6 +186,44 @@ describe("POST /v1/agent/messages", () => {
     // Due 14 days after he was added.
     const about = { name: "Noah", rhythm: "every 14 days", due: "Fri Aug 29" };
     expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about });
+  });
+
+  // Spec 010, "What may go to Claude" and "Say what Nudge already does, then ask": what's saved about each friend the chat
+  // is about, with the birthday nudges still to come. Leo's birthday is Tue Aug 19, so its week-before nudge came on Fri
+  // Aug 15, today. Break: a birthday saved in the app unknown to the chat, an answered nudge still named, or the second
+  // friend's left out.
+  it("sends what's saved about each friend, with the birthday nudges still to come", async () => {
+    const a = await consented();
+    const leo = await friend(a, "Leo");
+    const ana = await friend(a, "Ana");
+    const change = (id: string, body: Record<string, unknown>) => call(a, "PATCH", `/v1/friends/${id}`, body);
+    expect((await change(leo, { birthday: { month: 8, day: 19, year: 2001 }, pronouns: "he", nudgesADay: 2 })).statusCode).toBe(200);
+    await pool.query("update users set nudges_made_for = '2031-08-15' where id = $1", [a.id]);
+    const key = `birthday:${leo}:2031:before`;
+    const nudge = { nudgeType: "birthday" as const, key, day: "2031-08-15", text: "Plan something special", countsAs: "think_of_them" as const, onTheDay: false };
+    await insertNudge(pool, a.id, leo, nudge, { ...nudge, details: "" }, 0);
+    const aboutSent = async (text: string) => {
+      await tell(a, { text });
+      const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+      const content = request?.messages[0]?.content as { text: string }[];
+      return JSON.parse(content[0]?.text ?? "{}") as { about?: Record<string, unknown>; alsoAbout?: Record<string, unknown>[] };
+    };
+
+    const saved = { name: "Leo", birthday: "Tue, Aug 19 (2031-08-19)", born: 2001, turns: 30, pronouns: "he/him", nudgesADay: 2 };
+    const first = await aboutSent("Remind me about Leo's birthday");
+    expect(first.about).toMatchObject({ ...saved, birthdayNudges: "a nudge already on Today, and another on the day, Tue, Aug 19" });
+    expect(first.about).not.toHaveProperty("break");
+
+    await pool.query("update bubble_members set state = 'skipped' where nudge_key = $1", [key]);
+    expect((await call(a, "PUT", `/v1/friends/${ana}/break`, { until: "2031-09-15" })).statusCode).toBe(200);
+    const both = await aboutSent("Leo and Ana's birthdays?");
+    expect(both.alsoAbout).toMatchObject([
+      { ...saved, birthdayNudges: "a nudge on the day, Tue, Aug 19" },
+      { name: "Ana", birthday: "none saved", break: "until Mon, Sep 15" },
+    ]);
+
+    expect((await change(leo, { birthdayNudges: false })).statusCode).toBe(200);
+    expect((await aboutSent("And Leo's birthday?")).about).toMatchObject({ birthdayNudges: "none: birthday nudges are off for Leo" });
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order
