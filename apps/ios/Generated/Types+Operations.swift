@@ -26506,7 +26506,7 @@ internal enum Operations {
     }
     /// Tick a reminder: done, out of the tray, no more pings
     ///
-    /// Also Done on "Still need it?". With a ping still to come, the app asks "It still pings you Sat at 9 AM" first and sends this only for Mark it done (Keep the ping sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo.
+    /// Also Done on "Still need it?". With a ping still to come, the app asks "It still pings you Sat at 9 AM" first and sends this only for Mark it done (Keep the ping sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo. One date of a repeat answers with `next`, the repeat's next date.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.
@@ -29747,6 +29747,28 @@ internal enum Operations {
                             internal var on: Swift.Bool
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/done`.
                             internal var done: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/repeat`.
+                            internal struct _repeatPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/repeat/value1`.
+                                internal var value1: Components.Schemas.RepeatOfOne
+                                /// Creates a new `_repeatPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - value1:
+                                internal init(value1: Components.Schemas.RepeatOfOne) {
+                                    self.value1 = value1
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    self.value1 = try .init(from: decoder)
+                                }
+                                internal func encode(to encoder: any Swift.Encoder) throws {
+                                    try self.value1.encode(to: encoder)
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/repeat`.
+                            internal var _repeat: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayloadPayload._repeatPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/next`.
+                            internal var next: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/deletedAt`.
                             internal var deletedAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/remindersPayload/wipedOn`.
@@ -29766,6 +29788,8 @@ internal enum Operations {
                             ///   - promiseId:
                             ///   - on:
                             ///   - done:
+                            ///   - _repeat:
+                            ///   - next:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
@@ -29781,6 +29805,8 @@ internal enum Operations {
                                 promiseId: Swift.String? = nil,
                                 on: Swift.Bool,
                                 done: Swift.Bool,
+                                _repeat: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.remindersPayloadPayload._repeatPayload? = nil,
+                                next: Swift.String? = nil,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
@@ -29796,6 +29822,8 @@ internal enum Operations {
                                 self.promiseId = promiseId
                                 self.on = on
                                 self.done = done
+                                self._repeat = _repeat
+                                self.next = next
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
                             }
@@ -29812,6 +29840,8 @@ internal enum Operations {
                                 case promiseId
                                 case on
                                 case done
+                                case _repeat = "repeat"
+                                case next
                                 case deletedAt
                                 case wipedOn
                             }

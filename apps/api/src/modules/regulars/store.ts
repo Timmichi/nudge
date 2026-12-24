@@ -7,6 +7,7 @@ import { startingFrom, type Remind, type Repeat } from "../../rules/repeats.js";
 import { allYourFriends } from "../promises/store.js";
 import type { Db } from "../reminders/store.js";
 import { makeDates, oneAtATime, regularFrom, REGULARS, type Person, type Regular, type Row } from "./dates.js";
+import { nextOf } from "./shape.js";
 
 export interface NewRegular {
   actionId: string;
@@ -24,6 +25,8 @@ export type MadeRegular = { status: "made" | "resent"; regular: Regular } | { st
 export interface RegularStore {
   // Saves a repeating reminder and makes its dates. A resend with the same actionId answers the one already made.
   make(person: Person, now: Date, sent: NewRegular): Promise<MadeRegular>;
+  // Your repeat's first date still to do on or after `from`; null when it has none, or isn't yours.
+  next(userId: string, id: string, from: string): Promise<string | null>;
 }
 
 async function byAction(db: Db, userId: string, actionId: string, today: string): Promise<Regular | null> {
@@ -73,6 +76,11 @@ export function createRegularStore(pool: pg.Pool): RegularStore {
         if (regular === null) throw new Error("a repeat just made can't be read");
         return { status: "made", regular };
       });
+    },
+
+    async next(userId, id, from) {
+      const found = await pool.query<Row>(`${REGULARS} and g.id = $3`, [userId, from, id]);
+      return found.rows[0] === undefined ? null : nextOf(regularFrom(found.rows[0]), from);
     },
   };
 }

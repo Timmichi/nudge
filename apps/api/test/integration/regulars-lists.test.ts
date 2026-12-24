@@ -1,0 +1,125 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// A repeating reminder in Today's tray, in Coming up and when it's done (specs/016-repeats, 2 to 4 and 9), on the real
+// database. Expected answers from the spec, from Mon Dec 14 2026 at 8 AM in New York.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
+let accounts: TestAccounts;
+const at = (iso: string) => {
+  accounts.clock.now = new Date(iso);
+};
+const { call, signedUp } = promiseHelpers(() => accounts);
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+beforeEach(() => {
+  at("2026-12-14T13:00:00Z");
+});
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+interface Row {
+  id: string;
+  what: string;
+  day: string;
+  done: boolean;
+  daysLate?: number | null;
+  repeat?: { words: string; regularId: string };
+  next?: string;
+}
+const startsOn = "2026-12-14";
+// Saves a repeat, "Take vitamins" every day at 9 AM unless it says otherwise, and gives its id.
+const repeats = async (who: Signed, body: Record<string, unknown> = {}): Promise<string> => {
+  const sent = { actionId: randomUUID(), makes: "reminder", friendIds: [], text: "Take vitamins", time: "09:00", repeat: { every: "day", startsOn }, ...body };
+  const made = await call(who, "POST", "/v1/regulars", sent);
+  expect(made.statusCode).toBe(201);
+  return made.json<{ regular: { id: string } }>().regular.id;
+};
+const tray = async (who: Signed): Promise<Row[]> => (await call(who, "GET", "/v1/today")).json<{ reminders: Row[] }>().reminders;
+const ahead = async (who: Signed): Promise<Row[]> => {
+  const { days } = (await call(who, "GET", "/v1/coming-up")).json<{ days: { items: { reminder: Row }[] }[] }>();
+  return days.flatMap((day) => day.items.map((item) => item.reminder));
+};
+const answer = async (who: Signed, id: string, to: "done" | "undo", actionId: string): Promise<Row> => {
+  const answered = await call(who, "POST", `/v1/reminders/${id}/${to}`, { actionId });
+  expect(answered.statusCode).toBe(200);
+  return answered.json<Row>();
+};
+const today = async (who: Signed): Promise<Row> => {
+  const [row] = await tray(who);
+  if (row === undefined) throw new Error("nothing in the tray");
+  return row;
+};
+const brief = (rows: Row[]) => rows.map(({ what, day, done }) => `${what} ${day}${done ? " done" : ""}`);
+
+describe("a repeating reminder in the lists", () => {
+  // "Not done by 3 AM, that date's reminder leaves the tray, and the next date has its own. No 3 days late, and nothing
+  // piles up." Break: a missed one staying beside the next, or marked late.
+  it("shows today's only, and a missed one leaves at 3 AM", async () => {
+    const a = await signedUp("America/New_York");
+    const regularId = await repeats(a);
+    expect(await tray(a)).toMatchObject([{ day: "2026-12-14", daysLate: null, repeat: { words: "Every day", regularId } }]);
+    at("2026-12-15T07:59:00Z");
+    expect(brief(await tray(a))).toEqual(["Take vitamins 2026-12-14"]);
+    at("2026-12-15T08:00:00Z");
+    expect(brief(await tray(a))).toEqual(["Take vitamins 2026-12-15"]);
+    at("2026-12-18T15:00:00Z");
+    expect(await tray(a)).toMatchObject([{ day: "2026-12-18", daysLate: null }]);
+  });
+
+  // With a ping at 8 PM the evening before, tomorrow's could be in the tray from today. Break: two of one repeat in the
+  // tray, or tomorrow's taking the place of the one just done.
+  it("never shows tomorrow's beside today's, done or not", async () => {
+    const a = await signedUp("America/New_York");
+    await repeats(a, { remind: { on: true, pings: [{ daysBefore: 0, time: "11:00" }, { daysBefore: 1, time: "20:00" }] } });
+    expect(brief(await tray(a))).toEqual(["Take vitamins 2026-12-14"]);
+    await answer(a, (await today(a)).id, "done", randomUUID());
+    expect(brief(await tray(a))).toEqual(["Take vitamins 2026-12-14 done"]);
+    // Tuesday's, ticked on Monday evening, doesn't hide Wednesday's, which pings on Tuesday evening.
+    const b = await signedUp("America/New_York");
+    await repeats(b, { repeat: { every: "day", startsOn: "2026-12-15" }, remind: { on: true, pings: [{ daysBefore: 1, time: "20:00" }] } });
+    await answer(b, (await today(b)).id, "done", randomUUID());
+    at("2026-12-15T15:00:00Z");
+    expect(brief(await tray(b))).toEqual(["Take vitamins 2026-12-16"]);
+  });
+
+  // "In the next 2 weeks each repeat shows only its next date." Break: one row per date, or one repeat hiding another.
+  it("is once in Coming up, on its next date", async () => {
+    const a = await signedUp("America/New_York");
+    await repeats(a);
+    await repeats(a, { text: "Call Mom", repeat: { every: "week", weekdays: [4, 6], startsOn } });
+    const rows = await ahead(a);
+    expect(brief(rows)).toEqual(["Take vitamins 2026-12-15", "Call Mom 2026-12-17"]);
+    expect(rows[1]?.repeat?.words).toBe("Thu, Sat");
+    // Tomorrow's, ticked early while today's is open: the next one is the day after.
+    expect((await answer(a, rows[0]?.id ?? "", "done", randomUUID())).next).toBe("2026-12-16");
+    expect(brief(await ahead(a))).toEqual(["Take vitamins 2026-12-16", "Call Mom 2026-12-17"]);
+  });
+
+  // "Done · Next one tomorrow at 9 AM · Undo", and only "Done · Undo" when the repeat has ended. The next Jan 14 isn't
+  // made yet. Break: `next` as the date just done, missing for a date not made, or sent after the last one.
+  it("answers Done with its next date, and Undo opens only that one", async () => {
+    const a = await signedUp("America/New_York");
+    const nextAfterDone = async (repeat: object) => {
+      const who = await signedUp("America/New_York");
+      await repeats(who, { repeat });
+      return (await answer(who, (await today(who)).id, "done", randomUUID())).next;
+    };
+    expect(await nextAfterDone({ every: "week", weekdays: [1], startsOn })).toBe("2026-12-21");
+    expect(await nextAfterDone({ every: "month", monthDay: 14, startsOn })).toBe("2027-01-14");
+    expect(await nextAfterDone({ every: "day", startsOn, endsOn: startsOn })).toBeUndefined();
+
+    await repeats(a);
+    const [{ id }, actionId] = [await today(a), randomUUID()];
+    expect(await answer(a, id, "done", actionId)).toMatchObject({ done: true, next: "2026-12-15" });
+    expect(await answer(a, id, "done", actionId)).toMatchObject({ done: true, next: "2026-12-15" });
+    expect(await answer(a, id, "undo", actionId)).toMatchObject({ day: "2026-12-14", done: false });
+    expect(brief([...(await tray(a)), ...(await ahead(a))])).toEqual(["Take vitamins 2026-12-14", "Take vitamins 2026-12-15"]);
+  });
+});

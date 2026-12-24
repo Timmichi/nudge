@@ -7764,7 +7764,7 @@ internal struct Client: APIProtocol {
     }
     /// Tick a reminder: done, out of the tray, no more pings
     ///
-    /// Also Done on "Still need it?". With a ping still to come, the app asks "It still pings you Sat at 9 AM" first and sends this only for Mark it done (Keep the ping sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo.
+    /// Also Done on "Still need it?". With a ping still to come, the app asks "It still pings you Sat at 9 AM" first and sends this only for Mark it done (Keep the ping sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo. One date of a repeat answers with `next`, the repeat's next date.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.

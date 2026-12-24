@@ -56,11 +56,17 @@ export const RegularShape = z
   })
   .meta({ id: "Regular" });
 
-export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
-  const { id, friendIds, text, details, time, remind, madeThrough, endedAt, dates } = regular;
-  const { endsOn, ...repeat } = regular.repeat;
+// The first date still to do on or after `from`, the day its dates were read from: one already made, or the first not
+// made yet; null once it has stopped or ended.
+export function nextOf({ repeat, madeThrough, endedAt, dates }: Regular, from: string): string | null {
+  if (endedAt !== null) return null;
   const open = dates.find((date) => !date.done)?.day;
-  const notMade = nextDate(regular.repeat, madeThrough !== null && madeThrough >= today ? addDays(madeThrough, 1) : today);
+  return open ?? nextDate(repeat, madeThrough !== null && madeThrough >= from ? addDays(madeThrough, 1) : from);
+}
+
+export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
+  const { id, friendIds, text, details, time, remind, endedAt } = regular;
+  const { endsOn, ...repeat } = regular.repeat;
   return {
     id,
     friendIds,
@@ -69,7 +75,7 @@ export function present(regular: Regular, today: string): z.infer<typeof Regular
     time,
     repeat: { ...repeat, ...(endsOn === null ? {} : { endsOn }) },
     words: repeatWords(regular.repeat),
-    next: endedAt === null ? (open ?? notMade) : null,
+    next: nextOf(regular, today),
     remind: { on: remind.on, pings: remind.pings },
     endedAt: endedAt?.toISOString() ?? null,
   };

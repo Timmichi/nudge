@@ -1,9 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { todayFor } from "../../rules/day.js";
+import { addDays } from "../../rules/today.js";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
+import type { RegularStore } from "../regulars/store.js";
 import type { ReminderAnswers } from "./answers.js";
 import { present } from "./routes.js";
 import { ReminderShape } from "./shape.js";
@@ -26,7 +29,7 @@ const CantUndo = z.object({ error: z.enum(["nothing_to_undo", "too_late"]) });
 
 // The tray's answers (specs/012-reminders, spec 4 and 5): each acts at once, with Undo. Needs your account; anyone
 // else's reminder is 404.
-export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore, clock: () => Date) {
+export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore, clock: () => Date, regulars?: Pick<RegularStore, "next">) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -39,7 +42,8 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
           description:
             "Also Done on \"Still need it?\". With a ping still to come, the app asks \"It still pings you Sat at 9 " +
             "AM\" first and sends this only for Mark it done (Keep the ping sends nothing). Undo within 10 seconds with " +
-            "the same actionId. A resend: answered as it is. Already done: stays done, with its Undo.",
+            "the same actionId. A resend: answered as it is. Already done: stays done, with its Undo. One date of a " +
+            "repeat answers with `next`, the repeat's next date.",
           security: [{ bearerAuth: [] }],
           params: ReminderId,
           body: Done,
@@ -48,11 +52,18 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
       },
       async (request, reply) => {
         const { actionId, withPromise = false } = request.body;
-        const result = await answersFor(request.userId, users, (account) =>
-          answers.done(account.id, clock(), request.params.id, actionId, withPromise),
-        );
+        const result = await answersFor(request.userId, users, async (account) => {
+          const done = await answers.done(account.id, clock(), request.params.id, actionId, withPromise);
+          if (done.status === "not_found" || done.reminder.repeat === undefined) return done;
+          // After the date just done, or from today when that one's day is over.
+          const { day, repeat } = done.reminder;
+          const today = todayFor(account, clock()).date;
+          const from = day !== null && day >= today ? addDays(day, 1) : today;
+          return { ...done, next: (await regulars?.next(account.id, repeat.regularId, from)) ?? undefined };
+        });
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        return present(result.reminder);
+        const next = "next" in result ? result.next : undefined;
+        return { ...present(result.reminder), ...(next === undefined ? {} : { next }) };
       },
     );
 
@@ -141,7 +152,7 @@ export function reminderAnswerRoutes(answers: ReminderAnswers, users: UserStore,
 async function answersFor<T>(
   userId: string,
   users: UserStore,
-  answer: (account: { id: string; timeZone: string }) => Promise<T | { status: "not_found" }>,
+  answer: (account: { id: string; timeZone: string; daysAhead?: number }) => Promise<T | { status: "not_found" }>,
 ): Promise<T | { status: "not_found" }> {
   const account = await users.find(userId);
   return account === null ? { status: "not_found" } : answer(account);

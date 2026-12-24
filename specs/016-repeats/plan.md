@@ -53,8 +53,9 @@ added NOT VALID then validated)
   `POST /regulars/:id/skip` (`actionId`, `day`: a date not made yet, such as Coming up's next monthly one, is made
   as called off) → `{ askToEnd }`, true on the second skip in a row.
 - **Changed:** `POST /regulars` also takes `makes`, and `fromReminderId` for a saved reminder that becomes the first
-  date. Done on a rule's reminder answers `{ reminder, next }`, `next` being the rule's next date. A bubble and a
-  reminder shape gain `repeat: { words, regularId? } | null`. Call-off of a rule date before its day answers
+  date. Done on a rule's reminder answers the reminder with one more field, `next`, the rule's next date (not
+  wrapped in `{ reminder, next }`, which app builds already in use couldn't read). A bubble and a reminder shape gain
+  `repeat: { words, regularId? }`, left out when it doesn't repeat. Call-off of a rule date before its day answers
   `askToEnd`; `PATCH /bubbles/:id` refuses a date onto another of its rule (409 `same_rule_day`). `GET /today`'s
   tray never gives a repeating reminder `daysLate`. `GET /coming-up` gains `repeating: [{ kind, regular |
   reminder, next }]` and lists only each rule's next date in its days and months, with `repeat` set. The chat's card

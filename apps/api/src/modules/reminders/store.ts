@@ -6,6 +6,7 @@ import { inTransaction } from "../../db.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { allToCome, daysLate, defaultReminderPings, inTray, movedLater, reminderDay, type Ping } from "../../rules/reminders.js";
+import type { Repeat } from "../../rules/repeats.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 import { defaultsToSwitchOn } from "./promise-reminder.js";
@@ -38,10 +39,17 @@ export interface Reminder {
   // A promise's Remind me row; always true for one made by hand.
   on: boolean;
   done: boolean;
+  // The repeat it is one date of ("Every day"); left out when it doesn't repeat.
+  repeat?: { words: string; regularId: string };
 }
 
-// A reminder as reminderColumns reads it: the friends and Counts as its line is made from, in place of the line.
-export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence"> & { names: StoredName[]; countsAs: CountsAs | null };
+// A reminder as reminderColumns reads it: the friends and Counts as its line is made from, in place of the line, and
+// its repeat's rule, in place of the words.
+export type StoredReminder = Omit<Reminder, "sentence" | "shortSentence" | "repeat"> & {
+  names: StoredName[];
+  countsAs: CountsAs | null;
+  regular: (Repeat & { id: string }) | null;
+};
 
 export interface NewReminder {
   actionId: string;
@@ -168,6 +176,17 @@ const soonest = (a: Reminder, b: Reminder): number => {
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 
+// Only the first date of each repeat, from reminders sorted by day: a list never shows two of one (specs/016-repeats).
+function oneOfEachRepeat(sorted: Reminder[]): Reminder[] {
+  const seen = new Set<string>();
+  return sorted.filter(({ repeat }) => {
+    if (repeat === undefined) return true;
+    if (seen.has(repeat.regularId)) return false;
+    seen.add(repeat.regularId);
+    return true;
+  });
+}
+
 // The reminders a list shows (the tray, Coming up), from `reminders r` with your id as $1: not deleted and, by
 // default, not done; its friend not deleted. Never a promise's own pings: they are notifications on the promise, shown
 // only as its bell (Tim, 2026-12-22).
@@ -201,9 +220,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         [userId, ticked.timeZone, ticked.today],
       );
       // Only what the tray holds: not one for a later day ticked from Coming up.
-      const rows = found.rows.map(shown).filter((r) => inTray(r, today));
-      const open = rows.filter((r) => !r.done).sort(soonest);
-      const done = rows.filter((r) => r.done).sort(soonest);
+      const rows = oneOfEachRepeat(found.rows.map(shown).filter((r) => inTray(r, today)).sort(soonest));
+      const open = rows.filter((r) => !r.done);
+      const done = rows.filter((r) => r.done);
       return [...open, ...done].map((r) => ({ ...r, daysLate: r.done ? null : daysLate(r.day, today) }));
     },
 
@@ -224,7 +243,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       };
       const rows = found.rows.map(shown);
       return {
-        ahead: rows.filter((r) => r.day !== null).sort(byNextPing),
+        ahead: oneOfEachRepeat(rows.filter((r) => r.day !== null).sort(byNextPing)),
         noDayYet: rows.filter((r) => r.day === null),
       };
     },

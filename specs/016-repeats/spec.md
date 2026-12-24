@@ -68,7 +68,8 @@ promises, the same rules and code, built once); this file holds only the current
 - Every 2 weeks counts from the first date. Every month on the 29th, 30th or 31st falls on the last day of a shorter
   month (Feb 28).
 - A repeating reminder saved after today's last ping starts on its next date ("Every day at 9", saved at 10 AM,
-  starts tomorrow). A repeating promise can start today, like any promise.
+  starts tomorrow). A first date after today stays, even when its ping the evening before has gone by: it's in the
+  tray, without that ping. A repeating promise can start today, like any promise.
 
 ## Acceptance criteria
 
@@ -94,6 +95,8 @@ promises, the same rules and code, built once); this file holds only the current
   restored, it goes on from that day.
 - A repeating reminder about a friend doesn't stop a nudge from that friend's notes, as a single one near the event
   does (`specs/015-notes`): a daily one would stop them all.
+- A repeating reminder with a ping the day before is in the tray from that day, like any reminder. A daily one's next
+  date waits while today's is there, done or not.
 - A repeating reminder has no WHEN IT HAPPENS and no No day yet; the card hides both while Repeats is set.
 - "Make it a promise" on a repeating reminder opens a promise card with the same Repeats.
 
