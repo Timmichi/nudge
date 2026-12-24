@@ -344,8 +344,8 @@ struct TodayPill: View {
                 kind, with: words, stars: stars > 0 ? stars : nil, noStarsBecause: noStars,
                 keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {}
             ).stack(message: pill.id)
-        case .note(let title, let detail):
-            return only(Toast(title, detail: detail, undo: undo))
+        case .note(let title, let detail, let sentence):
+            return only(Toast(title, detail: detail, ownWords: !sentence, undo: undo))
         case .renewed(let words):
             return only(Toast(words, systemImage: "arrow.triangle.2.circlepath"))
         case .promised(let day, let id, let renewsRhythm):
@@ -363,7 +363,8 @@ struct TodayPill: View {
         case .couldntSaveChange(let words):
             return only(
                 Toast(
-                    "Couldn't save your change · Try again", detail: words, systemImage: "arrow.clockwise",
+                    "Couldn't save your change · Try again", detail: words, ownWords: true,
+                    systemImage: "arrow.clockwise",
                     tap: tryAgain))
         }
     }

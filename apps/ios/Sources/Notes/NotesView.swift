@@ -73,7 +73,7 @@ struct NotesView: View {
                     }
                     .buttonStyle(.plain)
                 } else {
-                    Toast("Deleted", detail: "In Settings → Recently deleted for 30 days") {
+                    Toast("Deleted", detail: TodayStore.Pill.deletedTo) {
                         Task { await store.undoDelete() }
                     }
                 }

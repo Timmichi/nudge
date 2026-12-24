@@ -61,7 +61,8 @@ taken from that build, and what is left open. No server change: it is iOS only.
 - **A tap outside** the reminders tray or empty search, on the page, closes it on the chrome's spring, by the same
   morph as its own close, and goes no further; the bottom's buttons still work (rule in `nudge-rebuild-spec.md`). The
   pill under Today's day strip isn't outside: a tap on it, or on its Undo, reaches it and the tray stays open (Tim,
-  2026-12-21).
+  2026-12-21). Under what the pill says, a reminder's or a promise's words take one line, ending in "…" when they're
+  longer, so they never make the pill taller.
 - **Header:** sides 22, one row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the page's name
   (28 bold rounded, ink). There is no big title under it and no count. As a list scrolls 50 pt the bar frosts over
   (regular material, black over it in dark, reaching 14 pt below the bar and fading over its last 22 pt). A pushed
