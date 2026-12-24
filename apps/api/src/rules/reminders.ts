@@ -19,7 +19,7 @@ export const MORNING = "09:00";
 // "Still need it?" from the 3rd day after a reminder's day.
 export const LATE_FROM = 3;
 // A promise more than this many days ahead also pings a week before.
-const WEEK = 7;
+export const WEEK = 7;
 
 const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const clockOf = (minutes: number): string =>
