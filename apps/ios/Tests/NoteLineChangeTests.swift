@@ -63,7 +63,9 @@ import Testing
                 dates: days.enumerated().map { .init(place: $0 + 1, on: $1, until: nil, span: "day", sure: true) })
         }
         func asked(_ action: NoteLineAction, _ lines: [NotePage.Line]) -> [String] {
-            NotePage.Line.ask(action, of: lines, dates: ["Mon, Dec 28", "Sat, Jan 2"]).map { "\($0.line) \($0.ask)" }
+            // The two chips as the page shows them: Dec 28 (on two lines), then Jan 2.
+            let dates = [lines[0].dates[0].shown, lines[2].dates[0].shown]
+            return NotePage.Line.ask(action, of: lines, dates: dates).map { "\($0.line) \($0.ask)" }
         }
         let lines = [
             line("a", "noah", ["2026-12-28"]), line("b", nil, []), line("c", "noah", ["2027-01-02", "2026-12-28"]),
