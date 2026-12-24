@@ -157,6 +157,22 @@ describe("two dates of one repeating promise on the same day", () => {
     expect(await days(a)).toEqual([16, 17, 18, 19, 20, 21]);
   });
 
+  // Tuesday's make-up is called off too and made up on Friday, then Gym changes to every Friday. Break: only the first
+  // make-up counted, so Friday has Gym twice.
+  it("makes no date on the day of a make-up of a make-up either", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await gym(a, [await friend(a, "June")]);
+    await morningOf(15);
+    const tuesday = await idOn(a, 15);
+    await call(a, "POST", `/v1/bubbles/${tuesday}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    const wednesday = (await newDay(a, tuesday, 16)).json<Shown>().id;
+    await call(a, "POST", `/v1/bubbles/${wednesday}/call-off`, { actionId: randomUUID(), countsAsBroken: false });
+    expect((await newDay(a, wednesday, 18)).statusCode).toBe(201);
+    const fridays = { every: "week", weekdays: [5], startsOn: "2026-12-14" };
+    expect((await call(a, "PATCH", `/v1/regulars/${id}`, { repeat: fridays })).statusCode).toBe(200);
+    expect(await days(a)).toEqual([18]);
+  });
+
   // The check-in makes one make-up per friend. Break: June's on Thursday's day, Noah's refused because June's is on
   // Friday too, or June's first answer lost with the one that was refused.
   it("does the same from the check-in", async () => {
