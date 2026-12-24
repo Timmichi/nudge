@@ -108,7 +108,7 @@ struct StarsRead: Sendable {
     }
 }
 
-/// The streak and stars page (board "Star page"; tap the streak or the stars on Today; Tim, 2026-12-23): the two tiles,
+/// The streak and stars page (board "Star page"; tap the pill at the top of Today; Tim, 2026-12-23): the two tiles,
 /// and under them the picked one's side. The streak's is this month's days (a flame on each day that added one, a dot
 /// on a quiet day, the date alone on a missed one, which lists what made it one when tapped), never miss twice, and the
 /// best, days showed up and next milestone. The stars' is this week against the 800 and what each kind is worth, with
@@ -117,15 +117,13 @@ struct StreakAndStarsSheet: View {
     let api: Client
     /// Today's date from the server ("2026-12-15"): the month shown, and the day ringed.
     let today: String
-    /// The tile that's picked when it opens.
-    let opensOn: StreakStarsSide
     @State private var read: (streak: StreakRead, stars: StarsRead)?
     @State private var failed = false
 
     var body: some View {
         NudgeSheet {
             if let read {
-                StreakStarsPage(streak: read.streak.days, stars: read.stars.total, opensOn: opensOn) {
+                StreakStarsPage(streak: read.streak.days, stars: read.stars.total) {
                     month(read.streak)
                     RuleCard(
                         "Never miss twice",

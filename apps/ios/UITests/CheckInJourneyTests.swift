@@ -67,7 +67,7 @@ final class CheckInJourneyTests: XCTestCase {
         XCTAssertFalse(pill.exists, "Nothing left to settle, so no pill")
         // The day settles on a read of Today at least 10 seconds after its last answer: closing sooner reads it again.
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label == '1 day streak'")).firstMatch
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1 day streak, '")).firstMatch
                 .waitForExistence(timeout: 25),
             "Yesterday cleared with a Yes for a friend: the streak should go up once the day settles")
         // Then the dark chip says so, under the header (specs/008-stars-streak, "Finishing the check-in"). Break: Today
@@ -77,7 +77,7 @@ final class CheckInJourneyTests: XCTestCase {
                 .firstMatch.waitForExistence(timeout: 5),
             "Back on Today after the check-in, the chip should say the day cleared")
         attachScreenshot(named: "6-finished")
-        theStreakChipOpensTheMonth(app)
+        thePillOpensTheMonth(app)
 
         // Two days away: the check-in asks about both.
         staging(app, "Fill Today with samples", until: "Go back to Today")
@@ -185,19 +185,19 @@ final class CheckInJourneyTests: XCTestCase {
         add(attachment)
     }
 
-    /// Main spec F7: tapping the streak chip opens the streak and stars page: the streak, this month with today ringed,
+    /// Main spec F7: tapping the pill opens the streak and stars page: the streak, this month with today ringed,
     /// never miss twice, and the next milestone; the star's tile swaps them for the week's stars, and one swipe down
-    /// closes it. Break: the chip or the tile opening nothing, or the page stuck on its spinner.
+    /// closes it. Break: the pill or the tile opening nothing, or the page stuck on its spinner.
     @MainActor
-    private func theStreakChipOpensTheMonth(_ app: XCUIApplication) {
-        app.buttons["streak-chip"].firstMatch.tap()
+    private func thePillOpensTheMonth(_ app: XCUIApplication) {
+        app.buttons["streak-pill"].firstMatch.tap()
         let any = app.descendants(matching: .any)
         let milestone = any.matching(NSPredicate(format: "label == 'Next milestone, 3 days'")).firstMatch
-        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The streak chip should open the page")
+        XCTAssertTrue(milestone.waitForExistence(timeout: 10), "The pill should open the page")
         XCTAssertTrue(any.matching(NSPredicate(format: "label ENDSWITH ', today'")).firstMatch.exists, "Today ringed")
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Never miss twice'")).firstMatch.exists)
         attachScreenshot(named: "7-streak-page")
-        app.buttons.matching(NSPredicate(format: "label ENDSWITH ' stars' AND NOT identifier == 'stars-chip'"))
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH ' stars' AND identifier != 'streak-pill'"))
             .firstMatch.tap()
         let week = any.matching(NSPredicate(format: "label BEGINSWITH 'This week, '")).firstMatch
         XCTAssertTrue(week.waitForExistence(timeout: 5), "The star's tile should show the week's stars")

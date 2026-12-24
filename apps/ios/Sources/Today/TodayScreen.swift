@@ -44,11 +44,14 @@ struct TodayScreen: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .nudgeSky()
             case .loaded(let board) where board.asksForAFriend:
-                EmptyTodayView(onMenu: onMenu, onAddFriend: onAddFriend)
+                EmptyTodayView(
+                    streak: board.streak, stars: store.starTotal ?? 0,
+                    week: store.chipWeek.map { ($0, TodayStore.weekLimit) }, onMenu: onMenu,
+                    onStreak: { store.sheet = .streak }, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars, onMenu: onMenu,
-                    onStars: { store.sheet = .stars }, onStreak: { store.sheet = .streak },
+                    onStreak: { store.sheet = .streak },
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
@@ -247,11 +250,11 @@ struct TodayScreen: View {
 
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
-    /// the streak is the server's (at 0 the header has no streak chip); the stars are your total, or this week's
+    /// the streak is the server's (at 0 the header shows the stars alone); the stars are your total, or this week's
     /// against its limit near it (`week`). `asking` is the promise a question is about, faint until it's promised.
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,
-        onStars: (() -> Void)? = nil, onStreak: (() -> Void)? = nil,
+        onStreak: @escaping () -> Void = {},
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         goToDay: Int? = nil, onWentToDay: @escaping () -> Void = {},
@@ -307,7 +310,6 @@ extension TodayView {
         self.bonusOnOffer = Set(
             board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week
-        self.onStars = onStars
         self.onStreak = onStreak
         self.streakGlow = streakGlow
         self.onTouch = onTouch

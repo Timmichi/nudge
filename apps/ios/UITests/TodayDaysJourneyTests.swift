@@ -21,7 +21,7 @@ final class TodayDaysJourneyTests: XCTestCase {
         pick("Fri", in: app)
         XCTAssertTrue(fridaysBubble(in: app).waitForExistence(timeout: 2))
         let full = topFrames(app, day: "Fri, Nov 27")
-        XCTAssertEqual(empty.count, 9)
+        XCTAssertEqual(empty.count, 8)
         XCTAssertEqual(empty, full)
     }
 
@@ -92,12 +92,10 @@ final class TodayDaysJourneyTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    /// The header's name, streak, stars and menu, and the strip's five days, top to bottom and left to right.
+    /// The header's name, pill and menu, and the strip's five days, top to bottom and left to right.
     @MainActor
     private func topFrames(_ app: XCUIApplication, day: String) -> [CGRect] {
-        let header = [
-            app.staticTexts[day], any(app, "41 day streak"), any(app, "45 stars"), any(app, "Menu"),
-        ]
+        let header = [app.staticTexts[day], any(app, "41 day streak, 45 stars"), any(app, "Menu")]
         let strip = ["Today", "Wed", "Thu", "Fri", "Sat"].map {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\($0), ")).firstMatch
         }

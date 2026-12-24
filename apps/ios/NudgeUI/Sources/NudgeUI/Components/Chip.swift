@@ -1,17 +1,11 @@
 import SwiftUI
 
-/// A glass chip on the sky: the streak, the stars, or a round icon button (the Chip card, approved 2026-11-28).
+/// A glass chip: the drawer's streak and stars, or a round icon button (the Chip card, approved 2026-11-28).
 public struct Chip: View {
     let icon: AnyView
     let text: String?
-    /// Quieter words after the number (" / 800").
-    let after: String?
     let label: String
     let action: (() -> Void)?
-    /// The warm glow round the streak chip as the streak goes up.
-    let glow: Bool
-    /// No glass: the art and its number alone.
-    let plain: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
@@ -24,30 +18,18 @@ public struct Chip: View {
     ) {
         self.icon = AnyView(Image(systemName: systemImage).foregroundStyle(tint))
         self.text = text
-        self.after = nil
         self.label = label
         self.action = action
-        self.glow = false
-        self.plain = false
     }
 
     /// A chip with drawn art for its icon (the streak's flame, the stars' star).
-    /// - Parameters:
-    ///   - after: quieter, smaller words after the number, such as the week's limit in "770 / 800".
-    ///   - glow: a warm glow round the chip, while the streak goes up (frame `UpNext/check-in cleared · flame`). The
-    ///     screen animates it on and off, and the number rolls up as its text changes.
-    ///   - plain: no glass, so Today's streak and stars don't read as more days above the day strip.
     public init(
-        text: String? = nil, after: String? = nil, label: String, action: (() -> Void)? = nil, glow: Bool = false,
-        plain: Bool = false, @ViewBuilder icon: () -> some View
+        text: String? = nil, label: String, action: (() -> Void)? = nil, @ViewBuilder icon: () -> some View
     ) {
         self.icon = AnyView(icon())
         self.text = text
-        self.after = after
         self.label = label
         self.action = action
-        self.glow = glow
-        self.plain = plain
     }
 
     public var body: some View {
@@ -63,40 +45,18 @@ public struct Chip: View {
             icon.accessibilityHidden(true)
             // A number rolls to its new value (the stars counting up as they land).
             if let text {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(text).foregroundStyle(NudgeColor.ink).contentTransition(.numericText())
-                    if let after { Text(after).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft) }
-                }
-                .lineLimit(1)
+                Text(text).foregroundStyle(NudgeColor.ink).contentTransition(.numericText()).lineLimit(1)
             }
         }
         .font(NudgeFont.chip)
-        .padding(.horizontal, text == nil ? 0 : plain ? NudgeCount.plainSide : NudgeCount.chipSide)
+        .padding(.horizontal, text == nil ? 0 : NudgeCount.chipSide)
         .frame(minWidth: 42, minHeight: 42)
         // Its own width, padding and all: in the header's row a chip was squeezed to about 60 pt, its art and number
         // spilling over the padding, which is what made the streak and stars look squished (Tim, 2026-12-13). At the
         // accessibility text sizes a row can squeeze it again.
         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-        .modifier(ChipGlass(plain: plain))
+        .nudgeGlass(.chip, in: Capsule())
         .contentShape(Capsule())
-        .overlay {
-            if glow {
-                Capsule().fill(NudgeColor.flameGlow.opacity(0.15))
-                    .overlay(Capsule().strokeBorder(NudgeColor.flameGlow.opacity(0.8), lineWidth: 1.5))
-                    .shadow(color: NudgeColor.flameGlow.opacity(0.6), radius: 9)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
-        }
-    }
-}
-
-/// A chip's glass capsule, or nothing for a plain one.
-private struct ChipGlass: ViewModifier {
-    let plain: Bool
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if plain { content } else { content.nudgeGlass(.chip, in: Capsule()) }
     }
 }
 

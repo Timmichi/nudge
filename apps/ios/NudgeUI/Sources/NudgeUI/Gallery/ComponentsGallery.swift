@@ -207,7 +207,7 @@ extension ComponentsGallery {
         return VStack(spacing: NudgeSpace.l) {
             TodayHeader(streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
             StreakPillStates()
-            // Within 100 of the week's limit the stars chip shows the week, and another day's name is the weekday and day alone.
+            // Within 100 of the week's limit the pill shows the week, and another day's name is the weekday and day alone.
             TodayHeader(title: "Wed, Nov 25", shortTitle: "Wed 25", streak: 41, stars: 1210, week: (770, 800))
                 .padding(.horizontal, -NudgeSpace.page)
             DayStrip(
