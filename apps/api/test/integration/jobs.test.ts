@@ -59,29 +59,40 @@ describe("the job queue", () => {
     // Notes' reading call (specs/015-notes): a job per person a few seconds after a save, at most one a minute: a
     // second ask in the same minute waits for the next, and a third adds nothing. Break: each save reading at once (a
     // call per keystroke pause), or asks after the first dropped (lines saved then never read).
-    const someone = randomUUID();
-    await Promise.all([jobs.readSoon(someone), jobs.readSoon(someone), jobs.readSoon(someone)]);
+    const minute = async () => (await client.query<{ at: Date }>("select date_trunc('minute', now()) as at")).rows[0]?.at.getTime() ?? 0;
+    // All three in the same minute: when it changes between them, someone else asks instead.
+    let someone: string;
+    let asked: number;
+    do {
+      someone = randomUUID();
+      asked = await minute();
+      await Promise.all([jobs.readSoon(someone), jobs.readSoon(someone), jobs.readSoon(someone)]);
+    } while ((await minute()) !== asked);
     // Each in the person's group, read one at a time (from /code-review: a slow call and the next never overlap).
     const waiting = await client.query<{ later: boolean; group_id: string }>(
-      `select start_after > now() + interval '1 second' as later, group_id from pgboss.job
+      `select start_after >= $3 as later, group_id from pgboss.job
        where name = $1 and singleton_key = $2 order by start_after`,
-      [READ_LINES_JOB, someone],
+      [READ_LINES_JOB, someone, new Date(asked + 60_000)],
     );
     expect(waiting.rows).toEqual([
       { later: false, group_id: someone },
       { later: true, group_id: someone },
     ]);
-    for (let tries = 0; tries < 50 && read.length === 0; tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(read).toEqual([someone]);
+    for (let tries = 0; tries < 50 && !read.includes(someone); tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(read).toContain(someone);
     // A run with lines left asks for the next (specs/015-notes, "When"). Break: the rest waiting for another save.
     await jobs.readSoon(many);
-    const next = async () =>
-      (await client.query("select 1 from pgboss.job where name = $1 and singleton_key = $2 and state = 'created'", [READ_LINES_JOB, many])).rowCount;
-    for (let tries = 0; tries < 50 && !(read.includes(many) && (await next()) === 1); tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
-    expect([read, await next()]).toEqual([[someone, many], 1]);
+    const jobsForMany = async () => (await client.query("select 1 from pgboss.job where name = $1 and singleton_key = $2", [READ_LINES_JOB, many])).rowCount;
+    for (let tries = 0; tries < 50 && (await jobsForMany()) === 1; tries += 1) await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await jobsForMany()).toBeGreaterThan(1);
+    // The test can run into the next minute, when each may be read once more.
+    const times = [someone, many].map((id) => read.filter((one) => one === id).length);
+    const minutes = 1 + ((await minute()) - asked) / 60_000;
+    expect(Math.min(...times)).toBeGreaterThan(0);
+    expect(Math.max(...times)).toBeLessThanOrEqual(minutes);
 
     await jobs.stop();
     expect(jobs.running()).toBe(false);
     expect(errors).toEqual([]);
-  });
+  }, 30_000);
 });
