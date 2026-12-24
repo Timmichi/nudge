@@ -94,6 +94,19 @@ struct LatestRuleTests {
         #expect(abs(chat.adjustedContentInset.bottom - four) < 1)
     }
 
+    /// Cleared, the chat is at its top, where the ideas are. Break: it keeps the old chat's place, past its own end, and
+    /// shows nothing.
+    @Test func clearedItShowsItsTop() async throws {
+        let (window, store) = try Self.open([])
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.chat(in: window).map { Self.end($0) > 100 } ?? false })
+        store.clear()
+        try await Task.sleep(for: .milliseconds(500))
+        let chat = try #require(Self.chat(in: window))
+        let top = -chat.adjustedContentInset.top
+        #expect(abs(chat.contentOffset.y - top) < 2, "At \(chat.contentOffset.y), its top is \(top)")
+    }
+
     /// Asked for your OK, and after Allow, the chat shows only your message, with "Earlier" over it (spec 010, "After
     /// you send"). Break: your message dropping to the box while Nudge thinks, the last answer back above it.
     @Test func allowLeavesYourMessageAtTheTop() async throws {

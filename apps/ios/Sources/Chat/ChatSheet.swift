@@ -216,6 +216,11 @@ struct ChatSheet: View {
                 }
                 noteOffers()
             }
+            // Emptied (Clear chat), the chat kept the old one's place, past its own end, and showed nothing. A turn later:
+            // iOS drops a scroll asked for as the chat changes size.
+            .onChange(of: store.items.isEmpty) { _, emptied in
+                if emptied { Task { scroll.scrollTo(Self.top, anchor: .top) } }
+            }
             // "Cooking" only starts after you send, so it's followed; the answer follows the rule above.
             .onChange(of: store.cooking) {
                 if store.cooking || latest.followsAnswer(last: store.items.last) { scrollToExchange(scroll) }

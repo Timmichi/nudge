@@ -133,8 +133,8 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard should stay down after a tray")
     }
 
-    /// The ⋯ menu with a card's words open. Break: Clear chat leaving the keyboard up when it was down before, or "Tell
-    /// Nudge something" typing onto the card.
+    /// The ⋯ menu with a card's words open. Break: Clear chat leaving the keyboard up when it was down before or the
+    /// chat blank, or "Tell Nudge something" typing onto the card.
     @MainActor
     func testTheMenuLeavesTheWordsFirst() throws {
         let app = XCUIApplication()
@@ -173,6 +173,10 @@ final class ChatCardEditJourneyTests: XCTestCase {
         let confirm = app.buttons.matching(identifier: "Clear chat")
         confirm.element(boundBy: confirm.count - 1).tap()
         XCTAssertTrue(app.staticTexts["Here's a plan."].waitForNonExistence(timeout: 3), "The chat should clear")
+        let idea = app.buttons.matching(
+            NSPredicate(format: "label MATCHES '(Dinner with|Coffee with|Ideas for|Remind me) .*|.* got the job'")
+        ).firstMatch
+        XCTAssertTrue(idea.waitForExistence(timeout: 3) && idea.isHittable, "The ideas should show")
         XCTAssertTrue(keys.waitForNonExistence(timeout: 3), "The keyboard should go back down")
         attachScreenshot(named: "cleared")
     }
