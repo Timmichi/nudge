@@ -393,11 +393,7 @@ struct ReminderSheet: View {
         guard draft != opened else { return close() }
         saving = true
         problem = nil
-        let fields = draft
-        let changed = await Saving.send("Change reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
-            [api = store.api, fields] in
-            await ReminderCalls.change(api, reminder, to: fields)
-        }
+        let changed = await store.sendChange(reminder, to: draft)
         saving = false
         switch changed {
         case .saved(let reminder):

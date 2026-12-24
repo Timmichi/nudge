@@ -644,16 +644,16 @@ import SwiftUI
         await sendUndo(change)
     }
 
-    /// In line with what else is sent for a reminder. One that fails says nothing over something newer: a tick, a delete
-    /// or a pill with an Undo of its own.
+    /// In line with what else is sent for a reminder. One that fails says nothing over a newer tick or delete.
     private func sendUndo(_ change: Undo) async {
         let id = change.bubbleId
         let turn = change.reminder == nil ? nil : takeTurn(id)
+        let key = change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save(
-            "Undo", hiding: nil, bubble: change.reminder == .moved ? Self.undoing(id) : id, stars: -change.stars,
-            turn: turn, again: { [weak self] in await self?.sendUndo(change) },
-            wanted: { turn == nil || !overtaken(id) && pill?.undo?.bubbleId != id },
+            "Undo", hiding: nil, bubble: key, stars: -change.stars, turn: turn,
+            again: { [weak self] in await self?.sendUndo(change) },
+            wanted: { turn == nil || !overtaken(id) }, ended: { key != id && line[id] !== turn },
             { [api] in
                 switch change.reminder {
                 case .done, .newDay, .moved:
@@ -735,12 +735,15 @@ import SwiftUI
     /// `stars` moves the header's total at once, by this save's own amount, and back if it's refused or can't be
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
     /// `again` is what Try again does instead of resending this very save; one no longer `wanted` when it fails says
-    /// nothing. `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it saves.
-    /// `turn`: a reminder's place in line, waited for before this is sent, and over once it's answered.
+    /// nothing. `ended`: an Undo that something newer has ended on the server; with no answer it isn't tried again.
+    /// `toTomorrow` (Not today): the bubble `hiding` shows on tomorrow's board and in its pill while it saves.
+    /// `turn`: a reminder's place in line, waited for before this is sent, and over once it's answered. With `answered`,
+    /// that runs at the answer instead, and ends it unless something else goes in it.
     @discardableResult
     func save<Value: Sendable>(
         _ name: String, hiding: String?, toTomorrow: Bool = false, bubble: String? = nil, stars: Int = 0,
-        turn: ReminderTurn? = nil, again: (() async -> Void)? = nil, wanted: () -> Bool = { true },
+        turn: ReminderTurn? = nil, answered: (() -> Void)? = nil, again: (() async -> Void)? = nil,
+        wanted: () -> Bool = { true }, ended: () -> Bool = { false },
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         let startedOn = tab
@@ -764,7 +767,7 @@ import SwiftUI
         unanswered += 1
         await turn?.comes()
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
-        turn?.end()
+        if let answered { answered() } else { turn?.end() }
         unanswered -= 1
         if let hiding {
             saving.remove(hiding)
@@ -777,8 +780,9 @@ import SwiftUI
         switch answer {
         case .saved(let value):
             if let hiding { saved.insert(hiding) }
-            // A newer answer for the same bubble has gone through: an older one waiting for Try again is stale.
-            if let key = bubble ?? hiding { retries.removeAll { $0.bubble == key } }
+            // A newer answer for the same bubble has gone through: an older one waiting for Try again is stale. In line,
+            // what a newer one ends went as that was made.
+            if turn == nil, let key = bubble ?? hiding { retries.removeAll { $0.bubble == key } }
             // Its pill shows where the save started. One that couldn't save shows on the tab showing (below), so
             // Try again is always in sight.
             answerTab = startedOn
@@ -791,21 +795,32 @@ import SwiftUI
         case .refused(let reason):
             if reason != Saving.unreadable { moveStars(by: -stars) }
             redraw()
+            // Said before Today is read: what waited for this answer can have a pill of its own by then.
+            if reason != Saving.unreadable, wanted() { show(.note("Couldn't save that", detail: Self.why(reason))) }
             await load()
             // An answer the phone couldn't read may well have saved: Today, read again, shows which, and Coming up
             // reads again too, where a promise for a later day shows.
             if reason == Saving.unreadable, let afterSave { Task { await afterSave() } }
-            if reason != Saving.unreadable, wanted() { show(.note("Couldn't save that", detail: Self.why(reason))) }
             return false
         case .failed:
             moveStars(by: -stars)
             redraw()
             guard wanted() else { return false }
+            if ended() {
+                // Try again stays for anything else that couldn't be saved.
+                let why = Pill.Kind.note("Couldn't save that", detail: Self.why("nothing_to_undo"))
+                show(retries.isEmpty ? why : .couldntSave)
+                return false
+            }
             retries.append(
                 (
                     bubble ?? hiding, nil,
                     again ?? { [weak self] in
-                        if let turn { self?.join(turn) }
+                        if let turn {
+                            self?.join(turn)
+                            // It ends the Undo of what was sent again before it.
+                            self?.dropUndo(for: turn.id)
+                        }
                         await self?.save(
                             name, hiding: hiding, toTomorrow: toTomorrow, bubble: bubble, stars: stars, turn: turn,
                             attempt, then: then)

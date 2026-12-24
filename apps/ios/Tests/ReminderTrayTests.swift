@@ -370,6 +370,231 @@ import Testing
         #expect(store.pill?.undo?.reminder == .done)
     }
 
+    // From /code-review: the card's change waits for an Undo on its way. Break: the change getting there first, so the
+    // server refuses the Undo.
+    @Test func theCardsChangeWaitsForAnUndo() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [.held(slow), Self.answer(done: false)], reads: Self.today([gym]))
+        let undoing = Task { await store.undo(TodayStore.Undo(bubbleId: "r1", changeId: "c1", reminder: .newDay)) }
+        await slow.sent()
+        let changing = Task { await store.sendChange(gym, to: ReminderDraft(what: "Gym at 6", details: "", pings: [])) }
+        try await wrongOnesGoOut()
+        #expect(changes(server) == ["POST /v1/reminders/r1/undo"])
+        slow.release()
+        await undoing.value
+        _ = await changing.value
+        #expect(changes(server) == ["POST /v1/reminders/r1/undo", "PATCH /v1/reminders/r1"])
+    }
+
+    // From /code-review: saved from the card, new words end the move's Undo on the server. Break: "Moved to Thu" keeping
+    // an Undo that would be refused.
+    @Test func theCardsChangeTakesTheMovesUndo() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let (store, _) = await store(
+            with: [gym], then: [Self.answer(done: false), Self.answer(done: false)], reads: Self.today([gym]))
+        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        #expect(store.pill?.undo?.reminder == .moved)
+        _ = await store.sendChange(gym, to: ReminderDraft(what: "Gym at 6", details: "", pings: []))
+        #expect(store.pill == nil)
+    }
+
+    // From /code-review: a move the server refuses, then a tick that waited for it, on a slow connection. Break:
+    // "Couldn't save that" over the tick's pill and its Undo once Today has been read.
+    @Test func aRefusedMoveSaysSoBeforeTheTicksPill() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        var done = gym
+        done.done = true
+        let slow = FakeServer.Held(.json(.badRequest, #"{"error":"past_ping"}"#))
+        let read = FakeServer.Held(Self.today([done]))
+        let (store, _) = await store(
+            with: [gym], then: [.held(slow), Self.answer(done: true)], reads: .held(read))
+        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        await slow.sent()
+        let ticking = Task { await store.markDone(gym) }
+        slow.release()
+        #expect(await eventually { store.pill?.undo?.reminder == .done })
+        read.release()
+        #expect(await !moving.value)
+        await ticking.value
+        #expect(store.pill?.undo?.reminder == .done)
+    }
+
+    // From /code-review: new words after a tick the server refuses go out once it has said so. Break: them waiting for
+    // Today to be read, and lost if Nudge is closed before that.
+    @Test func newWordsDoNotWaitForTodayAfterARefusedTick() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let tick = FakeServer.Held(.json(.badRequest, #"{"error":"bad_request"}"#))
+        let read = FakeServer.Held(Self.today([gym]))
+        let (store, server) = await store(
+            with: [gym], then: [.held(tick), Self.answer(done: false)], reads: .held(read))
+        let ticking = Task { await store.markDone(gym) }
+        await tick.sent()
+        let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
+        try await wrongOnesGoOut()
+        tick.release()
+        #expect(await eventually { changes(server).count == 2 })
+        read.release()
+        await ticking.value
+        #expect(await changing.value)
+    }
+
+    // From /code-review: brought back and moved right after, and the server refuses the swipe back. The move has its Undo
+    // while Today is still being read. Break: the refused swipe taken for a newer one, and the move saved with nothing
+    // said.
+    @Test func movedAfterARefusedSwipeItHasUndo() async throws {
+        var gym = reminder(day: "2026-12-14", pings: [])
+        gym.done = true
+        let back = FakeServer.Held(.json(.badRequest, #"{"error":"bad_request"}"#))
+        let read = FakeServer.Held(Self.today([gym]))
+        let (store, _) = await store(
+            with: [gym], then: [.held(back), Self.answer(done: true)], reads: .held(read))
+        let swiping = Task { await store.notDone(gym) }
+        await back.sent()
+        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        try await wrongOnesGoOut()
+        back.release()
+        #expect(await eventually { store.pill?.undo?.reminder == .moved })
+        read.release()
+        await swiping.value
+        #expect(await moving.value)
+        #expect(store.pill?.undo?.reminder == .moved)
+    }
+
+    // From /code-review: ticked while a slow move is on its way, and swiped back before the tick's turn: only the last
+    // swipe is sent. Break: the tick sent first, and left on the server if the connection drops right after it.
+    @Test func aTickTakenBackInLineIsNotSent() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [.held(slow), Self.answer(done: false), Self.answer(done: false)],
+            reads: Self.today([gym]))
+        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        await slow.sent()
+        let ticking = Task { await store.markDone(gym) }
+        try await wrongOnesGoOut()
+        let back = Task { await store.notDone(gym) }
+        try await wrongOnesGoOut()
+        slow.release()
+        #expect(await moving.value)
+        await ticking.value
+        await back.value
+        #expect(changes(server) == ["PATCH /v1/reminders/r1", "POST /v1/reminders/r1/not-done"])
+        #expect(store.board?.reminders.map(\.done) == [false])
+        // Swiped back, the move's pill still says where it went. The not-done ends its Undo on the server.
+        #expect(store.pill?.kind == .note("Moved to Thu", detail: "Gym"))
+        #expect(store.pill?.undo == nil)
+    }
+
+    // From /code-review: a New day's Undo that couldn't be saved waits behind Try again, and the reminder, ticked on
+    // another phone since, is brought back. Break: Try again on offer, for an Undo that would be refused.
+    @Test func broughtBackItDropsAnUndoThatWaits() async throws {
+        var gym = reminder(day: "2026-12-14", pings: [])
+        gym.done = true
+        let (store, server) = await store(
+            with: [gym], then: Array(repeating: .offline, count: 3) + [Self.answer(done: false)],
+            reads: Self.today([gym]))
+        let undoing = Task { await store.undo(TodayStore.Undo(bubbleId: "r1", changeId: "c1", reminder: .newDay)) }
+        await giveUp()
+        await undoing.value
+        #expect(store.pill?.kind == .couldntSave)
+        await store.notDone(gym)
+        #expect(store.pill == nil)
+        await store.tryAgain()
+        #expect(changes(server).count == 4)
+    }
+
+    // From /code-review: a move and new words, neither saved, are sent again one after the other, and the words end the
+    // move's Undo on the server. Break: "Moved to Thu" keeping an Undo that would be refused.
+    @Test func wordsSentAgainTakeTheMovesUndo() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let (store, server) = await store(
+            with: [gym],
+            then: Array(repeating: .offline, count: 6) + [Self.answer(done: false), Self.answer(done: false)],
+            reads: Self.today([gym]))
+        let moving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        await giveUp()
+        _ = await moving.value
+        let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
+        await giveUp()
+        _ = await changing.value
+        await store.tryAgain()
+        #expect(changes(server).count == 8)
+        #expect(store.pill == nil)
+    }
+
+    // From /code-review: no answer to an Undo, with new words waiting behind it, which end it on the server: the pill
+    // says it can't be undone. Break: Try again on offer, for an Undo that would be refused.
+    @Test(arguments: [TodayStore.ReminderUndo.moved, .newDay])
+    func anUndoWithNewWordsBehindItIsNotTriedAgain(of what: TodayStore.ReminderUndo) async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let (store, server) = await store(
+            with: [gym], then: Array(repeating: .offline, count: 3) + [Self.answer(done: false)],
+            reads: Self.today([gym]))
+        let undoing = Task { await store.undo(TodayStore.Undo(bubbleId: "r1", changeId: "c1", reminder: what)) }
+        await clock.waitForSleepers(dueWithin: .seconds(1))
+        let changing = Task { await store.changeWords(gym, from: "Gym", to: "Gym at 6") }
+        try await wrongOnesGoOut()
+        await giveUp()
+        await undoing.value
+        _ = await changing.value
+        #expect(
+            store.pill?.kind
+                == .note("Couldn't save that", detail: "It can't be undone now. You can still change it yourself."))
+        await store.tryAgain()
+        #expect(changes(server).count == 4)
+    }
+
+    // From /code-review: an Undo is saved and Today is slow to read after it. Meanwhile it's moved again, and that move's
+    // Undo gets no answer. Break: the older Undo taking the newer one's Try again away once Today has been read.
+    @Test func anOlderUndoLeavesTheNewerOnesTryAgain() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let reading = FakeServer.Held(Self.today([gym]))
+        let (store, server) = await store(
+            with: [gym],
+            then: [Self.answer(done: false), Self.answer(done: false)] + Array(repeating: .offline, count: 3)
+                + [Self.answer(done: false)], reads: .held(reading))
+        let older = Task { await store.undo(TodayStore.Undo(bubbleId: "r1", changeId: "c1", reminder: .moved)) }
+        await reading.sent()
+        server.today = Self.today([gym])
+        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        let undo = try #require(store.pill?.undo)
+        let newer = Task { await store.undo(undo) }
+        await giveUp()
+        await newer.value
+        #expect(store.pill?.kind == .couldntSave)
+        reading.release()
+        await older.value
+        #expect(store.pill?.kind == .couldntSave)
+        await store.tryAgain()
+        #expect(changes(server).count == 6)
+    }
+
+    // From /code-review: Remind me's Undo gets no answer, and the row is ticked and swiped back before it gives up.
+    // Break: the swipe back taking the Undo out from behind Try again, which then does nothing.
+    @Test func aSwipeBackLeavesRemindMesUndoToTryAgain() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let (store, server) = await store(
+            with: [gym],
+            then: Array(repeating: .offline, count: 3)
+                + [Self.answer(done: false), .json(.noContent, ""), .json(.noContent, "")], reads: Self.today([gym]))
+        let undoing = Task { await store.undo(TodayStore.Undo(bubbleId: "r1", changeId: "c1", reminder: .made)) }
+        await clock.waitForSleepers(dueWithin: .seconds(1))
+        let ticking = Task { await store.markDone(gym) }
+        try await wrongOnesGoOut()
+        let bringingBack = Task { await store.notDone(gym) }
+        try await wrongOnesGoOut()
+        await giveUp()
+        await undoing.value
+        await ticking.value
+        await bringingBack.value
+        #expect(store.pill?.kind == .couldntSave)
+        await store.tryAgain()
+        #expect(
+            changes(server).suffix(2) == ["DELETE /v1/reminders/r1", "DELETE /v1/recently-deleted/reminders/r1"])
+    }
+
     // From /code-review: a move's Undo goes out while Today is still being read after the move. Break: it waiting for a
     // slow read, past the 10 s the server gives it.
     @Test func aMovesUndoDoesNotWaitForToday() async throws {
@@ -427,6 +652,14 @@ import Testing
     /// What was asked of the server, without Today being read.
     private func changes(_ server: FakeServer) -> [String] {
         server.requests.filter { $0.method != .get }.map { "\($0.method.rawValue) \($0.path ?? "")" }
+    }
+
+    /// The two pauses of a save that never gets an answer.
+    private func giveUp() async {
+        for _ in 0..<2 {
+            await clock.waitForSleepers(dueWithin: .seconds(1))
+            clock.advance(by: .seconds(1))
+        }
     }
 
     /// Time for a request that should have waited its turn to go out.
