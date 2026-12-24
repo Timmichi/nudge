@@ -9,8 +9,13 @@ import Observation
 @MainActor @Observable final class ChatStore {
     private(set) var items: [ChatItem] = []
     /// What's in the chat's box. A message sent while Nudge is still answering, or while the consent sheet waits, stays
-    /// here to send after (from /code-review: it was lost).
-    var draft = ""
+    /// here to send after (from /code-review: it was lost). With the friends picked in it.
+    var words = MentionedText()
+    /// The box's words alone. Set, it keeps the picks whose names are still in it.
+    var draft: String {
+        get { words.text }
+        set { words.rewrite(newValue) }
+    }
     /// Nudge is working on an answer.
     private(set) var cooking = false
     /// The message waiting on the consent sheet (the server answered `no_consent`).
@@ -37,11 +42,15 @@ import Observation
         /// Your words in the chat.
         var you = UUID()
         let text: String
+        /// The friends picked in it with @. Optional, so chats kept before it still load.
+        var picks: [MentionedText.Mark]? = nil
         let spoken: Bool
         /// Retry: the answer (its action id) this one takes the place of, once it comes.
         var replacing: String? = nil
         /// A Retry asked again after 3 AM: your words and that answer are still in the part before, under this id.
         var before: UUID? = nil
+
+        var words: MentionedText { MentionedText(text: text, marks: picks ?? []) }
     }
     /// The message Nudge is answering now.
     private var asking: Waiting?
@@ -59,6 +68,8 @@ import Observation
     private let clock: any Clock<Duration>
     /// Your friends' names by id, for the cards and the change lines.
     var name: (String) -> String = { _ in "a friend" }
+    /// Whether they're still your friend: the server refuses a message that picks someone who isn't.
+    var isFriend: (String) -> Bool = { _ in true }
     /// Today's date on the server, for "Today" and "Sat 28".
     var today: () -> String = { ChatDay.of(.now) }
     /// After a card is saved, so Today, Coming up and Friends read again.
@@ -103,6 +114,7 @@ import Observation
         let items: [ChatItem]
         /// The box, so words given back are still there after the app closes (from /code-review).
         var draft: String?
+        var picks: [MentionedText.Mark]?
         /// When you last sent a message. Optional, so chats kept before it still load.
         var lastSent: Date?
         /// The message with no answer yet, and those whose answer won't show, for `checkForHelp`.
@@ -118,7 +130,7 @@ import Observation
         else { return }
         items = kept.items
         if !items.isEmpty, !items.contains(where: \.isDay) { items.insert(ChatItem(body: .day(kept.day)), at: 0) }
-        draft = kept.draft ?? ""
+        words = MentionedText(text: kept.draft ?? "", marks: kept.picks ?? [])
         lastSent = kept.lastSent
         dropped = kept.dropped ?? []
         guard let waiting = kept.unanswered else { return }
@@ -136,7 +148,9 @@ import Observation
             kept[index].body = .card(edit.before, saved: nil)
         }
         let chat = Kept(
-            day: day, items: kept, draft: draft, lastSent: lastSent, unanswered: asking ?? unanswered, dropped: watched)
+            day: day, items: kept, draft: draft, picks: words.marks, lastSent: lastSent,
+            unanswered: asking ?? unanswered,
+            dropped: watched)
         if let data = try? JSONEncoder().encode(chat) { defaults.set(data, forKey: key) }
     }
 
@@ -216,9 +230,7 @@ import Observation
             // With the chat before it, as Try again sends it: the server keeps the first answer it gives. After 3 AM
             // that's none of it.
             let chat = message == unanswered && ChatDay.of(now()) == day ? chatBefore(message) : []
-            let answer = await ChatCalls.tell(
-                api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: turns(chat),
-                cards: openCards(chat))
+            let answer = await tell(message, after: chat)
             if message == unanswered, case .saved(let told) = answer, case .crisis = told.answer {
                 unanswered = nil
                 removeTryAgain()
@@ -316,17 +328,22 @@ import Observation
 
     /// Sends `text` to Nudge: your words go in the chat at once, then Nudge's answer. While busy they go in the box.
     func send(_ text: String, spoken: Bool = false) async {
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return }
+        await send(MentionedText(text: text), spoken: spoken)
+    }
+
+    /// The same, with the friends picked in it.
+    func send(_ typed: MentionedText, spoken: Bool = false) async {
+        let message = typed.trimmed
+        guard !message.text.isEmpty else { return }
         // Nothing goes to Nudge while a part of a card is open (spec 010, "No jumping").
         guard !busy, edit == nil else {
             // After anything already in the box, never over it (from /code-review).
-            draft = draft.isEmpty ? words : draft + "\n" + words
+            words = words.followed(by: message, atMost: ChatCalls.friendsPicked)
             return
         }
         startFreshIfNewDay()
         lastSent = now()
-        await ask(Waiting(actionId: UUID().uuidString, text: words, spoken: spoken))
+        await ask(Waiting(actionId: UUID().uuidString, text: message.text, picks: message.marks, spoken: spoken))
     }
 
     /// Whether "Couldn't reach Nudge" offers Try again. After a Retry, only while the old answer can still be replaced:
@@ -351,8 +368,23 @@ import Observation
         items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
     }
 
+    /// Asks the server, with the chat before it. The phone's list of friends can be behind: a message refused for a friend
+    /// who's gone is asked again with its words alone, so they never stop it (spec 010).
+    private func tell(_ message: Waiting, after chat: [ChatItem]) async -> Saving.Answer<ChatCalls.Told> {
+        func answer(_ friendIds: [String]) async -> Saving.Answer<ChatCalls.Told> {
+            await ChatCalls.tell(
+                api, actionId: message.actionId, text: message.text, spoken: message.spoken, friendIds: friendIds,
+                turns: turns(chat), cards: openCards(chat))
+        }
+        let picked = message.words.friendIds.filter(isFriend)
+        let first = await answer(picked)
+        guard case .refused("bad_request") = first, !picked.isEmpty else { return first }
+        return await answer([])
+    }
+
     private func ask(_ waiting: Waiting) async {
         var message = waiting
+        message.picks?.removeAll { !isFriend($0.friendId) }
         if ChatDay.of(now()) != day {
             // Try again or Allow after 3 AM: your words move to today's part, or the answer would land in yesterday's.
             // After a Retry they stay in yesterday's too, over the answer they had.
@@ -373,17 +405,16 @@ import Observation
         let before = chatBefore(message)
         if !items.contains(where: { $0.id == you }) {
             startTheDay()
-            items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil)))
+            items.append(
+                ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil), picks: message.picks))
         }
-        if let unanswered, unanswered != message { dropped.append(unanswered) }
+        if let unanswered, unanswered != waiting { dropped.append(unanswered) }
         unanswered = nil
         cooking = true
         asking = message
         keep()
         let asked = generation
-        let answer = await ChatCalls.tell(
-            api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: turns(before),
-            cards: openCards(before))
+        let answer = await tell(message, after: before)
         // Stop, Clear chat, a sign-out or 3 AM while Nudge answered: the answer belongs to a chat that's gone.
         guard asked == generation else { return help(answer, for: message) }
         cooking = false
@@ -560,7 +591,7 @@ import Observation
         lastSent = now()
         await ask(
             Waiting(
-                actionId: UUID().uuidString, you: items[you].id, text: text, spoken: false,
+                actionId: UUID().uuidString, you: items[you].id, text: text, picks: items[you].picks, spoken: false,
                 replacing: items[reply].actionId))
     }
 
@@ -727,9 +758,8 @@ import Observation
             say(why)
             return keep()
         }
-        let text = message.text
         items.removeAll { $0.id == message.you }
-        draft = draft.isEmpty ? text : text + "\n" + draft
+        words = message.words.followed(by: words, atMost: ChatCalls.friendsPicked)
         say(why)
         keep()
     }
