@@ -516,7 +516,7 @@ show how many messages use them (`look_up` rows). To check against the first eva
   answer, never the model (in a talk answer the model writes the reply, and code drops one that claims a save), so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
   promise…" with no card): "Here's a plan for Noah.", "Here's a note and a reminder for Noah.", "3 ideas for Sam" (the
   ideas' heading), for a card the chat already shows the one thing that changed ("Here's the plan with no reminder.",
-  "Here's the plan at 8 PM.", "Here's the plan for Sat.", "Here's the plan without Sam.", or "Here's the updated plan."
+  "Here's the reminder with no ping.", "Here's the plan at 8 PM.", "Here's the plan for Sat.", "Here's the plan without Sam.", or "Here's the updated plan."
   when more than one did), "Which day do you want to call Noah?" for a
   missing day, "When do you want the reminder?", "Who is Lily?", "Which Sam do you mean?" and "Want to send that as
   feedback?".
@@ -875,8 +875,13 @@ is reported to Sentry by name.
   card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
   are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are
   that day with no time; "this weekend" is Saturday; a day with no time stays without one. A reminder with a day and
-  no time has no ping, as one made by hand: it waits in the tray on its day (Tim, 2026-12-22). Dates are copied as said too ("Jan 3", "the 3rd", "1/3", "Friday Dec
-  18", "Jan 3, 2027"): without a year the next one to come, and a weekday that isn't the date's makes it no day. A day word with a typo the model copied ("tomorow", "wensday") is read as the one day word
+  no time has no ping, as one made by hand: it waits in the tray on its day (Tim, 2026-12-22). A plan with nobody else
+  in it ("gym Friday") is such a reminder too, never a promise (Tim, 2026-12-23). That holds when the model writes the
+  day as a ping with no time, or in both places. A ping asked for beside the reminder's own day ("the day
+  before", or a second day: the latest is its day) or for a morning ("tomorrow morning") is at 9 AM. A time code can't
+  read ("after lunch") makes the card ask when, beside any other ping it has. Dates are copied as said too ("Jan 3",
+  "the 3rd", "1/3", "Friday Dec 18", "Jan 3, 2027"): without a year the next one to come, and a weekday that isn't the
+  date's makes it no day. A day word with a typo the model copied ("tomorow", "wensday") is read as the one day word
   it's a letter or two off. Words the server can't read leave the day empty, and the card asks which day.
   The written rules for the cases that could go either way: a weekday that is today ("call June Sunday" typed on a
   Sunday) is today, and "next Sunday" is the one a week on; a day of the month already gone this month ("the 3rd" on

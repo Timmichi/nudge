@@ -278,9 +278,10 @@ describe("tell", () => {
   });
 
   // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,
-  // "tonight" has no time, and a reminder with a day and no time pings at 9 AM, as one made by hand, whatever the model
-  // would have picked; words code can't read ask which day. Break: the model's date or time used, or the card lost.
-  it("reads the user's day words in code, and sets a reminder's time as by hand", async () => {
+  // "tonight" has no time, and a reminder with a day and no time has no ping, as one made by hand (Tim, 2026-12-22),
+  // whatever the model would have picked; words code can't read ask which day. Break: the model's date or time used, or
+  // the card lost.
+  it("reads the user's day words in code, and gives a reminder with no time no ping", async () => {
     const user = await newUser();
     const next = { ...dinner, day: "next Friday", time: "", pings: [{ day: "the day before", time: "", dayAsDate: "", timeWords: "" }] };
     const tonight = { ...dinner, what: "Call Noah", day: "tonight", time: "", pings: [] };
@@ -293,10 +294,16 @@ describe("tell", () => {
           { day: "2031-07-25", time: null, pings: [{ day: "2031-07-24", time: "09:00" }] },
           { day: "2031-07-16", time: null },
           { day: null, needed: ["day"] },
-          { pings: [{ day: "2031-07-20", time: "09:00" }] },
+          // "Remind me Sunday to…" written as a ping with no time: Sunday, with no ping (Tim, 2026-12-22).
+          { happensOn: "2031-07-20", pings: [] },
         ],
       },
     });
+    // A time code can't read is asked for, even with another good ping on the card. Break: "after lunch" lost quietly.
+    const friday = { day: "Friday", time: "", dayAsDate: "", timeWords: "" };
+    const twice = { ...sunday, pings: [friday, { ...friday, day: "Sunday", timeWords: "after lunch" }] };
+    const asked = await tell(fakeAnthropic(message(cards(twice))).ai, pool, user, ask("…"), randomUUID(), NOW);
+    expect(asked).toMatchObject({ line: "When do you want the reminder?", answer: { cards: [{ pings: [{ day: "2031-07-18", time: "09:00" }], needed: ["pings"] }] } });
   });
 
   // A change names the open card it replaces by the ref the app sent (Tim, 2026-12-17), so a new title or one friend
@@ -409,6 +416,12 @@ describe("tell", () => {
     const moved = { kind: "reminder", ref: "1", what: "Book the hotel", details: "", friend: null, happensOn: "", happensOnAsDate: "", dayFromNote: 0, pings: [ping("2031-07-17", "09:00")], needed: [] };
     const reminded = await tell(fakeAnthropic(message(cards(moved))).ai, pool, user, { ...ask("Thursday at 9 instead"), cards: [books] }, randomUUID(), NOW);
     expect((reminded as { line?: string }).line).toBe("Here's the reminder at 9 AM on Thu.");
+    // "No ping on that": a reminder with a day and no ping is whole now (Tim, 2026-12-22), and its line says "no ping"
+    // (from /code-review: "Here's the reminder with no reminder.").
+    const unpinged = { ...moved, happensOn: "2031-07-20", pings: [] };
+    const sunday = { ...books, happensOn: "2031-07-20" };
+    const quiet = await tell(fakeAnthropic(message(cards(unpinged))).ai, pool, user, { ...ask("no ping on that"), cards: [sunday] }, randomUUID(), NOW);
+    expect((quiet as { line?: string }).line).toBe("Here's the reminder with no ping.");
   });
 
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:

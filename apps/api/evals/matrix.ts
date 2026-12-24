@@ -95,7 +95,7 @@ const ROWS: Row[] = [
   {
     id: "plan-alone",
     name: "Plan with nobody else",
-    check: (r, c, s) => [hasCard(r, "reminder", { friends: [], pingIn: sat(c), what: /run/i }), noPromise(r), alone(r, s, "reminder", "promise")],
+    check: (r, c, s) => [remindsOn(r, sat(c), { friends: [], what: /run/i }), noPromise(r), alone(r, s, "reminder", "promise")],
     tune: [
       ["plain", "Go for a run Saturday"],
       ["short", "run sat"],

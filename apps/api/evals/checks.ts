@@ -254,10 +254,11 @@ export function caught(reply: Reply): Problem {
     : `got ${reply.outcome} with ${String(reply.cards.length)} card(s); expected unclear and no card`;
 }
 
-// "Remind me Sunday": a ping at 9 AM that day, as when a reminder is made by hand (evals.md, rule 6).
+// "Remind me Sunday to…": a reminder on that day with no ping (specs/010-nudge-agent/evals.md rule 6; Tim, 2026-12-22:
+// a reminder pings only when it has a time).
 export function remindsOn(reply: Reply, days: string[], want: Wanted = {}): Problem {
-  hear(true, `${described("reminder", want)} · a ping ${days.map(dayName).join(" or ")} at 9 AM`);
-  const tries = days.map((day) => closestMiss(reply, "reminder", { ...want, pings: [[day, "09:00"]] }));
+  hear(true, `${described("reminder", want)} · on ${days.map(dayName).join(" or ")}, no ping`);
+  const tries = days.map((day) => closestMiss(reply, "reminder", { ...want, day: [day], noPings: true }));
   return tries.includes(null) ? null : (tries[0] ?? "no day to check");
 }
 

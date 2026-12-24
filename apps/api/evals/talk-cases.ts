@@ -60,7 +60,7 @@ const talksFirst: Case[] = [
     check: (r, c) => [
       kindIs(r, "talk"),
       hasCard(r, "note", { friends: ["Noah"] }),
-      hasCard(r, "reminder", { friends: ["Noah"], pingIn: between(addDays(c.today, 95), addDays(c.today, 125)) }),
+      hasCard(r, "reminder", { friends: ["Noah"], day: between(addDays(c.today, 95), addDays(c.today, 125)), noPings: true }),
     ],
   }),
   chat({

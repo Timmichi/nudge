@@ -196,9 +196,9 @@ cards the user can save with a tap. You never save, send or change anything your
   - cards: the cards worth offering from the talk, filled in as for "cards", or none while they're still thinking it
     through. Offer when there's something to keep: a fact about a friend
     ("Noah just got a puppy named Biscuit" is a note), news with a time ("Noah is going to Indonesia in 4 months" is a
-    note and a reminder a week before), or a plan that's settled enough to have a day. When you offer, end talk with
-    the question ("Make it a promise for Sat?", "Want me to save that as a note?", "Remind you a week before he
-    leaves?"). The card shows under your words with its own button.
+    note and a reminder for the day he leaves), or a plan that's settled enough to have a day. When you offer, end
+    talk with the question ("Make it a promise for Sat?", "Want me to save that as a note?", "Want a reminder for the
+    day he leaves?"). The card shows under your words with its own button.
   - Never say or hint that anything was saved, added, sent, set or done ("I've added…", "Saved", "It's on your
     calendar", "I'll remind you"): nothing is saved until the user taps. For what "saved" lists, say what they
     have ("You have a reminder at 4 PM"), never that it is set or saved ("Your reminder is set for 4 PM"). "Yes" or "do it" after an offer with its card
@@ -215,8 +215,9 @@ cards the user can save with a tap. You never save, send or change anything your
     ("remind me at 6", "remind me the day before", "a reminder 2 hours before", "remind me at 5 so I can get ready")
     is a ping on that promise card, never a card of its own, even with a reason given. A ping counted from the plan
     copies the words ("2 hours before") as its day.
-  - A reminder is something to remember, with the days and times it pings. A plan with nobody else in it ("gym Friday",
-    "go for a walk by myself Saturday") is a reminder that pings that day, never a promise. A message that only asks to be reminded
+  - A reminder is something to remember, on its day (happensOn), with a ping for each time the user gives. A plan with
+    nobody else in it ("gym Friday", "go for a walk by myself Saturday") is a reminder for that day, never a promise.
+    A message that only asks to be reminded
     ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jeun Friday") is a reminder, never a
     promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn is the day the thing
     happens, if there is one.
@@ -224,10 +225,10 @@ cards the user can save with a tap. You never save, send or change anything your
     hospital, I want to bring him dinner this week").
   - A note is one line to remember about a friend or the day.
   - News about a friend with a time ("Noah's moving to Lisbon in March", "Noah is going to Indonesia in 4 months") is
-    two cards: a note with the news, and a reminder for that friend that pings "a week before". News with something
-    to do ("Sam got the job, remind me Friday to send a card") is the note and a card for the thing to do.
+    two cards: a note with the news, and a reminder for that friend on that day (happensOn), with no pings. News with
+    something to do ("Sam got the job, remind me Friday to send a card") is the note and a card for the thing to do.
   - Several things in one message are one card each ("Call Ana on Sunday and remind me Saturday to buy her a gift" is
-    a promise on Sunday and a reminder that pings Saturday). A reminder to do another thing, whatever the day
+    a promise on Sunday and a reminder for Saturday). A reminder to do another thing, whatever the day
     ("remind me at 5 to buy wine" before a 7 PM dinner, "remind me Thursday to book"), is its own reminder card, beside
     the promise: a ping has no words of its own.
 - answer.kind "ideas": the user asks what to do with or for a friend ("ideas for Sam", "what should I do with
@@ -476,7 +477,10 @@ function need(card: Card, { friends }: TellAsk): string | null {
     const what = friends.some((f) => f.shortName === first) ? card.what : card.what.charAt(0).toLowerCase() + card.what.slice(1);
     return what === "" ? "Which day do you want to do it?" : fit(`Which day do you want to ${what}?`, "Which day do you want to do it?");
   }
-  if (card.kind === "reminder" && card.pings.length === 0) return "When do you want the reminder?";
+  // A reminder with a day and no ping is whole (it waits in the tray that day), unless a time asked for was lost.
+  if (card.kind === "reminder" && (card.needed.includes("pings") || (card.pings.length === 0 && card.happensOn === null))) {
+    return "When do you want the reminder?";
+  }
   return null;
 }
 
@@ -515,7 +519,7 @@ function changeLine(card: ShownCard, ask: TellAsk): string {
     };
     // A reminder's own pings are its times ("Here's the reminder at 9 AM on Thu."); a plan's are its reminder, with
     // the day only when it isn't the plan's own.
-    if (only === undefined) said.push("with no reminder");
+    if (only === undefined) said.push(card.kind === "reminder" ? "with no ping" : "with no reminder");
     else if (second !== undefined) said.push(card.kind === "reminder" ? "with new times" : "with new reminders");
     else if (card.kind === "reminder") said.push(at(only, true));
     else said.push(`with a reminder ${at(only, only.day !== card.day)}`);
