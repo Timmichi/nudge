@@ -346,8 +346,7 @@ struct ChatSheet: View {
     /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
     /// while a tray is open they keep their place under it, so nothing above moves.
     private var bottom: some View {
-        // Off while the box is an editor, and as the chat closes: Today's own chips come up behind them.
-        let chipsOff = store.edit?.typed == true || closing
+        let typed = store.edit?.typed == true
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 // Back to the newest at the row's right end (spec 010); hidden with the row while the box is an editor.
@@ -357,13 +356,13 @@ struct ChatSheet: View {
                     onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
                     onNote: { store.say("Notes are coming soon") }
                 )
-                .opacity(chipsOff ? 0 : 1)
-                .allowsHitTesting(!chipsOff)
+                .opacity(typed ? 0 : 1)
+                .allowsHitTesting(!typed)
                 // Under a tray their glass lit up as a finger took its ×.
                 .environment(\.nudgeGlassReacts, store.edit == nil)
-                .accessibilityHidden(chipsOff)
+                .accessibilityHidden(typed)
                 // Gone before the editor is over them: fading as it came, they showed through it.
-                .animation(chipsOff ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: chipsOff)
+                .animation(typed ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: typed)
                 if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
@@ -377,6 +376,8 @@ struct ChatSheet: View {
             .padding(NudgeChrome.keyboardInset)
             .fixedSize(horizontal: false, vertical: true)
             .offset(y: toRise)
+            // Gone at once as the chat closes: Today's own chips and pill come up here, and both showed.
+            .animation(.easeOut(duration: 0.1)) { $0.opacity(closing ? 0 : 1) }
             .accessibilityHidden(store.edit?.typed == false)
             // Read again as a part closes: a spoken message's tidied words can change the box under a tray.
             .onGeometryChange(for: CGFloat?.self) { [open = store.edit != nil] in
