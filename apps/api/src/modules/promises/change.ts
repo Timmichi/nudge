@@ -81,6 +81,16 @@ export function placeAfter(
   return { place: placeAllowed(countsAs) ? (changes.place === undefined ? bubble.place : changes.place) : null };
 }
 
+// What moving a promise to another day writes. The first move is when the bonus goes. Moving back to its first day brings
+// it back, as if never moved (Tim, 2026-12-16), except on a make-up: Pick a new day counts as moved, so it never earns
+// one. A make-up is told by its link to the broken promise, or, once that's emptied, by moved_at set the moment it was made.
+export function movedTo(bubble: YourBubble, day: string, now: Date): { day: string; moved_at: Date | null } {
+  const madeUp =
+    bubble.makesUpForBubbleId !== null || (bubble.movedAt !== null && bubble.movedAt.getTime() === bubble.createdAt.getTime());
+  const back = day === bubble.firstDay && !madeUp;
+  return { day, moved_at: back ? null : (bubble.movedAt ?? now) };
+}
+
 // Writes the bubble's own fields (column names from this code only, values as parameters).
 export async function writeBubble(db: Db, id: string, fields: Record<string, unknown>): Promise<void> {
   const columns = Object.keys(fields);
@@ -164,16 +174,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           fields.counts_as = changes.countsAs;
           fields.promised_counts_as = promisedKindAfter({ day: bubble.day, promisedCountsAs: bubble.promisedCountsAs }, changes.countsAs, today);
         }
-        // The first move is when the bonus goes. Moving back to its first day brings it back, as if never moved (Tim,
-        // 2026-12-16), except on a make-up: Pick a new day counts as moved, so it never earns one. A make-up is told by
-        // its link to the broken promise, or, once that's emptied, by moved_at set the moment it was made.
-        if (moves) {
-          const madeUp =
-            bubble.makesUpForBubbleId !== null ||
-            (bubble.movedAt !== null && bubble.movedAt.getTime() === bubble.createdAt.getTime());
-          const back = changes.day === bubble.firstDay && !madeUp;
-          Object.assign(fields, { day: changes.day, moved_at: back ? null : (bubble.movedAt ?? now) });
-        }
+        if (moves && changes.day !== undefined) Object.assign(fields, movedTo(bubble, changes.day, now));
         await writeBubble(db, bubble.id, fields);
         const retimed = moves || (changes.time !== undefined && changes.time !== bubble.time);
         const to = { day: changes.day ?? bubble.day, time: changes.time === undefined ? bubble.time : changes.time };

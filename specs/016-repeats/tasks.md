@@ -27,7 +27,7 @@ Server
   - [x] **S3e.** What a repeat says:
     - [x] `GET /repeats/preview`, the tray's footer;
     - [x] `GET /regulars`, with how it's going.
-- [ ] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:
+- [x] **S4. Repeating promises** (`POST`, `GET`, `PATCH /regulars`, dates made on save and by the nightly job). Shows:
   Gym with June every Tue makes the Tuesdays in the next 7 days, once, even with two runs at once; each date's
   reminder follows the rule's Remind me; Every Tuesday from now keeps a moved date's day.
   - [x] **S4a.** `POST /regulars` saves a promise's rule and makes its first dates; the nightly job makes the later ones.
@@ -35,10 +35,11 @@ Server
   - [x] **S4c.** Each date's reminder follows the rule's Remind me.
   - [x] **S4d.** `PATCH /regulars/:id` for a promise: its words, time, place, kind and friends.
   - [x] **S4e.** The same with a new repeat (Tue to Thu).
-  - [ ] **S4f.** `fromBubbleId`: a saved promise becomes the first date.
+  - [x] **S4f.** `fromBubbleId`: a saved promise becomes the first date.
 - [ ] **S5. Skip, stop and the counts.** Shows: the second skip in a row answers `askToEnd`; Stop repeating keeps
   today's date and Undo brings the rest back; three Tuesdays kept, skipped and broken score like three hand-made
   promises (stars, streak, pips, rhythm).
+  - One date moved onto another of its repeat is refused (`PATCH /bubbles/:id`, 409 `same_rule_day`).
 - [ ] **S6. Coming up and Today** (`repeating`, one next date per rule, the `repeat` field). Shows: a daily reminder
   and a weekly promise each appear once in the next 2 weeks, and once under Repeating.
 - [ ] **S7. The chat** (`repeat-words.ts`, the card's `repeat`). Shows: "remind me every day at 9 to take vitamins"

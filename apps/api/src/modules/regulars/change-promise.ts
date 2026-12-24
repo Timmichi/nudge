@@ -69,11 +69,7 @@ export async function changePromises(
         ? {}
         : { counts_as: countsAs, promised_counts_as: promisedKindAfter({ day, promisedCountsAs: bubble.promisedCountsAs ?? bubble.countsAs }, countsAs, today) }),
     });
-    if (friendIds !== undefined) {
-      // On its day nobody is taken off, and a part already answered stays (specs/005-promises).
-      const staying = bubble.rows.flatMap((row) => (row.friend !== null && (day === today || row.state !== "open") ? [row.friend.id] : []));
-      await setFriends(db, person.id, bubble, [...new Set([...friendIds, ...staying])], today);
-    }
+    if (friendIds !== undefined) await setDateFriends(db, person.id, bubble, day, friendIds, today);
     const promise = { id: bubble.id, day, time: sent.time === undefined ? bubble.time : time };
     if (sent.remind !== undefined && !isDeepStrictEqual(remind, before.remind)) {
       await remindAgain(db, person.id, now, promise, choiceOn(day, remind, person.timeZone, now));
@@ -84,6 +80,13 @@ export async function changePromises(
   }
   await makeDates(db, person, today, now);
   return "changed";
+}
+
+// Who one date is with becomes `friendIds`; on its day nobody is taken off, and a part already answered stays
+// (specs/005-promises).
+export async function setDateFriends(db: Db, userId: string, bubble: YourBubble, day: string, friendIds: string[], today: string): Promise<void> {
+  const staying = bubble.rows.flatMap((row) => (row.friend !== null && (day === today || row.state !== "open") ? [row.friend.id] : []));
+  await setFriends(db, userId, bubble, [...new Set([...friendIds, ...staying])], today);
 }
 
 // Its promises still to keep, from today on, locked for the change. Today's, and one with a part already answered, stay
