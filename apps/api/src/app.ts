@@ -40,6 +40,7 @@ import type { ReminderStore } from "./modules/reminders/store.js";
 import type { ReminderAnswers } from "./modules/reminders/answers.js";
 import { reminderAnswerRoutes } from "./modules/reminders/answer-routes.js";
 import { deviceRoutes, type DeviceStore } from "./modules/reminders/devices.js";
+import { previewRoute } from "./modules/regulars/preview.js";
 import { regularRoutes } from "./modules/regulars/routes.js";
 import type { RegularStore } from "./modules/regulars/store.js";
 import type { Agent, AgentTraces } from "./modules/agent/agent.js";
@@ -208,6 +209,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       reminderAnswerRoutes(config.reminders, config.users, config.now, config.regulars)(signedIn);
       deviceRoutes(config.reminders, config.users)(signedIn);
+      previewRoute(config.users, config.now)(signedIn);
       if (config.regulars !== undefined) regularRoutes(config.regulars, config.users, config.now)(signedIn);
       if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now, readSoon));
       if (config.traces != null) traceRoutes(config.traces)(signedIn);

@@ -28404,6 +28404,408 @@ internal enum Operations {
             }
         }
     }
+    /// What a repeat will do, in words, before it's saved
+    ///
+    /// words is how it reads on a card (Mon, Wed, Fri). firstDay is the first date from today on: the next one when every time in times has passed today. line is the tray's footer (Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23.), or Repeats every day, starting … with no times. weekdays is needed with every week, monthDay with every month (else 400).
+    ///
+    /// - Remark: HTTP `GET /v1/repeats/preview`.
+    /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)`.
+    internal enum previewRepeat {
+        internal static let id: Swift.String = "previewRepeat"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query`.
+            internal struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query/every`.
+                internal enum everyPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case day = "day"
+                    case week = "week"
+                    case month = "month"
+                }
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query/every`.
+                internal var every: Operations.previewRepeat.Input.Query.everyPayload
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query/interval`.
+                internal var interval: Swift.Int?
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query/weekdays`.
+                internal var weekdays: [Swift.Int]?
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query/monthDay`.
+                internal var monthDay: Swift.Int?
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query/startsOn`.
+                internal var startsOn: Swift.String
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/query/times`.
+                internal var times: [Swift.String]?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - every:
+                ///   - interval:
+                ///   - weekdays:
+                ///   - monthDay:
+                ///   - startsOn:
+                ///   - times:
+                internal init(
+                    every: Operations.previewRepeat.Input.Query.everyPayload,
+                    interval: Swift.Int? = nil,
+                    weekdays: [Swift.Int]? = nil,
+                    monthDay: Swift.Int? = nil,
+                    startsOn: Swift.String,
+                    times: [Swift.String]? = nil
+                ) {
+                    self.every = every
+                    self.interval = interval
+                    self.weekdays = weekdays
+                    self.monthDay = monthDay
+                    self.startsOn = startsOn
+                    self.times = times
+                }
+            }
+            internal var query: Operations.previewRepeat.Input.Query
+            /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.previewRepeat.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.previewRepeat.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.previewRepeat.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            internal init(
+                query: Operations.previewRepeat.Input.Query,
+                headers: Operations.previewRepeat.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/200/content/json/words`.
+                        internal var words: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/200/content/json/firstDay`.
+                        internal var firstDay: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/200/content/json/line`.
+                        internal var line: Swift.String
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - words:
+                        ///   - firstDay:
+                        ///   - line:
+                        internal init(
+                            words: Swift.String,
+                            firstDay: Swift.String,
+                            line: Swift.String
+                        ) {
+                            self.words = words
+                            self.firstDay = firstDay
+                            self.line = line
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case words
+                            case firstDay
+                            case line
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/200/content/application\/json`.
+                    case json(Operations.previewRepeat.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.previewRepeat.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.previewRepeat.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.previewRepeat.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.previewRepeat.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.previewRepeat.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/400/content/json/error`.
+                        internal var error: Operations.previewRepeat.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.previewRepeat.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/400/content/application\/json`.
+                    case json(Operations.previewRepeat.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.previewRepeat.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.previewRepeat.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.previewRepeat.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.previewRepeat.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.previewRepeat.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/401/content/json/error`.
+                        internal var error: Operations.previewRepeat.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.previewRepeat.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/401/content/application\/json`.
+                    case json(Operations.previewRepeat.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.previewRepeat.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.previewRepeat.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.previewRepeat.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.previewRepeat.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.previewRepeat.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/404/content/json/error`.
+                        internal var error: Operations.previewRepeat.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.previewRepeat.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/repeats/preview/GET/responses/404/content/application\/json`.
+                    case json(Operations.previewRepeat.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.previewRepeat.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.previewRepeat.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.previewRepeat.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.previewRepeat.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.previewRepeat.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Make a repeating reminder
     ///
     /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend or the reminder isn't yours, or the reminder is a promise's or deleted.

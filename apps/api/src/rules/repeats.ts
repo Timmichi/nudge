@@ -4,6 +4,7 @@
 import { weekdayOf } from "./day-words.js";
 import { allToCome, promiseMoment, type Ping } from "./reminders.js";
 import { addDays, dayNumber } from "./today.js";
+import { clockWord, onDay } from "./words.js";
 
 // `startsOn` is the first date asked for; the first one made is the first the repeat names on or after it. `endsOn` is
 // the last day it can fall on (null: never ends). Weekdays are 0 Sunday to 6 Saturday.
@@ -104,4 +105,17 @@ export function repeatWords(repeat: Repeat): string {
   if (days.length === 7) return "Every day";
   if (names === "Mon, Tue, Wed, Thu, Fri") return "Weekdays";
   return days.length === 1 ? `Every ${names}` : names;
+}
+
+// "A", "A and B", "A, B and C".
+const listed = (names: string): string => names.replace(/, (?=[^,]*$)/, " and ");
+
+// The Repeats tray's footer, what saving will do: "Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23." `times`
+// are its pings' clock times; with none, "Repeats every Tue, starting Tue, Dec 22."
+export function previewLine(repeat: Repeat, times: string[], firstDay: string): string {
+  const words = listed(repeatWords(repeat));
+  const days = words.startsWith("Every") ? words.replace("Every", "every") : `on ${words.replace("Weekdays", "weekdays")}`;
+  const clock = listed([...new Set(times)].sort().map(clockWord).join(", "));
+  const start = onDay(firstDay, { weekday: "short", month: "short", day: "numeric" });
+  return `${clock === "" ? "Repeats" : `Pings at ${clock}`} ${days}, starting ${start}.`;
 }

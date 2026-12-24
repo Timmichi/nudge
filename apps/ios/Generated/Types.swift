@@ -440,6 +440,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/devices`.
     /// - Remark: Generated from `#/paths//v1/devices/post(saveDevice)`.
     func saveDevice(_ input: Operations.saveDevice.Input) async throws -> Operations.saveDevice.Output
+    /// What a repeat will do, in words, before it's saved
+    ///
+    /// words is how it reads on a card (Mon, Wed, Fri). firstDay is the first date from today on: the next one when every time in times has passed today. line is the tray's footer (Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23.), or Repeats every day, starting … with no times. weekdays is needed with every week, monthDay with every month (else 400).
+    ///
+    /// - Remark: HTTP `GET /v1/repeats/preview`.
+    /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)`.
+    func previewRepeat(_ input: Operations.previewRepeat.Input) async throws -> Operations.previewRepeat.Output
     /// Make a repeating reminder
     ///
     /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). fromReminderId is a saved reminder that becomes the first date, with everything sent here in place of its own; today's stays today's, also after its ping. 400 past_day when it starts before today, bad_request when it ends before its first date, or the reminder is done or already repeats; 404 when the friend or the reminder isn't yours, or the reminder is a promise's or deleted.
@@ -1577,6 +1584,21 @@ extension APIProtocol {
         try await saveDevice(Operations.saveDevice.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// What a repeat will do, in words, before it's saved
+    ///
+    /// words is how it reads on a card (Mon, Wed, Fri). firstDay is the first date from today on: the next one when every time in times has passed today. line is the tray's footer (Pings at 9 AM on Mon, Wed and Fri, starting Wed, Dec 23.), or Repeats every day, starting … with no times. weekdays is needed with every week, monthDay with every month (else 400).
+    ///
+    /// - Remark: HTTP `GET /v1/repeats/preview`.
+    /// - Remark: Generated from `#/paths//v1/repeats/preview/get(previewRepeat)`.
+    internal func previewRepeat(
+        query: Operations.previewRepeat.Input.Query,
+        headers: Operations.previewRepeat.Input.Headers = .init()
+    ) async throws -> Operations.previewRepeat.Output {
+        try await previewRepeat(Operations.previewRepeat.Input(
+            query: query,
+            headers: headers
         ))
     }
     /// Make a repeating reminder
