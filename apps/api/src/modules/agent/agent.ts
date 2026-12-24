@@ -256,6 +256,11 @@ async function pinnedBubble(pool: pg.Pool, userId: string, id: string): Promise<
   return bubble === undefined ? null : JSON.stringify(bubble);
 }
 
+// The friends on a bubble of yours.
+async function friendsOn(pool: pg.Pool, userId: string, bubbleId: string): Promise<string[]> {
+  const found = await pool.query<{ friend_id: string }>("select friend_id from bubble_members where user_id = $1 and bubble_id = $2 and friend_id is not null", [userId, bubbleId]);
+  return found.rows.map((r) => r.friend_id);
+}
 
 // The off switches (specs/010-nudge-agent, "Off switches"; Railway variables, no deploy needed): AGENT_ENABLED=false
 // turns all of it off, and AGENT_JOBS, when set, lists the jobs left on (tell, ideas, draft, tidy, read: Notes'
@@ -354,18 +359,16 @@ export function createAgent(
   };
 
   // The answer with what Nudge looked at: its look-ups, the friends whose notes went with the message, and the day
-  // code checked. A new answer's `keep` saves whose notes went. The lines are extra: a problem with them never loses
-  // the answer itself.
+  // code checked. The lines are extra: a problem with them never loses the answer itself.
   async function withLooked(
     userId: string,
     told: Told,
-    about: { looks: () => Looked[] | Promise<Looked[]>; noted: string[]; yours: StoredFriend[]; today: string },
-    keep?: () => Promise<void>,
+    about: { looks: () => Looked[] | Promise<Looked[]>; noted: (told: Told & { outcome: "answered" }) => string[] | Promise<string[]>; yours: StoredFriend[]; today: string },
   ): Promise<AgentAnswer> {
     if (told.outcome !== "answered") return told;
     try {
-      await keep?.();
-      return { ...told, looked: await lookedAt(pool, userId, { told, looks: await about.looks(), noted: about.noted, friends: about.yours, today: about.today }) };
+      const noted = await about.noted(told);
+      return { ...told, looked: await lookedAt(pool, userId, { told, looks: await about.looks(), noted, friends: about.yours, today: about.today }) };
     } catch (error) {
       // The error's name only: its message can hold the answer's words.
       ai?.report("The looked lines failed", error instanceof Error ? error.name : "unknown");
@@ -373,7 +376,7 @@ export function createAgent(
     }
   }
 
-  // Keeps only the ids of the friends whose notes went, so a resend never says it looked at notes added since. The
+  // Keeps only the ids of the friends with a notes line, so a resend never says it looked at notes added since. The
   // lines themselves hold your promises' words, and the answer's log holds masked words only (from review of #815).
   async function keepNoted(userId: string, actionId: string, noted: string[]): Promise<void> {
     await pool.query(
@@ -392,7 +395,7 @@ export function createAgent(
       const { noted = [], ...told } = resent;
       const [yours, today] = [await friends.list(userId, user.timeZone), todayFor(user, now).date];
       const looks = async () => keptLookLines(await keptLooks(pool, userId, message.actionId), yours, today);
-      return withLooked(userId, told, { looks, noted, yours, today });
+      return withLooked(userId, told, { looks, noted: () => noted, yours, today });
     }
     const stopped = await gate(pool, userId, now, message.text, on.tell && ai !== null);
     if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
@@ -422,9 +425,15 @@ export function createAgent(
     };
     const keep = traces === null ? undefined : (trace: TellTrace) => { traces.keep(userId, message.actionId, trace); };
     let looked: Look[] = [];
-    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran) => { looked = ran; });
-    const noted = notedFriends(about);
-    return withLooked(userId, told, { looks: () => lookLines(looked, yours, today), noted, yours, today }, () => keepNoted(userId, message.actionId, noted));
+    let used: string[] = [];
+    const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran, notesOf) => { looked = ran; used = notesOf; });
+    const noted = async (answered: Told & { outcome: "answered" }) => {
+      const pinnedFriends = message.pinnedId === undefined ? [] : await friendsOn(pool, userId, message.pinnedId);
+      const ids = notedFriends(about, answered, { named: [...mentionedIn(`${message.text}\n${answered.line}`, yours).map((f) => f.id), ...pinnedFriends], used });
+      await keepNoted(userId, message.actionId, ids);
+      return ids;
+    };
+    return withLooked(userId, told, { looks: () => lookLines(looked, yours, today), noted, yours, today });
   }
 
   // Your friends, the one the message is about, and what's sent about the friends the chat is about.
