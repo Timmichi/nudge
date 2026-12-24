@@ -262,8 +262,17 @@ struct RemindersTray: View {
     private func changeDay(_ reminder: ReminderItem) {
         closePeek()
         finishChanging()
-        guard let opened = TrayPicking(opening: reminder, part: .day) else { return }
-        withAnimation(NudgeMotion.keyboard()) { picking = opened }
+        openPicker(reminder, .day)
+    }
+
+    /// The small tray on the reminder's time or day, once an Undo on its way has its answer.
+    private func openPicker(_ reminder: ReminderItem, _ part: TrayPicking.Opening) {
+        // One open for something else goes at once, so it isn't what the wait finds open.
+        endPicking()
+        store.onceSaved(reminder, busy: busy) { reminder in
+            guard let opened = TrayPicking(opening: reminder, part: part) else { return }
+            withAnimation(NudgeMotion.keyboard()) { picking = opened }
+        }
     }
 
     private func close() {
@@ -278,13 +287,12 @@ struct RemindersTray: View {
         switch part {
         case .card:
             endPicking()
-            openCard(reminder)
+            // Once the row's own changes are saved too.
+            store.onceSaved(reminder, after: saves[reminder.id], busy: busy) { store.editReminder($0) }
         case .words:
             endPicking()
             changing = (reminder, sent[reminder.id] ?? reminder.what)
-        case .time:
-            guard let opened = TrayPicking(opening: reminder, part: .time) else { return }
-            withAnimation(NudgeMotion.keyboard()) { picking = opened }
+        case .time: openPicker(reminder, .time)
         case .who:
             withAnimation(NudgeMotion.keyboard()) { picking = TrayPicking(opening: reminder, part: .who) }
         }
@@ -322,18 +330,8 @@ struct RemindersTray: View {
         }
     }
 
-    /// The pencil's card, once the row's own changes are saved, so it opens on the reminder as saved (from
-    /// /code-review). It doesn't open when one couldn't be saved (the pill says so, with Try again), when the reminder
-    /// has left the tray, or when something else was opened meanwhile.
-    private func openCard(_ reminder: ReminderItem) {
-        guard let saving = saves[reminder.id] else { return store.editReminder(reminder) }
-        Task {
-            guard await saving.value, chrome.trayOpen, store.sheet == nil, changing == nil, picking == nil,
-                peeking == nil, let now = store.board?.reminders.first(where: { $0.id == reminder.id && !$0.done })
-            else { return }
-            store.editReminder(now)
-        }
-    }
+    /// Something else was opened while a tap waited, or the tray has closed.
+    private var busy: Bool { !chrome.trayOpen || changing != nil || picking != nil || peeking != nil }
 }
 
 /// One row, with the motion prototype's swipes (Tim, 2026-12-21 and 2026-12-22): swiped right, the row fills with green
