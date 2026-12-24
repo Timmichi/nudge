@@ -17,7 +17,7 @@ Server
   9 AM" makes one reminder a day, once, even with two runs at once; a done one stays done; a missed one leaves the tray
   with no `daysLate`; Stop repeating; B gets 404.
   - [x] **S3a.** The nightly job makes each rule's dates.
-  - [ ] **S3b.** `POST /regulars` saves a rule and makes its first dates.
+  - [x] **S3b.** `POST /regulars` saves a rule and makes its first dates.
   - [ ] **S3c.** The tray, Coming up and Done know a repeating reminder.
   - [ ] **S3d.** `PATCH`, Stop repeating and its Undo.
   - [ ] **S3e.** `GET /repeats/preview`, and `GET /regulars` with how it's going.

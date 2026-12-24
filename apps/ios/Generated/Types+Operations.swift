@@ -28400,6 +28400,548 @@ internal enum Operations {
             }
         }
     }
+    /// Make a repeating reminder
+    ///
+    /// Makes one reminder for each date the repeat names, up to 7 days ahead; the nightly job makes the later ones. repeat needs weekdays with every week, and monthDay with every month. A ping is some days before the date at a clock time; remind.pings left out is one ping at time, or none without a time. Saved after today's last ping, it starts on its next date, and repeat.startsOn says which. A resend with the same actionId answers the repeat already made (200). 400 past_day when it starts before today, bad_request when it ends before its first date; 404 when the friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/regulars`.
+    /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)`.
+    internal enum makeRegular {
+        internal static let id: Swift.String = "makeRegular"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/regulars/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.makeRegular.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.makeRegular.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.makeRegular.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/actionId`.
+                    internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/makes`.
+                    internal enum makesPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case reminder = "reminder"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/makes`.
+                    internal var makes: Operations.makeRegular.Input.Body.jsonPayload.makesPayload
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/friendIds`.
+                    internal var friendIds: [Swift.String]
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/text`.
+                    internal var text: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/details`.
+                    internal var details: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/time`.
+                    internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/repeat`.
+                    internal var _repeat: Components.Schemas.RepeatInput
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind`.
+                    internal struct remindPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind/on`.
+                        internal var on: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind/pingsPayload`.
+                        internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind/pingsPayload/daysBefore`.
+                            internal var daysBefore: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind/pingsPayload/time`.
+                            internal var time: Swift.String
+                            /// Creates a new `pingsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - daysBefore:
+                            ///   - time:
+                            internal init(
+                                daysBefore: Swift.Int,
+                                time: Swift.String
+                            ) {
+                                self.daysBefore = daysBefore
+                                self.time = time
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case daysBefore
+                                case time
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind/pings`.
+                        internal typealias pingsPayload = [Operations.makeRegular.Input.Body.jsonPayload.remindPayload.pingsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind/pings`.
+                        internal var pings: Operations.makeRegular.Input.Body.jsonPayload.remindPayload.pingsPayload?
+                        /// Creates a new `remindPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - on:
+                        ///   - pings:
+                        internal init(
+                            on: Swift.Bool,
+                            pings: Operations.makeRegular.Input.Body.jsonPayload.remindPayload.pingsPayload? = nil
+                        ) {
+                            self.on = on
+                            self.pings = pings
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case on
+                            case pings
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/json/remind`.
+                    internal var remind: Operations.makeRegular.Input.Body.jsonPayload.remindPayload?
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - actionId:
+                    ///   - makes:
+                    ///   - friendIds:
+                    ///   - text:
+                    ///   - details:
+                    ///   - time:
+                    ///   - _repeat:
+                    ///   - remind:
+                    internal init(
+                        actionId: Swift.String,
+                        makes: Operations.makeRegular.Input.Body.jsonPayload.makesPayload,
+                        friendIds: [Swift.String],
+                        text: Swift.String,
+                        details: Swift.String? = nil,
+                        time: Swift.String? = nil,
+                        _repeat: Components.Schemas.RepeatInput,
+                        remind: Operations.makeRegular.Input.Body.jsonPayload.remindPayload? = nil
+                    ) {
+                        self.actionId = actionId
+                        self.makes = makes
+                        self.friendIds = friendIds
+                        self.text = text
+                        self.details = details
+                        self.time = time
+                        self._repeat = _repeat
+                        self.remind = remind
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case actionId
+                        case makes
+                        case friendIds
+                        case text
+                        case details
+                        case time
+                        case _repeat = "repeat"
+                        case remind
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/regulars/POST/requestBody/content/application\/json`.
+                case json(Operations.makeRegular.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.makeRegular.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                headers: Operations.makeRegular.Input.Headers = .init(),
+                body: Operations.makeRegular.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/200/content/json/regular`.
+                        internal var regular: Components.Schemas.Regular
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/200/content/json/dates`.
+                        internal var dates: [Swift.String]
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - regular:
+                        ///   - dates:
+                        internal init(
+                            regular: Components.Schemas.Regular,
+                            dates: [Swift.String]
+                        ) {
+                            self.regular = regular
+                            self.dates = dates
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case regular
+                            case dates
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/200/content/application\/json`.
+                    case json(Operations.makeRegular.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.makeRegular.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.makeRegular.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.makeRegular.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.makeRegular.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.makeRegular.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/201/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/201/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/201/content/json/regular`.
+                        internal var regular: Components.Schemas.Regular
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/201/content/json/dates`.
+                        internal var dates: [Swift.String]
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - regular:
+                        ///   - dates:
+                        internal init(
+                            regular: Components.Schemas.Regular,
+                            dates: [Swift.String]
+                        ) {
+                            self.regular = regular
+                            self.dates = dates
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case regular
+                            case dates
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/201/content/application\/json`.
+                    case json(Operations.makeRegular.Output.Created.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.makeRegular.Output.Created.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.makeRegular.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.makeRegular.Output.Created.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.makeRegular.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            internal var created: Operations.makeRegular.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                            case past_day = "past_day"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/400/content/json/error`.
+                        internal var error: Operations.makeRegular.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.makeRegular.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/400/content/application\/json`.
+                    case json(Operations.makeRegular.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.makeRegular.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.makeRegular.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.makeRegular.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.makeRegular.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.makeRegular.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/401/content/json/error`.
+                        internal var error: Operations.makeRegular.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.makeRegular.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/401/content/application\/json`.
+                    case json(Operations.makeRegular.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.makeRegular.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.makeRegular.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.makeRegular.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.makeRegular.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.makeRegular.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/404/content/json/error`.
+                        internal var error: Operations.makeRegular.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.makeRegular.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/regulars/POST/responses/404/content/application\/json`.
+                    case json(Operations.makeRegular.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.makeRegular.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.makeRegular.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.makeRegular.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/regulars/post(makeRegular)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.makeRegular.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.makeRegular.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.

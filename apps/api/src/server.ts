@@ -24,6 +24,7 @@ import { createReminderStore } from "./modules/reminders/store.js";
 import { createReminderAnswers } from "./modules/reminders/answers.js";
 import { createDeviceStore } from "./modules/reminders/devices.js";
 import { topUpDates } from "./modules/regulars/dates.js";
+import { createRegularStore } from "./modules/regulars/store.js";
 import { apns, apnsKeyFrom } from "./modules/reminders/apns.js";
 import { sendPings } from "./modules/reminders/pings.js";
 import { sendOwnNotes } from "./modules/reminders/own-notes.js";
@@ -103,6 +104,7 @@ const app = buildApp(
     bubbles: createBubbleStore(pool, ai),
     notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createCloseFinder(pool, voyage, closeFailed), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
+    regulars: createRegularStore(pool),
     agent: createAgent(pool, ai, {
       on: { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") },
       friends,

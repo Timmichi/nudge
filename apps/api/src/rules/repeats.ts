@@ -2,7 +2,7 @@
 // rule that makes one promise or reminder for each date. Pure: days are Nudge days (YYYY-MM-DD, rules/day.ts), so a
 // clock change or a flight never moves a date; only the caller's "today" knows the time zone.
 import { weekdayOf } from "./day-words.js";
-import { promiseMoment, type Ping } from "./reminders.js";
+import { allToCome, promiseMoment, type Ping } from "./reminders.js";
 import { addDays, dayNumber } from "./today.js";
 
 // `startsOn` is the first date asked for; the first one made is the first the repeat names on or after it. `endsOn` is
@@ -72,6 +72,16 @@ export function pingsOn(day: string, { time, on, pings }: Remind): Ping[] {
   if (!on) return [];
   const own = pings ?? (time === null ? [] : [{ daysBefore: 0, time }]);
   return own.map((ping) => promiseMoment(addDays(day, -ping.daysBefore), ping.time));
+}
+
+// A repeating reminder as it is saved at `now`. After today's last ping it starts on its next date ("Every day at 9",
+// saved at 10 AM, starts tomorrow), and Every 2 weeks counts from there. null when it names no date before it ends.
+export function startingFrom(repeat: Repeat, remind: Remind, timeZone: string, today: string, now: Date): Repeat | null {
+  const pings = datesBetween(repeat, today, today).flatMap((day) => pingsOn(day, remind));
+  const tooLate = pings.length > 0 && pings.every((ping) => !allToCome(timeZone, [ping], now));
+  const first = nextDate(repeat, tooLate ? addDays(today, 1) : today);
+  if (first === null) return null;
+  return tooLate ? { ...repeat, startsOn: first } : repeat;
 }
 
 const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

@@ -649,6 +649,178 @@ extension Components {
                 case daysLate
             }
         }
+        /// - Remark: Generated from `#/components/schemas/RepeatInput`.
+        internal struct RepeatInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RepeatInput/every`.
+            internal enum everyPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case day = "day"
+                case week = "week"
+                case month = "month"
+            }
+            /// - Remark: Generated from `#/components/schemas/RepeatInput/every`.
+            internal var every: Components.Schemas.RepeatInput.everyPayload
+            /// - Remark: Generated from `#/components/schemas/RepeatInput/interval`.
+            internal var interval: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/RepeatInput/weekdays`.
+            internal var weekdays: [Swift.Int]?
+            /// - Remark: Generated from `#/components/schemas/RepeatInput/monthDay`.
+            internal var monthDay: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/RepeatInput/startsOn`.
+            internal var startsOn: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RepeatInput/endsOn`.
+            internal var endsOn: Swift.String?
+            /// Creates a new `RepeatInput`.
+            ///
+            /// - Parameters:
+            ///   - every:
+            ///   - interval:
+            ///   - weekdays:
+            ///   - monthDay:
+            ///   - startsOn:
+            ///   - endsOn:
+            internal init(
+                every: Components.Schemas.RepeatInput.everyPayload,
+                interval: Swift.Int? = nil,
+                weekdays: [Swift.Int]? = nil,
+                monthDay: Swift.Int? = nil,
+                startsOn: Swift.String,
+                endsOn: Swift.String? = nil
+            ) {
+                self.every = every
+                self.interval = interval
+                self.weekdays = weekdays
+                self.monthDay = monthDay
+                self.startsOn = startsOn
+                self.endsOn = endsOn
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case every
+                case interval
+                case weekdays
+                case monthDay
+                case startsOn
+                case endsOn
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RegularInput`.
+        internal struct RegularInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RegularInput/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RegularInput/friendIds`.
+            internal var friendIds: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/RegularInput/text`.
+            internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RegularInput/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RegularInput/time`.
+            internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RegularInput/repeat`.
+            internal var _repeat: Components.Schemas.RepeatInput
+            /// - Remark: Generated from `#/components/schemas/RegularInput/words`.
+            internal var words: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RegularInput/next`.
+            internal var next: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RegularInput/remind`.
+            internal struct remindPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RegularInput/remind/on`.
+                internal var on: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/RegularInput/remind/pingsPayload`.
+                internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/RegularInput/remind/pingsPayload/daysBefore`.
+                    internal var daysBefore: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/RegularInput/remind/pingsPayload/time`.
+                    internal var time: Swift.String
+                    /// Creates a new `pingsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - daysBefore:
+                    ///   - time:
+                    internal init(
+                        daysBefore: Swift.Int,
+                        time: Swift.String
+                    ) {
+                        self.daysBefore = daysBefore
+                        self.time = time
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case daysBefore
+                        case time
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/RegularInput/remind/pings`.
+                internal typealias pingsPayload = [Components.Schemas.RegularInput.remindPayload.pingsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/RegularInput/remind/pings`.
+                internal var pings: Components.Schemas.RegularInput.remindPayload.pingsPayload?
+                /// Creates a new `remindPayload`.
+                ///
+                /// - Parameters:
+                ///   - on:
+                ///   - pings:
+                internal init(
+                    on: Swift.Bool,
+                    pings: Components.Schemas.RegularInput.remindPayload.pingsPayload? = nil
+                ) {
+                    self.on = on
+                    self.pings = pings
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case on
+                    case pings
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RegularInput/remind`.
+            internal var remind: Components.Schemas.RegularInput.remindPayload
+            /// - Remark: Generated from `#/components/schemas/RegularInput/endedAt`.
+            internal var endedAt: Swift.String?
+            /// Creates a new `RegularInput`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - friendIds:
+            ///   - text:
+            ///   - details:
+            ///   - time:
+            ///   - _repeat:
+            ///   - words:
+            ///   - next:
+            ///   - remind:
+            ///   - endedAt:
+            internal init(
+                id: Swift.String,
+                friendIds: [Swift.String],
+                text: Swift.String,
+                details: Swift.String,
+                time: Swift.String? = nil,
+                _repeat: Components.Schemas.RepeatInput,
+                words: Swift.String,
+                next: Swift.String? = nil,
+                remind: Components.Schemas.RegularInput.remindPayload,
+                endedAt: Swift.String? = nil
+            ) {
+                self.id = id
+                self.friendIds = friendIds
+                self.text = text
+                self.details = details
+                self.time = time
+                self._repeat = _repeat
+                self.words = words
+                self.next = next
+                self.remind = remind
+                self.endedAt = endedAt
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case friendIds
+                case text
+                case details
+                case time
+                case _repeat = "repeat"
+                case words
+                case next
+                case remind
+                case endedAt
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/AgentAnswerInput`.
         internal struct AgentAnswerInput: Codable, Hashable, Sendable {
             /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
@@ -1669,6 +1841,178 @@ extension Components {
                 case on
                 case done
                 case daysLate
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Repeat`.
+        internal struct Repeat: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Repeat/every`.
+            internal enum everyPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case day = "day"
+                case week = "week"
+                case month = "month"
+            }
+            /// - Remark: Generated from `#/components/schemas/Repeat/every`.
+            internal var every: Components.Schemas.Repeat.everyPayload
+            /// - Remark: Generated from `#/components/schemas/Repeat/interval`.
+            internal var interval: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Repeat/weekdays`.
+            internal var weekdays: [Swift.Int]?
+            /// - Remark: Generated from `#/components/schemas/Repeat/monthDay`.
+            internal var monthDay: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Repeat/startsOn`.
+            internal var startsOn: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Repeat/endsOn`.
+            internal var endsOn: Swift.String?
+            /// Creates a new `Repeat`.
+            ///
+            /// - Parameters:
+            ///   - every:
+            ///   - interval:
+            ///   - weekdays:
+            ///   - monthDay:
+            ///   - startsOn:
+            ///   - endsOn:
+            internal init(
+                every: Components.Schemas.Repeat.everyPayload,
+                interval: Swift.Int? = nil,
+                weekdays: [Swift.Int]? = nil,
+                monthDay: Swift.Int? = nil,
+                startsOn: Swift.String,
+                endsOn: Swift.String? = nil
+            ) {
+                self.every = every
+                self.interval = interval
+                self.weekdays = weekdays
+                self.monthDay = monthDay
+                self.startsOn = startsOn
+                self.endsOn = endsOn
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case every
+                case interval
+                case weekdays
+                case monthDay
+                case startsOn
+                case endsOn
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Regular`.
+        internal struct Regular: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Regular/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Regular/friendIds`.
+            internal var friendIds: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/Regular/text`.
+            internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Regular/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Regular/time`.
+            internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Regular/repeat`.
+            internal var _repeat: Components.Schemas.Repeat
+            /// - Remark: Generated from `#/components/schemas/Regular/words`.
+            internal var words: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Regular/next`.
+            internal var next: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Regular/remind`.
+            internal struct remindPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Regular/remind/on`.
+                internal var on: Swift.Bool
+                /// - Remark: Generated from `#/components/schemas/Regular/remind/pingsPayload`.
+                internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/Regular/remind/pingsPayload/daysBefore`.
+                    internal var daysBefore: Swift.Int
+                    /// - Remark: Generated from `#/components/schemas/Regular/remind/pingsPayload/time`.
+                    internal var time: Swift.String
+                    /// Creates a new `pingsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - daysBefore:
+                    ///   - time:
+                    internal init(
+                        daysBefore: Swift.Int,
+                        time: Swift.String
+                    ) {
+                        self.daysBefore = daysBefore
+                        self.time = time
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case daysBefore
+                        case time
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/Regular/remind/pings`.
+                internal typealias pingsPayload = [Components.Schemas.Regular.remindPayload.pingsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/Regular/remind/pings`.
+                internal var pings: Components.Schemas.Regular.remindPayload.pingsPayload?
+                /// Creates a new `remindPayload`.
+                ///
+                /// - Parameters:
+                ///   - on:
+                ///   - pings:
+                internal init(
+                    on: Swift.Bool,
+                    pings: Components.Schemas.Regular.remindPayload.pingsPayload? = nil
+                ) {
+                    self.on = on
+                    self.pings = pings
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case on
+                    case pings
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Regular/remind`.
+            internal var remind: Components.Schemas.Regular.remindPayload
+            /// - Remark: Generated from `#/components/schemas/Regular/endedAt`.
+            internal var endedAt: Swift.String?
+            /// Creates a new `Regular`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - friendIds:
+            ///   - text:
+            ///   - details:
+            ///   - time:
+            ///   - _repeat:
+            ///   - words:
+            ///   - next:
+            ///   - remind:
+            ///   - endedAt:
+            internal init(
+                id: Swift.String,
+                friendIds: [Swift.String],
+                text: Swift.String,
+                details: Swift.String,
+                time: Swift.String? = nil,
+                _repeat: Components.Schemas.Repeat,
+                words: Swift.String,
+                next: Swift.String? = nil,
+                remind: Components.Schemas.Regular.remindPayload,
+                endedAt: Swift.String? = nil
+            ) {
+                self.id = id
+                self.friendIds = friendIds
+                self.text = text
+                self.details = details
+                self.time = time
+                self._repeat = _repeat
+                self.words = words
+                self.next = next
+                self.remind = remind
+                self.endedAt = endedAt
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case friendIds
+                case text
+                case details
+                case time
+                case _repeat = "repeat"
+                case words
+                case next
+                case remind
+                case endedAt
             }
         }
         /// - Remark: Generated from `#/components/schemas/AgentAnswer`.

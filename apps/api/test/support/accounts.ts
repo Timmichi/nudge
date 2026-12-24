@@ -20,6 +20,7 @@ import { createPageSaver } from "../../src/modules/notes/save-page.js";
 import { createReminderStore } from "../../src/modules/reminders/store.js";
 import { createReminderAnswers } from "../../src/modules/reminders/answers.js";
 import { createDeviceStore } from "../../src/modules/reminders/devices.js";
+import { createRegularStore } from "../../src/modules/regulars/store.js";
 import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { pretendDays } from "../../src/modules/nudges/pretend-days.js";
 import { checkInStore } from "../../src/modules/checkin/store.js";
@@ -143,6 +144,7 @@ export async function testAccounts(
     bubbles: createBubbleStore(pool, ai),
     notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createCloseFinder(pool, voyage, (message, reason) => reported.push([message, reason])), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
+    regulars: createRegularStore(pool),
     // On, with Anthropic faked by `ai` (or none: the agent is off).
     agent: createAgent(pool, ai, {
       on: { tell: true, tidy: true },
