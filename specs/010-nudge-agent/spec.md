@@ -566,7 +566,9 @@ show how many messages use them (`look_up` rows). To check against the first eva
   the chat grows out of what you opened it from, in one motion: the light open first, then the sheet rising from the
   box when you send (section "The chat feels like an agent", above). Done, or a drag down from its top, shrinks it back into the pill or orb as
   the keyboard goes down. Opening, it covers the box from the first frame, also as the box rides down with the
-  keyboard; closing, its ＋ chips and its box go at once, so they never show beside Today's. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
+  keyboard; closing, its ＋ chips and its box go at once, so they never show beside Today's. The ＋ chips do what Today's do:
+  the chat closes, and the promise card, the reminder card or a blank note opens, with the keyboard up. What was in the
+  chat's box is still there when you open it again. With Reduce Motion it fades in and out. The one-time OK before Nudge uses AI (decision 8)
   puts the keyboard away, so your words and the card both show.
 - **Dragging the keyboard away** (Tim, 2026-12-23): once a drag down has moved the chat a little (12 points), the
   keyboard, the box and the ＋ chips glide down together, and the keyboard never covers the box. The chat's
