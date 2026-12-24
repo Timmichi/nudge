@@ -30,6 +30,8 @@ struct NotePageView: View {
     @State private var said: String?
     /// The friend or day tray a chip's menu opened.
     @State private var tray: NoteLineTray.Pick?
+    /// How far under the words the row of who it's about and its dates ends.
+    @State private var below: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -134,9 +136,17 @@ struct NotePageView: View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             NoteDayLabel(NoteDays.label(store.day, today: NudgeDay.of(.now)), saved: store.isSaved)
                 .animation(NudgeMotion.settle, value: store.isSaved)
-            NoteField(page: store, typing: $typing, keyboard: keyboard, grown: grown).limited(words, to: limit)
-            LimitCounter(text: store.text, limit: limit)
-            about
+            NoteField(page: store, typing: $typing, keyboard: keyboard, grown: grown, below: below)
+                .limited(words, to: limit)
+            VStack(alignment: .leading, spacing: NudgeSpace.m) {
+                LimitCounter(text: store.text, limit: limit)
+                about
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                below = $0 + NudgeSpace.m
+            }
             // The empty room under a short note: a tap goes on writing it.
             Color.clear.frame(height: 200).contentShape(Rectangle()).accessibilityHidden(true)
                 .onTapGesture { typing = true }

@@ -29,6 +29,9 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
   are sent later.
 - **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
   at its right and its date under it, no name tags.
+- **The line you type on stays above the mic and Done.** On the note's last line its tags stay there too, when there's
+  room for both. A tap higher up never moves the page, and neither does a new tag or a line from another phone while
+  you read further up.
 - **A long note is cut short with "More".** Tap any note to read or change it on its own page.
 - **Delete a note** from its ··· menu, or swipe its row left, the same swipe as a reminder's. "Deleted · In Recently
   deleted for 30 days" offers Undo.

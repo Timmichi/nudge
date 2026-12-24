@@ -75,12 +75,26 @@ import Testing
 
     /// The cursor is on the page's visible part, above the keyboard.
     var cursorIsInSight: Bool {
-        guard let field, let cursor = field.selectedTextRange?.end,
-            let page = sequence(first: field.superview, next: \.?.superview).lazy.compactMap({ $0 as? UIScrollView })
-                .first
-        else { return false }
-        return page.bounds.inset(by: page.adjustedContentInset).contains(
-            field.convert(field.caretRect(for: cursor), to: page))
+        guard let field, let cursor = field.selectedTextRange?.end else { return false }
+        return isInSight(field.caretRect(for: cursor))
+    }
+
+    /// The row under the words, who it's about and its dates, is there too.
+    var rowIsInSight: Bool {
+        guard let field, field.below > 30 else { return false }
+        return isInSight(CGRect(x: 0, y: field.bounds.maxY, width: 1, height: field.below))
+    }
+
+    private func isInSight(_ part: CGRect) -> Bool {
+        guard let field, let scroll else { return false }
+        // Rounding: two sums of the same heights can end a hair apart.
+        return scroll.bounds.inset(by: scroll.adjustedContentInset).insetBy(dx: 0, dy: -0.01)
+            .contains(field.convert(part, to: scroll))
+    }
+
+    /// What scrolls the page.
+    var scroll: UIScrollView? {
+        sequence(first: field?.superview, next: \.?.superview).lazy.compactMap { $0 as? UIScrollView }.first
     }
 
     /// Opens a new note's page as the app does, with the keyboard first.
