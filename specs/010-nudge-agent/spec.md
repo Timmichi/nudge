@@ -789,8 +789,9 @@ is reported to Sentry by name.
   friend ("the boys"; spec 015), or the friend is on the chat's cards or the one it's about; and when two listed friends share the first name you wrote, code asks which, because Nudge can
   pick a different Sam from one try to the next, unless your own words give the last name or its first letter ("Sam
   Kim", "Sam K"), the card changed already has that Sam, or you're answering "Which Sam do you mean?" ("Lee"). A
-  kept pick is spelled as saved in the card's words ("Call Jeum" is "Call Jeun"; Tim, 2026-12-16); a dropped one is
-  named as you wrote it. An idea is for the friend the chat is about ("ideas for Noah") and the friends Nudge gave it
+  kept pick is spelled as saved in the card's words ("Call Jeum" is "Call Jeun"; Tim, 2026-12-16), each of two or more
+  with their own name ("Dinner with Sam and Sam" is "Dinner with Sam K. and Sam L."); a dropped one is named as you
+  wrote it. An idea is for the friend the chat is about ("ideas for Noah") and the friends Nudge gave it
   whose names are in the chat or the idea ("Send Jeun a photo" is for Jeun; Tim, 2026-12-18), at most 5. Unsure is
   "Which Sam do you mean, Sam K. or Sam L.?" (no options past three); none is "Who is Lily?" with Needed; both together,
   "Who is Lily, and which Sam do you mean?". A question is asked once per card, not on every message. The card shows

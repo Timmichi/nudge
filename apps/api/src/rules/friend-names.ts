@@ -53,14 +53,19 @@ export function withoutNames(text: string, names: string[]): string {
     .join(" ");
 }
 
+// A pattern for a name as whole words; one with no capitals ("李明") anywhere in the words, as Chinese, Japanese and Thai
+// have no spaces between words ("给李明打电话").
+export function edged(name: string): string {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name) ? escaped : `(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`;
+}
+
 // A name for matching: plain (plainName), in lower case.
 const plain = (name: string): string => plainName(name).toLowerCase();
 
 // The friends whose saved name, as a plain name, is in the words as a whole name ("Noah", "Noah's", "Sam K.", "Rachel"
 // for "Rachel ❤️"), in the order of your friends, names two friends share included: which friend a message is about,
-// for the notes sent with it (agent.ts). A name inside a longer one is the longer one's ("Sam K." isn't Sam). A name
-// with no capitals ("李明") is found inside other letters too, as Chinese, Japanese and Thai have no spaces between
-// words ("给李明打电话").
+// for the notes sent with it (agent.ts). A name inside a longer one is the longer one's ("Sam K." isn't Sam).
 export function mentionedIn<T extends NamedFriend>(text: string, friends: T[]): T[] {
   return mentionedAt(text, friends).map((found) => found.friend);
 }
@@ -69,11 +74,9 @@ export function mentionedIn<T extends NamedFriend>(text: string, friends: T[]): 
 // order they were written.
 export function mentionedAt<T extends NamedFriend>(text: string, friends: T[]): { friend: T; at: number }[] {
   const spans = friends.map((friend) => {
-    const name = plainName(friend.shortName).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const name = plainName(friend.shortName);
     if (name === "") return [];
-    const edge = /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name) ? "" : "[\\p{L}\\p{N}]";
-    const found = new RegExp(edge === "" ? name : `(?<!${edge})${name}(?!${edge})`, "giu");
-    return [...text.matchAll(found)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+    return [...text.matchAll(new RegExp(edged(name), "giu"))].map((m) => ({ from: m.index, to: m.index + m[0].length }));
   });
   const inside = (span: { from: number; to: number }) =>
     spans.flat().some((other) => other.from <= span.from && other.to >= span.to && other.to - other.from > span.to - span.from);
