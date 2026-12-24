@@ -161,6 +161,15 @@ struct NudgeUISnapshotTests {
             ClosestFacesStates(.five), named: "closest-faces-picked-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The friend list's rows (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 4): ticked, not ticked
+    /// with a long name, and two that can't change. Break: a row drawing its own box again, the tick lost, or a long
+    /// name pushing it off the row.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func friendPickRow(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            FriendPickRowStates(), named: "friend-pick-row-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// A new promise's day and time picks on the keyboard's edge (`specs/014-quick-promise`, board frame 6): who's on
     /// each day, the lit one maroon. Break: the faces or the "+2" lost, or the lit chip not maroon.
     @Test(arguments: [ColorScheme.light, .dark])

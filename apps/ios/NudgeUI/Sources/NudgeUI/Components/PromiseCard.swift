@@ -216,9 +216,9 @@ public struct AlreadyOnDay: View {
     }
 }
 
-/// A friend in the list the card's + opens (board "Exploring · F4 promises", a, round 2 option 3): their photo, full
-/// name, and a round check, maroon when they're on the promise. A friend that can't be added (five are on it already)
-/// is faded.
+/// A friend in the friend list (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 4): their photo, full
+/// name and a round tick. Rows go in a `FieldGroup`, which draws the card and the lines between them. A friend whose tick
+/// can't change is faded.
 public struct FriendPickRow: View {
     let person: Bubble.Person
     let picked: Bool
@@ -234,28 +234,41 @@ public struct FriendPickRow: View {
     public var body: some View {
         Button(action: action) {
             HStack(spacing: NudgeSpace.m) {
-                PersonPhoto(name: person.name, photo: person.photo, size: 36)
+                PersonPhoto(name: person.name, photo: person.photo, size: 42)
                 Text(person.name).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink).lineLimit(1)
                 Spacer(minLength: NudgeSpace.s)
-                Group {
-                    if picked {
-                        Image(systemName: "checkmark").font(NudgeFont.caption).foregroundStyle(.white)
-                            .frame(width: 26, height: 26).background(NudgeColor.maroonFill, in: Circle())
-                    } else {
-                        Circle().strokeBorder(NudgeColor.quiet, lineWidth: 1.5).frame(width: 26, height: 26)
-                    }
-                }
-                .accessibilityHidden(true)
+                mark.accessibilityHidden(true)
             }
-            .padding(.horizontal, NudgeSpace.l).padding(.vertical, 10)
-            .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-            .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
-            .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
+            .padding(.horizontal, NudgeSpace.l).frame(minHeight: 64)
+            .contentShape(Rectangle())
             .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
-        .accessibilityValue(picked ? "On the promise" : "")
         .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+
+    @ViewBuilder private var mark: some View {
+        if picked {
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(NudgeColor.paper)
+                .frame(width: 24, height: 24).background(NudgeColor.ink, in: Circle())
+        } else {
+            Circle().strokeBorder(NudgeColor.ink.opacity(0.25), lineWidth: 1.5).frame(width: 24, height: 24)
+        }
+    }
+}
+
+/// Ticked, not ticked with a long name cut, ticked and faded (they can't come off), faded. For the gallery and the
+/// snapshot test.
+public struct FriendPickRowStates: View {
+    public init() {}
+
+    public var body: some View {
+        FieldGroup {
+            FriendPickRow(.sam, picked: true) {}
+            FriendPickRow(Bubble.Person(name: "Nathaniel Featherstonehaugh-Cholmondeley"), picked: false) {}
+            FriendPickRow(.mom, picked: true) {}.disabled(true)
+            FriendPickRow(.leo, picked: false) {}.disabled(true)
+        }
     }
 }
 
@@ -278,9 +291,7 @@ struct PromiseCardStates: View {
                 add: {}, open: {})
             AlreadyOnDay(
                 day: "Tue", plan: PlanLine(people: [], title: "Go for a run"), addTitle: nil, add: {}, open: {})
-            FriendPickRow(.sam, picked: true) {}
-            FriendPickRow(.priya, picked: false) {}
-            FriendPickRow(.leo, picked: false) {}.disabled(true)
+            FriendPickRowStates()
         }
     }
 }
