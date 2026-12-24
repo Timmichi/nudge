@@ -478,17 +478,21 @@ struct ChatSheet: View {
     /// old words slid down over the ideas.
     private func clear() {
         leaveEdit(toBox: true, store.leave)
-        // Emptied with the chat, a tall box dropped to its two lines in one frame.
-        withAnimation(NudgeMotion.settle) { store.draft = "" }
-        withAnimation(.easeOut(duration: 0.15)) { wiped = true }
-        Task {
-            try? await Task.sleep(for: .milliseconds(150))
-            store.clear()
-            opened = []
-            suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
-            // The empty chat takes its place first.
-            try? await Task.sleep(for: .milliseconds(50))
-            withAnimation(NudgeMotion.settle) { wiped = false }
+        // The rest waits until the words are really gone: after a set time, a slow frame showed the ideas over them.
+        withAnimation(.easeOut(duration: 0.15)) {
+            wiped = true
+        } completion: {
+            Task {
+                // Before the chat: emptied together, a tall box dropped to its two lines in one frame.
+                withAnimation(NudgeMotion.settle) { store.draft = "" }
+                try? await Task.sleep(for: .milliseconds(50))
+                store.clear()
+                opened = []
+                suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+                // The empty chat takes its place first.
+                try? await Task.sleep(for: .milliseconds(50))
+                withAnimation(NudgeMotion.settle) { wiped = false }
+            }
         }
     }
 
