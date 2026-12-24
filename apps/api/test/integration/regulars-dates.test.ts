@@ -93,18 +93,20 @@ describe("the nightly job", () => {
     ]);
   });
 
-  // Break: a repeat making reminders for a friend in Recently deleted, or making up the days they were there once
-  // they're back.
-  it("makes nothing while its friend is in Recently deleted, and goes on once they're restored", async () => {
+  // Break: a repeat making reminders for a friend in Recently deleted, making up the days they were there once they're
+  // back, or leaving today's to the next hour's run: restored at 8:10 AM, that run would be too late for the 9 AM ping.
+  it("makes nothing while its friend is in Recently deleted, and goes on as soon as they're restored", async () => {
     const a = await signedUp("America/New_York");
     const sam = await friend(a, "Sam");
     await rule(a, { friendId: sam });
     await job(a, MONDAY_10AM);
+    accounts.clock.now = new Date(MONDAY_10AM);
     await call(a, "DELETE", `/v1/friends/${sam}`);
-    await job(a, "2026-12-24T15:00:00Z");
+    await job(a, "2026-12-24T12:05:00Z");
     expect(await days(a)).toEqual([]);
-    expect((await call(a, "POST", `/v1/friends/${sam}/restore`)).statusCode).toBeLessThan(300);
-    await job(a, "2026-12-24T15:00:00Z");
+    accounts.clock.now = new Date("2026-12-24T13:10:00Z");
+    expect((await call(a, "POST", `/v1/friends/${sam}/restore`)).statusCode).toBe(200);
+    expect((await reminders(a)).at(8)).toEqual({ day: "2026-12-24", pings: ["2026-12-24 09:00"] });
     expect(await days(a)).toEqual(december(14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 30, 31));
   });
 

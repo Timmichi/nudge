@@ -315,9 +315,19 @@ describe("nudges from notes overnight", () => {
   });
 
   // "Nothing when a promise or reminder with that friend sits within a day of the event." Break: a nudge to wish Noah
-  // luck on top of the dinner you promised him.
-  it("makes nothing for a friend with a promise or reminder within a day of the event", async () => {
+  // luck on top of the dinner you promised him; or none ever from Leo's notes, as he has a repeating reminder, which
+  // doesn't count (specs/016-repeats, "Smaller rules").
+  it("makes nothing for a friend with a promise or reminder within a day of the event, unless it repeats", async () => {
     const a = await person();
+    const leo = await friendOf(a.id, "Leo");
+    await noteLine(a.id, "Leo has an exam on Tuesday", "2026-12-10", [leo], { date: { on: "2026-12-15" } });
+    await pool.query(
+      `with rule as (insert into regulars (user_id, makes, every, starts_on, text, action_id)
+                     values ($1, 'reminder', 'day', '2026-12-14', 'Text Leo', $3) returning id)
+       insert into reminders (user_id, friend_id, what, day, regular_id, regular_day, action_id)
+       select $1, $2, 'Text Leo', '2026-12-15', id, '2026-12-15', $3 from rule`,
+      [a.id, leo, randomUUID()],
+    );
     const noah = await friendOf(a.id, "Noah");
     const priya = await friendOf(a.id, "Priya");
     await noteLine(a.id, "Noah has an interview on Tuesday", "2026-12-10", [noah], { date: { on: "2026-12-15" } });
@@ -337,7 +347,7 @@ describe("nudges from notes overnight", () => {
     ]);
     const { ai, sent } = fakeAi();
     await createNudgeMaker(pool, ai).prepare(a, "2026-12-15", NOW);
-    expect(sent).toEqual([]);
+    expect(sentTexts(sent)).toEqual(["Leo has an exam on Tuesday"]);
   });
 
   // Decision 5: at most 3 a morning across all friends. Each friend's nudges a day counts them, before rhythm. Break:

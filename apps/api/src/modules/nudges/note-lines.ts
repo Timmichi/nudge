@@ -2,8 +2,8 @@
 // tagged to them dated `day` (a week on its first day; never a month), and undated lines first written in the 3 days
 // before it, so an undated one waits at most 3 nights. Never a lasting fact (in What Nudge knows, or removed from it:
 // then the AI never gets it), a Me line, a line on a page in Recently deleted, a line with crisis words, or one whose
-// key was ever made; nothing when a promise or reminder with that friend sits within a day of the event. At most 10 a
-// friend: dated first, then the newest.
+// key was ever made; nothing when a promise or reminder with that friend sits within a day of the event
+// (not a repeating reminder: a daily one is always that near). At most 10 a friend: dated first, then the newest.
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import type { DateSpan, LineDate } from "../../rules/line-dates.js";
 import { noteKey } from "../../rules/nudges.js";
@@ -59,6 +59,7 @@ const CANDIDATES = `
                     where p.user_id = $1 and p.friend_id = t.friend_id and b.kind = 'promise' and b.deleted_at is null
                       and p.state <> 'cancelled' and b.day between e.event_on - 1 and e.event_on + 1)
     and not exists (select 1 from reminders r where r.user_id = $1 and r.friend_id = t.friend_id and r.deleted_at is null
+                      and r.regular_id is null
                       and coalesce(r.happens_on, r.day) between e.event_on - 1 and e.event_on + 1)
   order by f.created_at, f.id, (d.starts_on is null), l.written_on desc, n.created_at desc, l.position desc`;
 

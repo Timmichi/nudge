@@ -7,6 +7,7 @@ import type { AppleSignIn } from "../../src/modules/me/apple.js";
 import type { AppleIdOf, DeleteSignIn } from "../../src/modules/me/supabase-admin.js";
 import { createUserStore } from "../../src/modules/me/users.js";
 import { createFriendStore } from "../../src/modules/friends/friends.js";
+import { makeDates } from "../../src/modules/regulars/dates.js";
 import { createBubbleStore } from "../../src/modules/today/bubbles.js";
 import { createNoteBin } from "../../src/modules/notes/deleted.js";
 import { createLineFinder } from "../../src/modules/notes/find.js";
@@ -140,7 +141,7 @@ export async function testAccounts(
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
-    friends: createFriendStore(pool),
+    friends: createFriendStore(pool, makeDates),
     bubbles: createBubbleStore(pool, ai),
     notes: { ...createNoteStore(pool), ...createPageStore(pool), ...createPageSaver(pool), ...createNoteBin(pool), ...createNoteList(pool), ...createLineChanger(pool), ...createLineFinder(pool), ...createCloseFinder(pool, voyage, (message, reason) => reported.push([message, reason])), ...createKnowsStore(pool) },
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
@@ -148,7 +149,7 @@ export async function testAccounts(
     // On, with Anthropic faked by `ai` (or none: the agent is off).
     agent: createAgent(pool, ai, {
       on: { tell: true, tidy: true },
-      friends: createFriendStore(pool),
+      friends: createFriendStore(pool, makeDates),
       users: createUserStore(pool, { pretendDays: stagingRoutes }),
       traces,
     }),

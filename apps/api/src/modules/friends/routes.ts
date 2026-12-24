@@ -448,7 +448,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const today = todayFor(account, moment);
         // Real days for the wipe day, as Recently deleted counts them; `today` for the promises' days.
         const real = dayAt(account.timeZone, moment).date;
-        const friend = await friends.restore(request.userId, account.timeZone, today.date, real, request.params.id);
+        const friend = await friends.restore(request.userId, account.timeZone, today.date, real, moment, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         readSoon(account.id);
         return present(friend, today);

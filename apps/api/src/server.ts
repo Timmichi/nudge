@@ -23,7 +23,7 @@ import { createPageSaver } from "./modules/notes/save-page.js";
 import { createReminderStore } from "./modules/reminders/store.js";
 import { createReminderAnswers } from "./modules/reminders/answers.js";
 import { createDeviceStore } from "./modules/reminders/devices.js";
-import { topUpDates } from "./modules/regulars/dates.js";
+import { makeDates, topUpDates } from "./modules/regulars/dates.js";
 import { createRegularStore } from "./modules/regulars/store.js";
 import { apns, apnsKeyFrom } from "./modules/reminders/apns.js";
 import { sendPings } from "./modules/reminders/pings.js";
@@ -80,6 +80,11 @@ const closeFailed = (message: string, reason: string): void => {
   app.log.error({ reason }, message);
   reportProblem(message, reason);
 };
+// pg-boss keeps a failed job's error to itself: say so here.
+const jobFailed = (message: string, error: unknown): void => {
+  app.log.error({ err: error }, message);
+  reportProblem(message, error instanceof Error ? error.message : String(error));
+};
 // In an hourly job one person's error is reported and the others go on; theirs is tried next hour. Its message and stack
 // only: a database error's other fields (its detail) can hold the row, with someone's titles.
 const onePersonFailed =
@@ -92,7 +97,7 @@ const onePersonFailed =
 // Filled in once the job queue has started, below; until then /health/ready reports jobs_not_running.
 const queue: { jobs?: Jobs } = {};
 const allowTestUsers = testSignInAllowed(process.env);
-const friends = createFriendStore(pool);
+const friends = createFriendStore(pool, makeDates);
 const users = createUserStore(pool, { pretendDays: stagingRoutes });
 // The chat inspector's traces: on the Mac and staging only (APP_ENV local or staging), never on production.
 const traces = tracesFor(process.env);
@@ -181,15 +186,18 @@ queue.jobs = await startJobs(
         reportProblem("Recently deleted not wiped: unknown time zones", `${String(skipped)} promises and friends skipped`);
       }
     } catch (error) {
-      // pg-boss keeps a failed job's error to itself: say so here, then let it retry.
-      app.log.error({ err: error }, "the hourly wipe (Recently deleted, old AI words) failed");
-      reportProblem("the hourly wipe (Recently deleted, old AI words) failed", error instanceof Error ? error.message : String(error));
+      // Then let it retry.
+      jobFailed("the hourly wipe (Recently deleted, old AI words) failed", error);
       throw error;
     }
   },
   async () => {
-    // Repeats first: their dates never wait for Claude.
-    await topUpDates(pool, new Date(), { pretendDays: stagingRoutes, onError: onePersonFailed("making one person's repeats failed") });
+    // Repeats first: their dates never wait for Claude. When they fail, the nudges are still made.
+    try {
+      await topUpDates(pool, new Date(), { pretendDays: stagingRoutes, onError: onePersonFailed("making one person's repeats failed") });
+    } catch (error) {
+      jobFailed("making repeats failed", error);
+    }
     // Waits a minute before trying Claude again for those whose call failed.
     await nudges.runNight(
       () => new Date(),
@@ -209,9 +217,8 @@ queue.jobs = await startJobs(
       try {
         result = await send();
       } catch (error) {
-        // pg-boss keeps a failed job's error to itself: say so here. The next minute's run tries again.
-        app.log.error({ err: error }, `sending ${what} failed`);
-        reportProblem(`sending ${what} failed`, error instanceof Error ? error.message : String(error));
+        // The next minute's run tries again.
+        jobFailed(`sending ${what} failed`, error);
         return error instanceof Error ? error : new Error(String(error));
       }
       if (result.sent > 0) app.log.info({ sent: result.sent }, `sent ${what}`);
