@@ -165,9 +165,24 @@ struct LatestRuleTests {
         return try #require((0..<grey.height).flatMap { spots[($0 * grey.bytesPerRow)...].prefix(grey.width) }.min())
     }
 
+    /// The title stays on one line at the largest text (spec 010, "Changing a card by hand"). Break: "Nudg" with its "e"
+    /// under it, which makes the header a line taller.
+    @Test func theTitleIsOnOneLineAtTheLargestText() async throws {
+        let (window, _) = try Self.open([], textSize: .accessibility5)
+        defer { window.isHidden = true }
+        #expect(await eventually { Self.chat(in: window).map { $0.adjustedContentInset.top > 100 } ?? false })
+        let chat = try #require(Self.chat(in: window))
+        try await Task.sleep(for: .milliseconds(300))
+        let title = Text("Nudge").font(NudgeFont.barTitle).dynamicTypeSize(.accessibility5)
+        let line = UIHostingController(rootView: title).sizeThatFits(in: CGSize(width: 1000, height: 1000)).height
+        // The header, and the room the chat keeps under it.
+        let header = chat.adjustedContentInset.top - window.safeAreaInsets.top - NudgeSpace.xxl
+        #expect(header < 1.5 * line + NudgeSpace.l, "\(header) tall, a line is \(line)")
+    }
+
     /// The chat on the sample, on screen.
     private static func open(
-        _ answers: [FakeServer.Answer], in page: Page = Page()
+        _ answers: [FakeServer.Answer], in page: Page = Page(), textSize: DynamicTypeSize = .large
     ) throws -> (UIWindow, ChatStore) {
         let api = APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer(answers),
@@ -182,7 +197,9 @@ struct LatestRuleTests {
                 chat: ChatSheet(
                     store: store, speaking: Speaking(api: api, listener: SpeakingTests.FakeListener()),
                     friends: FriendsStore(api: api), photos: ContactPhotos(), loadPlans: { [:] }, onPromise: {},
-                    openFriend: { _ in }, close: {})))
+                    openFriend: { _ in }, close: {})
+            )
+            .dynamicTypeSize(textSize))
         window.makeKeyAndVisible()
         return (window, store)
     }

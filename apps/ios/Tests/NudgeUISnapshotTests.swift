@@ -285,6 +285,21 @@ struct NudgeUISnapshotTests {
             ChatCardsStates([.notes]), named: "chat-note-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A promise card at a large accessibility text size, where no words are cut (spec 010, "Changing a card by hand"): the
+    /// heading and the words wrap, and a link that doesn't fit beside its row's words goes under them. Break: any "…", a
+    /// word broken in two, or an icon over its row's words.
+    @Test func chatCardLargestText() async throws {
+        let card = ChatCard(eyebrow: "New promise · Noah") {
+            ChatPromiseFields(
+                what: "Dinner with Noah at Lucia's", details: "Bring the Lisbon photos", who: "Noah", day: nil,
+                time: "7:00 PM", countsAs: .meetUp, reminder: "Fri 6:00 PM", guessed: [.time]
+            ) { _ in }
+        } footer: {
+            NudgeButton("Promise it", systemImage: "checkmark") {}
+        }
+        try await assertSnapshot(card, named: "chat-card-largest-text", .light, typeSize: .accessibility3)
+    }
+
     /// Talking with Nudge (talk first; board row "talk first, save when you're ready"): a reply with the days of the two
     /// notes it used beside the AI tag, then the offered card with Promise it and a quiet Not now. Break: Not now turning
     /// maroon, or the note days leaving the reply.
