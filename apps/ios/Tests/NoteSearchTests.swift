@@ -62,6 +62,20 @@ import Testing
         #expect(search.state == .failed)
     }
 
+    // Break: back from a found note, the results cut to their first page, so the line you were at is gone.
+    @Test func searchingTheSameWordsAgainKeepsTheOlderLines() async {
+        let first = Self.found([("a", "2026-12-21", "Knee surgery")], more: true)
+        let server = FakeServer([
+            first, Self.found([("b", "2026-11-30", "Knee brace")]),
+            Self.found([("n", "2026-12-22", "Knee is better"), ("a", "2026-12-21", "Knee surgery")], more: true),
+        ])
+        let search = NoteSearch(api: api(server))
+        await search.search("knee")
+        await search.loadMore()
+        await search.search("knee")
+        #expect(shown(search) == ["Knee is better", "Knee surgery", "Knee brace"])
+    }
+
     // Break: a found line on a note further back than the list has read opening nothing.
     @Test func aNoteFurtherBackIsRead() async {
         let server = FakeServer([

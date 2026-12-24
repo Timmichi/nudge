@@ -20,6 +20,9 @@ struct NoteListView: View {
     /// Temporary, for the pictures.
     static var swiped: String?
 
+    /// Reading a found note, to open it.
+    @State private var opening: Task<Void, Never>?
+
     /// What's typed in search at the bottom (spec 009). Only the tab showing searches.
     private var typed: String { shown ? NoteSearch.words(chrome.searchText) : "" }
 
@@ -29,7 +32,14 @@ struct NoteListView: View {
 
     var body: some View {
         ListPage(tab: .notes, toTop: chrome.notesAdded) {
-            if typed.isEmpty { list } else { found }
+            Group { if typed.isEmpty { list } else { found } }
+                // "Couldn't save your note" stays until it's saved, so everything starts under it.
+                .padding(.top, store.unsaved.isEmpty ? 0 : NudgeChrome.underHeader)
+                .animation(NudgeMotion.settle, value: store.unsaved.isEmpty)
+        }
+        .onChange(of: typed) {
+            uncovered = nil
+            opening?.cancel()
         }
         .task {
             try? await Task.sleep(for: .seconds(1.5))
@@ -42,7 +52,7 @@ struct NoteListView: View {
             if !Task.isCancelled { await store.search.search(typed) }
         }
         // A found note changed or deleted on its page.
-        .onChange(of: store.state) {
+        .onChange(of: store.changes) {
             if !typed.isEmpty, store.showing == nil { Task { await store.search.search(typed) } }
         }
         // Only once it scrolls: a finger merely down on the list may be on its way to Delete.
@@ -51,6 +61,7 @@ struct NoteListView: View {
         .refreshable {
             await store.sendUnsent()
             await store.load(whole: true)
+            if !typed.isEmpty { await store.search.search(typed) }
         }
         // Read again each time the tab shows: a note saved from the chat or another phone shows up.
         .onChange(of: shown) { _, shown in
@@ -67,7 +78,11 @@ struct NoteListView: View {
     private var found: some View {
         NoteSearchResults(search: store.search, chips: NoteChips(friends: friends, photos: photos)) { line in
             chrome.searchTyping = false
-            Task { if let note = await store.note(line.noteId) { onOpen(note) } }
+            // One at a time, and only while these results show: a note further back is read first.
+            opening?.cancel()
+            opening = Task {
+                if let note = await store.note(line.noteId), !Task.isCancelled { onOpen(note) }
+            }
         }
     }
 
@@ -122,10 +137,7 @@ struct NoteListView: View {
                 ProgressView().frame(maxWidth: .infinity).task(id: list.notes.last?.id) { await store.loadMore() }
             }
         }
-        // "Couldn't save your note" stays until it's saved, so the first note starts under it.
-        .padding(.top, store.unsaved.isEmpty ? 0 : NudgeChrome.underHeader)
         .animation(NudgeMotion.settle, value: list.notes)
-        .animation(NudgeMotion.settle, value: store.unsaved.isEmpty)
     }
 
     private func tryAgain(_ words: String, _ read: @escaping () async -> Void) -> some View {

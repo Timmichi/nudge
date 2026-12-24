@@ -105,6 +105,22 @@ extension NotePage.Line {
         return change
     }
 
+    /// The same, a moment later: the dates as they were on the chips (`shown`) are found again, since a save numbers them
+    /// anew. One chip stands for every date on the line that reads the same.
+    func asks(_ action: NoteLineAction, offered: [String: [String]], shown: [String]) -> [Ask] {
+        func each(_ chip: Int, _ action: (Int) -> NoteLineAction) -> [Ask] {
+            guard shown.indices.contains(chip) else { return [] }
+            return dates.sorted { $0.place < $1.place }.enumerated().filter { $1.shown == shown[chip] }
+                .compactMap { ask(action($0.offset)) }
+        }
+        switch action {
+        case .confirmDate(let chip): return each(chip) { .confirmDate($0) }
+        case .noDate(let chip): return each(chip) { .noDate($0) }
+        case .pickDate(let chip): return each(chip) { .pickDate($0) }
+        default: return ask(action, offered: offered).map { [$0] } ?? []
+        }
+    }
+
     private func removing(_ tag: String) -> NoteLineChange {
         if tag == "me" { return NoteLineChange(me: "removed") }
         if let said = said(tag) { return NoteLineChange(who: .init(said: said, answer: "not_a_friend")) }

@@ -32,6 +32,8 @@ struct FoundLine: Equatable, Identifiable {
     private(set) var moreFailed = false
     /// The words the lines showing are for.
     private(set) var words = ""
+    /// The words last searched for.
+    private var asked = ""
     /// Searches started, so an answer for words since changed never shows.
     private var started = 0
     private let api: Client
@@ -49,9 +51,16 @@ struct FoundLine: Equatable, Identifiable {
     func search(_ words: String) async {
         started += 1
         let this = started
+        asked = words
         do {
-            let found = try await read(words, before: nil)
+            var found = try await read(words, before: nil)
             guard this == started else { return }
+            // The same words again, back from a note: older lines already read stay, so you're where you were.
+            if words == self.words, found.more, case .loaded(let here) = state, let last = found.lines.last,
+                let older = here.lines.lastIndex(where: { $0.day == last.day }), older + 1 < here.lines.count
+            {
+                found = Found(lines: found.lines + here.lines[(older + 1)...], more: here.more)
+            }
             self.words = words
             moreFailed = false
             state = .loaded(found)
@@ -64,14 +73,21 @@ struct FoundLine: Equatable, Identifiable {
         }
     }
 
+    func tryAgain() async { await search(asked) }
+
     /// The next lines back, before the last day showing.
     func loadMore() async {
         guard case .loaded(let found) = state, found.more, let last = found.lines.last else { return }
         let this = started
+        let words = words
         moreFailed = false
         do {
             let older = try await read(words, before: last.day)
-            guard this == started, case .loaded(let now) = state, now == found else { return }
+            guard this == started, case .loaded(let now) = state, now == found else {
+                // Searched again meanwhile: the end of the list may be the same, so it asks from there itself.
+                if words == asked { await loadMore() }
+                return
+            }
             state = .loaded(Found(lines: now.lines + older.lines, more: older.more))
         } catch {
             guard !Task.isCancelled, this == started else { return }
@@ -85,6 +101,7 @@ struct FoundLine: Equatable, Identifiable {
     func clear() {
         started += 1
         words = ""
+        asked = ""
         moreFailed = false
         state = .loading
     }
@@ -111,9 +128,11 @@ struct NoteSearchResults: View {
         case .loading:
             ProgressView().frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
         case .failed:
-            // Typing goes on: the next letter searches again.
-            Text("Couldn't search your notes. Check your connection.").font(NudgeFont.text)
-                .foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.xxl).frame(maxWidth: .infinity)
+            VStack(spacing: NudgeSpace.m) {
+                Text("Couldn't search your notes.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                NudgeButton("Try again", kind: .outlined) { Task { await search.tryAgain() } }.fixedSize()
+            }
+            .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
         case .loaded(let found) where found.lines.isEmpty:
             Text("No lines with “\(search.words)” in your notes.").font(NudgeFont.text)
                 .foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.xxl).frame(maxWidth: .infinity)

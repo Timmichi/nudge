@@ -38,7 +38,21 @@ enum ErrorReporting {
             options.dist = config.dist
             options.sendDefaultPii = false  // no IP address or user details
             options.tracesSampleRate = 0  // errors only; no performance tracing
+            options.beforeSend = { withoutQuery($0) }
+            options.beforeBreadcrumb = { withoutQuery($0) }
         }
+    }
+
+    /// What's after the "?" in a request's address stays on the phone: search on Notes puts your words there.
+    static func withoutQuery(_ event: Event) -> Event {
+        event.request?.queryString = nil
+        event.breadcrumbs = event.breadcrumbs?.map(withoutQuery)
+        return event
+    }
+
+    static func withoutQuery(_ crumb: Breadcrumb) -> Breadcrumb {
+        crumb.data?["http.query"] = nil
+        return crumb
     }
 }
 

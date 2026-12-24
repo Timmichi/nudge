@@ -177,8 +177,8 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     var laidOut: () -> Void = {}
     /// How tall the chips under each line are, by line id. The lines below make room.
     var rooms: [String: CGFloat] = [:] { didSet { if rooms != oldValue { makeRoom() } } }
-    /// Each line that has its room, in order, and where its words end.
-    private var ends: [(line: String, at: Int)] = []
+    /// Where the words end of each line that has its room, by line id.
+    private var ends: [String: Int] = [:]
     private var shownIn: UIFont?
 
     /// Between a line and the next, and between a line and its chips.
@@ -229,9 +229,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
 
     /// Leaves room under each line for its chips. Only the look of the text changes, so the cursor and undo stay.
     private func makeRoom() {
-        ends = []
-        // A word half put together, as in Japanese, would be ended by this. Its line waits for the whole word.
-        guard markedTextRange == nil || offered != nil else { return }
+        ends = [:]
         let words = (text ?? "").components(separatedBy: "\n")
         let lines = page.lines
         guard words.count == lines.count else { return }
@@ -247,14 +245,15 @@ final class NoteTextView: UITextView, UITextViewDelegate {
             } else {
                 space(NSRange(location: at, length: length + 1), after: Self.betweenLines + room)
             }
-            if room > 0 { ends.append((line.id, at + length)) }
+            if room > 0 { ends[line.id] = at + length }
             at += length + 1
         }
         textStorage.endEditing()
     }
 
     private func space(_ line: NSRange, after: CGFloat) {
-        guard line.length > 0 else { return }
+        // A word half put together, as in Japanese, would be ended by this. The room changes with the whole word.
+        guard line.length > 0, markedTextRange == nil || offered != nil else { return }
         var same = NSRange()
         let now = textStorage.attribute(
             .paragraphStyle, at: line.location, longestEffectiveRange: &same, in: line)
@@ -264,8 +263,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
 
     /// Where a line's chips start; nil when it has no room for them.
     func chipsTop(_ line: String) -> CGFloat? {
-        guard let end = ends.first(where: { $0.line == line }),
-            let place = position(from: beginningOfDocument, offset: end.at)
+        guard let end = ends[line], let place = position(from: beginningOfDocument, offset: end)
         else { return nil }
         let foot = caretRect(for: place).maxY
         return foot.isFinite ? foot + Self.overChips : nil
@@ -281,7 +279,8 @@ final class NoteTextView: UITextView, UITextViewDelegate {
             !scroll.isDragging, !scroll.isDecelerating
         else { return }
         let at = offset(from: beginningOfDocument, to: cursor.end)
-        guard let line = ends.first(where: { $0.at >= at })?.line, let top = chipsTop(line), let room = rooms[line]
+        guard let line = ends.filter({ $0.value >= at }).min(by: { $0.value < $1.value })?.key,
+            let top = chipsTop(line), let room = rooms[line]
         else { return }
         let caret = caretRect(for: cursor.end)
         let both = convert(CGRect(x: 0, y: caret.minY, width: 1, height: top + room - caret.minY), to: scroll)

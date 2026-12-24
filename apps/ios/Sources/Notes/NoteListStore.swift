@@ -75,6 +75,8 @@ struct Note: Codable, Equatable, Identifiable {
     private var open: [NotePageStore] = []
     /// The page on screen.
     private(set) var showing: NotePageStore?
+    /// Notes changed, deleted or put back here so far: with each, search looks again.
+    private(set) var changes = 0
 
     /// Search, for this list's notes.
     let search: NoteSearch
@@ -178,6 +180,7 @@ struct Note: Codable, Equatable, Identifiable {
     /// Puts a note new here, changed or restored, in its place in the list. A new one goes above the others of its day.
     func put(_ note: Note) {
         lastChange = reads
+        changes += 1
         place(note)
     }
 
@@ -201,6 +204,7 @@ struct Note: Codable, Equatable, Identifiable {
     /// Takes a deleted note off the list at once.
     func remove(_ id: String) {
         lastChange = reads
+        changes += 1
         guard var list, let at = list.notes.firstIndex(where: { $0.id == id }) else { return }
         wasBetween[id] = (list.notes[..<at].last?.id, list.notes[(at + 1)...].first?.id)
         list.notes.remove(at: at)
@@ -214,10 +218,14 @@ struct Note: Codable, Equatable, Identifiable {
 
     /// The note a found line is on: from the list, or read when it's further back.
     func note(_ id: String) async -> Note? {
-        if let here = list?.notes.first(where: { $0.id == id }) { return here }
+        // One with words not saved yet is only here.
+        if let here = open.first(where: { $0.id == id })?.note ?? list?.notes.first(where: { $0.id == id }) {
+            return here
+        }
         do {
             return try Note(await api.getOneNote(path: .init(id: id)).ok.body.json)
         } catch {
+            guard !Task.isCancelled else { return nil }
             Self.log.error("GET /v1/notes/one/:id failed: \(String(describing: type(of: error)), privacy: .public)")
             show(.couldntOpen)
             return nil

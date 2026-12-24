@@ -208,18 +208,20 @@ struct NotePageView: View {
         guard let line = store.typedLines.first(where: { $0.id == id }) else { return }
         // As its menu showed them.
         let offered = chips.offered([line]).mapValues { $0.map(\.id) }
-        guard let ask = line.ask(action, offered: offered) else { return }
+        let shown = chips.dates([line]).map(\.shown)
         Task {
-            guard await store.saveAll() else { return }
-            switch ask {
-            case .send(let change): send([.init(line: id, change: change)])
-            case .pickWho(let replacing):
+            guard await store.saveAll(), let line = store.typedLines.first(where: { $0.id == id }) else { return }
+            let asks = line.asks(action, offered: offered, shown: shown)
+            send(asks.compactMap { if case .send(let change) = $0 { .init(line: id, change: change) } else { nil } })
+            let places: [Int] = asks.compactMap { if case .pickDay(let place) = $0 { place } else { nil } }
+            if case .pickWho(let replacing)? = asks.first {
                 typing = false
                 tray = .who(lines: [id], replacing: replacing)
-            case .pickDay(let place):
+            } else if let first = places.first {
                 typing = false
                 tray = .day(
-                    [.init(line: id, place: place)], from: line.dates.first { $0.place == place }?.on ?? store.day)
+                    places.map { .init(line: id, place: $0) },
+                    from: line.dates.first { $0.place == first }?.on ?? store.day)
             }
         }
     }
