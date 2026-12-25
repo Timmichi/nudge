@@ -210,6 +210,8 @@ struct TodayBoard: Equatable, Sendable {
         guard var promise else { return nil }
         promise.renewsRhythmFor = bubble.renewsRhythmFor?.map(\.friendId) ?? []
         promise.reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
+        promise.sentence = bubble.sentence
+        promise.repeats = bubble._repeat.map { PromiseItem.Repeats($0.value1) }
         return promise
     }
 

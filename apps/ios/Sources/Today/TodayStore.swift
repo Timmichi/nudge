@@ -53,6 +53,8 @@ import SwiftUI
         /// A reminder's, and which: its answer (done, New day), its move from its row, its delete, or its making (Remind
         /// me).
         var reminder: ReminderUndo?
+        /// The repeat Stop repeating ended, which Undo starts again.
+        var regularId: String?
     }
 
     /// `promised`: a promise made from its question, whose Undo also brings back the reminder it replaced.
@@ -478,13 +480,17 @@ import SwiftUI
         let started = ContinuousClock.now
         return await save("Call off", hiding: promise.id) { [api] in
             await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
-        } then: { [weak self] changeId in
+        } then: { [weak self] calledOff in
             guard let self else { return }
             self.show(
-                .note("Called off", detail: promise.line), undo: Self.undo(promise.id, changeId, since: started))
-            // Saved, even on a later Try again: "Still want to?".
+                .note("Called off", detail: promise.line),
+                undo: Self.undo(promise.id, calledOff.changeId, since: started))
+            // Saved, even on a later Try again: "Still want to?", or "Stop repeating…?" for the second date in a row.
             // Only if nothing else has opened since: a slow save never replaces a card being edited.
-            if self.sheet == nil { self.sheet = .stillWant(promise) }
+            if self.sheet == nil {
+                self.sheet =
+                    calledOff.askToEnd && promise.repeats != nil ? .stopRepeating(promise) : .stillWant(promise)
+            }
         }
     }
 
@@ -681,7 +687,9 @@ import SwiftUI
     /// One that fails says nothing over a newer tick or delete.
     private func send(_ change: Undo, in turn: ReminderTurn?) async -> Bool {
         let id = change.bubbleId
-        let key = change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
+        let key =
+            change.regularId != nil
+            ? Self.repeating(id) : change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
         // The stars it earned go back at once, and come back if the undo can't be saved.
         return await save(
             "Undo", hiding: nil, bubble: key, stars: -change.stars, turn: turn,
@@ -694,7 +702,12 @@ import SwiftUI
                 case .delete: await ReminderCalls.restore(api, id: id).map { _ in nil }
                 case .made: await ReminderCalls.forget(api, id: id).map { _ in nil }
                 case .promised: await PromiseCalls.takeBack(api, id: id).map { _ in nil }
-                case nil: await PromiseCalls.undo(api, id: id, changeId: change.changeId).map { _ in nil }
+                case nil:
+                    if let regularId = change.regularId {
+                        await RegularCalls.undoEnd(api, id: regularId).map { _ in nil }
+                    } else {
+                        await PromiseCalls.undo(api, id: id, changeId: change.changeId).map { _ in nil }
+                    }
                 }
             },
             then: { [weak self] (reminder: ReminderItem?) in
@@ -909,6 +922,8 @@ enum TodaySheet {
     case cantMakeIt(PromiseItem)
     /// Right after a call-off: Pick a new day, Remind me or Skip.
     case stillWant(PromiseItem)
+    /// Stop repeating, from its card or after the second date in a row called off.
+    case stopRepeating(PromiseItem)
     /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
     case stillWantNudge(StillWantNudge)
     /// The pill at the top of Today: the streak and stars page.
@@ -949,7 +964,9 @@ enum TodaySheet {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
             .reminder, .editReminder, .keepReminder, .askedDay:
             nil
-        case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
+        case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
+            .newDay(let promise, _):
+            promise.id
         }
     }
 
@@ -969,6 +986,7 @@ enum TodaySheet {
         case .addTime(let promise): "card-\(promise.id)"
         case .cantMakeIt(let promise): "cant-\(promise.id)"
         case .stillWant(let promise): "still-\(promise.id)"
+        case .stopRepeating(let promise): "stop-repeating-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .askedDay(let question): "asked-day-\(question.id)"
         case .nudge(let id): "nudge-\(id)"

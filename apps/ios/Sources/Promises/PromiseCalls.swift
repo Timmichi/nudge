@@ -38,6 +38,12 @@ enum PromiseCalls {
         let text: String
     }
 
+    /// The change Undo takes back, and whether to ask about stopping the repeat: the second date in a row called off.
+    struct CalledOff: Sendable {
+        let changeId: String
+        let askToEnd: Bool
+    }
+
     /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's).
     static func keep(_ api: Client, id: String, actionId: String, friendIds: [String]?) async -> Saving.Answer<Kept> {
         do {
@@ -68,13 +74,16 @@ enum PromiseCalls {
     }
 
     /// POST /bubbles/:id/call-off: free before its day; on its day only with `countsAsBroken` (the midnight guard).
-    /// Answers the change Undo takes back.
-    static func callOff(_ api: Client, id: String, actionId: String, onItsDay: Bool) async -> Saving.Answer<String> {
+    static func callOff(
+        _ api: Client, id: String, actionId: String, onItsDay: Bool
+    ) async -> Saving.Answer<CalledOff> {
         do {
             switch try await api.callOffPromise(
                 path: .init(id: id), body: .json(.init(actionId: actionId, countsAsBroken: onItsDay ? true : nil)))
             {
-            case .ok(let ok): return .saved(try ok.body.json.changeId)
+            case .ok(let ok):
+                let body = try ok.body.json
+                return .saved(CalledOff(changeId: body.changeId, askToEnd: body.askToEnd == true))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")

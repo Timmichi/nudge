@@ -338,6 +338,7 @@ struct PromiseSheet: View {
                 } else {
                     time
                 }
+                if let repeats = current?.repeats { RepeatsRow(RepeatsLine(value: repeats.words)) }
                 if !friends.isEmpty { countsAs }
             }
             .allowsHitTesting(!adding).accessibilityHidden(true, isEnabled: adding)
@@ -661,6 +662,9 @@ struct PromiseSheet: View {
                         Task { await store.delete(promise) }
                     }
                 }
+            }
+            if promise.repeats != nil {
+                NudgeButton("Stop repeating", kind: .quiet) { store.sheet = .stopRepeating(promise) }
             }
         }
     }
