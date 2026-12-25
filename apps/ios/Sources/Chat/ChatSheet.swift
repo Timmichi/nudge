@@ -848,8 +848,9 @@ struct ChatSheet: View {
             store.say(ChatWords.tooLong(ChatCalls.length(text)))
             return
         }
+        let words = store.words
         store.draft = ""
-        Task { await store.send(text) }
+        Task { await store.send(words) }
     }
 
     /// Before Allow, the consent sheet's words and buttons as a card at the end of the chat, under your message: the

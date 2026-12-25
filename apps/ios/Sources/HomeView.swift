@@ -348,6 +348,11 @@ struct HomeView: View {
                 // Coming up and Friends.
                 .task {
                     chat.name = { [friends] id in friends.all.first { $0.id == id }?.firstName ?? "a friend" }
+                    // Until your friends are here, every pick counts.
+                    chat.isFriend = { [friends] id in
+                        guard case .loaded = friends.state else { return true }
+                        return friends.all.contains { $0.id == id }
+                    }
                     chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
                     chat.afterSave = { refresh += 1 }
                     #if DEBUG
