@@ -43,7 +43,7 @@ const TRUE_ONCE_SAVED = [
   "The call is already saved for today, so you can change its time on the promise itself.",
   "Your call is saved without a time yet, so you can set its time and add a reminder on that promise itself.",
   "Your call with Noah on Friday, Dec 25, is already saved with no time, so I can't change it from here.",
-  "Your call with Rachel is saved for today with no time yet, so you can set its time and add a reminder on the promise itself.",
+  "Your call with Ingrid is saved for today with no time yet, so you can set its time and add a reminder on the promise itself.",
   "I can't change a saved promise. Tap the dinner on Coming up to move it.",
   "Your saved dinner with Noah is at 7 PM on Friday, March 12.",
   "Your call with Priya is already saved for Mar 9, and I can't add a reminder to a saved promise.",

@@ -180,7 +180,7 @@ export function ideasFriend(friends: StoredFriend[], turns: { from: "you" | "nud
 }
 
 // Your friends for Nudge to pick from (spec 010, "The AI calls"): plain names, as Nudge writes them in its lines and
-// titles ("Dinner with Rachel"; docs/copy.md), and the full name of a friend whose name starts like another friend's
+// titles ("Dinner with Ingrid"; docs/copy.md), and the full name of a friend whose name starts like another friend's
 // ("Sam K." and "Sam L."), so "Sam Kim" and "Sam Lee" can be told apart.
 const fullName = (f: StoredFriend): string => plainName(`${f.firstName} ${f.lastName ?? ""}`);
 function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
@@ -220,7 +220,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
   const stretch = stretchOf(friend, today);
   return {
     id: friend.id,
-    // Nudge's lines and the model read the plain name ("Rachel", for "Rachel ❤️"; docs/copy.md, "Names in sentences").
+    // Nudge's lines and the model read the plain name ("Ingrid", for "Ingrid ❤️"; docs/copy.md, "Names in sentences").
     shortName: plainName(friend.shortName),
     rhythm: friend.rhythmDays === null || stretch === null ? null : { days: friend.rhythmDays, dueOn: stretch.dueOn },
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
