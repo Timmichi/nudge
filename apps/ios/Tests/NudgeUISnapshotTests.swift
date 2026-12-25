@@ -63,6 +63,19 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The rows of that card with a one-line and a five-line fact and a pattern, then at the largest text. Break: words
+    /// touching a line between rows or the card's edge, or ↗ alone on a line.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnowsRows(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NudgeKnowsRowStates(), named: "nudge-knows-rows-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func nudgeKnowsRowsLargestText() async throws {
+        try await assertSnapshot(
+            NudgeKnowsRowStates(), named: "nudge-knows-rows-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Everything Nudge knows, from the chat's menu (spec 010, "The menu"; board frame 6): short and long facts about you
     /// with ×, one row per friend with how many things and the newest; then nothing known yet. Break: a long fact cut
     /// short or pushed under its ×, "1 things", or an empty group's title showing.

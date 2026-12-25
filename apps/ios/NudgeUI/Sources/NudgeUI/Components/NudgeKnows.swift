@@ -78,20 +78,26 @@ public struct NudgeKnows: View {
             }
             RemoveKnown(item.text) { act(.remove(item.id)) }
         }
-        .padding(.vertical, 1)
     }
 }
 
 extension NudgeKnows {
-    /// The fact or pattern, and under it where it came from; a fact's ends in ↗, which opens its line.
+    /// The fact or pattern, and under it where it came from; a fact's ends in ↗, which opens its line. The room above
+    /// and below is `SettingsRow`'s, so the rows match the card above them on the friend's page.
     fileprivate func words(_ item: KnownItem) -> some View {
-        let source =
-            item.kind == .fact ? Text("\(item.source) \(Image(systemName: "arrow.up.right"))") : Text(item.source)
-        return VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 1) {
             Text(item.text).font(NudgeFont.body(15, .semibold, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
-            source.font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
+            source(item).font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, NudgeSpace.m).contentShape(Rectangle())
+    }
+
+    /// The arrow wraps together with the date before it ("Dec 20 ↗"), never alone on a line.
+    private func source(_ item: KnownItem) -> Text {
+        guard item.kind == .fact else { return Text(item.source) }
+        var words = item.source
+        if let space = words.lastIndex(of: " ") { words.replaceSubrange(space...space, with: "\u{00A0}") }
+        return Text("\(words)\u{00A0}\(Image(systemName: "arrow.up.right"))")
     }
 }
 
@@ -103,8 +109,7 @@ public struct KnownItem: Identifiable, Sendable {
     public let kind: Kind
     /// "Noah's sister is Lena", "You mostly text Noah".
     public let text: String
-    /// Where it came from: "From your note, Tue Nov 24", "Added by you · from your note, Thu Nov 19", "From your last
-    /// 90 days".
+    /// Where it came from: "From your note, Tue Nov 24", "Added by you, Thu Nov 19", "From your last 90 days".
     public let source: String
 
     public init(id: String, _ kind: Kind, _ text: String, source: String) {
@@ -135,7 +140,7 @@ public struct NudgeKnowsStates: View {
     private static let all: [KnownItem] = [
         .init(id: "1", .fact, "Noah's sister is Lena", source: "From your note, Tue Nov 24"),
         .init(id: "2", .fact, "Noah is training for a half marathon", source: "From your note, Sat Dec 12"),
-        .init(id: "3", .fact, "Noah doesn't drink", source: "Added by you · from your note, Thu Nov 19"),
+        .init(id: "3", .fact, "Noah doesn't drink", source: "Added by you, Thu Nov 19"),
         .init(id: "4", .pattern, "You mostly text Noah", source: "From your last 90 days"),
         .init(id: "5", .pattern, "Usually Saturdays", source: "From your last 90 days"),
     ]
@@ -150,8 +155,38 @@ public struct NudgeKnowsStates: View {
     }
 }
 
+/// The rows with short and long words, for the previews and the snapshot test. At the largest text sizes, the short ones.
+public struct NudgeKnowsRowStates: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    public init() {}
+
+    private static let items: [KnownItem] = [
+        .init(id: "1", .fact, "Doesn't eat pork", source: "Added by you, Sun Dec 20"),
+        .init(
+            id: "2", .fact,
+            "Noah works nights at the hospital until the end of March, so mornings are bad and Sunday afternoons are the "
+                + "best time to call him", source: "Added by you, Wed Dec 23"),
+        .init(id: "3", .fact, "Has a dog called Biscuit", source: "From your note, Mon Dec 21"),
+        .init(id: "4", .pattern, "Usually Saturdays", source: "From your last 90 days"),
+    ]
+
+    public var body: some View {
+        let short = Self.items.filter { ["1", "4"].contains($0.id) }
+        NudgeKnows(name: "Noah", items: typeSize.isAccessibilitySize ? short : Self.items, lineCount: 0) { _ in }
+    }
+}
+
 #Preview("What Nudge knows") {
     ScrollView { NudgeKnowsStates().padding(20) }.nudgeSoftPage()
+}
+
+#Preview("What Nudge knows, long words") {
+    ScrollView { NudgeKnowsRowStates().padding(20) }.nudgeSoftPage()
+}
+
+#Preview("What Nudge knows, largest text") {
+    ScrollView { NudgeKnowsRowStates().padding(20) }.nudgeSoftPage().dynamicTypeSize(.accessibility5)
 }
 
 #Preview("What Nudge knows, dark") {
