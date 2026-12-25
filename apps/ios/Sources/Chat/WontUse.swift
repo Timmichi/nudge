@@ -24,7 +24,7 @@ import SwiftUI
     /// The lines the server has said yes to.
     private var marked: Set<String> = []
     private(set) var pill: Pill?
-    private(set) var problem: String?
+    var problem: String?
     /// The last change sent. The next waits for it, so two quick taps reach the server in the order they were made.
     private var last: Task<Answer, Never>?
 

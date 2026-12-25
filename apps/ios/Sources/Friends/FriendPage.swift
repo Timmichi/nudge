@@ -3,8 +3,9 @@ import SwiftUI
 
 /// A friend's page (spec "Screens" 2, board "Exploring · F5 nudges about a friend", DECIDED 2026-12-12): for now their
 /// face, name, pips and status line, then "Nudges about Noah": what a nudge is, then Rhythm, Nudges a day, Birthday
-/// nudges and Take a break, each with one plain sentence. The rest of the board's page (the avatar, stars together,
-/// the Now and About tabs) comes with the features that fill it.
+/// nudges and Take a break, each with one plain sentence. Under them, What Nudge knows about them (spec 015; board
+/// "Friend/about · What Nudge knows"). The rest of the board's page (the avatar, stars together, the Now and About tabs)
+/// comes with the features that fill it.
 struct FriendPage: View {
     let id: String
     let store: FriendsStore
@@ -26,6 +27,16 @@ struct FriendPage: View {
     @State private var taps = 0
     /// The last change sent. Each waits for the one before, so quick taps reach the server in the order tapped.
     @State private var saving: Task<Void, Never>?
+    @State private var knows: FriendKnowsStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(id: String, store: FriendsStore, photos: ContactPhotos, repeating: [RepeatItem]) {
+        self.id = id
+        self.store = store
+        self.photos = photos
+        self.repeating = repeating
+        _knows = State(initialValue: store.knows(id))
+    }
 
     var body: some View {
         ScrollView {
@@ -41,19 +52,27 @@ struct FriendPage: View {
                         friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
                         store: store, photos: photos)
                     nudgesAbout(friend)
+                    // Last, so it never pushes the settings down when it comes in after them.
+                    whatNudgeKnows(friend)
                 }
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
         }
+        // Too tall for the bar with larger text, so there it covers the top of the page.
+        .wontUsePill(knows.wontUse, inPlace: false, shown: !WontUse.fitsBar(typeSize))
         .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
             if let friend = store.all.first(where: { $0.id == id }) {
                 Chip(systemImage: "chevron.left", label: "Friends") { dismiss() }
-                Spacer()
-                Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
+                HStack {
+                    Spacer()
+                    Chip(systemImage: "ellipsis", label: "Edit \(plainName(friend.name))") { sheet = .edit(friend) }
+                }
+                .wontUsePill(knows.wontUse, inPlace: true, shown: WontUse.fitsBar(typeSize))
             }
         }
         .nudgeSoftPage()
         .toolbar(.hidden, for: .navigationBar)
+        .task { await knows.load() }
         // Gone from the list (removed here or elsewhere): back to Friends.
         .onChange(of: store.all.contains { $0.id == id }) { _, here in if !here { dismiss() } }
         .nudgeSheet(
@@ -131,6 +150,27 @@ struct FriendPage: View {
             }
             if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
         }
+    }
+
+    /// Nothing shows until it's read.
+    private func whatNudgeKnows(_ friend: FriendItem) -> some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            if knows.hasLoaded {
+                NudgeKnows(name: plainName(friend.name), items: knows.items, lineCount: 0, opens: false) { action in
+                    guard case .remove(let id) = action else { return }
+                    Task { await knows.remove(id) }
+                }
+            }
+            if let problem = knows.problem {
+                Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+                if !knows.hasLoaded {
+                    Button("Try again") { Task { await knows.load() } }.font(NudgeFont.button)
+                        .foregroundStyle(NudgeColor.ink).frame(minHeight: 44)
+                }
+            }
+        }
+        .padding(.top, NudgeSpace.s)
+        .animation(NudgeMotion.settle, value: knows.items.map(\.id))
     }
 
     /// A choice saved as soon as it's tapped: shown at once, and back as it was if the server said no. A saved choice
