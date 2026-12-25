@@ -406,7 +406,7 @@ private struct TrayRow: View {
     var body: some View {
         let line = ReminderWords.rowLine(reminder, today: today)
         return ReminderRow(
-            what: what, time: line.time, bell: line.bell, who: who,
+            what: what, due: line.due, ping: line.ping, who: who,
             person: friend.map {
                 Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
             },

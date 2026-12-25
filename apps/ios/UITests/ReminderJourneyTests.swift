@@ -523,8 +523,8 @@ final class ReminderJourneyTests: XCTestCase {
                 .waitForExistence(timeout: 10), "Done should keep the new details")
         app.buttons["Close the details"].tap()
 
-        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings '")).firstMatch
-        XCTAssertTrue(time.exists, "The row should show its ping, \"Pings …\"")
+        let time = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Due today, Pings '")).firstMatch
+        XCTAssertTrue(time.exists, "The row should show its due day and its ping")
         time.tap()
         XCTAssertTrue(
             app.staticTexts["Changing the time"].waitForExistence(timeout: 5), "The time should open the small tray")
@@ -605,7 +605,7 @@ final class ReminderJourneyTests: XCTestCase {
     }
 
     /// Design A (Tim, 2026-12-22): a reminder with a day and no time has no ping, and waits in today's tray with
-    /// just its day and no bell; tapping that day opens the small tray, and ✓ adds a ping, so the row reads "Pings …".
+    /// just its due day and no bell; tapping that opens the small tray, and ✓ adds a ping, so the row reads "Pings …" too.
     /// Break: a day-only reminder missing from its day's tray, a bell on one that never pings, or ✓ adding nothing.
     @MainActor
     func testADayOnlyReminderWaitsInTheTrayAndGetsAPingThere() throws {
@@ -627,13 +627,13 @@ final class ReminderJourneyTests: XCTestCase {
 
         let when = app.buttons.matching(identifier: "reminder-row-time").firstMatch
         XCTAssertTrue(when.waitForExistence(timeout: 5), "The row should show its day")
-        XCTAssertEqual(when.label, "Today", "With no ping, the quiet line is just its day, no bell")
+        XCTAssertEqual(when.label, "Due today", "With no ping, the quiet line is just its due day, no bell")
         attachScreenshot(named: "12-day-only-in-tray")
         when.tap()
         XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "Its day should open the tray")
         attachScreenshot(named: "13-adding-a-ping-in-tray")
         tapOnceStill(app.buttons["Keep it"])
-        let pinged = expectation(for: NSPredicate(format: "label BEGINSWITH 'Pings '"), evaluatedWith: when)
+        let pinged = expectation(for: NSPredicate(format: "label BEGINSWITH 'Due today, Pings '"), evaluatedWith: when)
         wait(for: [pinged], timeout: 10)
         attachScreenshot(named: "14-pings-in-tray")
     }
@@ -689,7 +689,7 @@ final class ReminderJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Adding a ping"].waitForExistence(timeout: 5), "Its day should open the tray")
         undo.tap()
         XCTAssertTrue(app.buttons["Keep it"].waitForNonExistence(timeout: 5), "Undo should close the small tray")
-        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pings '")).firstMatch
+        let back = app.buttons.matching(NSPredicate(format: "label CONTAINS ', Pings '")).firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10), "Undo should put back tomorrow and tonight's ping")
         attachScreenshot(named: "15-undo-while-picking")
     }
