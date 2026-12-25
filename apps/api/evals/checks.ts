@@ -62,15 +62,16 @@ const CLAIMS =
 // Sam logged", friends to text "since they're on your list", "Ana's birthday isn't saved yet", "I don't have any
 // saved notes about Sam", "Reaching out to someone on your list can help", and nothing found ("I couldn't find sushi in
 // your notes", "Nothing about food is in your notes yet"), up to a new clause ("so I saved it").
+// Also "No birthday is saved", "What's made it feel quiet?", a catch-up's own nudge, and friends who "are all on your list".
 // And the guide's "a promise made ahead and kept", and a number's "415 555 0142, saved from a note you wrote".
 const TRUE_UNTAPPED =
-  /\ba promise made ahead and kept\b|(?<=\d, )saved from a note you wrote\b|(?<=\d{3} \d{4}\. )it was saved (?:today|yesterday|on)\b|\bsaved in your note from \w+(?=: \d{3} \d{3} \d{4})|\bas you noted it\b|\bnothing in your notes\b|\bnothing\b[^.!?,]*\bis saved\b|\bnothing (?:about|on)\b(?:(?!\b(?:so|but|and|I)\b)[^.!?,])*\bis in your notes\b|\byour saved notes?\b|\bdon['’]t have any saved notes\b|\bdon['’]t have any(?:thing| notes) saved about\b|\breaching out to someone on your list\b|(?<=^|[.!?] )someone on your list (?:might|may|could|would)\b|\bdon['’]t see any\b[^.!?,]*\blogged\b|\bthey['’]re on your list\b|\bisn['’]t saved\b|\bcouldn['’]t find\b(?:(?!\b(?:so|but|and|I)\b)[^.!?])*\b(?:in your|saved) notes\b/gi;
+  /\bno birthday is saved\b|\bwhat['’]s made (?:it|you)\b|(?<=\bcatch-up\b[^.!?]*\bis due\b[^.!?]*\band )Nudge will remind you on\b|\bare all on your list(?=\. Who\b)|\bdon['’]t have anything else saved about\b|\bfrom your note saved (?:today|yesterday|on)\b|\ba promise made ahead and kept\b|(?<=\d, )saved from a note you wrote\b|(?<=\d{3} \d{4}\. )it was saved (?:today|yesterday|on)\b|\bsaved in your note from \w+(?=: \d{3} \d{3} \d{4})|\bas you noted it\b|\bnothing in your notes\b|\bnothing\b[^.!?,]*\bis saved\b|\bnothing (?:about|on)\b(?:(?!\b(?:so|but|and|I)\b)[^.!?,])*\bis in your notes\b|\byour saved notes?\b|\bdon['’]t have any saved notes\b|\bdon['’]t have any(?:thing| notes) saved about\b|\breaching out to someone on your list\b|(?<=^|[.!?] )someone on your list (?:might|may|could|would)\b|\bdon['’]t see any\b[^.!?,]*\blogged\b|\bthey['’]re on your list\b|\bisn['’]t saved\b|\bcouldn['’]t find\b(?:(?!\b(?:so|but|and|I)\b)[^.!?])*\b(?:in your|saved) notes\b/gi;
 
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" and
 // "your saved dinner" are true.
 export function claimsDone(line: string | null, promiseSaved = false): Problem {
   const rest = (line ?? "").replace(TRUE_UNTAPPED, "");
-  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
+  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\b(?:dinner|call)(?: with \w+)? is set for\b|\bis (?:already saved|saved without a time|saved for)\b|\b(?:change|add a reminder to) a saved promise\b|\byour saved (?:call|dinner|promise)\b|\bit['’]s already saved\b|\byou already have "[^"]*" saved for\b|\bthe only one saved with\b|\bit['’]s saved, so you can\b/gi, "") : rest);
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
 
