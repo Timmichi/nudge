@@ -120,6 +120,21 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NoteLineWhoStates(offersSplit: true), named: "note-line-split", .light)
     }
 
+    /// A line Nudge won't use (picture "Your notes are the truth", approved 2026-12-23), on a note's page and in the
+    /// list: lighter words, and under them a crossed-out eye with "Nudge won't use this". Break: the words as dark as
+    /// the lines beside them, a line through them, the mark off their left edge, or no eye.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func wontUseMark(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WontUseMarkStates(), named: "wont-use-mark-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The marked line at the largest text size. Break: the mark's words cut short, or the eye left tiny beside them.
+    @Test func wontUseMarkLargestText() async throws {
+        try await assertSnapshot(
+            WontUseMarkStates(markedOnly: true), named: "wont-use-mark-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
     /// picked. Break: the ring or the check lost, Me not first, or the names under the faces gone.
     @Test(arguments: [ColorScheme.light, .dark])
