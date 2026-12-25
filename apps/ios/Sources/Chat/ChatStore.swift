@@ -14,8 +14,13 @@ import Observation
     /// The box's words alone. Set, it keeps the picks whose names are still in it.
     var draft: String {
         get { words.text }
-        set { words.rewrite(newValue) }
+        set {
+            words.rewrite(newValue)
+            cursor = words.end
+        }
     }
+    /// Where the cursor is in them.
+    var cursor = NSRange()
     /// Nudge is working on an answer.
     private(set) var cooking = false
     /// The message waiting on the consent sheet (the server answered `no_consent`).
@@ -339,6 +344,7 @@ import Observation
         guard !busy, edit == nil else {
             // After anything already in the box, never over it (from /code-review).
             words = words.followed(by: message, atMost: ChatCalls.friendsPicked)
+            cursor = words.end
             return
         }
         startFreshIfNewDay()
@@ -760,6 +766,7 @@ import Observation
         }
         items.removeAll { $0.id == message.you }
         words = message.words.followed(by: words, atMost: ChatCalls.friendsPicked)
+        cursor = words.end
         say(why)
         keep()
     }

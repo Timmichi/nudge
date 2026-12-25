@@ -53,7 +53,8 @@ struct TodayBoxOpeningTests {
         chrome.draft = "Dinner with Noah on Friday"
         let bottom = BottomChrome(
             chrome: chrome, speaking: nil, remindersLeft: 2, tray: AnyView(EmptyView()), question: nil,
-            friendNames: [], onPromise: {}, onReminder: {}, onNote: {}, onSend: { _ in }, onSoon: { _ in })
+            friends: [], photos: ContactPhotos(), onPromise: {}, onReminder: {}, onNote: {}, onSend: { _ in },
+            onSoon: { _ in })
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: bottom)
