@@ -27,7 +27,7 @@ import UIKit
                     : .init(
                         title: "Changing the words", placeholder: "", returnKeeps: true, canKeep: true, cancel: {},
                         keep: {}),
-                cursor: written.card == nil ? $written.cursor : nil)
+                names: written.words.marks.map(\.range), cursor: written.card == nil ? $written.cursor : nil)
         }
     }
 
@@ -71,8 +71,43 @@ import UIKit
         view as? UITextView ?? view.subviews.lazy.compactMap { field(in: $0) }.first
     }
 
-    /// Backspace after a name takes all of it, once. Break: one letter gone, or the letters back as the field sends the
-    /// same change a second time.
+    /// The words in the marked name's heavier letters.
+    private func heavy(_ field: UITextView) -> [String] {
+        let words = field.textStorage
+        guard words.length > 0, let plain = words.attribute(.font, at: 0, effectiveRange: nil) as? UIFont else {
+            return []
+        }
+        var found: [String] = []
+        words.enumerateAttribute(.font, in: NSRange(location: 0, length: words.length)) { font, range, _ in
+            if font as? UIFont != plain { found.append((words.string as NSString).substring(with: range)) }
+        }
+        return found
+    }
+
+    /// The tags behind the marked names, as one shape's box; empty with none.
+    private func tags(in view: UIView) -> CGRect? {
+        if String(describing: type(of: view)) == "Tags" {
+            return (view.layer.sublayers?.first as? CAShapeLayer)?.path?.boundingBoxOfPath
+        }
+        return view.subviews.lazy.compactMap { tags(in: $0) }.first
+    }
+
+    /// Break: the mark gone, or on other letters, once you type on or move the cursor: SwiftUI puts the field's own
+    /// letters back each time.
+    @Test func theNameStaysMarked() async throws {
+        let (_, field, window) = try await picked()
+        defer { window.isHidden = true }
+        #expect(await eventually { heavy(field) == ["Sam Lee"] })
+        #expect(try #require(tags(in: window)).width > 0)
+        field.selectedRange = NSRange(location: 3, length: 0)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(heavy(field) == ["Sam Lee"])
+        field.insertText("x")
+        #expect(await eventually { field.text.hasPrefix("Dinxner") && heavy(field) == ["Sam Lee"] })
+    }
+
+    /// Backspace after a name takes all of it, once. Break: one letter gone, the letters back as the field sends the same
+    /// change a second time, or the name's tag left behind.
     @Test func backspaceTakesTheWholeName() async throws {
         let (written, field, window) = try await picked()
         defer { window.isHidden = true }
@@ -83,6 +118,8 @@ import UIKit
         try await Task.sleep(for: .milliseconds(200))
         #expect(written.words.text == "Dinner with  on Sunday")
         #expect(written.words.friendIds.isEmpty)
+        #expect(heavy(field).isEmpty)
+        #expect(try #require(tags(in: window)).isEmpty, "Its tag should go with it")
     }
 
     /// Break: the box opened again with words you left in it, or with a name typed for you, and the next letters going inside
