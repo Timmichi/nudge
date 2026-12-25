@@ -108,6 +108,9 @@ struct FriendGroup: Identifiable, Equatable {
 
     init(api: Client) { self.api = api }
 
+    /// What Nudge knows about one of them, for their page.
+    func knows(_ id: String) -> FriendKnowsStore { FriendKnowsStore(api: api, friendId: id) }
+
     /// Every friend, whatever group they're in.
     var all: [FriendItem] {
         guard case .loaded(let groups) = state else { return [] }

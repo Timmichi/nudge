@@ -2,22 +2,28 @@ import SwiftUI
 
 /// What Nudge knows about a friend, on their page (spec 015, "What Nudge knows"; board "Friend/about · What Nudge
 /// knows" and "removed one", approved 2026-12-20): lasting facts, each from one of your lines (the arrow opens it),
-/// then patterns code counts from the last 90 days. × removes one for good. Under the card, a way to tell Nudge more,
-/// and every line tagged to them.
+/// then patterns code counts from the last 90 days. × takes one off: a fact with Undo, a pattern for good. Under the card,
+/// a way to tell Nudge more, and every line tagged to them.
 public struct NudgeKnows: View {
     let name: String
     let items: [KnownItem]
     let lineCount: Int
+    let opens: Bool
     let act: (NudgeKnowsAction) -> Void
 
     /// - Parameters:
     ///   - name: the friend's plain name ("Noah"), or nil for your own page.
     ///   - items: facts first, then patterns, as the server lists them.
     ///   - lineCount: how many lines are tagged to them; 0 hides the row.
-    public init(name: String?, items: [KnownItem], lineCount: Int, act: @escaping (NudgeKnowsAction) -> Void) {
+    ///   - opens: false on a page with nowhere to go from here yet: no ↗, and no "Tell Nudge something about Noah".
+    public init(
+        name: String?, items: [KnownItem], lineCount: Int, opens: Bool = true,
+        act: @escaping (NudgeKnowsAction) -> Void
+    ) {
         self.name = name ?? "you"
         self.items = items
         self.lineCount = lineCount
+        self.opens = opens
         self.act = act
     }
 
@@ -28,15 +34,19 @@ public struct NudgeKnows: View {
                     ForEach(items) { item in row(item) }
                 }
             }
-            Button {
-                act(.tellMore)
-            } label: {
-                Label("Tell Nudge something about \(name)", systemImage: "plus")
-                    .font(NudgeFont.body(15, .semibold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.inkSoft)
-                    .padding(.horizontal, NudgeSpace.s).frame(minHeight: 32)
-                    .contentShape(Rectangle())
+            if opens {
+                Button {
+                    act(.tellMore)
+                } label: {
+                    Label("Tell Nudge something about \(name)", systemImage: "plus")
+                        .font(NudgeFont.body(15, .semibold, relativeTo: .subheadline)).foregroundStyle(
+                            NudgeColor.inkSoft
+                        )
+                        .padding(.horizontal, NudgeSpace.s).frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             if lineCount > 0 {
                 SettingsGroup {
                     Button {
@@ -64,7 +74,7 @@ public struct NudgeKnows: View {
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(NudgeColor.quiet).frame(width: 18)
                 .accessibilityHidden(true)
             // Only a fact has a line to open; a pattern is plain words, never a dimmed button.
-            if item.kind == .fact {
+            if item.kind == .fact, opens {
                 Button {
                     act(.openLine(item.id))
                 } label: {
@@ -94,7 +104,7 @@ extension NudgeKnows {
 
     /// The arrow wraps together with the date before it ("Dec 20 ↗"), never alone on a line.
     private func source(_ item: KnownItem) -> Text {
-        guard item.kind == .fact else { return Text(item.source) }
+        guard item.kind == .fact, opens else { return Text(item.source) }
         var words = item.source
         if let space = words.lastIndex(of: " ") { words.replaceSubrange(space...space, with: "\u{00A0}") }
         return Text("\(words)\u{00A0}\(Image(systemName: "arrow.up.right"))")
@@ -124,7 +134,7 @@ public struct KnownItem: Identifiable, Sendable {
 public enum NudgeKnowsAction: Equatable, Sendable {
     /// The line a fact came from, on its day's page.
     case openLine(String)
-    /// Gone for good: the AI never gets it again; the line stays on its page.
+    /// The AI doesn't get it any more. A fact's line stays in your note, marked "Nudge won't use this".
     case remove(String)
     /// The action bar's box, to tell Nudge something about them.
     case tellMore
