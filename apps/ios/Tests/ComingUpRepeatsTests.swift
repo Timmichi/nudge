@@ -9,16 +9,17 @@ import Testing
 @MainActor struct ComingUpRepeatsTests {
     private static func regular(
         _ text: String, friendIds: [String] = [], countsAs: String? = nil, time: String? = "09:00", words: String,
-        next: String?, remind: String = #"{"on":true,"pings":null}"#
+        next: String?, remind: String = #"{"on":true,"pings":null}"#,
+        rule: String = #"{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"}"#
     ) -> String {
         let json = { (value: String?) in value.map { #""\#($0)""# } ?? "null" }
         return #"{"id":"\#(text)","friendIds":[\#(friendIds.map { json($0) }.joined(separator: ","))],"#
             + #""text":"\#(text)","details":"","countsAs":\#(json(countsAs)),"place":null,"time":\#(json(time)),"#
-            + #""repeat":{"every":"week","days":["tue"],"month":null,"starts":"2026-12-22","until":null},"#
-            + #""words":"\#(words)","next":\#(json(next)),"remind":\#(remind),"endedAt":null,"recent":null}"#
+            + #""repeat":\#(rule),"words":"\#(words)","next":\#(json(next)),"remind":\#(remind),"endedAt":null,"recent":null}"#
     }
 
-    private static let vitamins = regular("Take vitamins", words: "Every day", next: "2026-12-24")
+    private static let vitamins = regular(
+        "Take vitamins", words: "Every day", next: "2026-12-24", rule: #"{"every":"day","startsOn":"2026-12-22"}"#)
     private static let gym = regular(
         "Gym", friendIds: ["priya"], countsAs: "meet_up", time: "18:00", words: "Every Tue", next: "2026-12-29")
 
