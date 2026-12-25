@@ -200,16 +200,14 @@ private struct FaceMenu: ViewModifier {
                         let face = proxy[anchor]
                         let half = menuWidth / 2
                         let x = min(max(face.midX, half + Self.edge), proxy.size.width - half - Self.edge)
-                        ZStack(alignment: .topLeading) {
-                            menu(id, pointAt: face.midX - (x - half))
-                                .onGeometryChange(for: CGFloat.self) {
-                                    $0.size.width
-                                } action: {
-                                    menuWidth = $0
-                                }
-                                .position(x: x, y: face.minY - Self.gap - (Self.height + Self.point) / 2)
-                        }
-                        .transition(.opacity)
+                        menu(id, pointAt: face.midX - (x - half))
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.width
+                            } action: {
+                                menuWidth = $0
+                            }
+                            .position(x: x, y: face.minY - Self.gap - (Self.height + Self.point) / 2)
+                            .transition(.opacity)
                     }
                 }
             }
