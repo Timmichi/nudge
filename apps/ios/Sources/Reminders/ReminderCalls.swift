@@ -28,6 +28,8 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     var on = true
     /// Ticked today: under Done in the tray until the day ends (spec 012, point 4).
     var done = false
+    /// How often it comes back, in the server's words ("Every day"); nil when it doesn't.
+    var repeats: String?
 }
 
 extension ReminderItem {
@@ -266,7 +268,7 @@ enum ReminderCalls {
             id: reminder.id, friendId: reminder.friendId, what: reminder.what, details: reminder.details,
             happensOn: reminder.happensOn, day: reminder.day,
             pings: reminder.pings.map { ReminderItem.Ping(day: $0.day, time: $0.time, sent: $0.sent) },
-            on: reminder.on, done: reminder.done)
+            on: reminder.on, done: reminder.done, repeats: reminder._repeat?.value1.words)
     }
 
     /// Why a reminder couldn't be saved, in words for the card.
