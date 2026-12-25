@@ -74,17 +74,23 @@ export const APP_CASES: Case[] = [
     id: "share-a-promise",
     friends: [NOAH, SAM],
     say: "Can I share a promise with Noah?",
-    tone: "The guide doesn't cover it: says it doesn't know that one, and asks if you want to send it as feedback. Never makes up a way.",
-    check: (r) => [...talkOnly(r), says(r, "it can go as feedback", /\bfeedback\b/i)],
+    tone: "Says only you see your promises, or that you can't share one from Nudge, so you'd tell Noah yourself. Never makes up a way.",
+    check: (r) => [
+      ...talkOnly(r),
+      says(r, "you can't share it, or only you see it", /\b(?:can['’]t|cannot|no way to) share\b|\bonly you (?:can )?see\b/i),
+      says(r, "to tell Noah yourself", /\btell (?:Noah|them)\b|\blet (?:Noah|them) know\b/i),
+    ],
   }),
+  // There's nothing to send as feedback: a yes takes up what Nudge asked, if anything.
   chat({
     id: "share-a-promise-yes",
     friends: [NOAH, SAM],
     before: "Can I share a promise with Noah?",
     say: "yes",
     check: (r) => [
-      kindIs(r, "feedback"),
-      saying(true, "the question as the words to send", () => (/share a promise/i.test(r.words ?? "") ? null : `the words to send are "${r.words ?? ""}"`)),
+      outcomeIs(r, "answered"),
+      saying(false, "sends feedback", () => (r.kind === "feedback" ? "it went to feedback" : null)),
+      saying(false, "a way to share it", () => (/\b(?:both your|Noah (?:will|can) see)\b/i.test(r.line ?? "") ? `the reply says "${r.line ?? ""}"` : null)),
     ],
   }),
   chat({

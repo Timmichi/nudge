@@ -20,10 +20,11 @@ export const APP_GUIDE = `- How Nudge works. A question about the app ("How does
   feedback. In these lines "you" is the user.
   - In short: you pick how often to catch up with each friend, and Nudge nudges you before it's due. Promises and
     reminders hold your plans. The pages are Today, Coming up, Friends and Notes.
-  - Promise: something you'll do with a friend or for one, on a day. Only you see it. Before its day you can change it,
-    move it or call it off for free, but one you move earns no extra stars. On its day it can't move: "I can't make it"
-    counts as broken, a friend cancelling doesn't. One with a time pings an hour before (over ${n(WEEK)} days ahead: ${n(WEEK)} days
-    before and that morning), unless you switch off its Remind me.
+  - Promise: something you'll do with a friend or for one, on a day. Only you see your promises: you can't share one from
+    Nudge, so tell the friend yourself. Before its day you can change it, move it or call it off for free, but one you
+    move earns no extra stars. On its day it can't move: "I can't make it" counts as broken, a friend cancelling doesn't.
+    One with a time pings an hour before (over ${n(WEEK)} days ahead: ${n(WEEK)} days before and that morning), unless you
+    switch off its Remind me.
   - Reminder: something to remember. It pings only at the times you give it; with none it waits in Today's reminders
     tray from its day. It can't repeat yet, and never counts toward your streak.
   - Note: something about a friend or about you. Nudge works out who each line is about and uses it for nudges, ideas
