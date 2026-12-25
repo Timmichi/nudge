@@ -81,19 +81,8 @@ struct MarkedNames: UIViewRepresentable {
             draw()
         }
 
-        /// The rest of a word that iOS offers in grey. It's marked text, as a letter the keyboard is still building is, but
-        /// it starts at the cursor.
-        private var offered: NSRange? {
-            guard let field, let marked = field.markedTextRange, let cursor = field.selectedTextRange,
-                field.compare(cursor.end, to: marked.start) == .orderedSame
-            else { return nil }
-            return NSRange(
-                location: field.offset(from: field.beginningOfDocument, to: marked.start),
-                length: field.offset(from: marked.start, to: marked.end))
-        }
-
         /// While a keyboard builds a letter out of several keys, the words are its own, and the box may not have them yet.
-        private var buildsALetter: Bool { field?.markedTextRange != nil && offered == nil }
+        private var buildsALetter: Bool { field?.markedTextRange != nil && field?.offered == nil }
 
         /// The field puts its one look back over all the words now and then, as when the cursor moves.
         func textStorage(
@@ -127,7 +116,7 @@ struct MarkedNames: UIViewRepresentable {
                 }
             }
             guard !wanted.isEqual(to: words) else { return }
-            let offer = NSIntersectionRange(offered ?? NSRange(), all)
+            let offer = NSIntersectionRange(field?.offered ?? NSRange(), all)
             for typed in [
                 NSRange(location: 0, length: offer.location),
                 NSRange(location: NSMaxRange(offer), length: all.length - NSMaxRange(offer)),

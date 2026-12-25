@@ -235,7 +235,7 @@ public struct ActionBox: View {
                 // One place for both, which moves as one: without the group ✓ slid through the box's edge both ways.
                 ZStack {
                     if let editing {
-                        KeepButton(enabled: editing.canKeep, action: editing.keep)
+                        KeepButton(enabled: editing.canKeep) { asTyped(editing.keep) }
                     } else {
                         button
                     }
@@ -377,6 +377,19 @@ public struct ActionBox: View {
         }
     }
 
+    /// Send and ✓ act on what you typed, without the rest of a word that iOS offers in grey: the field counts it in.
+    private func asTyped(_ action: () -> Void) {
+        let all = text
+        let box = TypedWords(all)
+        UIApplication.shared.sendAction(#selector(UITextView.leaveOutOffer), to: nil, from: box, for: nil)
+        guard box.words != all else { return action() }
+        text = box.words
+        action()
+        // Not sent, as before you've allowed AI: the field stays as it is. Changed, the keyboard finishes the word itself
+        // and leaves the cursor inside it ("On Sund|ay").
+        if text == box.words { text = all }
+    }
+
     @ViewBuilder private var button: some View {
         if let onStop, !listening { stopButton(onStop) } else { sendButton }
     }
@@ -393,7 +406,9 @@ public struct ActionBox: View {
     }
 
     private var sendButton: some View {
-        Button(action: talks ? onSpeak : onSend) {
+        Button {
+            if talks { onSpeak() } else { asTyped(onSend) }
+        } label: {
             Image(systemName: listening ? "stop.fill" : talks ? "mic.fill" : "arrow.up")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(talks ? NudgeColor.maroon : .white)
@@ -404,6 +419,38 @@ public struct ActionBox: View {
         .buttonStyle(.plain)
         .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: talks)
         .accessibilityLabel(listening ? "Stop" : talks ? "Talk instead" : "Send")
+    }
+}
+
+/// The box's words, on their way through the field that has the keyboard.
+private final class TypedWords: NSObject {
+    var words: String
+    init(_ words: String) { self.words = words }
+}
+
+extension UITextView {
+    /// The rest of a word that iOS offers in grey. It's marked text, as a letter the keyboard is still building is, but it
+    /// starts at the cursor.
+    var offered: NSRange? {
+        guard let marked = markedTextRange, let cursor = selectedTextRange,
+            compare(cursor.end, to: marked.start) == .orderedSame
+        else { return nil }
+        return NSRange(
+            location: offset(from: beginningOfDocument, to: marked.start),
+            length: offset(from: marked.start, to: marked.end))
+    }
+
+    /// The words as typed: `text` has what iOS offers in it too. With a keyboard that builds its letters, as in Japanese,
+    /// nothing is left out: you can move the cursor in front of those.
+    public var typedWords: String {
+        guard let offered, let language = textInputMode?.primaryLanguage,
+            Locale.Language(identifier: language).script == .latin
+        else { return text }
+        return (text as NSString).replacingCharacters(in: offered, with: "")
+    }
+
+    @objc fileprivate func leaveOutOffer(_ box: TypedWords) {
+        if box.words == text { box.words = typedWords }
     }
 }
 
