@@ -254,6 +254,10 @@ struct HomeView: View {
                     .swipeBack()
                 }
                 .environment(\.noteZoom, noteZoom)
+                .environment(
+                    \.notePages,
+                    NotePages(list: notes, speaking: speaking, chrome: chrome, keyboard: noteKeyboard)
+                )
                 .nudgeSheet(
                     isPresented: Binding {
                         today.sheet != nil
