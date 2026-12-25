@@ -113,6 +113,9 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     /// How far under the words who it's about and its dates end. The page keeps them in sight with the last line.
     var below: CGFloat = 0 { didSet { if below != oldValue, lineIsInSight { showBelowNext() } } }
 
+    /// Between a line and the next.
+    private static let betweenLines: CGFloat = 10
+
     init(_ page: NotePageStore) {
         self.page = page
         super.init(frame: .zero, textContainer: nil)
@@ -133,32 +136,72 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         // What's typed here comes back the same and is left alone: setting it again would let go of what you've selected.
         guard words != self.words || font != shownIn else { return }
         shownIn = font
-        let spaced = NSMutableParagraphStyle()
-        spaced.lineSpacing = NoteLineFont.pageSpacing
         let look: [NSAttributedString.Key: Any] = [
-            .font: font, .foregroundColor: UIColor(NudgeColor.ink), .paragraphStyle: spaced,
+            .font: font, .foregroundColor: UIColor(NudgeColor.ink), .paragraphStyle: Self.style(after: 0),
         ]
         let at = selectedRange.location
         let shown = self.words as NSString
         let (before, after) = (shown.substring(to: at), shown.substring(from: at))
         // Undo knows places, not words: it would take out the letters now standing where yours were.
         if words != shown as String { undoManager?.removeAllActions() }
-        let (follows, page) = (lineIsInSight, scroll?.contentOffset)
-        // iOS puts the cursor at the end with the new words, and moves the page to it or to the top. That isn't you going
-        // there, so the page stays.
-        delegate = nil
-        defer { delegate = self }
-        attributedText = NSAttributedString(string: words, attributes: look)
-        typingAttributes = look
-        makeRoom()
-        // The cursor stays after the same words, or before them when it's those above it that changed. Words you speak go on
-        // on its line, and it goes along.
-        let end = textStorage.length
-        let along = after.isEmpty && (goesOn || !words.hasPrefix(before + "\n"))
-        let moved = along || !words.hasPrefix(before) && words.hasSuffix(after)
-        selectedRange = NSRange(location: moved ? end - (after as NSString).length : min(at, end), length: 0)
-        if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
+        let follows = lineIsInSight
+        keepingThePage {
+            attributedText = NSAttributedString(string: words, attributes: look)
+            typingAttributes = look
+            spaceLines()
+            makeRoom()
+            // The cursor stays after the same words, or before them when it's those above it that changed. Words you speak
+            // go on on its line, and it goes along.
+            let end = textStorage.length
+            let along = after.isEmpty && (goesOn || !words.hasPrefix(before + "\n"))
+            let moved = along || !words.hasPrefix(before) && words.hasSuffix(after)
+            selectedRange = NSRange(location: moved ? end - (after as NSString).length : min(at, end), length: 0)
+        }
         if follows { showBelowNext() }
+    }
+
+    /// For words that come by themselves. iOS puts the cursor at the end with them, says it moved, and moves the page to it
+    /// or to the top. That isn't you going there, so the page stays.
+    private func keepingThePage(_ change: () -> Void) {
+        let page = scroll?.contentOffset
+        delegate = nil
+        change()
+        delegate = self
+        if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
+    }
+
+    private static func style(after: CGFloat) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = NoteLineFont.pageSpacing
+        style.paragraphSpacing = after
+        return style
+    }
+
+    /// Leaves room between a line and the next. Only the look of the text changes, so the cursor and undo stay.
+    private func spaceLines() {
+        let words = (text ?? "").components(separatedBy: "\n")
+        var at = 0
+        textStorage.beginEditing()
+        for (place, line) in words.enumerated() {
+            let length = (line as NSString).length
+            if place == words.count - 1 {
+                space(NSRange(location: at, length: length), after: 0)
+            } else {
+                space(NSRange(location: at, length: length + 1), after: Self.betweenLines)
+            }
+            at += length + 1
+        }
+        textStorage.endEditing()
+    }
+
+    private func space(_ line: NSRange, after: CGFloat) {
+        // A word half put together, as in Japanese, would be ended by this. The room comes with the whole word.
+        guard line.length > 0, markedTextRange == nil || offered != nil else { return }
+        var same = NSRange()
+        let now = textStorage.attribute(
+            .paragraphStyle, at: line.location, longestEffectiveRange: &same, in: line)
+        if same == line, (now as? NSParagraphStyle)?.paragraphSpacing == after { return }
+        textStorage.addAttribute(.paragraphStyle, value: Self.style(after: after), range: line)
     }
 
     func keyboard(up: Bool) {
@@ -171,11 +214,17 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         becomeFirstResponder()
     }
 
+    /// The rest of a word that iOS offers in grey after the cursor.
+    private var offered: UITextRange? {
+        guard let marked = markedTextRange, let cursor = selectedTextRange,
+            compare(cursor.end, to: marked.start) == .orderedSame
+        else { return nil }
+        return marked
+    }
+
     /// The words as typed. The rest of a word that iOS offers in grey after the cursor is in `text` too.
     private var words: String {
-        guard let offered = markedTextRange, let cursor = selectedTextRange,
-            compare(cursor.end, to: offered.start) == .orderedSame,
-            let before = textRange(from: beginningOfDocument, to: offered.start),
+        guard let offered, let before = textRange(from: beginningOfDocument, to: offered.start),
             let after = textRange(from: offered.end, to: endOfDocument)
         else { return text }
         return (self.text(in: before) ?? "") + (self.text(in: after) ?? "")
@@ -239,6 +288,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         page.type(words)
         // iOS also calls this when it only offers a word in grey.
         typed = page.text != before
+        spaceLines()
         makeRoom()
         showBelow(animated: false)
     }

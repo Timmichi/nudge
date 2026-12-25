@@ -16,9 +16,6 @@ enum NoteText {
         return lines.prefix(above) + changed + lines.suffix(below)
     }
 
-    /// Lines from the server as they're shown: an empty one between each two, so they read as paragraphs.
-    static func spaced(_ lines: [NotePageStore.Typed]) -> [NotePageStore.Typed] {
-        guard !lines.isEmpty else { return [.init()] }
-        return Array(lines.flatMap { [$0, .init()] }.dropLast())
-    }
+    /// Lines from the server as they're shown: at least one, to type in. The page leaves room between them (`NoteTextView`).
+    static func shown(_ lines: [NotePageStore.Typed]) -> [NotePageStore.Typed] { lines.isEmpty ? [.init()] : lines }
 }
