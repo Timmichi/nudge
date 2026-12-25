@@ -168,7 +168,8 @@ struct FaceAnchors: PreferenceKey {
 extension View {
     /// The small glass menu over a `FaceRow`'s face inside this view (Tim, 2026-12-21, option B with his copy): one
     /// item, "Remove", in red, above the face whose id is `open`, its point at the face. A tap anywhere else in this view
-    /// closes it, and does nothing else.
+    /// closes it and still does what was tapped: another face shows its own menu, a row opens (Tim, 2026-12-25). A
+    /// second tap on the same face only closes it.
     /// - Parameters:
     ///   - open: the face whose menu shows; nil for none.
     ///   - label: what VoiceOver says for Remove on a face ("Remove Priya").
@@ -194,28 +195,36 @@ private struct FaceMenu: ViewModifier {
     static let edge: CGFloat = 8
 
     func body(content: Content) -> some View {
-        content.overlayPreferenceValue(FaceAnchors.self) { anchors in
-            GeometryReader { proxy in
-                if let id = open, let anchor = anchors[id] {
-                    let face = proxy[anchor]
-                    let half = menuWidth / 2
-                    let x = min(max(face.midX, half + Self.edge), proxy.size.width - half - Self.edge)
-                    ZStack(alignment: .topLeading) {
-                        Color.clear.contentShape(Rectangle())
-                            .onTapGesture { open = nil }
-                            .accessibilityHidden(true)
-                        menu(id, pointAt: face.midX - (x - half))
-                            .onGeometryChange(for: CGFloat.self) {
-                                $0.size.width
-                            } action: {
-                                menuWidth = $0
-                            }
-                            .position(x: x, y: face.minY - Self.gap - (Self.height + Self.point) / 2)
+        // The face whose menu showed when the tap began.
+        let shown = open
+        content
+            // Empty space counts as a tap elsewhere too.
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    // After the tapped button's own action: another face's menu, opened by this tap, stays.
+                    Task { if open == shown { open = nil } }
+                }, isEnabled: shown != nil
+            )
+            .overlayPreferenceValue(FaceAnchors.self) { anchors in
+                GeometryReader { proxy in
+                    if let id = open, let anchor = anchors[id] {
+                        let face = proxy[anchor]
+                        let half = menuWidth / 2
+                        let x = min(max(face.midX, half + Self.edge), proxy.size.width - half - Self.edge)
+                        ZStack(alignment: .topLeading) {
+                            menu(id, pointAt: face.midX - (x - half))
+                                .onGeometryChange(for: CGFloat.self) {
+                                    $0.size.width
+                                } action: {
+                                    menuWidth = $0
+                                }
+                                .position(x: x, y: face.minY - Self.gap - (Self.height + Self.point) / 2)
+                        }
+                        .transition(.opacity)
                     }
-                    .transition(.opacity)
                 }
             }
-        }
     }
 
     private func menu(_ id: String, pointAt point: CGFloat) -> some View {
