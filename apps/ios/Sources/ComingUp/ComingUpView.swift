@@ -5,7 +5,8 @@ import SwiftUI
 /// The Coming up tab (spec F4, "What you can do" 9; frame `ComingUp/promises`, laid out as the spec says): All ·
 /// Promises · Reminders, the next 14 days with something on them, then one line per later month that opens to its
 /// days. Search covers friends' names, what and details, everything ahead included. Reminders sit on their days after
-/// the promises, and those with No day yet in one line on top (specs/012-reminders, point 6).
+/// the promises, and those with No day yet in one line on top (specs/012-reminders, point 6). A day also has the next
+/// date of what repeats (specs/016-repeats, rule 9).
 struct ComingUpView: View {
     enum Filter: CaseIterable {
         case all, promises, reminders
@@ -20,11 +21,16 @@ struct ComingUpView: View {
             case .reminders: "Reminders"
             }
         }
+
+        /// What the chip shows of a day; nil when that's nothing.
+        func shown(_ day: ComingUpDay) -> ComingUpDay? { day.only { shows(promise: $0.isPromise) } }
+
+        private func shows(promise: Bool) -> Bool { promise ? showsPromises : showsReminders }
     }
 
     let store: ComingUpStore
     let photos: ContactPhotos
-    /// A friend by id, for a reminder's face, "For Sam" and search.
+    /// A friend by id, for the face and name on a reminder or a repeat, and search.
     var friend: (String) -> FriendItem? = { _ in nil }
     /// Tapping a promise opens its card.
     var onOpen: (PromiseItem) -> Void = { _ in }
@@ -70,11 +76,12 @@ struct ComingUpView: View {
         }
     }
 
-    /// The promises' contacts, then the reminders' friends', each once.
+    /// The promises' contacts, then the reminders' friends' and those of everything that repeats, each once.
     private var contactIds: [String] {
         guard case .loaded(let days, let months) = store.state else { return store.contactIds }
         let reminders = (days + months.flatMap(\.days)).flatMap(\.reminders) + store.noDayYet
-        let theirs = reminders.compactMap { $0.friendId.flatMap(friend)?.contactId }
+        let friendIds = reminders.compactMap(\.friendId) + store.repeating.flatMap(\.friendIds)
+        let theirs = friendIds.compactMap { friend($0)?.contactId }
         var seen = Set<String>()
         return (store.contactIds + theirs).filter { seen.insert($0).inserted }
     }
@@ -91,10 +98,10 @@ struct ComingUpView: View {
             .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
         case .loaded(let days, let months):
             let typed = search.trimmingCharacters(in: .whitespaces)
-            let days = days.compactMap(shown)
+            let days = days.compactMap(filter.shown)
             let months = months.compactMap { month -> ComingUpMonth? in
-                let days = month.days.compactMap(shown)
-                let count = days.reduce(0) { $0 + $1.items.count + $1.reminders.count }
+                let days = month.days.compactMap(filter.shown)
+                let count = days.reduce(0) { $0 + $1.rows.count }
                 return days.isEmpty
                     ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
             }
@@ -113,16 +120,11 @@ struct ComingUpView: View {
         }
     }
 
-    /// What the chip shows of a day; nil when that's nothing.
-    private func shown(_ day: ComingUpDay) -> ComingUpDay? {
-        day.shown(promises: filter.showsPromises, reminders: filter.showsReminders)
-    }
-
     @ViewBuilder private func list(_ days: [ComingUpDay], _ months: [ComingUpMonth], noDayYet: [ReminderItem])
         -> some View
     {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            // On top until Repeating comes with F12, opening in place like a month (spec 012, "Smaller rules").
+            // On top until the Repeating card comes, opening in place like a month (spec 012, "Smaller rules").
             if !noDayYet.isEmpty {
                 NoDayYetRow(whats: noDayYet.map(\.what), isOpen: noDayYetOpen) {
                     withAnimation(NudgeMotion.settle) { noDayYetOpen.toggle() }
@@ -155,9 +157,13 @@ struct ComingUpView: View {
             reminder.matches(typed, friendName: reminder.friendId.flatMap(friend)?.fullName)
         }
         let matching = days.compactMap { day in
-            ComingUpDay(
-                date: day.date, items: day.items.filter { $0.matches(typed) }, reminders: day.reminders.filter(matches)
-            ).shown(promises: true, reminders: true)
+            day.only { row in
+                switch row {
+                case .promise(let item): item.matches(typed)
+                case .reminder(let reminder): matches(reminder)
+                case .notMade(let item): item.matches(typed, friends: item.friendIds.compactMap(friend))
+                }
+            }
         }
         let noDay = noDayYet.filter(matches)
         if matching.isEmpty && noDay.isEmpty {
@@ -174,35 +180,56 @@ struct ComingUpView: View {
         }
     }
 
-    /// "Thu, Dec 3", then its promises.
+    /// "Thu, Dec 3", then its rows.
     /// `year`: in search, where no month line says which year, a day in another year says it ("Fri, Jan 14, 2028").
     @ViewBuilder private func dayRows(_ day: ComingUpDay, year: Bool = false) -> some View {
         let otherYear = year && day.date.prefix(4) != Self.thisYear
         Text(TodayView.headerDate(day.date) + (otherYear ? ", \(day.date.prefix(4))" : ""))
             .font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
             .padding(.top, NudgeSpace.xs).accessibilityAddTraits(.isHeader)
-        ForEach(day.items) { item in
-            PromiseRow(
-                title: item.title, detail: item.detail,
-                people: item.friends.map {
-                    Bubble.Person(name: $0.name, shortName: $0.name, photo: photos.photo(for: $0.contactId))
-                }, action: item.promise.map { promise in { onOpen(promise) } })
+        ForEach(day.rows) { row in
+            switch row {
+            case .promise(let item): promiseRow(item)
+            case .reminder(let reminder): reminderRow(reminder)
+            case .notMade(let item): notMadeRow(item)
+            }
         }
-        ForEach(day.reminders) { reminderRow($0) }
+    }
+
+    private func promiseRow(_ item: ComingUpItem) -> some View {
+        PromiseRow(
+            title: item.title, detail: item.detail,
+            people: item.friends.map {
+                Bubble.Person(name: $0.name, shortName: $0.name, photo: photos.photo(for: $0.contactId))
+            }, repeats: item.repeats, action: item.promise.map { promise in { onOpen(promise) } })
     }
 
     /// A reminder with its friend's face, "For Sam" or "Just me", and its next ping; tapped, its card.
     private func reminderRow(_ reminder: ReminderItem) -> some View {
-        let friend = reminder.friendId.flatMap(friend)
-        return ReminderAheadRow(
-            what: reminder.what,
-            // Its friend not loaded yet: "Reminder", never "Just me" for a friend's reminder.
-            detail: reminder.friendId == nil ? "Just me" : friend.map { "For \(plainName($0.name))" } ?? "Reminder",
-            nextPing: ReminderWords.nextPing(reminder),
-            person: friend.map {
-                Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
-            }
+        ReminderAheadRow(
+            what: reminder.what, detail: forWhom(reminder.friendId), nextPing: ReminderWords.nextPing(reminder),
+            person: reminder.friendId.flatMap(friend).map(photos.person), repeats: reminder.repeats
         ) { onOpenReminder(reminder) }
+    }
+
+    /// A date not made yet looks like one that is. There's nothing to open until its repeat has a card (tasks A1, A2).
+    @ViewBuilder private func notMadeRow(_ item: RepeatItem) -> some View {
+        let people = item.friendIds.compactMap(friend).map(photos.person)
+        if let countsAs = item.countsAs {
+            PromiseRow(
+                title: item.text, detail: [countsAs.title, item.clock].compactMap(\.self).joined(separator: " · "),
+                people: people, repeats: item.words)
+        } else {
+            ReminderAheadRow(
+                what: item.text, detail: forWhom(item.friendIds.first),
+                nextPing: ReminderWords.nextPing(item.pings, on: item.next), person: people.first, repeats: item.words)
+        }
+    }
+
+    /// Its friend not loaded yet: "Reminder", never "Just me" for a friend's reminder.
+    private func forWhom(_ friendId: String?) -> String {
+        guard let friendId else { return "Just me" }
+        return friend(friendId).map { "For \(plainName($0.name))" } ?? "Reminder"
     }
 
     /// "2026", in the phone's calendar year (Gregorian, like the server's dates).

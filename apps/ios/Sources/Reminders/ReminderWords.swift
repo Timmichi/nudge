@@ -25,10 +25,13 @@ enum ReminderWords {
 
     /// A Coming up row's right side (spec 012, decision 5): its next ping still to come, "6 PM" on the row's own day,
     /// else with its day, "Fri 9 AM" within a week of it or "Feb 20 9 AM"; nil when none is left.
-    static func nextPing(_ reminder: ReminderItem) -> String? {
-        guard let next = reminder.pings.first(where: { !$0.sent }) else { return nil }
+    static func nextPing(_ reminder: ReminderItem) -> String? { nextPing(reminder.pings, on: reminder.day) }
+
+    /// The same for a row on `day` with these pings.
+    static func nextPing(_ pings: [ReminderItem.Ping], on day: String?) -> String? {
+        guard let next = pings.first(where: { !$0.sent }) else { return nil }
         let time = PromiseItem.clock(next.time)
-        guard let day = reminder.day, next.day != day else { return time }
+        guard let day, next.day != day else { return time }
         let near = next.day >= LocalDay.adding(-6, to: day) && next.day <= LocalDay.adding(6, to: day)
         return LocalDay.words(next.day, near ? .dateTime.weekday(.abbreviated) : .dateTime.month(.abbreviated).day())
             + " " + time
