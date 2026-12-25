@@ -73,8 +73,8 @@ struct KnowsSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // Over the title, where it leaves Done free. With the largest words that's too narrow, so it goes under them.
-        let pillUnder = typeSize.isAccessibilitySize
+        // Over the title, where it leaves Done free. With larger words that's too narrow, so it goes under the title.
+        let pillUnder = !WontUse.fitsBar(typeSize)
         VStack(spacing: NudgeSpace.m) {
             HStack(spacing: NudgeSpace.s) {
                 HStack(spacing: NudgeSpace.s) {
@@ -84,7 +84,7 @@ struct KnowsSheet: View {
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: 44)
-                .wontUsePill(store.wontUse, at: .leading, shown: !pillUnder)
+                .wontUsePill(store.wontUse, inPlace: true, shown: !pillUnder)
                 Button("Done") { dismiss() }.font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
                     .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
             }
@@ -114,7 +114,7 @@ struct KnowsSheet: View {
                 .animation(NudgeMotion.settle, value: store.you)
             }
             .scrollEdgeEffectStyle(.soft, for: .all)
-            .wontUsePill(store.wontUse, at: .top, shown: pillUnder)
+            .wontUsePill(store.wontUse, inPlace: false, shown: pillUnder)
         }
         .padding(.horizontal, NudgeSheetSpace.side)
         .task { await store.load() }
