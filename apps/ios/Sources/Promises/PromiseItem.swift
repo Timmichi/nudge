@@ -18,6 +18,12 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
         var rhythmOverdue = false
     }
 
+    /// How the promise repeats (specs/016-repeats): in the server's words ("Every Tue"), and the repeat's own id.
+    struct Repeats: Equatable, Sendable {
+        let words: String
+        let regularId: String
+    }
+
     let id: String
     let text: String
     let details: String
@@ -43,6 +49,10 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     /// The server's one-line line ("Text Jeun", "Hotpot with Ingrid +2"; docs/copy.md, "Names in sentences"); nil on
     /// one made on the phone the server hasn't answered for yet.
     var shortSentence: String? = nil
+    /// The server's whole line ("Gym with Priya, Noah and Sam"), for a question's title; nil as above.
+    var sentence: String? = nil
+    /// One date of a promise that repeats; nil when it doesn't.
+    var repeats: Repeats? = nil
 
     /// What a one-line spot shows (a sheet's eyebrow, the Called off pill): the server's line, or the words alone.
     var line: String { shortSentence ?? text }
@@ -96,5 +106,11 @@ extension PromiseItem {
                 Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: $0.state.rawValue)
             }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars, shortSentence: bubble.shortSentence)
         reminder = bubble.reminder.map { ReminderCalls.item($0.value1) }
+        sentence = bubble.sentence
+        repeats = bubble._repeat.map { Repeats($0.value1) }
     }
+}
+
+extension PromiseItem.Repeats {
+    init(_ one: Components.Schemas.RepeatOfOne) { self.init(words: one.words, regularId: one.regularId) }
 }

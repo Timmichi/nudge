@@ -1,0 +1,63 @@
+import NudgeUI
+import SwiftUI
+
+/// "Stop repeating Gym with Priya?" (specs/016-repeats, rule 8; board "Exploring · repeats and new day", frame 11): from
+/// its card, or after the second date in a row called off.
+struct StopRepeatingSheet: View {
+    let promise: PromiseItem
+    let store: TodayStore
+
+    var body: some View {
+        NudgeSheet(
+            title: "Stop repeating \(promise.sentence ?? promise.text)?",
+            message: Self.message(promise.repeats?.words ?? "", todayStays: store.todayStays(promise))
+        ) {
+            VStack(spacing: NudgeSheetSpace.buttonGap) {
+                NudgeButton("Stop repeating", kind: .stop) {
+                    store.sheet = nil
+                    Task { await store.stopRepeating(promise) }
+                }
+                NudgeButton("Keep it", kind: .choice) { store.sheet = nil }
+            }
+        }
+    }
+
+    /// What stays and what goes: "The Tuesdays" for "Every Tue", "The ones" for any other repeat. Today's is named only
+    /// when there is one.
+    nonisolated static func message(_ words: String, todayStays: Bool) -> String {
+        let dates = weekday(words).map { "The \($0)s" } ?? "The ones"
+        let what = todayStays ? "Today's promise stays. \(dates) after it go" : "\(dates) after today go"
+        return what + ", and nothing counts against you."
+    }
+
+    /// "Tuesday" for "Every Tue", the server's words for one day a week; nil for any other repeat.
+    nonisolated static func weekday(_ words: String) -> String? {
+        ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            .first { words == "Every \($0.prefix(3))" }
+    }
+}
+
+extension TodayStore {
+    /// The repeat has a promise today, which Stop repeating leaves as it is.
+    func todayStays(_ promise: PromiseItem) -> Bool {
+        guard let today = board?.days.first, let repeats = promise.repeats else { return false }
+        return promise.day == today.date
+            || today.open.contains { $0.promise?.repeats?.regularId == repeats.regularId }
+    }
+
+    /// Stop repeating: the dates after today go, this one too when it's one of them.
+    func stopRepeating(_ promise: PromiseItem) async {
+        guard let regularId = promise.repeats?.regularId else { return }
+        let stays = todayStays(promise)
+        let goes = board?.days.first.map { promise.day > $0.date } ?? false
+        let started = ContinuousClock.now
+        await save("Stop repeating", hiding: goes ? promise.id : nil, bubble: promise.id) { [api] in
+            await RegularCalls.end(api, id: regularId)
+        } then: { [weak self] _ in
+            var undo = Self.undo(promise.id, UUID().uuidString, since: started)
+            undo?.regularId = regularId
+            self?.show(
+                .note("Stopped repeating", detail: stays ? "Today's promise stays" : promise.line), undo: undo)
+        }
+    }
+}
