@@ -156,7 +156,7 @@ describe("nameSent", () => {
 // around it left with its marker, or two friends of one name sent with nothing to tell them apart.
 describe("namesSent", () => {
   // Each friend's names. Ana's full name is her short one with the number.
-  const names = [["Lena 415 555 0142"], ["Rachel ❤️ (rachel@x.com)"], ["李明 415 555 0143"], ["415 555 0144"], ["Sam K."], ["Jo 415 555 0145"], ["jo ❤️ 415 555 0146"], ["Ana", "Ana 415 555 0147"]];
+  const names = [["Lena 415 555 0142"], ["Ingrid ❤️ (ingrid@x.com)"], ["李明 415 555 0143"], ["415 555 0144"], ["Sam K."], ["Jo 415 555 0145"], ["jo ❤️ 415 555 0146"], ["Ana", "Ana 415 555 0147"]];
   it.each([
     ["Dinner with lena 415 555 0142 at 7", "Dinner with lena at 7"],
     ["Lena 415 555 0142's book, Sam K. too", "Lena's book, Sam K. too"],
@@ -164,7 +164,7 @@ describe("namesSent", () => {
     ["Lena, 628 555 0100", "Lena, [phone 7]"],
     ["Lena 415 555 0142 (work 628 555 0100)", "Lena (work [phone 7])"],
     ["Ana 415 555 0147", "Ana"],
-    ["Call Rachel (rachel@x.com) and Rachel ❤️ (rachel@x.com)", "Call Rachel and Rachel"],
+    ["Call Ingrid (ingrid@x.com) and Ingrid ❤️ (ingrid@x.com)", "Call Ingrid and Ingrid"],
     ["给李明 415 555 0143打电话", "给李明打电话"],
     ["Text 415 555 0144", "Text [phone 3]"],
     ["Jo 415 555 0145 or Jo 415 555 0146", "Jo [phone 4] or Jo [phone 5]"],

@@ -8,18 +8,18 @@ const short = (title: string, names: string[]) => sentenceOf(title, names, null)
 // docs/copy.md, "Names in sentences" (Tim, 2026-12-21): the thing, then the friend, once. The titles are staging's and
 // the evals' (wording/PLAN.md, part 1).
 describe("a promise or reminder's line", () => {
-  // Break: the old join, "Text them with Jeun", "Rachel · Read bible", or "Dinner with Noah with Noah".
+  // Break: the old join, "Text them with Jeun", "Ingrid · Read poems", or "Dinner with Noah with Noah".
   it("reads staging's titles as sentences", () => {
     expect([
       line("Text them", ["Jeun"]),
-      line("Read bible", ["Rachel ❤️"]),
+      line("Read poems", ["Ingrid ❤️"]),
       line("Dinner with Noah", ["Noah"]),
       line("Text Jeun about her dad", ["Jeun"]),
       line("Send them a photo from your day", ["Jeun"]),
       line("Basketball", ["Sam"]),
     ]).toEqual([
       "Text Jeun",
-      "Read bible with Rachel",
+      "Read poems with Ingrid",
       "Dinner with Noah",
       "Text Jeun about her dad",
       "Send Jeun a photo from your day",
@@ -93,10 +93,10 @@ describe("a promise or reminder's line", () => {
   // Spec F4: "Sam & Priya", and "Sam +2" where one line must fit. Break: "+1" for two, or a friend dropped when the
   // title names only one of them.
   it("names several friends", () => {
-    const five = ["Rachel ❤️", "Jeun", "Noah", "Sam", "Priya"];
-    expect([sentenceOf("Hotpot", five, null), sentenceOf("Text them", ["Rachel", "Jeun"], null)]).toEqual([
-      { sentence: "Hotpot with Rachel, Jeun, Noah, Sam & Priya", shortSentence: "Hotpot with Rachel +4" },
-      { sentence: "Text Rachel & Jeun", shortSentence: "Text Rachel & Jeun" },
+    const five = ["Ingrid ❤️", "Jeun", "Noah", "Sam", "Priya"];
+    expect([sentenceOf("Hotpot", five, null), sentenceOf("Text them", ["Ingrid", "Jeun"], null)]).toEqual([
+      { sentence: "Hotpot with Ingrid, Jeun, Noah, Sam & Priya", shortSentence: "Hotpot with Ingrid +4" },
+      { sentence: "Text Ingrid & Jeun", shortSentence: "Text Ingrid & Jeun" },
     ]);
     expect([line("Dinner with Noah", ["Noah", "Sam"]), short("Dinner with Noah", ["Noah", "Sam", "Leo"])]).toEqual([
       "Dinner with Noah & Sam",
@@ -107,21 +107,21 @@ describe("a promise or reminder's line", () => {
   // Break: a lower-case line on screen, "IPhone", or emoji left between the thing and the name.
   it("starts with a capital and keeps a title's emoji at the end", () => {
     expect([
-      line("hotpot", ["Rachel"]),
+      line("hotpot", ["Ingrid"]),
       line("text them", ["Jeun"]),
       line("iPhone setup", ["Jeun"]),
-      line("Hotpot 🍲", ["Rachel ❤️"]),
+      line("Hotpot 🍲", ["Ingrid ❤️"]),
       line("Movie night!", ["Jeun"]),
-      line("🎂 Cake", ["Rachel"]),
-      line("🍲", ["Rachel"]),
+      line("🎂 Cake", ["Ingrid"]),
+      line("🍲", ["Ingrid"]),
     ]).toEqual([
-      "Hotpot with Rachel",
+      "Hotpot with Ingrid",
       "Text Jeun",
       "iPhone setup with Jeun",
-      "Hotpot with Rachel 🍲",
+      "Hotpot with Ingrid 🍲",
       "Movie night with Jeun!",
-      "🎂 Cake with Rachel",
-      "🍲 with Rachel",
+      "🎂 Cake with Ingrid",
+      "🍲 with Ingrid",
     ]);
   });
 
@@ -134,22 +134,22 @@ describe("a promise or reminder's line", () => {
       line("Dinner with my mom", ["Noah"]),
       line("Lunch with Sam", ["Sam", "Priya"]),
       line("Coffee with Sam", ["Priya"]),
-      line("Bake with the kids", ["Rachel"], "give"),
+      line("Bake with the kids", ["Ingrid"], "give"),
       line("Lunch with Sam", ["Priya"], "give"),
     ]).toEqual([
       "Play with the dog, with Sam",
       "Dinner with my mom, with Noah",
       "Lunch with Sam & Priya",
       "Coffee with Sam & Priya",
-      "Bake with the kids for Rachel",
+      "Bake with the kids for Ingrid",
       "Lunch with Sam for Priya",
     ]);
   });
 
-  // Spec F4's Counts as: Give and Help are for someone. Break: "Flowers with Rachel".
+  // Spec F4's Counts as: Give and Help are for someone. Break: "Flowers with Ingrid".
   it("says for when it counts as Give or Help", () => {
-    expect([line("Flowers", ["Rachel"], "give"), line("Move boxes", ["Noah"], "help"), line("Lunch", ["Noah"], "meet_up")]).toEqual([
-      "Flowers for Rachel",
+    expect([line("Flowers", ["Ingrid"], "give"), line("Move boxes", ["Noah"], "help"), line("Lunch", ["Noah"], "meet_up")]).toEqual([
+      "Flowers for Ingrid",
       "Move boxes for Noah",
       "Lunch with Noah",
     ]);
@@ -164,21 +164,21 @@ describe("a promise or reminder's line", () => {
   });
 });
 
-// The check-in's question under a No (spec F7, "Still want to call Priya?"). Break: "Still want to hotpot with Rachel?",
+// The check-in's question under a No (spec F7, "Still want to call Priya?"). Break: "Still want to hotpot with Ingrid?",
 // or "jeun's" in lower case.
 describe("the check-in's Still want question", () => {
   it("asks with 'to' only before a verb", () => {
     expect([
       stillWantOf("Text Jeun", ["Jeun"]),
-      stillWantOf("Read bible with Rachel", ["Rachel ❤️"]),
-      stillWantOf("Hotpot with Rachel", ["Rachel"]),
+      stillWantOf("Read poems with Ingrid", ["Ingrid ❤️"]),
+      stillWantOf("Hotpot with Ingrid", ["Ingrid"]),
       stillWantOf("Jeun's birthday dinner", ["Jeun"]),
       stillWantOf("Movie night with Jeun!", ["Jeun"]),
       stillWantOf("Go for a run", []),
     ]).toEqual([
       "Still want to text Jeun?",
-      "Still want to read bible with Rachel?",
-      "Still want hotpot with Rachel?",
+      "Still want to read poems with Ingrid?",
+      "Still want hotpot with Ingrid?",
       "Still want Jeun's birthday dinner?",
       "Still want movie night with Jeun?",
       "Still want to go for a run?",

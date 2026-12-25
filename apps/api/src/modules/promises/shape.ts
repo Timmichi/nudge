@@ -28,8 +28,8 @@ export const BubbleShape = z
     nudgeType: z.enum(["rhythm", "just_in_time", "birthday"]).nullable(),
     // 1 to 40 characters as a person counts them (PR #127).
     text: z.string().refine(titleFits),
-    // The line lists show (docs/copy.md, "Names in sentences"): "Text Jeun", "Hotpot with Rachel, Jeun & Noah", naming
-    // those still on it (everyone, once nobody is); shortSentence fits one line ("Hotpot with Rachel +2"). Always
+    // The line lists show (docs/copy.md, "Names in sentences"): "Text Jeun", "Hotpot with Ingrid, Jeun & Noah", naming
+    // those still on it (everyone, once nobody is); shortSentence fits one line ("Hotpot with Ingrid +2"). Always
     // sent, but optional here so the app's existing fixtures keep decoding.
     sentence: z.string().optional(),
     shortSentence: z.string().optional(),
