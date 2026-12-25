@@ -82,7 +82,9 @@ const NONE_OR_SAVED = String.raw`\b(?:no|not|never|without|have|has|got|there's|
 const OFFERED = String.raw`(?<=(?<!${NONE_OR_SAVED})\ba reminder\b.*)`;
 const REMINDER = String.raw`(?:a reminder|(?<=\b(?:make|set)\s+(?:you\s+)?)one|${OFFERED}(?:one|it))\b`;
 const ITS_OWN_DAY = String.raw`(?<!\b(?:what|the|a) time\b[^.!?]*)\b${DAY_NAME}`;
-const OFFER = String.raw`\bI(?:'ll| will)\s+(?:make|set|add)\s+(?:you\s+)?${REMINDER}(?:(?!\s(?:and|but|or)\s|\b(?:calendar|page)\b|${ITS_OWN_DAY})[^.!?,;])*`;
+// "for 9", "at noon": a time it already picked, so it isn't waiting for yours; "for 2 days before" is no time.
+const ITS_OWN_TIME = String.raw`\b(?:at|for|by)\s+(?:noon|midnight|\d+(?!\d|\s*(?:minutes?|hours?|days?|weeks?|months?)\b))`;
+const OFFER = String.raw`\bI(?:'ll| will)\s+(?:make|set|add)\s+(?:you\s+)?${REMINDER}(?:(?!\s(?:and|but|or)\s|\b(?:calendar|page)\b|${ITS_OWN_DAY}|${ITS_OWN_TIME})[^.!?,;])*`;
 const asksFirst = (about: string) => String.raw`(?:(?<=(?:^|[.!?,;:–—])\s*)|\b(?:or|and|but|so|just|also|please|you can|(?:if|once|when) you)\s+)${TELL_ME}(?:(?!\bI(?:'ll| will)\b)[^.!?]){0,200}?\b(?:${about})\b[^.!?]{0,200}?(?:,|\s(?:and|then))\s+`;
 const WAITS_FOR_YOU = new RegExp(`(${asksFirst("when|which|(?:date|day|time|birthday)s?")})${OFFER}(?=[.!?,;]|\\s(?:and|but|or)\\s|$)`, "gis");
 // "What's the date? I'll make a reminder.": the question right before it asks for the day or the time.

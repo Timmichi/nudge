@@ -117,6 +117,7 @@ describe("a talk reply that claims a save", () => {
     "Birthday nudges are off for Ana, so nothing will come for it. What's the date? I'll make a reminder.",
     "Ana's birthday isn't saved yet. When is it? Then I'll make a reminder for it.",
     "Which day works for you? I'll set a reminder.",
+    "What's the date? I'll make a reminder for 2 days before.",
   ])("lets through %s", (reply) => {
     expect(claimsSave(reply)).toBe(false);
   });
@@ -140,9 +141,12 @@ describe("a talk reply that claims a save", () => {
     "Let me know how it goes, and I'll set a reminder for Friday at 9.",
     "Let me know how it goes, and I'll set a reminder.",
     "Let me know when you've talked, and I'll set a reminder for Friday.",
-    // The question asks for something else, or the reminder has its day, or more is done.
+    // The question asks for something else, or the reminder has its day or time, or more is done.
     "What's new with Noah? I'll make a reminder.",
     "What's the date? I'll make a reminder for Friday.",
+    "What time works? I'll set a reminder for 9.",
+    "What time works? I'll set a reminder at noon.",
+    "Tell me what time works and I'll set a reminder for 9:30.",
     "What's the date? I'll text Ana.",
     "What's the date? I'll make a reminder, and I'll text Ana.",
     "What's the date? No matter. I'll make a reminder.",
