@@ -118,7 +118,9 @@ struct HomeView: View {
                                 NotesTab(notes: notes, friends: friends, photos: photos) {
                                     newNote($0)
                                 } open: {
-                                    notePage = notes.page($0)
+                                    openNote(notes.page($0))
+                                } edit: {
+                                    openNote(notes.page($0), editing: true)
                                 }
                                 .equatable()
                             }
@@ -160,7 +162,7 @@ struct HomeView: View {
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
-                    .notesPill(notes, today: today, chrome: chrome) { notePage = notes.page($0.note) }
+                    .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -441,9 +443,11 @@ struct HomeView: View {
     }
 
     /// Opens a blank page, or one that starts with an example's words.
-    private func newNote(_ words: String = "") {
-        let page = notes.newPage(words)
-        noteKeyboard.raise(for: page) { notePage = page }
+    private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }
+
+    /// Every way to a note goes through here, so one still waiting for its keyboard can't open over the next.
+    private func openNote(_ page: NotePageStore, editing: Bool = false) {
+        noteKeyboard.raise(for: page, editing: editing) { notePage = page }
     }
 
     /// Words that never reached the server go first, so the list read after has them.

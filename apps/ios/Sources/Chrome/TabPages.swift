@@ -92,9 +92,11 @@ struct NotesTab: View, Equatable {
     let write: (String) -> Void
     /// Opens a note on its own page.
     let open: (Note) -> Void
+    /// Opens it with the keyboard up.
+    let edit: (Note) -> Void
 
     var body: some View {
-        NoteListView(store: notes, friends: friends, photos: photos, write: write, onOpen: open)
+        NoteListView(store: notes, friends: friends, photos: photos, write: write, onOpen: open, onEdit: edit)
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
