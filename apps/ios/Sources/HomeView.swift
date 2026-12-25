@@ -176,18 +176,18 @@ struct HomeView: View {
                         question: today.question.flatMap { asked in
                             asked.promised ? nil : AnyView(PromiseQuestionCard(question: asked, store: today))
                         },
-                        friendNames: friends.all.map(\.firstName),
+                        friends: friends.all, photos: photos,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         onNote: { newNote() },
-                        onSend: { text in
+                        onSend: { words in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
                             // The chat's box takes the keyboard over from the box it was sent from, so it never goes
                             // down (Tim, 2026-12-18).
                             chatTyping = true
                             chatShown = true
-                            Task { await chat.send(text) }
+                            Task { await chat.send(words) }
                         },
                         onSoon: { today.show(.note($0, detail: nil)) },
                         reopenChat: {

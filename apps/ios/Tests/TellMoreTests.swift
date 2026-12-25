@@ -15,8 +15,8 @@ import Testing
             NavigationStack {
                 Color.clear
                     .appFrame(
-                        chrome: notes.chrome, speaking: nil, remindersLeft: nil, onPromise: {}, onSend: { _ in },
-                        onSoon: { _ in }
+                        chrome: notes.chrome, speaking: nil, remindersLeft: nil, friends: friends.all, onPromise: {},
+                        onSend: { _ in }, onSoon: { _ in }
                     ) {
                         Drawer(name: "You", initials: nil, streak: 0, stars: 0, onSettings: {})
                     }
@@ -29,7 +29,8 @@ import Testing
     }
 
     // Break: the box opened once his page has gone, so the Friends list shows alone first, as if the app went back by
-    // mistake; or its keyboard brought up before that, which leaves the box behind it.
+    // mistake; or its keyboard brought up before that, which leaves the box behind it. Or his name, typed there for you,
+    // opening the list that opens on @, or sent as a friend you picked; or what you type next going in front of it.
     @Test func theBoxOpensAtTheTapAndItsKeyboardOnceThePageHasGone() async throws {
         let friend =
             #"{"id":"f1","firstName":"Noah","shortName":"Noah","rhythmDays":14,"birthday":null,"pips":3,"#
@@ -67,6 +68,12 @@ import Testing
             }
             #expect(typing, "The keyboard should come up")
             #expect(!early, "The keyboard should wait until the page has gone")
+
+            let most = ChatCalls.friendsPicked
+            #expect(chrome.words.listed(at: chrome.cursor, among: friends.all, atMost: most) == nil, "No list")
+            #expect(chrome.words.friendIds.isEmpty, "Nobody is picked")
+            try #require(Self.field(in: view)).insertText("runs")
+            #expect(await eventually { chrome.draft == "Noah runs" }, "The box has \(chrome.draft)")
         }
     }
 
