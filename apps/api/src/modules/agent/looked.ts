@@ -5,10 +5,10 @@ import type pg from "pg";
 import type { CountsAs } from "../../rules/stars.js";
 import { plainName } from "../../rules/friend-names.js";
 import { sentenceOf } from "../../rules/sentences.js";
-import { onDay } from "../../rules/words.js";
+import { dateOf, onDay } from "../../rules/words.js";
 import type { AboutFriend, Told } from "../ai/tell.js";
 import type { StoredFriend } from "../friends/friends.js";
-import { dateOf, dayName } from "./look-lines.js";
+import { dayName } from "./look-lines.js";
 
 export interface Looked {
   // "Looked at your notes about Noah", "Checked your Saturday".

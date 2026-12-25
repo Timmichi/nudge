@@ -36,8 +36,8 @@ const EMOJI = new RegExp("\\p{RGI_Emoji}", "gv");
 const LEFT_OVER =
   /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\p{So}|(?<![\p{L}\p{M}])\u200D|\u200D(?!\p{L})|\u20E3|\uFE0E|\uFE0F|[\u{E0020}-\u{E007F}]/gu;
 
-// The name as it reads in a sentence (docs/copy.md, "Names in sentences"; Tim, 2026-12-20): "Rachel ❤️" is "Rachel"
-// in "Take a break from Rachel?". Emoji and decorative symbols are taken out and the spaces tidied. A name with no
+// The name as it reads in a sentence (docs/copy.md, "Names in sentences"; Tim, 2026-12-20): "Ingrid ❤️" is "Ingrid"
+// in "Take a break from Ingrid?". Emoji and decorative symbols are taken out and the spaces tidied. A name with no
 // letter or number left ("🐶") stays as saved. Labels (a friend's page title, a chip) show the saved name instead.
 export function plainName(name: string): string {
   const plain = name.replace(EMOJI, " ").replace(LEFT_OVER, " ").replace(/\s+/gu, " ").trim();
@@ -63,8 +63,8 @@ export function edged(name: string, letters = name): string {
 // A name for matching: plain (plainName), in lower case.
 const plain = (name: string): string => plainName(name).toLowerCase();
 
-// The friends whose saved name, as a plain name, is in the words as a whole name ("Noah", "Noah's", "Sam K.", "Rachel"
-// for "Rachel ❤️"), in the order of your friends, names two friends share included: which friend a message is about,
+// The friends whose saved name, as a plain name, is in the words as a whole name ("Noah", "Noah's", "Sam K.", "Ingrid"
+// for "Ingrid ❤️"), in the order of your friends, names two friends share included: which friend a message is about,
 // for the notes sent with it (agent.ts). A name inside a longer one is the longer one's ("Sam K." isn't Sam).
 export function mentionedIn<T extends NamedFriend>(text: string, friends: T[]): T[] {
   return mentionedAt(text, friends).map((found) => found.friend);

@@ -3,8 +3,7 @@ import SwiftUI
 
 /// Under a No on a promise (frames `Sheet/check-in · after a No`, `· did it another day`): "Still want to call Priya?"
 /// with Pick a new day (the next 7 days), Remind me, Skip (the plain No), Did it another day (the last 7 days) and,
-/// with a friend, a quiet "Priya cancelled". Each saves on its own tap and replaces the answer before it; a pick that
-/// needs a day saves when the day is tapped.
+/// with a friend, a quiet "Priya cancelled". Save saves the one picked; a pick that needs a day waits for one.
 struct StillWantPicks: View {
     let row: CheckInRow
     let picked: StillWant
@@ -59,7 +58,7 @@ struct StillWantPicks: View {
         }
     }
 
-    /// The day tiles' pick: tapping a day saves it.
+    /// The day tiles' pick.
     private func tiles(_ current: String?, _ choice: @escaping (String) -> StillWant) -> Binding<String?> {
         Binding {
             current

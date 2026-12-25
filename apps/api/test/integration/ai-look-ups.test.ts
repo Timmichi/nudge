@@ -135,6 +135,16 @@ describe("the look-up loop", () => {
     expect(given.map((text) => [text.includes("Lena"), /phone|415/.test(text)])).toEqual([[true, false], [true, false], [true, false], [true, false]]);
   });
 
+  // Spec, "Answers about Nudge itself": a number in a note only a look-up found is shown as one Nudge was sent with the
+  // message is. Break: "can't help" for "What's Priya's number?", or the number in what the look-up gives back.
+  it("shows a number from a note a look-up found", async () => {
+    const lines = [{ id: randomUUID(), text: "Priya's work phone is 415 555 0166" }];
+    expect((await call(a, "PUT", "/v1/notes/2036-11-16", { title: null, version: null, lines })).statusCode).toBeLessThan(300);
+    const { ai, sent } = fake([uses(["find_notes", { words: ["phone"], friends: [], when: "" }]), talk("Priya's work number is [phone 1].", { refs: [1] })]);
+    expect(await say(ai, "What's Priya's work number?")).toMatchObject({ line: "Priya's work number is 415 555 0166." });
+    expect(JSON.stringify(sent)).not.toContain("0166");
+  });
+
   // Spec: "At most 3 look-ups in 2 rounds". Break: a fourth look-up run, or Claude free to ask forever.
   it("gives a fourth look-up an error, and then lets Claude only answer", async () => {
     const { ai, sent } = fake([uses(sushi, sushi, sushi, sushi), talk("Priya.")]);
@@ -239,6 +249,10 @@ describe("an answer made from look-ups", () => {
     expect(await say(ai)).toEqual({ outcome: "cannot_help" });
     const { ai: right } = fake([uses(sushi), talk("1 friend: Priya.")]);
     expect(await say(right)).toMatchObject({ line: "1 friend: Priya." });
+    // How Nudge works says 40 stars for a call: no answer to what was looked up, but it does say what a thing is worth.
+    expect(await say(fake([uses(sushi), talk("Sushi with Priya earned 40 stars.")]).ai)).toEqual({ outcome: "cannot_help" });
+    const worth = "Sushi with Priya is meeting up, so it's 80 stars.";
+    expect(await say(fake([uses(sushi), talk(worth)]).ai)).toMatchObject({ line: worth });
   });
 
   // Found by asking the real model "Who are my closest friends?" (2026-12-22). Break: a right answer dropped because
@@ -258,6 +272,9 @@ describe("an answer made from look-ups", () => {
     const said = "Nothing planned for the next 14 days.";
     expect(await say(fake([uses(["days", { when: "" }]), talk(said)]).ai, "What's coming up?")).toMatchObject({ line: said });
     expect(await say(fake([uses(["days", { when: "" }]), talk("Nothing planned for the next 16 days.")]).ai)).toEqual({ outcome: "cannot_help" });
+    // Birthdays reach 92 days (tools.md, "days").
+    const none = "No birthdays saved for the next 3 months.";
+    expect(await say(fake([uses(["days", { when: "" }]), talk(none)]).ai, "Whose birthday is coming up?")).toMatchObject({ line: none });
   });
 
   // Break: a claim of a save let through because a look-up found something saved; or the plain answer dropped with it.

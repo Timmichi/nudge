@@ -80,8 +80,109 @@ describe("a talk reply that claims a save", () => {
     expect(claimsSave(reply)).toBe(true);
   });
 
+  // Spec 010, "Say what Nudge already does, then ask": with no birthday saved, Nudge offers to make a reminder once you
+  // say the date, and it can't be done before you do. Break: the offer taken for a claim, or the claim alone let through.
+  it("lets through an offer that waits for you to tell it the date, and nothing wider", () => {
+    expect(claimsSave("Add it on Ana's page. Or tell me the date and I'll make a reminder.")).toBe(false);
+    // With nudges left out (a break), the offer joins the sentence before it.
+    expect(claimsSave("Add it on Ana's page, or tell me the date and I'll make a reminder.")).toBe(false);
+    expect(claimsSave("I've added it to your reminders, or tell me the date and I'll make a reminder.")).toBe(true);
+    expect(claimsSave("I'll make a reminder.")).toBe(true);
+    expect(claimsSave("Tell me the date and I'll make a reminder. I'll set one for Friday.")).toBe(true);
+    expect(claimsSave("You told me the date and I'll make a reminder.")).toBe(true);
+    expect(claimsSave("Tell me more later. I'll make a reminder.")).toBe(true);
+  });
+
+  // The same offer in other words (fresh review, 2026-12-23). Break: an honest answer dropped for the can't-help line.
+  it.each([
+    "Ana's birthday isn't saved yet. Or tell me the date and I'll make a reminder for it.",
+    "Want a reminder too? Just tell me when it is, and I'll make one.",
+    "If you tell me when it is, I'll make a reminder.",
+    "Add it on Ana's page, or give me the date and I'll make a reminder.",
+    "If you give me the date, I'll set one up for you.",
+    "Or tell me her birthday and I will add a reminder for the week before!",
+    "You can also tell me the date, and I'll make you a reminder instead.",
+    "Once you tell me the date, I'll set you a reminder.",
+    "I'll make a reminder if you tell me the date.",
+    "I don't have a birthday for Ana. Let me know the date and I'll add a reminder.",
+    "Want a reminder? Tell me the date and I'll add it.",
+    "I can make a reminder for it. Tell me the date and I'll add it.",
+    "If you'd like a reminder, tell me the date and I'll add one.",
+    "Tell me the date and I'll make a reminder for 3 days before.",
+    "Tell me what time you'd like, and I'll set a reminder for Friday.",
+    "Let me know which day works and I'll set a reminder.",
+    "Happy to set a reminder. Tell me the date and I'll add it.",
+    "Do you want a reminder for Ana's birthday? It isn't saved. Tell me the date and I'll add it.",
+  ])("lets through %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
+  });
+
+  // Break: a claim let through because the answer also asks for something, or an offer of what the chat can't do (it saves
+  // no birthday and has no calendar).
+  it.each([
+    "I'll make a reminder for Friday.",
+    "Got it, I'll set one.",
+    "You didn't tell me the time, so I'll make a reminder for 9 AM.",
+    "No need to tell me the date, I'll make a reminder.",
+    "Tell me the date and I'll make a reminder, and I'll text Noah.",
+    "Tell me more, I've added the note, and I'll make a reminder.",
+    "Give me the date and I'll make one. Saved.",
+    "Ana's birthday isn't saved. Tell me the date and I'll add it.",
+    "I don't have a birthday for Ana. Tell me the date and I'll add one.",
+    "Want a reminder? Tell me the date and I'll add it to your calendar.",
+    "Want a reminder? Give me the date and I'll add it to Ana's page.",
+    "Tell me the date and I'll text Ana.",
+    // Asks for something else, or has its day already.
+    "Let me know how it goes, and I'll set a reminder for Friday at 9.",
+    "Let me know how it goes, and I'll set a reminder.",
+    "Let me know when you've talked, and I'll set a reminder for Friday.",
+    // The birthday is what "it" is: the reminder is only talked about.
+    "Ana's birthday isn't saved, and you have no reminder for it. Tell me the date and I'll add it.",
+    "I can't see a reminder for Ana's birthday. Tell me the date and I'll add it.",
+    "You have a reminder for dinner. Ana's birthday isn't saved. Tell me the date and I'll add it.",
+  ])("still catches %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
+  });
+
   it.each(talk)("lets through %s", (reply) => {
     expect(claimsSave(reply)).toBe(false);
+  });
+
+  // How Nudge works: something is saved when you tap (fresh review, 2026-12-23). Break: "When does it save?" answered with
+  // can't help.
+  it.each([
+    "Your note is saved when you tap Save.",
+    "Your reminder is set once you tap Save.",
+    "Your promise is done after you tap Did it on Today.",
+    "It's added to your reminders as soon as you tap Save.",
+    "When you tap Save, your note is saved.",
+    "Tap Save on the card and it's added to your notes.",
+    "Your reminder is set for Friday once you tap Save.",
+    "I can't save it for you, but tap Promise it, and then your promise is made.",
+    "You need to tap Add to notes, and it's added to your notes.",
+    "Your reminder is set for Friday once you tap Remind me.",
+    "Tap **Save** and it's added to your notes.",
+    "Tap ‘Remind me’ and your reminder is set.",
+  ])("lets through %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
+  });
+
+  // Break: a claim let through because its answer also says where to tap.
+  it.each([
+    "Your note is saved.",
+    "Your note is saved, and when you tap it you can change it.",
+    "Your note is saved and opens when you tap it.",
+    "Your reminder is set. When you tap it, you can change its day.",
+    "Tap the card to change it. Your note is saved.",
+    "Added to your notes. Tap one to change it.",
+    "Tap the card to change it, your note is saved.",
+    "No need to tap Save, your note is saved.",
+    "You don't have to tap Save, and it's added to your notes.",
+    "Your note is saved so it opens when you tap it.",
+    "Your reminder is set for Friday so you can change it once you tap it.",
+    "Your reminder is set for Friday, and you can change it when you tap Save.",
+  ])("still catches %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
   });
 
   // Reviews of 2026-12-23: a true one can't be told from a false one, so all of them go. Break: any let through for what

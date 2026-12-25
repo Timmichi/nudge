@@ -100,6 +100,6 @@ struct ListTabsHeader: View {
         .animation(NudgeMotion.settle, value: underPill)
         .animation(nil) { $0.opacity(shown ? 1 : 0) }
         .allowsHitTesting(shown)
-        .accessibilityHidden(!shown)
+        .accessibilityHidden(true, isEnabled: !shown)
     }
 }

@@ -61,6 +61,7 @@ public struct ComponentsGallery: View {
                 Text("Notes as one list").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 NoteRowStates()
+                NotePreviewStates()
                 NoteExamplesStates()
                 NewNoteButtonStates()
                 WritingBarStates()
@@ -108,6 +109,9 @@ public struct ComponentsGallery: View {
                 Text("Coming up").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ComingUpRowsStates()
                 ComingUpRemindersStates()
+                RepeatingStates(.card)
+                RepeatingStates(.long)
+                RepeatingStates(.days)
                 Text("Chat lines").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatLinesStates()
                 Text("Reply text").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -149,6 +153,7 @@ public struct ComponentsGallery: View {
                 NudgeButton("Saving", isLoading: true) {}
                 NudgeButton("Not available", kind: .main) {}.disabled(true)
                 NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
+                RepeatQuestionStates()
                 Text("Settings groups").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettingsGroup {
                     SettingsRow("Your look", value: "3") {}
@@ -169,6 +174,7 @@ public struct ComponentsGallery: View {
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
                 NudgeButton("Open the sample question", kind: .outlined) { questionShown = true }
+                RepeatQuestionOpeners()
                 NudgeButton("Open the sample promise", kind: .outlined) { promiseShown = true }
                 NudgeButton("Open the consent sheet", kind: .outlined) { consentShown = true }
             }

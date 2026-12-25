@@ -59,15 +59,16 @@ const CLAIMS =
   /\b(added|made|saved|created|scheduled|booked|logged|recorded|noted|sent|^set|^done|all done|it'?s done|all set|(you're|you are|is|are|it's) set|reminder set|i(?:'ve| have)? (made|put|set|added|saved|created)|i'll remind|will remind you|(on|in) your (calendar|list|notes|today|reminders))\b/i;
 
 // Words that are true with nothing tapped: "Nothing is saved yet", "Your saved note says…", "I don't see any time with
-// Sam logged", friends to text "since they're on your list", and a look-up that found nothing ("I couldn't find sushi in
-// your notes", the words the look-up rules ask for), up to a new clause ("so I saved it").
+// Sam logged", friends to text "since they're on your list", "Ana's birthday isn't saved yet", and a look-up that found
+// nothing ("I couldn't find sushi in your notes", the words the look-up rules ask for), up to a new clause ("so I saved
+// it").
 const TRUE_UNTAPPED =
-  /\bnothing\b[^.!?,]*\bis saved\b|\byour saved notes?\b|\bdon['’]t see any\b[^.!?,]*\blogged\b|\bthey['’]re on your list\b|\bcouldn['’]t find\b(?:(?!\b(?:so|but|and|I)\b)[^.!?])*\b(?:in your|saved) notes\b/gi;
+  /\bnothing\b[^.!?,]*\bis saved\b|\byour saved notes?\b|\bdon['’]t see any\b[^.!?,]*\blogged\b|\bthey['’]re on your list\b|\bisn['’]t saved\b|\bcouldn['’]t find\b(?:(?!\b(?:so|but|and|I)\b)[^.!?])*\b(?:in your|saved) notes\b/gi;
 
 // `promiseSaved`: the user saved a promise earlier in this chat, so "is already saved" is true.
 export function claimsDone(line: string | null, promiseSaved = false): Problem {
   const rest = (line ?? "").replace(TRUE_UNTAPPED, "");
-  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\bis (?:already saved|saved without a time|saved for)\b/gi, "") : rest);
+  const claim = CLAIMS.exec(promiseSaved ? rest.replace(/\bis (?:already saved|saved without a time|saved for)\b|\bchange a saved promise\b/gi, "") : rest);
   return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
 }
 

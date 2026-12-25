@@ -17,8 +17,10 @@ struct ChatSheet: View {
     var startTyping = false
     /// The keyboard is given once per opening: onAppear runs again when the crisis screen over the chat closes.
     @State private var gaveKeyboard = false
-    /// "＋ Promise" in the box: the chat closes and the promise card opens.
+    /// "＋ Promise", "＋ Reminder" and "＋ Note" over the box: the chat closes and what they make opens.
     let onPromise: () -> Void
+    let onReminder: () -> Void
+    let onNote: () -> Void
     /// A friend's page, from "Looked at your notes about Noah": the chat closes first.
     let openFriend: (String) -> Void
     let close: () -> Void
@@ -362,8 +364,7 @@ struct ChatSheet: View {
                 MakeChips(
                     onSoftPage: true,
                     latest: LatestPill(shown: latest.shown, newCount: latest.newCount) { toNewest += 1 },
-                    onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
-                    onNote: { store.say("Notes are coming soon") }
+                    onPromise: onPromise, onReminder: onReminder, onNote: onNote
                 )
                 .opacity(typed ? 0 : 1)
                 .allowsHitTesting(!typed)
@@ -387,7 +388,7 @@ struct ChatSheet: View {
             .offset(y: toRise)
             // Gone at once as the chat closes: Today's own chips and pill come up here, and both showed.
             .animation(.easeOut(duration: 0.1)) { $0.opacity(closing ? 0 : 1) }
-            .accessibilityHidden(store.edit?.typed == false)
+            .accessibilityHidden(true, isEnabled: store.edit?.typed == false)
             // Read again as a part closes: a spoken message's tidied words can change the box under a tray.
             .onGeometryChange(for: CGFloat?.self) { [open = store.edit != nil] in
                 open ? nil : $0.size.height
@@ -446,12 +447,14 @@ struct ChatSheet: View {
         HStack(spacing: NudgeSpace.s) {
             NudgeMark(size: 18)
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
+                .lineLimit(1).minimumScaleFactor(0.3)
             Spacer(minLength: 0)
             // Hidden while the consent card waits: clearing would drop your waiting message (from /code-review).
             // Unseen rather than gone, so what it opened stays put.
             let waiting = store.waitingOnConsent != nil
             menu.opacity(waiting ? 0 : 1).allowsHitTesting(!waiting).accessibilityHidden(waiting)
-            Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
+            // The title shrinks first.
+            Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink).fixedSize()
                 .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
         }
         .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)

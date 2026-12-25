@@ -21,8 +21,9 @@ export interface BirthdaySaid {
   gone: boolean;
 }
 
-// `own` is the friend the card is for, who "her birthday" means, and `modelDay` the date Nudge read the words as. A name
-// no friend here goes by ("Rach" for Rachel) is `own` only when that date is their birthday too; two friends of one name
+// `own` is the friend the card is for, who "her birthday" means unless `modelDay`, the date Nudge read the words as, is
+// one other friend's ("ask Noah for ideas before her birthday"); a date that's nobody's reads as nothing. A name no
+// friend here goes by ("Rach" for Rachel) is `own` only when that date is their birthday too; two friends of one name
 // are never chosen between.
 export function birthdaySaid(
   said: string,
@@ -42,7 +43,11 @@ export function birthdaySaid(
     return { next, before, day, gone };
   };
   const theirs = read(known.find((b) => b.friendId === own));
-  if (/^(?:the|her|his|their)$/.test(whose)) return theirs;
+  if (/^(?:the|her|his|their)$/.test(whose)) {
+    if (modelDay === null) return theirs;
+    const meant = known.filter((b) => b.next === modelDay || read(b)?.day === modelDay);
+    return meant.some((b) => b.friendId === own) ? theirs : meant.length === 1 ? read(meant[0]) : null;
+  }
   const named = known.filter((b) => b.names.some((name) => [name, `${name}'`, `${name}'s`, `${name}s`].some((n) => n.toLowerCase() === whose)));
   if (named.length === 1) return read(named[0]);
   return named.some((b) => b.friendId === own) || (named.length === 0 && theirs !== null && theirs.day === modelDay) ? theirs : null;

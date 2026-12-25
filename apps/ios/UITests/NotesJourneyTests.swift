@@ -99,8 +99,8 @@ final class NotesJourneyTests: XCTestCase {
     }
 
     // A long list, in the sample notes (no server). Break: a row keeping every drag for its own swipe, so the list can't
-    // scroll; a swipe judged by its speed, which is 0 as a slow one sets off; or a swipe to the right moving the note or
-    // eating the next tap.
+    // scroll, or doing so after a finger that rested on it a moment, short of a hold; a swipe judged by its speed, which
+    // is 0 as a slow one sets off; or a swipe to the right moving the note or eating the next tap.
     @MainActor
     func testScrollingAndSwipingFromANote() {
         let app = XCUIApplication()
@@ -111,20 +111,26 @@ final class NotesJourneyTests: XCTestCase {
         let place = note.frame
         XCTAssertLessThan(place.maxY, app.buttons["New note"].firstMatch.frame.minY, "The bar shouldn't cover it")
         let start = note.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
-        func drag(across: CGFloat = 0, down: CGFloat = 0, speed: XCUIGestureVelocity = .default) {
+        /// A hold lifts the note after half a second.
+        let (atOnce, shortOfAHold) = (0.05, 0.35)
+        func drag(across: CGFloat = 0, down: CGFloat = 0, speed: XCUIGestureVelocity = .default, after rest: Double) {
             let end = start.withOffset(CGVector(dx: across, dy: down))
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: speed, thenHoldForDuration: 0.1)
+            start.press(forDuration: rest, thenDragTo: end, withVelocity: speed, thenHoldForDuration: 0.1)
         }
 
-        drag(down: -150)
-        XCTAssertLessThan(note.frame.minY, place.minY - 60, "A drag up on a note should scroll the list")
-        drag(down: 300)
-        XCTAssertEqual(note.frame.minY, place.minY, accuracy: 2, "A drag down should scroll it back to the top")
+        for rest in [atOnce, shortOfAHold] {
+            drag(down: -150, after: rest)
+            XCTAssertLessThan(note.frame.minY, place.minY - 60, "A drag up after \(rest) s should scroll the list")
+            drag(down: 300, after: rest)
+            XCTAssertEqual(note.frame.minY, place.minY, accuracy: 2, "A drag down should scroll it back to the top")
+        }
 
         let undo = app.buttons["Undo"].firstMatch
-        for speed in [XCUIGestureVelocity(150), .fast] {
-            drag(across: -260, speed: speed)
-            XCTAssertTrue(undo.waitForExistence(timeout: 10), "A swipe left should delete it at \(speed.rawValue)")
+        for (speed, rest) in [(XCUIGestureVelocity(150), atOnce), (.fast, atOnce), (.default, shortOfAHold)] {
+            drag(across: -260, speed: speed, after: rest)
+            XCTAssertTrue(
+                undo.waitForExistence(timeout: 10), "A swipe left should delete it at \(speed.rawValue) after \(rest) s"
+            )
             undo.tap()
             XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "Undo should bring it back")
         }
@@ -134,6 +140,50 @@ final class NotesJourneyTests: XCTestCase {
         XCTAssertFalse(undo.exists, "A swipe right shouldn't delete it")
         note.tap()
         XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 5), "A tap after a swipe right should open it")
+    }
+
+    // A note held in the list, in the sample notes. Break: a tap on the lifted note not opening it, or covering its words
+    // with the keyboard; Edit opening it without; or Undo putting a deleted note back somewhere else.
+    @MainActor
+    func testHoldingANote() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-notes", "-appearance", "light"]
+        app.launch()
+        let note = row("Leo and Sam are moving in", app)
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "The sample notes should show")
+        let place = note.frame
+        let (more, keyboard) = (app.buttons["More"].firstMatch, app.keyboards.firstMatch)
+        func hold(_ note: XCUIElement, _ choice: String) -> XCUIElement {
+            note.press(forDuration: 1)
+            let button = app.buttons[choice].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "A held note should offer \(choice)")
+            return button
+        }
+
+        let edit = hold(note, "Edit")
+        // Never tapped here: a simulator shares its clipboard with the Mac it runs on. NoteWordsTests has what it takes.
+        XCTAssertTrue(app.buttons["Copy"].exists, "A held note should offer Copy")
+        attachScreenshot(named: "held")
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: place.midX, dy: edit.frame.minY - 50)).tap()
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "A tap on the lifted note should open it")
+        XCTAssertFalse(keyboard.waitForExistence(timeout: 2), "It should open to read")
+        app.buttons["Notes"].firstMatch.tap()
+        XCTAssertTrue(more.waitForNonExistence(timeout: 5), "Back should close it")
+
+        hold(note, "Edit").tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Edit should open it with the keyboard up")
+        app.typeText(" in May")
+        app.buttons["Done"].tap()
+        let edited = row("moving in together in May", app)
+        XCTAssertTrue(edited.waitForExistence(timeout: 10), "Edit should go on after the last word")
+
+        hold(edited, "Delete note").tap()
+        XCTAssertTrue(edited.waitForNonExistence(timeout: 5), "It should be off the list")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(edited.waitForExistence(timeout: 10), "Undo should bring it back")
+        attachScreenshot(named: "held-undone")
+        XCTAssertEqual(edited.frame.minY, place.minY, accuracy: 2, "It should be back in its place")
     }
 
     /// Opens a blank page from the "New note" on screen: Today's ＋ Note, or the button on Notes.

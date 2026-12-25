@@ -156,7 +156,7 @@ export const formatOf = (schema: z.ZodType) => ({ type: "json_schema" as const, 
 
 // What is sent about one friend (question B).
 export const sentAbout = (friend: Omit<FriendToWrite, "notes">) => ({
-  // The plain name, so the nudges Nudge writes say "Call Rachel", not "Call Rachel ❤️" (docs/copy.md).
+  // The plain name, so the nudges Nudge writes say "Call Ingrid", not "Call Ingrid ❤️" (docs/copy.md).
   name: plainName(friend.shortName),
   rhythm: `every ${String(friend.rhythmDays)} days`,
   due: `${onDay(friend.dueOn, { weekday: "short" })} ${onDay(friend.dueOn, { month: "short", day: "numeric" })}`,

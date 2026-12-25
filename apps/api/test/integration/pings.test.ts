@@ -299,9 +299,9 @@ describe("sending pings", () => {
     ]);
   });
 
-  // Spec "Wording" and decision 8: the title is the line, the thing and then the friend ("Read bible with Rachel",
+  // Spec "Wording" and decision 8: the title is the line, the thing and then the friend ("Read poems with Ingrid",
   // Tim 2026-12-21); the details are the body. A promise's ping says when it is: Dinner with Noah and Mia today at 7
-  // PM, pinged at 11 AM. Break: the old "Rachel · Read bible", a name left out, or the promise's day said from the UTC
+  // PM, pinged at 11 AM. Break: the old "Ingrid · Read poems", a name left out, or the promise's day said from the UTC
   // date.
   it("names the friend and the thing", async () => {
     const a = await signedUp("America/New_York");
@@ -309,8 +309,8 @@ describe("sending pings", () => {
     const sam = await friend(a, "Sam");
     const noah = await friend(a, "Noah");
     const mia = await friend(a, "Mia");
-    const rachel = await friend(a, "Rachel ❤️");
-    await remind(a, { friendId: rachel, what: "Read bible", pings: [{ day: "2026-12-14", time: "11:00" }] });
+    const ingrid = await friend(a, "Ingrid ❤️");
+    await remind(a, { friendId: ingrid, what: "Read poems", pings: [{ day: "2026-12-14", time: "11:00" }] });
     await remind(a, {
       friendId: sam,
       what: "Bring the book",
@@ -330,7 +330,7 @@ describe("sending pings", () => {
     ).toEqual([
       { title: "Bring Sam the book", body: "The blue one", open: "tray" },
       { title: "Dinner with Noah & Mia", body: "Today at 7 PM", open: "tray" },
-      { title: "Read bible with Rachel", body: "", open: "tray" },
+      { title: "Read poems with Ingrid", body: "", open: "tray" },
     ]);
   });
 

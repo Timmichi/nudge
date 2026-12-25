@@ -15,7 +15,7 @@ import Testing
         day: "2026-12-14", bubbleId: "b2", friendId: "noah", title: "Text Noah", kind: .rhythm,
         answers: [.yes, .moveToToday], needsAnswer: true)
 
-    /// Monday with Priya's and Noah's rows, both answered; each tap's answer says Monday comes to `standing`.
+    /// Monday with Priya's and Noah's rows, both answered and saved; each answer says Monday comes to `standing`.
     private func answered(
         _ standing: CheckInStanding, streak: Int = 41, atRisk: Bool = false, tapping: CheckInAnswer = .yes
     ) async -> (CheckInStore, CheckInTests.Server) {
@@ -28,7 +28,7 @@ import Testing
         server.standing = standing
         store.pick(tapping, for: Self.callPriya)
         store.pick(.yes, for: Self.textNoah)
-        await store.finishTaps()
+        await store.saveNow()
         return (store, server)
     }
 
@@ -48,7 +48,7 @@ import Testing
         let (store, server) = await answered(.showedUp)
         server.standing = .missed
         store.pick(.no, for: Self.callPriya)
-        await store.finishTaps()
+        await store.saveNow()
         #expect(!store.clears)
         #expect(store.eyebrow(today: "2026-12-15") == "Monday · all answered")
         #expect(note(store) == "Monday counts as missed. Your 41-day streak is safe: clear today to keep it.")
@@ -75,16 +75,20 @@ import Testing
     }
 
     // The haptic plays once, when the day clears. Break: the header flipping to ink and back to maroon while a changed
-    // answer saves, which plays the soft haptic again.
-    @Test func aChangeStillSavingKeepsTheHeader() async {
+    // answer waits for Save or saves, which plays the soft haptic again; or the note saying the day is cleared while
+    // the change isn't saved.
+    @Test func aChangeNotSavedYetKeepsTheHeader() async {
         let (store, server) = await answered(.showedUp)
         server.holdTaps = 1
         store.pick(.moveToToday, for: Self.textNoah)
+        #expect(store.clears && !store.done)
+        #expect(note(store).hasPrefix("Your answers count once you tap Save."))
+        store.save()
         while server.heldTaps.isEmpty { await Task.yield() }
         #expect(store.clears)
         server.heldTaps[0].resume()
-        await store.finishTaps()
-        #expect(store.clears)
+        await store.finishSaving()
+        #expect(store.clears && store.done)
     }
 
     // Break: "Monday ✓ cleared" beside a row that says "Couldn't save · Try again".
@@ -92,7 +96,7 @@ import Testing
         let (store, server) = await answered(.showedUp)
         server.tapsCome = .failed
         store.pick(.no, for: Self.callPriya)
-        await store.finishTaps()
+        await store.saveNow()
         #expect(!store.clears)
     }
 
@@ -105,7 +109,7 @@ import Testing
         await store.read()
         server.standing = .open
         store.pick(.yes, for: Self.callPriya)
-        await store.finishTaps()
+        await store.saveNow()
         #expect(!store.clears)
         #expect(store.eyebrow(today: "2026-12-15") == "Monday · 1 left")
     }

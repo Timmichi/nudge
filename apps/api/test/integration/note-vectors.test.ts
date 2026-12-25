@@ -159,11 +159,11 @@ describe("which lines go to Voyage AI", () => {
 
   // "Who": version 3 names Voyage AI, so the new words are on the phone before the first note is sent. Break: a line sent
   // on version 2's Allow, or after Not now.
-  it("sends nothing on an Allow from before the words named Voyage AI, and the chat's Allow stands", async () => {
+  it("sends nothing on an Allow from before the words named Voyage AI", async () => {
     await write([line("Priya loves ramen")]);
     await allow(2);
     expect([await fill(), sent]).toEqual([false, []]);
-    expect((await call(a, "GET", "/v1/me")).json()).toMatchObject({ agentConsent: true, searchConsent: false });
+    expect((await call(a, "GET", "/v1/me")).json()).toMatchObject({ agentConsent: false, searchConsent: false });
     await call(a, "POST", "/v1/agent/consent", { allow: false });
     expect([await fill(), sent]).toEqual([false, []]);
     await allow(3);

@@ -33,9 +33,10 @@ const NOT_COUNTS = [
   /\bin\s+\d+\s+(?:minutes?|hours?|days?|weeks?|months?)\b/gi,
   /\band\s+\d+\s+(?:more|others?)\b/gi,
 ];
+export const withoutOthers = (text: string): string => NOT_COUNTS.reduce((left, pattern) => left.replace(pattern, " "), text);
 // Whole numbers, "1,200" as one; never the one in a label ("f2").
 const NUMBER = /(?<![\p{L}\p{N}])\d+(?:,\d{3})*/gu;
-const numbersIn = (text: string): number[] => [...text.matchAll(NUMBER)].map(([said]) => Number(said.replaceAll(",", "")));
+export const numbersIn = (text: string): number[] => [...text.matchAll(NUMBER)].map(([said]) => Number(said.replaceAll(",", "")));
 // A count in words ("twelve promises"), as the number it is. Friends and other things only from six: up to five, Nudge
 // names each one ("Two friends like sushi: Priya and Sam"), so you can count them yourself. Any other number in words says
 // too little to check. In what the model read, every number word counts.
@@ -104,12 +105,28 @@ const IN_DATA: [RegExp, string][] = [
   [/\b\d{2}:\d{2}\b/g, " "],
 ];
 
+const sentences = (text: string): string[] => text.split(/(?<=[.!?\n])(?!\d)/);
+
+// Whether a number in a sentence explains how Nudge works: `soFar` is the answer up to the sentence's end, `all` the whole.
+export type FromGuide = (sentence: string, number: RegExpExecArray, soFar: string, all: string) => boolean;
+
 // `given` is everything the model read: the message, the chat, the notes and what the look-ups found. `names` is your
-// friends' names, so the 3 in "Mike 3" is no count, and backs up none.
-export function numbersNotGiven(words: string, given: string[], today: string, names: string[] = []): number[] {
+// friends' names, so the 3 in "Mike 3" is no count, and backs up none. `fromGuide` says which numbers explain how Nudge
+// works (guide-numbers.ts).
+export function numbersNotGiven(
+  words: string,
+  given: string[],
+  today: string,
+  names: string[] = [],
+  fromGuide: FromGuide = () => false,
+): number[] {
   const daysRead = new Set(given.flatMap((text) => text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []));
   const { text, wrong } = withoutDayCounts(withoutQuestions(inDigits(withoutNames(words.replaceAll("’", "'"), names), COUNTED)), daysRead, today);
-  const said = NOT_COUNTS.reduce((left, pattern) => left.replace(pattern, " "), withoutAdvice(text));
+  const said = withoutOthers(withoutAdvice(text));
   const known = new Set(given.flatMap((read) => numbersIn(IN_DATA.reduce((data, [pattern, to]) => data.replace(pattern, to), inDigits(withoutNames(read, names), ANY_WORD)))));
-  return [...wrong, ...numbersIn(said).filter((number) => !known.has(number))];
+  const made = sentences(said).flatMap((sentence, i, all) => {
+    const soFar = all.slice(0, i + 1).join("");
+    return [...sentence.matchAll(NUMBER)].filter((number) => !fromGuide(sentence, number, soFar, said)).flatMap(([number]) => numbersIn(number));
+  });
+  return [...wrong, ...made.filter((number) => !known.has(number))];
 }

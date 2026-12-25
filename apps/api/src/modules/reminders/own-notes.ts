@@ -32,7 +32,7 @@ interface Person {
   stillOpenAt: string;
 }
 
-// A bubble as a notification names it: its one-line line ("Hotpot with Rachel +2").
+// A bubble as a notification names it: its one-line line ("Hotpot with Ingrid +2").
 const namedOf = (bubble: YourBubble): string => bubbleSentences(bubble).shortSentence;
 
 // Rows of the same bubble (one per friend) named once.

@@ -39,6 +39,9 @@
                     write($0)
                 } open: {
                     page = notes.page($0)
+                } edit: {
+                    let page = notes.page($0)
+                    keyboard.raise(for: page, editing: true) { self.page = page }
                 }
                 .equatable()
                 .safeAreaBar(edge: .top) {
@@ -197,6 +200,12 @@
                     [
                         "Long call with Noah tonight. He's worn out from the move and the new flat still has no heating.",
                         "The interview is for the job he wanted last year, so he's nervous about it.",
+                        "He found the flat through a friend at work, and the rent is less than the old place. The "
+                            + "kitchen is tiny, though, and the bedroom window doesn't close all the way.",
+                        "His sister drove down to help him carry the sofa up four flights, and they laughed the whole "
+                            + "time.",
+                        "We talked about the trip we keep putting off. He'd rather go somewhere with snow, and I'd "
+                            + "rather not drive that far, so we said we'd both look at trains.",
                         "Priya is lending him her heater until it's fixed. Ask how he slept.",
                     ]
                 ),

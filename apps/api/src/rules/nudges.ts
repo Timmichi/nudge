@@ -51,6 +51,11 @@ export interface NoteWanted {
   written: string;
 }
 
+// The week-before birthday nudge comes this many days before, or later while the birthday is still 2 or more days away (5c).
+export const WEEK_BEFORE = 7;
+// "Nudges about Noah a day": 1 up to this (3a).
+export const MAX_NUDGES_A_DAY = 3;
+
 // At most 3 nudges from notes a morning, across all friends (specs/015-notes, decision 5).
 export const NOTES_A_MORNING = 3;
 
@@ -90,7 +95,7 @@ export function birthdayNudges(
     return [{ nudgeType: "birthday", key: `${key}:day`, day, text: "Text happy birthday", countsAs: "text", onTheDay: true }];
   }
   const away = dayNumber(birthday) - dayNumber(day);
-  if (day >= addDays(birthday, -7) && away >= 2 && !keys.has(`${key}:before`)) {
+  if (day >= addDays(birthday, -WEEK_BEFORE) && away >= 2 && !keys.has(`${key}:before`)) {
     // Nothing reaches them yet, so by the pick order it counts as Think of them.
     const before = { key: `${key}:before`, text: "Plan something special", countsAs: "think_of_them" as const };
     return [{ nudgeType: "birthday", day, onTheDay: false, ...before }];
@@ -128,7 +133,7 @@ export function birthdayNudgesToCome(
   }
   const keys = new Set(made.map((m) => m.key));
   const nextNight = madeFor === null ? today : latest(today, addDays(madeFor, 1));
-  for (let day = latest(nextNight, addDays(birthday, -7)); day <= birthday; day = addDays(day, 1)) {
+  for (let day = latest(nextNight, addDays(birthday, -WEEK_BEFORE)); day <= birthday; day = addDays(day, 1)) {
     if (onBreakOn(friend, day)) continue;
     for (const { key, onTheDay } of birthdayNudges(friend, day, keys)) {
       keys.add(key);

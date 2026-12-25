@@ -4,7 +4,7 @@ import { EARLIEST, type DayRange } from "../../rules/asked-days.js";
 import { plainName } from "../../rules/friend-names.js";
 import type { PromiseCounts } from "../../rules/promise-counts.js";
 import { addDays, dayNumber } from "../../rules/today.js";
-import { onDay } from "../../rules/words.js";
+import { dateOf, onDay } from "../../rules/words.js";
 import type { LookupLog } from "../ai/calls.js";
 import type { Look } from "../ai/look-loop.js";
 import { isLookupName, type Lookup } from "../ai/lookups.js";
@@ -91,7 +91,8 @@ function headOf(lookup: Lookup, friends: StoredFriend[], today: string): { text:
       return { text: did[lookup.sort], words: [] };
     }
     case "days": {
-      const { from, to } = lookup.when ?? { from: today, to: addDays(today, 13) };
+      if (lookup.when === null) return { text: "Checked what's coming up", words: [] };
+      const { from, to } = lookup.when;
       return { text: from === to ? `Checked ${dayName(from, today)}` : `Checked ${dateOf(from)} to ${dateOf(to)}`, words: [] };
     }
   }
@@ -130,7 +131,6 @@ const shortDate = (date: string, today: string): string =>
   onDay(date, { month: "short", day: "numeric", ...(thisYear(date, today) ? {} : { year: "numeric" }) });
 const monthName = (month: string, today: string): string =>
   onDay(`${month}-01`, { month: "long", ...(thisYear(month, today) ? {} : { year: "numeric" }) });
-export const dateOf = (day: string): string => onDay(day, { weekday: "short", month: "short", day: "numeric" });
 
 // "today", "tomorrow", "your Saturday" within the week, "Sat, Jan 9" after.
 export function dayName(day: string, today: string): string {
