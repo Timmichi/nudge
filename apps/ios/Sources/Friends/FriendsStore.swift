@@ -99,8 +99,6 @@ struct FriendGroup: Identifiable, Equatable {
     /// Changes that went through (added, changed, a break, deleted, caught up, Undo). HomeView reads Today again after
     /// each: Today stays loaded under Friends (spec 009), and a new friend gets nudges, a deleted one's go.
     private(set) var changes = 0
-    /// What repeats with a friend, by their id, for their page; none until it's read.
-    private(set) var repeats: [String: [RepeatItem]] = [:]
     private let api: Client
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored, so a
     /// list from before midnight never replaces today's (from CodeRabbit).
@@ -136,14 +134,15 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
-    /// Reads what repeats with a friend, soonest first. A failed read keeps what's showing.
-    func loadRepeats(with id: String) async {
+    /// What repeats with a friend, soonest first; nil when it can't be read.
+    func repeats(with id: String) async -> [RepeatItem]? {
         do {
-            repeats[id] = try await api.listRegulars(query: .init(friendId: id)).ok.body.json.regulars
+            return try await api.listRegulars(query: .init(friendId: id)).ok.body.json.regulars
                 .compactMap(RepeatItem.init)
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return nil }
             Self.log.error("GET /v1/regulars failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
         }
     }
 

@@ -5,11 +5,12 @@ import SwiftUI
 /// card (specs/016-repeats, rule 9). With none, or before they're read, nothing.
 struct RepeatingWithFriend: View {
     let friend: FriendItem
+    let repeats: [RepeatItem]
     let store: FriendsStore
     let photos: ContactPhotos
 
     var body: some View {
-        if let repeats = store.repeats[friend.id], !repeats.isEmpty {
+        if !repeats.isEmpty {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
                 Text("Repeating with \(plainName(friend.name))").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .accessibilityAddTraits(.isHeader)
