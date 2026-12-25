@@ -62,6 +62,8 @@ private struct NotesPill: ViewModifier {
             Toast(
                 "Couldn't delete this note · Try again", systemImage: "arrow.clockwise",
                 tap: { Task { await store.deleteAgain() } })
+        case .couldntOpen:
+            Toast("Couldn't open this note", detail: "Tap the line to try again.")
         }
     }
 }
