@@ -112,16 +112,20 @@ import SwiftUI
 }
 
 extension View {
-    /// The pill for a fact just marked, over the top of this view.
-    /// - Parameter shown: false where another spot on the page shows it.
-    func wontUsePill(_ store: WontUse, shown: Bool = true) -> some View {
-        overlay(alignment: .top) {
+    /// The pill for a fact just marked, over this view.
+    /// - Parameters:
+    ///   - alignment: where in this view it goes; on a title, the side whose words it has to cover.
+    ///   - shown: false where another spot on the page shows it.
+    func wontUsePill(_ store: WontUse, at alignment: Alignment, shown: Bool) -> some View {
+        overlay(alignment: alignment) {
             ZStack {
                 if shown, let pill = store.pill {
                     ToastStack(
                         Toast(WontUse.title, detail: WontUse.detail, undo: { Task { await store.undo() } }),
                         message: pill.id.uuidString
                     )
+                    // Its own height, also over a lower title, which would press its two lines together.
+                    .fixedSize(horizontal: false, vertical: true)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }

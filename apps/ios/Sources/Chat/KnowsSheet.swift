@@ -83,7 +83,8 @@ struct KnowsSheet: View {
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                 }
-                .wontUsePill(store.wontUse, shown: !pillUnder)
+                .frame(minHeight: 44)
+                .wontUsePill(store.wontUse, at: .leading, shown: !pillUnder)
                 Button("Done") { dismiss() }.font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
                     .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
             }
@@ -113,7 +114,7 @@ struct KnowsSheet: View {
                 .animation(NudgeMotion.settle, value: store.you)
             }
             .scrollEdgeEffectStyle(.soft, for: .all)
-            .wontUsePill(store.wontUse, shown: pillUnder)
+            .wontUsePill(store.wontUse, at: .top, shown: pillUnder)
         }
         .padding(.horizontal, NudgeSheetSpace.side)
         .task { await store.load() }
