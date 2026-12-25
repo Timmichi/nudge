@@ -33,8 +33,9 @@ promises, the same rules and code, built once); this file holds only the current
 6. **Each date counts as its own promise, decided by code, never the AI.** Keeping one earns its stars (within the
    daily and weekly limits), counts toward the streak and pips, and renews the friend's rhythm; an open date covers
    the rhythm, so no rhythm nudge comes while you keep it (F12). Missing one is a miss for that date only. Skipping a
-   date before its day is free; the second skip in a row asks "Stop repeating Gym with June?" (Stop repeating, Keep
-   it). A repeating promise needs a friend, like every promise; one just for you is a repeating reminder.
+   date before its day is free, with Undo; the second skip in a row asks "Stop repeating Gym with June?" (Stop
+   repeating, Keep it), once Undo is gone. A repeating promise needs a friend, like every promise; one just for you is
+   a repeating reminder.
 7. **Change it.** Changing a repeating reminder (a new time, new words, a new repeat) changes the rule, so today's
    reminder if it's still open and every later one, with no question; finished ones keep what they said.
    One you moved by itself keeps its day and takes the other changes. A new repeat makes the open dates again, today's too.

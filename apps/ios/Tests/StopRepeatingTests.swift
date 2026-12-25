@@ -95,33 +95,60 @@ import Testing
         #expect(posts(server).suffix(2) == ["/v1/bubbles/p2/call-off", "/v1/regulars/r1/end"])
     }
 
-    // Rule 6: the second skip in a row asks to stop the repeat; any other asks "Still want to?". Break: the server's
-    // `askToEnd` not read, or asked after every skip.
+    // Rule 6: the second skip in a row asks to stop the repeat, once Undo is gone; any other asks "Still want to?".
+    // Break: the server's `askToEnd` not read, asked after every skip, or the question over Undo.
     @Test(arguments: [("true", "stop-repeating-p2"), ("false", "still-p2")])
     func theSecondSkipInARowAsksToStop(askToEnd: String, sheet: String) async throws {
         let gym = Self.gym("p2", "2026-12-28")
+        let clock = ManualClock()
         let (store, _) = await Self.store(
             Self.today([], later: [gym]),
             then: [
                 .json(.ok, #"{"bubble":\#(gym),"changeId":"c1","askToEnd":\#(askToEnd)}"#), Self.today([]),
-            ])
+            ], clock: clock)
         let promise = try #require(store.board?.days.last?.open.first?.promise)
         await store.callOff(promise, onItsDay: false)
+        #expect(store.pill?.undo != nil)
+        #expect((store.sheet == nil) == (askToEnd == "true"))
+        try await clock.until { store.sheet != nil }
         #expect(store.sheet?.id == sheet)
+    }
+
+    // Undone, it isn't two in a row any more; and a question never opens over what you opened meanwhile. Break: asked to
+    // stop a repeat you put back, or the sheet over the chat you're typing in.
+    @Test(arguments: [true, false]) func itDoesntAskAfterUndoOrOverTheChat(undone: Bool) async throws {
+        let gym = Self.gym("p2", "2026-12-28")
+        let clock = ManualClock()
+        let (store, _) = await Self.store(
+            Self.today([], later: [gym]),
+            then: [
+                .json(.ok, #"{"bubble":\#(gym),"changeId":"c1","askToEnd":true}"#), Self.today([]), .json(.ok, gym),
+                Self.today([], later: [gym]),
+            ], clock: clock)
+        await store.callOff(try #require(store.board?.days.last?.open.first?.promise), onItsDay: false)
+        if undone { await store.undo(try #require(store.pill?.undo)) } else { store.covered = true }
+        // Long past Undo's 6 s, with time for what's waiting on them to open.
+        for _ in 0..<10 {
+            clock.advance(by: .seconds(1))
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(store.sheet == nil)
     }
 
     // Today's called off, and it's the second in a row: nothing stays today. Break: "Today's promise stays" about the
     // promise just called off, because its day is today.
     @Test func todaysJustCalledOffDoesntStay() async throws {
         let gym = Self.gym("p1", "2026-12-22")
+        let clock = ManualClock()
         let (store, _) = await Self.store(
             Self.today([gym]),
             then: [
                 .json(.ok, #"{"bubble":\#(gym),"changeId":"c1","askToEnd":true}"#), Self.today([]), Self.stopped,
                 Self.today([]),
-            ])
+            ], clock: clock)
         let promise = try #require(store.board?.days.first?.open.first?.promise)
         await store.callOff(promise, onItsDay: true)
+        try await clock.until { store.sheet != nil }
         #expect(store.sheet?.id == "stop-repeating-p1")
         #expect(!store.todayStays(promise))
         await store.stopRepeating(promise)

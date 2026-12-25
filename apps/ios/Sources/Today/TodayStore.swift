@@ -178,6 +178,9 @@ import SwiftUI
     private(set) var pillsShown = 0
     /// The tab showing, which HomeView keeps up to date: where a new pill shows.
     var tab = TabBar.Tab.today
+    /// The chat, the box, the tray, the drawer, Settings or another's sheet is over the tab, which HomeView keeps up to
+    /// date: a question that waited doesn't open over it.
+    var covered = false
     /// While a saved answer shows its pill: the tab where that save started, so a done answered after you've gone to
     /// another tab still shows on Today.
     private var answerTab: TabBar.Tab?
@@ -489,14 +492,11 @@ import SwiftUI
             self.show(
                 .note("Called off", detail: promise.line),
                 undo: Self.undo(promise.id, calledOff.changeId, since: started))
-            // Saved, even on a later Try again: "Still want to?", or "Stop repeating…?" for the second date in a row.
-            // Only if nothing else has opened since: a slow save never replaces a card being edited.
-            guard self.sheet == nil else { return }
-            if calledOff.askToEnd, promise.repeats != nil {
-                self.sheet = .stopRepeating(promise)
-            } else if stillWant {
-                self.sheet = .stillWant(promise)
-            }
+            // The second date in a row: "Stop repeating…?", once Undo is gone.
+            if calledOff.askToEnd, promise.repeats != nil { return self.askToStop(promise) }
+            // Saved, even on a later Try again: "Still want to?". Only if nothing else has opened since: a slow save
+            // never replaces a card being edited.
+            if stillWant, self.sheet == nil { self.sheet = .stillWant(promise) }
         }
     }
 
