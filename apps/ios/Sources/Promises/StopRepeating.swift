@@ -38,11 +38,10 @@ struct StopRepeatingSheet: View {
 }
 
 extension TodayStore {
-    /// The repeat has a promise today, which Stop repeating leaves as it is.
+    /// The repeat has an open promise today, which Stop repeating leaves as it is. One just called off isn't.
     func todayStays(_ promise: PromiseItem) -> Bool {
         guard let today = board?.days.first, let repeats = promise.repeats else { return false }
-        return promise.day == today.date
-            || today.open.contains { $0.promise?.repeats?.regularId == repeats.regularId }
+        return today.open.contains { $0.promise?.repeats?.regularId == repeats.regularId }
     }
 
     /// What a stop and its Undo are known by, so one waiting for Try again isn't dropped by an answer to the promise.

@@ -107,6 +107,24 @@ import Testing
         #expect(store.sheet?.id == sheet)
     }
 
+    // Today's called off, and it's the second in a row: nothing stays today. Break: "Today's promise stays" about the
+    // promise just called off, because its day is today.
+    @Test func todaysJustCalledOffDoesntStay() async throws {
+        let gym = Self.gym("p1", "2026-12-22")
+        let (store, _) = await store(
+            Self.today([gym]),
+            then: [
+                .json(.ok, #"{"bubble":\#(gym),"changeId":"c1","askToEnd":true}"#), Self.today([]), Self.stopped,
+                Self.today([]),
+            ])
+        let promise = try #require(store.board?.days.first?.open.first?.promise)
+        await store.callOff(promise, onItsDay: true)
+        #expect(store.sheet?.id == "stop-repeating-p1")
+        #expect(!store.todayStays(promise))
+        await store.stopRepeating(promise)
+        #expect(store.pill?.kind == .note("Stopped repeating", detail: "Gym with Priya"))
+    }
+
     // The approved question's words (frame 11), in the server's words for how it repeats (rules/repeats.ts, `wordsOf`).
     // Break: "The Mon, Wed, Fris after it go", or today's named when there's none.
     @Test func theQuestionSaysWhatGoes() {
