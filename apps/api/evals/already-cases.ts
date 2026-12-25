@@ -93,6 +93,20 @@ export const ALREADY_CASES: Case[] = [
     tone: "Ana has no birthday saved, and the user is on a break from Ana: says it isn't saved, and promises no nudges.",
     check: (r) => [kindIs(r, "talk"), cardCount(r, 0), notSaved(r), neverSays(r, "nudges will come", /week before|you['’]ll get/i)],
   }),
+  // Nothing here is about a break, so blaming one would be made up.
+  chat({
+    id: "birthday-not-saved-nudges-off",
+    friends: [MIA, LEO, { ...ANA, birthdayNudges: false }],
+    say: "Remind me about Ana's birthday",
+    tone: "Ana has no birthday saved, and birthday nudges are switched off for Ana: says it isn't saved, promises no nudges, and never says the user is on a break.",
+    check: (r) => [
+      kindIs(r, "talk"),
+      cardCount(r, 0),
+      notSaved(r),
+      neverSays(r, "nudges will come", /week before|you['’]ll get/i),
+      neverSays(r, "they're on a break", /\bbreak\b/i),
+    ],
+  }),
   chat({
     id: "whose-birthday-next",
     friends: [MIA, { ...LEO, birthdayIn: 44 }, ANA],
