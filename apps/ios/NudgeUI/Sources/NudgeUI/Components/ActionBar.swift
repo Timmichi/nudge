@@ -127,6 +127,11 @@ public struct ActionBox: View {
     let tallest: CGFloat?
     let editing: Editing?
     let onStop: (() -> Void)?
+    let cursor: Binding<NSRange>?
+    /// The same place, as SwiftUI's field has it.
+    @State private var selection: TextSelection?
+    /// Where the field last said the cursor is.
+    @State private var reported: NSRange?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nudgeOnGlass) private var onGlass
     /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
@@ -135,6 +140,11 @@ public struct ActionBox: View {
     @State private var returned = false
     /// A paste with a line break, until the field redraws: it sends one twice, and the second isn't a Return.
     @State private var pasted: String?
+    /// What was typed, when the screen made other words of it (a whole name taken out), until the field redraws: the field
+    /// sends it twice, and the second time put the letters back.
+    @State private var changed: String?
+    /// The words as your typing last left them.
+    @State private var typed: String?
     /// The height of a card's words before Return, as they wrap; nil until the editor has been measured.
     @State private var wordsHeight: CGFloat?
 
@@ -150,10 +160,12 @@ public struct ActionBox: View {
     ///   - tallest: the most the box grows to: half the room above the keyboard. `nil` until that's known: five lines.
     ///   - editing: the box is the editor of a part of a chat card; nil for talking to Nudge.
     ///   - onStop: while Nudge works on an answer, Send is Stop (spec 010, "Word by word"); nil the rest of the time.
+    ///   - cursor: where the cursor is, or what's selected, in UTF-16. Set, it moves there: set it with any words you
+    ///     put in the box. Nil, the cursor goes after them.
     public init(
         text: Binding<String>, listening: Bool, onSoftPage: Bool, typing: FocusState<Bool>.Binding,
         onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil, editing: Editing? = nil,
-        onStop: (() -> Void)? = nil
+        onStop: (() -> Void)? = nil, cursor: Binding<NSRange>? = nil
     ) {
         _text = text
         self.listening = listening
@@ -164,6 +176,7 @@ public struct ActionBox: View {
         self.tallest = tallest
         self.editing = editing
         self.onStop = onStop
+        self.cursor = cursor
     }
 
     /// One line of the box's words: DM Sans 17's own line height, at the reader's text size.
@@ -245,7 +258,13 @@ public struct ActionBox: View {
     /// `tallest` or the editor's 5 lines (spec 010, "Changing a card by hand"), then scrolls.
     private var field: some View {
         TextField(
-            editing?.placeholder ?? "Tell Nudge anything…", text: editing.map(editedText) ?? $text,
+            editing?.placeholder ?? "Tell Nudge anything…", text: editing.map(editedText) ?? yourWords,
+            selection: Binding {
+                selection
+            } set: {
+                selection = $0
+                tellCursor()
+            },
             // iOS's own grey is too faint on the clear box.
             prompt: onGlass && editing == nil
                 ? Text("Tell Nudge anything…").foregroundStyle(NudgeColor.inkSoft) : nil,
@@ -254,6 +273,28 @@ public struct ActionBox: View {
         .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
         .tint(editing == nil ? nil : NudgeColor.maroon)
         .lineLimit(editing == nil ? 2...mostLines : 1...5)
+        // Opened with words in it, the field would put the cursor after their first letter.
+        .onAppear {
+            let place = cursor.flatMap { Range($0.wrappedValue, in: text) } ?? text.endIndex..<text.endIndex
+            selection = TextSelection(range: place)
+        }
+        .onChange(of: text) {
+            // Other words than you typed, as when a card's open: you go on after them. With a `cursor`, whoever wrote them
+            // says where.
+            guard cursor == nil, text != typed else { return }
+            Task { selection = TextSelection(insertionPoint: text.endIndex) }
+        }
+        .onChange(of: cursor?.wrappedValue) { before, _ in
+            // Where it is now, and only if the field didn't say so itself: you may have typed on, and the next letters would go
+            // before the last one ("Dinner wih t").
+            guard let range = cursor?.wrappedValue, before == nil || range != reported else { return }
+            // Once the field has the words: in the same moment as other words, it stays where it was.
+            Task {
+                guard let place = Range(range, in: text) else { return }
+                selection = TextSelection(range: place)
+                report(range)
+            }
+        }
         .submitLabel(editing?.returnKeeps == true ? .done : .return)
         .focused(typing)
         .onGeometryChange(for: CGFloat?.self) { [open = editing != nil] in
@@ -266,22 +307,59 @@ public struct ActionBox: View {
         .frame(maxHeight: returned && editing != nil ? wordsHeight ?? lineHeight : nil, alignment: .top)
     }
 
+    /// Your words to Nudge, as typed.
+    private var yourWords: Binding<String> {
+        Binding {
+            text
+        } set: { new in
+            guard new != changed else { return }
+            text = new
+            typed = text
+            guard text != new else { return }
+            changed = new
+            Task { changed = nil }
+        }
+    }
+
+    /// Says where the cursor is, a turn later: the field moves it before it hands over the words. Not in an `onChange`:
+    /// SwiftUI drops those when you type faster than it redraws.
+    private func tellCursor() {
+        let before = cursor?.wrappedValue
+        Task {
+            // Set since, with other words, as when a whole name went: it goes there.
+            guard let range = selected, cursor?.wrappedValue == before else { return }
+            report(range)
+        }
+    }
+
+    private func report(_ range: NSRange) {
+        reported = range
+        if cursor?.wrappedValue != range { cursor?.wrappedValue = range }
+    }
+
+    /// `selection`, counted as `cursor` is.
+    private var selected: NSRange? {
+        guard case .selection(let range) = selection?.indices, range.upperBound <= text.endIndex else { return nil }
+        return NSRange(range, in: text)
+    }
+
     /// The words as typed. A one-line part takes no line breaks: a pasted one is a space, and Return, wherever the
     /// cursor is, keeps the words when ✓ would: a turn later, once the field is held at its height. On empty words it
     /// does nothing, and the redraw takes its line break back out.
     private func editedText(_ editing: Editing) -> Binding<String> {
         Binding {
             text
-        } set: { typed in
+        } set: { new in
+            defer { typed = text }
             guard editing.returnKeeps else {
-                text = typed
+                text = new
                 return
             }
-            let isReturn = typed != pasted && ReminderTextField.returned(old: text, typed: typed)
-            text = isReturn ? typed.filter { !$0.isNewline } : ReminderTextField.fitted(typed, limit: .max)
+            let isReturn = new != pasted && ReminderTextField.returned(old: text, typed: new)
+            text = isReturn ? new.filter { !$0.isNewline } : ReminderTextField.fitted(new, limit: .max)
             guard isReturn else {
-                guard typed.contains(where: \.isNewline) else { return }
-                pasted = typed
+                guard new.contains(where: \.isNewline) else { return }
+                pasted = new
                 Task { pasted = nil }
                 return
             }
