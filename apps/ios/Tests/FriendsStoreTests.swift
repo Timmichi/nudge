@@ -49,7 +49,7 @@ import Testing
     @Test func readsWhatRepeatsWithAFriend() async {
         let gym =
             #"{"id":"r1","friendIds":["f1"],"text":"Gym","details":"","countsAs":"meet_up","place":null,"time":"18:00","#
-            + #""repeat":{"every":"week","days":["tue"],"month":null,"starts":"2026-12-22","until":null},"#
+            + #""repeat":{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"},"#
             + #""words":"Every Tue","next":"2026-12-29","remind":{"on":true,"pings":null},"endedAt":null,"recent":null}"#
         let transport = ScriptedTransport([(.ok, #"{"regulars":[\#(gym)]}"#), (.internalServerError, "")])
         let friends = FriendsStore(
