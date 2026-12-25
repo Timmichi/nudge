@@ -178,8 +178,8 @@ import SwiftUI
     private(set) var pillsShown = 0
     /// The tab showing, which HomeView keeps up to date: where a new pill shows.
     var tab = TabBar.Tab.today
-    /// The chat, the box, the tray, the drawer, Settings or another's sheet is over the tab, which HomeView keeps up to
-    /// date: a question that waited doesn't open over it.
+    /// The chat, the box, the tray, the drawer, Settings, a note or another's sheet is over the tab, which HomeView keeps
+    /// up to date: a question that waited doesn't open over it.
     var covered = false
     /// While a saved answer shows its pill: the tab where that save started, so a done answered after you've gone to
     /// another tab still shows on Today.

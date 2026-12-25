@@ -115,8 +115,10 @@ import Testing
     }
 
     // Undone, it isn't two in a row any more; and a question never opens over what you opened meanwhile. Break: asked to
-    // stop a repeat you put back, or the sheet over the chat you're typing in.
-    @Test(arguments: [true, false]) func itDoesntAskAfterUndoOrOverTheChat(undone: Bool) async throws {
+    // stop a repeat you put back, or the sheet over the chat you're typing in or a friend's page.
+    @Test(arguments: ["undo", "chat", "friend"]) func itDoesntAskAfterUndoOrOverWhatYouOpened(_ then: String)
+        async throws
+    {
         let gym = Self.gym("p2", "2026-12-28")
         let clock = ManualClock()
         let (store, _) = await Self.store(
@@ -126,7 +128,11 @@ import Testing
                 Self.today([], later: [gym]),
             ], clock: clock)
         await store.callOff(try #require(store.board?.days.last?.open.first?.promise), onItsDay: false)
-        if undone { await store.undo(try #require(store.pill?.undo)) } else { store.covered = true }
+        switch then {
+        case "undo": await store.undo(try #require(store.pill?.undo))
+        case "chat": store.covered = true
+        default: store.friendPage = "noah"
+        }
         // Long past Undo's 6 s, with time for what's waiting on them to open.
         for _ in 0..<10 {
             clock.advance(by: .seconds(1))
