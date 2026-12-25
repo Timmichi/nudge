@@ -34,8 +34,6 @@ struct FriendPage: View {
     @State private var left: String?
     /// Finding the note of the fact tapped last.
     @State private var finding: Task<Void, Never>?
-    /// "Tell Nudge something about them" was tapped: their name, for the box to open with once this page has gone.
-    @State private var telling: String?
     @Environment(\.notePages) private var notePages
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -92,7 +90,7 @@ struct FriendPage: View {
         }
         .onDisappear {
             finding?.cancel()
-            if let telling { openBox(for: telling) }
+            notePages?.chrome.boxWaits = false
         }
         .navigationDestination(item: $opened) { note in
             notePages?.page(note, friends: store, photos: photos)
@@ -205,18 +203,19 @@ struct FriendPage: View {
             }
         case .remove(let id): Task { await knows.remove(id) }
         case .tellMore:
-            telling = plainName(friend.name)
+            openBox(for: plainName(friend.name))
             dismiss()
         case .openLines: break
         }
     }
 
-    /// Back on the tabs, the box opens with their name typed. Opened while this page was still leaving, it stayed
-    /// behind the keyboard.
+    /// The box on the tabs opens with their name typed, as this page slides away over it. Its keyboard comes once the
+    /// page has gone.
     private func openBox(for name: String) {
         guard let chrome = notePages?.chrome else { return }
         // Words typed there and not sent yet stay.
         if chrome.draft.isEmpty { chrome.draft = "\(name) " }
+        chrome.boxWaits = true
         withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
             chrome.trayOpen = false
             chrome.boxOpen = true
