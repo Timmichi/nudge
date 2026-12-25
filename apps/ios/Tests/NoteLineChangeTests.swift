@@ -80,6 +80,21 @@ import Testing
         #expect(NotePage.Line.toTag([lines[0], lines[2]]) == ["a"])
     }
 
+    // Break: a chip for a day the line says twice changing only one of them, so it comes straight back; or a save that
+    // numbered the dates anew making No date take the other one off.
+    @Test func aDatesChipIsEveryDateThatReadsTheSame() {
+        func line(_ days: [String]) -> NotePage.Line {
+            NotePage.Line(
+                id: "a", text: "", writtenOn: "2026-12-21", tags: [], unsure: [], me: nil,
+                dates: days.enumerated().map { .init(place: $0 + 1, on: $1, until: nil, span: "day", sure: true) })
+        }
+        let shown = ["Fri, Dec 25", "Wed, Dec 30"]
+        let gone = { NotePage.Line.Ask.send(.init(date: .init(place: $0, to: .remove))) }
+        #expect(
+            line(["2026-12-25", "2026-12-25"]).asks(.noDate(0), offered: [:], shown: shown) == [gone(1), gone(2)])
+        #expect(line(["2026-12-30", "2026-12-25"]).asks(.noDate(0), offered: [:], shown: shown) == [gone(2)])
+    }
+
     // Break: the change never reaching the server, the date sent in a shape the server refuses (the generated client
     // can't send null, so No date is "remove"), or the page's tags left as they were after the answer.
     @Test func aChangeIsSentAndTheAnswerShows() async throws {
