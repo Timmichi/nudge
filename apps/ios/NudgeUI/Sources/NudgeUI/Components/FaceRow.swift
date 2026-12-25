@@ -174,6 +174,8 @@ private struct FaceMenu: ViewModifier {
     let label: (String) -> String
     let remove: (String) -> Void
     @State private var menuWidth: CGFloat = 0
+    /// The face whose menu showed when the finger went down.
+    @State private var shown: String?
 
     /// The capsule's height, the point under it, and the gap between the point and the face.
     static let height: CGFloat = 44
@@ -183,16 +185,16 @@ private struct FaceMenu: ViewModifier {
     static let edge: CGFloat = 8
 
     func body(content: Content) -> some View {
-        // The face whose menu showed when the tap began.
-        let shown = open
         content
             // Empty space counts as a tap elsewhere too.
             .contentShape(Rectangle())
-            .simultaneousGesture(
-                TapGesture().onEnded {
+            .gesture(
+                AnyTouch {
+                    shown = open
+                } used: {
                     // After the tapped button's own action: another face's menu, opened by this tap, stays.
                     Task { if open == shown { open = nil } }
-                }, isEnabled: shown != nil
+                }
             )
             .overlayPreferenceValue(FaceAnchors.self) { anchors in
                 GeometryReader { proxy in
