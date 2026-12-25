@@ -73,7 +73,7 @@ App
   - Every day is taken on an "Every day" promise, so a missed one has no new day to pick: hide Pick a new day there (for
     Tim to confirm).
   - Turning Remind me off sends the repeat's pings along; without them the server goes back to the default.
-- [ ] **A3. Coming up and the friend's page** (after S6, U4).
+- [x] **A3. Coming up and the friend's page** (after S6, U4).
 - [ ] **A4. The chat card** (after S7).
 - [ ] **A5. F: on your iPhone:** make "Take vitamins, every day 9 AM", mark it done, leave it the next day, and see it
   ping each morning; make "Gym with June, every Tue" and keep one.

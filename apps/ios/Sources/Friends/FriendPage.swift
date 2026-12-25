@@ -10,6 +10,7 @@ struct FriendPage: View {
     let store: FriendsStore
     let photos: ContactPhotos
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: FriendSheet?
     /// A change that didn't go through, said under the section.
     @State private var problem: String?
@@ -25,9 +26,14 @@ struct FriendPage: View {
         ScrollView {
             if let friend = store.all.first(where: { $0.id == id }) {
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    header(friend)
+                    // Read again when Nudge comes back to the front: "Next: today" is only true for a day.
+                    header(friend).task(id: scenePhase) {
+                        if scenePhase == .active { await store.loadRepeats(with: id) }
+                    }
+                    RepeatingWithFriend(friend: friend, store: store, photos: photos)
                     nudgesAbout(friend)
                 }
+                .animation(NudgeMotion.settle, value: store.repeats[id])
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
         }
