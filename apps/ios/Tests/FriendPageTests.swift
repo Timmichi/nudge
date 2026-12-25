@@ -13,8 +13,7 @@ import Testing
     @Test func opensOnWhatComingUpReadThenShowsTheFriendsOwn() async throws {
         let server = RepeatsLater()
         try await VoiceOver.onScreen(await page(server)) { view in
-            _ = try await VoiceOver.find("Repeating with Noah", in: view)
-            #expect(repeats(in: view) == ["Gym"])
+            #expect(try await opensOn(view) == ["Gym"])
             await server.answer(
                 .ok, #"{"regulars":[\#(Self.regular("r3", "Basketball")),\#(Self.regular("r1", "Gym"))]}"#)
             #expect(await eventually { repeats(in: view) == ["Basketball", "Gym"] })
@@ -25,7 +24,7 @@ import Testing
     @Test func aFailedReadKeepsTheList() async throws {
         let server = RepeatsLater()
         try await VoiceOver.onScreen(await page(server)) { view in
-            _ = try await VoiceOver.find("Repeating with Noah", in: view)
+            #expect(try await opensOn(view) == ["Gym"])
             await server.answer(.internalServerError, "")
             while await !server.answered { try await Task.sleep(for: .milliseconds(5)) }
             // Time for the page to have taken the failure in.
@@ -46,6 +45,14 @@ import Testing
             repeating: [Self.item("r1", "Gym", with: "f1"), Self.item("r2", "Yoga", with: "f2")]
         )
         .environment(\.scenePhase, .active)
+    }
+
+    /// What repeats once the page is up, while Noah's own answer is still on its way.
+    private func opensOn(_ view: UIView) async throws -> [String] {
+        let isUp = await eventually { VoiceOver.read(in: view).contains("Edit Noah") }
+        try #require(isUp, "Noah's page should be up; VoiceOver reads \(VoiceOver.read(in: view))")
+        _ = await eventually { !repeats(in: view).isEmpty }
+        return repeats(in: view)
     }
 
     /// What repeats, as VoiceOver reads each row: "Gym, With Noah · Every Tue, …".
