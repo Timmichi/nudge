@@ -1,0 +1,112 @@
+import Foundation
+import NudgeUI
+
+/// Remind me as changed on the card of a repeating promise's date (specs/016-repeats, rule 11): it waits with the
+/// card's other changes until the question says for which dates. Any other promise's card saves each at once.
+struct RemindChange: Equatable, Sendable {
+    /// Its switch, when that changed.
+    var on: Bool?
+    /// All its pings, sent ones too, once one was changed, added or taken off: for the day and time the promise had when
+    /// its card opened. A new day or time moves them (`moved`).
+    var pings: [ReminderItem.Ping]?
+
+    init(pings: [ReminderItem.Ping]? = nil) { self.pings = pings }
+
+    /// From `reminder` to the card's switch and its pings still to come, as `shown`; empty when that's how it was.
+    init(
+        _ reminder: ReminderItem, on: Bool, toCome: [ReminderItem.Ping], from before: PromiseCalls.Fields,
+        to after: PromiseCalls.Fields
+    ) {
+        if on != reminder.on { self.on = on }
+        let toCome = Self.moved(toCome, from: after, to: before)
+        if toCome != PromiseRemindMe.toCome(reminder) { pings = reminder.pings.filter(\.sent) + toCome }
+    }
+
+    /// The reminder as the card shows it, once the promise has the card's day and time: a ping then past is gone.
+    func shown(on reminder: ReminderItem, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields)
+        -> ReminderItem
+    {
+        var changed = reminder
+        changed.on = on ?? reminder.on
+        changed.pings = Self.moved(pings ?? reminder.pings, from: before, to: after)
+            .filter { $0.sent || (ReminderWords.moment($0).map { $0 > .now } ?? true) }
+        return changed
+    }
+
+    /// Pings still to come as they go with a new day or time, as the server moves them (rules/reminders.ts,
+    /// `shiftPings`): by its days, and by its minutes when it had a time and has one now.
+    static func moved(_ pings: [ReminderItem.Ping], from before: PromiseCalls.Fields, to after: PromiseCalls.Fields)
+        -> [ReminderItem.Ping]
+    {
+        let days = ReminderCardPings.daysBefore(.init(day: before.day, time: ""), day: after.day)
+        let times = [before.time, after.time].compactMap { $0.map { minutes($0) + (isNight($0) ? 1440 : 0) } }
+        let later = times.count == 2 ? times[1] - times[0] : 0
+        return pings.map { ping in
+            guard !ping.sent, days != 0 || later != 0 else { return ping }
+            // Two days on, so it's never below 0.
+            let total = minutes(ping.time) + later + 2 * 1440
+            return .init(
+                day: LocalDay.adding(days + total / 1440 - 2, to: ping.day),
+                time: String(format: "%02d:%02d", total % 1440 / 60, total % 60))
+        }
+    }
+
+    private static func minutes(_ time: String) -> Int {
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        return parts.count == 2 ? parts[0] * 60 + parts[1] : 0
+    }
+
+    /// Before 3 AM: it belongs to the day before, as on the server.
+    private static func isNight(_ time: String) -> Bool { minutes(time) < BottomLine.dayStartsAtHour * 60 }
+
+    /// The pings as a repeat keeps them, counted from its date on `day`. nil when one isn't from 7 days before to the
+    /// day itself, all a repeat can hold: then they're all this date's own.
+    func forEveryDate(_ day: String) -> [RegularCalls.Ping]? {
+        guard let pings else { return nil }
+        let counted = pings.map { ping in
+            RegularCalls.Ping(
+                daysBefore: ReminderCardPings.daysBefore(ping, day: day) + (Self.isNight(ping.time) ? 1 : 0),
+                time: ping.time)
+        }
+        return counted.allSatisfy { (0...7).contains($0.daysBefore) } ? counted : nil
+    }
+}
+
+extension PromiseCalls.Fields {
+    /// These changes without what is always this date's own: a new day, and pings a repeat can't hold.
+    func forEveryDate(from before: Self) -> Self {
+        var every = self
+        every.day = before.day
+        if pingsForEveryDate(from: before) == nil { every.remind.pings = nil }
+        return every
+    }
+
+    /// The pings picked, as the repeat keeps them; nil when none were, or when it can't hold them.
+    func pingsForEveryDate(from before: Self) -> [RegularCalls.Ping]? {
+        RemindChange(pings: remind.pings.map { RemindChange.moved($0, from: before, to: self) }).forEveryDate(day)
+    }
+}
+
+extension TodayStore {
+    /// One date's own Remind me: its pings, then its switch, which can't go on with no ping still to come.
+    func changeReminder(of id: String, to change: RemindChange, _ opened: ReminderItem?) async -> InPlaceEdits.Outcome {
+        guard change != RemindChange(), var reminder = promiseReminders[id] ?? opened else {
+            return .saved(changeId: nil)
+        }
+        // A new time or day has moved the ones it had, so what's picked always goes.
+        reminder.pings = []
+        let answer = await Saving.send("Remind me", pause: retryPause, clock: clock) { [api, reminder] in
+            if let pings = change.pings {
+                let fields = ReminderDraft(
+                    what: reminder.what, details: reminder.details, friendId: reminder.friendId,
+                    happensOn: reminder.happensOn, pings: pings)
+                let answer = await ReminderCalls.change(api, reminder, to: fields)
+                guard case .saved = answer, change.on != nil else { return answer }
+            }
+            return await ReminderCalls.switchOn(api, id: reminder.id, on: change.on ?? reminder.on)
+        }
+        if case .saved(let saved) = answer { promiseReminders[id] = saved }
+        await readAgain(after: answer)
+        return Self.outcome(answer)
+    }
+}

@@ -15,8 +15,10 @@ import Testing
             + #""friends":[{"id":"priya","shortName":"Priya","state":"open","doneOn":null}]}"#
     }
 
-    static func today(_ bubbles: [String], later: [String] = []) -> FakeServer.Answer {
-        let days = [("2026-12-22", "Tue", bubbles), ("2026-12-28", "Mon", later)].map { date, name, bubbles in
+    static func today(
+        _ bubbles: [String], later: [String] = [], days: (String, String) = ("2026-12-22", "2026-12-28")
+    ) -> FakeServer.Answer {
+        let days = [(days.0, "Tue", bubbles), (days.1, "Mon", later)].map { date, name, bubbles in
             #"{"date":"\#(date)","name":"\#(name)","bubbles":[\#(bubbles.joined(separator: ","))],"friends":[],"#
                 + #""done":0,"total":\#(bubbles.count)}"#
         }
@@ -24,12 +26,12 @@ import Testing
             .ok, #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(days.joined(separator: ","))]}"#)
     }
 
-    static let stopped = FakeServer.Answer.json(
-        .ok,
+    static let stopped = FakeServer.Answer.json(.ok, regular)
+    static let regular =
         #"{"regular":{"id":"r1","friendIds":["priya"],"text":"Gym","details":"","countsAs":"meet_up","place":null,"#
-            + #""time":"18:00","repeat":{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"},"#
-            + #""words":"Every Tue","next":null,"remind":{"on":true,"pings":null},"endedAt":"2026-12-22T17:00:00Z","#
-            + #""recent":null},"dates":[]}"#)
+        + #""time":"18:00","repeat":{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"},"#
+        + #""words":"Every Tue","next":null,"remind":{"on":true,"pings":null},"endedAt":"2026-12-22T17:00:00Z","#
+        + #""recent":null},"dates":[]}"#
 
     /// A store showing `first`, then answering with `answers`.
     static func store(

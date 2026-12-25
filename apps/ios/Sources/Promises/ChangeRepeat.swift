@@ -58,7 +58,8 @@ extension TodayStore {
             let today = board?.days.first?.date
         else { return edits.close() }
         let question = RepeatQuestion(
-            promise, repeats, from: edits.saved, to: edits.shown, rule: self.repeats[repeats.regularId], today: today,
+            promise, repeats, from: edits.saved, to: edits.shown.forEveryDate(from: edits.saved),
+            rule: self.repeats[repeats.regularId], today: today,
             todayHasOne: todayStays(promise))
         // Once the card's own sheet has closed: SwiftUI drops a sheet set while its binding is being cleared.
         Task { if sheet == nil { sheet = .changeRepeat(promise, question) } else { edits.close() } }
@@ -83,13 +84,15 @@ extension TodayStore {
     }
 
     /// Saves a repeating date's changes: for every date from today on when `every` has the repeat's id, else for this
-    /// one. A new day is always this date's own, and goes last, so a day that's taken loses none of the rest.
+    /// one. A new day is always this date's own, and goes after the rest, so a day that's taken loses none of it. This
+    /// date's own Remind me goes last, also when the repeat's changed: a new time or day moves its pings, and the server
+    /// leaves a date as it is when its repeat already had that switch and those pings.
     func changeDate(
         _ id: String, every regularId: String?, actionId: String, from before: PromiseCalls.Fields,
         to after: PromiseCalls.Fields
     ) async -> InPlaceEdits.Outcome {
-        var rest = after
-        rest.day = before.day
+        var rest = after.forEveryDate(from: before)
+        if regularId == nil { rest.remind = before.remind }
         if !rest.sameAsSent(before) {
             let outcome =
                 if let regularId {
@@ -99,19 +102,35 @@ extension TodayStore {
                 }
             guard case .saved = outcome else { return outcome }
         }
-        guard after.day != before.day else { return .saved(changeId: nil) }
-        return await changePromise(id, actionId: actionId, from: rest, to: after)
+        var moved = InPlaceEdits.Outcome.saved(changeId: nil)
+        if after.day != before.day {
+            moved = await changePromise(id, actionId: actionId, from: rest, to: after)
+            if case .failed = moved { return moved }
+            if case .saved = moved { rest.day = after.day }
+        }
+        var own = after.remind
+        own.pings = own.pings.map { RemindChange.moved($0, from: before, to: rest) }
+        let reminded = await changeReminder(of: id, to: own, inPlace[id]?.repeating?.reminder)
+        if case .refused = moved { return moved }
+        return reminded
     }
 
     private func changeRule(
         _ regularId: String, of id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields
     ) async -> InPlaceEdits.Outcome {
+        // With pings goes the switch as shown, also one that didn't change.
+        let on = after.remind.on ?? (promiseReminders[id] ?? inPlace[id]?.repeating?.reminder)?.on ?? true
+        let remind = after.pingsForEveryDate(from: before).map { RegularCalls.Change.remindPayload(on: on, pings: $0) }
         let answer = await Saving.send("Change every date", pause: retryPause, clock: clock) { [api] in
-            await RegularCalls.change(api, id: regularId, from: before, to: after)
+            await RegularCalls.change(api, id: regularId, from: before, to: after, remind: remind)
         }
         // A new time moves the date's own pings too: what an earlier save answered no longer holds.
         if case .saved = answer { promiseReminders[id] = nil }
         await readAgain(after: answer)
+        return Self.outcome(answer)
+    }
+
+    static func outcome<Value>(_ answer: Saving.Answer<Value>) -> InPlaceEdits.Outcome {
         switch answer {
         case .saved: return .saved(changeId: nil)
         case .refused(Saving.unreadable), .failed: return .failed

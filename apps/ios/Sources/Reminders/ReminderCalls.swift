@@ -21,7 +21,7 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     /// WHEN IT HAPPENS, or with none its last ping's day; nil for No day yet.
     let day: String?
     /// Soonest first.
-    let pings: [Ping]
+    var pings: [Ping]
     /// In the tray, from the 3rd day after its day: how many days late ("Still need it?"); nil before that.
     var daysLate: Int?
     /// A promise's reminder with its Remind me row switched off keeps its pings but sends none.

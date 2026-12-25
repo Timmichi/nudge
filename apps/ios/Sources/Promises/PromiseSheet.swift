@@ -265,7 +265,8 @@ struct PromiseSheet: View {
                 return
             }
             // A made promise's move: what its reminder had before, for "Keep the old time"; moved back, nothing to say.
-            if movedFrom == nil, let reminder, reminder.on {
+            // Not on a repeating date: nothing has moved until its card closes.
+            if movedFrom == nil, current?.repeats == nil, let reminder, reminder.on {
                 movedFrom = (PromiseRemindMe.toCome(reminder), before)
             } else if movedFrom?.when == now {
                 movedFrom = nil
@@ -376,7 +377,11 @@ struct PromiseSheet: View {
                 .disabled(sent != nil)
             } else if let promise = current, let reminder {
                 FieldGroup {
-                    PromiseRemindMe(reminder: reminder, promise: promise, store: store, pick: openPingPage)
+                    PromiseRemindMe(
+                        reminder: reminder, promise: promise, store: store, pick: openPingPage,
+                        day: promise.repeats == nil ? promise.day : draft.day,
+                        hold: promise.repeats == nil
+                            ? nil : { holdRemindMe(on: $0, toCome: PromiseRemindMe.toCome(reminder)) })
                 }
                 if let from = movedFrom,
                     let moved = PromiseRemindMe.moved(from: from.pings, to: reminder, today: today, now: .now)
@@ -801,9 +806,19 @@ struct PromiseSheet: View {
 
     /// Its Remind me row's reminder: Today's copy while it's on Today (read again after every save, so never older);
     /// past Today's 7 days, the last save's answer, else the card's own copy.
-    private var reminder: ReminderItem? {
+    private var savedReminder: ReminderItem? {
         PromiseRemindMe.shown(
             onToday: onToday, saved: promise.flatMap { store.promiseReminders[$0.id] }, opened: promise)
+    }
+    /// That reminder as the row shows it: on a repeating date, as it'll be with what the card holds until it closes.
+    private var reminder: ReminderItem? {
+        guard current?.repeats != nil else { return savedReminder }
+        return savedReminder.map { draft.remind.shown(on: $0, from: edits?.saved ?? original, to: draft) }
+    }
+
+    private func holdRemindMe(on: Bool, toCome: [ReminderItem.Ping]) {
+        guard let savedReminder else { return }
+        draft.remind = RemindChange(savedReminder, on: on, toCome: toCome, from: edits?.saved ?? original, to: draft)
     }
 
     /// What a new promise's Remind me row sends, and its switch as shown.
@@ -845,6 +860,7 @@ struct PromiseSheet: View {
                 guard let reminder else { return }
                 // Changed by hand: "Keep the old time" would undo this too.
                 movedFrom = nil
+                if promise.repeats != nil { return holdRemindMe(on: pick.turnsOn || reminder.on, toCome: pings) }
                 Task {
                     guard let saved = await store.changePings(reminder, to: pings, of: promise.id) else { return }
                     if pick.turnsOn { await store.switchReminder(saved, on: true, of: promise.id) }

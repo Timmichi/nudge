@@ -28,18 +28,23 @@ enum RegularCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// One of a repeat's pings: "a day before at 9 AM".
+    typealias Ping = Change.remindPayload.pingsPayloadPayload
+    typealias Change = Operations.changeRegular.Input.Body.jsonPayload
+
     /// PATCH /regulars/:id, every date from today on: only what changed from `before`. A day isn't the repeat's.
+    /// - Parameter remind: Remind me, when one of its pings was picked by hand.
     static func change(
-        _ api: Client, id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields
-    ) async -> Saving.Answer<Saving.Saved> {
-        typealias Body = Operations.changeRegular.Input.Body.jsonPayload
-        var body = Body()
-        var remove: [Body.removePayloadPayload] = []
+        _ api: Client, id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields,
+        remind: Change.remindPayload?
+    ) async -> Saving.Answer<Components.Schemas.Regular> {
+        var body = Change()
+        var remove: [Change.removePayloadPayload] = []
         let (before, after) = (before.trimmed, after.trimmed)
         if after.text != before.text { body.text = after.text }
         if after.details != before.details { body.details = after.details }
         if after.countsAs != before.countsAs {
-            guard let kind = Body.countsAsPayload(rawValue: after.countsAs.rawValue) else {
+            guard let kind = Change.countsAsPayload(rawValue: after.countsAs.rawValue) else {
                 return .refused("bad_request")
             }
             body.countsAs = kind
@@ -52,9 +57,24 @@ enum RegularCalls {
         }
         if !remove.isEmpty { body.remove = remove }
         if after.friendIds != before.friendIds { body.friendIds = after.friendIds }
+        body.remind = remind
+        let answer = await send(api, id: id, body)
+        guard case .saved(let regular) = answer, remind == nil, let on = after.remind.on, on != before.remind.on else {
+            return answer
+        }
+        // The switch alone goes with the repeat's own pings, as it answered them: left out, they'd be the default's.
+        let own = regular.remind.pings.map { $0.map { Ping(daysBefore: $0.daysBefore, time: $0.time) } }
+        return await send(api, id: id, .init(remind: .init(on: on, pings: own)))
+    }
+
+    private static func send(_ api: Client, id: String, _ body: Change) async
+        -> Saving.Answer<
+            Components.Schemas.Regular
+        >
+    {
         do {
             switch try await api.changeRegular(path: .init(id: id), body: .json(body)) {
-            case .ok: return .saved(.init())
+            case .ok(let ok): return .saved(try ok.body.json.regular)
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
