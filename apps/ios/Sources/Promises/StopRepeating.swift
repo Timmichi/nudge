@@ -54,7 +54,8 @@ extension TodayStore {
         let (undone, shown, tab) = (undos, pillsShown, pill?.tab)
         Task {
             guard (try? await clock.sleep(for: NudgeMotion.undoWindow)) != nil else { return }
-            guard undos == undone, pillsShown == shown, self.tab == tab, !covered, sheet == nil else { return }
+            guard undos == undone, pillsShown == shown, self.tab == tab, !covered, friendPage == nil, sheet == nil
+            else { return }
             sheet = .stopRepeating(promise)
         }
     }
