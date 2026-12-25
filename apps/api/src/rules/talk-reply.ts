@@ -85,6 +85,9 @@ const ITS_OWN_DAY = String.raw`(?<!\b(?:what|the|a) time\b[^.!?]*)\b${DAY_NAME}`
 const OFFER = String.raw`\bI(?:'ll| will)\s+(?:make|set|add)\s+(?:you\s+)?${REMINDER}(?:(?!\s(?:and|but|or)\s|\b(?:calendar|page)\b|${ITS_OWN_DAY})[^.!?,;])*`;
 const asksFirst = (about: string) => String.raw`(?:(?<=(?:^|[.!?,;:–—])\s*)|\b(?:or|and|but|so|just|also|please|you can|(?:if|once|when) you)\s+)${TELL_ME}(?:(?!\bI(?:'ll| will)\b)[^.!?]){0,200}?\b(?:${about})\b[^.!?]{0,200}?(?:,|\s(?:and|then))\s+`;
 const WAITS_FOR_YOU = new RegExp(`(${asksFirst("when|which|(?:date|day|time|birthday)s?")})${OFFER}(?=[.!?,;]|\\s(?:and|but|or)\\s|$)`, "gis");
+// "What's the date? I'll make a reminder.": the question right before it asks for the day or the time.
+const ASKED = String.raw`\b(?:when(?:'s| is)|(?:what|which)\b[^.!?]{0,40}?\b(?:date|day|time|birthday))\b[^.!?]{0,80}\?\s+(?:then\s+|and\s+)?`;
+const WAITS_ON_ANSWER = new RegExp(`(${ASKED})${OFFER}(?=[.!?,;]|\\s(?:and|but|or)\\s|$)`, "gis");
 const WAITS_AFTER = new RegExp(`${OFFER}(?=\\s(?:if|once|when) you ${TELL_ME})`, "gis");
 
 // The same for a promise ("Tell me the plan, and I'll set up a promise."); what you save yourself ("I'll make it ready for
@@ -105,7 +108,7 @@ const FEEDBACK_AFTER = new RegExp(String.raw`${SEND_IT}(?= if you(?:'d like| (?:
 // Whatever is saved: a true "Your reminder is set for 4 PM" goes too, since code can't tell it from a false one
 // (2026-12-23). "You have a reminder at 4 PM" says the same and claims nothing.
 export function claimsSave(reply: string): boolean {
-  const words = reply.replaceAll("’", "'").replace(WAITS_FOR_YOU, "$1").replace(WAITS_AFTER, "")
+  const words = reply.replaceAll("’", "'").replace(WAITS_FOR_YOU, "$1").replace(WAITS_ON_ANSWER, "$1").replace(WAITS_AFTER, "")
     .replace(PROMISE_WAITS, "$1").replace(PROMISE_AFTER, "").replace(YOU_SAVE, "").replace(FEEDBACK_WAITS, "$1").replace(FEEDBACK_AFTER, "");
   return CLAIMS.some((claim) => claim.test(words));
 }

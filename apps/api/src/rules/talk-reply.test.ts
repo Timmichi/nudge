@@ -113,6 +113,10 @@ describe("a talk reply that claims a save", () => {
     "Let me know which day works and I'll set a reminder.",
     "Happy to set a reminder. Tell me the date and I'll add it.",
     "Do you want a reminder for Ana's birthday? It isn't saved. Tell me the date and I'll add it.",
+    // The question asks for the day or time (evals, 2026-12-25).
+    "Birthday nudges are off for Ana, so nothing will come for it. What's the date? I'll make a reminder.",
+    "Ana's birthday isn't saved yet. When is it? Then I'll make a reminder for it.",
+    "Which day works for you? I'll set a reminder.",
   ])("lets through %s", (reply) => {
     expect(claimsSave(reply)).toBe(false);
   });
@@ -136,6 +140,12 @@ describe("a talk reply that claims a save", () => {
     "Let me know how it goes, and I'll set a reminder for Friday at 9.",
     "Let me know how it goes, and I'll set a reminder.",
     "Let me know when you've talked, and I'll set a reminder for Friday.",
+    // The question asks for something else, or the reminder has its day, or more is done.
+    "What's new with Noah? I'll make a reminder.",
+    "What's the date? I'll make a reminder for Friday.",
+    "What's the date? I'll text Ana.",
+    "What's the date? I'll make a reminder, and I'll text Ana.",
+    "What's the date? No matter. I'll make a reminder.",
     // The birthday is what "it" is: the reminder is only talked about.
     "Ana's birthday isn't saved, and you have no reminder for it. Tell me the date and I'll add it.",
     "I can't see a reminder for Ana's birthday. Tell me the date and I'll add it.",
@@ -252,7 +262,7 @@ describe("an offer of a promise, or of feedback, that waits for you", () => {
   });
 
   // Break: a reply that repeats itself holds up the server (16 seconds at 8,000 characters, from the review).
-  it.each(["I'll make ", "I'll make a promise ", "tell me what day and ", "as feedback "])("reads a long run of %j quickly", (piece) => {
+  it.each(["I'll make ", "I'll make a promise ", "tell me what day and ", "what day? I'll make a reminder ", "as feedback "])("reads a long run of %j quickly", (piece) => {
     const from = performance.now();
     claimsSave(piece.repeat(Math.ceil(8_000 / piece.length)));
     expect(performance.now() - from).toBeLessThan(3_000);
