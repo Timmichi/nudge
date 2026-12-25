@@ -8,22 +8,16 @@ public struct NudgeKnows: View {
     let name: String
     let items: [KnownItem]
     let lineCount: Int
-    let opens: Bool
     let act: (NudgeKnowsAction) -> Void
 
     /// - Parameters:
     ///   - name: the friend's plain name ("Noah"), or nil for your own page.
     ///   - items: facts first, then patterns, as the server lists them.
     ///   - lineCount: how many lines are tagged to them; 0 hides the row.
-    ///   - opens: false on a page with nowhere to go from here yet: no ↗, and no "Tell Nudge something about Noah".
-    public init(
-        name: String?, items: [KnownItem], lineCount: Int, opens: Bool = true,
-        act: @escaping (NudgeKnowsAction) -> Void
-    ) {
+    public init(name: String?, items: [KnownItem], lineCount: Int, act: @escaping (NudgeKnowsAction) -> Void) {
         self.name = name ?? "you"
         self.items = items
         self.lineCount = lineCount
-        self.opens = opens
         self.act = act
     }
 
@@ -34,19 +28,15 @@ public struct NudgeKnows: View {
                     ForEach(items) { item in row(item) }
                 }
             }
-            if opens {
-                Button {
-                    act(.tellMore)
-                } label: {
-                    Label("Tell Nudge something about \(name)", systemImage: "plus")
-                        .font(NudgeFont.body(15, .semibold, relativeTo: .subheadline)).foregroundStyle(
-                            NudgeColor.inkSoft
-                        )
-                        .padding(.horizontal, NudgeSpace.s).frame(minHeight: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+            Button {
+                act(.tellMore)
+            } label: {
+                Label("Tell Nudge something about \(name)", systemImage: "plus")
+                    .font(NudgeFont.body(15, .semibold, relativeTo: .subheadline)).foregroundStyle(NudgeColor.inkSoft)
+                    .padding(.horizontal, NudgeSpace.s).frame(minHeight: 32)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             if lineCount > 0 {
                 SettingsGroup {
                     Button {
@@ -74,7 +64,7 @@ public struct NudgeKnows: View {
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(NudgeColor.quiet).frame(width: 18)
                 .accessibilityHidden(true)
             // Only a fact has a line to open; a pattern is plain words, never a dimmed button.
-            if item.kind == .fact, opens {
+            if item.kind == .fact {
                 Button {
                     act(.openLine(item.id))
                 } label: {
@@ -104,7 +94,7 @@ extension NudgeKnows {
 
     /// The arrow wraps together with the date before it ("Dec 20 ↗"), never alone on a line.
     private func source(_ item: KnownItem) -> Text {
-        guard item.kind == .fact, opens else { return Text(item.source) }
+        guard item.kind == .fact else { return Text(item.source) }
         var words = item.source
         if let space = words.lastIndex(of: " ") { words.replaceSubrange(space...space, with: "\u{00A0}") }
         return Text("\(words)\u{00A0}\(Image(systemName: "arrow.up.right"))")

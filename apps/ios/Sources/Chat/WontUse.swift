@@ -25,6 +25,8 @@ import SwiftUI
     private var marked: Set<String> = []
     private(set) var pill: Pill?
     var problem: String?
+    /// The lines whose Undo is on its way: a list read meanwhile may still leave them out.
+    private(set) var undoing: Set<String> = []
     /// The last change sent. The next waits for it, so two quick taps reach the server in the order they were made.
     private var last: Task<Answer, Never>?
 
@@ -57,6 +59,8 @@ import SwiftUI
         pill = nil
         problem = nil
         lines.remove(fact.lineId)
+        undoing.insert(fact.lineId)
+        defer { undoing.remove(fact.lineId) }
         switch await send(fact.byYou ? .you : .allowed, fact) {
         case .yes:
             marked.remove(fact.lineId)

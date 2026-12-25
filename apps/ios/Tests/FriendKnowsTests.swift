@@ -23,6 +23,15 @@ import Testing
                 + #""patterns":[{"key":"mostly:text","text":"You mostly text Noah"}],"replaced":[]}}"#)
     }
 
+    /// GET /v1/notes/list with one note of one line.
+    private static func notes(_ id: String, line: String, more: Bool) -> FakeServer.Answer {
+        .json(
+            .ok,
+            #"{"notes":[{"id":"\#(id)","day":"2026-11-24","version":"v1","lines":[{"id":"\#(line)","text":"Lena","#
+                + #""writtenOn":"2026-11-24","tags":[],"unsure":[],"me":null,"known":"nudge","dates":[]}]}],"#
+                + #""more":\#(more)}"#)
+    }
+
     private static let marked = FakeServer.Answer.json(
         .ok, #"{"day":"2026-11-24","title":"","version":"v1","lines":[]}"#)
 
@@ -61,6 +70,34 @@ import Testing
         #expect(knows.problem == "Couldn't remove that. Check your connection, then try again.")
     }
 
+    // Break: the card read again while the pill shows (back from a note), and Undo then bringing nothing back.
+    @Test func undoStillBringsItBackAfterTheCardIsReadAgain() async {
+        let server = FakeServer([
+            Self.knows(Self.lena, Self.dry), Self.marked, Self.knows(Self.dry), Self.marked,
+        ])
+        let knows = store(server)
+        await knows.load()
+        await knows.remove("l1")
+        await knows.load()
+        #expect(knows.items.map(\.id) == ["l2", "mostly:text"])
+        await knows.wontUse.undo()
+        #expect(knows.items.map(\.id) == ["l1", "l2", "mostly:text"])
+    }
+
+    // Break: Undo tapped while the card is being read, and the fact gone from it though Nudge uses it again.
+    @Test func undoWhileTheCardIsReadBringsItBack() async {
+        let slow = FakeServer.Held(Self.knows(Self.dry))
+        let knows = store(FakeServer([Self.knows(Self.lena, Self.dry), Self.marked, .held(slow), Self.marked]))
+        await knows.load()
+        await knows.remove("l1")
+        async let read: Void = knows.load()
+        await slow.sent()
+        await knows.wontUse.undo()
+        slow.release()
+        await read
+        #expect(knows.items.map(\.id) == ["l1", "l2", "mostly:text"])
+    }
+
     // Break: "Couldn't remove that" from a fact still under the card after a pattern's × got through.
     @Test func aLaterRemovalClearsTheProblem() async {
         let knows = store(FakeServer([Self.knows(Self.lena), .offline, .json(.noContent, "")]))
@@ -72,12 +109,25 @@ import Testing
         #expect(knows.problem == nil)
     }
 
-    // Break: an empty page with no word why when the card can't be read, or the words staying once it can.
-    @Test func aFailedReadSaysSoUntilItsRead() async {
-        let knows = store(FakeServer([.offline, Self.knows(Self.lena)]))
+    // Break: a tap on an older fact opening nothing, or another note, because its note is past the first 30.
+    @Test func aFactOpensItsOwnNoteHoweverOld() async throws {
+        let server = FakeServer([
+            Self.knows(Self.lena), Self.notes("n2", line: "l9", more: true), Self.notes("n1", line: "l1", more: false),
+        ])
+        let knows = store(server)
+        await knows.load()
+        #expect(await knows.note(of: "l1")?.id == "n1")
+        let asked = try #require(server.requests.last?.path)
+        #expect(asked.contains("friendId=noah") && asked.contains("before=n2"))
+    }
+
+    // Break: an empty page with no word why when the card can't be read, or a card already read wiped by a failed read.
+    @Test func aFailedReadSaysSoOnlyWithNothingToShow() async {
+        let knows = store(FakeServer([.offline, Self.knows(Self.lena), .offline]))
         await knows.load()
         #expect(!knows.hasLoaded)
         #expect(knows.problem == "Couldn't reach Nudge. Check your connection, then try again.")
+        await knows.load()
         await knows.load()
         #expect(knows.items.count == 2)
         #expect(knows.problem == nil)
