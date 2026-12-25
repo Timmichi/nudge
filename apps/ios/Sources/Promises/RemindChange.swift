@@ -59,6 +59,13 @@ struct RemindChange: Equatable, Sendable {
     /// Before 3 AM: it belongs to the day before, as on the server.
     private static func isNight(_ time: String) -> Bool { minutes(time) < BottomLine.dayStartsAtHour * 60 }
 
+    /// The days a ping at `time` can be on for a repeat to keep it, with its date on `day`: from 7 days before to the day
+    /// itself. Before 3 AM is still the night before, so then each is a day later on the calendar.
+    static func days(for day: String, at time: String) -> ClosedRange<String> {
+        let last = isNight(time) ? LocalDay.adding(1, to: day) : day
+        return LocalDay.adding(-7, to: last)...last
+    }
+
     /// The pings as a repeat keeps them, counted from its date on `day`. nil when one isn't from 7 days before to the
     /// day itself, all a repeat can hold: then they're all this date's own.
     func forEveryDate(_ day: String) -> [RegularCalls.Ping]? {

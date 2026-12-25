@@ -137,6 +137,21 @@ import Testing
                 == #"PATCH /v1/regulars/r1 {"remind":{"on":true,"pings":[{"daysBefore":1,"time":"09:00"}]}}"#)
     }
 
+    // The calendar offers the days the repeat can keep, and no other: for Tue Jan 5 from Dec 29 to Jan 5, and at 1 AM,
+    // still the night before, a day later. Break: a day picked and then refused, or one it can keep that's faded.
+    @Test(arguments: [
+        ("09:00", "2026-12-29", "2027-01-05", ["2026-12-28", "2027-01-06"]),
+        ("01:00", "2026-12-30", "2027-01-06", ["2026-12-29", "2027-01-07"]),
+    ])
+    func onlyDaysItCanKeepAreOffered(time: String, first: String, last: String, outside: [String]) {
+        #expect(RemindChange.days(for: "2027-01-05", at: time) == first...last)
+        func kept(_ day: String) -> Bool {
+            RemindChange(pings: [.init(day: day, time: time)]).forEveryDate("2027-01-05") != nil
+        }
+        #expect(kept(first) && kept(last))
+        #expect(!outside.contains(where: kept))
+    }
+
     // A repeat holds times up to 7 days before. Break: one further ahead dropped with nothing said, as if it saved.
     @Test func aTimeTooEarlyIsSaid() async throws {
         let (store, server) = await store(then: [StopRepeatingTests.stopped, Self.today])
