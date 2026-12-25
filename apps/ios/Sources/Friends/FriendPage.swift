@@ -9,7 +9,13 @@ struct FriendPage: View {
     let id: String
     let store: FriendsStore
     let photos: ContactPhotos
+    /// Everything that repeats, with anyone, as Coming up last read it: the page opens on this friend's, so nothing
+    /// moves when their own is read.
+    let repeating: [RepeatItem]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    /// What repeats with this friend, once their own is read.
+    @State private var theirs: [RepeatItem]?
     @State private var sheet: FriendSheet?
     /// A change that didn't go through, said under the section.
     @State private var problem: String?
@@ -25,7 +31,15 @@ struct FriendPage: View {
         ScrollView {
             if let friend = store.all.first(where: { $0.id == id }) {
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    header(friend)
+                    // Read again when Nudge comes back to the front: "Next: today" is only true for a day.
+                    header(friend).task(id: scenePhase) {
+                        if scenePhase == .active, let read = await store.repeats(with: id) { theirs = read }
+                    }
+                    // With Coming up not read yet, this comes in late, with no animation: fading in over what it pushes
+                    // down, the words of both showed on top of each other.
+                    RepeatingWithFriend(
+                        friend: friend, repeats: theirs ?? repeating.filter { $0.friendIds.contains(id) },
+                        store: store, photos: photos)
                     nudgesAbout(friend)
                 }
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)

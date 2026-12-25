@@ -134,6 +134,18 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
+    /// What repeats with a friend, soonest first; nil when it can't be read.
+    func repeats(with id: String) async -> [RepeatItem]? {
+        do {
+            return try await api.listRegulars(query: .init(friendId: id)).ok.body.json.regulars
+                .compactMap(RepeatItem.init)
+        } catch {
+            guard !Task.isCancelled else { return nil }
+            Self.log.error("GET /v1/regulars failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
+        }
+    }
+
     /// A friend to add. Only the first name is needed; an empty middle or last name isn't sent.
     struct NewFriend {
         var firstName: String

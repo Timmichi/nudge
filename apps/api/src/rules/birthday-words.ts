@@ -23,7 +23,7 @@ export interface BirthdaySaid {
 
 // `own` is the friend the card is for, who "her birthday" means unless `modelDay`, the date Nudge read the words as, is
 // one other friend's ("ask Noah for ideas before her birthday"); a date that's nobody's reads as nothing. A name no
-// friend here goes by ("Rach" for Rachel) is `own` only when that date is their birthday too; two friends of one name
+// friend here goes by ("Ing" for Ingrid) is `own` only when that date is their birthday too; two friends of one name
 // are never chosen between.
 export function birthdaySaid(
   said: string,
