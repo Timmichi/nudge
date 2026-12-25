@@ -184,7 +184,7 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         didSet {
             guard rooms != oldValue else { return }
             let follows = lineIsInSight
-            spaceLines()
+            keepingThePage { spaceLines() }
             if follows { showBelowNext() }
         }
     }
@@ -228,23 +228,30 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         let (before, after) = (shown.substring(to: at), shown.substring(from: at))
         // Undo knows places, not words: it would take out the letters now standing where yours were.
         if words != shown as String { undoManager?.removeAllActions() }
-        let (follows, page) = (lineIsInSight, scroll?.contentOffset)
-        // iOS puts the cursor at the end with the new words, and moves the page to it or to the top. That isn't you going
-        // there, so the page stays.
-        delegate = nil
-        defer { delegate = self }
-        attributedText = NSAttributedString(string: words, attributes: look)
-        typingAttributes = look
-        spaceLines()
-        makeRoom()
-        // The cursor stays after the same words, or before them when it's those above it that changed. Words you speak go on
-        // on its line, and it goes along.
-        let end = textStorage.length
-        let along = after.isEmpty && (goesOn || !words.hasPrefix(before + "\n"))
-        let moved = along || !words.hasPrefix(before) && words.hasSuffix(after)
-        selectedRange = NSRange(location: moved ? end - (after as NSString).length : min(at, end), length: 0)
-        if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
+        let follows = lineIsInSight
+        keepingThePage {
+            attributedText = NSAttributedString(string: words, attributes: look)
+            typingAttributes = look
+            spaceLines()
+            makeRoom()
+            // The cursor stays after the same words, or before them when it's those above it that changed. Words you speak
+            // go on on its line, and it goes along.
+            let end = textStorage.length
+            let along = after.isEmpty && (goesOn || !words.hasPrefix(before + "\n"))
+            let moved = along || !words.hasPrefix(before) && words.hasSuffix(after)
+            selectedRange = NSRange(location: moved ? end - (after as NSString).length : min(at, end), length: 0)
+        }
         if follows { showBelowNext() }
+    }
+
+    /// For words, or room for chips, that come by themselves. iOS puts the cursor at the end with new words, says it moved,
+    /// and moves the page to it or to the top. That isn't you going there, so the page stays.
+    private func keepingThePage(_ change: () -> Void) {
+        let page = scroll?.contentOffset
+        delegate = nil
+        change()
+        delegate = self
+        if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
     }
 
     private static func style(after: CGFloat) -> NSParagraphStyle {
