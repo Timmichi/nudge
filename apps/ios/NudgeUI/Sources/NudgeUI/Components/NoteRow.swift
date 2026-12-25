@@ -18,9 +18,6 @@ public struct NoteRow: View {
     static let lines = 3
     /// Far more than 3 lines hold: a note can be 20,000 characters long, too many to lay out on every row.
     static let most = 600
-    static let mostFaces = 3
-    /// A face inside its white ring: 26 pt with it.
-    static let face: CGFloat = 23
 
     /// - Parameters:
     ///   - words: the note's lines, each on its own.
@@ -50,10 +47,10 @@ public struct NoteRow: View {
                             }
                         }
                     }
-                    if !dates.isEmpty { days }
+                    if !dates.isEmpty { NoteDatesLine(dates: dates) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                faces
+                NoteFaces(tags: tags)
             }
             .padding(.vertical, 13)
             .contentShape(Rectangle())
@@ -63,48 +60,6 @@ public struct NoteRow: View {
         .accessibilityLabel(words)
         .accessibilityValue(spoken)
         .accessibilityHint("Opens the note")
-    }
-
-    /// Its dates on one quiet line, with the "?" of one Nudge guessed.
-    private var days: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
-            Text(dates.map { $0.sure ? $0.shown : "\($0.shown)?" }.joined(separator: " · "))
-                .multilineTextAlignment(.leading)
-        }
-        .font(NudgeFont.body(13.5, .medium, relativeTo: .footnote))
-        .foregroundStyle(NudgeColor.inkSoft)
-    }
-
-    /// Who it's about, overlapping: up to `mostFaces`, then "+2". One Nudge isn't sure of ("Sam?") waits on the note's
-    /// own page.
-    @ViewBuilder private var faces: some View {
-        let sure = tags.filter { tag in
-            switch tag.kind {
-            case .friend, .me: true
-            case .unsure, .who: false
-            }
-        }
-        if !sure.isEmpty {
-            HStack(spacing: -8) {
-                ForEach(sure.prefix(Self.mostFaces)) { tag in
-                    face(tag).padding(1.5).background(Circle().fill(NudgeColor.paper))
-                }
-                if sure.count > Self.mostFaces {
-                    Text("+\(sure.count - Self.mostFaces)").font(NudgeFont.body(12, .bold, relativeTo: .caption))
-                        .foregroundStyle(NudgeColor.inkSoft).padding(.leading, 11)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func face(_ tag: NoteTag) -> some View {
-        if case .friend(let person, _) = tag.kind {
-            PersonPhoto(name: person.name, photo: person.photo, size: Self.face)
-        } else {
-            Image(systemName: "person.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(NudgeColor.paper)
-                .frame(width: Self.face, height: Self.face).background(Circle().fill(NudgeColor.ink))
-        }
     }
 
     private func text(_ words: String) -> some View {
@@ -125,8 +80,61 @@ public struct NoteRow: View {
     }
 }
 
+/// A note's dates on one quiet line, with the "?" of one Nudge guessed.
+struct NoteDatesLine: View {
+    let dates: [NoteDate]
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: "calendar").font(.system(size: 11, weight: .semibold))
+            Text(dates.map { $0.sure ? $0.shown : "\($0.shown)?" }.joined(separator: " · "))
+                .multilineTextAlignment(.leading)
+        }
+        .font(NudgeFont.body(13.5, .medium, relativeTo: .footnote))
+        .foregroundStyle(NudgeColor.inkSoft)
+    }
+}
+
+/// Who a note is about, as small faces that overlap: up to `most`, then "+2". One Nudge isn't sure of ("Sam?") waits on
+/// the note's own page.
+struct NoteFaces: View {
+    let tags: [NoteTag]
+    static let most = 3
+    /// A face inside its white ring: 26 pt with it.
+    static let size: CGFloat = 23
+
+    var body: some View {
+        let sure = tags.filter { tag in
+            switch tag.kind {
+            case .friend, .me: true
+            case .unsure, .who: false
+            }
+        }
+        if !sure.isEmpty {
+            HStack(spacing: -8) {
+                ForEach(sure.prefix(Self.most)) { tag in
+                    face(tag).padding(1.5).background(Circle().fill(NudgeColor.paper))
+                }
+                if sure.count > Self.most {
+                    Text("+\(sure.count - Self.most)").font(NudgeFont.body(12, .bold, relativeTo: .caption))
+                        .foregroundStyle(NudgeColor.inkSoft).padding(.leading, 11)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func face(_ tag: NoteTag) -> some View {
+        if case .friend(let person, _) = tag.kind {
+            PersonPhoto(name: person.name, photo: person.photo, size: Self.size)
+        } else {
+            Image(systemName: "person.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(NudgeColor.paper)
+                .frame(width: Self.size, height: Self.size).background(Circle().fill(NudgeColor.ink))
+        }
+    }
+}
+
 /// Offers its one view `tallest` points of height, whatever room there is, and is as tall as the view answers.
-private struct TallestFirst: Layout {
+struct TallestFirst: Layout {
     let tallest: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
