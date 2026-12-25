@@ -1,17 +1,20 @@
 import NudgeUI
 import SwiftUI
 
-/// A note's words on its page, to read and to type in.
+/// A note's words on its page, to read and to type in, with who each line is about and its dates under that line (Tim,
+/// 2026-12-24).
 struct NoteField: View {
     static let prompt = "What's new with your friends?"
     let page: NotePageStore
+    /// What shows under each line with words.
+    let chips: [NoteLineChips]
+    /// A tap in a chip's menu, and the line it's under.
+    let act: (_ action: NoteLineAction, _ line: String) -> Void
     /// The keyboard is up for these words. Set it to bring it up, after the last word, or to put it away.
     @Binding var typing: Bool
     let keyboard: EarlyKeyboard
     /// The page has stopped growing. Until then its field, if it has the keyboard already, stays on the window.
     let grown: Bool
-    /// How far under the words what follows them ends: who it's about and its dates.
-    let below: CGFloat
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -19,7 +22,8 @@ struct NoteField: View {
                 Text(Self.prompt).font(NoteLineFont.words).lineSpacing(NoteLineFont.pageSpacing)
                     .foregroundStyle(.placeholder).allowsHitTesting(false).accessibilityHidden(true)
             }
-            Words(page: page, text: page.text, typing: $typing, keyboard: keyboard, grown: grown, below: below)
+            Words(
+                page: page, text: page.text, chips: chips, act: act, typing: $typing, keyboard: keyboard, grown: grown)
         }
     }
 }
@@ -29,10 +33,11 @@ struct NoteField: View {
 private struct Words: UIViewRepresentable {
     let page: NotePageStore
     let text: String
+    let chips: [NoteLineChips]
+    let act: (NoteLineAction, String) -> Void
     @Binding var typing: Bool
     let keyboard: EarlyKeyboard
     let grown: Bool
-    let below: CGFloat
 
     func makeUIView(context: Context) -> Holder {
         let holder = Holder()
@@ -48,10 +53,10 @@ private struct Words: UIViewRepresentable {
         let early = keyboard.field(for: page)
         early?.show(text, in: font)
         holder.field?.show(text, in: font)
+        holder.show(chips, in: font, act: act)
         // Until the page has the field you type in, a tap on the words would give the keyboard to the one it replaces.
         holder.field?.isUserInteractionEnabled = early == nil
         guard let field = early ?? holder.field else { return }
-        field.below = below
         if field.typed { field.showBelowNext() }
         field.typed = false
         guard typing != holder.typing else { return }
@@ -61,13 +66,25 @@ private struct Words: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView holder: Holder, context: Context) -> CGSize? {
-        guard let width = proposal.width, width.isFinite, let field = holder.field else { return nil }
+        guard let width = proposal.width, width.isFinite, width > 0, let field = holder.field else { return nil }
+        holder.makeRoom(at: width)
         return CGSize(width: width, height: field.height(at: width))
     }
 
-    /// Where the page keeps its field.
+    /// Where the page keeps its field, and each line's chips over the room the field leaves for them.
     final class Holder: UIView {
+        private struct Row {
+            let look: String
+            let view: any UIView & UIContentView
+        }
+
         private(set) var field: NoteTextView?
+        /// By line id.
+        private var rows: [String: Row] = [:]
+        /// How tall a row is, by its look: in a long note many look the same, and measuring is slow.
+        private var heights: [String: CGFloat] = [:]
+        private var measuredAt: CGFloat = 0
+        private var font: UIFont?
         /// `typing` as last asked for here or told to the page: only a change moves the keyboard.
         var typing = false
 
@@ -83,10 +100,11 @@ private struct Words: UIViewRepresentable {
             self.field?.removeFromSuperview()
             self.field = field
             follow(field, typing: typing)
+            field.laidOut = { [weak self] in self?.placeRows() }
             field.frame = bounds
             field.accessibilityElementsHidden = false
             // Straight from the window, never removed in between, so it keeps the keyboard.
-            addSubview(field)
+            insertSubview(field, at: 0)
             self.typing = field.isFirstResponder
             guard self.typing else { return }
             UIAccessibility.post(notification: .layoutChanged, argument: field)
@@ -94,9 +112,65 @@ private struct Words: UIViewRepresentable {
             field.showBelowNext()
         }
 
+        func show(_ chips: [NoteLineChips], in font: UIFont, act: @escaping (NoteLineAction, String) -> Void) {
+            // Another text size: every row is measured again.
+            if font != self.font { heights = [:] }
+            self.font = font
+            for line in chips where rows[line.id]?.look != line.look {
+                let look = UIHostingConfiguration {
+                    NoteLine(tags: line.tags, dates: line.dates, offersSplit: line.offersSplit) {
+                        act($0, line.id)
+                    } words: {
+                        EmptyView()
+                    }
+                }
+                .margins(.all, 0).minSize(width: 0, height: 0)
+                let view = rows[line.id]?.view ?? look.makeContentView()
+                view.configuration = look
+                if view.superview == nil { addSubview(view) }
+                rows[line.id] = Row(look: line.look, view: view)
+            }
+            let here = Set(chips.map(\.id))
+            for (id, row) in rows where !here.contains(id) {
+                row.view.removeFromSuperview()
+                rows[id] = nil
+            }
+            setNeedsLayout()
+        }
+
+        /// Tells the field how tall each line's chips are at this width.
+        func makeRoom(at width: CGFloat) {
+            if width != measuredAt { heights = [:] }
+            measuredAt = width
+            field?.rooms = rows.mapValues { row in
+                if let height = heights[row.look] { return height }
+                let fitted = row.view.systemLayoutSizeFitting(
+                    CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
+                    verticalFittingPriority: .fittingSizeLevel)
+                let height = fitted.height.rounded(.up)
+                heights[row.look] = height
+                return height
+            }
+        }
+
         override func layoutSubviews() {
             super.layoutSubviews()
-            field?.frame = bounds
+            guard bounds.width > 0 else { return }
+            makeRoom(at: bounds.width)
+            field?.keepingThePage {
+                field?.frame = bounds
+                field?.layoutIfNeeded()
+            }
+            placeRows()
+        }
+
+        private func placeRows() {
+            for (id, row) in rows {
+                let top = field?.chipsTop(id)
+                row.view.isHidden = top == nil
+                guard let top, let height = heights[row.look] else { continue }
+                row.view.frame = CGRect(x: 0, y: top, width: bounds.width, height: height)
+            }
         }
     }
 }
@@ -105,16 +179,32 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     let page: NotePageStore
     /// The keyboard came up for this field, or went.
     var typing: (_ up: Bool) -> Void = { _ in }
+    /// The words were laid out again as you typed: the chips go with them.
+    var laidOut: () -> Void = {}
+    /// How tall the chips under each line are, by line id. The lines below make room, and the page keeps the line you type
+    /// on in sight.
+    var rooms: [String: CGFloat] = [:] {
+        didSet {
+            guard rooms != oldValue else { return }
+            let follows = lineIsInSight
+            keepingThePage {
+                spaceLines()
+                makeRoom()
+            }
+            if follows { showBelowNext() }
+        }
+    }
+    /// Where the words end of each line that has its room, by line id.
+    private var ends: [String: Int] = [:]
     private var shownIn: UIFont?
     /// You typed or pasted, and the page hasn't made room for it yet.
     var typed = false
     /// Edit opened it, to go on after the last word: also after one that comes from another phone before you type.
     var goesOn = false
-    /// How far under the words who it's about and its dates end. The page keeps them in sight with the last line.
-    var below: CGFloat = 0 { didSet { if below != oldValue, lineIsInSight { showBelowNext() } } }
 
-    /// Between a line and the next.
+    /// Between a line and the next, and between a line and its chips.
     private static let betweenLines: CGFloat = 10
+    private static let overChips: CGFloat = 5
 
     init(_ page: NotePageStore) {
         self.page = page
@@ -160,9 +250,10 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         if follows { showBelowNext() }
     }
 
-    /// For words that come by themselves. iOS puts the cursor at the end with them, says it moved, and moves the page to it
-    /// or to the top. That isn't you going there, so the page stays.
-    private func keepingThePage(_ change: () -> Void) {
+    /// For words, or room for chips, that come by themselves. iOS puts the cursor at the end with new words, says it moved,
+    /// and moves the page to it or to the top, also when only the field's height changes. That isn't you going there, so
+    /// the page stays. The field has to be laid out in `change`: later, iOS would still move the page.
+    func keepingThePage(_ change: () -> Void) {
         let page = scroll?.contentOffset
         delegate = nil
         change()
@@ -177,31 +268,57 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         return style
     }
 
-    /// Leaves room between a line and the next. Only the look of the text changes, so the cursor and undo stay.
+    /// Leaves room under each line for its chips. Only the look of the text changes, so the cursor and undo stay.
     private func spaceLines() {
+        ends = [:]
         let words = (text ?? "").components(separatedBy: "\n")
+        let lines = page.lines
+        guard words.count == lines.count else { return }
         var at = 0
         textStorage.beginEditing()
-        for (place, line) in words.enumerated() {
-            let length = (line as NSString).length
-            if place == words.count - 1 {
+        for (place, line) in lines.enumerated() {
+            let length = (words[place] as NSString).length
+            let room = rooms[line.id].map { $0 + Self.overChips } ?? 0
+            if place == lines.count - 1 {
+                // Nothing follows the last line, so its room is the field's own.
+                if textContainerInset.bottom != room { textContainerInset.bottom = room }
                 space(NSRange(location: at, length: length), after: 0)
             } else {
-                space(NSRange(location: at, length: length + 1), after: Self.betweenLines)
+                space(NSRange(location: at, length: length + 1), after: Self.betweenLines + room)
             }
+            if room > 0 { ends[line.id] = at + length }
             at += length + 1
         }
         textStorage.endEditing()
     }
 
     private func space(_ line: NSRange, after: CGFloat) {
-        // A word half put together, as in Japanese, would be ended by this. The room comes with the whole word.
+        // A word half put together, as in Japanese, would be ended by this. The room changes with the whole word.
         guard line.length > 0, markedTextRange == nil || offered != nil else { return }
         var same = NSRange()
         let now = textStorage.attribute(
             .paragraphStyle, at: line.location, longestEffectiveRange: &same, in: line)
         if same == line, (now as? NSParagraphStyle)?.paragraphSpacing == after { return }
         textStorage.addAttribute(.paragraphStyle, value: Self.style(after: after), range: line)
+    }
+
+    /// Where a line's chips start; nil when it has no room for them.
+    func chipsTop(_ line: String) -> CGFloat? {
+        guard let end = ends[line], let place = position(from: beginningOfDocument, offset: end)
+        else { return nil }
+        let foot = caretRect(for: place).maxY
+        return foot.isFinite ? foot + Self.overChips : nil
+    }
+
+    /// Where the chips under the line you type on end, while the cursor is on the last row of its words.
+    private func chipsFoot(at cursor: UITextPosition) -> CGFloat? {
+        let at = offset(from: beginningOfDocument, to: cursor)
+        guard let line = ends.filter({ $0.value >= at }).min(by: { $0.value < $1.value }),
+            let end = position(from: beginningOfDocument, offset: line.value),
+            caretRect(for: end).minY <= caretRect(for: cursor).midY,
+            let top = chipsTop(line.key), let room = rooms[line.key]
+        else { return nil }
+        return top + room
     }
 
     func keyboard(up: Bool) {
@@ -247,22 +364,22 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         guard scroll != nil else { return }
         frame.size.height = height(at: bounds.width)
         layoutIfNeeded()
+        laidOut()
     }
 
-    /// Keeps the line you write on above the mic and Done. On the last line the row under the words too, when there's room
-    /// for both.
+    /// Keeps the line you write on above the mic and Done, and its chips too when there's room for both.
     private func showBelow(animated: Bool) {
         guard isFirstResponder, let scroll, let cursor = selectedTextRange, cursor.isEmpty else { return }
         let line = caretRect(for: cursor.end)
         let room = scroll.bounds.inset(by: scroll.adjustedContentInset).height
-        var foot = bounds.height + below
         // iOS leaves 3 points under the cursor.
-        if caretRect(for: endOfDocument).minY > line.midY || foot - line.minY > room { foot = line.maxY + 3 }
+        var foot = line.maxY + 3
+        if let chips = chipsFoot(at: cursor.end), chips - line.minY <= room { foot = chips }
         let shown = CGRect(x: 0, y: line.minY, width: 1, height: foot - line.minY)
         scroll.scrollRectToVisible(convert(shown, to: scroll), animated: animated)
     }
 
-    /// Once the page has made room for the row, or iOS has set off to the cursor: it does when the keyboard is up, and
+    /// Once the page has made room for the chips, or iOS has set off to the cursor: it does when the keyboard is up, and
     /// again when its height changes, as with emoji.
     @objc func showBelowNext() {
         Task {

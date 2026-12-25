@@ -86,14 +86,16 @@ import Testing
 
     /// So is the end of the words.
     var endIsInSight: Bool {
-        guard let field, let line = field.font?.lineHeight else { return false }
-        return isInSight(CGRect(x: 0, y: field.bounds.height - line, width: 1, height: line))
+        guard let field else { return false }
+        return isInSight(field.caretRect(for: field.endOfDocument))
     }
 
-    /// The row under the words, who it's about and its dates, is there too.
+    /// The chips under the last line, who it's about and its dates, are there too.
     var rowIsInSight: Bool {
-        guard let field, field.below > 30 else { return false }
-        return isInSight(CGRect(x: 0, y: field.bounds.maxY, width: 1, height: field.below))
+        guard let field, let last = field.page.lines.last?.id, let top = field.chipsTop(last),
+            let height = field.rooms[last], height >= 26
+        else { return false }
+        return isInSight(CGRect(x: 0, y: top, width: 1, height: height))
     }
 
     private func isInSight(_ part: CGRect) -> Bool {
