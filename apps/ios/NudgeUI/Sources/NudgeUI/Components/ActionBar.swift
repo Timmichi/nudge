@@ -130,6 +130,8 @@ public struct ActionBox: View {
     let cursor: Binding<NSRange>?
     /// The same place, as SwiftUI's field has it.
     @State private var selection: TextSelection?
+    /// Where the field last said the cursor is.
+    @State private var reported: NSRange?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nudgeOnGlass) private var onGlass
     /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
@@ -257,7 +259,12 @@ public struct ActionBox: View {
     private var field: some View {
         TextField(
             editing?.placeholder ?? "Tell Nudge anything…", text: editing.map(editedText) ?? yourWords,
-            selection: $selection,
+            selection: Binding {
+                selection
+            } set: {
+                selection = $0
+                tellCursor()
+            },
             // iOS's own grey is too faint on the clear box.
             prompt: onGlass && editing == nil
                 ? Text("Tell Nudge anything…").foregroundStyle(NudgeColor.inkSoft) : nil,
@@ -272,15 +279,15 @@ public struct ActionBox: View {
             guard cursor == nil, text != typed else { return }
             Task { selection = TextSelection(insertionPoint: text.endIndex) }
         }
-        .onChange(of: selection) {
-            if let range = selected, cursor?.wrappedValue != range { cursor?.wrappedValue = range }
-        }
-        .onChange(of: cursor?.wrappedValue) { _, range in
-            guard let range, range != selected else { return }
+        .onChange(of: cursor?.wrappedValue) { before, _ in
+            // Where it is now, and only if the field didn't say so itself: you may have typed on, and the next letters would go
+            // before the last one ("Dinner wih t").
+            guard let range = cursor?.wrappedValue, before == nil || range != reported else { return }
             // Once the field has the words: in the same moment as other words, it stays where it was.
             Task {
                 guard let place = Range(range, in: text) else { return }
                 selection = TextSelection(range: place)
+                report(range)
             }
         }
         .submitLabel(editing?.returnKeeps == true ? .done : .return)
@@ -307,6 +314,22 @@ public struct ActionBox: View {
             changed = new
             Task { changed = nil }
         }
+    }
+
+    /// Says where the cursor is, a turn later: the field moves it before it hands over the words. Not in an `onChange`:
+    /// SwiftUI drops those when you type faster than it redraws.
+    private func tellCursor() {
+        let before = cursor?.wrappedValue
+        Task {
+            // Set since, with other words, as when a whole name went: it goes there.
+            guard let range = selected, cursor?.wrappedValue == before else { return }
+            report(range)
+        }
+    }
+
+    private func report(_ range: NSRange) {
+        reported = range
+        if cursor?.wrappedValue != range { cursor?.wrappedValue = range }
     }
 
     /// `selection`, counted as `cursor` is.

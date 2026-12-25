@@ -86,6 +86,22 @@ import UIKit
         #expect(written.words.friendIds.isEmpty)
     }
 
+    /// Break: the box losing where the cursor is when you type faster than the screen redraws, so the list doesn't open, or
+    /// putting it back a letter: "Dinner wih t".
+    @Test func theBoxKeepsUpWithFastTyping() async throws {
+        let words = "Dinner with Leo at the new ramen place"
+        for _ in 0..<8 {
+            let (written, field, window) = try await opened()
+            defer { window.isHidden = true }
+            for letter in words {
+                field.insertText(String(letter))
+                await Task.yield()
+            }
+            #expect(await eventually { written.cursor.location == words.count })
+            #expect(field.text == words)
+        }
+    }
+
     /// Break: the cursor counted in another way than the marks, so a list never opens after an emoji or an accent.
     @Test func theCursorCountsAsTheMarksDo() async throws {
         let (written, field, window) = try await opened()
