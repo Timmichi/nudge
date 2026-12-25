@@ -190,6 +190,29 @@ struct NudgeUISnapshotTests {
             ClosestFacesStates(.five), named: "closest-faces-picked-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The friend list on @ (Tim, 2026-12-23; board "Exploring · mention a friend with @", phones 1, 2, 5 and 10): 42
+    /// friends and 5, then one, two Sams and a long name, then the narrowest phone with little room. Break: no cut row to
+    /// show it scrolls, a tray taller than its friends or than its room, a Sam without his last name, or a long name
+    /// wrapping or running off the row.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func mentionList(_ scheme: ColorScheme) async throws {
+        let mode = scheme == .dark ? "dark" : "light"
+        try await assertSnapshot(MentionListStates(.many, scrolls: false), named: "mention-list-many-\(mode)", scheme)
+        try await assertSnapshot(MentionListStates(.few, scrolls: false), named: "mention-list-few-\(mode)", scheme)
+        try await assertSnapshot(MentionListStates(.small, scrolls: false), named: "mention-list-small-\(mode)", scheme)
+    }
+
+    /// The same list at the largest text size. Break: a name cut off at its top or bottom, two Sams that look the same, or
+    /// no cut row.
+    @Test func mentionListLargestText() async throws {
+        try await assertSnapshot(
+            MentionListStates(.few, scrolls: false), named: "mention-list-few-largest", .light,
+            typeSize: .accessibility5)
+        try await assertSnapshot(
+            MentionListStates(.small, scrolls: false), named: "mention-list-small-largest", .light,
+            typeSize: .accessibility5)
+    }
+
     /// "Who else?" over a promise's rows (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 3), at their
     /// height: many friends, two, five on it already, and nobody left. Break: the card taller than the rows it covers,
     /// Done lost, or the faces not faded at five.
