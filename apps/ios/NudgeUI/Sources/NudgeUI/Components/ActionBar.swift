@@ -127,6 +127,7 @@ public struct ActionBox: View {
     let tallest: CGFloat?
     let editing: Editing?
     let onStop: (() -> Void)?
+    let names: [NSRange]
     let cursor: Binding<NSRange>?
     /// The same place, as SwiftUI's field has it.
     @State private var selection: TextSelection?
@@ -160,12 +161,13 @@ public struct ActionBox: View {
     ///   - tallest: the most the box grows to: half the room above the keyboard. `nil` until that's known: five lines.
     ///   - editing: the box is the editor of a part of a chat card; nil for talking to Nudge.
     ///   - onStop: while Nudge works on an answer, Send is Stop (spec 010, "Word by word"); nil the rest of the time.
+    ///   - names: where the friends picked with @ stand in `text`, in UTF-16: marked.
     ///   - cursor: where the cursor is, or what's selected, in UTF-16. Set, it moves there: set it with any words you
     ///     put in the box. Nil, the cursor goes after them.
     public init(
         text: Binding<String>, listening: Bool, onSoftPage: Bool, typing: FocusState<Bool>.Binding,
         onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil, editing: Editing? = nil,
-        onStop: (() -> Void)? = nil, cursor: Binding<NSRange>? = nil
+        onStop: (() -> Void)? = nil, names: [NSRange] = [], cursor: Binding<NSRange>? = nil
     ) {
         _text = text
         self.listening = listening
@@ -176,6 +178,7 @@ public struct ActionBox: View {
         self.tallest = tallest
         self.editing = editing
         self.onStop = onStop
+        self.names = names
         self.cursor = cursor
     }
 
@@ -273,6 +276,7 @@ public struct ActionBox: View {
         .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
         .tint(editing == nil ? nil : NudgeColor.maroon)
         .lineLimit(editing == nil ? 2...mostLines : 1...5)
+        .background { MarkedNames(text: text, names: editing == nil ? names : []) }
         // Opened with words in it, the field would put the cursor after their first letter.
         .onAppear {
             let place = cursor.flatMap { Range($0.wrappedValue, in: text) } ?? text.endIndex..<text.endIndex
