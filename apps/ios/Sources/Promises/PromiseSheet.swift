@@ -238,7 +238,7 @@ struct PromiseSheet: View {
         .task(id: edits?.saved.day) {
             let read = await PromiseCalls.comingUp(store.api)
             // A failed read answers empty: it never replaces one already read, nor does a read a newer move replaced.
-            if !Task.isCancelled, !read.isEmpty || comingUp.isEmpty { comingUp = read }
+            if !Task.isCancelled, !read.days.isEmpty || comingUp.isEmpty { comingUp = read.days }
         }
         // A new promise's Remind me default follows its day and time; times picked by hand stay, as code never changes
         // them (Tim, 2026-12-21). On the sheet, not the card, so a page over the card doesn't cancel the read; a read
