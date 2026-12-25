@@ -118,7 +118,9 @@ struct HomeView: View {
                                 NotesTab(notes: notes, friends: friends, photos: photos) {
                                     newNote($0)
                                 } open: {
-                                    notePage = notes.page($0)
+                                    openNote(notes.page($0))
+                                } edit: {
+                                    openNote(notes.page($0), editing: true)
                                 }
                                 .equatable()
                             }
@@ -160,7 +162,7 @@ struct HomeView: View {
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
-                    .notesPill(notes, today: today, chrome: chrome) { notePage = notes.page($0.note) }
+                    .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -303,6 +305,15 @@ struct HomeView: View {
                             chatShown = false
                             today.newPromise(onToday: chrome.tab == .today)
                         },
+                        onReminder: {
+                            chatShown = false
+                            today.newReminder(onToday: chrome.tab == .today)
+                        },
+                        onNote: {
+                            chatShown = false
+                            chrome.trayOpen = false
+                            newNote()
+                        },
                         openFriend: { id in
                             chatShown = false
                             today.friendPage = id
@@ -432,9 +443,11 @@ struct HomeView: View {
     }
 
     /// Opens a blank page, or one that starts with an example's words.
-    private func newNote(_ words: String = "") {
-        let page = notes.newPage(words)
-        noteKeyboard.raise(for: page) { notePage = page }
+    private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }
+
+    /// Every way to a note goes through here, so one still waiting for its keyboard can't open over the next.
+    private func openNote(_ page: NotePageStore, editing: Bool = false) {
+        noteKeyboard.raise(for: page, editing: editing) { notePage = page }
     }
 
     /// Words that never reached the server go first, so the list read after has them.
@@ -526,15 +539,17 @@ struct HomeView: View {
         }
     }
 
-    /// However the check-in closes (Back to Today, Finish later, a swipe), every answer is saved already, so Today reads
-    /// again, which settles the days all answered (specs/008-stars-streak, "When a day settles"). The server settles
-    /// none within 10 seconds of its last answer, so a sheet closed sooner reads Today again once they've passed.
+    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again, which settles the days
+    /// all answered (specs/008-stars-streak, "When a day settles"). The server settles none within 10 seconds of its
+    /// last answer, so a sheet closed sooner reads Today again once they've passed.
     private func leftCheckIn() {
         refresh += 1
-        guard let saved = checkIn.lastSaved else { return }
-        let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
-        guard wait > 0 else { return }
         Task {
+            // A tapped notification closes the sheet even while it saves.
+            await checkIn.finishSaving()
+            guard let saved = checkIn.lastSaved else { return }
+            let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
+            guard wait > 0 else { return }
             try? await Task.sleep(for: .seconds(wait))
             refresh += 1
         }

@@ -17,8 +17,10 @@ struct ChatSheet: View {
     var startTyping = false
     /// The keyboard is given once per opening: onAppear runs again when the crisis screen over the chat closes.
     @State private var gaveKeyboard = false
-    /// "＋ Promise" in the box: the chat closes and the promise card opens.
+    /// "＋ Promise", "＋ Reminder" and "＋ Note" over the box: the chat closes and what they make opens.
     let onPromise: () -> Void
+    let onReminder: () -> Void
+    let onNote: () -> Void
     /// A friend's page, from "Looked at your notes about Noah": the chat closes first.
     let openFriend: (String) -> Void
     let close: () -> Void
@@ -362,8 +364,7 @@ struct ChatSheet: View {
                 MakeChips(
                     onSoftPage: true,
                     latest: LatestPill(shown: latest.shown, newCount: latest.newCount) { toNewest += 1 },
-                    onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
-                    onNote: { store.say("Notes are coming soon") }
+                    onPromise: onPromise, onReminder: onReminder, onNote: onNote
                 )
                 .opacity(typed ? 0 : 1)
                 .allowsHitTesting(!typed)

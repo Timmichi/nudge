@@ -10,7 +10,7 @@ import { dayNumber } from "../../rules/today.js";
 
 const WORDS_MOST = 5;
 const WORD_CHARS_MOST = 40;
-const DAYS_MOST = 92;
+export const DAYS_MOST = 92;
 
 export const promiseStates = ["open", "kept", "called_off", "broken", "they_cancelled", "moved"] as const;
 export type PromiseState = (typeof promiseStates)[number];
@@ -86,9 +86,9 @@ details.`,
 the friend's rhythm, the last time, and promises. Use it to compare friends, such as who they see most or haven't seen in a
 while, or how things are going with one friend. It counts only what was marked in Nudge, never texts or calls outside it.
 It can also count friends by the pronouns the user gave them.`,
-  days: `Lists what's on some days, past or ahead: promises, reminders, and today's open nudges, at most 30 things. Use it
-for what the user has on, whether they're free, or what they did on a day. It doesn't have birthdays or anything outside
-Nudge.`,
+  days: `Lists what's on some days, past or ahead: promises, reminders, friends' birthdays, and today's open nudges, at
+most 30 things. Use it for what the user has on, whether they're free, what they did on a day, or whose birthday is
+coming up. It doesn't have anything outside Nudge.`,
 };
 
 export const isLookupName = (name: string): name is LookupName => Object.hasOwn(inputs, name);

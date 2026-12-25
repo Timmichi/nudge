@@ -34,6 +34,15 @@ describe("lookLines", () => {
     expect(textOf(look)).toEqual([text]);
   });
 
+  // With no days named, birthdays reach past the 14 days of the rest. Break: "Checked Dec 22 to Jan 4" over a birthday in
+  // February.
+  it("names no days when none were asked for", () => {
+    const found = { of: 1, days: [{ day: "2027-02-05", items: [{ type: "birthday", line: "Leo's birthday", friends: ["f1"] }] }] };
+    expect(lookLines([ran({ name: "days", when: null }, found)], friends, TODAY)).toEqual([
+      { text: "Checked what's coming up", details: ["Fri, Feb 5: Leo's birthday"], friendId: null },
+    ]);
+  });
+
   // Break: two lines for two searches of the same notes, or one for searches of different friends' notes.
   it("shares a line between two searches of the same notes", () => {
     expect(textOf(notes(["sushi"]), notes(["ramen"]))).toEqual(["Looked at your notes for sushi and ramen"]);

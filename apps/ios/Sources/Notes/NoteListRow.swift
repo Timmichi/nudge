@@ -1,10 +1,12 @@
 import NudgeUI
 import SwiftUI
 
-/// A note in the list. A tap opens it; swiped left it stops with a red Delete uncovered, as in Apple's Notes, and only a
-/// tap on that deletes it (Tim, 2026-12-24).
+/// A note in the list. A tap opens it; a hold lifts it up to read, with Edit, Copy and Delete note under it; swiped left
+/// it stops with a red Delete uncovered, as in Apple's Notes, and only a tap on that deletes it (Tim, 2026-12-24).
 struct NoteListRow: View {
-    let words: String
+    /// The day it was written, on the preview.
+    let day: String
+    let lines: [String]
     let tags: [NoteTag]
     let dates: [NoteDate]
     /// How far the card reaches past the row at each side, so the red reaches the card's edge.
@@ -12,6 +14,8 @@ struct NoteListRow: View {
     /// This row's Delete is uncovered. The list keeps which one, so there's one at a time.
     @Binding var uncovered: Bool
     let open: () -> Void
+    /// Opens it with the keyboard up, to go on after its last word.
+    let edit: () -> Void
     let delete: () async -> Void
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 320
@@ -21,7 +25,12 @@ struct NoteListRow: View {
     private typealias Swipe = NudgeMotion.Swipe
 
     var body: some View {
-        NoteRow(words: words, tags: tags, dates: dates, action: open)
+        NoteRow(words: lines.joined(separator: "\n"), tags: tags, dates: dates, action: open)
+            .overlay {
+                HeldNote(choices: choices, cardEdge: cardEdge, open: open) {
+                    NotePreview(day: day, words: page, tags: tags, dates: dates)
+                }
+            }
             // One piece as it slides: without this its words and faces each spring home on their own path.
             .geometryGroup()
             .offset(x: offset)
@@ -44,8 +53,26 @@ struct NoteListRow: View {
             )
             // Another row was swiped, or the list scrolled.
             .onChange(of: uncovered) { _, now in if !leaving { settle(uncovered: now) } }
-            .accessibilityAction(named: "Delete") { Task { await delete() } }
+            // iOS lists the last one here first.
+            .accessibilityActions {
+                ForEach(choices.reversed(), id: \.title) { Button($0.title, action: $0.action) }
+            }
     }
+
+    /// What a held note offers, in this order; VoiceOver reads them as the row's actions.
+    private var choices: [HeldNote<NotePreview>.Choice] {
+        [
+            .init(title: "Edit", systemImage: "pencil", action: edit),
+            .init(title: "Copy", systemImage: "doc.on.doc", action: { copy() }),
+            .init(title: "Delete note", systemImage: "trash", destructive: true) { Task { await delete() } },
+        ]
+    }
+
+    /// An empty line between each two, so they don't run together.
+    private var page: String { lines.joined(separator: "\n\n") }
+
+    /// Every word, also those the row cuts off.
+    func copy(to board: UIPasteboard = .general) { board.string = page }
 
     private func settle(uncovered now: Bool) {
         uncovered = now

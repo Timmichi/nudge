@@ -1,14 +1,14 @@
 // A promise or reminder's line (docs/copy.md, "Names in sentences"; Tim, 2026-12-21): the thing, then the friend,
-// once. "Text them" for Jeun is "Text Jeun", "Read bible" for Rachel is "Read bible with Rachel", and "Dinner with
+// once. "Text them" for Jeun is "Text Jeun", "Read poems" for Ingrid is "Read poems with Ingrid", and "Dinner with
 // Noah" stays as it is. Code rules only, no AI. Coming up, the check-in, pings and Nudge's own notifications all show
 // this line, so they match.
 import { mentionedAt, plainName } from "./friend-names.js";
 import type { CountsAs } from "./stars.js";
 
 export interface Sentences {
-  // Every friend: "Hotpot with Rachel, Jeun & Noah".
+  // Every friend: "Hotpot with Ingrid, Jeun & Noah".
   sentence: string;
-  // For one line: "Hotpot with Rachel +2"; two friends read "Rachel & Jeun".
+  // For one line: "Hotpot with Ingrid +2"; two friends read "Ingrid & Jeun".
   shortSentence: string;
 }
 
@@ -37,15 +37,15 @@ const THEIR_OWN = new Set(
 );
 // Words that finish a verb rather than start what comes after a person: "Show up" is never "Show Sam up".
 const PARTICLES = new Set(["up", "out"]);
-// Other verbs a line may start with, so the check-in asks "Still want to read bible with Rachel?" and not "Still want
-// read bible…".
+// Other verbs a line may start with, so the check-in asks "Still want to read poems with Ingrid?" and not "Still want
+// read poems…".
 const OTHER_VERBS =
   "read think play go have get make cook bake watch walk run hike eat drink grab try do plan book pick drop study pray practice clean fix shop swim bike celebrate catch hang check share return pay order start finish learn listen look find set paint draw sing dance climb ski train work decorate wrap pack move host attend explore travel fly mail post film record rest sit stop keep"
     .split(" ");
 const VERBS = new Set([...TAKES_A_PERSON, ...MEETS_A_PERSON, ...OTHER_VERBS]);
 
 // What a line ends on that the name goes before: spaces, ".!?" and emoji ("Movie night with Jeun!", "Hotpot with
-// Rachel 🍲").
+// Ingrid 🍲").
 const ENDING = /(?:[\s.!?…]|\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200D|\uFE0F)+$/u;
 // A word: letters, with any apostrophes inside it ("she's").
 const WORD = /\p{L}[\p{L}\p{M}'’]*/gu;
@@ -153,7 +153,7 @@ export function sentenceOf(title: string, names: string[], countsAs: CountsAs | 
   return { sentence: lineFor(words, names, countsAs, joined), shortSentence: lineFor(words, names, countsAs, shortened) };
 }
 
-// The check-in's question under a No (spec F7): "Still want to text Jeun?", or "Still want hotpot with Rachel?" when the
+// The check-in's question under a No (spec F7): "Still want to text Jeun?", or "Still want hotpot with Ingrid?" when the
 // line doesn't start with a verb. The first letter goes to lower case unless it starts a friend's name.
 export function stillWantOf(sentence: string, names: string[]): string {
   const line = sentence.replace(/[.!?…]+$/u, "");

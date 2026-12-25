@@ -30,10 +30,20 @@ struct NotePageView: View {
     @State private var said: String?
     /// The friend or day tray a chip's menu opened.
     @State private var tray: NoteLineTray.Pick?
+    /// What Edit scrolls to the foot of.
+    private static let words = "words"
 
     var body: some View {
-        ScrollView {
-            content.padding(.horizontal, NudgeChrome.headerSide).padding(.bottom, NudgeSpace.xxl)
+        ScrollViewReader { page in
+            ScrollView {
+                content.padding(.horizontal, NudgeChrome.headerSide).padding(.bottom, NudgeSpace.xxl)
+            }
+            // Edit on a long note grows with its last line and the chips under it over the keyboard, where you go on.
+            .onScrollGeometryChange(for: [CGFloat].self) {
+                [$0.contentSize.height, $0.containerSize.height]
+            } action: { _, _ in
+                if keyboard.field(for: store) != nil { page.scrollTo(Self.words, anchor: .bottom) }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
@@ -139,6 +149,9 @@ struct NotePageView: View {
                 grown: grown
             )
             .limited(words, to: limit)
+            // As much as iOS leaves under a cursor.
+            .padding(.bottom, 3)
+            .id(Self.words)
             LimitCounter(text: store.text, limit: limit)
             // The empty room under a short note: a tap goes on writing it.
             Color.clear.frame(height: 200).contentShape(Rectangle()).accessibilityHidden(true)

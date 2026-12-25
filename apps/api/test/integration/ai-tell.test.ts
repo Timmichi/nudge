@@ -484,7 +484,7 @@ describe("tell", () => {
       "Which day do you want to call Noah?",
     );
     expect((await said("I've sent that to the team.", { kind: "feedback", words: "Add dark mode" })).line).toBe(
-      "Want to send that as feedback?",
+      "Here it is as feedback. Change anything you like, then send it.",
     );
   });
 

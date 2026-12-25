@@ -5,6 +5,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
+import { insertNudge } from "../../src/modules/nudges/birthday-nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { allowAi } from "../support/consent.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
@@ -23,7 +24,8 @@ const reply = (json: unknown): Message =>
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
 // The next call fails (Anthropic unreachable) when set; each answer waits `slow` ms.
-const fake = { failNext: false, slow: 0 };
+// It answers the cards of `cards`, or the words of `talk`, when set.
+const fake = { failNext: false, slow: 0, cards: null as unknown[] | null, talk: null as string | null };
 const ai: Ai = {
   ask: async (request) => {
     sent.push(request);
@@ -33,13 +35,14 @@ const ai: Ai = {
       throw new Anthropic.APIConnectionError({ message: "down" });
     }
     if (request.max_tokens === SCREEN_MAX_TOKENS) return reply({ harmful: false, self_harm: false });
+    if (fake.talk !== null) return reply(formAnswer({ kind: "talk", talk: fake.talk }));
     // A change to the first open card the app sent, by its ref (none sent: a new card).
     const read = JSON.parse((request.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: { ref: string }[] };
     const ref = read.cards?.[0]?.ref ?? ""; // "1", the first card's place
     const dinner = { kind: "promise", ref, what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", dayAsDate: "", dayFromNote: 0, time: "19:00", timeWords: "" };
     // Noah is the user's first friend, f1.
     const card = { ...dinner, friends: [{ name: "Noah", friend: "f1", between: [] }], countsAs: "meet_up", pings: [], needed: [] };
-    return reply(formAnswer({ kind: "cards", cards: [card] }));
+    return reply(formAnswer({ kind: "cards", cards: fake.cards ?? [card] }));
   },
   report: () => undefined,
 };
@@ -105,6 +108,13 @@ const blocksSent = (): string[] => {
 type SentNote = { note?: number; written?: string; text?: string; fact?: string; pattern?: string; on?: string; sure?: boolean; share?: string };
 const notesSent = (): SentNote[][] =>
   blocksSent().map((block) => block.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as SentNote));
+// The friends the chat is about, as sent for a message with these words.
+const aboutFriends = async (who: Signed, text: string) => {
+  expect((await tell(who, { text })).statusCode).toBe(200);
+  const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+  const content = request?.messages[0]?.content as { text: string }[];
+  return JSON.parse(content[0]?.text ?? "{}") as { about?: Record<string, unknown>; alsoAbout?: Record<string, unknown>[] };
+};
 // The first friend's saved notes in the last chat call, each line's or fact's words to its share.
 const sharesSent = (): Record<string, string> => Object.fromEntries((notesSent()[0] ?? []).map((n) => [n.text ?? n.fact ?? "", n.share ?? ""]));
 
@@ -128,6 +138,22 @@ describe("POST /v1/agent/messages", () => {
     const calls = sent.length;
     expect((await tell(a, { actionId, text: "Dinner with Noah at 7, call 415 555 0132" })).json()).toEqual(first.json());
     expect(sent.length).toBe(calls);
+  });
+
+  // Spec, "Answers about Nudge itself": a number from your notes is only a marker in the log, and your message can't give
+  // it back, so a resend asks again. Later messages have the number in Nudge's turn. Break: a resend showing "[phone 1]"
+  // or can't help, or the number sent with the chat's next message.
+  it("asks again when an answer that showed a number from your notes is resent, and never sends the number after", async () => {
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    await noted(a, [{ text: "Noah's number is 415 555 0177", share: null, writtenOn: "2031-08-01", tagged: [noah] }]);
+    fake.talk = "Noah's number is [phone 1].";
+    const body = { actionId: randomUUID(), text: "What's Noah's number?" };
+    const [first, again] = [await tell(a, body), await tell(a, body)].map((r) => r.json<{ line: string }>());
+    fake.talk = null;
+    expect([first?.line, again?.line]).toEqual(["Noah's number is 415 555 0177.", "Noah's number is 415 555 0177."]);
+    await tell(a, { text: "thanks", turns: [{ from: "you", text: body.text }, { from: "nudge", text: "Noah's number is 415 555 0177." }] });
+    expect(JSON.stringify(sent)).not.toContain("0177");
   });
 
   // Spec 010, "What's logged" (Tim, 2026-12-20: "yes record the edits"): which fields of a card you changed before
@@ -185,6 +211,90 @@ describe("POST /v1/agent/messages", () => {
     // Due 14 days after he was added.
     const about = { name: "Noah", rhythm: "every 14 days", due: "Fri Aug 29" };
     expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about });
+  });
+
+  // Spec 010, "What may go to Claude" and "Say what Nudge already does, then ask": what's saved about each friend the chat
+  // is about, with the birthday nudges still to come. Leo's birthday is Tue Aug 19, so its week-before nudge came on Fri
+  // Aug 15, today. Break: a birthday saved in the app unknown to the chat, an answered nudge still named, or the second
+  // friend's left out.
+  it("sends what's saved about each friend, with the birthday nudges still to come", async () => {
+    const a = await consented();
+    const leo = await friend(a, "Leo");
+    const ana = await friend(a, "Ana");
+    const change = (id: string, body: Record<string, unknown>) => call(a, "PATCH", `/v1/friends/${id}`, body);
+    expect((await change(leo, { birthday: { month: 8, day: 19, year: 2001 }, pronouns: "he", nudgesADay: 2 })).statusCode).toBe(200);
+    await pool.query("update users set nudges_made_for = '2031-08-15' where id = $1", [a.id]);
+    const key = `birthday:${leo}:2031:before`;
+    const nudge = { nudgeType: "birthday" as const, key, day: "2031-08-15", text: "Plan something special", countsAs: "think_of_them" as const, onTheDay: false };
+    await insertNudge(pool, a.id, leo, nudge, { ...nudge, details: "" }, 0);
+    const aboutSent = (text: string) => aboutFriends(a, text);
+
+    const saved = { name: "Leo", birthday: "Tue, Aug 19 (2031-08-19)", born: 2001, turns: 30, pronouns: "he/him", nudgesADay: 2 };
+    const first = await aboutSent("Remind me about Leo's birthday");
+    expect(first.about).toMatchObject({ ...saved, birthdayNudges: "a nudge already on Today, and another on the day, Tue, Aug 19" });
+    expect(first.about).not.toHaveProperty("break");
+
+    await pool.query("update bubble_members set state = 'skipped' where nudge_key = $1", [key]);
+    expect((await call(a, "PUT", `/v1/friends/${ana}/break`, { until: "2031-09-15" })).statusCode).toBe(200);
+    const both = await aboutSent("Leo and Ana's birthdays?");
+    expect(both.alsoAbout).toMatchObject([
+      { ...saved, birthdayNudges: "a nudge on the day, Tue, Aug 19" },
+      { name: "Ana", birthday: "none saved", break: "until Mon, Sep 15" },
+    ]);
+
+    expect((await change(leo, { birthdayNudges: false })).statusCode).toBe(200);
+    expect((await aboutSent("And Leo's birthday?")).about).toMatchObject({ birthdayNudges: "none: birthday nudges are off for Leo" });
+    // Break: a card for a friend whose name you misspelled asks when, though it's Leo's birthday it says.
+    fake.cards = [{ kind: "reminder", ref: "", what: "Leo's birthday", details: "", friend: { name: "Leoo", friend: "f1", between: [] }, happensOn: "Leoo's birthday", happensOnAsDate: "2031-08-19", dayFromNote: 0, pings: [], needed: [] }];
+    const told = await tell(a, { text: "Remind me about Leoo's birthday" }).finally(() => (fake.cards = null));
+    expect(told.json()).toMatchObject({ answer: { cards: [{ friendIds: [leo], happensOn: "2031-08-19", needed: [] }] } });
+  });
+
+  // Spec 010, "Answers about Nudge itself": when the next rhythm nudge comes. Leo is weekly, last caught up Thu Aug 14,
+  // so due Thu Aug 21 and shown from Tue Aug 19. Break: a day read from another friend's nudge or promise, one sent to
+  // tomorrow with Not today still "on Today", or a nudge promised while a promise covers it.
+  it("sends when each friend's next rhythm nudge comes", async () => {
+    const a = await consented();
+    const leo = await friend(a, "Leo");
+    const ana = await friend(a, "Ana");
+    await pool.query("update users set nudges_made_for = '2031-08-15' where id = $1", [a.id]);
+    await pool.query("update friends set rhythm_days = 7, last_caught_up_on = '2031-08-14' where id = $1", [leo]);
+    await pool.query("update friends set rhythm_days = null where id = $1", [ana]);
+    const next = async (text: string) => (await aboutFriends(a, text)).about?.rhythmNudge;
+    expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
+      { name: "Leo", rhythmNudge: "on Tue, Aug 19" },
+      { name: "Ana", rhythmNudge: "none: no rhythm is set for Ana" },
+    ]);
+
+    const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-15", dueOn: "2031-08-21" };
+    const open = await insertNudge(pool, a.id, leo, nudge, { text: "Call Leo", details: "", countsAs: "call" }, 0);
+    expect(await next("When will you nudge me about Leo?")).toBe("already on Today");
+    await pool.query("update bubbles set day = '2031-08-16' where id = $1", [open]);
+    expect(await next("When will you nudge me about Leo?")).toBe("on Sat, Aug 16");
+
+    const promise = (await make(a, { text: "Dinner", friendIds: [leo, ana], day: "2031-08-20" })).json<{ id: string }>().id;
+    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 covers it");
+    expect((await call(a, "DELETE", `/v1/bubbles/${promise}`)).statusCode).toBe(204);
+    // A break, then back the same day: the same nudge, a whole week on (specs/003-friends).
+    expect((await call(a, "PUT", `/v1/friends/${leo}/break`, {})).statusCode).toBe(200);
+    expect((await call(a, "DELETE", `/v1/friends/${leo}/break`)).statusCode).toBe(200);
+    expect(await next("When will you nudge me about Leo?")).toBe("on Wed, Aug 20");
+  });
+
+  // From /code-review; specs/008-stars-streak, "The check-in". Yesterday both were left open: Leo's was due that day, Ana's
+  // was overdue already. Break: "already on Today" for one that waits in the check-in.
+  it("says when a nudge left open waits in the check-in, and when it's still on Today", async () => {
+    const a = await consented();
+    for (const [name, dueOn] of [["Leo", "2031-08-14"], ["Ana", "2031-08-13"]] as const) {
+      const id = await friend(a, name);
+      await pool.query("update friends set rhythm_days = 7, last_caught_up_on = $2::date - 7 where id = $1", [id, dueOn]);
+      const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${id}`, day: "2031-08-14", dueOn };
+      await insertNudge(pool, a.id, id, nudge, { text: "Call", details: "", countsAs: "call" }, 0);
+    }
+    expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
+      { name: "Leo", rhythmNudge: "none for now: the one from Thu, Aug 14 is waiting in the check-in" },
+      { name: "Ana", rhythmNudge: "already on Today" },
+    ]);
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order
@@ -502,7 +612,7 @@ describe("POST /v1/agent/messages", () => {
   it("sends nothing to the AI before Allow or after Not now", async () => {
     const c = await signedUp("America/New_York");
     const calls = sent.length;
-    const consent = (allow: boolean) => call(c, "POST", "/v1/agent/consent", { allow, version: 2 });
+    const consent = (allow: boolean) => call(c, "POST", "/v1/agent/consent", { allow, version: 3 });
     const actionId = randomUUID();
     expect((await tell(c, { actionId, text: "Hhjk" })).json()).toEqual({ outcome: "no_consent" });
     expect((await consent(true)).statusCode).toBe(204);
@@ -512,14 +622,14 @@ describe("POST /v1/agent/messages", () => {
     expect(sent.length).toBe(calls);
   });
 
-  // Spec 010, "Fixed words", the consent sheet's version (Tim, 2026-12-21): an Allow on the words before talk first
-  // (version 1) doesn't cover today's words (version 2), so the next message stops and the sheet shows the new words.
-  // An Allow from a build that sends no version showed version 1 and still doesn't cover them; an Allow on version 2
-  // lets the message through. Break: the version not checked, or the server keeping its own version instead of the
+  // Spec 010, "Fixed words", the consent sheet's version (Tim, 2026-12-21 and 23): an Allow on older words (version 2)
+  // doesn't cover today's (version 3), so the next message stops and the sheet shows the new words. An Allow from a
+  // build that sends no version showed version 1 and still doesn't cover them; an Allow on version 3 lets the message
+  // through. Break: the version not checked, or the server keeping its own version instead of the
   // one the app showed, so someone who only saw the old words has their notes sorted by the AI.
   it("asks again after the consent words change, and only an Allow on the new words lets the message through", async () => {
     const d = await signedUp("America/New_York");
-    await pool.query("update users set agent_consent_at = now(), agent_consent_version = 1 where id = $1", [d.id]);
+    await pool.query("update users set agent_consent_at = now(), agent_consent_version = 2 where id = $1", [d.id]);
     const calls = sent.length;
     expect((await tell(d, {})).json()).toEqual({ outcome: "no_consent" });
     expect(sent.length).toBe(calls);
@@ -527,9 +637,9 @@ describe("POST /v1/agent/messages", () => {
     expect((await call(d, "POST", "/v1/agent/consent", { allow: true })).statusCode).toBe(204);
     expect((await tell(d, {})).json()).toEqual({ outcome: "no_consent" });
     expect(sent.length).toBe(calls);
-    expect((await call(d, "POST", "/v1/agent/consent", { allow: true, version: 2 })).statusCode).toBe(204);
+    expect((await call(d, "POST", "/v1/agent/consent", { allow: true, version: 3 })).statusCode).toBe(204);
     const kept = await pool.query("select agent_consent_version from users where id = $1", [d.id]);
-    expect(kept.rows).toEqual([{ agent_consent_version: 2 }]);
+    expect(kept.rows).toEqual([{ agent_consent_version: 3 }]);
     expect((await tell(d, {})).json()).toMatchObject({ outcome: "answered" });
   });
 

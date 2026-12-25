@@ -294,7 +294,7 @@ struct RemoveFriendSheet: View {
         }
     }
 
-    /// The name in the sheet's sentences: "Remove Rachel?" for a friend saved as "Rachel ❤️".
+    /// The name in the sheet's sentences: "Remove Ingrid?" for a friend saved as "Ingrid ❤️".
     private var name: String { plainName(friend.name) }
 
     private func remove() async -> Bool { await store.delete(friend.id) }

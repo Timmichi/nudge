@@ -520,6 +520,43 @@ struct NudgeUISnapshotTests {
             named: "coming-up-reminders-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// What repeats in Coming up (spec 016, rule 9; board "Exploring · repeats and new day, no date strips",
+    /// frame 12): the Repeating card shut and open, long words with several friends and no time, and days with the
+    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, "Every
+    /// Sat" cut from "With Sam & Noah · Every Sat", or the icon lost or moved from the left of the stamp or bell.
+    @Test(arguments: [ColorScheme.light, .dark], [RepeatingStates.Part.card, .long, .days])
+    func repeating(_ scheme: ColorScheme, _ part: RepeatingStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatingStates(part), named: "repeating-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// With larger text, when it's next goes under the words, and how often is never cut. Break: it stays beside them
+    /// and squeezes them, or the line under what ends in "…".
+    @Test func repeatingLargerText() async throws {
+        try await assertSnapshot(
+            RepeatingStates(.card), named: "repeating-larger-text", .light, typeSize: .xxxLarge)
+    }
+
+    /// The same at the largest text, and a day's rows, where the repeat icon goes over the bell and the stamp. Break:
+    /// the icon beside them, squeezing the words to a few letters.
+    @Test func repeatingLargestText() async throws {
+        let card = RepeatingCard(count: 2, isOpen: true) {
+        } rows: {
+            RepeatRow(
+                what: "Take vitamins", detail: "Just me · Every day", next: "Next: tomorrow", time: "9 AM", people: [])
+            RepeatRow(
+                what: "Gym", detail: "With Priya · Every Tue", next: "Next: Tue, Dec 29", time: "6 PM",
+                people: [.priya])
+        }
+        try await assertSnapshot(card, named: "repeating-largest-text", .light, typeSize: .accessibility5)
+        let days = VStack(spacing: NudgeSpace.s) {
+            ReminderAheadRow(
+                what: "Take vitamins", detail: "Just me", nextPing: "9 AM", person: nil, repeats: "Every day")
+            PromiseRow(title: "Gym with Priya", detail: "Meet up · 6 PM", people: [.priya], repeats: "Every Tue")
+        }
+        try await assertSnapshot(days, named: "repeating-days-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// A promise's bell (spec F11, Q33; no frame): the bubble's small line with it and without. Break: the bell
     /// going from a promise with Remind me on, showing with it off, or taking the line's place.
     @Test func promiseBell() async throws {
@@ -552,6 +589,22 @@ struct NudgeUISnapshotTests {
     /// still moving a bubble.
     @Test func nudgeMark() async throws {
         try await assertSnapshot(NudgeMarkStills(), named: "nudge-mark", .light)
+    }
+
+    /// The buttons of the questions about something that repeats (spec 016, rules 7 and 8; board "Exploring · repeats and
+    /// new day, no date strips", frames 8, 10 and 11): a choice between two, one with long words, and Stop repeating
+    /// over Keep it. Break: a choice losing its second line or its centring, long words cut or reaching the edge, or
+    /// Stop repeating turning maroon or red. The sheets themselves are in the PR's simulator screenshots.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func repeatQuestions(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            RepeatQuestionStates(), named: "repeat-questions-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func repeatQuestionsLargestText() async throws {
+        try await assertSnapshot(
+            RepeatQuestionButtons(question: .longMove), named: "repeat-questions-largest-text", .light,
+            typeSize: .accessibility5)
     }
 
     /// Back on a page inside a sheet (the Day page, 2026-12-16): "‹ Basketball with Sam" where the eyebrow goes.

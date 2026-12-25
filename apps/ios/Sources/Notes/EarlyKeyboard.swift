@@ -17,16 +17,22 @@ import UIKit
     }
 
     /// Only for a blank page: a note with words opens to read, and a tap on them brings the keyboard.
-    /// - Parameter open: opens the page. A keyboard that sets off while the page grows bends the page's shape, so the
-    ///   keyboard goes first.
-    func raise(for page: NotePageStore, then open: @escaping () -> Void) {
+    /// - Parameters:
+    ///   - editing: Edit in a held note's menu: what's typed goes after its last word.
+    ///   - open: opens the page. A keyboard that sets off while the page grows bends the page's shape, so the keyboard
+    ///     goes first.
+    func raise(for page: NotePageStore, editing: Bool = false, then open: @escaping () -> Void) {
         lower()
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard !page.hasWords, let window = scenes.compactMap(\.keyWindow).first else { return open() }
+        guard editing || !page.hasWords, let window = scenes.compactMap(\.keyWindow).first else { return open() }
         let field = NoteTextView(page)
         field.accessibilityElementsHidden = true
         // Above the screen: hidden, it couldn't have the keyboard, and with no size its cursor still shows.
         field.frame = window.bounds.offsetBy(dx: 0, dy: -window.bounds.height)
+        field.text = page.text
+        field.goesOn = editing
+        // A long note's cursor is so far down that it would blink over the list and the page.
+        field.tintColor = .clear
         window.addSubview(field)
         self.field = field
         self.open = open
@@ -49,6 +55,7 @@ import UIKit
     func give(to page: NotePageStore) -> NoteTextView? {
         guard let field = field(for: page) else { return nil }
         self.field = nil
+        field.tintColor = nil
         return field
     }
 

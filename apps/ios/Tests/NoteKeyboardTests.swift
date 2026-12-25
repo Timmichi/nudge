@@ -1,6 +1,6 @@
 import Combine
+import SwiftUI
 import Testing
-import UIKit
 
 @testable import Nudge
 
@@ -13,11 +13,7 @@ import UIKit
         defer { screen.window.isHidden = true }
         let page = screen.write()
         let words = "Noah called, he starts on Tuesday and Priya wants to come too"
-        for letter in words {
-            let field = try #require(screen.typingIn() as? any UIKeyInput, "The keyboard should be up")
-            field.insertText(String(letter))
-            try await Task.sleep(for: .milliseconds(30))
-        }
+        try await type(words, on: screen)
         #expect(page.text == words)
         #expect(screen.field?.text == words)
     }
@@ -56,6 +52,76 @@ import UIKit
         #expect(screen.opened.page != nil)
         try await Task.sleep(for: .seconds(2))
         #expect(screen.typingIn() == nil)
+    }
+
+    // Break: Edit in a held note's menu opening it to read, or what's typed going anywhere but after its last word.
+    @Test func editGoesOnAfterTheLastWord() async throws {
+        let screen = try await NoteOnScreen()
+        defer { screen.window.isHidden = true }
+        let page = screen.notes.newPage("Noah has an interview")
+        screen.keyboard.raise(for: page, editing: true) { screen.opened.page = page }
+        try await type(" on Tuesday, at the job he wanted", on: screen)
+        #expect(page.text == "Noah has an interview on Tuesday, at the job he wanted")
+        #expect(screen.field?.text == page.text)
+    }
+
+    // Break: Edit on a long note showing its first lines as it grows, or its cursor blinking over the list. Or the page
+    // moving once it's there: to the cursor under the keyboard, or to who it's about and its dates.
+    @Test func editShowsTheEndOfALongNote() async throws {
+        let screen = try await NoteOnScreen()
+        defer { screen.window.isHidden = true }
+        // The room iOS's keyboard takes.
+        screen.window.rootViewController?.additionalSafeAreaInsets.bottom = 300
+        let page = screen.notes.newPage(String(repeating: "Noah called, he starts on Tuesday. ", count: 80))
+        screen.keyboard.raise(for: page, editing: true) { screen.opened.page = page }
+        #expect(
+            await eventually { screen.keyboard.field(for: page) != nil && screen.scroll != nil && screen.endIsInSight },
+            "As it grows")
+        var place = screen.scroll?.contentOffset.y
+        while let field = screen.keyboard.field(for: page) {
+            #expect(field.tintColor == .clear)
+            place = screen.scroll?.contentOffset.y
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await eventually { screen.field?.isFirstResponder == true })
+        try await Task.sleep(for: .seconds(1))
+        #expect(screen.cursorIsInSight && screen.rowIsInSight)
+        #expect(screen.field?.tintColor != .clear)
+        #expect(abs(try #require(screen.scroll).contentOffset.y - (try #require(place))) <= 1, "Once it's there")
+    }
+
+    // Break: Edit on one note and then a tap on another, before the keyboard is up, opening the first over the second.
+    @Test func aTapOnAnotherNoteAfterEditOpensThatOne() async throws {
+        let screen = try await NoteOnScreen()
+        defer { screen.window.isHidden = true }
+        let (first, second) = (screen.notes.newPage("Noah called"), screen.notes.newPage("Priya moved"))
+        screen.keyboard.raise(for: first, editing: true) { screen.opened.page = first }
+        screen.keyboard.raise(for: second) { screen.opened.page = second }
+        #expect(screen.opened.page === second)
+        // Longer than Edit waits for a keyboard.
+        try await Task.sleep(for: .seconds(1))
+        #expect(screen.opened.page === second)
+        #expect(screen.keyboard.field(for: first) == nil && screen.typingIn() == nil)
+    }
+
+    // Break: a line from another phone, read as Edit opens the note, erased by the first letter, or your words going in
+    // before it.
+    @Test func aLineFromAnotherPhoneStaysWhenYouGoOn() async throws {
+        let screen = try await NoteOnScreen()
+        defer { screen.window.isHidden = true }
+        let line = {
+            NotePage.Line(id: $0, text: $1, writtenOn: "2026-12-21", tags: [], unsure: [], me: nil, dates: [])
+        }
+        let page = screen.notes.page(Note(id: "n", day: "2026-12-21", version: "v1", lines: [line("a", "Noah called")]))
+        let lines = [line("a", "Noah called"), line("b", "He got the job")]
+        let read = try JSONEncoder().encode(Note(id: "n", day: "2026-12-21", version: "v2", lines: lines))
+        screen.server.answers = [.json(.ok, String(decoding: read, as: UTF8.self))]
+        screen.keyboard.raise(for: page, editing: true) { screen.opened.page = page }
+        #expect(
+            await eventually { page.text == "Noah called\nHe got the job" && screen.keyboard.field(for: page) == nil }
+        )
+        try await type(", at last", on: screen)
+        #expect(page.text == "Noah called\nHe got the job, at last")
     }
 
     // Break: the keyboard left up over the list, with nothing to type in.
@@ -97,6 +163,36 @@ import UIKit
         #expect(first.text.isEmpty)
     }
 
+    // Break: New note tapped again right as its page appears: that page asks for the keyboard its field has just lost, and
+    // takes it from the second note's.
+    @Test func aPageLeavesTheNextNotesKeyboardAlone() async throws {
+        let screen = try await NoteOnScreen()
+        defer { screen.window.isHidden = true }
+        let (first, second) = (screen.notes.newPage(), screen.notes.newPage())
+        var typing = false
+        func words() -> NoteField {
+            NoteField(
+                page: first, chips: [], act: { _, _ in },
+                typing: Binding {
+                    typing
+                } set: {
+                    typing = $0
+                }, keyboard: screen.keyboard, grown: false)
+        }
+        screen.keyboard.raise(for: first) {}
+        let page = UIHostingController(rootView: words())
+        screen.window.rootViewController = page
+        screen.window.layoutIfNeeded()
+        typing = true
+        page.rootView = words()
+        screen.keyboard.raise(for: second) {}
+        let field = try #require(screen.typingIn() as? NoteTextView)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(field.isFirstResponder && field.page === second)
+        #expect(!typing)
+        screen.keyboard.lower(for: second)
+    }
+
     // Break: a note still closing taking the keyboard from the next one, opened before it's gone.
     @Test func aNoteStillClosingLeavesTheNextOnesKeyboardUp() async throws {
         let screen = try await NoteOnScreen()
@@ -110,5 +206,13 @@ import UIKit
         #expect(await eventually { opened })
         screen.keyboard.lower(for: next)
         #expect(screen.typingIn() == nil)
+    }
+
+    private func type(_ words: String, on screen: NoteOnScreen) async throws {
+        for letter in words {
+            let field = try #require(screen.typingIn() as? any UIKeyInput, "The keyboard should be up")
+            field.insertText(String(letter))
+            try await Task.sleep(for: .milliseconds(30))
+        }
     }
 }

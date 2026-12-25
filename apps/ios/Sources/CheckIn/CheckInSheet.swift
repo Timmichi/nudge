@@ -3,9 +3,9 @@ import SwiftUI
 
 /// "Did these happen yesterday?", or "Welcome back" after more than one day (frames `Sheet/check-in · open`,
 /// `· picking`, `· ready`, `· after a No`, `· did it another day`, `· can't count`, `· reopened`, `· welcome back,
-/// several days`): one card per thing left open, each with two answers, each saved on its tap (specs/008-stars-streak,
-/// "Each tap counts"). Finish later closes it and the pill under the strip brings it back; once every row is answered
-/// the footer is Back to Today. It never closes by itself.
+/// several days`): one card per thing left open, each with two answers. A tap picks one and Save saves what's picked,
+/// all of it or a few (specs/008-stars-streak, "Answers count on Save"). Finish later closes it and the pill under the
+/// strip brings it back; once every row is answered the footer is Back to Today. It never closes by itself.
 struct CheckInSheet: View {
     let store: CheckInStore
     /// Today's Nudge day ("2026-12-15"), for the words and the day tiles.
@@ -20,6 +20,11 @@ struct CheckInSheet: View {
 
     private var severalDays: Bool { store.days.count > 1 }
 
+    private var laterWords: String {
+        if store.closingLosesAChange { return "Close without saving" }
+        return store.allPicksSaved ? "Saved · Finish later" : "Finish later"
+    }
+
     var body: some View {
         NudgeSheet(
             eyebrow: store.eyebrow(today: today), eyebrowTint: store.clears ? NudgeColor.maroon : NudgeColor.inkSoft,
@@ -30,8 +35,9 @@ struct CheckInSheet: View {
             }
             if severalDays {
                 NudgeButton("Anything else happen? Tell Nudge…", systemImage: "mic", kind: .quiet, action: onTellNudge)
+                    .disabled(store.isSaving)
             }
-            ForEach(store.days.filter { store.closedDays.contains($0.day) }) { day in
+            ForEach(store.closedUnanswered) { day in
                 Text(Self.closedWords(day)).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.ink)
             }
             Text(rule).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
@@ -39,13 +45,19 @@ struct CheckInSheet: View {
         } footer: {
             if store.done {
                 NudgeButton("Back to Today", action: onBackToToday)
+                // In Finish later's place and as tall, so the sheet doesn't shrink and move the rows as it saves.
+                NudgeButton("Finish later", kind: .quiet, action: onLater).hidden().overlay {
+                    if !store.given.isEmpty {
+                        Text("Saved").font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
+                    }
+                }
             } else {
-                // Full width, so the footer's backing runs across the sheet over rows scrolled under it, as it does
-                // behind a main button; alone, the quiet link's backing was a box over the note.
-                NudgeButton(store.anySaved ? "Saved · Finish later" : "Finish later", kind: .quiet, action: onLater)
-                    .frame(maxWidth: .infinity)
+                NudgeButton("Save", systemImage: "checkmark", isLoading: store.isSaving, action: store.save)
+                    .disabled(!store.canSave && !store.isSaving)
+                NudgeButton(laterWords, kind: .quiet, action: onLater).disabled(store.isSaving)
             }
         }
+        .nudgeSheetStaysOpen(store.isSaving)
         // The header turning maroon comes with one soft tap (frame `Sheet/check-in · cleared`).
         .sensoryFeedback(.impact(flexibility: .soft), trigger: store.clears) { was, now in !was && now }
     }
@@ -76,8 +88,6 @@ private struct CheckInCard: View {
     let friend: FriendItem?
     let photos: ContactPhotos
 
-    private var closed: Bool { store.closedDays.contains(row.day) }
-
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             HStack(spacing: NudgeSpace.m) {
@@ -102,19 +112,20 @@ private struct CheckInCard: View {
                     row: row, picked: picked, store: store, today: today, friendName: friend.map { plainName($0.name) })
             }
         }
-        .disabled(closed)
+        .disabled(store.isQuiet(row))
         .padding(14)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.line))
     }
 
-    /// The line under the title: what kind of thing it is; once answered, what happened ("Kept · ★ +80"); after a tap
-    /// that didn't save, "Couldn't save · Try again".
+    /// The line under the title: what kind of thing it is; once picked, "Not saved yet"; once saved, what happened
+    /// ("Kept · ★ +80"); after a save that didn't go through, "Couldn't save · Try again".
     @ViewBuilder private var status: some View {
-        if store.couldntSave[row.id] != nil {
-            Button {
-                store.retry(row)
-            } label: {
+        if store.couldntSave.contains(row.id), store.picks[row.id] == nil {
+            // The server won't take that pick any more (its day has passed, say).
+            Text("Couldn't save · Pick again").font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.ink)
+        } else if store.couldntSave.contains(row.id) {
+            Button(action: store.save) {
                 HStack(spacing: 0) {
                     Text("Couldn't save").foregroundStyle(NudgeColor.ink)
                     Text(" · Try again").foregroundStyle(NudgeColor.inkSoft)
@@ -122,9 +133,14 @@ private struct CheckInCard: View {
                 .font(NudgeFont.pillDetail)
             }
             .buttonStyle(.plain)
-        } else if let given = store.given[row.id], store.saving[row.id] == nil {
+        } else if let pick = store.picks[row.id] {
+            Text(pick.needsDay ? "Pick a day" : "Not saved yet").font(NudgeFont.pillDetail)
+                .foregroundStyle(NudgeColor.inkSoft)
+        } else if let given = store.given[row.id] {
             Text(given.words(row: row, friendName: friend?.name)).font(NudgeFont.pillDetail)
                 .foregroundStyle(NudgeColor.ink)
+        } else if let why = store.notNeeded[row.id] {
+            Text(why).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
         } else {
             Text(line).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
         }
@@ -152,10 +168,9 @@ private struct CheckInCard: View {
 extension CheckInStore {
     /// The one day waiting has every row's answer saved and, as the server says, will clear with something done for a
     /// friend: the header turns maroon, "MONDAY ✓ CLEARED" (specs/008-stars-streak, "Finishing the check-in"). A change
-    /// still saving keeps it as it was (so its haptic plays once, /code-review); a tap that didn't save takes it back.
+    /// not saved yet keeps it as it was (so its haptic plays once, /code-review); one that couldn't save takes it back.
     var clears: Bool {
-        days.count == 1 && days[0].standing == .showedUp && couldntSave.isEmpty
-            && rows.allSatisfy { given[$0.id] != nil }
+        days.count == 1 && days[0].standing == .showedUp && couldntSave.isEmpty && allAnswered
     }
 
     /// The sheet's eyebrow: "MONDAY · 3 LEFT", "MONDAY · ALL ANSWERED", "MONDAY ✓ CLEARED"; after days away "MON, NOV
@@ -165,7 +180,7 @@ extension CheckInStore {
             let day = days.first.map { LocalDay.words($0.day, .dateTime.weekday(.wide)) } ?? ""
             if clears { return "\(day) ✓ cleared" }
             if allAnswered { return "\(day) · all answered" }
-            return done ? "\(day) · closed" : "\(day) · \(left) left"
+            return left == 0 ? "\(day) · closed" : "\(day) · \(left) left"
         }
         let now = LocalDay.words(today, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
         return "\(now) · away since \(LocalDay.words(first, .dateTime.weekday(.abbreviated)))"
@@ -191,12 +206,11 @@ extension CheckInStore {
     /// The sheet's note under its title: by when, about the soonest day that can be missed (main spec F7): "Answer by
     /// 8:40 PM, or Monday counts as missed." ("tomorrow 3:05 AM" when it closes after today, as the pill says). With
     /// only rows you can leave (a nudge made after the day began) nothing can be missed: "It closes at 8:40 PM." One
-    /// day waiting starts "Your answers save as you tap."; after days away it's only the deadline (Tim, 2026-12-15:
-    /// fewer words). With every row answered, what the day comes to (`answeredWords`).
+    /// day waiting starts "Your answers count once you tap Save."; after days away it's only the deadline (Tim,
+    /// 2026-12-15: fewer words). With every row answered and saved, what the day comes to (`answeredWords`).
     func noteWords(severalDays: Bool, now: Date) -> String {
-        if allAnswered { return answeredWords }
-        // Only days that closed meanwhile are left: their own line says so.
-        if done { return "" }
+        // Otherwise only days that closed meanwhile are left: their own line says so.
+        if done { return allAnswered ? answeredWords : "" }
         let deadline: String
         if let missable = soonestMissable {
             let by = [Self.dayWord(missable.closesAt, now: now), Self.time(missable.closesAt)].compactMap { $0 }
@@ -208,12 +222,12 @@ extension CheckInStore {
         } else {
             deadline = ""
         }
-        return severalDays ? deadline : "Your answers save as you tap. \(deadline)"
+        return severalDays ? deadline : "Your answers count once you tap Save. \(deadline)"
     }
 }
 
 extension CheckInGiven {
-    /// What a saved answer did, in the row's line (specs/008-stars-streak, "Each tap counts"): "Kept · ★ +80",
+    /// What a saved answer did, in the row's line (specs/008-stars-streak, "Answers count on Save"): "Kept · ★ +80",
     /// "Broken", "On today's board", "Done · ★ +40", "Kept on Sunday · ★ +40".
     func words(row: CheckInRow, friendName: String?) -> String {
         let what: String

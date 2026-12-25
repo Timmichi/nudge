@@ -16,6 +16,35 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(NoteRowStates(), named: "note-row-large-text", .light, typeSize: .accessibility2)
     }
 
+    /// Break: a short note's preview taller than its words, a very long one cut without fading, or the day moving when
+    /// there are no faces.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func notePreview(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NotePreviewStates(), named: "note-preview-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The largest text on a small phone. Break: the day or the words of a preview cut instead of wrapping.
+    @Test func notePreviewLargeText() async throws {
+        try await assertSnapshot(
+            NotePreviewStates().frame(width: 300), named: "note-preview-large-text", .light, typeSize: .accessibility5)
+    }
+
+    /// Break: the list's words showing through a held note, as they do through the list's own card in dark.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func notePreviewHidesTheList(_ scheme: ColorScheme) throws {
+        let note = NotePreview(day: "Today", words: "Noah got the job").frame(width: 300)
+        let image = try #require(ImageRenderer(content: note.environment(\.colorScheme, scheme)).cgImage)
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        let one = CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        // The whole note drawn on one pixel, so a see-through part anywhere shows.
+        try #require(one).draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        #expect(pixel[3] == 255)
+    }
+
     /// Break: an example stretched across the page, or its words cut.
     @Test(arguments: [ColorScheme.light, .dark])
     func noteExamples(_ scheme: ColorScheme) async throws {

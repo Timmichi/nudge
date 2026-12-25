@@ -62,7 +62,7 @@ export interface StoredName {
 export const savedNames = (names: StoredName[]): string[] => names.map((n) => shortNameOf(n, n.shared));
 
 // A reminder as the API answers it, from what reminderColumns read: its line is its words, then its friends ("Read
-// bible with Rachel"), as its promise's when it has one ("for" on a Give or Help promise).
+// poems with Ingrid"), as its promise's when it has one ("for" on a Give or Help promise).
 export const shown = (row: StoredReminder): Reminder => {
   const { id, friendId, what, details, happensOn, day, pings, promiseId, on, done } = row;
   const line = sentenceOf(what, savedNames(row.names), row.countsAs);
@@ -74,7 +74,7 @@ export const ReminderShape = z
     id: z.string(),
     friendId: z.string().nullable(),
     what: z.string(),
-    // The line every screen and ping shows (docs/copy.md, "Names in sentences"): "Read bible with Rachel", with every
+    // The line every screen and ping shows (docs/copy.md, "Names in sentences"): "Read poems with Ingrid", with every
     // friend; shortSentence fits one line ("Dinner with Sam +2"). Always sent, but optional here so the app's existing
     // fixtures keep decoding.
     sentence: z.string().optional(),

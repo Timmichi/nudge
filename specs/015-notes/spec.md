@@ -30,11 +30,16 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 - **Each line shows its own names and dates under it** as you type; tap one to change it on that line only. Return starts
   the next line, which gets its own (Tim, 2026-12-24). A line about nobody shows the empty tag spot. The note is still one
   text: you can select, cut and delete across lines. A chip row moves the lines below it down and never covers words.
+- **The line you type on stays above the mic and Done,** and its tags too when there's room for both. A new tag or a line
+  from another phone never moves the page while you read elsewhere in the note.
 - **In the list** a note shows small faces at its right and its date under it, no name tags. Its words are 15 pt, the
   app's regular text; 17 pt on its own page (Tim, 2026-12-24).
 - **Search** is the button between the orb and the pencil. Words only for now: it lists the lines that have every word
   typed, under their days, and a tap opens the line's note. Friends and meaning come later ("Searching notes").
 - **A long note is cut short with "More".** Tap any note to read or change it on its own page.
+- **Hold a note** to read more of it without opening it. It lifts up with its day, faces, words and date, as tall as the
+  note; a very long one fades out. Tap it to open it, or tap outside to put it back. Under it: Edit opens it with the
+  keyboard up, after the last word; Copy takes every word; Delete note is the same as below.
 - **Delete a note** from its ··· menu, or swipe its row left and tap the red **Delete** it uncovers (Tim, 2026-12-24).
   Letting go never deletes, however far or fast the swipe. One row is open at a time; it closes when you tap a note,
   scroll, or swipe it back. A reminder's swipe stays as it is.
@@ -501,13 +506,13 @@ theirs at the first Allow. If Voyage AI is down, they wait for the next ask.
 saved only while the line still has the words they were made from. Deleting a line or the account deletes its numbers,
 and so does marking the line or its note; Let Nudge use this has them made again.
 
-**Who.** Only someone whose Allow covers the words naming Voyage AI: version 3 (spec 010, "Fixed words"). The check is
-its own: the rest of Nudge's AI still needs version 2.
+**Who.** Only someone whose Allow covers the words naming Voyage AI: version 3 (spec 010, "Fixed words"). The rest of
+Nudge's AI needs version 3 too (2026-12-23), but each has its own check.
 - `searchConsent` on `GET /v1/me` says whether the Allow is version 3 or more: from it the phone knows to show the
   sheet, and whether Settings names Voyage AI.
-- Someone on version 2 sees the sheet with the new words the first time they open Notes search. **Allow** covers both.
-  **Not now** there sends nothing to the server, so their version 2 Allow stands: the chat works as before and search
-  goes by words. The phone remembers it.
+- Someone on version 2 sees the sheet with the new words the first time they open Notes search or send the chat a
+  message. **Allow** covers both. **Not now** in Notes search sends nothing to the server: search goes by words, and
+  the chat still asks. The phone remembers it.
 - It never comes up by itself again until its words change. To say yes later, switch "Let Nudge use AI" off and on in
   Settings › Privacy, which shows the current words.
 
@@ -524,6 +529,37 @@ a heavy user (30 lines and 30 searches a day) costs well under a cent a month.
 
 What Voyage AI keeps ([its terms](https://www.voyageai.com/tos), section 3, read 2026-12-23): opted out, content is
 deleted right after it's processed. It keeps a record of each request without the words (account, time, size).
+
+## Picking a friend with @ (Tim, 2026-12-23)
+
+Board "Exploring · mention a friend with @", phones 1, 2, 3, 5 and 10. One friend list and one set of rules for the
+chat, a note and search. The chat gets them first (spec 010, "Picking a friend with @").
+
+**The list.** Typing @ opens your friends on a glass tray, right above the keyboard, or above the chat's box.
+- **Order:** closest first, which is the Friends tab's order, as in "Who else?" on a promise.
+- **Height:** four friends and half of the fifth, so you can see it scrolls. With four or fewer it's as tall as they
+  are. Where less fits (a small phone, large text), it shows fewer, still with half a row. A name too long for its row
+  ends in "…".
+- **Names:** the first name, as saved ("Noah", "Mom ❤️"). When two friends share a first name, both show with their last
+  names ("Sam Lee", "Sam Ortiz"), also when only one of them is in the list. Middle names never show.
+- **It narrows as you type.** "@sa" is both Sams and "@sam o" is Sam Ortiz. What you typed has to start the first or
+  last name, so "@lee" is Sam Lee too, and "@car" is Noah Carter, shown as Noah. Capitals and accents don't matter
+  ("@jose" is José).
+- **No match closes it,** and what you typed stays as plain text. So does a space right after the @. Taking letters
+  back until a friend matches opens it again. With no friends saved it never opens.
+- **Which @ counts:** the one before the cursor, with nothing selected. It counts at the start, or after a space or a
+  mark like "(". After a letter, a digit or one of . _ % + - it's part of an email address and does nothing.
+
+**A pick.** Tapping a friend swaps the @ and what you typed after it for the name their row shows and a space, and marks
+the name: semibold on a soft tag. In a sentence the name has no emoji (`docs/copy.md`): "Mom ❤️" in the list, "Mom" in
+your words.
+- **Backspace** at the end of a marked name, or inside it, takes the whole name. So does deleting a selection that
+  covers any part of it.
+- **Changing a letter inside it** takes the mark off, and the words stay as plain text. The friend is then no longer
+  picked.
+- Words changed anywhere else leave the marks alone.
+
+The @ button beside the mic in a note, "Which Sam?" and friends in the search box come with Notes' own steps.
 
 ## How you see and fix what Nudge used
 

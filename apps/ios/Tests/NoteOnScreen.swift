@@ -34,9 +34,11 @@ import Testing
     /// Gives a new note's field an empty keyboard of its own before the app brings it up. iOS's keyboard runs in a
     /// process of its own, and when iOS loses its link to that, as on GitHub's Macs, it takes the keyboard from the field.
     private final class Window: UIWindow {
+        var keyboard: UIView?
+
         override func didAddSubview(_ view: UIView) {
             super.didAddSubview(view)
-            (view as? NoteTextView)?.inputView = UIView()
+            (view as? NoteTextView)?.inputView = keyboard
         }
     }
 
@@ -49,14 +51,17 @@ import Testing
     /// iOS has said the keyboard is up. It scrolls to the cursor then.
     private(set) var keyboardIsUp = false
 
-    init() async throws {
+    /// - Parameter keyboard: nil for iOS's own, for a test about the room it leaves.
+    init(keyboard: UIView? = UIView()) async throws {
         let api = APIClient.make(
             config: appConfig(apiBaseURL: "https://api.example.com"), transport: server, accessToken: { realToken })
         notes = NoteListStore(api: api, account: UUID().uuidString, friends: { [] }, clock: ManualClock())
-        window = Window(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        let window = Window(windowScene: try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.keyboard = keyboard
+        self.window = window
         window.rootViewController = UIHostingController(
             rootView: Screen(
-                opened: opened, notes: notes, friends: FriendsStore(api: api), chrome: chrome, keyboard: keyboard))
+                opened: opened, notes: notes, friends: FriendsStore(api: api), chrome: chrome, keyboard: self.keyboard))
         window.makeKeyAndVisible()
         NotificationCenter.default.addObserver(
             self, selector: #selector(keyboardCameUp), name: UIResponder.keyboardDidShowNotification, object: nil)
@@ -75,23 +80,34 @@ import Testing
 
     /// The cursor is on the page's visible part, above the keyboard.
     var cursorIsInSight: Bool {
-        guard let field, let cursor = field.selectedTextRange?.end,
-            let page = sequence(first: field.superview, next: \.?.superview).lazy.compactMap({ $0 as? UIScrollView })
-                .first
-        else { return false }
-        return page.bounds.inset(by: page.adjustedContentInset).contains(
-            field.convert(field.caretRect(for: cursor), to: page))
+        guard let field, let cursor = field.selectedTextRange?.end else { return false }
+        return isInSight(field.caretRect(for: cursor))
     }
 
-    /// So many points under the line the cursor is on are on the page's visible part too.
-    func isInSight(under points: CGFloat) -> Bool {
-        guard let field, let cursor = field.selectedTextRange?.end,
-            let page = sequence(first: field.superview, next: \.?.superview).lazy.compactMap({ $0 as? UIScrollView })
-                .first
+    /// So is the end of the words.
+    var endIsInSight: Bool {
+        guard let field else { return false }
+        return isInSight(field.caretRect(for: field.endOfDocument))
+    }
+
+    /// The chips under the last line, who it's about and its dates, are there too.
+    var rowIsInSight: Bool {
+        guard let field, let last = field.page.lines.last?.id, let top = field.chipsTop(last),
+            let height = field.rooms[last], height >= 26
         else { return false }
-        let foot = field.caretRect(for: cursor).maxY + points
-        return field.convert(CGPoint(x: 0, y: foot), to: page).y
-            <= page.bounds.inset(by: page.adjustedContentInset).maxY + 0.5
+        return isInSight(CGRect(x: 0, y: top, width: 1, height: height))
+    }
+
+    private func isInSight(_ part: CGRect) -> Bool {
+        guard let field, let scroll else { return false }
+        // Rounding: two sums of the same heights can end a hair apart.
+        return scroll.bounds.inset(by: scroll.adjustedContentInset).insetBy(dx: 0, dy: -0.01)
+            .contains(field.convert(part, to: scroll))
+    }
+
+    /// What scrolls the page.
+    var scroll: UIScrollView? {
+        sequence(first: field?.superview, next: \.?.superview).lazy.compactMap { $0 as? UIScrollView }.first
     }
 
     /// Opens a new note's page as the app does, with the keyboard first.

@@ -1,5 +1,5 @@
-// Times in another place (specs/010-nudge-agent, "Times in another place"): Tim, in California, wanted to call Rachel
-// "before 12 AM for her", in Philly (staging, 2026-12-22). Code knows the time zones of the places people name most, and
+// Times in another place (specs/010-nudge-agent, "Times in another place"): say you're in California and want to call
+// Ingrid, in Miami, before midnight for her. Code knows the time zones of the places people name most, and
 // works out every time in them, so the model never does the sums for a card. Pure: plain values in and out.
 import { addDays } from "./today.js";
 import { localAt, momentOf, promiseMoment } from "./reminders.js";

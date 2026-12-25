@@ -6,17 +6,22 @@ public struct PromiseRow: View {
     let title: String
     let detail: String
     let people: [Bubble.Person]
+    let repeats: String?
     let action: (() -> Void)?
 
     /// - Parameters:
     ///   - title: what, with who ("Dinner with Noah").
     ///   - detail: the kind and the time ("Meet up · 7 PM").
     ///   - people: the friends on it, the first leading. At most three photos show.
+    ///   - repeats: how often it comes back ("Every Tue"), for VoiceOver; the row shows the repeat icon. Nil: it doesn't.
     ///   - action: opens its card; nil while there's nothing to open.
-    public init(title: String, detail: String, people: [Bubble.Person], action: (() -> Void)? = nil) {
+    public init(
+        title: String, detail: String, people: [Bubble.Person], repeats: String? = nil, action: (() -> Void)? = nil
+    ) {
         self.title = title
         self.detail = detail
         self.people = people
+        self.repeats = repeats
         self.action = action
     }
 
@@ -30,13 +35,13 @@ public struct PromiseRow: View {
 
     private var card: some View {
         HStack(spacing: NudgeSpace.m) {
-            faces
+            RowFaces(people: people, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(2)
                 Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
             }
             Spacer(minLength: NudgeSpace.s)
-            Stamp(kind: .promise, tint: NudgeColor.maroon)
+            RepeatMarked(repeats: repeats != nil) { Stamp(kind: .promise, tint: NudgeColor.maroon) }
         }
         .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
         .frame(minHeight: 64)
@@ -47,20 +52,58 @@ public struct PromiseRow: View {
         .accessibilityElement(children: .ignore)
         // Every name, since the title shortens several to "Sam +2".
         .accessibilityLabel(
-            [title, detail, people.count > 1 ? PersonChip(people).spokenNames : nil].compactMap(\.self).joined(
-                separator: ", "))
+            [title, detail, people.count > 1 ? PersonChip(people).spokenNames : nil, repeats].compactMap(\.self)
+                .joined(separator: ", "))
     }
+}
 
-    private var faces: some View {
+/// The friends on a row of Coming up: up to three photos, overlapped, the first on top.
+struct RowFaces: View {
+    let people: [Bubble.Person]
+    let size: CGFloat
+
+    var body: some View {
         let shown = people.prefix(3)
-        return HStack(spacing: -14) {
+        HStack(spacing: -14) {
             ForEach(Array(shown.enumerated()), id: \.offset) { index, person in
-                PersonPhoto(name: person.name, photo: person.photo, size: 40)
+                PersonPhoto(name: person.name, photo: person.photo, size: size)
                     .overlay {
                         if shown.count > 1 { Circle().strokeBorder(NudgeColor.paper, lineWidth: 1.5) }
                     }
                     .zIndex(Double(shown.count - index))
             }
+        }
+    }
+}
+
+/// The bell where a friend's face would be, for something that's just for you.
+struct JustMeBell: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "bell").font(NudgeFont.label).foregroundStyle(NudgeColor.inkSoft)
+            .frame(width: size, height: size).background(NudgeColor.field, in: Circle())
+    }
+}
+
+/// The end of a day's row, with "this one repeats" beside its stamp or bell (spec 016, rule 9). The row says how often to
+/// VoiceOver.
+private struct RepeatMarked<Mark: View>: View {
+    let repeats: Bool
+    @ViewBuilder let mark: Mark
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // At the largest sizes it goes over the stamp or bell: beside it, it would take the words' room.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: NudgeSpace.s))
+            : AnyLayout(HStackLayout(spacing: NudgeSpace.m))
+        layout {
+            if repeats {
+                Image(systemName: "repeat").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+            }
+            mark
         }
     }
 }
@@ -107,20 +150,24 @@ public struct ReminderAheadRow: View {
     let detail: String
     let nextPing: String?
     let person: Bubble.Person?
+    let repeats: String?
     let action: (() -> Void)?
 
     /// - Parameters:
     ///   - detail: "For Noah", or "Just me".
     ///   - nextPing: "9 AM", or "Fri 9 AM" when it's on another day; nil when no ping is left.
     ///   - person: the friend whose face shows; nil for Just me.
+    ///   - repeats: how often it comes back ("Every day"), for VoiceOver; the row shows the repeat icon. Nil: it doesn't.
     ///   - action: opens its card; nil while there's nothing to open.
     public init(
-        what: String, detail: String, nextPing: String?, person: Bubble.Person?, action: (() -> Void)? = nil
+        what: String, detail: String, nextPing: String?, person: Bubble.Person?, repeats: String? = nil,
+        action: (() -> Void)? = nil
     ) {
         self.what = what
         self.detail = detail
         self.nextPing = nextPing
         self.person = person
+        self.repeats = repeats
         self.action = action
     }
 
@@ -137,20 +184,23 @@ public struct ReminderAheadRow: View {
             if let person {
                 PersonPhoto(name: person.name, photo: person.photo, size: 40)
             } else {
-                Image(systemName: "bell").font(NudgeFont.label).foregroundStyle(NudgeColor.inkSoft)
-                    .frame(width: 40, height: 40).background(NudgeColor.field, in: Circle())
+                JustMeBell(size: 40)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(what).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(2)
                 Text(detail).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
             }
             Spacer(minLength: NudgeSpace.s)
-            if let nextPing {
-                HStack(spacing: 4) {
-                    Image(systemName: "bell.fill").font(NudgeFont.caption)
-                    Text(nextPing).font(NudgeFont.caption)
+            if nextPing != nil || repeats != nil {
+                RepeatMarked(repeats: repeats != nil) {
+                    if let nextPing {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bell.fill").font(NudgeFont.caption)
+                            Text(nextPing).font(NudgeFont.caption)
+                        }
+                        .foregroundStyle(NudgeColor.inkSoft).fixedSize()
+                    }
                 }
-                .foregroundStyle(NudgeColor.inkSoft).fixedSize()
             }
         }
         .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
@@ -159,7 +209,8 @@ public struct ReminderAheadRow: View {
         .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.row))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            ["Reminder", what, detail, nextPing.map { "pings \($0)" }].compactMap(\.self).joined(separator: ", "))
+            ["Reminder", what, detail, nextPing.map { "pings \($0)" }, repeats].compactMap(\.self)
+                .joined(separator: ", "))
     }
 }
 
