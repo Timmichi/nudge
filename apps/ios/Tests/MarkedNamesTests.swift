@@ -106,6 +106,32 @@ import UIKit
         #expect(await eventually { field.text.hasPrefix("Dinxner") && heavy(field) == ["Sam Lee"] })
     }
 
+    /// Break: the name losing its mark, and the line moving, each time iOS offers words in grey after the cursor. Or the
+    /// offered words losing their own look.
+    @Test func theNameStaysMarkedWhileIOSOffersWords() async throws {
+        let (written, field, window) = try await picked()
+        defer { window.isHidden = true }
+        #expect(await eventually { heavy(field) == ["Sam Lee"] })
+        let cursor = field.caretRect(for: try #require(field.selectedTextRange).end)
+        field.setMarkedText(" at noon", selectedRange: NSRange(location: 0, length: 0))
+        #expect(await eventually { written.words.text == "Dinner with Sam Lee on Sunday at noon" })
+        let words = field.textStorage
+        let offered = words.attributedSubstring(from: NSRange(location: 29, length: 8))
+        // As the field does by itself: its one look back over the words you typed.
+        let typed = NSRange(location: 0, length: 29)
+        let plain = try #require(words.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
+        words.beginEditing()
+        words.addAttribute(.font, value: plain, range: typed)
+        words.removeAttribute(.kern, range: typed)
+        words.endEditing()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(field.markedTextRange != nil, "iOS should still offer them")
+        #expect(heavy(field) == ["Sam Lee"])
+        #expect(field.caretRect(for: try #require(field.selectedTextRange).end) == cursor, "The line should stay put")
+        #expect(try #require(tags(in: window)).width > 0)
+        #expect(words.attributedSubstring(from: NSRange(location: 29, length: 8)) == offered)
+    }
+
     /// Backspace after a name takes all of it, once. Break: one letter gone, the letters back as the field sends the same
     /// change a second time, or the name's tag left behind.
     @Test func backspaceTakesTheWholeName() async throws {

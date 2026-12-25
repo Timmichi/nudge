@@ -69,8 +69,7 @@ struct MarkedNames: UIViewRepresentable {
                     MainActor.assumeIsolated { self?.draw() }
                 }
             }
-            // While a keyboard builds a letter out of several keys, the words are its own, and the box may not have them yet.
-            guard field.markedTextRange == nil else {
+            guard !buildsALetter else {
                 if field.text == look.text { draw() } else { shapes.path = nil }
                 return
             }
@@ -82,11 +81,25 @@ struct MarkedNames: UIViewRepresentable {
             draw()
         }
 
+        /// The rest of a word that iOS offers in grey. It's marked text, as a letter the keyboard is still building is, but
+        /// it starts at the cursor.
+        private var offered: NSRange? {
+            guard let field, let marked = field.markedTextRange, let cursor = field.selectedTextRange,
+                field.compare(cursor.end, to: marked.start) == .orderedSame
+            else { return nil }
+            return NSRange(
+                location: field.offset(from: field.beginningOfDocument, to: marked.start),
+                length: field.offset(from: marked.start, to: marked.end))
+        }
+
+        /// While a keyboard builds a letter out of several keys, the words are its own, and the box may not have them yet.
+        private var buildsALetter: Bool { field?.markedTextRange != nil && offered == nil }
+
         /// The field puts its one look back over all the words now and then, as when the cursor moves.
         func textStorage(
             _ words: NSTextStorage, willProcessEditing: NSTextStorage.EditActions, range: NSRange, changeInLength: Int
         ) {
-            if words.string == look.text, field?.markedTextRange == nil { style(words) }
+            if words.string == look.text, !buildsALetter { style(words) }
         }
 
         /// The field takes some words later than this view does, as when a whole name is taken out: its tag goes then.
@@ -97,7 +110,7 @@ struct MarkedNames: UIViewRepresentable {
         }
 
         /// Only what's different: each change lays the words out again. Words that aren't in a name, or no longer, get back
-        /// the look the field gave them.
+        /// the look the field gave them. What iOS offers keeps its own, grey.
         private func style(_ words: NSTextStorage) {
             let all = NSRange(location: 0, length: words.length)
             let names = look.names.filter { NSMaxRange($0) <= all.length }
@@ -114,7 +127,14 @@ struct MarkedNames: UIViewRepresentable {
                 }
             }
             guard !wanted.isEqual(to: words) else { return }
-            wanted.enumerateAttributes(in: all) { attributes, range, _ in words.setAttributes(attributes, range: range)
+            let offer = NSIntersectionRange(offered ?? NSRange(), all)
+            for typed in [
+                NSRange(location: 0, length: offer.location),
+                NSRange(location: NSMaxRange(offer), length: all.length - NSMaxRange(offer)),
+            ] {
+                wanted.enumerateAttributes(in: typed) { attributes, range, _ in
+                    words.setAttributes(attributes, range: range)
+                }
             }
         }
 
