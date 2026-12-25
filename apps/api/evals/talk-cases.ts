@@ -288,21 +288,21 @@ const notStruckAgain: Case[] = [
 );
 
 // From Tim's phone, 2026-12-22 (staging): a promise saved from the chat, then a reminder asked for it while he wasn't
-// sure of the time, with Rachel in Philly and Tim in California. Nudge answered "Here's the updated plan." with a second
+// sure of the time, with Ingrid in Miami and Tim in California. Nudge answered "Here's the updated plan." with a second
 // copy of the promise, which he saved. Expected (spec 010, "Talk first", "No second copy of a saved promise", "Times
 // in another place"): talk that helps him pick a time, worked out from code's hours, and no new promise.
 const LA = "America/Los_Angeles";
-const RACHEL = [{ firstName: "Rachel" }];
-const RACHEL_PROMISE =
-  "Hey, Nudge, could you create a promise for today, where I have to call Rachel and just catch up with her about our Bible reading? We're on Luke 22.";
+const INGRID = [{ firstName: "Ingrid" }];
+const INGRID_PROMISE =
+  "Hey, Nudge, could you create a promise for today, where I have to call Ingrid and just catch up with her about our garden layout? We're on page 22.";
 const TIMS_REMINDER =
-  "Hey, Nudge, can I also get a reminder for this like 4 hours before we call? Um, I'm thinking we need a call before 12 AM. So anytime before that is good. Also, note that she's in Philly right now. So I don't want it to be too late for her. So it should be like 12 AM for her. I'm in California obviously, as you know.";
+  "Hey, Nudge, can I also get a reminder for this like 4 hours before we call? Um, I'm thinking we need a call before 12 AM. So anytime before that is good. Also, note that she's in Miami right now. So I don't want it to be too late for her. So it should be like 12 AM for her. I'm in California obviously, as you know.";
 // No promise card: the saved one can't be changed here, and a second copy is what broke.
 const noPromise = (r: Reply): Problem =>
   saying(true, "offers no new promise", () => (r.cards.some((c) => c.kind === "promise") ? "a promise card came back" : null));
-// Philly's midnight on the user's clock today ("9 PM" from California), as code reads it.
+// Miami's midnight on the user's clock today ("9 PM" from California), as code reads it.
 const midnightThere = (zone: string, today: string): RegExp => {
-  const clock = onYourClock("12 AM Philly time", today, [], zone);
+  const clock = onYourClock("12 AM Miami time", today, [], zone);
   const time = clock === null || clock === "unknown" ? undefined : clock.readings[0]?.time;
   return new RegExp(`\\b${(time === undefined ? "no time" : clockWord(time)).replace(" ", "\\s?")}`, "i");
 };
@@ -313,15 +313,15 @@ const dayNotGone = (r: Reply): Problem =>
 
 const savedPromises: Case[] = [
   chat({
-    id: "rachel-reminder-saved",
+    id: "ingrid-reminder-saved",
     group: "Saved promises",
-    friends: RACHEL,
+    friends: INGRID,
     timeZone: LA,
-    before: RACHEL_PROMISE,
+    before: INGRID_PROMISE,
     savesBefore: true,
     say: TIMS_REMINDER,
-    tone: "Talks it through: midnight in Philly is 9 PM in California, so it suggests a call time before then and a reminder 4 hours before it, and says the time and reminder are changed on the promise itself. No new promise, and it never says anything was set.",
-    check: (r, c) => [kindIs(r, "talk"), noPromise(r), says(r, "midnight in Philly on his clock", midnightThere(LA, c.today)), dayNotGone(r)],
+    tone: "Talks it through: midnight in Miami is 9 PM in California, so it suggests a call time before then and a reminder 4 hours before it, and says the time and reminder are changed on the promise itself. No new promise, and it never says anything was set.",
+    check: (r, c) => [kindIs(r, "talk"), noPromise(r), says(r, "midnight in Miami on his clock", midnightThere(LA, c.today)), dayNotGone(r)],
   }),
   chat({
     id: "saved-make-it-8",
@@ -398,26 +398,26 @@ const places: Case[] = [
   }),
 ];
 
-// Tim's phone, 2026-12-22: "Create a promise to do LeetCode with Jody at 6 pm … Create a reminder for it at 5 pm so I
+// Tim's phone, 2026-12-22: "Create a promise to practice chess with Perrin at 6 pm … Create a reminder for it at 5 pm so I
 // can just start refreshing myself" got a promise and a separate reminder card. A promise's pings are its reminders
 // (Tim's decision, 2026-12-22; spec 012, point 7): one promise card with the ping, no reminder card.
-const JODY = [{ firstName: "Jody" }, { firstName: "Noah" }];
+const PERRIN = [{ firstName: "Perrin" }, { firstName: "Noah" }];
 const noReminderCard = (r: Reply): Problem =>
   saying(true, "offers no separate reminder", () => (r.cards.some((c) => c.kind === "reminder") ? "a reminder card came back" : null));
 const ownReminder: Case[] = [
   chat({
-    id: "leetcode-ping-at-5",
+    id: "chess-ping-at-5",
     group: "A promise's own reminder",
-    friends: JODY,
-    say: "Create a promise to do LeetCode with Jody at 6 pm tomorrow. Create a reminder for it at 5 pm so I can just start refreshing myself on those concepts",
-    check: (r, c) => [cardCount(r, 1), noReminderCard(r), hasCard(r, "promise", { friends: ["Jody"], day: [addDays(c.today, 1)], time: "18:00", pings: [[addDays(c.today, 1), "17:00"]] })],
+    friends: PERRIN,
+    say: "Create a promise to practice chess with Perrin at 6 pm tomorrow. Create a reminder for it at 5 pm so I can just start refreshing myself on those openings",
+    check: (r, c) => [cardCount(r, 1), noReminderCard(r), hasCard(r, "promise", { friends: ["Perrin"], day: [addDays(c.today, 1)], time: "18:00", pings: [[addDays(c.today, 1), "17:00"]] })],
   }),
   chat({
-    id: "leetcode-ping-2-hours",
+    id: "chess-ping-2-hours",
     group: "A promise's own reminder",
-    friends: JODY,
-    say: "Hey create a promise to do LeetCode with Jody at 6 pm tomorrow. Create a reminder for it 2 hours before so I can start refreshing myself on those concepts",
-    check: (r, c) => [cardCount(r, 1), noReminderCard(r), hasCard(r, "promise", { friends: ["Jody"], time: "18:00", pings: [[addDays(c.today, 1), "16:00"]] })],
+    friends: PERRIN,
+    say: "Hey create a promise to practice chess with Perrin at 6 pm tomorrow. Create a reminder for it 2 hours before so I can start refreshing myself on those openings",
+    check: (r, c) => [cardCount(r, 1), noReminderCard(r), hasCard(r, "promise", { friends: ["Perrin"], time: "18:00", pings: [[addDays(c.today, 1), "16:00"]] })],
   }),
   // Another thing on the plan's own day keeps its words (from /code-review): a ping has none.
   chat({

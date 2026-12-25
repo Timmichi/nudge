@@ -151,11 +151,11 @@ const fromTimsPhone: Case[] = [
     check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], unknown: [], day: sun(c), what: /Jeun/ })],
   }),
   chat({
-    id: "rachel-heart",
+    id: "ingrid-heart",
     group: "From Tim's phone",
-    say: "dinner with rachel friday",
-    friends: [{ firstName: "Noah" }, { firstName: "Rachel ❤️" }, { firstName: "Ana" }],
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Rachel ❤️"], unknown: [], day: fri(c), what: /^(?!.*❤)/u })],
+    say: "dinner with ingrid friday",
+    friends: [{ firstName: "Noah" }, { firstName: "Ingrid ❤️" }, { firstName: "Ana" }],
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Ingrid ❤️"], unknown: [], day: fri(c), what: /^(?!.*❤)/u })],
   }),
   chat({
     id: "mikey",
