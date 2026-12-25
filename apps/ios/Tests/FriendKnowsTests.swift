@@ -34,7 +34,7 @@ import Testing
         #expect(knows.items.map(\.text) == ["Noah's sister is Lena", "Noah doesn't drink", "You mostly text Noah"])
         #expect(
             knows.items.map(\.source) == [
-                "From your note, Tue Nov 24", "Added by you · from your note, Thu Nov 19", "From your last 90 days",
+                "From your note, Tue Nov 24", "Added by you, Thu Nov 19", "From your last 90 days",
             ])
     }
 

@@ -90,9 +90,9 @@ import os
         }
     }
 
-    /// "From your note, Tue Nov 24", or "Added by you · from your note, Tue Nov 24".
+    /// "From your note, Tue Nov 24", or "Added by you, Tue Nov 24".
     private static func source(_ fact: Fact) -> String {
         let day = NotePage.Line.LineDate.format(fact.day, "EEE MMM d")
-        return fact.byYou ? "Added by you · from your note, \(day)" : "From your note, \(day)"
+        return fact.byYou ? "Added by you, \(day)" : "From your note, \(day)"
     }
 }
