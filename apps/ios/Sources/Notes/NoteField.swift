@@ -191,8 +191,6 @@ final class NoteTextView: UITextView, UITextViewDelegate {
                 spaceLines()
                 makeRoom()
             }
-            // Temporary, to see what moves the page.
-            NSLog("%@", "NOTESCROLL rooms follows=\(follows) animating=\(scroll?.isScrollAnimating ?? false)")
             if follows { showBelowNext() }
         }
     }
@@ -260,10 +258,6 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         delegate = nil
         change()
         delegate = self
-        // Temporary, to see what moves the page.
-        if let scroll, let page, scroll.contentOffset != page {
-            NSLog("%@", "NOTESCROLL kept \(page.y), iOS wanted \(scroll.contentOffset.y)")
-        }
         if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
     }
 
@@ -375,9 +369,6 @@ final class NoteTextView: UITextView, UITextViewDelegate {
 
     /// Keeps the line you write on above the mic and Done, and its chips too when there's room for both.
     private func showBelow(animated: Bool) {
-        // Temporary, to see what moves the page.
-        let from = Thread.callStackSymbols.dropFirst().prefix(8).joined(separator: " | ")
-        NSLog("%@", "NOTESCROLL showBelow animated=\(animated) at=\(selectedRange.location) from=\(from)")
         guard isFirstResponder, let scroll, let cursor = selectedTextRange, cursor.isEmpty else { return }
         let line = caretRect(for: cursor.end)
         let room = scroll.bounds.inset(by: scroll.adjustedContentInset).height
