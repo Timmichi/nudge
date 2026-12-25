@@ -66,6 +66,8 @@ struct ChatSheet: View {
     @State private var knowsShown = false
     /// The cards from days before that were tapped open, from their one line.
     @State private var opened: Set<UUID> = []
+    /// The height of the box you write in, on its own.
+    @State private var writingHeight: CGFloat = 0
     /// The chat's visible height between the header and the box.
     @State private var height: CGFloat = 0
     /// The height the newest exchange fills: `height`, but smaller only once the chat has made room for the keyboard.
@@ -85,6 +87,7 @@ struct ChatSheet: View {
                 .opacity(wiped ? 0 : 1)
                 .safeAreaBar(edge: .top) { header.background { barTaps } }
                 .safeAreaBar(edge: .bottom) { bottom.background { barTaps } }
+                .overlay(alignment: .bottom) { mentionList }
         }
         // While a tray is in the keyboard's place the chat keeps its space itself (`bottom`): with the keyboard's own
         // still there as it went down, the box leapt up by its height and came back.
@@ -357,6 +360,7 @@ struct ChatSheet: View {
     /// while a tray is open they keep their place under it, so nothing above moves.
     private var bottom: some View {
         let typed = store.edit?.typed == true
+        let covered = typed || listed != nil
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 // Back to the newest at the row's right end (spec 010); hidden with the row while the box is an editor.
@@ -365,13 +369,13 @@ struct ChatSheet: View {
                     latest: LatestPill(shown: latest.shown, newCount: latest.newCount) { toNewest += 1 },
                     onPromise: onPromise, onReminder: onReminder, onNote: onNote
                 )
-                .opacity(typed ? 0 : 1)
-                .allowsHitTesting(!typed)
+                .opacity(covered ? 0 : 1)
+                .allowsHitTesting(!covered)
                 // Under a tray their glass lit up as a finger took its ×.
                 .environment(\.nudgeGlassReacts, store.edit == nil)
-                .accessibilityHidden(typed)
+                .accessibilityHidden(covered)
                 // Gone before the editor is over them: fading as it came, they showed through it.
-                .animation(typed ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: typed)
+                .animation(covered ? .easeOut(duration: 0.1) : NudgeMotion.settle, value: covered)
                 if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
@@ -379,7 +383,14 @@ struct ChatSheet: View {
                 } else {
                     ActionBox(
                         text: boxWords, listening: false, onSoftPage: true, typing: $typing, onSpeak: speak,
-                        onSend: send, tallest: 160, editing: editor, onStop: store.cooking ? { store.stop() } : nil)
+                        onSend: send, tallest: 160, editing: editor, onStop: store.cooking ? { store.stop() } : nil,
+                        names: store.words.marks.map(\.range), cursor: editor == nil ? $store.cursor : nil
+                    )
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        writingHeight = $0
+                    }
                 }
             }
             .padding(NudgeChrome.keyboardInset)
@@ -402,9 +413,29 @@ struct ChatSheet: View {
         }
     }
 
+    /// Who's listed over the chips as you type @ (specs/015-notes, "Picking a friend with @").
+    private var listed: MentionedText.Listed? {
+        guard typing, store.edit == nil else { return nil }
+        return store.words.listed(at: store.cursor, among: friends.all, atMost: ChatCalls.friendsPicked)
+    }
+
+    /// The list on @, right over the box. Laid over the whole chat, as the tray is: what reaches out of the bar the box is
+    /// in gets no taps.
+    @ViewBuilder private var mentionList: some View {
+        if let listed {
+            MentionPicker(
+                words: $store.words, cursor: $store.cursor, listed: listed, friends: friends.all, photos: photos,
+                onSoftPage: true, tallest: height
+            )
+            .padding(.horizontal, NudgeChrome.keyboardInset)
+            .padding(.bottom, writingHeight + 2 * NudgeChrome.keyboardInset)
+            .offset(y: toRise)
+        }
+    }
+
     /// What the box types: your message, or the open words or Details of a card.
     private var boxWords: Binding<String> {
-        guard store.edit?.typed == true else { return $store.draft }
+        guard store.edit?.typed == true else { return $store.words.typed(cursor: $store.cursor) }
         return Binding {
             store.editWords
         } set: {
