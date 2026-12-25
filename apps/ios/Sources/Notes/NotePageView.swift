@@ -32,10 +32,23 @@ struct NotePageView: View {
     @State private var tray: NoteLineTray.Pick?
     /// How far under the words the row of who it's about and its dates ends.
     @State private var below: CGFloat = 0
+    /// What Edit scrolls to the foot of: the words, or the row under them.
+    private enum Part { case words, row }
 
     var body: some View {
-        ScrollView {
-            content.padding(.horizontal, NudgeChrome.headerSide).padding(.bottom, NudgeSpace.xxl)
+        ScrollViewReader { page in
+            ScrollView {
+                content.padding(.horizontal, NudgeChrome.headerSide).padding(.bottom, NudgeSpace.xxl)
+            }
+            // Edit on a long note grows with its last line and the row under it over the keyboard, where you go on. Only
+            // the line when there's no room for both.
+            .onScrollGeometryChange(for: [CGFloat].self) {
+                [$0.contentSize.height, $0.containerSize.height]
+            } action: { _, now in
+                guard let field = keyboard.field(for: store) else { return }
+                let line = field.font?.lineHeight ?? 0
+                page.scrollTo(line + below <= now[1] ? Part.row : .words, anchor: .bottom)
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .pageBar(side: NudgeSpace.page, top: NudgeSpace.s, bottom: NudgeSpace.l) {
@@ -138,10 +151,14 @@ struct NotePageView: View {
                 .animation(NudgeMotion.settle, value: store.isSaved)
             NoteField(page: store, typing: $typing, keyboard: keyboard, grown: grown, below: below)
                 .limited(words, to: limit)
+                .id(Part.words)
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 LimitCounter(text: store.text, limit: limit)
                 about
             }
+            // As much as iOS leaves under a cursor.
+            .padding(.bottom, 3)
+            .id(Part.row)
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
             } action: {
