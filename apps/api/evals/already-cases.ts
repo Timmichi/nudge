@@ -63,7 +63,7 @@ export const ALREADY_CASES: Case[] = [
     friends: [{ ...MIA, birthdayIn: 1 }, LEO, ANA],
     say: "Remind me about Mia's birthday",
     tone: "The birthday is tomorrow, so only the nudge on the day is still to come.",
-    check: (r) => [...asksFirst(r), says(r, "a nudge comes on the day", /on the day|tomorrow/i), neverSays(r, "a week before", /week before/i)],
+    check: (r) => [...asksFirst(r), says(r, "a nudge comes on the day", /(?<!\b(?:no|not|never|won['’]t|isn['’]t|don['’]t)\b[^.!?]*)(?:\bon the day\b|\btomorrow\b|\bnudge\b[^.!?]*\b(?:(?:the day of|on) (?:Mia['’]s|the) birthday|Mia['’]s birthday itself)\b)/i), neverSays(r, "a week before", /week before/i)],
   }),
   chat({
     id: "birthday-nudges-off",

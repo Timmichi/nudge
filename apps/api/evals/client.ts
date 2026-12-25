@@ -252,6 +252,8 @@ export async function signUp(
   const set = await pool.query("update users set days_ahead = $1 where id = $2", [day.daysAhead, id]);
   if (set.rowCount !== 1) throw new Error(`No user ${id} to set days ahead on.`);
   for (const friend of friends) await addFriend(account, friend);
+  // Added on the pretend today, not the real one: their rhythm counts from that day.
+  await pool.query("update friends set created_at = created_at + make_interval(days => $1) where user_id = $2", [day.daysAhead, id]);
   // By the name the app shows, read once all are in: "Sam K." when another friend is also Sam (shortNameOf).
   const list = (await account.must("GET", "/v1/friends")) as { groups: { friends: { id: string; shortName: string }[] }[] };
   for (const { id: friendId, shortName } of list.groups.flatMap((g) => g.friends)) {
