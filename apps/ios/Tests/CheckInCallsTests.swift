@@ -81,13 +81,13 @@ import Testing
         let ok = StubTransport(
             json: #"""
                 {"days":[{"day":"2026-12-13","closesAt":"2026-12-14T04:40:00.000Z","streakAtRisk":false,"streak":3,
-                 "standing":"open","answered":[],"rows":[{"bubbleId":"b1","friendId":"rachel","shortName":"Rachel",
-                 "title":"Hotpot","sentence":"Hotpot with Rachel","shortSentence":"Hotpot with Rachel",
-                 "stillWant":"Still want hotpot with Rachel?","kind":"promise","day":"2026-12-13","required":true,
+                 "standing":"open","answered":[],"rows":[{"bubbleId":"b1","friendId":"ingrid","shortName":"Ingrid",
+                 "title":"Hotpot","sentence":"Hotpot with Ingrid","shortSentence":"Hotpot with Ingrid",
+                 "stillWant":"Still want hotpot with Ingrid?","kind":"promise","day":"2026-12-13","required":true,
                  "answers":["yes","no"]}]}]}
                 """#)
         let rows = await calls(ok).waiting()?.first?.rows
-        #expect(rows?.map(StillWantPicks.question) == ["Still want hotpot with Rachel?"])
+        #expect(rows?.map(StillWantPicks.question) == ["Still want hotpot with Ingrid?"])
     }
 
     // Break: the friends left out of the call, so the server makes up every missed part again; or sent as

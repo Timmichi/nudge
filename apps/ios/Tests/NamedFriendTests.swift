@@ -66,11 +66,11 @@ import Testing
 
     // Break: a friend saved with an emoji or an accent never found, or one of only emoji found everywhere.
     @Test func namesAsPeopleSaveThem() {
-        let rachel = Self.friend("Rachel ❤️")
+        let ingrid = Self.friend("Ingrid ❤️")
         let jose = Self.friend("José")
         let mary = Self.friend("Mary Jane", "Watson")
         let dog = Self.friend("🐶")
-        #expect(only("Call Rachel", [rachel, dog]) == rachel.id)
+        #expect(only("Call Ingrid", [ingrid, dog]) == ingrid.id)
         #expect(only("call jose", [jose, dog]) == jose.id)
         #expect(only("Call Mary Jane", [mary]) == mary.id)
         #expect(only("Walk the 🐶", [dog]) == nil)

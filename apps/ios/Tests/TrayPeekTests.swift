@@ -7,7 +7,7 @@ import Testing
 /// its tail pointing nowhere near the mark). Break: the tail missing the mark, the bubble covering the row's words, or
 /// the bubble running off the side for a mark near the right edge.
 struct TrayPeekTests {
-    /// A tray 370 wide; a row at the top with its mark after "10:32 AM · Rachel ·".
+    /// A tray 370 wide; a row at the top with its mark after "10:32 AM · Ingrid ·".
     private let width: CGFloat = 370
     private let row = CGRect(x: 0, y: 100, width: 370, height: 52)
     private let mark = CGRect(x: 178, y: 128, width: 22, height: 16)
