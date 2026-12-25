@@ -1,11 +1,13 @@
 import XCTest
 
 /// Picking a friend with @ (specs/015-notes, "Picking a friend with @"), run by hand with the "Nudge Journeys" scheme
-/// against `pnpm dev`, like SignInJourneyTests. No AI key needed: it doesn't wait for Nudge's answer.
+/// against `pnpm dev`, like SignInJourneyTests. The server has no AI key, so Nudge can't answer and the chat puts your words
+/// back in its box.
 final class MentionJourneyTests: XCTestCase {
     /// @ in Today's box lists your friends; "sa" leaves the two Sams, with last names; a tap puts Sam Lee's name in the
-    /// box, and the message in the chat says it. The same in the chat's own box. Break: no list, a list the tap goes
-    /// through, the letters after the @ left behind, or the keyboard going down.
+    /// box, and the message in the chat says it. The words that come back still have him picked, and the same works in the
+    /// chat's own box. Break: no list, a list the tap goes through, the letters after the @ left behind, the pick lost when
+    /// the words come back, or the keyboard going down.
     @MainActor
     func testPickingAFriendInBothBoxes() throws {
         let app = XCUIApplication()
@@ -30,18 +32,24 @@ final class MentionJourneyTests: XCTestCase {
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Dinner with Sam Lee'")).firstMatch.exists)
         app.buttons["Allow"].tap()
 
-        let chatBox = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Tell Nudge anything…"))
-            .firstMatch
-        XCTAssertTrue(chatBox.waitForExistence(timeout: 10))
-        chatBox.tap()
-        pick(typed: "Lunch with ", chatBox, app, named: "chat")
+        // Today's box, under the chat, still has the space after the name.
+        let chatBox = app.textFields.matching(NSPredicate(format: "value == 'Dinner with Sam Lee'")).firstMatch
+        XCTAssertTrue(chatBox.waitForExistence(timeout: 10), "The words come back when Nudge can't answer")
+        // Right of the words: the cursor goes after them.
+        chatBox.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.25)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.keyboards.keys["delete"].firstMatch.tap()
+        XCTAssertEqual(box.value as? String, "Dinner with ", "The name that came back is still picked")
+        pick(typed: "", after: "Dinner with ", box, app, named: "chat")
         app.keyboards.keys["delete"].firstMatch.tap()
         app.keyboards.keys["delete"].firstMatch.tap()
-        XCTAssertEqual(chatBox.value as? String, "Lunch with ", "Backspace takes the whole name")
+        XCTAssertEqual(box.value as? String, "Dinner with ", "Backspace takes the whole name")
     }
 
     @MainActor
-    private func pick(typed words: String, _ box: XCUIElement, _ app: XCUIApplication, named name: String) {
+    private func pick(
+        typed words: String, after before: String = "", _ box: XCUIElement, _ app: XCUIApplication, named name: String
+    ) {
         app.typeText(words + "@")
         let list = app.descendants(matching: .any)["Friends"].firstMatch
         XCTAssertTrue(app.buttons["Sam Lee"].waitForExistence(timeout: 3), "@ should list your friends")
@@ -53,7 +61,7 @@ final class MentionJourneyTests: XCTestCase {
         attachScreenshot(named: "\(name)-2-sa")
         app.buttons["Sam Lee"].tap()
         XCTAssertTrue(app.buttons["Sam Ortiz"].waitForNonExistence(timeout: 3), "The list closes")
-        XCTAssertEqual(box.value as? String, words + "Sam Lee ")
+        XCTAssertEqual(box.value as? String, before + words + "Sam Lee ")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "The keyboard stays up")
         attachScreenshot(named: "\(name)-3-picked")
     }
