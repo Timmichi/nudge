@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { timedMessage } from "./speed.js";
 import { CONSENT_VERSION } from "../src/modules/me/users.js";
+import { addDays } from "../src/rules/today.js";
 
 export interface Card {
   kind: "promise" | "reminder" | "note";
@@ -75,6 +76,14 @@ export const FRIENDS = ["Noah", "Jeun", "Sam", "Priya", "Mom", "Ana"];
 export interface NewFriend {
   firstName: string;
   lastName?: string;
+  // Every 2 weeks when left out.
+  rhythmDays?: number;
+  // Their next birthday, in days from the case's today; none saved when left out.
+  birthdayIn?: number;
+  // false: birthday nudges are switched off for them.
+  birthdayNudges?: false;
+  // On a break from them, for that many days.
+  breakFor?: number;
 }
 export const TIME_ZONE = "America/New_York";
 
@@ -216,6 +225,16 @@ function openCard(card: Card & { kind: "promise" | "reminder" }) {
   };
 }
 
+// Adds a friend as the app does, then sets what the case has on their page.
+async function addFriend(account: Account, { birthdayIn, birthdayNudges, breakFor, ...friend }: NewFriend): Promise<void> {
+  const daysOn = (days: number): string => addDays(account.today(), days);
+  const [, month, day] = birthdayIn === undefined ? [] : daysOn(birthdayIn).split("-").map(Number);
+  const added = await account.must("POST", "/v1/friends", { rhythmDays: 14, ...friend, ...(month === undefined ? {} : { birthday: { month, day } }) });
+  const path = `/v1/friends/${added.id as string}`;
+  if (birthdayNudges === false) await account.must("PATCH", path, { birthdayNudges });
+  if (breakFor !== undefined) await account.must("PUT", `${path}/break`, { until: daysOn(breakFor) });
+}
+
 // A new account as the app makes one: signed in, PUT /v1/me with its time zone, the friends added (rhythm every 2
 // weeks, from "How close are you?"; FRIENDS unless a case names others), and Allow tapped on the consent sheet.
 export async function signUp(
@@ -234,7 +253,7 @@ export async function signUp(
   // Pretend days, as staging's Next day sets them: the Mac's API reads them (APP_ENV=local), so its today is the same.
   const set = await pool.query("update users set days_ahead = $1 where id = $2", [day.daysAhead, id]);
   if (set.rowCount !== 1) throw new Error(`No user ${id} to set days ahead on.`);
-  for (const friend of friends) await account.must("POST", "/v1/friends", { ...friend, rhythmDays: 14 });
+  for (const friend of friends) await addFriend(account, friend);
   // By the name the app shows, read once all are in: "Sam K." when another friend is also Sam (shortNameOf).
   const list = (await account.must("GET", "/v1/friends")) as { groups: { friends: { id: string; shortName: string }[] }[] };
   for (const { id: friendId, shortName } of list.groups.flatMap((g) => g.friends)) {

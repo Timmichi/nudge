@@ -7,12 +7,13 @@ import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
 import type { NoteBin } from "./deleted.js";
 import type { NoteList } from "./list.js";
-import { BadRequest, NewLines, NotSaved, PageLine } from "./page-routes.js";
+import { BadRequest, NewLines, NotSaved, PageLine, WontUse } from "./page-routes.js";
 import type { PageSaver } from "./save-page.js";
 
 const NoteId = z.object({ id: z.uuid() });
-// A note: the day is only its label. `version` goes back with the next save.
-const Note = z.object({ id: z.string(), day: z.string(), version: z.string().nullable(), lines: z.array(PageLine) });
+// A note: the day is only its label. `version` goes back with the next save. `wontUse`: the whole note is marked "Nudge won't
+// use this", lines added later too.
+const Note = z.object({ id: z.string(), day: z.string(), version: z.string().nullable(), wontUse: WontUse, lines: z.array(PageLine) });
 const SavedNote = Note.extend({
   // A new or changed line has words about suicide or self-harm, or any line does when the same words are sent again (a
   // lost answer). The line is saved. The app shows the crisis card once, for a line it hadn't heard about.

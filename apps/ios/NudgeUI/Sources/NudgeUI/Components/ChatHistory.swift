@@ -52,7 +52,7 @@ public struct ChatCardLine: View {
 
     /// - Parameters:
     ///   - saved: it was saved: its status in maroon with a tick. False: quiet.
-    ///   - status: "Promised", "Reminder set", "Added to today's note", or "Not saved".
+    ///   - status: "Promised", "Reminder set", "Added to your notes", or "Not saved".
     ///   - words: what it was: "Dinner with Priya", "Reminder · Get Priya a card". Long ones shorten, never `when`.
     ///   - when: its day and time, "Sat 26, 7 PM"; empty when it has none.
     public init(

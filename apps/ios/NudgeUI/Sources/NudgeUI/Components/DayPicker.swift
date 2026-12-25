@@ -40,6 +40,17 @@ public enum LocalDay {
         return date.formatted(style)
     }
 
+    /// The day of the week `day` is, counted as the API counts it: 0 is Sunday, 6 Saturday.
+    static func weekday(_ day: String) -> Int {
+        date(day).map { calendar.component(.weekday, from: $0) - 1 } ?? 0
+    }
+
+    /// "Monday" for 1, for VoiceOver.
+    static func weekdayName(_ weekday: Int) -> String { calendar.weekdaySymbols[weekday] }
+
+    /// The day's number in its month: 22 for "2026-12-22".
+    static func dayOfMonth(_ day: String) -> Int { Int(day.suffix(2)) ?? 1 }
+
     /// The first day of the month `day` is in.
     static func startOfMonth(_ day: String) -> String { String(day.prefix(8)) + "01" }
 
@@ -59,6 +70,18 @@ public enum LocalDay {
         guard let date = date(day) else { return [] }
         let back = (calendar.component(.weekday, from: date) - calendar.firstWeekday + 7) % 7
         return (0..<7).map { adding($0 - back, to: day) }
+    }
+}
+
+/// The letters over a month's days, Monday first.
+struct WeekdayLetters: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
+                Text(letter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -129,12 +152,7 @@ public struct DayPicker: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             header
-            HStack(spacing: 0) {
-                ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, letter in
-                    Text(letter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
+            WeekdayLetters()
             if folded { weekRow } else { monthRows }
             list
         }

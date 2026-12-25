@@ -9,8 +9,8 @@ why: `docs/history.md`, 2026-12-16.
 
 1. **＋ Promise, ＋ Reminder and ＋ Note sit above the action bar on Today all the time.** They're the chips the box
    already shows when you type, so opening the box doesn't move them. While a bubble is held they go with the action
-   bar's row. ＋ Note says "Notes are coming soon" until notes are built (F8), as ＋ Reminder does until F11. Other
-   tabs keep the orb; the chips show there only above the box.
+   bar's row. ＋ Reminder opens the reminder card (spec 012) and ＋ Note a blank note (spec 015), there, over the box
+   and in the chat. Other tabs keep the orb; the chips show there only above the box.
 2. **The New promise sheet opens on "Who's it for?"** at full height, with the keyboard up and the cursor in the big
    title. Under it a row of faces: your friends in the Friends tab's order (Needs you, This week,
    everyone else, then those taking a break). With nothing typed no face has a ring, so nobody looks picked already

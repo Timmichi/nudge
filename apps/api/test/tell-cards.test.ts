@@ -20,6 +20,8 @@ const context = {
   places: [],
   names: [],
   yours: [],
+  // Noah's birthday is saved: Sat Aug 30 2031 is the next.
+  birthdays: [{ friendId: NOAH, names: ["Noah"], next: "2031-08-30" }],
 };
 // A person as Nudge gives them: the name as written, the friend's ref, or the refs it's between.
 const who = (name: string, friend: string | null = null, between: string[] = []): PersonForm => ({ name, friend, between });
@@ -407,6 +409,84 @@ describe("days from a saved note", () => {
       happensOn: "2031-07-28",
       pings: [{ day: "2031-07-28", time: "09:00" }],
     });
+  });
+});
+
+describe("a birthday on a card", () => {
+  const untimed = (day: string, dayAsDate = "") => ({ day, dayAsDate, time: null, timeWords: "" });
+  const forNoah = { ...reminder, what: "Noah's birthday", friend: who("Noah", "f1") };
+  const twoWeeksBefore = { happensOn: "2031-08-30", pings: [{ day: "2031-08-16", time: "09:00" }], needed: [], friendId: NOAH };
+
+  // Spec 010, "Say what Nudge already does, then ask" (Tim, 2026-12-23): "remind me two weeks before Noah's birthday" is
+  // a reminder for the birthday with a ping two weeks before, wherever Nudge wrote the words. Break: the card asking
+  // when, the ping's day taken as the birthday, or no ping at all.
+  it("is the birthday, with the ping counted back from it", () => {
+    for (const card of [
+      { happensOn: "Noah's birthday", happensOnAsDate: "2031-08-30", pings: [untimed("two weeks before", "2031-08-16")] },
+      { happensOn: "his birthday", pings: [untimed("two weeks before Noah's birthday")] },
+      { happensOn: null, pings: [untimed("two weeks before Noah's birthday", "2031-08-16")] },
+      { happensOn: "two weeks before Noah's birthday", happensOnAsDate: "2031-08-16", pings: [] },
+      { happensOn: "two weeks before his birthday", happensOnAsDate: "2031-08-16", pings: [untimed("two weeks before his birthday", "2031-08-16")] },
+      // From /code-review: counted back twice, the ping came four weeks before.
+      { happensOn: "two weeks before Noah's birthday", pings: [untimed("two weeks before")] },
+      { happensOn: "two weeks before Noah's birthday", happensOnAsDate: "2031-08-16", pings: [untimed("2 weeks before", "2031-08-16")] },
+    ]) {
+      expect(check({ ...forNoah, ...card })?.[0], JSON.stringify(card)).toMatchObject(twoWeeksBefore);
+    }
+  });
+
+  // Spec 010: a day with no time gets no ping. Break: a ping nobody asked for.
+  it("has no ping on the day unless a time was given", () => {
+    expect(check({ ...forNoah, happensOn: "Noah's birthday", pings: [] })?.[0]).toMatchObject({ happensOn: "2031-08-30", pings: [], needed: [] });
+    expect(check({ ...forNoah, happensOn: "Noah's birthday", pings: [{ day: "his birthday", time: "08:00", timeWords: "8am" }] })?.[0]).toMatchObject({
+      pings: [{ day: "2031-08-30", time: "08:00" }],
+    });
+    // A time on a day counted back stays on that day.
+    const at6 = { day: "that day", dayAsDate: "2031-08-16", time: "18:00", timeWords: "6pm" };
+    expect(check({ ...forNoah, happensOn: "two weeks before Noah's birthday", happensOnAsDate: "2031-08-16", pings: [at6] })?.[0]).toMatchObject({
+      pings: [{ day: "2031-08-16", time: "18:00" }],
+      needed: [],
+    });
+  });
+
+  // From /code-review: "the day before" a plan that is itself the day before the birthday. Break: Nudge's own date for the
+  // ping passed over, and the ping lost.
+  it("keeps a ping counted from the day before the birthday", () => {
+    const card = { ...forNoah, what: "Buy wine", happensOn: "the day before Noah's birthday", pings: [untimed("the day before", "2031-08-28")] };
+    expect(check(card)?.[0]).toMatchObject({ happensOn: "2031-08-29", pings: [{ day: "2031-08-28", time: "09:00" }], needed: [] });
+  });
+
+  // From /code-review. Break: 6 PM lost without a word, or moved to the birthday, beside a ping that says the day again.
+  it("keeps a time given for the day counted back", () => {
+    for (const [day, dayAsDate] of [["that day", ""], ["that day", "2031-08-16"], ["that evening", ""]] as const) {
+      const at6 = { day, dayAsDate, time: "18:00", timeWords: "6pm" };
+      for (const again of ["two weeks before", "two weeks before Noah's birthday"]) {
+        const card = check({ ...forNoah, happensOn: "two weeks before Noah's birthday", pings: [untimed(again), at6] })?.[0];
+        expect(card, `${again} ${day} ${dayAsDate}`).toMatchObject({ happensOn: "2031-08-30", needed: [] });
+        expect(card?.kind === "reminder" ? card.pings : []).toContainEqual({ day: "2031-08-16", time: "18:00" });
+      }
+    }
+  });
+
+  // From /code-review: "remind me two weeks and one week before". Break: the first one lost without a word.
+  it("keeps both days counted back, the one written as the reminder's day too", () => {
+    const both = { pings: [{ day: "2031-08-16", time: "09:00" }, { day: "2031-08-23", time: "09:00" }], happensOn: "2031-08-30", needed: [] };
+    for (const day of ["one week before Noah's birthday", "a week before his birthday"]) {
+      const card = { ...forNoah, happensOn: "two weeks before Noah's birthday", happensOnAsDate: "2031-08-16", pings: [untimed(day, "2031-08-23")] };
+      expect(check(card)?.[0], day).toMatchObject(both);
+    }
+  });
+
+  // Break: Nudge's own sum wins over code's when they disagree.
+  it("asks when Nudge's date isn't the saved birthday", () => {
+    expect(check({ ...forNoah, happensOn: "Noah's birthday", happensOnAsDate: "2031-08-29", pings: [] })?.[0]).toMatchObject({ happensOn: null, needed: ["pings"] });
+  });
+
+  it("is a promise's day too", () => {
+    expect(check({ ...promise, day: "Noah's birthday", dayAsDate: "2031-08-30", time: null, pings: [] })?.[0]).toMatchObject({ day: "2031-08-30" });
+    expect(check({ ...promise, day: "the day before Noah's birthday", time: null, pings: [] })?.[0]).toMatchObject({ day: "2031-08-29" });
+    // From /code-review: a day already gone by asks which day. Break: dinner offered for today.
+    expect(check({ ...promise, day: "ten weeks before Noah's birthday", time: null, pings: [] })?.[0]).toMatchObject({ day: null, needed: ["day"] });
   });
 });
 

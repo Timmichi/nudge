@@ -15,6 +15,9 @@ export interface Now {
 export const onDay = (date: string, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
+// "Sun, May 16".
+export const dateOf = (date: string): string => onDay(date, { weekday: "short", month: "short", day: "numeric" });
+
 // "today", "Fri" within the next 6 days, "Dec 16" otherwise, so "Fri" never means a week from now.
 export function dayWord(date: string, today: string): string {
   const ahead = dayNumber(date) - dayNumber(today);

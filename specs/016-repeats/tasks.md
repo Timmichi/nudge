@@ -59,11 +59,13 @@ Server
   - The nightly nudges show the AI your last 10 bubbles with a friend (`night.ts`, `RECENT`): a daily promise fills them.
 
 NudgeUI (each needs Tim's OK on previews and screenshots)
-- [ ] **U1. Repeats row** on the reminder and promise cards.
-- [ ] **U2. Repeats tray** with Custom's days and Ends.
+- [x] **U1. Repeats row** on the reminder and promise cards.
+- [x] **U2. Repeats tray** with Custom's days and Ends, in two pull requests of at most 400 lines each.
+  - [x] **U2a.** The calendar that picks when it ends.
+  - [x] **U2b.** The tray around it: How often, Custom and Ends.
 - [ ] **U3. Repeating reminder row**, and the "Done · Next one tomorrow at 9 AM · Undo" pill.
-- [ ] **U4. Coming up's Repeating line and rule row**, and the repeat icon on a day's row.
-- [ ] **U5. "Just Tue Dec 22 / Every Tuesday from now"** and "Stop repeating Gym with June?" sheets.
+- [x] **U4. Coming up's Repeating line and rule row**, and the repeat icon on a day's row.
+- [x] **U5. "Just Tue Dec 22 / Every Tuesday from now"** and "Stop repeating Gym with June?" sheets.
 
 App
 - [ ] **A1. The reminder card and tray** with repeats (after S3, U1 to U3).

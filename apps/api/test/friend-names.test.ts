@@ -72,11 +72,11 @@ describe("shortlist", () => {
 });
 
 describe("plainName", () => {
-  // docs/copy.md, "Names in sentences" (Tim, 2026-12-20: "Take a break from Rachel ❤️?"). Break: an emoji, a flag, a
+  // docs/copy.md, "Names in sentences" (Tim, 2026-12-20: "Take a break from Ingrid ❤️?"). Break: an emoji, a flag, a
   // skin tone or a family's joiners left in, or a letter, digit or dash taken out of a real name.
   it("takes emoji and decorative symbols out of a name, and keeps every letter", () => {
-    const said = ["Rachel ❤️", "❤️ Mom", "Sam 🏀🔥", "Ana 🇵🇹", "Jo 👍🏽", "Mum 👨‍👩‍👧", "Kai 1️⃣", "Lou ♡", "Bea ★ Kim", "Ren❤Ito"];
-    expect(said.map(plainName)).toEqual(["Rachel", "Mom", "Sam", "Ana", "Jo", "Mum", "Kai", "Lou", "Bea Kim", "Ren Ito"]);
+    const said = ["Ingrid ❤️", "❤️ Mom", "Sam 🏀🔥", "Ana 🇵🇹", "Jo 👍🏽", "Mum 👨‍👩‍👧", "Kai 1️⃣", "Lou ♡", "Bea ★ Kim", "Ren❤Ito"];
+    expect(said.map(plainName)).toEqual(["Ingrid", "Mom", "Sam", "Ana", "Jo", "Mum", "Kai", "Lou", "Bea Kim", "Ren Ito"]);
     // "ශ්‍රී" (Sri) has a joiner between its letters, as Sinhala and Malayalam write (from /code-review).
     const kept = ["Zoë", "李明", "Jean-Luc", "Sam K.", "Agent 47", "O'Neil", "#1 Fan", "ශ්\u200Dරී"];
     expect(kept.map(plainName)).toEqual(kept);
@@ -89,8 +89,8 @@ describe("plainName", () => {
 });
 
 describe("names with emoji", () => {
-  // Tim, 2026-12-20: his friend is saved as "Rachel ❤️". Break: "Call Rachel's mom" not about her.
+  // Tim, 2026-12-20: his friend is saved as "Ingrid ❤️". Break: "Call Ingrid's mom" not about her.
   it("finds a friend saved with emoji by the plain name", () => {
-    expect(mentionedIn("Call Rachel's mom", [{ id: "r", shortName: "Rachel ❤️" }]).map((f) => f.id)).toEqual(["r"]);
+    expect(mentionedIn("Call Ingrid's mom", [{ id: "r", shortName: "Ingrid ❤️" }]).map((f) => f.id)).toEqual(["r"]);
   });
 });

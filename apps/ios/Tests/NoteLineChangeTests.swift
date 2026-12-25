@@ -84,7 +84,7 @@ import Testing
     // can't send null, so No date is "remove"), or the page's tags left as they were after the answer.
     @Test func aChangeIsSentAndTheAnswerShows() async throws {
         let page =
-            #"{"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"Noah"#
+            #"{"id":"n","title":null,"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"Noah"#
             + #" moves on the 9th","writtenOn":"2026-12-21","tags":TAGS,"unsure":[],"me":null,"dates":[],"known":null}]}"#
         let server = FakeServer([
             .json(.ok, page.replacingOccurrences(of: "TAGS", with: "[]")),
@@ -93,15 +93,16 @@ import Testing
         let store = NotePageStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+                accessToken: { realToken }), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []),
+            clock: ManualClock())
         await store.load()
-        await store.change("a", .init(date: .init(place: 2, to: .remove)))
+        await store.change([.init(line: "a", change: .init(date: .init(place: 2, to: .remove)))])
         #expect(server.requests[1].method == .patch)
         #expect(server.requests[1].path == "/v1/notes/lines/a")
         let date =
             try JSONSerialization.jsonObject(with: Data(server.bodies[1].utf8)) as? [String: [String: AnyHashable]]
         #expect(date == ["date": ["place": 2, "to": "remove"]])
-        #expect(store.page?.lines.first?.tags.map(\.friendId) == ["noah"])
+        #expect(store.page.lines.first?.tags.map(\.friendId) == ["noah"])
         // Another day goes as { on }, through the generated client's body.
         let moved = try NoteLineChange(date: .init(place: 1, to: .on("2027-01-09"))).body
         let sent =
@@ -110,7 +111,7 @@ import Testing
     }
 
     private static func page(tags: String = "[]") -> String {
-        #"{"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"Noah"#
+        #"{"id":"n","title":null,"day":"2026-12-21","version":"v1","lines":[{"id":"a","text":"Noah"#
             + #" moves on the 9th","writtenOn":"2026-12-21","tags":\#(tags),"unsure":[],"me":null,"dates":[],"#
             + #""known":null}]}"#
     }
@@ -119,27 +120,28 @@ import Testing
         NotePageStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), day: "2026-12-21", clock: ManualClock())
+                accessToken: { realToken }), note: Note(id: "n", day: "2026-12-21", version: "v1", lines: []),
+            clock: ManualClock())
     }
 
-    private static let noah = NoteLineChange(tags: .init(add: ["noah"]))
+    private static let noah = NotePageStore.LineChange(line: "a", change: .init(tags: .init(add: ["noah"])))
 
     // Break: a change from a menu clearing the toast of a typing save that failed (the words would look saved), or a
-    // failed change hiding "Today's note is in Recently deleted" and its Restore. Spec item 9.
+    // failed change hiding "This note is in Recently deleted" and its Restore. Spec item 9.
     @Test func aChangeLeavesOtherProblemsShowing() async throws {
         let server = FakeServer([.json(.ok, Self.page())])
         let notes = Self.store(server)
         await notes.load()
-        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        notes.type("Noah moves on the 9th, to Denver")
         await notes.flush()
         server.answers += [.offline, .json(.ok, Self.page())]
-        await notes.change("a", Self.noah)
+        await notes.change([Self.noah])
         #expect(notes.problem == .couldntSave)
 
         server.answers += [.json(.conflict, #"{"error":"in_recently_deleted"}"#)]
         await notes.flush()
         server.answers += [.json(.conflict, #"{"error":"in_recently_deleted"}"#), .offline]
-        await notes.change("a", Self.noah)
+        await notes.change([Self.noah])
         #expect(notes.problem == .inRecentlyDeleted)
     }
 
@@ -148,8 +150,8 @@ import Testing
         let server = FakeServer([.json(.ok, Self.page()), .offline])
         let notes = Self.store(server)
         await notes.load()
-        await notes.change("a", Self.noah)
-        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        await notes.change([Self.noah])
+        notes.type("Noah moves on the 9th, to Denver")
         await notes.flush()
         #expect(notes.problem == .couldntSave)
         server.then(.json(.ok, Self.page()))
@@ -164,15 +166,15 @@ import Testing
         let server = FakeServer([.json(.ok, Self.page()), .offline])
         let notes = Self.store(server)
         await notes.load()
-        await notes.change("a", Self.noah)
-        #expect(notes.problem == .couldntChange(line: "a", Self.noah))
-        notes.type("Noah moves on the 9th, to Denver", into: "a")
+        await notes.change([Self.noah])
+        #expect(notes.problem == .couldntChange([Self.noah]))
+        notes.type("Noah moves on the 9th, to Denver")
         // A save's answer also says whether the lines had crisis words.
         server.then(.json(.ok, Self.page().replacingOccurrences(of: "}]}", with: #"}],"crisis":false}"#)))
         await notes.flush()
         #expect(server.requests.last?.method == .put)
-        #expect(notes.page?.version == "v1")
-        #expect(notes.problem == .couldntChange(line: "a", Self.noah))
+        #expect(notes.page.version == "v1")
+        #expect(notes.problem == .couldntChange([Self.noah]))
     }
 
     // Break: a read of the page sent before a change landing after the change's answer, so the tag just added goes
@@ -186,10 +188,10 @@ import Testing
         await notes.load()
         let reading = Task { await notes.load() }
         await slow.sent()
-        await notes.change("a", Self.noah)
+        await notes.change([Self.noah])
         slow.release()
         await reading.value
-        #expect(notes.page?.lines.first?.tags.map(\.friendId) == ["noah"])
+        #expect(notes.page.lines.first?.tags.map(\.friendId) == ["noah"])
     }
 
     // Break: Try again tapped twice sending the change twice, so the second (a "Who?" already answered) fails after the
@@ -198,7 +200,7 @@ import Testing
         let server = FakeServer([.json(.ok, Self.page()), .offline])
         let notes = Self.store(server)
         await notes.load()
-        await notes.change("a", Self.noah)
+        await notes.change([Self.noah])
         let slow = FakeServer.Held(.json(.ok, Self.page()))
         server.answers += [.held(slow), .json(.ok, Self.page())]
         let first = Task { await notes.tryAgain() }
@@ -215,14 +217,14 @@ import Testing
     // fails says nothing on the Notes list.
     @Test func leavingWaitsForAChange() async throws {
         let slow = FakeServer.Held(.offline)
-        let server = FakeServer([.json(.ok, Self.page()), .held(slow), .json(.ok, #"{"days":[],"more":false}"#)])
+        let server = FakeServer([.json(.ok, Self.page()), .held(slow), .json(.ok, #"{"notes":[],"more":false}"#)])
         let notes = Self.store(server)
-        let list = NotesStore(
+        let list = NoteListStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }))
+                accessToken: { realToken }), account: "ana", friends: { [] })
         await notes.load()
-        let tap = Task { await notes.change("a", Self.noah) }
+        let tap = Task { await notes.change([Self.noah]) }
         await slow.sent()
         let leaving = Task { await list.left(notes) }
         for _ in 0..<20 { try? await Task.sleep(for: .milliseconds(1)) }
@@ -241,14 +243,14 @@ import Testing
         ])
         let notes = Self.store(server)
         await notes.load()
-        let one = Task { await notes.change("a", Self.noah) }
+        let one = Task { await notes.change([Self.noah]) }
         await first.sent()
-        let two = Task { await notes.change("a", .init(tags: .init(add: ["sam"]))) }
+        let two = Task { await notes.change([.init(line: "a", change: .init(tags: .init(add: ["sam"])))]) }
         // Long enough for the second tap to be sent, if it doesn't wait.
         for _ in 0..<100 where server.requests.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
         first.release()
         await one.value
         await two.value
-        #expect(notes.page?.lines.first?.tags.map(\.friendId) == ["noah", "sam"])
+        #expect(notes.page.lines.first?.tags.map(\.friendId) == ["noah", "sam"])
     }
 }

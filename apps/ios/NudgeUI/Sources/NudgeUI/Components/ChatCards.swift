@@ -14,6 +14,7 @@ public struct ChatCard<Fields: View, Footer: View>: View {
     let fields: Fields
     let footer: Footer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - eyebrow: what it is, then who it's for ("New promise · Noah", "New note line · Sam").
@@ -33,8 +34,9 @@ public struct ChatCard<Fields: View, Footer: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            HStack(spacing: NudgeSpace.s) {
-                Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
+            HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: NudgeSpace.s) {
+                Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 Spacer(minLength: 0)
                 if fromAI { AITag() }
             }
@@ -70,6 +72,7 @@ public enum ChatPromisePart: Hashable, Sendable {
 /// Every row is always there at one height, filled or empty, and long words end in "…", so the card never changes size
 /// while you change it (spec 010, "Changing a card by hand"): an empty time reads "Add a time" and empty details "Add
 /// details", quiet, with "Optional". The part being changed at the bottom of the chat is pink until it's kept or put back.
+/// At the accessibility text sizes the words wrap instead, and the card is as tall as they need.
 public struct ChatPromiseFields: View {
     let what: String?
     let details: String
@@ -85,6 +88,7 @@ public struct ChatPromiseFields: View {
     let pickCountsAs: ((CountsAs) -> Void)?
     let saved: Bool
     let tap: (ChatPromisePart) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - what: the promise's words; nil when Nudge needs them.
@@ -131,31 +135,39 @@ public struct ChatPromiseFields: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             row(.what) {
+                let large = typeSize.isAccessibilitySize
                 NudgeField("What") {
                     Text(what ?? "What will you do?").foregroundStyle(what == nil ? NudgeColor.quiet : NudgeColor.ink)
-                        .lineLimit(1)
+                        .lineLimit(large ? nil : 1)
+                    if what == nil, large { neededWord }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if what == nil { neededWord.padding(NudgeSheetSpace.insideField) }
+                    if what == nil, !large { neededWord.padding(NudgeSheetSpace.insideField) }
                 }
             }
             FieldGroup {
                 row(.friends) {
-                    FieldRow(
-                        systemImage: "person", value: who, trailing: link(whoNeeded ? "Needed" : "Change"),
-                        oneLine: true)
+                    field { saved in
+                        FieldRow(
+                            systemImage: "person", value: who, trailing: link(whoNeeded ? "Needed" : "Change", saved),
+                            oneLine: true)
+                    }
                 }
                 row(.day) {
-                    FieldRow(
-                        systemImage: "calendar", value: day ?? "Which day?",
-                        trailing: link(day == nil ? "Needed" : "Change"), oneLine: true,
-                        guess: guess(.day, set: day != nil))
+                    field { saved in
+                        FieldRow(
+                            systemImage: "calendar", value: day ?? "Which day?",
+                            trailing: link(day == nil ? "Needed" : "Change", saved), oneLine: true,
+                            guess: guess(.day, set: day != nil, saved))
+                    }
                 }
                 row(.time) {
-                    FieldRow(
-                        systemImage: "clock", value: time ?? (saved ? "No time" : "Add a time"),
-                        trailing: link(time == nil ? "Optional" : "Change"),
-                        oneLine: true, empty: time == nil, guess: guess(.time, set: time != nil))
+                    field { saved in
+                        FieldRow(
+                            systemImage: "clock", value: time ?? (saved ? "No time" : "Add a time"),
+                            trailing: link(time == nil ? "Optional" : "Change", saved),
+                            oneLine: true, empty: time == nil, guess: guess(.time, set: time != nil, saved))
+                    }
                 }
                 countsAsRow
                 FieldRow(
@@ -164,10 +176,12 @@ public struct ChatPromiseFields: View {
                 )
                 .chatChanged(lit(.reminder))
                 row(.details) {
-                    FieldRow(
-                        systemImage: "text.alignleft",
-                        value: noDetails ? (saved ? "No details" : "Add details") : Self.oneLine(details),
-                        trailing: link(noDetails ? "Optional" : "Change"), oneLine: true, empty: noDetails)
+                    field { saved in
+                        FieldRow(
+                            systemImage: "text.alignleft",
+                            value: noDetails ? (saved ? "No details" : "Add details") : Self.oneLine(details),
+                            trailing: link(noDetails ? "Optional" : "Change", saved), oneLine: true, empty: noDetails)
+                    }
                 }
             }
         }
@@ -186,9 +200,11 @@ public struct ChatPromiseFields: View {
     }
 
     @ViewBuilder private var countsAsRow: some View {
-        let field = FieldRow(
-            systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title, trailing: link("Change"),
-            oneLine: true)
+        let countsAsField = field { saved in
+            FieldRow(
+                systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title,
+                trailing: link("Change", saved), oneLine: true)
+        }
         if let pickCountsAs, !saved {
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
@@ -199,11 +215,11 @@ public struct ChatPromiseFields: View {
                     }
                 }
             } label: {
-                field.chatChanged(lit(.countsAs))
+                countsAsField.chatChanged(lit(.countsAs))
             }
             .buttonStyle(.plain)
         } else {
-            row(.countsAs) { field }
+            row(.countsAs) { countsAsField }
         }
     }
 
@@ -212,13 +228,23 @@ public struct ChatPromiseFields: View {
     }
 
     /// The day or time in its guess chip while it's Nudge's guess; never on a saved card (Tim, 2026-12-20).
-    private func guess(_ part: ChatPromisePart, set: Bool) -> FieldRow.Guess {
+    private func guess(_ part: ChatPromisePart, set: Bool, _ saved: Bool) -> FieldRow.Guess {
         guard guessed.contains(part), set, !saved else { return .none }
         return editing == part ? .checking : .guessed
     }
 
     /// What a row says on its right: nothing once the card is saved.
-    private func link(_ words: String) -> FieldRow.Trailing { saved ? .none : .link(words) }
+    private func link(_ words: String, _ saved: Bool) -> FieldRow.Trailing { saved ? .none : .link(words) }
+
+    /// A row as it is, or once saved. At the accessibility text sizes its link can have a line of its own, so there a
+    /// saved row sits in the middle of the room it had before.
+    @ViewBuilder private func field(_ make: (_ saved: Bool) -> FieldRow) -> some View {
+        if saved, typeSize.isAccessibilitySize {
+            make(false).hidden().overlay { make(true) }
+        } else {
+            make(saved)
+        }
+    }
 
     /// Pink while it's being changed, or for a moment after a change.
     private func lit(_ part: ChatPromisePart) -> Bool { editing == part || changed.contains(part) }

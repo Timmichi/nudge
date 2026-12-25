@@ -178,7 +178,10 @@ and details he can see at a glance.
   Moved to another day from its row, the pill has Undo, as New day's has (Tim, 2026-12-23). Undo gives back the old day
   and the pings not sent yet, also when the old day has gone by: "Return the library book" pinged Tue at 5 PM and is
   moved on Wed to Thu; Undo puts it back on Tue, "Pinged Tue 5 PM" showing again. It takes back the last change only:
-  moved to Thu, then to Fri, Undo gives back Thu.
+  moved to Thu, then to Fri, Undo gives back Thu. The pencil, the time or Change the day tapped while an Undo is on its
+  way opens once Today shows the day it put back, so a ping is never picked for the day it has just left. If the Undo
+  didn't go through, nothing opens: the pill says so. Make it a promise and a reminder tapped in Coming up wait the same
+  way. Undo tapped while its time or day is being picked closes the small tray, with nothing sent.
   Holding a row still offers Make it a promise, Done, Edit (the words, in the row), Add details (with none yet),
   Change the day (the same small tray, with no time wheel; the pings move with the day) and Delete. The hint reads "Tap the
   words to change them · swipe right when done".

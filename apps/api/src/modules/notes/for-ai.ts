@@ -1,7 +1,8 @@
 // A friend's notes as an AI job reads them (specs/015-notes, "What the AI reads, job by job"): their lines, each with
 // its written day and code's date, and What Nudge knows about them. Lines go only when tagged to the friend (by you or
 // Nudge) on a page not in Recently deleted, never with crisis words, never a line in What Nudge knows (it goes as a
-// fact), and never one whose fact you removed ("from then on the AI never gets it"). Each job picks its own window and limit, and who will see what it writes (factsFor).
+// fact), and never one marked "Nudge won't use this" (decision 24): the line itself (known = 'removed') or its whole
+// note (notes.wont_use). Each job picks its own window and limit, and who will see what it writes (factsFor).
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import type { DateSpan, LineDate } from "../../rules/line-dates.js";
 import type { Db } from "./pages.js";
@@ -65,7 +66,7 @@ const LINES = `
          ${TAGGED_TO} as friend_ids,
          d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
-  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null and not n.wont_use
   join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.friend_id = $2 and t.state in ('you', 'auto')
   ${FIRST_DATE}
   where l.user_id = $1 and l.written_on >= $3::date and ($6::uuid is null or l.id = $6::uuid)
@@ -93,7 +94,7 @@ const CHAT_LINES = `
          ${TAGGED_TO} as friend_ids,
          d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
-  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null and not n.wont_use
   join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.friend_id = $2 and t.state in ('you', 'auto')
   ${FIRST_DATE}
   cross join lateral (select
@@ -142,7 +143,7 @@ const ME_LINES = `
   select l.id::text as line_id, l.written_on::text, l.text, l.known_text, r.rank = 0 as fact, l.share, ${REPLACER}::text as replaced_by, n.created_at::text as note_made, l.position,
          '{}'::text[] as friend_ids, d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
-  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null and not n.wont_use
   ${FIRST_DATE}
   cross join lateral (select case
     when l.known in ('you', 'nudge') then 0
@@ -180,7 +181,7 @@ const SEARCH = `
          ${TAGGED_TO} as friend_ids, d.starts_on::text, d.ends_on::text, d.span, d.state, w.matches::int,
          f.id::text as friend_id, coalesce(f.first_name, f.name) as first_name, f.last_name, ${firstNameShared("f")} as shared
   from note_lines l
-  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null and not n.wont_use
   join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
   join friends f on f.id = t.friend_id and f.user_id = l.user_id and f.deleted_at is null
   cross join lateral (select count(*) as matches from unnest($3::text[]) asked
@@ -222,7 +223,7 @@ export async function countLines(db: Db, userId: string, friendIds: string[]): P
      from note_tags t
      join friends f on f.id = t.friend_id and f.user_id = t.user_id and f.deleted_at is null
      join note_lines l on l.id = t.line_id and l.user_id = t.user_id
-     join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+     join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null and not n.wont_use
      where t.user_id = $1 and t.friend_id = any($2::uuid[]) and t.state in ('you', 'auto')
        and case when l.known is null then l.replaced_by is null when l.known in ('you', 'nudge') then ${REPLACER} is null else false end`,
     [userId, friendIds],

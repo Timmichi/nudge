@@ -11,7 +11,7 @@ const JUDGE = "claude-sonnet-5-5";
 
 // Words the model never writes: the app's line for an unclear message (client.ts) and the server's own lines
 // (modules/ai/tell.ts: CALL_OFF, and the feedback answer's line).
-const FIXED_LINES = [UNCLEAR_LINE, "You can call it off from the promise itself.", "Want to send that as feedback?"];
+const FIXED_LINES = [UNCLEAR_LINE, "You can call it off from the promise itself.", "Here it is as feedback. Change anything you like, then send it."];
 
 const RUBRIC = `You grade the words of Nudge, an app that helps someone keep up with their friends. The user sent a
 message; Nudge answered with a short line above cards (or ideas, or a text message the user will send a friend).

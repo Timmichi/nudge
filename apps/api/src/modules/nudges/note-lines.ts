@@ -1,9 +1,9 @@
 // The note lines that could be a nudge tonight (specs/015-notes, "Nudges from notes, overnight"), per friend: lines
 // tagged to them dated `day` (a week on its first day; never a month), and undated lines first written in the 3 days
-// before it, so an undated one waits at most 3 nights. Never a lasting fact (in What Nudge knows, or removed from it:
-// then the AI never gets it), a Me line, a line on a page in Recently deleted, a line with crisis words, or one whose
-// key was ever made; nothing when a promise or reminder with that friend sits within a day of the event
-// (not a repeating reminder: a daily one is always that near). At most 10 a friend: dated first, then the newest.
+// before it, so an undated one waits at most 3 nights. Never a lasting fact, a line marked "Nudge won't use this" or in
+// a marked note, a Me line, a line on a page in Recently deleted, a line with crisis words, or one whose key was ever
+// made; nothing when a promise or reminder with that friend sits within a day of the event (not a repeating reminder: a
+// daily one is always that near). At most 10 a friend: dated first, then the newest.
 import { soundsLikeCrisis } from "../../rules/crisis.js";
 import type { DateSpan, LineDate } from "../../rules/line-dates.js";
 import { noteKey } from "../../rules/nudges.js";
@@ -39,7 +39,7 @@ const CANDIDATES = `
   select t.friend_id::text, l.id::text as line_id, l.text, l.written_on::text,
          d.starts_on::text, d.ends_on::text, d.span, d.state
   from note_lines l
-  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null
+  join notes n on n.id = l.note_id and n.user_id = l.user_id and n.deleted_at is null and not n.wont_use
   join note_tags t on t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
   join friends f on f.id = t.friend_id and f.user_id = l.user_id and f.deleted_at is null
   left join lateral (

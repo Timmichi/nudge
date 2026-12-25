@@ -23,10 +23,12 @@ export interface Fact {
   replacedBy: string | null;
 }
 
+// A fact in What Nudge knows, with its line's own words, for the crisis check, and who added it.
+export type KnownFact = Fact & { lineText: string; by: "you" | "nudge" };
+
 export interface Knows {
-  // Every current one, newest day first, so each can be removed; `lineText` is its line's own words, for the crisis
-  // check.
-  facts: (Fact & { lineText: string })[];
+  // Every current one, newest day first, so each can be removed.
+  facts: KnownFact[];
   patterns: Pattern[];
   // The newest replaced facts, struck through; `until` is the newer line's day.
   replaced: { lineId: string; text: string; until: string; byLineId: string }[];
@@ -35,19 +37,20 @@ export interface Knows {
 // What Nudge knows, all of it: your own facts (lines about you and no friend), and how much it knows about each friend.
 // `day` is the line's page; `newest` is the friend's newest fact, or their first pattern when they have none.
 export interface KnowsAll {
-  you: { lineId: string; text: string; from: "notes"; day: string }[];
+  you: { lineId: string; text: string; from: "notes"; day: string; by: "you" | "nudge" }[];
   friends: { friendId: string; count: number; newest: string }[];
 }
 
 // The newest replaced facts shown.
 const REPLACED_SHOWN = 5;
 
-// The line that replaced l's fact, while that line is still in What Nudge knows on a page not in Recently deleted;
-// otherwise the old fact is current again (spec decision 22).
+// The line that replaced l's fact, while that line is still in What Nudge knows, or you marked it or its note "Nudge won't
+// use this" (old news isn't used instead, spec decision 24), on a page not in Recently deleted; otherwise the old fact is
+// current again (spec decision 22).
 export const REPLACER = `(select r.id from note_lines r join notes rn on rn.id = r.note_id and rn.deleted_at is null
-                   where r.id = l.replaced_by and r.user_id = l.user_id and r.known in ('you', 'nudge'))`;
-// A fact of yours on a page not in Recently deleted, tagged to the friend $2 (any friend when $2 is null).
-const FACT_OF = `from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
+                   where r.id = l.replaced_by and r.user_id = l.user_id and (r.known is not null or rn.wont_use))`;
+// A fact of yours on a page not in Recently deleted nor marked "Nudge won't use this", tagged to the friend $2 (any friend when $2 is null).
+const FACT_OF = `from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null and not n.wont_use
                  where l.user_id = $1 and l.known in ('you', 'nudge')
                    and exists (select 1 from note_tags t join friends f on f.id = t.friend_id and f.deleted_at is null
                                where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto')
@@ -55,9 +58,9 @@ const FACT_OF = `from note_lines l join notes n on n.id = l.note_id and n.delete
 
 // Your current facts about a friend, or about any friend with `friendId` null, newest day first. `lineText` is the
 // line's own words, for the crisis check.
-export async function currentFacts(db: Pick<pg.Pool, "query">, userId: string, friendId: string | null): Promise<(Fact & { lineText: string })[]> {
-  const facts = await db.query<Fact & { lineText: string }>(
-    `select l.id::text as "lineId", n.day::text as day, coalesce(l.known_text, l.text) as text, l.text as "lineText", l.share,
+export async function currentFacts(db: Pick<pg.Pool, "query">, userId: string, friendId: string | null): Promise<KnownFact[]> {
+  const facts = await db.query<KnownFact>(
+    `select l.id::text as "lineId", n.day::text as day, coalesce(l.known_text, l.text) as text, l.text as "lineText", l.share, l.known as by,
             l.written_on::text as "writtenOn", null as "replacedBy",
             array(select t.friend_id::text from note_tags t
                   where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto') order by t.friend_id) as "friendIds"
@@ -72,8 +75,8 @@ export async function currentFacts(db: Pick<pg.Pool, "query">, userId: string, f
 // chat reads it (meLines), so nothing is listed twice.
 async function factsAboutYou(db: Pick<pg.Pool, "query">, userId: string): Promise<KnowsAll["you"]> {
   const facts = await db.query<KnowsAll["you"][number]>(
-    `select l.id::text as "lineId", coalesce(l.known_text, l.text) as text, 'notes' as "from", n.day::text as day
-     from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null
+    `select l.id::text as "lineId", coalesce(l.known_text, l.text) as text, 'notes' as "from", n.day::text as day, l.known as by
+     from note_lines l join notes n on n.id = l.note_id and n.deleted_at is null and not n.wont_use
      where l.user_id = $1 and l.known in ('you', 'nudge') and l.about_me in ('you', 'auto') and ${REPLACER} is null
        and not exists (select 1 from note_tags t where t.line_id = l.id and t.user_id = l.user_id and t.state in ('you', 'auto'))
      order by n.day desc, n.created_at desc, n.id, l.position`,

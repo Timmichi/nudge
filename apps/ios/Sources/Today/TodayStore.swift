@@ -123,6 +123,8 @@ import SwiftUI
     var answering: [String: ReminderAnswer] = [:]
     /// Each reminder's latest turn, answered or not (`takeTurn`).
     var line: [String: ReminderTurn] = [:]
+    /// Each reminder's Undo on its way, until Today shows what it put back: whether it was saved.
+    private(set) var undosOnTheirWay: [String: Task<Bool, Never>] = [:]
     /// The Show up now welcome back will ask about, kept on the phone.
     private let showUps: ShowUpMemory
     /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
@@ -339,6 +341,21 @@ import SwiftUI
             changed.done = done
             return changed
         }
+        serverBoard = board
+        redraw()
+    }
+
+    /// Its row has a reminder as its change or Undo left it, before Today is read again: a read that fails keeps this
+    /// board. One that had left the tray comes back with the read, in its place.
+    func savedReminder(_ reminder: ReminderItem) {
+        guard var board = serverBoard, let row = board.reminders.firstIndex(where: { $0.id == reminder.id })
+        else { return }
+        // A read started before this may have it on the other day: its answer no longer counts.
+        readShown = readsStarted
+        var reminder = reminder
+        // How late it is comes only with Today, and on the same day it's as late as it was.
+        if reminder.day == board.reminders[row].day { reminder.daysLate = board.reminders[row].daysLate }
+        board.reminders[row] = reminder
         serverBoard = board
         redraw()
     }
@@ -627,7 +644,7 @@ import SwiftUI
         await save("Add to it", hiding: nil, bubble: promise.id) { [api, after] in
             await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: before, to: after)
         } then: { [weak self] _ in
-            self?.show(.note("Added to ‘\(promise.text)’", detail: nil))
+            self?.show(.note("Added to", detail: promise.text))
         }
     }
 
@@ -648,28 +665,41 @@ import SwiftUI
         await sendUndo(change)
     }
 
-    /// In line with what else is sent for a reminder. One that fails says nothing over a newer tick or delete.
+    /// In line with what else is sent for a reminder.
     private func sendUndo(_ change: Undo) async {
+        guard change.reminder != nil else {
+            _ = await send(change, in: nil)
+            return
+        }
+        let turn = takeTurn(change.bubbleId)
+        let sending = Task { await send(change, in: turn) }
+        undosOnTheirWay[change.bubbleId] = sending
+        _ = await sending.value
+        if undosOnTheirWay[change.bubbleId] == sending { undosOnTheirWay[change.bubbleId] = nil }
+    }
+
+    /// One that fails says nothing over a newer tick or delete.
+    private func send(_ change: Undo, in turn: ReminderTurn?) async -> Bool {
         let id = change.bubbleId
-        let turn = change.reminder == nil ? nil : takeTurn(id)
         let key = change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
         // The stars it earned go back at once, and come back if the undo can't be saved.
-        await save(
+        return await save(
             "Undo", hiding: nil, bubble: key, stars: -change.stars, turn: turn,
             again: { [weak self] in await self?.sendUndo(change) },
             wanted: { turn == nil || !overtaken(id) }, ended: { key != id && line[id] !== turn },
             { [api] in
                 switch change.reminder {
                 case .done, .newDay, .moved:
-                    await ReminderCalls.undo(api, id: id, actionId: change.changeId).map { _ in Saving.Saved() }
-                case .delete: await ReminderCalls.restore(api, id: id).map { _ in Saving.Saved() }
-                case .made: await ReminderCalls.forget(api, id: id)
-                case .promised: await PromiseCalls.takeBack(api, id: id)
-                case nil: await PromiseCalls.undo(api, id: id, changeId: change.changeId)
+                    await ReminderCalls.undo(api, id: id, actionId: change.changeId).map { $0 }
+                case .delete: await ReminderCalls.restore(api, id: id).map { _ in nil }
+                case .made: await ReminderCalls.forget(api, id: id).map { _ in nil }
+                case .promised: await PromiseCalls.takeBack(api, id: id).map { _ in nil }
+                case nil: await PromiseCalls.undo(api, id: id, changeId: change.changeId).map { _ in nil }
                 }
             },
-            then: { [weak self] _ in
+            then: { [weak self] (reminder: ReminderItem?) in
                 guard let self else { return }
+                if let reminder { savedReminder(reminder) }
                 // Undone, a call-off's "Still want to?" or new day no longer applies.
                 if self.sheet?.promiseId == id { self.sheet = nil }
             }

@@ -39,7 +39,7 @@ import Testing
         let store = await store([CheckInDay(day: "2026-12-14", closesAt: closes, rows: Self.monday.rows)])
         #expect(
             store.noteWords(severalDays: false, now: Self.at(14, 15, 5))
-                == "Your answers save as you tap. Answer by tomorrow \(CheckInStore.time(closes)), or Monday counts as missed."
+                == "Your answers count once you tap Save. Answer by tomorrow \(CheckInStore.time(closes)), or Monday counts as missed."
         )
     }
 
@@ -50,12 +50,12 @@ import Testing
         let store = await store([sunday])
         #expect(
             store.noteWords(severalDays: false, now: Self.at(14, 15, 5))
-                == "Your answers save as you tap. It closes at \(CheckInStore.time(sunday.closesAt)).")
+                == "Your answers count once you tap Save. It closes at \(CheckInStore.time(sunday.closesAt)).")
     }
 
-    // The row's line once answered (specs/008-stars-streak, "Each tap counts": "Kept · ★ +80", "Broken", "On today's
-    // board", "Done · ★ +40", "Kept on Sunday · ★ +40"). Break: a Yes on a nudge called Kept, a later day called Kept,
-    // or the stars shown when nothing was paid.
+    // The row's line once answered (specs/008-stars-streak, "Answers count on Save": "Kept · ★ +80", "Broken", "On
+    // today's board", "Done · ★ +40", "Kept on Sunday · ★ +40"). Break: a Yes on a nudge called Kept, a later day
+    // called Kept, or the stars shown when nothing was paid.
     @Test func anAnsweredRowSaysWhatHappened() {
         let monday = Self.row("2026-12-14", needsAnswer: true)
         let noah = CheckInRow(
@@ -73,9 +73,9 @@ import Testing
         #expect(line(.no, .didItAnotherDay("2026-12-13"), 40) == "Kept on Sunday · ★ +40")
         #expect(line(.no, .didItAnotherDay("2026-12-15"), 40) == "Made up on Tuesday · ★ +40")
         #expect(line(.no, .friendCancelled) == "Priya cancelled · No penalty")
-        // A sentence uses the plain name (docs/copy.md, "Names in sentences"). Break: "Rachel ❤️ cancelled".
+        // A sentence uses the plain name (docs/copy.md, "Names in sentences"). Break: "Ingrid ❤️ cancelled".
         #expect(
-            CheckInGiven(answer: .no, then: .friendCancelled, stars: 0).words(row: monday, friendName: "Rachel ❤️")
-                == "Rachel cancelled · No penalty")
+            CheckInGiven(answer: .no, then: .friendCancelled, stars: 0).words(row: monday, friendName: "Ingrid ❤️")
+                == "Ingrid cancelled · No penalty")
     }
 }

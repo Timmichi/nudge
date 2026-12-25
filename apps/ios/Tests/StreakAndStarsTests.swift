@@ -24,8 +24,9 @@ import UIKit
     func thePillOpensThePage(hasFriends: Bool, streak: Int, says: String) async throws {
         let store = TodayStore(api: api(Self.today(hasFriends: hasFriends, streak: streak)))
         await store.load()
-        try await onScreen(TodayScreen(store: store, photos: ContactPhotos(), refresh: 0, pips: { _ in nil })) { view in
-            let pill = try await find(says, in: view)
+        let screen = TodayScreen(store: store, photos: ContactPhotos(), refresh: 0, pips: { _ in nil })
+        try await VoiceOver.onScreen(screen) { view in
+            let pill = try await VoiceOver.find(says, in: view)
             #expect(pill.accessibilityHint == "Opens your streak and stars")
             #expect(pill.accessibilityActivate())
         }
@@ -38,16 +39,16 @@ import UIKit
     // Break: a tap that leaves the old side there, VoiceOver reading the side nobody sees, or not saying which tile is
     // picked.
     @Test func aTapOnATileSwapsWhatsUnderThem() async throws {
-        try await onScreen(page(streakSide: 100, starsSide: 100)) { view in
-            let stars = try await find("12400 stars", in: view)
-            let streak = try await find("41 day streak", in: view)
+        try await VoiceOver.onScreen(page(streakSide: 100, starsSide: 100)) { view in
+            let stars = try await VoiceOver.find("12400 stars", in: view)
+            let streak = try await VoiceOver.find("41 day streak", in: view)
             #expect(streak.accessibilityTraits.isSuperset(of: [.button, .selected]))
             #expect(stars.accessibilityTraits.contains(.button) && !stars.accessibilityTraits.contains(.selected))
-            #expect(read(in: view) == ["41 day streak", "12400 stars", "Streak side"])
+            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Streak side"])
             #expect(stars.accessibilityActivate())
-            _ = try await find("Stars side", in: view)
-            #expect(read(in: view) == ["41 day streak", "12400 stars", "Stars side"])
-            #expect(try await find("12400 stars", in: view).accessibilityTraits.contains(.selected))
+            _ = try await VoiceOver.find("Stars side", in: view)
+            #expect(VoiceOver.read(in: view) == ["41 day streak", "12400 stars", "Stars side"])
+            #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityTraits.contains(.selected))
         }
     }
 
@@ -104,20 +105,21 @@ import UIKit
 
     // Break: the page opening on the stars, or a side with the other's numbers.
     @Test func thePageOpensOnTheStreakWithTheStarsBehindTheirTile() async throws {
-        try await onScreen(sheet(Self.streakAndStars)) { view in
-            #expect(try await find("41 day streak", in: view).accessibilityTraits.contains(.selected))
-            #expect(read(in: view).contains("In all, 212 days"))
-            #expect(try await find("12400 stars", in: view).accessibilityActivate())
-            _ = try await find("This week, 320 of 800 stars", in: view)
-            #expect(read(in: view).contains("Meet up, 80 stars") && !read(in: view).contains("In all, 212 days"))
+        try await VoiceOver.onScreen(sheet(Self.streakAndStars)) { view in
+            #expect(try await VoiceOver.find("41 day streak", in: view).accessibilityTraits.contains(.selected))
+            #expect(VoiceOver.read(in: view).contains("In all, 212 days"))
+            #expect(try await VoiceOver.find("12400 stars", in: view).accessibilityActivate())
+            _ = try await VoiceOver.find("This week, 320 of 800 stars", in: view)
+            let read = VoiceOver.read(in: view)
+            #expect(read.contains("Meet up, 80 stars") && !read.contains("In all, 212 days"))
         }
     }
 
     // Break: a page with a 0 for the stars when only the streak could be read.
     @Test func whenHalfOfItCantBeReadThePageSaysSo() async throws {
         let streakOnly = #"{"days":41,"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#
-        try await onScreen(sheet(streakOnly)) { view in
-            _ = try await find("Couldn’t load your streak and stars. Close this and try again.", in: view)
+        try await VoiceOver.onScreen(sheet(streakOnly)) { view in
+            _ = try await VoiceOver.find("Couldn’t load your streak and stars. Close this and try again.", in: view)
         }
     }
 
@@ -160,7 +162,7 @@ import UIKit
         } action: {
             page = $0
         }
-        try await onScreen(screen) { _ in try await Task.sleep(for: .milliseconds(300)) }
+        try await VoiceOver.onScreen(screen) { _ in try await Task.sleep(for: .milliseconds(300)) }
         return (rows, page)
     }
 
@@ -170,47 +172,6 @@ import UIKit
         } starsSide: {
             Text("Stars side").frame(height: starsSide)
         }
-    }
-
-    /// Shows `screen` in the test host's own scene, read by VoiceOver, while `check` runs.
-    private func onScreen(_ screen: some View, _ check: (UIView) async throws -> Void) async throws {
-        try Self.readScreens(true)
-        defer { try? Self.readScreens(false) }
-        let host = UIHostingController(rootView: screen)
-        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = host
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        try await check(host.view)
-    }
-
-    /// Waits for what VoiceOver reads as `label`.
-    private func find(_ label: String, in view: UIView) async throws -> NSObject {
-        var found: NSObject?
-        for _ in 0..<50 where found == nil {
-            found = Self.elements(in: view).first { $0.accessibilityLabel == label }
-            if found == nil { try await Task.sleep(for: .milliseconds(100)) }
-        }
-        return try #require(found, "VoiceOver should read \(label)")
-    }
-
-    /// Everything VoiceOver reads in `view`, in order.
-    private func read(in view: UIView) -> [String] { Self.elements(in: view).compactMap(\.accessibilityLabel) }
-
-    /// SwiftUI describes a screen to VoiceOver only while something reads it. This is the switch UI tests turn on; iOS
-    /// has no public one.
-    private static func readScreens(_ on: Bool) throws {
-        let library = try #require(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW))
-        let turn = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
-        unsafeBitCast(turn, to: (@convention(c) (Int32) -> Void).self)(on ? 1 : 0)
-    }
-
-    /// Everything VoiceOver can stop on inside `object`.
-    private static func elements(in object: NSObject) -> [NSObject] {
-        if object.isAccessibilityElement { return [object] }
-        let inside = (object.accessibilityElements as? [NSObject]) ?? []
-        return (inside.isEmpty ? (object as? UIView)?.subviews ?? [] : inside).flatMap(elements)
     }
 
     private static func today(hasFriends: Bool, streak: Int) -> String {

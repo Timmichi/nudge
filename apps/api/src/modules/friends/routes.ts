@@ -13,6 +13,7 @@ import {
   type StoredFriend,
 } from "./friends.js";
 import { dayAt, todayFor, type Today } from "../../rules/day.js";
+import { MAX_NUDGES_A_DAY } from "../../rules/nudges.js";
 import { changeRhythm, stretchOf } from "../../rules/rhythm.js";
 import { groups, standingOf } from "./standing.js";
 
@@ -44,7 +45,7 @@ export const FriendShape = z.object({
   // The row's one line, in your time zone: "Rhythm 3 days overdue", "Rhythm due Fri", "Caught up Dec 3".
   status: z.string(),
   // "Nudges about Noah a day" and the birthday nudges switch (specs/006-nudges, 7).
-  nudgesADay: z.int().min(1).max(3),
+  nudgesADay: z.int().min(1).max(MAX_NUDGES_A_DAY),
   birthdayNudges: z.boolean(),
   // The due day of the rhythm running today; null with no rhythm or on a break (specs/006-nudges, 5a).
   rhythmDueOn: z.string().nullable(),
@@ -100,7 +101,7 @@ const ChangeFriend = z.object({
   pronouns: Pronouns.optional(),
   remove: z.array(Removable).optional(),
   // 1, 2 or 3: no "Any", more is too much (specs/006-nudges 3a).
-  nudgesADay: z.int().min(1).max(3).optional(),
+  nudgesADay: z.int().min(1).max(MAX_NUDGES_A_DAY).optional(),
   birthdayNudges: z.boolean().optional(),
 });
 // A break until that day (a day after today); left out is "Until I'm ready".

@@ -20,16 +20,16 @@ export const DEFAULT_NOTIFICATIONS: Notifications = {
 };
 
 // Which consent sheet words an Allow has to be on today (specs/010-nudge-agent, "Fixed words"): 1 before talk first, 2
-// since. Raise it with the app's AgentConsentSheet.version whenever AgentConsentSheet.message changes, and everyone is
-// asked again.
-export const CONSENT_VERSION = 2;
+// with it, 3 since the chat is sent what's saved about each friend. Raise it with the app's AgentConsentSheet.version
+// whenever AgentConsentSheet.message changes, and everyone is asked again.
+export const CONSENT_VERSION = 3;
 
 // Whether a users row allowed today's words: an Allow on older words counts as no Allow, so the chat answers
 // no_consent and the app shows the sheet with the new words.
 export const CONSENTED_SQL = `coalesce(agent_consent_version >= ${String(CONSENT_VERSION)}, false)`;
 
-// Voyage AI (Notes search by meaning) needs the first words that name it. A check of its own, so everyone who allowed
-// version 2 keeps the rest of Nudge's AI (specs/015-notes, "Searching notes").
+// Voyage AI (Notes search by meaning) needs the first words that name it. A check of its own, so raising CONSENT_VERSION
+// for words about something else doesn't move it (specs/015-notes, "Searching notes").
 export const SEARCH_CONSENT_VERSION = 3;
 export const SEARCH_CONSENTED_SQL = `coalesce(agent_consent_version >= ${String(SEARCH_CONSENT_VERSION)}, false)`;
 

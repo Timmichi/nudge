@@ -1,22 +1,28 @@
 import NudgeUI
 import SwiftUI
 
-/// The tray a line's menu opens when it needs a pick (spec 015, "What you can do" 2 and 3): who the line is about,
+/// The tray a chip's menu opens when it needs a pick (spec 015, "What you can do" 2 and 3): who the note is about,
 /// with Me first, or another day for its date. In the keyboard's place, as a chat card's tray is: × closes it, ✓ saves
 /// the pick.
 struct NoteLineTray: View {
     enum Pick: Equatable, Identifiable {
-        /// A friend or Me, in place of the tag (a tag id), or added when nil.
-        case who(line: String, replacing: String?)
-        /// Another day for the date at `place` (1 or 2), starting from its first day.
-        case day(line: String, place: Int, from: String)
+        /// A friend or Me on these lines, in place of the tag (a tag id), or added when nil.
+        case who(lines: [String], replacing: String?)
+        /// Another day for one date, wherever the note has it, starting from its first day.
+        case day([DateAt], from: String)
 
         var id: String {
             switch self {
-            case .who(let line, let replacing): "who \(line) \(replacing ?? "")"
-            case .day(let line, let place, _): "day \(line) \(place)"
+            case .who(let lines, let replacing): "who \(lines.joined(separator: " ")) \(replacing ?? "")"
+            case .day(let dates, _): "day \(dates.map { "\($0.line) \($0.place)" }.joined(separator: " "))"
             }
         }
+    }
+
+    /// A date by its line and its place there (1 or 2).
+    struct DateAt: Equatable {
+        let line: String
+        let place: Int
     }
 
     let pick: Pick
@@ -27,7 +33,7 @@ struct NoteLineTray: View {
     let keep: (String) -> Void
     @State private var picked: String?
 
-    private let today = NotesStore.today()
+    private let today = NudgeDay.of(.now)
 
     var body: some View {
         PickerTray(
@@ -42,7 +48,7 @@ struct NoteLineTray: View {
         switch pick {
         case .who:
             FacePicker(faces: faces) { picked = $0 }
-        case .day(_, _, let from):
+        case .day(_, let from):
             DayPicker(
                 selection: Binding {
                     picked ?? max(from, today)

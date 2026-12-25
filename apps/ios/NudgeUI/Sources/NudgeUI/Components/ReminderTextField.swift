@@ -10,16 +10,19 @@ extension ReminderFields where Details == ReminderTextField {
     ///   - lit: the ping being changed in the picker tray; nil for none.
     ///   - who: the friend its words name; nil shows no face. `removeWho` is their ×.
     ///   - showsDetails: Details is open; otherwise "+ Details" shows, and `addDetails` opens it.
+    ///   - repeats: how often it comes back; nil for no Repeats row. With No day yet there's none either.
+    ///     `changeRepeats` opens its tray.
     ///   - detailsTyping: give Details the keyboard, and say when it has it.
     public init(
         details: Binding<String>, day: String?, pings: [ReminderPingLine], lit: Int?, who: Bubble.Person?,
-        showsDetails: Bool, detailsTyping: FocusState<Bool>.Binding, changeDay: @escaping () -> Void,
-        changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void, removeWho: @escaping () -> Void,
-        addDetails: @escaping () -> Void
+        showsDetails: Bool, repeats: RepeatsLine? = nil, detailsTyping: FocusState<Bool>.Binding,
+        changeDay: @escaping () -> Void, changePing: @escaping (Int) -> Void, addPing: @escaping () -> Void,
+        removeWho: @escaping () -> Void, addDetails: @escaping () -> Void, changeRepeats: @escaping () -> Void = {}
     ) {
         self.init(
-            day: day, pings: pings, lit: lit, who: who, showsDetails: showsDetails, changeDay: changeDay,
-            changePing: changePing, addPing: addPing, removeWho: removeWho, addDetails: addDetails,
+            day: day, pings: pings, lit: lit, who: who, showsDetails: showsDetails, repeats: repeats,
+            changeRepeats: changeRepeats, changeDay: changeDay, changePing: changePing, addPing: addPing,
+            removeWho: removeWho, addDetails: addDetails,
             details: ReminderTextField(text: details, prompt: "Optional", typing: detailsTyping))
     }
 }

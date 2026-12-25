@@ -30,23 +30,23 @@ interface Line {
 type Item = { type: string; promise?: Line; reminder?: Line };
 
 describe("sentence and shortSentence", () => {
-  // Break: Coming up's old join ("Text them with Jeun", "Hotpot with Rachel ❤️ +2"), a reminder without its friend, or
+  // Break: Coming up's old join ("Text them with Jeun", "Hotpot with Ingrid ❤️ +2"), a reminder without its friend, or
   // a promise's reminder that reads differently from the promise.
   it("are each promise's and reminder's line, with the friends' plain names", async () => {
     const a = await signedUp("America/Los_Angeles");
     const jeun = await friend(a, "Jeun");
-    const rachel = await friend(a, "Rachel ❤️");
+    const ingrid = await friend(a, "Ingrid ❤️");
     const noah = await friend(a, "Noah");
     const sat = "2026-12-12";
     await make(a, { text: "Text them", countsAs: "text", day: sat, friendIds: [jeun] });
-    await make(a, { text: "Hotpot", day: sat, time: "19:00", friendIds: [rachel, jeun, noah] });
-    const flowers = await make(a, { text: "Flowers", countsAs: "give", day: sat, time: "12:00", friendIds: [rachel] });
-    for (const reminder of [{ friendId: rachel, what: "Read bible" }, { what: "Book flights" }]) {
+    await make(a, { text: "Hotpot", day: sat, time: "19:00", friendIds: [ingrid, jeun, noah] });
+    const flowers = await make(a, { text: "Flowers", countsAs: "give", day: sat, time: "12:00", friendIds: [ingrid] });
+    for (const reminder of [{ friendId: ingrid, what: "Read poems" }, { what: "Book flights" }]) {
       const made = await call(a, "POST", "/v1/reminders", { actionId: randomUUID(), ...reminder, pings: [{ day: sat, time: "09:00" }] });
       expect(made.statusCode).toBe(201);
     }
 
-    expect(flowers.json<Line>().reminder).toMatchObject({ sentence: "Flowers for Rachel" });
+    expect(flowers.json<Line>().reminder).toMatchObject({ sentence: "Flowers for Ingrid" });
     const read = await call(a, "GET", "/v1/coming-up");
     const items = read.json<{ days: { items: Item[] }[] }>().days.flatMap((d) => d.items);
     const lines = items.map((i) => {
@@ -56,9 +56,9 @@ describe("sentence and shortSentence", () => {
     expect(lines).toEqual(
       expect.arrayContaining([
         ["Text them", "Text Jeun", "Text Jeun"],
-        ["Hotpot", "Hotpot with Rachel, Jeun & Noah", "Hotpot with Rachel +2"],
-        ["Flowers", "Flowers for Rachel", "Flowers for Rachel"],
-        ["Read bible", "Read bible with Rachel", "Read bible with Rachel"],
+        ["Hotpot", "Hotpot with Ingrid, Jeun & Noah", "Hotpot with Ingrid +2"],
+        ["Flowers", "Flowers for Ingrid", "Flowers for Ingrid"],
+        ["Read poems", "Read poems with Ingrid", "Read poems with Ingrid"],
         ["Book flights", "Book flights", "Book flights"],
       ]),
     );

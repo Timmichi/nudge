@@ -27,7 +27,7 @@ export function runLookup(pool: pg.Pool, user: { id: string; timeZone: string },
       case "friend_numbers":
         return friendNumbersLookup(db, user, today, lookup, sent);
       case "days":
-        return daysLookup(db, user.id, today, lookup, sent);
+        return daysLookup(db, user, today, lookup, sent);
     }
   });
 }

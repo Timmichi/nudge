@@ -67,8 +67,8 @@ describe("What Nudge knows about a friend", () => {
     await call(a, "PATCH", `/v1/notes/lines/${nuts.id}`, { known: "you" });
 
     expect((await knows(a, priya)).facts).toEqual([
-      { lineId: nuts.id, day: "2026-12-20", text: "Priya is allergic to nuts" },
-      { lineId: veg.id, day: "2026-12-01", text: "Priya is vegetarian" },
+      { lineId: nuts.id, day: "2026-12-20", text: "Priya is allergic to nuts", by: "you" },
+      { lineId: veg.id, day: "2026-12-01", text: "Priya is vegetarian", by: "nudge" },
     ]);
     await call(a, "PATCH", `/v1/notes/lines/${veg.id}`, { known: "removed" });
     expect((await knows(a, priya)).facts.map((f) => f.lineId)).toEqual([nuts.id]);
@@ -145,8 +145,8 @@ describe("What Nudge knows, all of it", () => {
 
     expect(await all(a)).toEqual({
       you: [
-        { lineId: tuesdays.id, text: "I'm free most Tuesday evenings", from: "notes", day: "2026-12-10" },
-        { lineId: veg.id, text: "Vegetarian", from: "notes", day: "2026-12-03" },
+        { lineId: tuesdays.id, text: "I'm free most Tuesday evenings", from: "notes", day: "2026-12-10", by: "you" },
+        { lineId: veg.id, text: "Vegetarian", from: "notes", day: "2026-12-03", by: "nudge" },
       ],
       friends: [
         { friendId: priya, count: 2, newest: "Priya is allergic to nuts" },

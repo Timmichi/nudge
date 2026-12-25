@@ -6,7 +6,7 @@ import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
 import { besidePicks, mentionedAt, mentionedIn, plainName, withoutNames } from "../../rules/friend-names.js";
-import { stretchOf } from "../../rules/rhythm.js";
+import { onBreakOn, stretchOf } from "../../rules/rhythm.js";
 import type { SavedPromise } from "../../rules/same-promise.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
@@ -25,6 +25,7 @@ import {
   type Told,
 } from "../ai/tell.js";
 import type { LookupLog } from "../ai/calls.js";
+import { hasOtherMarker } from "../ai/contact-details.js";
 import type { Look } from "../ai/look-loop.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
@@ -33,6 +34,8 @@ import { type AiLine, chatLinesAbout, countLines, currentKnown, linesAbout, type
 import { type Fact, factsFor, reachOf } from "../notes/knows.js";
 import { addDays } from "../../rules/today.js";
 import { allYourFriends } from "../promises/store.js";
+import { birthdayNudgesComing } from "../nudges/birthday-nudges.js";
+import { rhythmNudgeComing } from "../nudges/rhythm-nudge.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
 import { keptLookLines, lookLines } from "./look-lines.js";
@@ -89,8 +92,8 @@ const NOTES_OTHERS = 5;
 const ASKS_IDEAS = /\bideas\b/i;
 const IDEA_REPLIES = new Set(["low-key", "outdoors", "big gesture", "only calls", "only texts", "something new", "more like the first"]);
 
-// The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, or when its
-// call failed (Try again calls again). A crisis kept no words; one whose words were cleared after 14 days answers can't
+// The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, when its call
+// failed (Try again calls again), or when it showed a number from your notes, which its kept words don't have. A crisis kept no words; one whose words were cleared after 14 days answers can't
 // help.
 async function answered(pool: pg.Pool, userId: string, message: AgentMessage): Promise<(Told & { noted?: string[] }) | { outcome: "crisis" } | null> {
   const found = await pool.query<{ result: string; output_text: string | null }>(
@@ -105,7 +108,8 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   if (row.output_text === null) return { outcome: "cannot_help" };
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
   const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
-  return JSON.parse(withYourDetails(row.output_text, yours)) as Told & { noted?: string[] };
+  const words = withYourDetails(row.output_text, yours);
+  return hasOtherMarker(words, new Map()) ? null : (JSON.parse(words) as Told & { noted?: string[] });
 }
 
 // The look-ups an answer was made with, as logged. Not those of a try before it that failed or came back empty: an answer
@@ -133,15 +137,24 @@ function named(friends: StoredFriend[], text: string): StoredFriend | null {
   return found.length === 1 ? (found[0] ?? null) : null;
 }
 
+// Where your friends stand in the words, by short name or by first and last name ("Sam L." or "Sam Lee"). `shared`: another
+// friend has the same name, with or without its dot, so there's no telling which of the two is meant.
+function namedIn(friends: StoredFriend[], words: string): { friend: StoredFriend; at: number; shared: boolean }[] {
+  const key = (name: string) => plainName(name).toLowerCase().replace(/\.$/u, "");
+  const names = friends.flatMap((friend) => {
+    const full = fullName(friend);
+    return (key(full) === key(friend.shortName) ? [friend.shortName] : [friend.shortName, full]).map((shortName) => ({ id: friend.id, shortName, friend }));
+  });
+  const keys = names.map(({ shortName }) => key(shortName));
+  return mentionedAt(words, names).map(({ friend: { shortName, friend }, at }) => ({ friend, at, shared: keys.filter((other) => other === key(shortName)).length > 1 }));
+}
+
 // The friends the chat is about, at most 3: `first` (those you picked with @, the one the message names, or the one the
 // ideas just before were for), then the friends your message names in the order you wrote them, then those named in the
-// turns, newest turn first. Two friends saved under the same name are neither: there's no telling which one a turn means.
+// turns, newest turn first. A name two friends share is neither's.
 export function chatFriends(friends: StoredFriend[], text: string, turns: { text: string }[], first: StoredFriend[]): StoredFriend[] {
-  const keys = friends.map((f) => plainName(f.shortName).toLowerCase());
-  const count = new Map<string, number>();
-  for (const key of keys) count.set(key, (count.get(key) ?? 0) + 1);
-  const unique = friends.filter((_, i) => count.get(keys[i] ?? "") === 1);
-  const inOrder = (words: string) => mentionedAt(words, unique).sort((a, b) => a.at - b.at).map((found) => found.friend);
+  const inOrder = (words: string) =>
+    namedIn(friends, words).filter((found) => !found.shared).sort((a, b) => a.at - b.at).map((found) => found.friend);
   const named = [...first, inOrder(text), ...turns.toReversed().map((turn) => inOrder(turn.text))].flat();
   return [...new Map(named.map((f) => [f.id, f])).values()].slice(0, ABOUT_MOST);
 }
@@ -175,7 +188,8 @@ function forPicking(friends: StoredFriend[]): TellAsk["friends"] {
   return friends.map((f) => {
     const shared = f.lastName !== null && friends.some((other) => other.id !== f.id && first(other) === first(f));
     const shortName = plainName(f.shortName);
-    return { id: f.id, shortName, ...(shared ? { fullName: fullName(f) } : {}), ...(shortName === f.shortName ? {} : { saved: f.shortName }) };
+    const name = { shortName, ...(shared ? { fullName: fullName(f) } : {}), ...(shortName === f.shortName ? {} : { saved: f.shortName }) };
+    return { id: f.id, ...name, birthday: f.birthday };
   });
 }
 
@@ -194,9 +208,9 @@ async function linesFor(pool: pg.Pool, userId: string, friend: StoredFriend, tod
   return chatLinesAbout(pool, userId, friend.id, { dated, words: withoutNames(text, [friend.shortName, friend.firstName]), writtenFrom: null, most: TELL_LINES, today });
 }
 
-// The friend as the chat reads them: rhythm, last 10 bubbles, the lines `job` picks (crisis lines never), and What Nudge
-// knows. The chat's answer is for you, so every share goes, each line and fact with who a text drafted with it may go to
-// (reachOf); a line whose fact you removed never goes ("from then on the AI never gets it").
+// The friend as the chat reads them: rhythm, last 10 bubbles, the lines `job` picks (crisis lines never), What Nudge
+// knows and what's saved on their page. The chat's answer is for you, so every share goes, each line and fact with who a
+// text drafted with it may go to (reachOf); a line whose fact you removed never goes ("from then on the AI never gets it").
 async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string, job: LinesFor, text: string): Promise<AboutFriend> {
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
   const lines = await linesFor(pool, userId, friend, today, job, text);
@@ -215,6 +229,15 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
       ...known.facts.map((f): ChatNote => ({ written: f.writtenOn, text: f.text, on: null, fact: true, reach: reach(f) })),
     ],
     patterns: known.patterns,
+    profile: {
+      birthday: friend.birthday,
+      birthdayNudges: friend.birthdayNudges,
+      toCome: await birthdayNudgesComing(pool, userId, friend, today),
+      nudgesADay: friend.nudgesADay,
+      pronouns: friend.pronouns,
+      onBreak: onBreakOn(friend, today) ? { until: friend.breakUntil } : null,
+      rhythmNudge: await rhythmNudgeComing(pool, userId, friend, today),
+    },
   };
 }
 
@@ -436,7 +459,7 @@ export function createAgent(
     const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran, notesOf) => { looked = ran; used = notesOf; });
     const noted = async (answered: Told & { outcome: "answered" }) => {
       const pinnedFriends = message.pinnedId === undefined ? [] : await friendsOn(pool, userId, message.pinnedId);
-      const ids = notedFriends(about, answered, { named: [...picks, ...mentionedIn(`${message.text}\n${answered.line}`, yours)].map((f) => f.id).concat(pinnedFriends), used });
+      const ids = notedFriends(about, answered, { named: [...picks, ...namedIn(yours, `${message.text}\n${answered.line}`).map((found) => found.friend)].map((f) => f.id).concat(pinnedFriends), used });
       await keepNoted(userId, message.actionId, ids);
       return ids;
     };

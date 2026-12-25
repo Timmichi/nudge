@@ -1,5 +1,5 @@
 // A promise the chat would offer a second time (specs/010-nudge-agent, "No second copy of a saved promise"): Tim
-// promised "Call Rachel about Bible reading" from the chat, asked for a reminder on it, got a new promise card with the
+// promised "Call Ingrid about garden layout" from the chat, asked for a reminder on it, got a new promise card with the
 // same words and tapped it, so he had two promises he could break (staging, 2026-12-22). Pure: plain values in and out.
 import { dayOrderTime } from "./day.js";
 
@@ -28,9 +28,9 @@ function wordsOf(title: string): Set<string> {
   return new Set(words);
 }
 
-// The same plan: the same words, or at least 2 in 3 of the shorter title's words in the other ("Call Rachel" and
-// "Call Rachel about Bible reading"; "Call Rachel about Bible reading" and "Call Rachel about Bible study"). "Call
-// Rachel" and "Text Rachel", or "Dinner with Noah" and "Call Noah", are two plans.
+// The same plan: the same words, or at least 2 in 3 of the shorter title's words in the other ("Call Ingrid" and
+// "Call Ingrid about garden layout"; "Call Ingrid about garden layout" and "Call Ingrid about garden fence"). "Call
+// Ingrid" and "Text Ingrid", or "Dinner with Noah" and "Call Noah", are two plans.
 export function sameTitle(a: string, b: string): boolean {
   const [shorter, longer] = [wordsOf(a), wordsOf(b)].sort((x, y) => x.size - y.size);
   if (shorter === undefined || longer === undefined) return false;

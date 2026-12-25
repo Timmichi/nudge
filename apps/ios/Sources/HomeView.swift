@@ -21,11 +21,11 @@ struct HomeView: View {
     @State private var friends: FriendsStore
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
-    @State private var notes: NotesStore
-    /// The note page open, by its day (YYYY-MM-DD).
-    @State private var noteDay: String?
-    /// The page opened from "＋ Note": the keyboard comes up on its last line.
-    @State private var noteTyping = false
+    @State private var notes: NoteListStore
+    /// The note open on its own page, a new one or one from the list.
+    @State private var notePage: NotePageStore?
+    @State private var noteKeyboard = EarlyKeyboard()
+    @Namespace private var noteZoom
     @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var notificationSettings: NotificationSettingsStore
     @State private var aiConsent: AIConsentStore
@@ -65,7 +65,7 @@ struct HomeView: View {
     @Environment(PushNotifications.self) private var push
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// - Parameter account: who's signed in, so the chat kept on this phone is theirs alone.
+    /// - Parameter account: who's signed in, so the chat and the note kept on this phone are theirs alone.
     init(api: Client, account: String, isTestUser: Bool, signOut: @escaping () async -> Void) {
         self.api = api
         self.isTestUser = isTestUser
@@ -76,7 +76,7 @@ struct HomeView: View {
         _today = State(initialValue: today)
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
-        _notes = State(initialValue: NotesStore(api: api))
+        _notes = State(initialValue: NoteListStore(api: api, account: account, friends: { friends.all }))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _notificationSettings = State(initialValue: NotificationSettingsStore(api: api))
         _aiConsent = State(initialValue: AIConsentStore(api: api))
@@ -116,8 +116,11 @@ struct HomeView: View {
                             }
                             tabPage(.notes) {
                                 NotesTab(notes: notes, friends: friends, photos: photos) {
-                                    noteTyping = false
-                                    noteDay = $0
+                                    newNote($0)
+                                } open: {
+                                    openNote(notes.page($0))
+                                } edit: {
+                                    openNote(notes.page($0), editing: true)
                                 }
                                 .equatable()
                             }
@@ -144,7 +147,7 @@ struct HomeView: View {
                         if !boardDrawsPill {
                             PillPlace(chrome: chrome).padding(.top, underStrip).padding(.horizontal, NudgeSpace.l)
                         }
-                        if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
+                        if let pill = today.pill, !(pill.tab == .today && boardDrawsPill), pill.tab != .notes {
                             let here = pill.tab == chrome.tab
                             // Under Today's strip, or under a list's filters.
                             let top = pill.tab == .today ? underStrip : NudgeSpace.xxl * 4
@@ -154,11 +157,12 @@ struct HomeView: View {
                                 .id(pill.tab)
                                 .padding(.top, top).padding(.horizontal, NudgeSpace.l)
                                 .animation(nil) { $0.opacity(here ? 1 : 0) }
-                                .allowsHitTesting(here).accessibilityHidden(!here)
+                                .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
+                    .notesPill(notes, today: today, chrome: chrome) { openNote(notes.page($0.note)) }
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count { !$0.done },
@@ -170,12 +174,7 @@ struct HomeView: View {
                         friendNames: friends.all.map(\.firstName),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
-                        // Notes, then today's page over it, so back goes to the list.
-                        onNote: {
-                            chrome.select(.notes)
-                            noteTyping = true
-                            noteDay = NotesStore.today()
-                        },
+                        onNote: { newNote() },
                         onSend: { text in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
@@ -212,7 +211,7 @@ struct HomeView: View {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
                         async let checkInRead: Void = checkIn.read()
-                        async let notesRead: Void = notes.load()
+                        async let notesRead: Void = readNotes()
                         _ = await (friendsRead, comingUpRead, checkInRead, notesRead)
                     }
                     // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
@@ -223,10 +222,13 @@ struct HomeView: View {
                             today.friendPage = $0
                         }
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
-                    .navigationDestination(item: $noteDay) { day in
+                    .navigationDestination(item: $notePage) { page in
                         NotePageView(
-                            store: notes.page(day), friends: friends, photos: photos, startsTyping: noteTyping
-                        ) { page in await notes.left(page) }
+                            store: page, list: notes, friends: friends, photos: photos, speaking: speaking,
+                            chrome: chrome, keyboard: noteKeyboard
+                        )
+                        // New note tapped again as the page opens starts another one: the keyboard is up for that.
+                        .id(page.id)
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
@@ -244,6 +246,7 @@ struct HomeView: View {
                     // goes back from each of them.
                     .swipeBack()
                 }
+                .environment(\.noteZoom, noteZoom)
                 .nudgeSheet(
                     isPresented: Binding {
                         today.sheet != nil
@@ -261,6 +264,7 @@ struct HomeView: View {
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
                 // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
                 .task {
+                    recentlyDeleted.noteRestored = { [notes] in notes.put($0) }
                     today.afterSave = { [comingUp, friends] in
                         await comingUp.load()
                         await friends.load()
@@ -300,6 +304,15 @@ struct HomeView: View {
                         onPromise: {
                             chatShown = false
                             today.newPromise(onToday: chrome.tab == .today)
+                        },
+                        onReminder: {
+                            chatShown = false
+                            today.newReminder(onToday: chrome.tab == .today)
+                        },
+                        onNote: {
+                            chatShown = false
+                            chrome.trayOpen = false
+                            newNote()
                         },
                         openFriend: { id in
                             chatShown = false
@@ -429,9 +442,24 @@ struct HomeView: View {
         }
     }
 
-    /// Signing out clears the chat, so the next account never sees it.
+    /// Opens a blank page, or one that starts with an example's words.
+    private func newNote(_ words: String = "") { openNote(notes.newPage(words)) }
+
+    /// Every way to a note goes through here, so one still waiting for its keyboard can't open over the next.
+    private func openNote(_ page: NotePageStore, editing: Bool = false) {
+        noteKeyboard.raise(for: page, editing: editing) { notePage = page }
+    }
+
+    /// Words that never reached the server go first, so the list read after has them.
+    private func readNotes() async {
+        await notes.sendUnsent()
+        await notes.load()
+    }
+
+    /// Signing out saves the notes not saved yet, and clears them and the chat, so the next account never sees them.
     private func signOutClearingChat() async {
         chat.forget()
+        await notes.signOut()
         await signOut()
     }
 
@@ -460,6 +488,7 @@ struct HomeView: View {
         } else {
             sends.seal()
         }
+        if outcome == .deleted { notes.forget() }
         return outcome
     }
 
@@ -510,15 +539,17 @@ struct HomeView: View {
         }
     }
 
-    /// However the check-in closes (Back to Today, Finish later, a swipe), every answer is saved already, so Today reads
-    /// again, which settles the days all answered (specs/008-stars-streak, "When a day settles"). The server settles
-    /// none within 10 seconds of its last answer, so a sheet closed sooner reads Today again once they've passed.
+    /// However the check-in closes (Back to Today, Finish later, a swipe), Today reads again, which settles the days
+    /// all answered (specs/008-stars-streak, "When a day settles"). The server settles none within 10 seconds of its
+    /// last answer, so a sheet closed sooner reads Today again once they've passed.
     private func leftCheckIn() {
         refresh += 1
-        guard let saved = checkIn.lastSaved else { return }
-        let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
-        guard wait > 0 else { return }
         Task {
+            // A tapped notification closes the sheet even while it saves.
+            await checkIn.finishSaving()
+            guard let saved = checkIn.lastSaved else { return }
+            let wait = saved.addingTimeInterval(11).timeIntervalSinceNow
+            guard wait > 0 else { return }
             try? await Task.sleep(for: .seconds(wait))
             refresh += 1
         }
@@ -538,7 +569,9 @@ struct HomeView: View {
             .environment(\.tabShown, shown)
             .animation(nil) { $0.opacity(shown ? 1 : 0) }
             .allowsHitTesting(shown)
-            .accessibilityHidden(!shown)
+            // Switched off while it shows: `false` would bring back what's hidden inside it, like the empty Today's words
+            // behind the open tray.
+            .accessibilityHidden(true, isEnabled: !shown)
     }
 
     /// Today has its board, which draws Today's pill under its own strip.

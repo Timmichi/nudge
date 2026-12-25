@@ -285,6 +285,21 @@ struct NudgeUISnapshotTests {
             ChatCardsStates([.notes]), named: "chat-note-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A promise card at a large accessibility text size, where no words are cut (spec 010, "Changing a card by hand"): the
+    /// heading and the words wrap, and a link that doesn't fit beside its row's words goes under them. Break: any "…", a
+    /// word broken in two, or an icon over its row's words.
+    @Test func chatCardLargestText() async throws {
+        let card = ChatCard(eyebrow: "New promise · Noah") {
+            ChatPromiseFields(
+                what: "Dinner with Noah at Lucia's", details: "Bring the Lisbon photos", who: "Noah", day: nil,
+                time: "7:00 PM", countsAs: .meetUp, reminder: "Fri 6:00 PM", guessed: [.time]
+            ) { _ in }
+        } footer: {
+            NudgeButton("Promise it", systemImage: "checkmark") {}
+        }
+        try await assertSnapshot(card, named: "chat-card-largest-text", .light, typeSize: .accessibility3)
+    }
+
     /// Talking with Nudge (talk first; board row "talk first, save when you're ready"): a reply with the days of the two
     /// notes it used beside the AI tag, then the offered card with Promise it and a quiet Not now. Break: Not now turning
     /// maroon, or the note days leaving the reply.
@@ -427,6 +442,55 @@ struct NudgeUISnapshotTests {
             ReminderCardStates(part), named: "reminder-card-largest-text-\(part)", .light, typeSize: .accessibility3)
     }
 
+    /// Repeats on a reminder's card and a promise's (`specs/016-repeats/spec.md`, rule 1; the board's frames 1, 2, 7 and
+    /// 9), then at the largest text. Break: a long value pushing "Repeats" or the history onto another line, the open
+    /// row losing its wash, or the row leaving its place, last on a reminder and above Counts as on a promise.
+    @Test(arguments: [ColorScheme.light, .dark], RepeatsRowStates.Part.allCases)
+    func repeatsRow(_ scheme: ColorScheme, _ part: RepeatsRowStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatsRowStates([part]), named: "repeats-row-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    // The rows by themselves: with the rest of the card the picture is over 200 KB.
+    @Test func repeatsRowLargestText() async throws {
+        let long = "Every 2 weeks on Mon, Wed, Fri"
+        try await assertSnapshot(
+            FieldGroup {
+                RepeatsRow(RepeatsLine(value: "Every Tue"))
+                RepeatsRow(RepeatsLine(value: long, lit: true))
+                RepeatsRow(RepeatsLine(value: long, history: "Kept 9 of the last 12"))
+            }, named: "repeats-row-largest-text", .light, typeSize: .accessibility3)
+    }
+
+    /// The "How it repeats" tray (`specs/016-repeats/spec.md`, rule 1; the board's frames 2 to 4): Never, every day,
+    /// Custom's days, and when it ends; then at the largest text. Break: a picked choice or day losing its maroon, Never
+    /// showing an Ends row, the week starting on Sunday, or a page cut short at large text.
+    @Test(arguments: [ColorScheme.light, .dark], RepeatPickerStates.Part.allCases)
+    func repeatPicker(_ scheme: ColorScheme, _ part: RepeatPickerStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatPickerStates([part]), named: "repeat-picker-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test(arguments: [RepeatPickerStates.Part.everyDay, .custom])
+    func repeatPickerLargestText(_ part: RepeatPickerStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatPickerStates([part]), named: "repeat-picker-largest-text-\(part)", .light, typeSize: .accessibility3)
+    }
+
+    /// When a repeat ends (`specs/016-repeats/spec.md`, rule 1; the board's frame 4), then at the largest text. Break:
+    /// the picked day or Never losing its maroon, days before the first one looking open to a tap, or a month of six
+    /// weeks taller than one of five, so the tray jumps.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func endsCalendar(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            EndsCalendarStates(), named: "ends-calendar-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func endsCalendarLargestText() async throws {
+        try await assertSnapshot(
+            EndsCalendarStates(), named: "ends-calendar-largest-text", .light, typeSize: .accessibility3)
+    }
+
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
     /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
     /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +
@@ -453,6 +517,43 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(
             ComingUpRemindersStates(part),
             named: "coming-up-reminders-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// What repeats in Coming up (spec 016, rule 9; board "Exploring · repeats and new day, no date strips",
+    /// frame 12): the Repeating card shut and open, long words with several friends and no time, and days with the
+    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, "Every
+    /// Sat" cut from "With Sam & Noah · Every Sat", or the icon lost or moved from the left of the stamp or bell.
+    @Test(arguments: [ColorScheme.light, .dark], [RepeatingStates.Part.card, .long, .days])
+    func repeating(_ scheme: ColorScheme, _ part: RepeatingStates.Part) async throws {
+        try await assertSnapshot(
+            RepeatingStates(part), named: "repeating-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// With larger text, when it's next goes under the words, and how often is never cut. Break: it stays beside them
+    /// and squeezes them, or the line under what ends in "…".
+    @Test func repeatingLargerText() async throws {
+        try await assertSnapshot(
+            RepeatingStates(.card), named: "repeating-larger-text", .light, typeSize: .xxxLarge)
+    }
+
+    /// The same at the largest text, and a day's rows, where the repeat icon goes over the bell and the stamp. Break:
+    /// the icon beside them, squeezing the words to a few letters.
+    @Test func repeatingLargestText() async throws {
+        let card = RepeatingCard(count: 2, isOpen: true) {
+        } rows: {
+            RepeatRow(
+                what: "Take vitamins", detail: "Just me · Every day", next: "Next: tomorrow", time: "9 AM", people: [])
+            RepeatRow(
+                what: "Gym", detail: "With Priya · Every Tue", next: "Next: Tue, Dec 29", time: "6 PM",
+                people: [.priya])
+        }
+        try await assertSnapshot(card, named: "repeating-largest-text", .light, typeSize: .accessibility5)
+        let days = VStack(spacing: NudgeSpace.s) {
+            ReminderAheadRow(
+                what: "Take vitamins", detail: "Just me", nextPing: "9 AM", person: nil, repeats: "Every day")
+            PromiseRow(title: "Gym with Priya", detail: "Meet up · 6 PM", people: [.priya], repeats: "Every Tue")
+        }
+        try await assertSnapshot(days, named: "repeating-days-largest-text", .light, typeSize: .accessibility5)
     }
 
     /// A promise's bell (spec F11, Q33; no frame): the bubble's small line with it and without. Break: the bell
@@ -487,6 +588,22 @@ struct NudgeUISnapshotTests {
     /// still moving a bubble.
     @Test func nudgeMark() async throws {
         try await assertSnapshot(NudgeMarkStills(), named: "nudge-mark", .light)
+    }
+
+    /// The buttons of the questions about something that repeats (spec 016, rules 7 and 8; board "Exploring · repeats and
+    /// new day, no date strips", frames 8, 10 and 11): a choice between two, one with long words, and Stop repeating
+    /// over Keep it. Break: a choice losing its second line or its centring, long words cut or reaching the edge, or
+    /// Stop repeating turning maroon or red. The sheets themselves are in the PR's simulator screenshots.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func repeatQuestions(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            RepeatQuestionStates(), named: "repeat-questions-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func repeatQuestionsLargestText() async throws {
+        try await assertSnapshot(
+            RepeatQuestionButtons(question: .longMove), named: "repeat-questions-largest-text", .light,
+            typeSize: .accessibility5)
     }
 
     /// Back on a page inside a sheet (the Day page, 2026-12-16): "‹ Basketball with Sam" where the eyebrow goes.
@@ -529,6 +646,17 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(
             FinishChipsStates(sky: false).environment(\.tabShown, false),
             named: "finish-chips-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The streak and the stars in one pill (specs/008-stars-streak, item 7; Tim, 2026-12-23): no streak, 1, 41, 100
+    /// with the week near its limit ("770 / 800"), 365 with "12.4k", and 42 glowing as the streak goes up. Break: a
+    /// flame or a "0" with no streak, a flame in the wrong colour, the limit as dark as the week's stars, a number
+    /// squeezed or wrapped, or the glow lost. The glass isn't drawn off screen, only its hairline.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func streakPill(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            StreakPillStates().environment(\.tabShown, false),
+            named: "streak-pill-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     // Break: a picture with the flame or the star in it passing or failing by the moment it was drawn (seen on CI,

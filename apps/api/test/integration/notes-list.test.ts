@@ -55,7 +55,7 @@ describe("the running list", () => {
     const found = await list(a);
     expect(words(found)).toEqual(["Noah has a job interview on Tuesday", "Priya loves ramen"]);
     expect(found.more).toBe(false);
-    expect(found.notes[0]).toEqual({ id: expect.any(String) as string, day: "2026-12-21", version: newest.version, lines: newest.lines });
+    expect(found.notes[0]).toEqual({ id: expect.any(String) as string, day: "2026-12-21", version: newest.version, wontUse: false, lines: newest.lines });
     expect(newest.lines[0]?.tags).toEqual([{ friendId: noah, state: "auto" }]);
   });
 

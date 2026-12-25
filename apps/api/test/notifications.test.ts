@@ -27,9 +27,9 @@ describe("the words", () => {
       body: "Moving or calling one off tonight won't count against you.",
       open: "tomorrow",
     });
-    expect([reviewNote([gym]).title, reviewNote(["Hotpot with Rachel", gym]).title]).toEqual([
+    expect([reviewNote([gym]).title, reviewNote(["Hotpot with Ingrid", gym]).title]).toEqual([
       "Tomorrow: Gym",
-      "Tomorrow: Hotpot with Rachel, and 1 more plan",
+      "Tomorrow: Hotpot with Ingrid, and 1 more plan",
     ]);
   });
 

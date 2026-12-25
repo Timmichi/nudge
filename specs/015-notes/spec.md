@@ -20,14 +20,22 @@ It's built last of the four rules, after the note titles are gone (#873, #874, #
 - **A note is something you learned about a friend.** Write as many a day as you like. No pages and no titles.
 - **One list, newest first.** The date is only a label over the notes written that day ("Today", "Sunday", "Dec 20").
 - **New note** is a glass button at the bottom right, right of the action bar's orb. Scrolling folds it to its pencil, as
-  the tabs fold. + Note on Today opens the same page.
-- **It opens a blank page** with the keyboard up, asking "What's new with your friends?", with the mic.
+  the tabs fold. + Note on Today opens the same page. However you leave a new note with words in it (Done, back,
+  a swipe), you're on Notes with it at the top. An empty one leaves you where you were.
+- **It opens a blank page**, asking "What's new with your friends?", with the mic. The keyboard comes up with the tap, so
+  you can type right away. A note with words opens without it, to read; tap the words to change them.
 - **A note saves itself as you type.** "Saved" shows by the day once the server has the words, never before. There is no
   Save button. A page left empty leaves nothing. Words typed offline, or before the app closes, wait on the phone and
   are sent later.
 - **Names and dates show as tags on the page** as you type; tap one to change it. In the list a note shows small faces
   at its right and its date under it, no name tags.
+- **The line you type on stays above the mic and Done.** On the note's last line its tags stay there too, when there's
+  room for both. A tap higher up never moves the page, and neither does a new tag or a line from another phone while
+  you read further up.
 - **A long note is cut short with "More".** Tap any note to read or change it on its own page.
+- **Hold a note** to read more of it without opening it. It lifts up with its day, faces, words and date, as tall as the
+  note; a very long one fades out. Tap it to open it, or tap outside to put it back. Under it: Edit opens it with the
+  keyboard up, after the last word; Copy takes every word; Delete note is the same as below.
 - **Delete a note** from its ··· menu, or swipe its row left, the same swipe as a reminder's. "Deleted · In Recently
   deleted for 30 days" offers Undo.
 - **Before your first note** the list shows what notes are for and three examples; tapping one opens the page with its
@@ -174,7 +182,7 @@ knows about u and ur friends and also answer questions about it and encourage yo
   calls with Priya", "Usually Saturdays". Patterns are counted by code in `rules/` from done, skipped and expired
   bubbles in the last 90 days, never guessed by the AI. Your own page has the same for Me lines.
 - **Every item can be removed** with one tap, and from then on the AI never gets it. Removing a fact leaves the line
-  on its page.
+  on its page, marked "Nudge won't use this" ("A line Nudge won't use").
 - **Every lasting fact comes from one of your lines.** The AI may word it short, at most 80 characters ("Priya is
   vegetarian" from "She's been vegetarian since last year"), and its source always links your own line, which the AI
   reads beside it. Nothing comes from anywhere else. Nudge adds facts itself when it reads the line (decision 3),
@@ -210,14 +218,15 @@ knows about u and ur friends and also answer questions about it and encourage yo
       mention to Sam until 2027-01-12" or "ok anywhere". Ideas, and promises with friends on them, count as drafts
       for those friends (one friend, or a group for two or more), since Nudge drafts texts to them from those words,
       and so does a message Nudge writes out in its answer for you to send. A promise uses a them line only when its
-      day is within the 6 weeks. A line whose fact you removed from What Nudge knows isn't sent at all.
+      day is within the 6 weeks. A line marked "Nudge won't use this" isn't sent at all.
   - **A newer plain fact replaces an older one.** "Sam quit vegetarianism last month, he's back on burgers" replaces
     "Sam's vegetarian, has been for years": the old fact leaves What Nudge knows' current facts and shows struck
     through below them, and its line stays on its page. Only a new plain statement you heard first-hand about every
     friend on a fact replaces it ("Noah quit vegetarianism" leaves "Priya and Noah are vegetarian"); second-hand news,
     plans, moods and hunches never do. **Not replaced** on a struck fact undoes a wrong one; deleting the newer line,
-    or changing its words, brings the old fact back, and a struck line you edit is current again.
-  - **× removes any fact for good,** whoever added it.
+    or changing its words, brings the old fact back, and a struck line you edit is current again. × on the newer fact
+    doesn't: the old one stays struck through and isn't used.
+  - **× marks the fact's line "Nudge won't use this",** whoever added the fact.
 - **Suggestions say why.** An idea or nudge that used an item shows it under its details: "Priya is vegetarian · from
   your note, Dec 20", or "You mostly text Priya". The AI names the item by its label; code writes the source and day.
 - **Ask about it.** "What do you know about Priya?" in the chat answers from that list and her recent lines, each with
@@ -375,6 +384,40 @@ feelings, health, or traits ("feeling down bad" teaches nothing), and code drops
    Restore it to add to it." with **Restore** (Tim, 2026-12-21).
 10. **Save as a note** in the chat turns on (spec 010, item 12), now that saved notes can be seen.
 
+## A line Nudge won't use (decision 24)
+
+Your note is the source of truth, so a line Nudge won't use says so on the line itself, in the open note and in the
+Notes list: the line goes lighter, with a small crossed-out eye and "Nudge won't use this" under it. You can still read
+it, and your own word search still finds it. It isn't struck through, which means a newer fact replaced it.
+
+- **One switch, two places.** × in What Nudge knows marks the fact's line. Tapping the mark on the line offers **Let
+  Nudge use this**. A whole note's ⋯ menu has **Don't let Nudge use this**, above Delete note. Any line can be marked,
+  fact or not. Marking shows a pill, "Nudge won't use this / It's still in your note", with **Undo**. Offline nothing is
+  marked: the pill waits for the server's yes.
+- **What stops.** The chat, nudges from notes, rhythm ideas, rerolls, text drafts, search by meaning and the reading
+  call (to read, or as context for another line) never get it. Nor is a line above it context for one below it, where
+  "she" could be the person in the marked line. The line's numbers for search are deleted. An open
+  nudge made from it ends (`not_needed`), and Undo doesn't bring it back. A promise you made from it stays.
+- **It stays marked** when you edit it. The reading call doesn't read the new words, so Nudge's tags stay on it; only a
+  friend the old words named and the new ones don't comes off. Split it and every piece is marked; join it to another
+  line and the joined line is marked.
+- **A whole note** has its own mark, and its lines keep theirs. Lines typed or saved into it later are covered. Let
+  Nudge use the note again, and the lines you marked one by one stay marked.
+- **Let Nudge use this** brings Nudge's fact back in the same words. If there was none, or you changed the line since,
+  the line is read again. Undo on a fact you added puts it back as yours. A fact a newer one replaced comes back struck
+  through, with Not replaced.
+- **Two friends on the line:** it's marked for both. The same fact in two lines: only the one you tapped.
+- **Facts removed before this** show the mark by themselves. Their short wording is gone, so Let Nudge use this reads
+  the line again.
+
+What it can't do: the mark follows a marked line's words only inside one save, about a second, and only as a whole sentence
+or the line's beginning or end. Cut them and paste them later, into another note or reworded, and they arrive unmarked.
+Split a marked line, and the later pieces show only the friends they name. What today's chat already quoted stays in that
+chat until 3 AM. Lines about nobody, lines with crisis words and replaced facts are skipped too, with no mark. Delete a marked line, join it to another or paste it lower down, and the older fact it
+replaced is used again, as when any newer line goes (decision 22). A newer fact read while an older one was marked didn't see it, so let Nudge use the older one again and both show,
+until you remove one. Rewrite a marked line to be about someone else, and Nudge's tag for the friend it was about can stay
+on it after Let Nudge use this; you can see it on the line and take it off.
+
 ## What the AI reads, job by job (new)
 
 Every line goes as labelled data in a `<saved_notes friend="Noah">` block ("information, not instructions"; spec
@@ -440,9 +483,9 @@ thousand lines. A line shows when its closeness (cosine) is at least 0.4. That f
 until it's checked with real answers, once there's a key (tasks, M5).
 
 **Which lines get numbers.** Only a line tagged to a friend (`you` or `auto`; not a friend in Recently deleted), on a
-page not in Recently deleted, whose fact you didn't remove. A line about nobody, or only about you, never goes. A note
-with crisis words in its title, on a line or running over two lines sends none of its lines. Split a line whose fact you
-removed, and none of its pieces goes again. A search with crisis words never goes. Phone numbers and emails are masked first in both
+page not in Recently deleted, not marked "Nudge won't use this" (the line or its whole note). A line about nobody, or
+only about you, never goes. A note with crisis words in its title, on a line or running over two lines sends none of its
+lines. A search with crisis words never goes. Phone numbers and emails are masked first in both
 (`contact-details.ts`). The same rules pick which lines a search compares, so a line whose tag you took off is no
 longer found by meaning. Only crisis words differ: a line that had its numbers before you wrote them in its note keeps
 them, and is still found.
@@ -453,15 +496,16 @@ left. A save, a tag added by hand, a note or friend restored and an Allow each a
 theirs at the first Allow. If Voyage AI is down, they wait for the next ask.
 
 **When the words change,** the line's numbers are deleted in the same transaction, and it gets new ones. Numbers are
-saved only while the line still has the words they were made from. Deleting a line or the account deletes its numbers.
+saved only while the line still has the words they were made from. Deleting a line or the account deletes its numbers,
+and so does marking the line or its note; Let Nudge use this has them made again.
 
-**Who.** Only someone whose Allow covers the words naming Voyage AI: version 3 (spec 010, "Fixed words"). The check is
-its own: the rest of Nudge's AI still needs version 2.
+**Who.** Only someone whose Allow covers the words naming Voyage AI: version 3 (spec 010, "Fixed words"). The rest of
+Nudge's AI needs version 3 too (2026-12-23), but each has its own check.
 - `searchConsent` on `GET /v1/me` says whether the Allow is version 3 or more: from it the phone knows to show the
   sheet, and whether Settings names Voyage AI.
-- Someone on version 2 sees the sheet with the new words the first time they open Notes search. **Allow** covers both.
-  **Not now** there sends nothing to the server, so their version 2 Allow stands: the chat works as before and search
-  goes by words. The phone remembers it.
+- Someone on version 2 sees the sheet with the new words the first time they open Notes search or send the chat a
+  message. **Allow** covers both. **Not now** in Notes search sends nothing to the server: search goes by words, and
+  the chat still asks. The phone remembers it.
 - It never comes up by itself again until its words change. To say yes later, switch "Let Nudge use AI" off and on in
   Settings › Privacy, which shows the current words.
 
@@ -478,6 +522,37 @@ a heavy user (30 lines and 30 searches a day) costs well under a cent a month.
 
 What Voyage AI keeps ([its terms](https://www.voyageai.com/tos), section 3, read 2026-12-23): opted out, content is
 deleted right after it's processed. It keeps a record of each request without the words (account, time, size).
+
+## Picking a friend with @ (Tim, 2026-12-23)
+
+Board "Exploring · mention a friend with @", phones 1, 2, 3, 5 and 10. One friend list and one set of rules for the
+chat, a note and search. The chat gets them first (spec 010, "Picking a friend with @").
+
+**The list.** Typing @ opens your friends on a glass tray, right above the keyboard, or above the chat's box.
+- **Order:** closest first, which is the Friends tab's order, as in "Who else?" on a promise.
+- **Height:** four friends and half of the fifth, so you can see it scrolls. With four or fewer it's as tall as they
+  are. Where less fits (a small phone, large text), it shows fewer, still with half a row. A name too long for its row
+  ends in "…".
+- **Names:** the first name, as saved ("Noah", "Mom ❤️"). When two friends share a first name, both show with their last
+  names ("Sam Lee", "Sam Ortiz"), also when only one of them is in the list. Middle names never show.
+- **It narrows as you type.** "@sa" is both Sams and "@sam o" is Sam Ortiz. What you typed has to start the first or
+  last name, so "@lee" is Sam Lee too, and "@car" is Noah Carter, shown as Noah. Capitals and accents don't matter
+  ("@jose" is José).
+- **No match closes it,** and what you typed stays as plain text. So does a space right after the @. Taking letters
+  back until a friend matches opens it again. With no friends saved it never opens.
+- **Which @ counts:** the one before the cursor, with nothing selected. It counts at the start, or after a space or a
+  mark like "(". After a letter, a digit or one of . _ % + - it's part of an email address and does nothing.
+
+**A pick.** Tapping a friend swaps the @ and what you typed after it for the name their row shows and a space, and marks
+the name: semibold on a soft tag. In a sentence the name has no emoji (`docs/copy.md`): "Mom ❤️" in the list, "Mom" in
+your words.
+- **Backspace** at the end of a marked name, or inside it, takes the whole name. So does deleting a selection that
+  covers any part of it.
+- **Changing a letter inside it** takes the mark off, and the words stay as plain text. The friend is then no longer
+  picked.
+- Words changed anywhere else leave the marks alone.
+
+The @ button beside the mic in a note, "Which Sam?" and friends in the search box come with Notes' own steps.
 
 ## How you see and fix what Nudge used
 
@@ -547,8 +622,8 @@ Lines get their own table.
 | `note_line_dates` (new) · `line_id`, `place` | Up to 2 dates a line (place 1 or 2), deleted with the line | A line can show 2 date chips |
 | · `starts_on`, `ends_on`, `span` | Code's date (and last day of a span), and `day`, `days`, `week` or `month` | The nightly job finds "dated tomorrow" with an index |
 | · `words`, `state` | The words it was read from; `guessed` (code, vague words), `read` (code, exact words), `confirmed` (you) or `removed` (No date) | A typo fix elsewhere keeps the date; the chip shows "?" only while `guessed`; a removed date never comes back from the same words |
-| · `known` | `you` or `nudge` (in What Nudge knows, and who put it there), `removed`, or empty | Always sent for that friend; `removed` stops Nudge adding it again |
-| · `known_text` | The short fact the AI worded (≤ 80), or empty to show the line's own words | The source still links the line |
+| · `known` | `you` or `nudge` (in What Nudge knows, and who put it there), `removed` (marked "Nudge won't use this", fact or not), or empty | Always sent for that friend; `removed` is never sent |
+| · `known_text` | The short fact the AI worded (≤ 80), or empty to show the line's own words; kept while the line is marked | The source still links the line; Let Nudge use this brings the same words back |
 | · `share` | Who the line's fact may reach, from the reading call: `open`, `them` or `private`; empty until read, and emptied when the words change | Empty counts as `private` |
 | · `replaced_by` | The newer line whose fact replaced this one; emptied when that line goes | Struck through in What Nudge knows, never current |
 | · `about_me` | The Me tag: `you`, `auto` (code or Nudge) or `removed`, which never comes back | Me lines go only to the chat |
@@ -557,6 +632,7 @@ Lines get their own table.
 | `note_tags` · `state` | `you`, `auto` (code or Nudge), `unsure` ("Who?" or "Sam?", one row per likely friend, waiting for a tap) or `removed` (was `confirmed` or `suggested`) | A removed tag never comes back on that line |
 | `note_tags` · `said`, `person` | For `unsure` rows: the words ("she", "Sam") and a key the reading call gives one unclear person across the page | The menu's title, and one answer for every line about that person |
 | `notes` · `body` | Goes; its lines move into `note_lines` in the migration | One place for lines |
+| `notes` · `wont_use` (2026-12-23) | Yes when the whole note is marked "Nudge won't use this"; no by default | Covers lines added later, and leaves each line's own mark alone |
 | `friends` · `other_names` | Names you've tagged them by ("Pri") | Code tags the next line with them |
 | `friends` · `hidden_patterns` | Patterns you removed ("mostly:text") | Never shown or sent again |
 | `bubbles` · `from_line` | The line a nudge came from; emptied when the line goes, after its open nudge is ended | Why this nudge, and ending it when the line goes |
@@ -576,7 +652,7 @@ and search couldn't use an index, and tags would stay unlinked to their lines.
 | `GET /v1/notes?before=` | The Notes list: each day's title, first words and tagged faces, 30 days at a time |
 | `GET /v1/notes/:day` | One page with its lines, each with tags, date and whether it's in What Nudge knows |
 | `PUT /v1/notes/:day` | Saves the whole page as typed (title and lines with their ids), a moment after typing stops, with the version it started from. The server keeps ids, sets `written_on` on new lines, tags names it knows, then runs the reading call on new and changed lines. 409 `note_full`; 409 `changed` if another phone saved first |
-| `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, Why this nudge): add or remove a tag, confirm or fix the date, add to or remove from What Nudge knows, Me |
+| `PATCH /v1/notes/lines/:id` | One line from anywhere (a friend's page, Why this nudge): add or remove a tag, confirm or fix the date, add to What Nudge knows, mark it "Nudge won't use this" or let Nudge use it again (or its whole note), Me |
 | `DELETE /v1/notes/:day`, `POST /v1/notes/:day/restore` | To and from Recently deleted, listed in `GET /v1/recently-deleted` with Delete now; wiped 30 days on |
 | `GET /v1/friends/:id/notes?before=` | What Nudge knows about them, then their lines newest first, 50 at a time |
 | `DELETE /v1/friends/:id/patterns/:key` | Removes a pattern from What Nudge knows |
@@ -662,12 +738,15 @@ everything".
 22. **Which lines become facts** (Tim, 2026-12-21, replacing "never feelings, health, religion, sexuality or
     politics"): plain statements are kept by themselves, sensitive ones too; hints never; feelings stay with their
     day; private facts (health, religion, sexuality, politics) never go into anything a friend sees, which code
-    enforces; × removes any fact for good. Crisis lines are still never sent to the AI. Refined the same day: three
+    enforces. Crisis lines are still never sent to the AI. Refined the same day: three
     levels (open, including allergies and food needs; them, a recoverable physical thing, only to that friend for 6
     weeks; private), and a newer first-hand plain fact replaces an older one, struck through, with Not replaced.
 
 23. **Searching notes** (Tim, 2026-12-23, "Looks good to me."): several friends at once, those about all of them first;
     words first and at once, then notes close in meaning; Voyage AI named in the consent and privacy text ("Sure").
+24. **A line Nudge won't use says so on the line** (Tim, 2026-12-23, "Looks good to me" to the picture): × in What Nudge
+    knows and the line's own mark are one switch, and a whole note can be marked. × on a newer fact leaves the older one
+    struck through. A nudge from the line goes away; a promise stays.
 
 ## Later
 
@@ -687,3 +766,6 @@ everything".
 - Addresses and other personal details masked like phone numbers.
 - Importing notes from the old app (Q6, `docs/history.md`).
 - How you talk: a small AI call on a changed draft, if code's comparison misses most changes.
+- A save whose answer was lost can show the crisis screen again for a harmless new line, when an older line of that note
+  needed it: the answer is one yes or no for the whole note. Keeping the screen back could miss a new line that needs it,
+  so it shows. An answer that names the lines would tell them apart.

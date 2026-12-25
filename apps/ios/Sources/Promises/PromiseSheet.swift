@@ -340,14 +340,16 @@ struct PromiseSheet: View {
                 }
                 if !friends.isEmpty { countsAs }
             }
-            .allowsHitTesting(!adding).accessibilityHidden(adding)
+            .allowsHitTesting(!adding).accessibilityHidden(true, isEnabled: adding)
             // Gone once "Who else?" has faded in over them, or they would show through it as More slides in. Back at
             // once, under it, as it fades out.
             .opacity(adding ? 0 : 1)
             .animation(adding ? .easeOut(duration: 0.1).delay(0.3) : nil, value: adding)
             // Laid over the rows, which keep their place, so it has their height and nothing moves. Taps go through it to
             // them from the moment Done is tapped, while it's still fading out.
-            .overlay { whoElse.opacity(adding ? 1 : 0).allowsHitTesting(adding).accessibilityHidden(!adding) }
+            .overlay {
+                whoElse.opacity(adding ? 1 : 0).allowsHitTesting(adding).accessibilityHidden(true, isEnabled: !adding)
+            }
             .animation(NudgeMotion.settle, value: adding)
             if promise == nil {
                 FieldGroup {

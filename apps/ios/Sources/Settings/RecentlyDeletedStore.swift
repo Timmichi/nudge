@@ -4,14 +4,14 @@ import Observation
 import OpenAPIRuntime
 import os
 
-/// A promise, a friend, a reminder or a day's note in Recently deleted, waiting 30 days to be deleted for good.
+/// A promise, a friend, a reminder or a note in Recently deleted, waiting 30 days to be deleted for good.
 struct DeletedThing: Identifiable, Equatable {
     enum Kind: Equatable {
         case promise, friend, reminder, note
     }
 
     let kind: Kind
-    /// The promise's, the friend's or the reminder's id, or the note's day (YYYY-MM-DD).
+    /// The promise's, the friend's or the reminder's or the note's id.
     let thingId: String
     /// "Dinner with Noah", the friend's whole name, the reminder's words, or the note's name or day.
     let title: String
@@ -52,6 +52,8 @@ struct DeletedThing: Identifiable, Equatable {
     }
 
     private(set) var state = State.loading
+    /// A note came back: Notes shows it in its place, however far down the list that is.
+    var noteRestored: ((Note) -> Void)?
     private let api: Client
     /// Reads started, and the latest one showing, so a read that finishes late (from opening the screen) never puts
     /// back what was just restored or deleted.
@@ -98,7 +100,7 @@ struct DeletedThing: Identifiable, Equatable {
                 },
                 notes: body.notes.map { note in
                     DeletedThing(
-                        kind: .note, thingId: note.day, title: NotePage.heading(note.day),
+                        kind: .note, thingId: note.id, title: NotePage.heading(note.day),
                         deletedAt: note.deletedAt, wipedOn: note.wipedOn)
                 })
         } catch {
@@ -120,7 +122,10 @@ struct DeletedThing: Identifiable, Equatable {
             case .reminder:
                 if case .ok = try await api.restoreReminder(path: .init(id: thing.thingId)) { return true }
             case .note:
-                if case .ok = try await api.restoreNote(path: .init(day: thing.thingId)) { return true }
+                if case .ok(let ok) = try await api.restoreOneNote(path: .init(id: thing.thingId)) {
+                    if let note = try? Note(ok.body.json) { noteRestored?(note) }
+                    return true
+                }
             }
             return false
         }
@@ -137,7 +142,7 @@ struct DeletedThing: Identifiable, Equatable {
             case .reminder:
                 if case .noContent = try await api.deleteReminderNow(path: .init(id: thing.thingId)) { return true }
             case .note:
-                if case .noContent = try await api.deleteNoteNow(path: .init(day: thing.thingId)) { return true }
+                if case .noContent = try await api.deleteOneNoteNow(path: .init(id: thing.thingId)) { return true }
             }
             return false
         }

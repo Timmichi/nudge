@@ -100,6 +100,16 @@ describe("what Nudge looked at", () => {
     expect((await tell(a, "Dinner with Noah Wednesday at 7", first)).looked).toEqual(looked.slice(1));
   });
 
+  // Break: no notes line for a friend you wrote with a last name, though his notes went.
+  it("says it looked at Sam Lee's notes when you name him in full, with two Sams", async () => {
+    fake.answer = "talk";
+    const a = await consented();
+    const added = [];
+    for (const lastName of ["Lee", "Ortiz"]) added.push((await call(a, "POST", "/v1/friends", { firstName: "Sam", lastName, rhythmDays: 14 })).json<{ id: string }>().id);
+    await noteAbout(a, "Sam L. loves ramen");
+    expect((await tell(a, "How is Sam Lee doing?")).looked).toEqual([{ text: "Looked at your notes about Sam L.", details: [], friendId: added[0] }]);
+  });
+
   // Break: the lines kept with the answer, which put a promise's phone number and a friend's name into the log that
   // holds masked words only (from review of #815).
   it("keeps no words of the lines in the answer's log", async () => {
@@ -228,11 +238,11 @@ describe("what Nudge looked at", () => {
     fake.day = "2031-09-17";
     const a = await consented();
     await friend(a, "Noah");
-    const rachel = await friend(a, "Rachel");
-    for (const text of ["Laundry", "Gym", "Read", "Clean", "Shop"]) expect((await make(a, { friendIds: [rachel], day: "2031-09-17", text })).statusCode).toBe(201);
-    expect((await make(a, { friendIds: [rachel], day: "2031-09-17", time: "09:00", text: "Breakfast" })).statusCode).toBe(201);
+    const ingrid = await friend(a, "Ingrid");
+    for (const text of ["Laundry", "Gym", "Read", "Clean", "Shop"]) expect((await make(a, { friendIds: [ingrid], day: "2031-09-17", text })).statusCode).toBe(201);
+    expect((await make(a, { friendIds: [ingrid], day: "2031-09-17", time: "09:00", text: "Breakfast" })).statusCode).toBe(201);
     expect((await tell(a, "Dinner with Noah Wednesday at 7")).looked).toEqual([
-      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Breakfast with Rachel and 5 more"], friendId: null },
+      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Breakfast with Ingrid and 5 more"], friendId: null },
     ]);
   });
 

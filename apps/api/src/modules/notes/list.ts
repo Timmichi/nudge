@@ -7,6 +7,7 @@ export interface ListedNote {
   id: string;
   day: string;
   version: string;
+  wontUse: boolean;
   lines: PageLine[];
 }
 
@@ -31,7 +32,7 @@ export function createNoteList(pool: pg.Pool): NoteList {
       if (!known.rows[0]?.friend || !known.rows[0].note) return null;
       // A note with every line taken out has nothing to show.
       const found = await pool.query<Omit<ListedNote, "lines">>(
-        `select n.id::text as id, n.day::text as day, ${VERSION} as version
+        `select n.id::text as id, n.day::text as day, ${VERSION} as version, n.wont_use as "wontUse"
          from notes n
          where n.user_id = $1 and n.deleted_at is null
            and exists (select 1 from note_lines l where l.note_id = n.id)

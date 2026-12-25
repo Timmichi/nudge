@@ -48,6 +48,9 @@ can do. Server (S) and iOS (I) run as two tracks once F6 is merged; I1 to I4 don
 - [ ] **A7. `GET /v1/knows` and the What Nudge knows page** from the menu (How you talk joins with spec 015's).
 - [x] **A8. iOS: the short consent sheet** (version 3). Shows: Allow sends 3; Settings names Voyage AI only once your
   Allow covers it.
+- [x] **A9. Server: answers about Nudge itself** (2026-12-23). Shows: the guide's numbers are the code's; a guide number
+  never backs up a count of yours; the next rhythm nudge's day, or why none comes; a number from your notes shown
+  when asked and never sent; a yes to sending a question as feedback gives the card with that question.
 Look-ups (spec, "The chat looks things up", and `tools.md`, 2026-12-22). In this order, one small PR each; L2 to L5
 change nothing the chat does until L6 offers the tools.
 - [ ] **L0. F: OK "For Tim's OK: look-ups"**: the four read tools, the six decisions, `look_up` and `ai_calls.lookups`.

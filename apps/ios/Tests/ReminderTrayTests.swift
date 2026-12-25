@@ -390,6 +390,183 @@ import Testing
         #expect(changes(server) == ["POST /v1/reminders/r1/undo", "PATCH /v1/reminders/r1"])
     }
 
+    // From /code-review: the pencil or the time tapped while a move's Undo is on its way. Break: either opening on
+    // Thursday, and a ping picked there for Thursday left on a reminder that's back on Monday.
+    @Test func whatIsTappedDuringAnUndoOpensOnTheOldDay() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let moved = reminder(day: "2026-12-17", pings: [])
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let read = FakeServer.Held(Self.today([gym]))
+        let (store, server) = await store(
+            with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([moved]))
+        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        let undo = try #require(store.pill?.undo)
+        var opened: [String?] = []
+        store.onceSaved(moved, busy: false) { opened.append($0.day) }
+        #expect(opened == ["2026-12-17"])
+        server.today = .held(read)
+        let undoing = Task { await store.undo(undo) }
+        await slow.sent()
+        store.onceSaved(moved, busy: false) { opened.append($0.day) }
+        try await wrongOnesGoOut()
+        slow.release()
+        await read.sent()
+        // Answered, but Today doesn't show it yet.
+        store.onceSaved(moved, busy: false) { opened.append($0.day) }
+        try await wrongOnesGoOut()
+        #expect(opened == ["2026-12-17"])
+        read.release()
+        await undoing.value
+        #expect(await eventually { opened == ["2026-12-17", "2026-12-14", "2026-12-14"] })
+    }
+
+    // From /code-review: the same tap when the Undo is saved and Today can't be read after it. Break: the pencil
+    // opening on Thursday, from the board before the Undo.
+    @Test func whatIsTappedDuringAnUndoOpensOnTheOldDayWithoutToday() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let moved = reminder(day: "2026-12-17", pings: [])
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([moved]))
+        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        #expect(store.board?.reminders.first?.day == "2026-12-17")
+        let undo = try #require(store.pill?.undo)
+        server.today = .offline
+        let undoing = Task { await store.undo(undo) }
+        await slow.sent()
+        var opened: [String?] = []
+        store.onceSaved(moved, busy: false) { opened.append($0.day) }
+        slow.release()
+        await undoing.value
+        #expect(await eventually { !opened.isEmpty })
+        #expect(opened == ["2026-12-14"])
+    }
+
+    // From /code-review: the pencil waits for a move to be saved, and Undo is tapped meanwhile. Break: the card opening
+    // on Thursday as soon as the move is saved, with its Undo still out.
+    @Test func anUndoTappedWhileThePencilWaitsCountsToo() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let read = FakeServer.Held(Self.today([reminder(day: "2026-12-17", pings: [])]))
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [Self.answer(done: false), .held(slow)], reads: .held(read))
+        let saving = Task { await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" } }
+        await read.sent()
+        var opened: [String?] = []
+        store.onceSaved(gym, after: saving, busy: false) { opened.append($0.day) }
+        let undo = try #require(store.pill?.undo)
+        let undoing = Task { await store.undo(undo) }
+        await slow.sent()
+        server.today = Self.today([gym])
+        read.release()
+        _ = await saving.value
+        try await wrongOnesGoOut()
+        #expect(opened.isEmpty)
+        slow.release()
+        await undoing.value
+        #expect(await eventually { opened == ["2026-12-14"] })
+    }
+
+    // The same tap when the Undo can't be saved, and when something else was opened while it waited. Break: a card over
+    // "Couldn't save · Try again", on a day the Undo may still change, or over what was opened.
+    @Test(arguments: [true, false]) func whatIsTappedDuringAnUndoCanStayShut(offline: Bool) async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let slow = FakeServer.Held(offline ? .offline : Self.answer(done: false))
+        let (store, _) = await store(
+            with: [gym], then: [Self.answer(done: false), .held(slow), .offline, .offline], reads: Self.today([gym]))
+        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        let undo = try #require(store.pill?.undo)
+        let undoing = Task { await store.undo(undo) }
+        await slow.sent()
+        var opened = 0
+        store.onceSaved(gym, busy: !offline) { _ in opened += 1 }
+        slow.release()
+        if offline { await giveUp() }
+        await undoing.value
+        try await wrongOnesGoOut()
+        #expect(opened == 0)
+        #expect((store.pill?.kind == .couldntSave) == offline)
+        // Nothing on its way any more: the next tap opens at once.
+        store.onceSaved(gym, busy: false) { _ in opened += 1 }
+        #expect(opened == 1)
+    }
+
+    // From /code-review: "Make it a promise", or the reminder tapped in Coming up, while a move's Undo is on its way.
+    // Break: either card opening on Thursday, the day it's about to leave.
+    @Test(arguments: [true, false]) func theOtherWaysToItWaitForItsUndo(asPromise: Bool) async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let moved = reminder(day: "2026-12-17", pings: [])
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let (store, server) = await store(
+            with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([moved]))
+        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        let undo = try #require(store.pill?.undo)
+        server.today = Self.today([gym])
+        let undoing = Task { await store.undo(undo) }
+        await slow.sent()
+        if asPromise { store.makePromise(from: moved, friend: nil) } else { store.editFromComingUp(moved) }
+        try await wrongOnesGoOut()
+        #expect(store.sheet == nil)
+        slow.release()
+        await undoing.value
+        #expect(await eventually { store.sheet != nil })
+        switch store.sheet {
+        case .card(.new(_, _, let day, _)): #expect(asPromise && day == "2026-12-14")
+        case .editReminder(let opened, _, _): #expect(!asPromise && opened.day == "2026-12-14")
+        default: Issue.record("the wrong card")
+        }
+    }
+
+    // The same tap in Coming up when you go to another tab before the Undo is answered. Break: the card over Friends.
+    @Test func aReminderTappedInComingUpStaysShutOnAnotherTab() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let slow = FakeServer.Held(Self.answer(done: false))
+        let (store, _) = await store(
+            with: [gym], then: [Self.answer(done: false), .held(slow)], reads: Self.today([gym]))
+        await store.changeInRow(gym, movedTo: "Thu") { $0.happensOn = "2026-12-17" }
+        let undo = try #require(store.pill?.undo)
+        store.tab = .comingUp
+        let undoing = Task { await store.undo(undo) }
+        await slow.sent()
+        store.editFromComingUp(gym)
+        store.tab = .friends
+        slow.release()
+        await undoing.value
+        try await wrongOnesGoOut()
+        #expect(store.sheet == nil)
+    }
+
+    // From /code-review: a new day is saved, from the row or the card, and Today can't be read after it. Break: the row
+    // still on Saturday, so the pencil opens there.
+    @Test(arguments: [true, false]) func aSavedDayShowsWithoutToday(fromTheCard: Bool) async throws {
+        let gym = reminder(day: "2026-12-12", pings: [])
+        let (store, _) = await store(with: [gym], then: [Self.answer(done: false)], reads: .offline)
+        if fromTheCard {
+            await store.reminderSaved(reminder(day: "2026-12-14", pings: []), changed: true)
+        } else {
+            await store.changeInRow(gym, movedTo: "today") { $0.happensOn = "2026-12-14" }
+        }
+        #expect(store.board?.reminders.map(\.day) == ["2026-12-14"])
+    }
+
+    // New words, saved the same way. Break: tapped in Coming up, its card opening with the old ones, from Today's copy.
+    @Test func newWordsShowWithoutToday() async throws {
+        let gym = reminder(day: "2026-12-14", pings: [])
+        let (store, _) = await store(with: [gym], then: [Self.answer(done: false, what: "Swim")], reads: .offline)
+        await store.changeWords(gym, from: "Gym", to: "Swim")
+        #expect(store.board?.reminders.map(\.what) == ["Swim"])
+    }
+
+    // From /code-review: a late reminder's details change in its row. Break: "Still need it?" gone until Today is read
+    // again, since the change's own answer doesn't say how late it is.
+    @Test func aLateOneStaysLateOnceChanged() async throws {
+        let gym = reminder(day: "2026-12-11", pings: [], daysLate: 3)
+        let (store, _) = await store(
+            with: [gym], then: [Self.answer(done: false, day: "2026-12-11")], reads: .offline)
+        await store.changeInRow(gym) { $0.details = "Bring a towel" }
+        #expect(store.board?.reminders.map(\.daysLate) == [3])
+    }
+
     // From /code-review: saved from the card, new words end the move's Undo on the server. Break: "Moved to Thu" keeping
     // an Undo that would be refused.
     @Test func theCardsChangeTakesTheMovesUndo() async throws {
@@ -1024,10 +1201,12 @@ import Testing
                 + #""friends":[],"done":0,"total":0}],"reminders":[\#(rows.joined(separator: ","))]}"#)
     }
 
-    private static func answer(done: Bool, pings: String = "") -> FakeServer.Answer {
+    private static func answer(
+        done: Bool, pings: String = "", what: String = "Gym", day: String = "2026-12-14"
+    ) -> FakeServer.Answer {
         .json(
             .ok,
-            #"{"id":"r1","friendId":null,"what":"Gym","details":"","happensOn":null,"day":"2026-12-14","#
+            #"{"id":"r1","friendId":null,"what":"\#(what)","details":"","happensOn":null,"day":"\#(day)","#
                 + #""pings":[\#(pings)],"promiseId":null,"on":true,"done":\#(done)}"#)
     }
 
