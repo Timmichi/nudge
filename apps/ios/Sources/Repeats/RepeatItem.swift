@@ -45,6 +45,23 @@ extension RepeatItem {
             pings: regular.remind.on ? pings.sorted { ($0.day, $0.time) < ($1.day, $1.time) } : [])
     }
 
+    /// The line under what: who, then how often ("Just me · Every day", "For Mom · Every Sun", "With Priya +2 · Every
+    /// Tue"). How often alone while a friend on it isn't loaded, never "Just me" for a friend's.
+    func detail(friends: [FriendItem]) -> String {
+        guard friends.count == friendIds.count else { return words }
+        let names = friends.map { plainName($0.name) }
+        guard let first = names.first else { return "Just me · \(words)" }
+        guard isPromise else { return "For \(first) · \(words)" }
+        return "With \(names.count > 2 ? "\(first) +\(names.count - 1)" : PromiseItem.joined(names)) · \(words)"
+    }
+
+    /// "Next: today", "Next: tomorrow", "Next: Sun, Dec 27". `today` is the Nudge day, which ends at 3 AM.
+    func nextWords(today: String) -> String {
+        if next == today { return "Next: today" }
+        if next == LocalDay.adding(1, to: today) { return "Next: tomorrow" }
+        return "Next: \(ReminderWords.happens(next))"
+    }
+
     /// The time beside its next date, "9 AM": a reminder's first ping on the day itself, else its time.
     var clock: String? {
         let ping = isPromise ? nil : pings.first { NudgeDay.of(ping: $0) == next }
@@ -54,6 +71,21 @@ extension RepeatItem {
     /// Search in Coming up: its words, details and friends' names.
     func matches(_ typed: String, friends: [FriendItem]) -> Bool {
         ([text, details] + friends.map(\.fullName)).contains { $0.localizedStandardContains(typed) }
+    }
+}
+
+/// A `RepeatItem` in a list of what repeats. It opens nothing until its card comes (tasks A1 and A2).
+struct RepeatItemRow: View {
+    let item: RepeatItem
+    let today: String
+    let friend: (String) -> FriendItem?
+    let photos: ContactPhotos
+
+    var body: some View {
+        let friends = item.friendIds.compactMap(friend)
+        RepeatRow(
+            what: item.text, detail: item.detail(friends: friends), next: item.nextWords(today: today),
+            time: item.clock, people: friends.map(photos.person))
     }
 }
 
