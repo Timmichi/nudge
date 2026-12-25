@@ -5,14 +5,16 @@ import UIKit
 /// that opens a system menu ("Counts as") or scrolls.
 struct AnyTouch: UIGestureRecognizerRepresentable {
     let down: () -> Void
-    /// The finger lifted, started a drag, or was taken over by iOS.
+    /// The finger lifted, started a drag, or was taken over by iOS. A drag calls it again as it lifts: a button still
+    /// under the finger acts then.
     let used: () -> Void
 
     final class Listener: UIGestureRecognizer {
         var down: () -> Void = {}
         var used: () -> Void = {}
-        /// Where the finger went down; nil once the touch is used.
+        /// Where the finger went down; nil when none is.
         private var start: CGPoint?
+        private var dragging = false
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             guard start == nil, let touch = touches.first else { return }
@@ -21,10 +23,11 @@ struct AnyTouch: UIGestureRecognizerRepresentable {
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let start, let now = touches.first?.location(in: nil),
+            guard !dragging, let start, let now = touches.first?.location(in: nil),
                 hypot(now.x - start.x, now.y - start.y) > 10
             else { return }
-            finish()
+            dragging = true
+            used()
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish() }
@@ -35,6 +38,7 @@ struct AnyTouch: UIGestureRecognizerRepresentable {
         private func finish() {
             if start != nil { used() }
             start = nil
+            dragging = false
             state = .failed
         }
     }
