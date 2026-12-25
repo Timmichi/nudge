@@ -319,6 +319,7 @@ import Observation
         case "past_day": "That day has passed. Pick another."
         case "past_due_day": "That's after the due day. Pick an earlier day to keep the rhythm."
         case "not_open": "Couldn't save that. It was already answered."
+        case "pings_out_of_reach": "It can only remind you on its day or up to 7 days before. Pick another time."
         case "same_rule_day": "Another date of it is on that day. Pick another."
         default: "Couldn't save that."
         }

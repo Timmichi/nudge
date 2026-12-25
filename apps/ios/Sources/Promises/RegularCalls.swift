@@ -28,6 +28,26 @@ enum RegularCalls {
         } catch { return Saving.thrown(error) }
     }
 
+    /// What a skip's Undo and its question need. `askToEnd`: the date before or after it is off too.
+    typealias Skipped = Operations.skipRegularDate.Output.Ok.Body.jsonPayload
+
+    /// POST /regulars/:id/skip, Skip this one: its date on `day` is called off, also one not made yet. A resend with the
+    /// same `actionId` answers the skip already made.
+    static func skip(_ api: Client, id: String, actionId: String, day: String) async -> Saving.Answer<Skipped> {
+        do {
+            switch try await api.skipRegularDate(
+                path: .init(id: id), body: .json(.init(actionId: actionId, day: day)))
+            {
+            case .ok(let ok): return .saved(try ok.body.json)
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
     /// One of a repeat's pings: "a day before at 9 AM".
     typealias Ping = Change.remindPayload.pingsPayloadPayload
     typealias Change = Operations.changeRegular.Input.Body.jsonPayload

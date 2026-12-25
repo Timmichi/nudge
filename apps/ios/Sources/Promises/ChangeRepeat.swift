@@ -54,6 +54,8 @@ extension TodayStore {
     /// an answer or another sheet took the card's place: then they go for this date only.
     func closeCard(_ id: String) {
         guard let edits = inPlace[id] else { return }
+        // A change to a date not made yet can only mean every date, so there's nothing to ask.
+        if edits.repeating?.isNotMade == true { return edits.answer(everyDate: true) }
         guard sheet == nil, edits.closeToAsk(), let promise = edits.repeating, let repeats = promise.repeats,
             let today = board?.days.first?.date
         else { return edits.close() }
@@ -101,6 +103,10 @@ extension TodayStore {
                     await changePromise(id, actionId: actionId, from: before, to: rest)
                 }
             guard case .saved = outcome else { return outcome }
+        }
+        // Not made yet: there's no date with a day or a Remind me of its own.
+        if regularId == id {
+            return after.remindsTooEarly(from: before) ? .refused("pings_out_of_reach") : .saved(changeId: nil)
         }
         var moved = InPlaceEdits.Outcome.saved(changeId: nil)
         if after.day != before.day {

@@ -39,6 +39,8 @@ struct ComingUpView: View {
     var today: () -> String = { NudgeDay.of(.now) }
     /// Tapping a promise opens its card.
     var onOpen: (PromiseItem) -> Void = { _ in }
+    /// The card a repeating promise's row opens; nil leaves the row without a tap.
+    var repeatCard: (RepeatItem) -> PromiseItem? = { _ in nil }
     /// Tapping a reminder opens its card, to change it.
     var onOpenReminder: (ReminderItem) -> Void = { _ in }
     @State private var filter = Filter.all
@@ -137,7 +139,9 @@ struct ComingUpView: View {
                     withAnimation(NudgeMotion.settle) { repeatingOpen.toggle() }
                 } rows: {
                     let today = today()
-                    ForEach(repeating) { RepeatItemRow(item: $0, today: today, friend: friend, photos: photos) }
+                    ForEach(repeating) {
+                        RepeatItemRow(item: $0, today: today, friend: friend, photos: photos, action: open($0))
+                    }
                 }
             }
             // Right under Repeating, opening in place like a month (spec 012, "Smaller rules").
@@ -228,13 +232,15 @@ struct ComingUpView: View {
         ) { onOpenReminder(reminder) }
     }
 
-    /// A date not made yet looks like one that is. There's nothing to open until its repeat has a card (tasks A1, A2).
+    private func open(_ item: RepeatItem) -> (() -> Void)? { repeatCard(item).map { card in { onOpen(card) } } }
+
+    /// A date not made yet looks like one that is. A reminder's opens nothing until its repeat has a card (task A1).
     @ViewBuilder private func notMadeRow(_ item: RepeatItem) -> some View {
         let people = item.friendIds.compactMap(friend).map(photos.person)
         if let countsAs = item.countsAs {
             PromiseRow(
                 title: item.text, detail: [countsAs.title, item.clock].compactMap(\.self).joined(separator: " · "),
-                people: people, repeats: item.words)
+                people: people, repeats: item.words, action: open(item))
         } else {
             ReminderAheadRow(
                 what: item.text, detail: forWhom(item.friendIds.first),
