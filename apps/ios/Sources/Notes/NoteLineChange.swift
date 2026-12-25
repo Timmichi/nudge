@@ -60,7 +60,7 @@ extension NotePage.Line {
         case pickDay(place: Int)
     }
 
-    /// Tag ids as `NotePageView` gives them to `NoteLine`: a friend's id, "me", or "unsure:" and the words.
+    /// Tag ids as `NoteChips` gives them to `NoteLine`: a friend's id, "me", or "unsure:" and the words.
     static func unsureTag(_ said: String) -> String { "unsure:\(said)" }
 
     /// - Parameter offered: each "Sam?"'s friends by its words, as its menu shows them. A friend the phone's friends
@@ -119,43 +119,6 @@ extension NotePage.Line {
         case .pickDate(let chip): return each(chip) { .pickDate($0) }
         default: return ask(action, offered: offered).map { [$0] } ?? []
         }
-    }
-
-    /// A tap on a whole note's chips, which gather every line's: each line it changes, and what to ask there.
-    /// - Parameter dates: the date chips as shown, one for every line that has that date.
-    static func ask(
-        _ action: NoteLineAction, of lines: [Self], dates: [String], offered: [String: [String]] = [:]
-    ) -> [(line: String, ask: Ask)] {
-        func on(_ shown: Int, _ action: (Int) -> NoteLineAction) -> [(line: String, ask: Ask)] {
-            guard dates.indices.contains(shown) else { return [] }
-            return lines.flatMap { line in
-                line.dates.sorted { $0.place < $1.place }.enumerated().filter { $1.shown == dates[shown] }
-                    .compactMap { at, _ in line.ask(action(at)).map { (line.id, $0) } }
-            }
-        }
-        switch action {
-        case .remove(let tag), .change(let tag), .pick(let tag, _):
-            return lines.filter { $0.has(tag) }.compactMap { line in
-                line.ask(action, offered: offered).map { (line.id, $0) }
-            }
-        case .add: return Self.toTag(lines).map { ($0, .pickWho(replacing: nil)) }
-        case .confirmDate(let shown): return on(shown) { .confirmDate($0) }
-        case .noDate(let shown): return on(shown) { .noDate($0) }
-        case .pickDate(let shown): return on(shown) { .pickDate($0) }
-        case .split: return []
-        }
-    }
-
-    /// The lines a friend added to a whole note is tagged on: those that name nobody, or the first when all do.
-    static func toTag(_ lines: [Self]) -> [String] {
-        let bare = lines.filter { $0.tags.isEmpty && $0.unsure.isEmpty && $0.me == nil }.map(\.id)
-        return bare.isEmpty ? lines.prefix(1).map(\.id) : bare
-    }
-
-    private func has(_ tag: String) -> Bool {
-        if tag == "me" { return me != nil }
-        if let said = said(tag) { return unsure.contains { $0.said == said } }
-        return tags.contains { $0.friendId == tag }
     }
 
     private func removing(_ tag: String) -> NoteLineChange {
