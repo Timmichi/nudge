@@ -159,10 +159,12 @@ export class Account {
     return (await this.must("POST", "/v1/agent/tidy", { text })).text as string;
   }
 
-  // `open`: the chat's open cards, sent with their refs once the server takes them (takesCards).
-  async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
+  // `open`: the chat's open cards, sent with their refs once the server takes them (takesCards). `picks`: the friends
+  // picked with @, by name.
+  async tell(text: string, turns: Turn[], open: Card[] = [], picks: string[] = []): Promise<Reply> {
+    const friendIds = picks.map((name) => this.friend(name));
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
-    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
+    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(friendIds.length === 0 ? {} : { friendIds }), ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
     const sent = await timedMessage(() => this.call("POST", "/v1/agent/messages", body), this.chatMs, 20_000);
     const strikes = await this.pool?.query(
       "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and hedge is distinct from 'lost' and action_id = $2",

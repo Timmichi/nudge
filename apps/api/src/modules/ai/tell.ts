@@ -65,8 +65,8 @@ export interface TellAsk {
   about: AboutFriend | null;
   // The other friends the chat is about, as background (talk first: at most 3 with `about`), in order.
   alsoAbout: AboutFriend[];
-  // The friends you picked with @ in this message; left out for none. The full name is for reading a card's names, and
-  // isn't sent.
+  // The friends you picked with @ in this message; left out for none. They're sent by ref; the full name is for reading
+  // a card's names, and isn't sent.
   picked?: { id: string; fullName: string }[];
   // Your Me lines (specs/015-notes: at most 10), for cards, ideas and questions about yourself; numbered after the
   // friends' notes.
@@ -342,7 +342,8 @@ cards the user can save with a tap. You never save, send or change anything your
   reading the message would understand. When two or three friends fit about equally, leave friend empty and list
   their refs in between; when none fits, leave friend and between empty, and the app asks. In a card's words write a
   friend's name as the list has it ("Go to the gym with Jeun"). A promise always has someone in friends. An idea's
-  friends are the refs of the friends it's for.
+  friends are the refs of the friends it's for. "picked" has the refs of the friends the user picked by hand in this
+  message: a name in it that fits one of them means that friend, never another with the same name.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands (a card,
   flowers, a gift, food): give. A
   job for them: help. In the same place: meet_up. Together from different places: play. Talking live: call. Anything
@@ -793,6 +794,11 @@ function withPicks(people: PersonForm[], listed: Listed[], { message, words, pic
   const unsaid = listed.filter((f) => !settled.includes(f) && !besidePicks(words, listed, picked).includes(f));
   // One your message names by their own whole name keeps it ("Sam" beside the Sam K. you picked).
   const own = besidePicks(message, listed, picked).filter((f) => !settled.includes(f));
+  // And gets it, when Nudge gave the friend you picked for that name instead ("Sam", given as Sam K.).
+  const instead = (person: PersonForm): Listed | undefined => {
+    const given = settled.find((f) => f.ref === person.friend && picked.includes(f.id) && !called(f, person.name));
+    return given && own.find((f) => firstWord(f) === firstWord(given) && called(f, person.name));
+  };
   // The settled friends a name can be: by a whole name of theirs, else by how one starts ("Sam" for Sam L.). When you
   // picked none of them, only the one Nudge gave by their whole name.
   const canBe = (person: PersonForm): string[] => {
@@ -821,7 +827,8 @@ function withPicks(people: PersonForm[], listed: Listed[], { message, words, pic
   inOrder.filter((p) => between.has(p) && !asks(p)).forEach(take);
   return people.map((person) => {
     const ref = taken.get(person);
-    if (ref !== undefined) return { ...person, friend: ref, between: [] };
+    const friend = ref ?? instead(person)?.ref;
+    if (friend !== undefined) return { ...person, friend, between: [] };
     return asks(person) ? { ...person, friend: null, between: between.get(person) ?? [] } : person;
   });
 }
@@ -973,6 +980,8 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
   const named = ask.about === null ? undefined : about[0];
   const others = named === undefined ? about : about.slice(1);
   const places = placesSent(ask).map((place) => placeNow(place, ask.timeZone, ask.clock));
+  // By ref, never an id (decision 11). listFor always keeps them on the list.
+  const picked = pickedIds(ask).flatMap((id) => listed.filter((f) => f.id === id).map((f) => f.ref));
   const sent = {
     today: ask.today,
     date: ask.date,
@@ -988,6 +997,7 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
     ...(saved.length === 0 ? {} : { saved }),
     ...(places.length === 0 ? {} : { places }),
     message,
+    ...(picked.length === 0 ? {} : { picked }),
     spoken: ask.spoken,
   };
   const content = [{ type: "text" as const, text: JSON.stringify(sent) }];
