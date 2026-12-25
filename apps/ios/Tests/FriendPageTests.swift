@@ -13,7 +13,8 @@ import Testing
     @Test func opensOnWhatComingUpReadThenShowsTheFriendsOwn() async throws {
         let server = RepeatsLater()
         try await VoiceOver.onScreen(await page(server)) { view in
-            #expect(try await opensOn(view) == ["Gym"])
+            let first = try await opensOn(view)
+            #expect(first == ["Gym"])
             await server.answer(
                 .ok, #"{"regulars":[\#(Self.regular("r3", "Basketball")),\#(Self.regular("r1", "Gym"))]}"#)
             #expect(await eventually { repeats(in: view) == ["Basketball", "Gym"] })
@@ -24,7 +25,8 @@ import Testing
     @Test func aFailedReadKeepsTheList() async throws {
         let server = RepeatsLater()
         try await VoiceOver.onScreen(await page(server)) { view in
-            #expect(try await opensOn(view) == ["Gym"])
+            let first = try await opensOn(view)
+            #expect(first == ["Gym"])
             await server.answer(.internalServerError, "")
             while await !server.answered { try await Task.sleep(for: .milliseconds(5)) }
             // Time for the page to have taken the failure in.
