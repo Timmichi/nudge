@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// Everyone on a promise, on its card (Tim, 2026-12-21; board "Exploring · everyone on the promise"): a row of 46 pt
-/// faces, each with the first name under it, then ＋ Add. A friend whose rhythm keeping it renews has a small blue ↻
-/// badge at the face's bottom right. The row is as tall for 1 friend as for 5. On a narrow phone its gaps shrink, and
-/// on the narrowest (320 pt with Display Zoom) the faces too, so 5 faces and Add always fit on one line. Add fades at 5, the most a promise holds. A face taken off shrinks away and
-/// the faces after it slide over; one put back grows in its old place.
+/// faces, each with the first name under it, then ＋ Add. The row is as tall for 1 friend as for 5. On a
+/// narrow phone its gaps shrink, and on the narrowest (320 pt with Display Zoom) the faces too, so 5 faces and Add
+/// always fit on one line. Add fades at 5, the most a promise holds. A face taken off shrinks away and the faces after
+/// it slide over; one put back grows in its old place.
 ///
 /// The screen says what a tap on a face does (`onTap`; nil on the short card, where a tap does nothing). Its menu is
 /// `faceMenu(open:label:remove:)`, on the view the row sits in.
@@ -13,13 +13,10 @@ public struct FaceRow: View {
         public let id: String
         /// The friend, or nil for you on a promise to yourself ("Just you").
         public let person: Bubble.Person?
-        /// Keeping the promise renews this friend's rhythm: the ↻ badge.
-        public let renews: Bool
 
-        public init(id: String, person: Bubble.Person?, renews: Bool = false) {
+        public init(id: String, person: Bubble.Person?) {
             self.id = id
             self.person = person
-            self.renews = renews
         }
 
         /// The name under the face: the friend's first name as saved, or "Just you".
@@ -97,7 +94,6 @@ public struct FaceRow: View {
         .allowsHitTesting(onTap != nil)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(face.name)
-        .accessibilityValue(face.renews ? "Renews your rhythm" : "")
         .accessibilityRemoveTraits(onTap == nil ? .isButton : [])
     }
 
@@ -109,7 +105,7 @@ public struct FaceRow: View {
     }
 
     private func photo(_ face: Face) -> some View {
-        ZStack(alignment: .bottomTrailing) {
+        Group {
             if let person = face.person {
                 PersonPhoto(name: person.name, photo: person.photo, size: size)
                     .overlay(Circle().strokeBorder(NudgeColor.paper, lineWidth: 1.5))
@@ -119,14 +115,6 @@ public struct FaceRow: View {
                     .foregroundStyle(NudgeColor.maroon)
                     .frame(width: size, height: size)
                     .background(NudgeColor.maroon.opacity(0.12), in: Circle())
-            }
-            if face.renews {
-                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(NudgeColor.paper)
-                    .frame(width: 19, height: 19)
-                    .background(NudgeColor.blueText, in: Circle())
-                    .overlay(Circle().strokeBorder(NudgeColor.paper, lineWidth: 1.5))
-                    .offset(x: 3, y: 3)
             }
         }
         .frame(width: size, height: size)
@@ -293,7 +281,7 @@ struct PointedCapsule: InsettableShape {
 }
 
 /// Every state of the row, as the board draws them, in two parts (each its own snapshot, under the 200 KB picture
-/// limit). `rows`: one friend whose rhythm it renews; three, one with no photo; a promise to yourself; and Remove's
+/// limit). `rows`: one friend; three, one with no photo; a promise to yourself; and Remove's
 /// menu open over Priya. `full`: five, the most, with Add faded and a long name cut. (The narrowest phone's smaller
 /// faces come from the row's measured width, which an off-screen picture doesn't settle, so they aren't drawn here.)
 public struct FaceRowStates: View {
@@ -309,11 +297,11 @@ public struct FaceRowStates: View {
     private static let sam = Bubble.Person(name: "Sam Lee", photo: SampleFace.named("sam"))
     private static let priya = Bubble.Person(name: "Priya Shah", photo: SampleFace.named("priya"))
     private static let three: [FaceRow.Face] = [
-        .init(id: "sam", person: sam, renews: true), .init(id: "priya", person: priya, renews: true),
+        .init(id: "sam", person: sam), .init(id: "priya", person: priya),
         .init(id: "leo", person: Bubble.Person(name: "Leo Moss")),
     ]
     private static let five: [FaceRow.Face] = [
-        .init(id: "sam", person: sam), .init(id: "priya", person: priya, renews: true),
+        .init(id: "sam", person: sam), .init(id: "priya", person: priya),
         .init(id: "leo", person: Bubble.Person(name: "Leo Moss")),
         .init(id: "bart", person: Bubble.Person(name: "Bartholomew Fry")),
         .init(id: "mia", person: Bubble.Person(name: "Mia Chen")),
@@ -323,7 +311,7 @@ public struct FaceRowStates: View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
             switch part {
             case .rows:
-                FaceRow(faces: [.init(id: "sam", person: Self.sam, renews: true)], onTap: { _ in }, add: {})
+                FaceRow(faces: [.init(id: "sam", person: Self.sam)], onTap: { _ in }, add: {})
                 FaceRow(faces: Self.three, onTap: { _ in }, add: {})
                 FaceRow(faces: [.init(id: "you", person: nil)], add: {})
                 FaceRow(faces: Self.three, onTap: { _ in }, add: {})
@@ -356,7 +344,7 @@ public struct FaceRowStates: View {
 /// Tap a face for its menu, Remove to take it off, and the button below to put it back.
 #Preview("Remove and put back") {
     @Previewable @State var faces: [FaceRow.Face] = [
-        .init(id: "sam", person: Bubble.Person(name: "Sam Lee"), renews: true),
+        .init(id: "sam", person: Bubble.Person(name: "Sam Lee")),
         .init(id: "priya", person: Bubble.Person(name: "Priya Shah")),
         .init(id: "leo", person: Bubble.Person(name: "Leo Moss")),
     ]

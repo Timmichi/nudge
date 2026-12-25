@@ -530,10 +530,8 @@ import SwiftUI
             await NudgeCalls.promise(api, id: nudge.id, actionId: actionId, fields)
         } then: { [weak self] answer in
             // As the server holds it: a promise made by an earlier try whose answer was lost keeps its own day and
-            // bonus, and Add a time opens it before Today reads again. The rhythm it renews is the nudge's (only
-            // Today's list says).
-            var made = answer.promise
-            made.renewsRhythmFor = nudge.renewsRhythmFor
+            // bonus, and Add a time opens it before Today reads again.
+            let made = answer.promise
             // The nudge's changes went into the promise: its own sheet starts afresh.
             self?.dropEdits(of: nudge.id)
             self?.promised = made

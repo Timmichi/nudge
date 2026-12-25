@@ -179,17 +179,11 @@ struct PromiseSheet: View {
     private var onItsDay: Bool { day == today }
     /// Nobody comes off from its day on.
     private var fromItsDay: Bool { (day ?? draft.day) <= today }
-    /// This promise as Today last read it (its next 7 days), which carries the rhythm fields: opened from Coming up,
+    /// This promise as Today last read it (its next 7 days), which carries the due days: opened from Coming up,
     /// the card's own copy doesn't.
     private var onToday: PromiseItem? {
         guard let promise else { return nil }
         return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
-    }
-    /// The friends whose rhythm keeping it renews, for their faces' ↻: those still on it, while it covers their
-    /// rhythm (until a day past the due day is picked).
-    private var renewing: Set<String> {
-        guard moveWarning(for: draft.day) == nil else { return [] }
-        return Set((onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? [])
     }
 
     /// The move warning for `day`, about the friends still on it.
@@ -498,7 +492,7 @@ struct PromiseSheet: View {
     /// Who's on it, as the row of faces (spec F4, "Everyone on a promise").
     private var faceRow: some View {
         FaceRow(
-            faces: PromiseFaces.faces(friends, renewing: renewing) { photos.photo(for: $0) },
+            faces: PromiseFaces.faces(friends) { photos.photo(for: $0) },
             // On the short card a tap does nothing, so a stray tap there can't take anyone off.
             onTap: detailsShown ? { openMenu($0) } : nil, add: { adding = true }
         )
@@ -1010,7 +1004,7 @@ struct PromiseSheet: View {
 }
 
 /// "↻ Renews your rhythm with Sam" under a nudge's title: doing it would renew their rhythm (spec F5). A promise's sheet
-/// shows it as a ↻ on the friend's face instead.
+/// says nothing about it.
 struct RenewsRhythmLine: View {
     let names: [String]
 
