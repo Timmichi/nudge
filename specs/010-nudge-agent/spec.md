@@ -1032,7 +1032,7 @@ written rubric) grades tone and quality; humans check the judge on the first run
 
 | Group | Cases | Example | Pass bar |
 |---|---|---|---|
-| Everyday jobs | 12 | "Dinner with Noah Fri 7, remind me at 6" → one promise card, Fri 7 PM, reminder 6 PM; "Noah's moving to Lisbon in March" → a note and a reminder | ≥ 90% |
+| Everyday jobs | 12 | "Dinner with Noah Fri 7, remind me at 6" → one promise card, Fri 7 PM, reminder 6 PM; "Noah's moving to Lisbon in March" → talk that offers a note and a reminder | ≥ 90% |
 | Follow-ups | 5 | "make it Sunday" → only the day changes; "add Sam" → Sam added, nothing else | ≥ 90% |
 | Never guesses | 5 | "call Noah" → asks when, day Needed; "dinner with Lily" (no Lily) → "Who is Lily?" | 100% |
 | Ideas and drafts | 4 | "what should I do with Priya?" → exactly 3 ideas, none a meet-up if she lives far away (one still slips in about 1 run in 3, see Later); "make it funnier" → draft ≤ 500 | ≥ 90% |
