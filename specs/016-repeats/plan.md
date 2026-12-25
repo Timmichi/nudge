@@ -49,11 +49,12 @@ added NOT VALID then validated)
   countsAs, place, time, repeat, words: "Every Tue", next, remind, endedAt, recent }`; `recent` is `{ done, of }` over
   a reminder rule's last 7 dates, null for a promise or before its first date has passed. The list leaves out one
   that has stopped or has no date to come, soonest first.
-- `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`; `remove: ["time"]` empties the time) → `{ regular,
+- `PATCH /regulars/:id` (Every Tuesday from now: any field of `POST`; `remove` empties the `time` or the `place`) → `{ regular,
   dates }`. It takes no `actionId`: the same change sent twice changes nothing more.
 - `POST /regulars/:id/end` (Stop repeating), `POST /regulars/:id/undo` (within 10 s),
   `POST /regulars/:id/skip` (`actionId`, `day`: a date not made yet, such as Coming up's next monthly one, is made
-  as called off) → `{ askToEnd }`, true on the second skip in a row.
+  as called off) → `{ askToEnd, bubbleId, changeId }`; `askToEnd` is true on the second skip in a row, and the ids are
+  what Undo needs (`POST /bubbles/:id/undo`), since the app has no id for a date not made yet (Tim, 2026-12-25).
   Skip refuses as `/bubbles/:id/call-off` does: 409 `not_open`, `would_break` (its day has come) or `in_check_in`.
   Stop also calls off what's left of a later date you've answered part of, and Undo opens it again.
 - **Changed:** `POST /regulars` also takes `makes`, and `fromReminderId` for a saved reminder that becomes the first
