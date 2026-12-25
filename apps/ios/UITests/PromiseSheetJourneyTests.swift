@@ -301,6 +301,17 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(waitUntil { !remove.exists }, "A drag should close Remove")
         attachScreenshot(named: "remove-gone-after-drag")
 
+        // The same face, with a finger that slides a little and slowly before it lifts, sideways and down.
+        for slide in [CGVector(dx: 14, dy: 0), CGVector(dx: 0, dy: 14)] {
+            if !remove.exists { jeun.tap() }
+            XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
+            let face = jeun.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
+            face.press(
+                forDuration: 0.2, thenDragTo: face.withOffset(slide), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+            XCTAssertFalse(remove.exists, "A second tap that slid by \(slide) should close Remove, not open it again")
+        }
+
         if !remove.exists { jeun.tap() }
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
         app.descendants(matching: .any)["title-words"].tap()
