@@ -2,8 +2,8 @@ import SwiftUI
 
 /// What Nudge knows about a friend, on their page (spec 015, "What Nudge knows"; board "Friend/about · What Nudge
 /// knows" and "removed one", approved 2026-12-20): lasting facts, each from one of your lines (the arrow opens it),
-/// then patterns code counts from the last 90 days. × removes one for good. Under the card, a way to tell Nudge more,
-/// and every line tagged to them.
+/// then patterns code counts from the last 90 days. × takes one off: a fact with Undo, a pattern for good. Under the card,
+/// a way to tell Nudge more, and every line tagged to them.
 public struct NudgeKnows: View {
     let name: String
     let items: [KnownItem]
@@ -124,7 +124,7 @@ public struct KnownItem: Identifiable, Sendable {
 public enum NudgeKnowsAction: Equatable, Sendable {
     /// The line a fact came from, on its day's page.
     case openLine(String)
-    /// Gone for good: the AI never gets it again; the line stays on its page.
+    /// The AI doesn't get it any more. A fact's line stays in your note, marked "Nudge won't use this".
     case remove(String)
     /// The action bar's box, to tell Nudge something about them.
     case tellMore
