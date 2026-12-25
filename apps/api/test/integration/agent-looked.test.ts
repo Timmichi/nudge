@@ -228,11 +228,11 @@ describe("what Nudge looked at", () => {
     fake.day = "2031-09-17";
     const a = await consented();
     await friend(a, "Noah");
-    const rachel = await friend(a, "Rachel");
-    for (const text of ["Laundry", "Gym", "Read", "Clean", "Shop"]) expect((await make(a, { friendIds: [rachel], day: "2031-09-17", text })).statusCode).toBe(201);
-    expect((await make(a, { friendIds: [rachel], day: "2031-09-17", time: "09:00", text: "Breakfast" })).statusCode).toBe(201);
+    const ingrid = await friend(a, "Ingrid");
+    for (const text of ["Laundry", "Gym", "Read", "Clean", "Shop"]) expect((await make(a, { friendIds: [ingrid], day: "2031-09-17", text })).statusCode).toBe(201);
+    expect((await make(a, { friendIds: [ingrid], day: "2031-09-17", time: "09:00", text: "Breakfast" })).statusCode).toBe(201);
     expect((await tell(a, "Dinner with Noah Wednesday at 7")).looked).toEqual([
-      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Breakfast with Rachel and 5 more"], friendId: null },
+      { text: "Checked your Wednesday", details: ["Wed, Sep 17: Breakfast with Ingrid and 5 more"], friendId: null },
     ]);
   });
 
