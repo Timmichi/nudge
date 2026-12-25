@@ -235,7 +235,7 @@ import UIKit
         let (place, row) = (scroll.contentOffset.y, height(of: field.rooms))
         // Temporary, to see what moves the page.
         let watch = Task {
-            var last = scroll.contentOffset.y
+            var last = place
             while !Task.isCancelled {
                 if scroll.contentOffset.y != last {
                     NSLog("%@", "NOTESCROLL moved \(last) to \(scroll.contentOffset.y)")

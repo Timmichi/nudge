@@ -157,7 +157,10 @@ private struct Words: UIViewRepresentable {
             super.layoutSubviews()
             guard bounds.width > 0 else { return }
             makeRoom(at: bounds.width)
-            field?.frame = bounds
+            field?.keepingThePage {
+                field?.frame = bounds
+                field?.layoutIfNeeded()
+            }
             placeRows()
         }
 
@@ -184,7 +187,10 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         didSet {
             guard rooms != oldValue else { return }
             let follows = lineIsInSight
-            keepingThePage { spaceLines() }
+            keepingThePage {
+                spaceLines()
+                makeRoom()
+            }
             // Temporary, to see what moves the page.
             NSLog("%@", "NOTESCROLL rooms follows=\(follows) animating=\(scroll?.isScrollAnimating ?? false)")
             if follows { showBelowNext() }
@@ -195,8 +201,6 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     private var shownIn: UIFont?
     /// You typed or pasted, and the page hasn't made room for it yet.
     var typed = false
-    /// Where the cursor was when the page last went to it, or when words came by themselves.
-    private var cursorKnown: NSRange?
     /// Edit opened it, to go on after the last word: also after one that comes from another phone before you type.
     var goesOn = false
 
@@ -249,13 +253,17 @@ final class NoteTextView: UITextView, UITextViewDelegate {
     }
 
     /// For words, or room for chips, that come by themselves. iOS puts the cursor at the end with new words, says it moved,
-    /// and moves the page to it or to the top. That isn't you going there, so the page stays.
-    private func keepingThePage(_ change: () -> Void) {
+    /// and moves the page to it or to the top, also when only the field's height changes. That isn't you going there, so
+    /// the page stays. The field has to be laid out in `change`: later, iOS would still move the page.
+    func keepingThePage(_ change: () -> Void) {
         let page = scroll?.contentOffset
         delegate = nil
         change()
         delegate = self
-        cursorKnown = selectedRange
+        // Temporary, to see what moves the page.
+        if let scroll, let page, scroll.contentOffset != page {
+            NSLog("%@", "NOTESCROLL kept \(page.y), iOS wanted \(scroll.contentOffset.y)")
+        }
         if let scroll, let page, scroll.contentOffset != page { scroll.contentOffset = page }
     }
 
@@ -411,9 +419,6 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         showBelow(animated: false)
     }
     func textViewDidChangeSelection(_ field: UITextView) {
-        // iOS also says so when only the room between lines changed, and maybe later: the cursor is where it was.
-        guard isFirstResponder, selectedRange != cursorKnown else { return }
-        cursorKnown = selectedRange
         // A letter moves the cursor before its field has the new height: `textViewDidChange` follows.
         if words == page.text { showBelow(animated: true) }
     }
