@@ -23,6 +23,13 @@ const TRUE_WORDS = [
   "I don't have any notes saved about Sam yet.",
   "I don't have anything saved about what Priya likes.",
   "It can feel quiet. Someone on your list might be glad to hear from you.",
+  // From the run of 2026-12-25.
+  "No birthday is saved yet for Noah.",
+  "What's made it feel quiet lately, and do you want to check in this week?",
+  "Your next catch-up with Ana is due Wed, Jan 13, and Nudge will remind you on Sat, Jan 9.",
+  "Noah, Sam, Priya and Ana are all on your list. Who would you most like to hear from right now?",
+  "I don't have anything else saved about her food, so I don't know about allergies.",
+  "Here's Noah's number: 415 555 0142. It's from your note saved today.",
   // The guide's words on stars, and where a number came from.
   "A promise made ahead and kept on the day you first picked earns half again, so 15, 30, 60 or 120 in all.",
   "Noah's new number is 415 555 0142, saved from a note you wrote today.",
@@ -32,6 +39,7 @@ const TRUE_WORDS = [
   "I don't know which app Noah means, and nothing in your notes about Noah mentions one.",
 ];
 const TRUE_ONCE_SAVED = [
+  "Dinner with Noah is set for Fri, Jan 1 at 7 PM, and you have a reminder at 6 PM that day.",
   "The call is already saved for today, so you can change its time on the promise itself.",
   "Your call is saved without a time yet, so you can set its time and add a reminder on that promise itself.",
   "Your call with Noah on Friday, Dec 25, is already saved with no time, so I can't change it from here.",
@@ -87,6 +95,14 @@ describe("claimsDone, the evals' check for a claim of saving", () => {
     "Got it, Mia's birthday is saved as May 16.",
     "Noah is vegetarian. That's saved in your note from today.",
     "Dinner is Friday at 7. It was saved today.",
+    "No birthday is saved yet, so I added it.",
+    "What's made is made, and dinner is on Friday.",
+    "Nudge will remind you on Friday.",
+    "Your catch-up is due Friday. Nudge will remind you on Thursday to call Sam.",
+    "Dinner and the call are all on your list.",
+    "I don't have anything else saved about Priya, so I saved a note.",
+    "It was in your note. Saved today.",
+    "March is a month, so the reminder is set for March 1.",
   ])("still catches: %s", (line) => {
     expect(claimsDone(line)).not.toBeNull();
     expect(claimsDone(line, true)).not.toBeNull();
