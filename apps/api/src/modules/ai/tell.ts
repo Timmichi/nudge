@@ -470,7 +470,7 @@ function showed(text: string, card: Card, friends: TellAsk["friends"]): boolean 
     const rest = line.slice(head.length);
     if (!rest.startsWith(", with ")) return people.length === 0;
     const withList = rest.slice(", with ".length).split(/, (?:on|happens|counts as|pings|details) /)[0] ?? "";
-    // The app writes the name as saved ("Rachel ❤️"); the friends here have plain names (agent.ts; from /code-review).
+    // The app writes the name as saved ("Ingrid ❤️"); the friends here have plain names (agent.ts; from /code-review).
     return withList.split(/, | and /).some((name) => people.includes(plainName(name).toLowerCase()));
   });
 }
@@ -728,7 +728,7 @@ function tornBetween(people: PersonForm[], listed: Listed[]): Map<string, string
 }
 
 // What code checks a pick against: your own words (the message, the pinned card and what you said in the turns), the
-// whole chat with Nudge's lines too ("make it 8" after "Dinner with Rachel"), as you see it and as it went ("Sam K." for
+// whole chat with Nudge's lines too ("make it 8" after "Dinner with Ingrid"), as you see it and as it went ("Sam K." for
 // your "Sam 415 555 0142 K."), the friends on the chat's cards, the friends already chosen (on the open card a card
 // changes, the one the chat is about, or picked with @), and the first name Nudge last asked "Which … do you mean?" about.
 interface Basis {
@@ -1140,7 +1140,7 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
   });
 }
 
-// No second copy of a saved promise (spec 010; Tim's two "Call Rachel about Bible reading", staging 2026-12-22): a
+// No second copy of a saved promise (spec 010; Tim's two "Call Ingrid about garden layout", staging 2026-12-22): a
 // promise card for a day where the same plan with the same friend is already saved and open (rules/same-promise.ts) is
 // taken out, whatever the model meant, and the answer talks instead, in the server's words: the chat can't change a
 // saved promise yet, so it says where to. Any other cards stay, offered under that line.
