@@ -19,8 +19,6 @@ struct NoteListView: View {
     @Environment(\.tabShown) private var shown
     /// The note whose Delete a swipe uncovered.
     @State private var uncovered: String?
-    /// Temporary, for the pictures.
-    static var swiped: String?
 
     /// Reading a found note, to open it.
     @State private var opening: Task<Void, Never>?
@@ -42,10 +40,6 @@ struct NoteListView: View {
         .onChange(of: typed) {
             uncovered = nil
             opening?.cancel()
-        }
-        .task {
-            try? await Task.sleep(for: .seconds(1.5))
-            if let swiped = Self.swiped { uncovered = swiped }
         }
         .task(id: typed) {
             guard !typed.isEmpty else { return store.search.clear() }
