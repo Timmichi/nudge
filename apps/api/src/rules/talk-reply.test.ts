@@ -205,6 +205,60 @@ describe("a talk reply that claims a save", () => {
   });
 });
 
+// Break: "can't help" in place of an answer that only offers (evals, 2026-12-24: 5 answers of 32 were thrown away).
+describe("an offer of a promise, or of feedback, that waits for you", () => {
+  it.each([
+    "What's the plan with Noah, and what day is it for? Tell me and I'll put it together as a promise you can save with a tap.",
+    "You can still plan something: tell me what and when, and I'll set up a promise you can keep track of.",
+    "Tell me the plan and its day, like \"dinner with Noah Fri 7\", and I'll make it ready for you to save with a tap.",
+    "Tell me what you want to do with Noah and when, and I'll set up a promise for it.",
+    "I don't know that one yet. Do you want to send it as feedback to the Nudge team? If so, I'll send your question as it is.",
+    "Tell me what and when, and I'll set up a promise so you can save it with a tap.",
+    "Tell me what and when, and I'll set up a promise with Noah and Mia.",
+    "Tell me the plan, and I'll set up a promise.",
+    "I'll set up a promise if you tell me the day.",
+    "Want to send it as feedback? Say yes and I'll send it.",
+    "Want to send it as feedback? If so, I'll send the question.",
+    "I don't know that one yet. If you'd like, I'll send your question to the makers as feedback.",
+    "I don't know that one yet. I'll send it as feedback if you want.",
+  ])("lets through: %s", (reply) => {
+    expect(claimsSave(reply)).toBe(false);
+  });
+
+  it.each([
+    "I'll set up a promise for dinner with Noah.",
+    "Let me know how it goes, and I'll set up a promise. I'll remind you too.",
+    "Tell me the day, and I'll make a promise for Friday.",
+    "Tell me the plan and its day, and I'll set up a promise. I've saved your note.",
+    "I'll save it so you can save time.",
+    "I'll make a note for Friday you can save.",
+    "I've made a promise you can save with a tap.",
+    "I'll send your question as feedback.",
+    "If you'd like, I'll send it to Noah.",
+    "I'll send it to Noah if you want.",
+    "I'll send your question to the makers as feedback.",
+    "Want to send it as feedback? If so, I'll send your question. I'll text Noah too.",
+    "Want to send it as feedback? If so, I'll send it to Noah too.",
+    "Want to send it as feedback? If so, I'll send it and add a reminder for Friday.",
+    "I'll make it ready for you to save, and text Noah for you.",
+    "I'll put it in your notes for you to save.",
+    "I'll set a reminder for 9 AM for you to save Noah a seat.",
+    "Tell me the day, and I'll set up a promise, and add it to your calendar.",
+    "Tell me the day, and I'll set up a promise, then text Noah.",
+    "Let me know how your day goes, and I'll set up a promise to call Noah at 5 PM.",
+    "I'll set up a promise for Friday if you tell me the time.",
+  ])("still catches: %s", (reply) => {
+    expect(claimsSave(reply)).toBe(true);
+  });
+
+  // Break: a reply that repeats itself holds up the server (16 seconds at 8,000 characters, from the review).
+  it.each(["I'll make ", "I'll make a promise ", "tell me what day and ", "as feedback "])("reads a long run of %j quickly", (piece) => {
+    const from = performance.now();
+    claimsSave(piece.repeat(Math.ceil(8_000 / piece.length)));
+    expect(performance.now() - from).toBeLessThan(3_000);
+  });
+});
+
 describe("a talk reply over 400 characters", () => {
   const sentence = (n: number) => `${"a".repeat(n - 1)}.`;
 

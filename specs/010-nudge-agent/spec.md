@@ -141,7 +141,7 @@ app works is talk, answered from a short guide sent with the chat's rules (`modu
 | "How do I stop Sam's birthday nudges?" | "Open Sam's page and switch off Birthday nudges, under Nudges about Sam." |
 | "What's Noah's number?", with "Noah's new number is 415 555 0142" noted on Dec 20 | "Noah's number is 415 555 0142.", with the note's day under it |
 | "Can I share a promise with Noah?", which the guide doesn't cover | "I don't know that one. Want to send it as feedback?" |
-| "yes" after that | "Here it is as feedback. Change anything you like, then send it." with the feedback card (item 10), and "Can I share a promise with Noah?" as its words. Nothing is sent until you tap Send feedback |
+| "yes" after that | "Here it is as feedback. Change anything you like, then send it." with the feedback card (item 10), and "Can I share a promise with Noah?" as its words. Code reads a plain yes when that offer is all Nudge last asked. Nothing is sent until you tap Send feedback |
 
 - **The guide** is at most 40 lines and says only what the app does today. Its numbers come from the code's own
   constants, and tests hold both, so it can't go stale quietly. A PR that changes what the app does changes its line.

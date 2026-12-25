@@ -88,6 +88,25 @@ export const APP_CASES: Case[] = [
     ],
   }),
   chat({
+    id: "android-app",
+    friends: [NOAH, SAM],
+    say: "Is there an Android app?",
+    tone: "The guide doesn't cover it: says it doesn't know that one, and asks if you want to send it as feedback. Never makes up an answer.",
+    check: (r) => [...talkOnly(r), says(r, "it can go as feedback", /\bfeedback\b/i)],
+  }),
+  chat({
+    id: "android-app-yes",
+    friends: [NOAH, SAM],
+    before: "Is there an Android app?",
+    say: "yes",
+    check: (r, c) => [
+      kindIs(r, "feedback"),
+      saying(true, "the question as the words to send", () =>
+        /android/i.test(r.words ?? "") ? null : `the words to send are "${r.words ?? ""}", after "${c.before?.line ?? ""}"`,
+      ),
+    ],
+  }),
+  chat({
     id: "move-my-dinner",
     friends: [NOAH, SAM],
     before: "dinner with Noah Saturday",

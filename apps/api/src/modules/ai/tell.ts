@@ -10,6 +10,7 @@ import { titleFits } from "../../rules/title.js";
 import { allToCome } from "../../rules/reminders.js";
 import type { KnownBirthday } from "../../rules/birthday-words.js";
 import { dayFor, miscounted, saysHowLong } from "../../rules/day-words.js";
+import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
 import { nextBirthday, type Birthday } from "../../rules/nudges.js";
@@ -1044,6 +1045,9 @@ function friendsText(listed: Listed[], hide: Hide): string {
 function checked(form: Form, ask: TellAsk, seen: Seen, kept: Map<string, string>, now: Date, torn: Map<string, string[]>): Told | null {
   const { listed } = seen;
   const answer = form.answer;
+  // The model's own feedback answer stands: it may have picked a better message to send than the last one.
+  const question = answer.kind === "crisis" || answer.kind === "feedback" ? null : feedbackYes(ask.text, ask.turns);
+  if (question !== null && length(question) <= FEEDBACK_MAX) return answered({ kind: "feedback", words: question });
   if (answer.kind === "talk") {
     // An offer that fails a check throws the answer away, as cards that fail do.
     const cards = answer.cards.length === 0 ? [] : shownCards(answer.cards, ask, seen, kept, now, torn);
