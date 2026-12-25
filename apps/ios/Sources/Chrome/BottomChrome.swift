@@ -165,9 +165,10 @@ struct BottomChrome: View {
         .animation(NudgeMotion.keyboard(), value: chrome.trayTyping)
         .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
         .onChange(of: chrome.boxOpen) { _, open in
-            typing = open
+            typing = open && !chrome.boxWaits
             if open { suggestions = ChatWords.suggestions(friends: friendNames) }
         }
+        .onChange(of: chrome.boxWaits) { _, waits in if !waits, chrome.boxOpen { typing = true } }
         .onChange(of: coversPill) { _, now in chrome.trayCoversPill = now }
         .onChange(of: searching) { _, now in chrome.searchTyping = now }
         .onChange(of: chrome.searchTyping) { _, now in searching = now }
@@ -373,7 +374,7 @@ struct BottomChrome: View {
                 .glassEffectID("entry", in: glass)
                 // The keyboard comes up with the box, and again after ✓ to change or send the words. Focus set as it
                 // opens can land before the field exists, so it's set again once the box is on screen.
-                .onAppear { typing = true }
+                .onAppear { typing = !chrome.boxWaits }
             }
         }
         .onGeometryChange(for: CGRect.self) {
