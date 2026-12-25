@@ -51,6 +51,7 @@ struct ComingUpTab: View, Equatable {
         ComingUpView(
             store: comingUp, photos: photos,
             friend: { id in friends.all.first { $0.id == id } },
+            today: { today.board?.days.first?.date ?? NudgeDay.of(.now) },
             onOpen: { today.sheet = .card(.edit($0)) },
             onOpenReminder: { today.editFromComingUp($0) })
     }

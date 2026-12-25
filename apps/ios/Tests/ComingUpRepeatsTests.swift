@@ -72,6 +72,41 @@ import Testing
         #expect(store.repeating == [])
     }
 
+    // All has every repeat, Promises those that count as something, Reminders the rest; the card's number is this
+    // list's. Break: a chip leaving the other kind in.
+    @Test func eachChipShowsItsRepeats() {
+        let promise = Self.item(countsAs: .meetUp)
+        let reminder = Self.item()
+        #expect(ComingUpView.Filter.all.shown([promise, reminder]) == [promise, reminder])
+        #expect(ComingUpView.Filter.promises.shown([promise, reminder]) == [promise])
+        #expect(ComingUpView.Filter.reminders.shown([promise, reminder]) == [reminder])
+    }
+
+    // The picture's "Just me · Every day", "For Mom · Every Sun", "With Priya · Every Tue", and more friends. Break: a
+    // promise saying "For", a friend left out, or a friend's repeat called "Just me" while friends load.
+    @Test func theLineUnderSaysWhoAndHowOften() {
+        let (mom, priya, sam, noah) = (
+            Self.friend("Mom"), Self.friend("Priya"), Self.friend("Sam"), Self.friend("Noah")
+        )
+        let promise = { (friends: [FriendItem]) in
+            Self.item(friendIds: friends.map(\.id), countsAs: .meetUp).detail(friends: friends)
+        }
+        #expect(Self.item(words: "Every day").detail(friends: []) == "Just me · Every day")
+        #expect(Self.item(friendIds: ["Mom"], words: "Every Sun").detail(friends: [mom]) == "For Mom · Every Sun")
+        #expect(promise([priya]) == "With Priya · Every Tue")
+        #expect(promise([sam, noah]) == "With Sam & Noah · Every Tue")
+        #expect(promise([priya, sam, noah]) == "With Priya +2 · Every Tue")
+        #expect(Self.item(friendIds: ["Mom"]).detail(friends: []) == "Every Tue")
+    }
+
+    // The picture's "Next: tomorrow" and "Next: Sun, Dec 27". Break: a day counted wrong, or the date for today.
+    @Test func nextIsTodayTomorrowOrItsDate() {
+        let next = Self.item(next: "2026-12-27")
+        #expect(next.nextWords(today: "2026-12-27") == "Next: today")
+        #expect(next.nextWords(today: "2026-12-26") == "Next: tomorrow")
+        #expect(next.nextWords(today: "2026-12-22") == "Next: Sun, Dec 27")
+    }
+
     // A promise shows its time; a reminder its first ping on the day, else its time. Break: the ping from the day
     // before, or a promise's ping instead of its time.
     @Test func theTimeIsAPromisesOwnAndARemindersFirstPingThatDay() {

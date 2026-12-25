@@ -5,8 +5,8 @@ import SwiftUI
 /// The Coming up tab (spec F4, "What you can do" 9; frame `ComingUp/promises`, laid out as the spec says): All ·
 /// Promises · Reminders, the next 14 days with something on them, then one line per later month that opens to its
 /// days. Search covers friends' names, what and details, everything ahead included. Reminders sit on their days after
-/// the promises, and those with No day yet in one line on top (specs/012-reminders, point 6). A day also has the next
-/// date of what repeats (specs/016-repeats, rule 9).
+/// the promises. On top, what repeats in one card (specs/016-repeats, rule 9), then the reminders with No day yet in one
+/// line (specs/012-reminders, point 6).
 struct ComingUpView: View {
     enum Filter: CaseIterable {
         case all, promises, reminders
@@ -25,6 +25,9 @@ struct ComingUpView: View {
         /// What the chip shows of a day; nil when that's nothing.
         func shown(_ day: ComingUpDay) -> ComingUpDay? { day.only { shows(promise: $0.isPromise) } }
 
+        /// What the chip shows of what repeats.
+        func shown(_ repeating: [RepeatItem]) -> [RepeatItem] { repeating.filter { shows(promise: $0.isPromise) } }
+
         private func shows(promise: Bool) -> Bool { promise ? showsPromises : showsReminders }
     }
 
@@ -32,6 +35,8 @@ struct ComingUpView: View {
     let photos: ContactPhotos
     /// A friend by id, for the face and name on a reminder or a repeat, and search.
     var friend: (String) -> FriendItem? = { _ in nil }
+    /// Today's date in Nudge, whose day ends at 3 AM ("Next: tomorrow").
+    var today: () -> String = { NudgeDay.of(.now) }
     /// Tapping a promise opens its card.
     var onOpen: (PromiseItem) -> Void = { _ in }
     /// Tapping a reminder opens its card, to change it.
@@ -39,6 +44,8 @@ struct ComingUpView: View {
     @State private var filter = Filter.all
     /// The later months opened, by "YYYY-MM".
     @State private var openMonths: Set<String> = []
+    /// "Repeating" opened.
+    @State private var repeatingOpen = false
     /// "No day yet" opened.
     @State private var noDayYetOpen = false
     @Environment(\.scenePhase) private var scenePhase
@@ -106,25 +113,34 @@ struct ComingUpView: View {
                     ? nil : ComingUpMonth(month: month.month, name: month.name, count: count, days: days)
             }
             let noDayYet = filter.showsReminders ? store.noDayYet : []
+            let repeating = filter.shown(store.repeating)
             if !typed.isEmpty {
                 found(typed, in: days + months.flatMap(\.days), noDayYet: noDayYet)
-            } else if days.isEmpty && months.isEmpty && noDayYet.isEmpty {
+            } else if days.isEmpty && months.isEmpty && noDayYet.isEmpty && repeating.isEmpty {
                 switch filter {
                 case .all: quiet("Nothing coming up yet. Promises and reminders you make show here, by day.")
                 case .promises: quiet("No promises ahead. Promises you make show here, by day.")
                 case .reminders: quiet("No reminders ahead. Reminders you make show here, by day.")
                 }
             } else {
-                list(days, months, noDayYet: noDayYet)
+                list(days, months, repeating: repeating, noDayYet: noDayYet)
             }
         }
     }
 
-    @ViewBuilder private func list(_ days: [ComingUpDay], _ months: [ComingUpMonth], noDayYet: [ReminderItem])
-        -> some View
-    {
+    @ViewBuilder private func list(
+        _ days: [ComingUpDay], _ months: [ComingUpMonth], repeating: [RepeatItem], noDayYet: [ReminderItem]
+    ) -> some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            // On top until the Repeating card comes, opening in place like a month (spec 012, "Smaller rules").
+            if !repeating.isEmpty {
+                RepeatingCard(count: repeating.count, isOpen: repeatingOpen) {
+                    withAnimation(NudgeMotion.settle) { repeatingOpen.toggle() }
+                } rows: {
+                    let today = today()
+                    ForEach(repeating) { RepeatItemRow(item: $0, today: today, friend: friend, photos: photos) }
+                }
+            }
+            // Right under Repeating, opening in place like a month (spec 012, "Smaller rules").
             if !noDayYet.isEmpty {
                 NoDayYetRow(whats: noDayYet.map(\.what), isOpen: noDayYetOpen) {
                     withAnimation(NudgeMotion.settle) { noDayYetOpen.toggle() }
