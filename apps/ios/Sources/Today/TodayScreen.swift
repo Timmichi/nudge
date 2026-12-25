@@ -89,6 +89,7 @@ struct TodayScreen: View {
                     MenuButton(onSoftPage: false, action: onMenu)
                         .padding(.horizontal, NudgeChrome.headerSide).padding(.top, 2)
                 }
+                .nudgeFadesUnderGlass()
                 .nudgeSky()
             }
         }

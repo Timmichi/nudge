@@ -575,6 +575,7 @@ struct FloatingBubbles: View {
         .frame(minHeight: lineHeight)
         .padding(.horizontal, NudgeSpace.page)
         .animation(NudgeMotion.settle, value: showing)
+        .nudgeFadesUnderGlass()
     }
 
 }

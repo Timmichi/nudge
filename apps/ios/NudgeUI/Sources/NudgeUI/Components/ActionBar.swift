@@ -128,6 +128,7 @@ public struct ActionBox: View {
     let editing: Editing?
     let onStop: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.nudgeOnGlass) private var onGlass
     /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     /// Return was typed on a one-line part: the field still holds its line break.
@@ -244,7 +245,11 @@ public struct ActionBox: View {
     /// `tallest` or the editor's 5 lines (spec 010, "Changing a card by hand"), then scrolls.
     private var field: some View {
         TextField(
-            editing?.placeholder ?? "Tell Nudge anything…", text: editing.map(editedText) ?? $text, axis: .vertical
+            editing?.placeholder ?? "Tell Nudge anything…", text: editing.map(editedText) ?? $text,
+            // iOS's own grey is too faint on the clear box.
+            prompt: onGlass && editing == nil
+                ? Text("Tell Nudge anything…").foregroundStyle(NudgeColor.inkSoft) : nil,
+            axis: .vertical
         )
         .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
         .tint(editing == nil ? nil : NudgeColor.maroon)

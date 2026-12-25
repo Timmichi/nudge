@@ -247,10 +247,10 @@ struct NudgeUISnapshotTests {
             ChatHistoryStates(), named: "chat-history-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The chat's page (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
-    /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
-    /// soft page, the sky gone from behind it, the white thinned so ink soft drops under 4.5:1, or what's under
-    /// the page (maroon here) showing through it, as Today did in dark.
+    /// The chat's page (Tim, 2026-12-23: "nudge chat should be a hazy glass"): what's under it (maroon here) showing
+    /// through a thin white in light and a thin near-black in dark, with a bright edge, and Nudge's words in ink and a
+    /// change line in ink soft on it. The blur isn't in the picture: only a phone draws it. Break: the chat back on a
+    /// solid page, or the white or the black gone, so words are hard to read.
     @Test(arguments: [ColorScheme.light, .dark])
     func chatPage(_ scheme: ColorScheme) async throws {
         let lines = VStack(alignment: .leading, spacing: NudgeSpace.m) {
@@ -258,8 +258,10 @@ struct NudgeUISnapshotTests {
             Text("Moved to Sunday · Undo").foregroundStyle(NudgeColor.inkSoft)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(NudgeSpace.l)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34)
         try await assertSnapshot(
-            lines.frame(height: 200).background { NudgeChatPage() }.background(NudgeColor.maroon),
+            lines.frame(height: 200).background { NudgeChatPage(shape: shape) }
+                .background(NudgeColor.maroon),
             named: scheme == .dark ? "chat-page-dark" : "chat-page", scheme)
     }
 

@@ -152,6 +152,7 @@ struct TodayView: View {
             }
             // The menu sits where it does on the other tabs' bars.
             .padding(.top, 2)
+            .nudgeFadesUnderGlass()
             // The day being gone to from the moment the change starts, so the strip moves with the board sliding out
             // rather than after it (Tim, 2026-12-22).
             DayStrip(
@@ -160,6 +161,7 @@ struct TodayView: View {
                 onSelect: nextDays.isEmpty ? nil : { go(to: $0) }, landed: landed
             )
             .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
+            .nudgeFadesUnderGlass()
             .allowsHitTesting(!holding)
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
@@ -224,6 +226,7 @@ struct TodayView: View {
                                     effects: effects)
                             }
                         }
+                        .nudgeFadesUnderGlass()
                         // Only to look at: a swipe over it still changes day.
                         .allowsHitTesting(false)
                     }
@@ -245,6 +248,7 @@ struct TodayView: View {
                         }
                         // A swipe's first move (not animated itself) still slides it away (from CodeRabbit).
                         .animation(NudgeMotion.settle, value: shift == 0)
+                        .nudgeFadesUnderGlass()
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
                     // Centred under the strip, over the bubbles (the final frames' toast).
@@ -270,6 +274,7 @@ struct TodayView: View {
                         // Only the pill animates; the bubbles move on their own, frame by frame. It springs in and eases
                         // out (the prototype's).
                         .animation(pill == nil ? NudgeMotion.pillOut : NudgeMotion.pillIn, value: pill?.id)
+                        .nudgeFadesUnderGlass()
                     }
                     .overlay(alignment: .top) {
                         PillPlace(chrome: chrome).padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
