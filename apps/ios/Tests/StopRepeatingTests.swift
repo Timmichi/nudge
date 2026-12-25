@@ -6,7 +6,7 @@ import Testing
 /// Stopping a promise that repeats (specs/016-repeats, rules 6 and 8): Gym with Priya, every Tuesday, open today
 /// (Dec 22) and next week.
 @MainActor struct StopRepeatingTests {
-    private static func gym(_ id: String, _ day: String) -> String {
+    static func gym(_ id: String, _ day: String) -> String {
         #"{"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Gym","details":"","countsAs":"meet_up","#
             + #""sentence":"Gym with Priya","shortSentence":"Gym with Priya","stars":80,"day":"\#(day)","time":"18:00","#
             + #""state":"open","label":"Promise · 6 PM","line":null,"place":null,"firstDay":"\#(day)","#
@@ -15,7 +15,7 @@ import Testing
             + #""friends":[{"id":"priya","shortName":"Priya","state":"open","doneOn":null}]}"#
     }
 
-    private static func today(_ bubbles: [String], later: [String] = []) -> FakeServer.Answer {
+    static func today(_ bubbles: [String], later: [String] = []) -> FakeServer.Answer {
         let days = [("2026-12-22", "Tue", bubbles), ("2026-12-28", "Mon", later)].map { date, name, bubbles in
             #"{"date":"\#(date)","name":"\#(name)","bubbles":[\#(bubbles.joined(separator: ","))],"friends":[],"#
                 + #""done":0,"total":\#(bubbles.count)}"#
@@ -24,7 +24,7 @@ import Testing
             .ok, #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(days.joined(separator: ","))]}"#)
     }
 
-    private static let stopped = FakeServer.Answer.json(
+    static let stopped = FakeServer.Answer.json(
         .ok,
         #"{"regular":{"id":"r1","friendIds":["priya"],"text":"Gym","details":"","countsAs":"meet_up","place":null,"#
             + #""time":"18:00","repeat":{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"},"#
@@ -32,13 +32,14 @@ import Testing
             + #""recent":null},"dates":[]}"#)
 
     /// A store showing `first`, then answering with `answers`.
-    private func store(_ first: FakeServer.Answer, then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer)
-    {
+    static func store(
+        _ first: FakeServer.Answer, then answers: [FakeServer.Answer], clock: ManualClock = ManualClock()
+    ) async -> (TodayStore, FakeServer) {
         let server = FakeServer([first] + answers)
         let store = TodayStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), clock: ManualClock(), retryPause: .zero)
+                accessToken: { realToken }), clock: clock, retryPause: .zero)
         await store.load()
         return (store, server)
     }
@@ -51,7 +52,7 @@ import Testing
     // sent as a bubble's, which the server has nothing to undo for, or today's bubble gone from the board.
     @Test func stoppingFromTodaysCardKeepsTodaysAndUndoes() async throws {
         let gym = Self.gym("p1", "2026-12-22")
-        let (store, server) = await store(
+        let (store, server) = await Self.store(
             Self.today([gym]), then: [Self.stopped, Self.today([gym]), Self.stopped, Self.today([gym])])
         let promise = try #require(store.board?.days.first?.open.first?.promise)
         await store.stopRepeating(promise)
@@ -64,7 +65,7 @@ import Testing
     // Rule 8: a later date goes with the repeat, at once. Break: Monday's still on Today's strip after stopping, or
     // the message promising that today's stays when there is none.
     @Test func stoppingFromALaterDateTakesItToo() async throws {
-        let (store, _) = await store(
+        let (store, _) = await Self.store(
             Self.today([], later: [Self.gym("p2", "2026-12-28")]), then: [Self.stopped, .offline, .offline])
         let promise = try #require(store.board?.days.last?.open.first?.promise)
         #expect(!store.todayStays(promise))
@@ -77,7 +78,7 @@ import Testing
     // by the promise's id, so calling it off drops the stop and the repeat goes on unsaid.
     @Test func aStopThatCouldntSaveOutlivesAnAnswerToThePromise() async throws {
         let gym = Self.gym("p2", "2026-12-28")
-        let (store, server) = await store(
+        let (store, server) = await Self.store(
             Self.today([], later: [gym]),
             then: [
                 .offline, .offline, .offline,
@@ -97,7 +98,7 @@ import Testing
     @Test(arguments: [("true", "stop-repeating-p2"), ("false", "still-p2")])
     func theSecondSkipInARowAsksToStop(askToEnd: String, sheet: String) async throws {
         let gym = Self.gym("p2", "2026-12-28")
-        let (store, _) = await store(
+        let (store, _) = await Self.store(
             Self.today([], later: [gym]),
             then: [
                 .json(.ok, #"{"bubble":\#(gym),"changeId":"c1","askToEnd":\#(askToEnd)}"#), Self.today([]),
@@ -111,7 +112,7 @@ import Testing
     // promise just called off, because its day is today.
     @Test func todaysJustCalledOffDoesntStay() async throws {
         let gym = Self.gym("p1", "2026-12-22")
-        let (store, _) = await store(
+        let (store, _) = await Self.store(
             Self.today([gym]),
             then: [
                 .json(.ok, #"{"bubble":\#(gym),"changeId":"c1","askToEnd":true}"#), Self.today([]), Self.stopped,

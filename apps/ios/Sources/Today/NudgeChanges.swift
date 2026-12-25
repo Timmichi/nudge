@@ -67,17 +67,24 @@ extension TodayStore {
     }
 
     /// Today, and Coming up where a promise for a later day shows, read again after a save that may have gone through.
-    private func readAgain<Value>(after answer: Saving.Answer<Value>) async {
+    func readAgain<Value>(after answer: Saving.Answer<Value>) async {
         if case .failed = answer { return }
         await load()
         if let afterSave { Task { await afterSave() } }
     }
 
     /// A bubble's changes in place, made the first time its sheet changes something; held while a save is out.
-    func editing(_ id: String, promise: Bool, from fields: PromiseCalls.Fields) -> InPlaceEdits {
+    /// `repeating`: the promise, when it's a date of one that repeats.
+    func editing(_ id: String, promise: Bool, from fields: PromiseCalls.Fields, repeating: PromiseItem? = nil)
+        -> InPlaceEdits
+    {
         if let edits = inPlace[id] { return edits }
-        let edits = InPlaceEdits(fields, clock: clock) { [weak self] actionId, before, after in
+        let edits = InPlaceEdits(fields, repeating: repeating, clock: clock) { [weak self] actionId, before, after in
             guard let self else { return .failed }
+            if let repeats = repeating?.repeats {
+                let every = self.inPlace[id]?.everyDate == true ? repeats.regularId : nil
+                return await self.changeDate(id, every: every, actionId: actionId, from: before, to: after)
+            }
             return promise
                 ? await self.changePromise(id, actionId: actionId, from: before, to: after)
                 : await self.change(id, actionId: actionId, from: before, to: after)

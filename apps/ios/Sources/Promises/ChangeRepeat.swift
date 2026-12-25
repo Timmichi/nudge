@@ -1,0 +1,81 @@
+import NudgeUI
+import SwiftUI
+
+/// "Move Gym to 7 PM?": its answer sends the card's changes; Cancel, or swiping it away, drops them.
+struct ChangeRepeatSheet: View {
+    let promise: PromiseItem
+    let question: RepeatQuestion
+    let store: TodayStore
+
+    var body: some View {
+        NudgeSheet(title: question.title, message: question.message) {
+            VStack(spacing: NudgeSheetSpace.buttonGap) {
+                NudgeButton(question.justThis.title, detail: question.justThis.detail, kind: .choice) {
+                    answer(everyDate: false)
+                }
+                NudgeButton(question.everyDate.title, detail: question.everyDate.detail, kind: .choice) {
+                    answer(everyDate: true)
+                }
+                NudgeButton("Cancel", kind: .quiet) { store.sheet = nil }
+            }
+        }
+    }
+
+    private func answer(everyDate: Bool) {
+        store.inPlace[promise.id]?.answer(everyDate: everyDate)
+        store.sheet = nil
+    }
+}
+
+extension TodayStore {
+    /// A promise's card closed, or another sheet took its place: its changes go. A repeating date's ask first, unless
+    /// an answer or another sheet took the card's place: then they go for this date only.
+    func closeCard(_ id: String) {
+        guard let edits = inPlace[id] else { return }
+        guard sheet == nil, edits.closeToAsk(), let promise = edits.repeating, let repeats = promise.repeats,
+            let today = board?.days.first?.date
+        else { return edits.close() }
+        let question = RepeatQuestion(
+            promise, repeats, from: edits.saved, to: edits.shown, rule: self.repeats[repeats.regularId], today: today,
+            todayHasOne: todayStays(promise))
+        // Once the card's own sheet has closed: SwiftUI drops a sheet set while its binding is being cleared.
+        Task { if sheet == nil { sheet = .changeRepeat(promise, question) } else { edits.close() } }
+    }
+
+    /// Saves a repeating date's changes: for every date from today on when `every` has the repeat's id, else for this
+    /// one. A new day is always this date's own, and goes last, so a day that's taken loses none of the rest.
+    func changeDate(
+        _ id: String, every regularId: String?, actionId: String, from before: PromiseCalls.Fields,
+        to after: PromiseCalls.Fields
+    ) async -> InPlaceEdits.Outcome {
+        var rest = after
+        rest.day = before.day
+        if !rest.sameAsSent(before) {
+            let outcome =
+                if let regularId {
+                    await changeRule(regularId, of: id, from: before, to: rest)
+                } else {
+                    await changePromise(id, actionId: actionId, from: before, to: rest)
+                }
+            guard case .saved = outcome else { return outcome }
+        }
+        guard after.day != before.day else { return .saved(changeId: nil) }
+        return await changePromise(id, actionId: actionId, from: rest, to: after)
+    }
+
+    private func changeRule(
+        _ regularId: String, of id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields
+    ) async -> InPlaceEdits.Outcome {
+        let answer = await Saving.send("Change every date", pause: retryPause, clock: clock) { [api] in
+            await RegularCalls.change(api, id: regularId, from: before, to: after)
+        }
+        // A new time moves the date's own pings too: what an earlier save answered no longer holds.
+        if case .saved = answer { promiseReminders[id] = nil }
+        await readAgain(after: answer)
+        switch answer {
+        case .saved: return .saved(changeId: nil)
+        case .refused(Saving.unreadable), .failed: return .failed
+        case .refused(let reason): return .refused(reason)
+        }
+    }
+}
