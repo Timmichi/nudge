@@ -127,6 +127,29 @@ import UIKit
         #expect(page.text == "Noah called on Friday")
     }
 
+    // Break: a new line's chips drawn over the words below it while its first word is still being put together, as in
+    // Japanese; or never shown once it is.
+    @Test func chipsWaitForAWordBeingPutTogether() async throws {
+        let (screen, page, field) = try await open("Noah called\nHe got the job")
+        defer { screen.window.isHidden = true }
+        field.keyboard(up: true)
+        field.selectedRange = NSRange(location: 11, length: 0)
+        field.insertText("\n")
+        field.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
+        let id = page.lines[1].id
+        #expect(await eventually { field.rooms[id] != nil })
+        /// The new line's chips show, and end above the words below them.
+        func fits() throws -> Bool? {
+            guard let top = field.chipsTop(id), let height = field.rooms[id] else { return nil }
+            let below = try #require(field.position(from: field.endOfDocument, offset: -1))
+            return top + height <= field.caretRect(for: below).minY + 0.5
+        }
+        #expect(try fits() != false, "While it's put together")
+        field.insertText("蚊")
+        #expect(page.text == "Noah called\n蚊\nHe got the job")
+        #expect(await eventually { (try? fits()) == true }, "Once it's a word")
+    }
+
     // Break: the names and dates of a line higher up behind the mic and Done while you type on it.
     @Test func theChipsOfALineHigherUpStayInSight() async throws {
         let words = String(repeating: "Noah called, he starts on Tuesday.\n", count: 30)

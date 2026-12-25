@@ -278,28 +278,33 @@ final class NoteTextView: UITextView, UITextViewDelegate {
         textStorage.beginEditing()
         for (place, line) in lines.enumerated() {
             let length = (words[place] as NSString).length
+            var hasRoom = true
             let room = rooms[line.id].map { $0 + Self.overChips } ?? 0
             if place == lines.count - 1 {
                 // Nothing follows the last line, so its room is the field's own.
                 if textContainerInset.bottom != room { textContainerInset.bottom = room }
                 space(NSRange(location: at, length: length), after: 0)
             } else {
-                space(NSRange(location: at, length: length + 1), after: Self.betweenLines + room)
+                hasRoom = space(NSRange(location: at, length: length + 1), after: Self.betweenLines + room)
             }
-            if room > 0 { ends[line.id] = at + length }
+            if room > 0, hasRoom { ends[line.id] = at + length }
             at += length + 1
         }
         textStorage.endEditing()
     }
 
-    private func space(_ line: NSRange, after: CGFloat) {
-        // A word half put together, as in Japanese, would be ended by this. The room changes with the whole word.
-        guard line.length > 0, markedTextRange == nil || offered != nil else { return }
+    /// - Returns: the line has this much room after it, so its chips cover no words.
+    @discardableResult private func space(_ line: NSRange, after: CGFloat) -> Bool {
+        guard line.length > 0 else { return true }
         var same = NSRange()
         let now = textStorage.attribute(
             .paragraphStyle, at: line.location, longestEffectiveRange: &same, in: line)
-        if same == line, (now as? NSParagraphStyle)?.paragraphSpacing == after { return }
+        let has = (now as? NSParagraphStyle)?.paragraphSpacing == after
+        if same == line, has { return true }
+        // A word half put together, as in Japanese, would be ended by this. The room changes with the whole word.
+        guard markedTextRange == nil || offered != nil else { return has }
         textStorage.addAttribute(.paragraphStyle, value: Self.style(after: after), range: line)
+        return true
     }
 
     /// Where a line's chips start; nil when it has no room for them.
