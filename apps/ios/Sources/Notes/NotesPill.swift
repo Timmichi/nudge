@@ -2,7 +2,7 @@ import NudgeUI
 import SwiftUI
 
 extension View {
-    /// Notes' pills, beside the menu button, where they cover neither it nor the notes. Only on the Notes tab.
+    /// Notes' pills, under the title, where Coming up and Friends show theirs. Only on the Notes tab.
     /// - Parameter today: what the microphone and the bottom say while Notes shows ("Couldn't hear anything").
     func notesPill(
         _ store: NoteListStore, today: TodayStore? = nil, chrome: ChromeState, onOpen: @escaping (NotePageStore) -> Void
@@ -25,11 +25,10 @@ private struct NotesPill: ViewModifier {
             .overlay(alignment: .top) {
                 if let pill {
                     pill.view
-                        .toastFrame(in: chrome, shown: here, above: 0)
-                        .frame(maxWidth: .infinity)
-                        .padding(.leading, NudgeChrome.headerSide + 44 + NudgeSpace.s).padding(.trailing, NudgeSpace.l)
+                        .toastFrame(in: chrome, shown: here, above: NudgeChrome.underHeader)
+                        .padding(.top, NudgeChrome.underHeader).padding(.horizontal, NudgeSpace.l)
                         .animation(nil) { $0.opacity(here ? 1 : 0) }
-                        .allowsHitTesting(here).accessibilityHidden(!here)
+                        .allowsHitTesting(here).accessibilityHidden(true, isEnabled: !here)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
@@ -54,8 +53,7 @@ private struct NotesPill: ViewModifier {
     private func toast(_ kind: NoteListStore.Message.Kind) -> Toast {
         switch kind {
         case .deleted:
-            Toast(
-                "Deleted", detail: "In Recently deleted for 30 days", undo: { Task { await store.undoDelete() } })
+            Toast("Note deleted", undo: { Task { await store.undoDelete() } })
         case .couldntRestore:
             Toast(
                 "Couldn't restore your note · Try again", systemImage: "arrow.clockwise",

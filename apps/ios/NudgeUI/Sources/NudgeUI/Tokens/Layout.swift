@@ -414,6 +414,8 @@ public enum NudgeChrome {
     public static let menuSide: CGFloat = 44
     /// The header's side margin.
     public static let headerSide: CGFloat = 22
+    /// Where a pill comes to rest on the list tabs, from the top of the page: under the header (and Friends' filters).
+    public static let underHeader: CGFloat = NudgeSpace.xxl * 4
     /// An iPhone 13 mini's width. A screen narrower than this has Display Zoom on (320 pt).
     public static let narrowScreen: CGFloat = 375
     /// Clear space under the day strip, before the board (Tim, 2026-12-23).

@@ -2,8 +2,7 @@ import NudgeUI
 import SwiftUI
 
 /// A note in the list. A tap opens it; a hold lifts it up to read, with Edit, Copy and Delete note under it; swiped left
-/// past the line it slides out and is deleted, looking and moving as a reminder does in the tray (`TrayRow`,
-/// `NudgeMotion.Swipe`). Short of the line it springs back.
+/// it stops with a red Delete uncovered, as in Apple's Notes, and only a tap on that deletes it (Tim, 2026-12-24).
 struct NoteListRow: View {
     /// The day it was written, on the preview.
     let day: String
@@ -12,21 +11,24 @@ struct NoteListRow: View {
     let dates: [NoteDate]
     /// How far the card reaches past the row at each side, so the red reaches the card's edge.
     let cardEdge: CGFloat
+    /// This row's Delete is uncovered. The list keeps which one, so there's one at a time.
+    @Binding var uncovered: Bool
+    /// A tap on the row: opens it, or covers a Delete that's uncovered.
+    let tap: () -> Void
+    /// A tap on it held up, which always opens it.
     let open: () -> Void
     /// Opens it with the keyboard up, to go on after its last word.
     let edit: () -> Void
     let delete: () async -> Void
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 320
-    /// Past the line: letting go deletes it.
-    @State private var armed = false
     /// Sliding out: it takes no more taps or swipes.
     @State private var leaving = false
 
     private typealias Swipe = NudgeMotion.Swipe
 
     var body: some View {
-        NoteRow(words: lines.joined(separator: "\n"), tags: tags, dates: dates, action: open)
+        NoteRow(words: lines.joined(separator: "\n"), tags: tags, dates: dates, action: tap)
             .overlay {
                 HeldNote(choices: choices, cardEdge: cardEdge, open: open) {
                     NotePreview(day: day, words: page, tags: tags, dates: dates)
@@ -36,7 +38,8 @@ struct NoteListRow: View {
             .geometryGroup()
             .offset(x: offset)
             .background(alignment: .trailing) {
-                DeleteBlock(offset: offset, armed: armed).padding(.trailing, -cardEdge)
+                DeleteBlock(offset: offset, action: leave).padding(.trailing, -cardEdge)
+                    .accessibilityHidden(true, isEnabled: !uncovered)
             }
             .allowsHitTesting(!leaving)
             .onGeometryChange(for: CGFloat.self) {
@@ -46,8 +49,13 @@ struct NoteListRow: View {
             }
             .gesture(
                 SidewaysDrag(
-                    enabled: !leaving, onBegan: {}, onMoved: slide, onEnded: letGo, onCancelled: springBack)
+                    enabled: !leaving, onBegan: {},
+                    onMoved: { offset = NoteSwipe.offset(moved: $0, uncovered: uncovered) },
+                    onEnded: { settle(uncovered: NoteSwipe.uncovers(at: offset)) },
+                    onCancelled: { settle(uncovered: uncovered) })
             )
+            // Another row was swiped, or the list scrolled.
+            .onChange(of: uncovered) { _, now in if !leaving { settle(uncovered: now) } }
             // iOS lists the last one here first.
             .accessibilityActions {
                 ForEach(choices.reversed(), id: \.title) { Button($0.title, action: $0.action) }
@@ -63,31 +71,21 @@ struct NoteListRow: View {
         ]
     }
 
-    /// As on the note's page: an empty line between each two.
+    /// An empty line between each two, so they don't run together.
     private var page: String { lines.joined(separator: "\n\n") }
 
     /// Every word, also those the row cuts off.
     func copy(to board: UIPasteboard = .general) { board.string = page }
 
-    /// Follows the finger to the left; a drag to the right leaves the row where it is.
-    private func slide(to across: CGFloat) {
-        offset = min(across, 0)
-        let past = -offset >= width * Swipe.deleteShare
-        guard past != armed else { return }
-        armed = past
-        if past { ReminderFeedback.shared.crossedLine() }
-    }
-
-    private func letGo() { if armed { leave() } else { springBack() } }
-
-    private func springBack() {
-        armed = false
-        withAnimation(Swipe.back) { offset = 0 }
+    private func settle(uncovered now: Bool) {
+        uncovered = now
+        withAnimation(Swipe.back) { offset = NoteSwipe.offset(moved: 0, uncovered: now) }
     }
 
     /// Slides out of its place, then is deleted. If the delete doesn't go through, the note is back in its place.
     private func leave() {
         leaving = true
+        uncovered = false
         ReminderFeedback.shared.deleted()
         withAnimation(Swipe.out) { offset = -width - Swipe.outPast }
         Task {
@@ -99,11 +97,29 @@ struct NoteListRow: View {
     }
 }
 
-/// What a row uncovers as it slides left: red to the card's edge, with a bin that pops once the row is past the line.
-/// Animatable, so on the way home it follows where the row is.
+/// Where a note's row sits as it's swiped, and where it stops.
+enum NoteSwipe {
+    /// Delete's width, uncovered.
+    static let room: CGFloat = 84
+
+    /// - Parameters:
+    ///   - moved: how far across the finger is from where it went down.
+    ///   - uncovered: Delete showed when it went down.
+    /// - Returns: how far the row is from its place: never to the right of it, and past Delete it only gives a little.
+    static func offset(moved: CGFloat, uncovered: Bool) -> CGFloat {
+        let to = min(moved - (uncovered ? room : 0), 0)
+        return to < -room ? -room + (to + room) * NudgeMotion.Swipe.pull : to
+    }
+
+    /// Let go here, Delete stays uncovered: past half of it.
+    static func uncovers(at offset: CGFloat) -> Bool { offset < -room / 2 }
+}
+
+/// What a row uncovers as it slides left: a red Delete, to the card's edge. Animatable, so on the way home it follows where
+/// the row is.
 private struct DeleteBlock: View, Animatable {
     var offset: CGFloat
-    let armed: Bool
+    let action: () -> Void
 
     nonisolated var animatableData: CGFloat {
         get { offset }
@@ -111,17 +127,19 @@ private struct DeleteBlock: View, Animatable {
     }
 
     var body: some View {
-        VStack(spacing: NudgeSpace.xs) {
-            Image(systemName: "trash.fill").font(.system(size: 20, weight: .semibold))
-                .scaleEffect(armed ? 1.25 : 1).animation(NudgeMotion.Swipe.pop, value: armed)
-            Text("Delete").font(NudgeFont.body(13, .bold, relativeTo: .footnote)).dynamicTypeSize(.large)
+        Button(action: action) {
+            VStack(spacing: NudgeSpace.xs) {
+                Image(systemName: "trash.fill").font(.system(size: 20, weight: .semibold))
+                Text("Delete").font(NudgeFont.body(13, .bold, relativeTo: .footnote)).dynamicTypeSize(.large)
+            }
+            .foregroundStyle(NudgeColor.onFill)
+            .frame(width: NoteSwipe.room).frame(maxHeight: .infinity)
+            // The spring home goes a little past its place.
+            .frame(width: max(-offset, 0), alignment: .trailing)
+            .background(NudgeColor.swipeDelete)
+            .clipped()
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(NudgeColor.onFill)
-        .frame(width: 112).frame(maxHeight: .infinity)
-        // The spring home goes a little past its place.
-        .frame(width: max(-offset, 0), alignment: .trailing)
-        .background(NudgeColor.swipeDelete)
-        .clipped()
-        .accessibilityHidden(true)
+        .buttonStyle(.plain)
     }
 }
