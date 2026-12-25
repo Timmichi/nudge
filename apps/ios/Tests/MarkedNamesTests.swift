@@ -39,9 +39,8 @@ import UIKit
 
     private let friends = [friend("Sam", "Lee"), friend("Sam", "Ortiz")]
 
-    /// An empty box you're writing in.
-    private func opened() async throws -> (Written, UITextView, UIWindow) {
-        let written = Written()
+    /// A box you're writing in, empty or with words you left there.
+    private func opened(_ written: Written = Written()) async throws -> (Written, UITextView, UIWindow) {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: Box(written: written))
@@ -84,6 +83,20 @@ import UIKit
         try await Task.sleep(for: .milliseconds(200))
         #expect(written.words.text == "Dinner with  on Sunday")
         #expect(written.words.friendIds.isEmpty)
+    }
+
+    /// Break: the box opened again with words you left in it, or with a name typed for you, and the next letters going inside
+    /// them: "Nrunsoah ".
+    @Test(arguments: [(5, "Noah runs"), (4, "Noahruns ")])
+    func anOpenedBoxGoesOnWhereYouWere(cursor: Int, then: String) async throws {
+        let left = Written()
+        _ = left.words.type("Noah ")
+        left.cursor = NSRange(location: cursor, length: 0)
+        let (written, field, window) = try await opened(left)
+        defer { window.isHidden = true }
+        field.insertText("runs")
+        #expect(await eventually { written.words.text == then }, "The box has \(written.words.text)")
+        #expect(await eventually { written.cursor.location == cursor + 4 })
     }
 
     /// Break: the box losing where the cursor is when you type faster than the screen redraws, so the list doesn't open, or

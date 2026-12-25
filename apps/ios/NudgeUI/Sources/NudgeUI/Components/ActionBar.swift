@@ -273,6 +273,11 @@ public struct ActionBox: View {
         .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
         .tint(editing == nil ? nil : NudgeColor.maroon)
         .lineLimit(editing == nil ? 2...mostLines : 1...5)
+        // Opened with words in it, the field would put the cursor after their first letter.
+        .onAppear {
+            let place = cursor.flatMap { Range($0.wrappedValue, in: text) } ?? text.endIndex..<text.endIndex
+            selection = TextSelection(range: place)
+        }
         .onChange(of: text) {
             // Other words than you typed, as when a card's open: you go on after them. With a `cursor`, whoever wrote them
             // says where.
