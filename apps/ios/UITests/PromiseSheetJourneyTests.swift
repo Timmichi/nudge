@@ -235,10 +235,14 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let faces = app.otherElements["promise-faces"]
         swipeUp(app)
         faces.buttons["Add a friend"].tap()
-        app.otherElements["who-else"].buttons["Mia"].tap()
+        let whoElse = app.otherElements["who-else"]
+        whoElse.buttons["Mia"].tap()
         let (jeun, mia) = (faces.buttons["Jeun"], faces.buttons["Mia"])
         let (removeJeun, removeMia) = (app.buttons["Remove Jeun"], app.buttons["Remove Mia"])
         XCTAssertTrue(mia.waitForExistence(timeout: 5), "Mia's face should join the row")
+        // "Who else?" stands where the day and time do.
+        whoElse.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Done should show the time again")
 
         jeun.tap()
         XCTAssertTrue(removeJeun.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
@@ -260,7 +264,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
 
         jeun.tap()
         XCTAssertTrue(removeJeun.waitForExistence(timeout: 5), "A tap on Jeun's face should show Remove")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add a time'")).firstMatch.tap()
+        app.buttons["Add a time"].tap()
         XCTAssertTrue(
             app.buttons["Remove the time"].waitForExistence(timeout: 5), "One tap on the time should open its wheel")
         XCTAssertFalse(removeJeun.exists, "Remove should be gone")
