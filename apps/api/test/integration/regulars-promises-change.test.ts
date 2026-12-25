@@ -75,6 +75,19 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
     expect(await lines(a)).toEqual(["18 Swim call", "21 Swim call"]);
   });
 
+  // Break: the place left on the rule, so later dates get it again, or on a date already made; or one place kept and
+  // emptied at once.
+  it("empties the place on every open date and on the ones after", async () => {
+    const a = await signedUp("America/New_York");
+    const id = await gym(a, [await friend(a, "June")], { repeat: weekly(1, 2) });
+    expect((await change(a, id, { place: "The pool", remove: ["place"] })).json()).toEqual({ error: "bad_request" });
+    expect(await lines(a)).toEqual(["14 Gym The Y meet_up", "15 Gym The Y meet_up"]);
+    expect((await changed(a, id, { remove: ["time", "place"] })).regular).toMatchObject({ time: null, place: null });
+    expect(await lines(a)).toEqual(["14 Gym meet_up", "15 Gym meet_up"]);
+    await changed(a, id, { repeat: weekly(1, 3) });
+    expect(await lines(a)).toEqual(["14 Gym meet_up", "16 Gym meet_up"]);
+  });
+
   // "A new repeat (Tue to Thu) remakes the dates after today. Today's date never changes day." Break: today's promise gone
   // or moved, a moved one put back or doubled, or a kept one gone with its stars.
   it("makes the dates after today again for a new repeat", async () => {
@@ -215,6 +228,6 @@ describe("PATCH /v1/regulars/:id, for a promise", () => {
     expect(await lines(a)).toEqual(["15 Gym call"]);
     const reminder = { actionId: randomUUID(), makes: "reminder", friendIds: [], text: "Take vitamins", repeat: weekly(2) };
     const vitamins = (await call(a, "POST", "/v1/regulars", reminder)).json<{ regular: { id: string } }>().regular.id;
-    for (const body of [{ countsAs: "call" }, { place: "Home" }, { friendIds: [june, randomUUID()] }]) expect(await refused(body, vitamins)).toEqual(bad);
+    for (const body of [{ countsAs: "call" }, { place: "Home" }, { remove: ["place"] }, { friendIds: [june, randomUUID()] }]) expect(await refused(body, vitamins)).toEqual(bad);
   });
 });
