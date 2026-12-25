@@ -24,6 +24,8 @@ struct TodaySheetView: View {
             StopRepeatingSheet(promise: promise, store: store)
         case .changeRepeat(let promise, let question):
             ChangeRepeatSheet(promise: promise, question: question, store: store)
+        case .dayTaken(let promise, let day):
+            DayTakenSheet(promise: promise, day: day, store: store)
         case .newDay(let promise, let cancelled):
             NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
         case .askedDay(let question):

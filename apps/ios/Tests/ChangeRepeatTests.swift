@@ -137,6 +137,32 @@ import Testing
         try await clock.until { edits.saved.time == "19:00" }
         #expect(edits.line == nil)
     }
+
+    // Moved onto another date of the same repeat: Skip this one, which calls it off at no cost and asks nothing after.
+    // Break: "Couldn't save · Try again" for a day that can never work, or the new time lost with the day.
+    @Test func aTakenDayOffersToSkip() async throws {
+        let taken = FakeServer.Answer.json(.conflict, #"{"error":"same_rule_day"}"#)
+        let calledOff = FakeServer.Answer.json(
+            .ok, #"{"bubble":\#(StopRepeatingTests.gym("p2", Self.monday)),"changeId":"c1","askToEnd":false}"#)
+        let (store, server) = await store(then: [Self.dateSaved, Self.board, taken, Self.board, calledOff, Self.board])
+        try await edit(store, "p2") {
+            $0.day = "2026-12-29"
+            $0.time = "19:00"
+        }
+        try await answer(store, "p2", everyDate: false)
+        guard case .dayTaken(let promise, day: "2026-12-29") = store.sheet else {
+            Issue.record("Shows \(store.sheet?.id ?? "nothing")")
+            return
+        }
+        store.skipInstead(promise)
+        try await clock.until { store.pill?.undo != nil }
+        #expect(
+            server.changes == [
+                #"PATCH /v1/bubbles/p2 {"time":"19:00"}"#, #"PATCH /v1/bubbles/p2 {"day":"2026-12-29"}"#,
+                "POST /v1/bubbles/p2/call-off {}",
+            ])
+        #expect(store.sheet == nil)
+    }
 }
 
 extension ManualClock {

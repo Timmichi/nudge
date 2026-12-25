@@ -264,11 +264,12 @@ import Observation
             if closed { closedProblem?(outcome) }
         case .refused(let reason):
             refusal = Self.why(reason)
+            // Before the fields go back, so it still sees the day that was picked.
+            if closed { closedProblem?(outcome) }
             // What the server said no to goes back to what it has, so the next change doesn't carry it again; a new
             // action id, as the server answers the same one the same way.
             shown = shown.taking(saved) { !sent.same($0, as: saved) && shown.same($0, as: sent) }
             actionId = UUID().uuidString
-            if closed { closedProblem?(outcome) }
         }
         wake()
         finishIfDone()
