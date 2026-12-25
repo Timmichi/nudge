@@ -687,7 +687,9 @@ import SwiftUI
     /// One that fails says nothing over a newer tick or delete.
     private func send(_ change: Undo, in turn: ReminderTurn?) async -> Bool {
         let id = change.bubbleId
-        let key = change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
+        let key =
+            change.regularId != nil
+            ? Self.repeating(id) : change.reminder == .moved || change.reminder == .newDay ? Self.undoing(id) : id
         // The stars it earned go back at once, and come back if the undo can't be saved.
         return await save(
             "Undo", hiding: nil, bubble: key, stars: -change.stars, turn: turn,

@@ -38,7 +38,7 @@ import Testing
         let store = TodayStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
-                accessToken: { realToken }), clock: ManualClock(), retryPause: .seconds(1))
+                accessToken: { realToken }), clock: ManualClock(), retryPause: .zero)
         await store.load()
         return (store, server)
     }
@@ -71,6 +71,25 @@ import Testing
         await store.stopRepeating(promise)
         #expect(store.board?.days.last?.open.isEmpty == true)
         #expect(store.pill?.kind == .note("Stopped repeating", detail: "Gym with Priya"))
+    }
+
+    // A stop that couldn't be saved still waits for Try again after the promise itself is answered. Break: both known
+    // by the promise's id, so calling it off drops the stop and the repeat goes on unsaid.
+    @Test func aStopThatCouldntSaveOutlivesAnAnswerToThePromise() async throws {
+        let gym = Self.gym("p2", "2026-12-28")
+        let (store, server) = await store(
+            Self.today([], later: [gym]),
+            then: [
+                .offline, .offline, .offline,
+                .json(.ok, #"{"bubble":\#(gym),"changeId":"c1","askToEnd":false}"#), Self.today([]),
+                Self.stopped, Self.today([]),
+            ])
+        let promise = try #require(store.board?.days.last?.open.first?.promise)
+        await store.stopRepeating(promise)
+        #expect(store.pill?.kind == .couldntSave)
+        await store.callOff(promise, onItsDay: false)
+        await store.tryAgain()
+        #expect(posts(server).suffix(2) == ["/v1/bubbles/p2/call-off", "/v1/regulars/r1/end"])
     }
 
     // Rule 6: the second skip in a row asks to stop the repeat; any other asks "Still want to?". Break: the server's

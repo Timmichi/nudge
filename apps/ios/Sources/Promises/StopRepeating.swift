@@ -45,13 +45,16 @@ extension TodayStore {
             || today.open.contains { $0.promise?.repeats?.regularId == repeats.regularId }
     }
 
+    /// What a stop and its Undo are known by, so one waiting for Try again isn't dropped by an answer to the promise.
+    static func repeating(_ promiseId: String) -> String { "\(promiseId)/repeat" }
+
     /// Stop repeating: the dates after today go, this one too when it's one of them.
     func stopRepeating(_ promise: PromiseItem) async {
         guard let regularId = promise.repeats?.regularId else { return }
         let stays = todayStays(promise)
         let goes = board?.days.first.map { promise.day > $0.date } ?? false
         let started = ContinuousClock.now
-        await save("Stop repeating", hiding: goes ? promise.id : nil, bubble: promise.id) { [api] in
+        await save("Stop repeating", hiding: goes ? promise.id : nil, bubble: Self.repeating(promise.id)) { [api] in
             await RegularCalls.end(api, id: regularId)
         } then: { [weak self] _ in
             var undo = Self.undo(promise.id, UUID().uuidString, since: started)
