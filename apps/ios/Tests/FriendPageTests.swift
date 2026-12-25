@@ -1,0 +1,96 @@
+import HTTPTypes
+import NudgeUI
+import OpenAPIRuntime
+import SwiftUI
+import Testing
+
+@testable import Nudge
+
+/// Noah's page as the phone shows it: what repeats with Noah (specs/016-repeats, rule 9).
+@MainActor struct FriendPageTests {
+    // Break: the page waiting for Noah's own answer, so what repeats came in late and pushed "Nudges about Noah" down;
+    // Priya's showing on Noah's page; or Noah's own answer, once here, not taking over.
+    @Test func opensOnWhatComingUpReadThenShowsTheFriendsOwn() async throws {
+        let server = RepeatsLater()
+        try await VoiceOver.onScreen(await page(server)) { view in
+            _ = try await VoiceOver.find("Repeating with Noah", in: view)
+            #expect(repeats(in: view) == ["Gym"])
+            await server.answer(
+                .ok, #"{"regulars":[\#(Self.regular("r3", "Basketball")),\#(Self.regular("r1", "Gym"))]}"#)
+            #expect(await eventually { repeats(in: view) == ["Basketball", "Gym"] })
+        }
+    }
+
+    // Break: a failed read emptying the list that shows.
+    @Test func aFailedReadKeepsTheList() async throws {
+        let server = RepeatsLater()
+        try await VoiceOver.onScreen(await page(server)) { view in
+            _ = try await VoiceOver.find("Repeating with Noah", in: view)
+            await server.answer(.internalServerError, "")
+            while await !server.answered { try await Task.sleep(for: .milliseconds(5)) }
+            // Time for the page to have taken the failure in.
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(repeats(in: view) == ["Gym"])
+        }
+    }
+
+    /// Noah's page, opened after Coming up read a repeat with Noah and one with Priya.
+    private func page(_ server: RepeatsLater) async -> some View {
+        let friends = FriendsStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: server,
+                accessToken: { realToken }))
+        await friends.load()
+        return FriendPage(
+            id: "f1", store: friends, photos: ContactPhotos(),
+            repeating: [Self.item("r1", "Gym", with: "f1"), Self.item("r2", "Yoga", with: "f2")]
+        )
+        .environment(\.scenePhase, .active)
+    }
+
+    /// What repeats, as VoiceOver reads each row: "Gym, With Noah · Every Tue, …".
+    private func repeats(in view: UIView) -> [String] {
+        VoiceOver.read(in: view).filter { $0.contains("Every Tue") }.map { String($0.prefix { $0 != "," }) }
+    }
+
+    private static func item(_ id: String, _ text: String, with friend: String) -> RepeatItem {
+        RepeatItem(
+            id: id, friendIds: [friend], text: text, details: "", countsAs: .meetUp, time: "18:00", words: "Every Tue",
+            next: "2030-01-01", pings: [])
+    }
+
+    private static func regular(_ id: String, _ text: String) -> String {
+        #"{"id":"\#(id)","friendIds":["f1"],"text":"\#(text)","details":"","countsAs":"meet_up","place":null,"#
+            + #""time":"18:00","repeat":{"every":"week","interval":1,"weekdays":[2],"startsOn":"2026-12-22"},"#
+            + #""words":"Every Tue","next":"2030-01-01","remind":{"on":true,"pings":null},"endedAt":null,"recent":null}"#
+    }
+}
+
+/// Answers the list of friends (Noah alone) at once, and what repeats with Noah only when told to. No network.
+private actor RepeatsLater: ClientTransport {
+    private var repeats: (HTTPResponse.Status, String)?
+    private(set) var answered = false
+
+    func answer(_ status: HTTPResponse.Status, _ json: String) { repeats = (status, json) }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var (status, json) = (
+            HTTPResponse.Status.ok,
+            #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
+                + #"{"group":"everyone_else","friends":[{"id":"f1","firstName":"Noah","shortName":"Noah","#
+                + #""rhythmDays":14,"birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"#
+                + #""status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true}]},"#
+                + #"{"group":"taking_a_break","friends":[]}]}"#
+        )
+        if operationID == "listRegulars" {
+            while repeats == nil { try await Task.sleep(for: .milliseconds(5)) }
+            (status, json) = repeats ?? (status, json)
+            answered = true
+        }
+        var response = HTTPResponse(status: status)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(json))
+    }
+}

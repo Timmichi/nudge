@@ -9,6 +9,8 @@ struct FriendPage: View {
     let id: String
     let store: FriendsStore
     let photos: ContactPhotos
+    /// Everything that repeats, with anyone, as Coming up last read it: the page opens on this friend's.
+    let repeating: [RepeatItem]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: FriendSheet?

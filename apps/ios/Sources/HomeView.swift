@@ -111,8 +111,11 @@ struct HomeView: View {
                                     .equatable()
                             }
                             tabPage(.friends) {
-                                FriendsTab(friends: friends, today: today, photos: photos, addFriend: addFriend)
-                                    .equatable()
+                                FriendsTab(
+                                    friends: friends, comingUp: comingUp, today: today, photos: photos,
+                                    addFriend: addFriend
+                                )
+                                .equatable()
                             }
                             tabPage(.notes) {
                                 NotesTab(notes: notes, friends: friends, photos: photos) {
@@ -221,7 +224,9 @@ struct HomeView: View {
                         } set: {
                             today.friendPage = $0
                         }
-                    ) { id in FriendPage(id: id, store: friends, photos: photos) }
+                    ) { id in
+                        FriendPage(id: id, store: friends, photos: photos, repeating: comingUp.repeating)
+                    }
                     .navigationDestination(item: $notePage) { page in
                         NotePageView(
                             store: page, list: notes, friends: friends, photos: photos, speaking: speaking,
