@@ -137,15 +137,24 @@ function named(friends: StoredFriend[], text: string): StoredFriend | null {
   return found.length === 1 ? (found[0] ?? null) : null;
 }
 
+// Where your friends stand in the words, by short name or by first and last name ("Sam L." or "Sam Lee"). `shared`: another
+// friend has the same name, with or without its dot, so there's no telling which of the two is meant.
+function namedIn(friends: StoredFriend[], words: string): { friend: StoredFriend; at: number; shared: boolean }[] {
+  const key = (name: string) => plainName(name).toLowerCase().replace(/\.$/u, "");
+  const names = friends.flatMap((friend) => {
+    const full = fullName(friend);
+    return (key(full) === key(friend.shortName) ? [friend.shortName] : [friend.shortName, full]).map((shortName) => ({ id: friend.id, shortName, friend }));
+  });
+  const keys = names.map(({ shortName }) => key(shortName));
+  return mentionedAt(words, names).map(({ friend: { shortName, friend }, at }) => ({ friend, at, shared: keys.filter((other) => other === key(shortName)).length > 1 }));
+}
+
 // The friends the chat is about, at most 3: `first` (those you picked with @, the one the message names, or the one the
 // ideas just before were for), then the friends your message names in the order you wrote them, then those named in the
-// turns, newest turn first. Two friends saved under the same name are neither: there's no telling which one a turn means.
+// turns, newest turn first. A name two friends share is neither's.
 export function chatFriends(friends: StoredFriend[], text: string, turns: { text: string }[], first: StoredFriend[]): StoredFriend[] {
-  const keys = friends.map((f) => plainName(f.shortName).toLowerCase());
-  const count = new Map<string, number>();
-  for (const key of keys) count.set(key, (count.get(key) ?? 0) + 1);
-  const unique = friends.filter((_, i) => count.get(keys[i] ?? "") === 1);
-  const inOrder = (words: string) => mentionedAt(words, unique).sort((a, b) => a.at - b.at).map((found) => found.friend);
+  const inOrder = (words: string) =>
+    namedIn(friends, words).filter((found) => !found.shared).sort((a, b) => a.at - b.at).map((found) => found.friend);
   const named = [...first, inOrder(text), ...turns.toReversed().map((turn) => inOrder(turn.text))].flat();
   return [...new Map(named.map((f) => [f.id, f])).values()].slice(0, ABOUT_MOST);
 }
@@ -450,7 +459,7 @@ export function createAgent(
     const told = await tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now, keep, (ran, notesOf) => { looked = ran; used = notesOf; });
     const noted = async (answered: Told & { outcome: "answered" }) => {
       const pinnedFriends = message.pinnedId === undefined ? [] : await friendsOn(pool, userId, message.pinnedId);
-      const ids = notedFriends(about, answered, { named: [...picks, ...mentionedIn(`${message.text}\n${answered.line}`, yours)].map((f) => f.id).concat(pinnedFriends), used });
+      const ids = notedFriends(about, answered, { named: [...picks, ...namedIn(yours, `${message.text}\n${answered.line}`).map((found) => found.friend)].map((f) => f.id).concat(pinnedFriends), used });
       await keepNoted(userId, message.actionId, ids);
       return ids;
     };
