@@ -34,6 +34,8 @@ struct FriendPage: View {
     @State private var left: String?
     /// Finding the note of the fact tapped last.
     @State private var finding: Task<Void, Never>?
+    /// "Tell Nudge something about them" was tapped: their name, for the box to open with once this page has gone.
+    @State private var telling: String?
     @Environment(\.notePages) private var notePages
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -88,7 +90,10 @@ struct FriendPage: View {
             notePages?.chrome.select(.notes)
             dismiss()
         }
-        .onDisappear { finding?.cancel() }
+        .onDisappear {
+            finding?.cancel()
+            if let telling { openBox(for: telling) }
+        }
         .navigationDestination(item: $opened) { note in
             notePages?.page(note, friends: store, photos: photos)
         }
@@ -200,16 +205,21 @@ struct FriendPage: View {
             }
         case .remove(let id): Task { await knows.remove(id) }
         case .tellMore:
-            // Back to the tabs, with the box open and their name typed.
+            telling = plainName(friend.name)
             dismiss()
-            guard let chrome = notePages?.chrome else { return }
-            // Words typed there and not sent yet stay.
-            if chrome.draft.isEmpty { chrome.draft = "\(plainName(friend.name)) " }
-            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
-                chrome.trayOpen = false
-                chrome.boxOpen = true
-            }
         case .openLines: break
+        }
+    }
+
+    /// Back on the tabs, the box opens with their name typed. Opened while this page was still leaving, it stayed
+    /// behind the keyboard.
+    private func openBox(for name: String) {
+        guard let chrome = notePages?.chrome else { return }
+        // Words typed there and not sent yet stay.
+        if chrome.draft.isEmpty { chrome.draft = "\(name) " }
+        withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
+            chrome.trayOpen = false
+            chrome.boxOpen = true
         }
     }
 
