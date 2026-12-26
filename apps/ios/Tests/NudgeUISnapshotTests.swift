@@ -576,9 +576,11 @@ struct NudgeUISnapshotTests {
 
     /// Each part on a line of its own when they don't fit beside each other. Break: how often cut to nothing.
     @Test func reminderRowsThatRepeatLargestText() async throws {
+        let row = ReminderRow(
+            what: "Water the plants on the balcony", due: nil, ping: "Pings 6:30 PM", who: "Mom",
+            repeats: "Every 2 weeks on Mon, Wed, Fri", person: .mom, tick: {}, open: { _ in })
         try await assertSnapshot(
-            ReminderTrayStates(.repeating), named: "reminder-rows-repeating-largest-text", .light,
-            typeSize: .accessibility3)
+            row, named: "reminder-rows-repeating-largest-text", .light, typeSize: .accessibility3)
     }
 
     /// The late row alone, small enough that one word's colour shows (CLAUDE.md: setting aside is quiet, links ink
