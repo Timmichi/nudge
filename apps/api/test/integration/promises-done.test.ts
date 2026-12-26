@@ -5,7 +5,7 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // POST /v1/bubbles/:id/done (specs/005-promises, "The rules"). Every expected number is worked out from the spec by
-// hand: stars per friend (Meet up 80, Text 10), Kept your word half the smaller kind when
+// hand: stars per friend (Meet up 40, Text 10), 100 once for the first friend, Kept your word 10 when
 // promised ahead and kept by its first day, counted on the day it was done, once.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -49,8 +49,8 @@ describe("POST /v1/bubbles/:id/done", () => {
     const kept = await done(a, basketball, actionId);
     expect(kept.json()).toMatchObject({
       bubble: { state: "done", friends: [{ id: sam, state: "done", doneOn: "2026-12-12" }, { id: priya, state: "done" }] },
-      stars: { kind: 160, keptYourWord: 80 },
-      starTotal: 240,
+      stars: { kind: 80, keptYourWord: 20 },
+      starTotal: 100 + 100,
     });
     expect([await caughtUp(a, sam), await caughtUp(a, priya)]).toEqual(["2026-12-12", "2026-12-12"]);
     expect((await done(a, basketball, actionId)).json()).toEqual(kept.json());
@@ -63,11 +63,11 @@ describe("POST /v1/bubbles/:id/done", () => {
     const basketball = await madeThursday();
     accounts.clock.now = at("2026-12-12");
     await pool.query("update bubble_members set state = 'friend_cancelled' where bubble_id = $1 and friend_id = $2", [basketball, priya]);
-    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 }, starTotal: 120 });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 }, starTotal: 100 + 50 });
     expect((await done(a, basketball, randomUUID(), [priya])).json()).toMatchObject({
       bubble: { friends: [{ state: "done" }, { state: "friend_cancelled", doneOn: "2026-12-12" }] },
-      stars: { kind: 80, keptYourWord: 40 },
-      starTotal: 240,
+      stars: { kind: 40, keptYourWord: 10 },
+      starTotal: 100 + 100,
     });
     expect(await caughtUp(a, priya)).toBeNull();
   });
@@ -77,7 +77,7 @@ describe("POST /v1/bubbles/:id/done", () => {
   it("keeps it early, counted that day, without the bonus", async () => {
     const basketball = await madeThursday({ friendIds: [sam] });
     accounts.clock.now = at("2026-12-11");
-    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 0 }, bubble: { friends: [{ doneOn: "2026-12-11" }] } });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 }, bubble: { friends: [{ doneOn: "2026-12-11" }] } });
     expect(await caughtUp(a, sam)).toBe("2026-12-11");
   });
 
@@ -88,19 +88,19 @@ describe("POST /v1/bubbles/:id/done", () => {
     accounts.clock.now = at("2026-12-11");
     const ahead = (await call(a, "GET", "/v1/coming-up")).json<{ days: { items: { promise: { id: string } }[] }[] }>();
     const card = ahead.days.flatMap((d) => d.items).find((i) => i.promise.id === basketball);
-    expect(card?.promise).toMatchObject({ keptYourWord: true, bonusStars: 40 });
+    expect(card?.promise).toMatchObject({ keptYourWord: true, bonusStars: 10 });
     accounts.clock.now = at("2026-12-12");
-    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 } });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 10 } });
   });
 
-  // Promised Meet up, did a Text on its day: 10 + 5. Made on its day: no bonus.
-  it("pays the smaller kind's half when the kind changed on its day, and no bonus when made on its day", async () => {
+  // Promised Meet up, did a Text on its day: 10 + 10. Made on its day: no bonus.
+  it("pays the same 10 when the kind changed on its day, and no bonus when made on its day", async () => {
     const basketball = await madeThursday({ friendIds: [sam] });
     accounts.clock.now = at("2026-12-12");
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { countsAs: "text" });
-    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 } });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 10 } });
     const sameDay = (await make(a, { day: "2026-12-12", friendIds: [priya] })).json<{ id: string }>().id;
-    expect((await done(a, sameDay)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 0 }, starTotal: 95 });
+    expect((await done(a, sameDay)).json()).toMatchObject({ stars: { kind: 40, keptYourWord: 0 }, starTotal: 100 + 20 + 40 });
   });
 
   // Decision 13: "I went anyway" (the follow-up names Sam) earns as if for Sam, bonus included, but isn't a catch-up.
@@ -112,18 +112,22 @@ describe("POST /v1/bubbles/:id/done", () => {
     const went = await done(a, basketball, randomUUID(), [sam]);
     expect(went.json()).toMatchObject({
       bubble: { state: "friend_cancelled", friends: [{ state: "friend_cancelled", doneOn: "2026-12-12" }] },
-      stars: { kind: 80, keptYourWord: 40 },
+      stars: { kind: 40, keptYourWord: 10 },
     });
     expect(await caughtUp(a, sam)).toBeNull();
   });
 
-  // Break: keeping a broken or called-off promise, or one waiting for the check-in.
-  it("refuses one called off, and one from an earlier day", async () => {
+  // specs/008-stars-streak "The bubbles": a promise you didn't get to stays on Today, late. Break: a late promise that
+  // can't be ticked there, or a called-off one that can.
+  it("keeps one from an earlier day, done today, and refuses one called off", async () => {
     const basketball = await madeThursday();
     const coffee = await madeThursday({ text: "Coffee", countsAs: "text" });
     await pool.query("update bubble_members set state = 'cancelled' where bubble_id = $1", [coffee]);
     accounts.clock.now = at("2026-12-13");
-    expect((await done(a, basketball)).json()).toEqual({ error: "in_check_in" });
+    expect((await done(a, basketball)).json()).toMatchObject({
+      bubble: { state: "done", friends: [{ doneOn: "2026-12-13" }, { doneOn: "2026-12-13" }] },
+      stars: { keptYourWord: 0 },
+    });
     expect((await done(a, coffee)).json()).toEqual({ error: "not_open" });
   });
 

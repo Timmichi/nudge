@@ -8,6 +8,7 @@ import { SCREEN_MAX_TOKENS } from "../../src/modules/ai/screen.js";
 import { insertNudge } from "../../src/modules/nudges/birthday-nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { allowAi } from "../support/consent.js";
+import { dueBubble } from "../support/due-friend.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 import { formAnswer } from "../support/tell-form.js";
 
@@ -251,8 +252,8 @@ describe("POST /v1/agent/messages", () => {
   });
 
   // Spec 010, "Answers about Nudge itself": when the next rhythm nudge comes. Leo is weekly, last caught up Thu Aug 14,
-  // so due Thu Aug 21 and shown from Tue Aug 19. Break: a day read from another friend's nudge or promise, one sent to
-  // tomorrow with Not today still "on Today", or a nudge promised while a promise covers it.
+  // so due Thu Aug 21, when it comes. Break: a day read from another friend's nudge or promise, one that isn't due yet
+  // "on Today", or a nudge promised for the due day while a promise stands in for it.
   it("sends when each friend's next rhythm nudge comes", async () => {
     const a = await consented();
     const leo = await friend(a, "Leo");
@@ -262,39 +263,41 @@ describe("POST /v1/agent/messages", () => {
     await pool.query("update friends set rhythm_days = null where id = $1", [ana]);
     const next = async (text: string) => (await aboutFriends(a, text)).about?.rhythmNudge;
     expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
-      { name: "Leo", rhythmNudge: "on Tue, Aug 19" },
+      { name: "Leo", rhythmNudge: "on Thu, Aug 21" },
       { name: "Ana", rhythmNudge: "none: no rhythm is set for Ana" },
     ]);
 
-    const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-15", dueOn: "2031-08-21" };
+    const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${leo}`, day: "2031-08-21", dueOn: "2031-08-21" };
     const open = await insertNudge(pool, a.id, leo, nudge, { text: "Call Leo", details: "", countsAs: "call" }, 0);
-    expect(await next("When will you nudge me about Leo?")).toBe("already on Today");
-    await pool.query("update bubbles set day = '2031-08-16' where id = $1", [open]);
-    expect(await next("When will you nudge me about Leo?")).toBe("on Sat, Aug 16");
+    expect(await next("When will you nudge me about Leo?")).toBe("on Thu, Aug 21");
 
     const promise = (await make(a, { text: "Dinner", friendIds: [leo, ana], day: "2031-08-20" })).json<{ id: string }>().id;
-    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 covers it");
+    expect(await next("When will you nudge me about Leo?")).toBe("none for now: the promise on Wed, Aug 20 stands in for it");
     expect((await call(a, "DELETE", `/v1/bubbles/${promise}`)).statusCode).toBe(204);
+    // Last caught up Fri Aug 8, so due today.
+    await pool.query("update friends set last_caught_up_on = '2031-08-08' where id = $1", [leo]);
+    await pool.query("update bubbles set day = '2031-08-15', due_on = '2031-08-15' where id = $1", [open]);
+    expect(await next("When will you nudge me about Leo?")).toBe("already on Today");
     // A break, then back the same day: the same nudge, a whole week on (specs/003-friends).
     expect((await call(a, "PUT", `/v1/friends/${leo}/break`, {})).statusCode).toBe(200);
     expect((await call(a, "DELETE", `/v1/friends/${leo}/break`)).statusCode).toBe(200);
-    expect(await next("When will you nudge me about Leo?")).toBe("on Wed, Aug 20");
+    expect(await next("When will you nudge me about Leo?")).toBe("on Fri, Aug 22");
   });
 
-  // From /code-review; specs/008-stars-streak, "The check-in". Yesterday both were left open: Leo's was due that day, Ana's
-  // was overdue already. Break: "already on Today" for one that waits in the check-in.
-  it("says when a nudge left open waits in the check-in, and when it's still on Today", async () => {
+  // specs/008-stars-streak "Due days and being late" 2 and 5: a promise stands in for "Catch up with Leo", and one missed
+  // day is asked about once. Break: "already on Today" while the promise he missed on his due day shows there in its
+  // place; or his birthday nudge hides it, which "is a bubble of its own beside it".
+  it("says a due friend's nudge waits behind the promise missed on the due day, and never behind a birthday", async () => {
     const a = await consented();
-    for (const [name, dueOn] of [["Leo", "2031-08-14"], ["Ana", "2031-08-13"]] as const) {
-      const id = await friend(a, name);
-      await pool.query("update friends set rhythm_days = 7, last_caught_up_on = $2::date - 7 where id = $1", [id, dueOn]);
-      const nudge = { nudgeType: "rhythm" as const, key: `rhythm:${id}`, day: "2031-08-14", dueOn };
-      await insertNudge(pool, a.id, id, nudge, { text: "Call", details: "", countsAs: "call" }, 0);
-    }
-    expect((await aboutFriends(a, "When will you nudge me about Leo and Ana?")).alsoAbout).toMatchObject([
-      { name: "Leo", rhythmNudge: "none for now: the one from Thu, Aug 14 is waiting in the check-in" },
-      { name: "Ana", rhythmNudge: "already on Today" },
-    ]);
+    const leo = await friend(a, "Leo");
+    await dueBubble(pool, a.id, leo, "2031-08-07", "2031-08-14");
+    const birthday = { nudgeType: "birthday" as const, key: `birthday:${leo}:2031:day`, day: "2031-08-15", text: "Call Leo", countsAs: "call" as const, onTheDay: true };
+    await insertNudge(pool, a.id, leo, birthday, { text: "Call Leo", details: "", countsAs: "call" }, 0);
+    const next = async () => (await aboutFriends(a, "When will you nudge me about Leo?")).about?.rhythmNudge;
+    expect(await next()).toBe("already on Today");
+    const dinner = (await make(a, { text: "Dinner", friendIds: [leo], day: "2031-08-15" })).json<{ id: string }>().id;
+    await pool.query("update bubbles set day = '2031-08-14', first_day = '2031-08-14' where id = $1", [dinner]);
+    expect(await next()).toBe("none for now: Leo is due, and another bubble for Leo on Today comes first");
   });
 
   // Spec 010 decision 11 (talk first): up to 3 friends the chat is about, those your message names first in the order

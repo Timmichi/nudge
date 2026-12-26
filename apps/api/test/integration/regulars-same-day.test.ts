@@ -172,25 +172,4 @@ describe("two dates of one repeating promise on the same day", () => {
     expect((await call(a, "PATCH", `/v1/regulars/${id}`, { repeat: fridays })).statusCode).toBe(200);
     expect(await days(a)).toEqual([18]);
   });
-
-  // The check-in makes one make-up per friend. Break: June's on Thursday's day, Noah's refused because June's is on
-  // Friday too, or June's first answer lost with the one that was refused.
-  it("does the same from the check-in", async () => {
-    const a = await signedUp("America/New_York");
-    const [june, noah] = [await friend(a, "June"), await friend(a, "Noah")];
-    await gym(a, [june, noah]);
-    await morningOf(15);
-    const tuesday = await idOn(a, 15);
-    await morningOf(16);
-    const no = (friendId: string, day: number) =>
-      call(a, "POST", "/v1/check-in/answers", {
-        actionId: randomUUID(), bubbleId: tuesday, friendId, day: dec(15), answer: "no", after: "new_day", newDay: dec(day),
-      });
-    const refused = await no(june, 17);
-    expect([refused.statusCode, refused.json()]).toEqual([400, { error: "bad_request" }]);
-    expect((await no(june, 18)).statusCode).toBe(200);
-    expect((await no(noah, 18)).statusCode).toBe(200);
-    expect((await no(june, 17)).statusCode).toBe(400);
-    expect(await days(a)).toEqual([17, 18, 18, 22]);
-  });
 });

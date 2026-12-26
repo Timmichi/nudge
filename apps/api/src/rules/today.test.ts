@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addDays, boardOrder, isOnBoard, stillOverdue, type BoardBubble, type NudgeType } from "./today.js";
+import { addDays, boardOrder, isOnBoard, daysLateOf, type BoardBubble, type NudgeType } from "./today.js";
 
 // Spec F3: "Given the same data, the order is identical on every load (rule test with 20 fixtures)." Each fixture is
 // a board written out by hand, with the order the spec's rule gives (Q22 d: promises, then birthdays, then rhythm
@@ -179,13 +179,14 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
   },
   { name: "an empty board", bubbles: [], order: [] },
   {
-    name: "yesterday's open promise and nudge aren't on today's board: they wait in the check-in (F7)",
+    name: "yesterday's promise and rhythm nudge stay on today's board; yesterday's birthday nudge is gone",
     bubbles: [
       { promise: "yesterday", day: "2026-12-07" },
       { nudge: "yesterday's nudge", type: "rhythm", day: "2026-12-07" },
+      { nudge: "yesterday's birthday", type: "birthday", day: "2026-12-07" },
       { nudge: "offer", type: "just_in_time" },
     ],
-    order: ["offer"],
+    order: ["yesterday", "yesterday's nudge", "offer"],
   },
   {
     name: "ten bubbles of every kind",
@@ -257,14 +258,14 @@ describe("a friend you're taking a break from", () => {
   });
 });
 
-// specs/006-nudges: "Not today ... `day` = tomorrow; it shows on tomorrow's board". Break: a nudge read for a later day
-// staying on Today, or missing from the board of the day it was sent to.
-describe("a rhythm nudge sent to tomorrow with Not today", () => {
-  it("is on tomorrow's board, not today's or the day after's", () => {
-    const sent = { ...bubble({ nudge: "n", type: "rhythm", day: "2026-12-09" }), dueOn: "2026-12-12" };
-    expect(isOnBoard(sent, today, today, false)).toBe(false);
-    expect(isOnBoard(sent, "2026-12-09", today, false)).toBe(true);
-    expect(isOnBoard(sent, "2026-12-10", today, false)).toBe(false);
+// specs/008-stars-streak, "Due days and being late": "Nothing about the due day shows on Today before it." Break: a
+// nudge made early on its day's board, or on today's.
+describe("a nudge for a later day", () => {
+  it("is on no board until its day", () => {
+    const early = { ...bubble({ nudge: "n", type: "rhythm", day: "2026-12-09" }), dueOn: "2026-12-09" };
+    expect(isOnBoard(early, today, today, false)).toBe(false);
+    expect(isOnBoard(early, "2026-12-09", today, false)).toBe(false);
+    expect(isOnBoard(early, "2026-12-09", "2026-12-09", false)).toBe(true);
   });
 });
 
@@ -315,18 +316,31 @@ describe("the order, on generated boards", () => {
   });
 });
 
-// F5: "Once overdue, it is the same bubble every day until something is done for that friend … the streak is hit
-// once, on the due day." F7: one shown before or on its due day waits in that day's check-in. Break: an overdue rhythm
-// nudge leaving Today each night for the check-in, or one not yet overdue skipping it.
-describe("a rhythm nudge from an earlier day", () => {
-  it("stays on Today once it was overdue on its own day, and waits in the check-in before that", () => {
-    const overdue = { ...bubble({ nudge: "n", type: "rhythm", day: "2026-12-07" }), dueOn: "2026-12-06" };
-    expect(isOnBoard(overdue, today, today, false)).toBe(true);
-    expect(stillOverdue(overdue, today)).toBe(true);
-    const dueThatDay = { ...overdue, dueOn: "2026-12-07" };
-    expect(isOnBoard(dueThatDay, today, today, false)).toBe(false);
-    expect(stillOverdue(dueThatDay, today)).toBe(false);
-    expect(stillOverdue({ ...overdue, nudgeType: "just_in_time" }, today)).toBe(false);
-    expect(stillOverdue({ ...overdue, day: today }, today)).toBe(false);
+// specs/008-stars-streak "The bubbles": a promise you didn't get to and "Catch up with Leo" stay on Today, late; another
+// nudge left floats off. "On Today the bubble says 1 day late." Break: a late bubble leaving Today in the night, a
+// birthday nudge left over, or days late counted from the wrong day.
+describe("a bubble from an earlier day", () => {
+  const promise = bubble({ promise: "p", day: "2026-12-07" });
+  const rhythm = { ...bubble({ nudge: "n", type: "rhythm", day: "2026-12-06" }), dueOn: "2026-12-06" };
+  const birthday = bubble({ nudge: "b", type: "birthday", day: "2026-12-07" });
+
+  it("stays on Today when it's a promise or a rhythm nudge, and on no other board", () => {
+    expect(isOnBoard(promise, today, today, false)).toBe(true);
+    expect(isOnBoard(rhythm, today, today, false)).toBe(true);
+    expect(isOnBoard(birthday, today, today, false)).toBe(false);
+    expect(isOnBoard(promise, "2026-12-09", today, false)).toBe(false);
+    expect(isOnBoard(rhythm, "2026-12-09", today, false)).toBe(false);
+  });
+
+  it("hides the rhythm nudge of a friend you're on a break from, and keeps their promise", () => {
+    expect(isOnBoard(rhythm, today, today, true)).toBe(false);
+    expect(isOnBoard(promise, today, today, true)).toBe(true);
+  });
+
+  it("is late from the day after its promise's day or its due day", () => {
+    expect(daysLateOf(promise, today)).toBe(1);
+    expect(daysLateOf(rhythm, today)).toBe(2);
+    expect(daysLateOf(promise, "2026-12-07")).toBeNull();
+    expect(daysLateOf({ ...birthday, dueOn: null }, today)).toBeNull();
   });
 });

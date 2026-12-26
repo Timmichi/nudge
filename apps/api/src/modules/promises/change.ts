@@ -1,8 +1,7 @@
 import type pg from "pg";
 import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
-import { stretchOf } from "../../rules/rhythm.js";
-import { addDays } from "../../rules/today.js";
-import { rhythmFriends } from "../nudges/renew.js";
+import { dueBubbleAgain } from "../nudges/due-bubble.js";
+import { endIdeas } from "../nudges/ideas.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
@@ -44,7 +43,7 @@ export type Changed =
 // changeId: the promise, for Undo; null for one made before Undo could take it back, or already undone.
 export type Promised =
   | { status: "promised"; bubble: YourBubble; changeId: string | null }
-  | { status: "not_found" | "not_open" | "past_day" | "past_due_day" | "bad_place" };
+  | { status: "not_found" | "not_open" | "past_day" | "bad_place" };
 
 // One of your bubbles, locked with its friends until the transaction ends, so two changes at once take turns; null
 // when it isn't yours or is in Recently deleted.
@@ -159,9 +158,10 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const after = changes.friendIds;
         const removed = after === undefined ? [] : bubble.rows.filter((r) => !after.includes(r.friend?.id ?? ""));
         const removesFriend = removed.length > 0;
+        const addsFriend = after !== undefined && after.some((friendId) => bubble.rows.every((r) => r.friend?.id !== friendId));
         // Only someone whose part is still open can be taken off: a part kept or called off stays, stars and all.
         if (removed.some((r) => r.state !== "open")) return { status: "not_open" };
-        if (lockedOnItsDay(bubble.day, today, { ...(changes.day ? { day: changes.day } : {}), removesFriend })) {
+        if (lockedOnItsDay(bubble.day, today, { ...(changes.day ? { day: changes.day } : {}), removesFriend, addsFriend })) {
           return { status: "locked_on_its_day" };
         }
         if (moves && changes.day !== undefined && changes.day < today) return { status: "past_day" };
@@ -200,9 +200,6 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const done: Record<string, unknown> = { ...fields, after: fingerprint(changed) };
         // Its reminder's pings as they were, so Undo puts them back.
         if (pingsBefore !== null) old.reminder = pingsBefore;
-        // Who it was with when moved, for a rhythm nudge's back line (today/bubbles.ts changedToday): a later edit
-        // of only who's on it writes no change. Undo leaves it be (not a column, not friendIds).
-        old.wasWith = bubble.rows.flatMap((r) => (r.friend === null || r.state !== "open" ? [] : [r.friend.id]));
         if (changes.friendIds !== undefined) {
           old.friendIds = bubble.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
           // When each was promised, so Undo brings someone taken off back as they were (bonus included).
@@ -236,10 +233,6 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (bubble.kind === "promise") return { status: "promised", bubble, changeId: await promisedChange(db, bubble.id) };
         if (bubble.state !== "open") return { status: "not_open" };
         if (changes.day < today) return { status: "past_day" };
-        if (bubble.nudgeType === "rhythm") {
-          const last = await lastPromiseDay(db, userId, bubble, today);
-          if (last !== null && changes.day > last) return { status: "past_due_day" };
-        }
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
         const countsAs = changes.countsAs ?? bubble.countsAs;
@@ -271,6 +264,14 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const reminder = await promiseReminderOf(db, userId, now, timing, defaultChoice(timing));
         if (reminder !== null) await savePromiseReminder(db, userId, now, { id: bubble.id, text: changes.text ?? bubble.text }, reminder);
         const promised = await reread(db, userId, bubble.id);
+        const friendId = bubble.rows.find((r) => r.friend !== null)?.friend?.id;
+        let dueBubble: string | null = null;
+        let ideas: string[] = [];
+        if (bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.dueOn != null && friendId !== undefined) {
+          await db.query("update bubble_members set nudge_key = null where bubble_id = $1 and user_id = $2", [bubble.id, userId]);
+          ideas = await endIdeas(db, userId, friendId, today);
+          dueBubble = await dueBubbleAgain(db, userId, friendId, { day: bubble.day, dueOn: bubble.dueOn });
+        }
         // Kept for Undo (specs/011-one-tap-promise): the nudge as it was, and each friend's rhythm as it stood, so a
         // catch-up since (which renews it) ends Undo; after it, the promise's fingerprint and last-changed time, so
         // any edit since, even one changed back, ends it too.
@@ -282,7 +283,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
             userId,
             bubble.id,
             changes.actionId ?? null,
-            { nudge: nudgeBefore, promisedOn: promisedOnOf(bubble), friends: await friendRhythms(db, userId, bubble) },
+            { nudge: nudgeBefore, promisedOn: promisedOnOf(bubble), friends: await friendRhythms(db, userId, bubble), dueBubble, ideas },
             { after: fingerprint(promised), updatedAt: after.rows[0]?.updated_at ?? null },
             now,
           ],
@@ -291,18 +292,6 @@ export function changeStore(pool: pg.Pool): ChangeStore {
       });
     },
   };
-}
-
-// The last day a rhythm nudge's promise keeps the rhythm (specs/006-nudges, "Promise from a rhythm nudge"): the
-// friend's due day as the rhythm runs now (a break ended since the nudge was made has moved it), or today plus 7 once
-// overdue; null when no rhythm runs.
-async function lastPromiseDay(db: Db, userId: string, bubble: YourBubble, today: string): Promise<string | null> {
-  const friendId = bubble.rows.find((r) => r.friend !== null)?.friend?.id;
-  if (friendId === undefined) return null;
-  const friend = (await rhythmFriends(db, userId, [friendId])).get(friendId);
-  const stretch = friend === undefined ? null : stretchOf(friend, today);
-  if (stretch === null) return null;
-  return stretch.dueOn >= today ? stretch.dueOn : addDays(today, 7);
 }
 
 // An open nudge changes only its words and kind, in place (specs/006-nudges, "The API": PATCH on a nudge takes text,

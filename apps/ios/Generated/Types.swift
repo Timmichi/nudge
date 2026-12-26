@@ -41,16 +41,16 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
     func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
-    /// Your friends, in "Who needs you" order
+    /// Your friends: far away first, then drifting, then whoever is due soonest
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
+    /// needs_you: far away, then drifting, then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, soonest due first, no rhythm last. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
     func listFriends(_ input: Operations.listFriends.Input) async throws -> Operations.listFriends.Output
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts caught up. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -106,7 +106,7 @@ internal protocol APIProtocol: Sendable {
     func restoreFriend(_ input: Operations.restoreFriend.Input) async throws -> Operations.restoreFriend.Output
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -134,14 +134,14 @@ internal protocol APIProtocol: Sendable {
     func deletePromise(_ input: Operations.deletePromise.Input) async throws -> Operations.deletePromise.Output
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
     func promiseNudge(_ input: Operations.promiseNudge.Input) async throws -> Operations.promiseNudge.Output
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 800 a week), with noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -176,14 +176,14 @@ internal protocol APIProtocol: Sendable {
     func pickNewDay(_ input: Operations.pickNewDay.Input) async throws -> Operations.pickNewDay.Output
     /// We caught up: something you did with a friend, already done
     ///
-    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
+    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. For an earlier day the streak is counted again from that day, as if you had told Nudge then. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
     ///
     /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
     func caughtUp(_ input: Operations.caughtUp.Input) async throws -> Operations.caughtUp.Output
-    /// Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast
+    /// Undo a move, call-off, done, Skip or a nudge's promise, from the toast
     ///
-    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
@@ -195,16 +195,23 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/take-back`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/take-back/post(takeBackPromise)`.
     func takeBackPromise(_ input: Operations.takeBackPromise.Input) async throws -> Operations.takeBackPromise.Output
+    /// Let it go: end a promise whose day has passed, as a miss
+    ///
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
+    func letGoPromise(_ input: Operations.letGoPromise.Input) async throws -> Operations.letGoPromise.Output
     /// Skip a nudge: no, for good, at no cost
     ///
-    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
+    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/skip/post(skipNudge)`.
     func skipNudge(_ input: Operations.skipNudge.Input) async throws -> Operations.skipNudge.Output
-    /// Not today: a rhythm nudge goes to tomorrow
+    /// Going: Not today, which no nudge takes any more
     ///
-    /// A rhythm nudge leaves today's board and is on tomorrow's; its due day doesn't move. 409 due_today on its due day (it can't wait any longer); overdue, it can go again every day. 409 not_rhythm for any other bubble; 409 not_open when it's answered, already on a later day, or a friend's you're taking a break from. changeId is for Undo; a resend with the same actionId changes nothing.
+    /// Kept for older apps. 409 due_today for a rhythm nudge, which comes on its due day and stays until something is done for that friend; 409 not_open when it's answered; 409 not_rhythm for any other bubble.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/not-today`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/not-today/post(notTodayNudge)`.
@@ -538,42 +545,40 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
     func getComingUp(_ input: Operations.getComingUp.Input) async throws -> Operations.getComingUp.Output
-    /// The days waiting for your answers, oldest first
+    /// What the check-in asks, oldest day first
     ///
-    /// Every earlier day with something still open: its rows (one per friend on a bubble), each with its two answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); closesAt is when it settles as it stands. Days whose time is up are settled before this answers.
+    /// A row for each friend on a promise you didn't tick off, and for each friend whose due day passed, from the last 6 days; and the ones you answered today. Nothing closes it. days is the same in the words of builds that don't read questions, going once none is in use.
     ///
     /// - Remark: HTTP `GET /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
     func getCheckIn(_ input: Operations.getCheckIn.Input) async throws -> Operations.getCheckIn.Output
-    /// Answer the waiting days and settle them (Submit; builds from before each tap counted)
+    /// Going: Submit, from builds before each tap counted
     ///
-    /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.
+    /// Nothing waits for a Submit any more, so it always answers 409 not_waiting and changes nothing: read the check-in again, and answer each row with POST /v1/check-in/answers.
     ///
     /// - Remark: HTTP `POST /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
     func submitCheckIn(_ input: Operations.submitCheckIn.Input) async throws -> Operations.submitCheckIn.Output
     /// Answer one row of the check-in; it counts at once
     ///
-    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
+    /// A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days, and the same actionId again answers what stands. Older words, going once no app in use sends them: no and move_to_today are not_yet; no with after another_day and doneOn is yes on that day, with friend_cancelled is cancelled. 400 when the answer doesn't fit the row; 409 not_waiting when it isn't asked any more, and for skip, new_day and remind_me, which are no longer answers: read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
     func answerCheckIn(_ input: Operations.answerCheckIn.Input) async throws -> Operations.answerCheckIn.Output
-    /// Your stars this week against 800, and what each kind earns
+    /// Your stars this week against 400, and what each kind earns
     ///
     /// - Remark: HTTP `GET /v1/stars`.
     /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.
     func getStars(_ input: Operations.getStars.Input) async throws -> Operations.getStars.Output
-    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    /// Your streak, best, days showed up, the next milestone, and a month of its days
     ///
-    /// month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.
+    /// month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.
     ///
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
     func getStreak(_ input: Operations.getStreak.Input) async throws -> Operations.getStreak.Output
-    /// The app has shown the finishing moment for day
-    ///
-    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    /// Going: does nothing since days stopped being cleared
     ///
     /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
     /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.
@@ -713,9 +718,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Your friends, in "Who needs you" order
+    /// Your friends: far away first, then drifting, then whoever is due soonest
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
+    /// needs_you: far away, then drifting, then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, soonest due first, no rhythm last. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
@@ -724,7 +729,7 @@ extension APIProtocol {
     }
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts caught up. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -848,7 +853,7 @@ extension APIProtocol {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -904,7 +909,7 @@ extension APIProtocol {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -921,7 +926,7 @@ extension APIProtocol {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 800 a week), with noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -1006,7 +1011,7 @@ extension APIProtocol {
     }
     /// We caught up: something you did with a friend, already done
     ///
-    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
+    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. For an earlier day the streak is counted again from that day, as if you had told Nudge then. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
     ///
     /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
@@ -1021,9 +1026,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast
+    /// Undo a move, call-off, done, Skip or a nudge's promise, from the toast
     ///
-    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
@@ -1053,9 +1058,26 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Let it go: end a promise whose day has passed, as a miss
+    ///
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
+    internal func letGoPromise(
+        path: Operations.letGoPromise.Input.Path,
+        headers: Operations.letGoPromise.Input.Headers = .init(),
+        body: Operations.letGoPromise.Input.Body
+    ) async throws -> Operations.letGoPromise.Output {
+        try await letGoPromise(Operations.letGoPromise.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
     /// Skip a nudge: no, for good, at no cost
     ///
-    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
+    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/skip/post(skipNudge)`.
@@ -1070,9 +1092,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Not today: a rhythm nudge goes to tomorrow
+    /// Going: Not today, which no nudge takes any more
     ///
-    /// A rhythm nudge leaves today's board and is on tomorrow's; its due day doesn't move. 409 due_today on its due day (it can't wait any longer); overdue, it can go again every day. 409 not_rhythm for any other bubble; 409 not_open when it's answered, already on a later day, or a friend's you're taking a break from. changeId is for Undo; a resend with the same actionId changes nothing.
+    /// Kept for older apps. 409 due_today for a rhythm nudge, which comes on its due day and stays until something is done for that friend; 409 not_open when it's answered; 409 not_rhythm for any other bubble.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/not-today`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/not-today/post(notTodayNudge)`.
@@ -1802,18 +1824,18 @@ extension APIProtocol {
     internal func getComingUp(headers: Operations.getComingUp.Input.Headers = .init()) async throws -> Operations.getComingUp.Output {
         try await getComingUp(Operations.getComingUp.Input(headers: headers))
     }
-    /// The days waiting for your answers, oldest first
+    /// What the check-in asks, oldest day first
     ///
-    /// Every earlier day with something still open: its rows (one per friend on a bubble), each with its two answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); closesAt is when it settles as it stands. Days whose time is up are settled before this answers.
+    /// A row for each friend on a promise you didn't tick off, and for each friend whose due day passed, from the last 6 days; and the ones you answered today. Nothing closes it. days is the same in the words of builds that don't read questions, going once none is in use.
     ///
     /// - Remark: HTTP `GET /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
     internal func getCheckIn(headers: Operations.getCheckIn.Input.Headers = .init()) async throws -> Operations.getCheckIn.Output {
         try await getCheckIn(Operations.getCheckIn.Input(headers: headers))
     }
-    /// Answer the waiting days and settle them (Submit; builds from before each tap counted)
+    /// Going: Submit, from builds before each tap counted
     ///
-    /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.
+    /// Nothing waits for a Submit any more, so it always answers 409 not_waiting and changes nothing: read the check-in again, and answer each row with POST /v1/check-in/answers.
     ///
     /// - Remark: HTTP `POST /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
@@ -1828,7 +1850,7 @@ extension APIProtocol {
     }
     /// Answer one row of the check-in; it counts at once
     ///
-    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
+    /// A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days, and the same actionId again answers what stands. Older words, going once no app in use sends them: no and move_to_today are not_yet; no with after another_day and doneOn is yes on that day, with friend_cancelled is cancelled. 400 when the answer doesn't fit the row; 409 not_waiting when it isn't asked any more, and for skip, new_day and remind_me, which are no longer answers: read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
@@ -1841,16 +1863,16 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Your stars this week against 800, and what each kind earns
+    /// Your stars this week against 400, and what each kind earns
     ///
     /// - Remark: HTTP `GET /v1/stars`.
     /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.
     internal func getStars(headers: Operations.getStars.Input.Headers = .init()) async throws -> Operations.getStars.Output {
         try await getStars(Operations.getStars.Input(headers: headers))
     }
-    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    /// Your streak, best, days showed up, the next milestone, and a month of its days
     ///
-    /// month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.
+    /// month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.
     ///
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
@@ -1863,9 +1885,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// The app has shown the finishing moment for day
-    ///
-    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    /// Going: does nothing since days stopped being cleared
     ///
     /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
     /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.

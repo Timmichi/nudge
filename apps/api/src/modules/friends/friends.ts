@@ -6,6 +6,8 @@ import { onBreakOn } from "../../rules/rhythm.js";
 import { birthdayNudgeNow, endPassedBirthdayNudges, followBirthday } from "../nudges/birthday-nudges.js";
 import { changeRhythmOf, redateAfterBreaks } from "../nudges/renew.js";
 import type { makeDates } from "../regulars/dates.js";
+import { payFirstFriend } from "../promises/star-events.js";
+import { countStreak } from "../streak/count.js";
 
 export interface Birthday {
   month: number;
@@ -101,7 +103,8 @@ export interface FriendStore {
   change(userId: string, timeZone: string, today: string, id: string, changes: FriendChanges): Promise<StoredFriend | null>;
   // Moves a friend to Recently deleted at `now` (question H): hidden everywhere with their part of every bubble, history
   // kept. Already there: "deleted" again. "not_found" when they aren't your friend.
-  remove(userId: string, now: Date, id: string): Promise<"deleted" | "not_found">;
+  // today: the Nudge day it counts on, as with a break (specs/008-stars-streak: deleting a late friend puts the flame out).
+  remove(userId: string, today: string, now: Date, id: string): Promise<"deleted" | "not_found">;
   // Brings a friend back from Recently deleted with everything of theirs; a part of a promise whose day passed while
   // they were hidden comes back called off, so restoring never breaks a promise. Not deleted: answered as they are.
   // null when they aren't your friend or their wipe day (in `timeZone`) has come, counted in real days (`realToday`,
@@ -247,6 +250,12 @@ export async function wipeFriend(db: pg.ClientBase, userId: string, id: string):
        and not exists (select 1 from regular_friends other where other.regular_id = g.id and other.friend_id <> $2)`,
     [userId, id],
   );
+  // The flame's days while they were here stay as counted (streak/count.ts): without them those can't be counted again.
+  await db.query(
+    `update streak_days s set fixed = true from friends f
+     where s.user_id = $1 and f.id = $2 and (s.day < f.deleted_on or (s.day = f.deleted_on and s.change = 'out'))`,
+    [userId, id],
+  );
   await db.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
   return true;
 }
@@ -299,6 +308,7 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
         const row = result.rows[0];
         if (row === undefined) return null;
         const added = friendFrom(row);
+        await payFirstFriend(db, userId);
         await birthdayNudgeNow(db, userId, added, today);
         return added;
       });
@@ -411,16 +421,16 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
         const chosen = old.next_rhythm_days ?? old.rhythm_days;
         if (changes.rhythmDays !== undefined && changes.rhythmDays !== chosen) {
           await client.query(
-            `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
-             values ($1, $2, 'rhythm', $3, $4)`,
-            [userId, id, chosen?.toString() ?? null, changes.rhythmDays?.toString() ?? null],
+            `insert into friend_changes (user_id, friend_id, kind, from_value, to_value, day)
+             values ($1, $2, 'rhythm', $3, $4, $5)`,
+            [userId, id, chosen?.toString() ?? null, changes.rhythmDays?.toString() ?? null, today],
           );
         }
         if (breakChange !== null) {
           await client.query(
-            `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
-             values ($1, $2, $3, $4, $5)`,
-            [userId, id, breakChange.kind, breakChange.from, breakChange.to],
+            `insert into friend_changes (user_id, friend_id, kind, from_value, to_value, day)
+             values ($1, $2, $3, $4, $5, $6)`,
+            [userId, id, breakChange.kind, breakChange.from, breakChange.to, today],
           );
         }
         const after = await client.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
@@ -465,14 +475,16 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
       if (!isFriendId(id)) return false;
       return inTransaction(pool, (db) => wipeFriend(db, userId, id));
     },
-    async remove(userId, now, id) {
+    async remove(userId, today, now, id) {
       if (!isFriendId(id)) return "not_found";
       // Their bubbles' rows stay as they are, hidden with them (promises/read.ts). Their reminders go to Recently
       // deleted with them, at the same moment, so restoring them brings back those and no others (specs/012-reminders).
       return inTransaction(pool, async (db) => {
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const result = await db.query<{ deleted_at: Date }>(
-          "update friends set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and id = $2 returning deleted_at",
-          [userId, id, now],
+          `update friends set deleted_on = case when deleted_at is null then $4::date else deleted_on end,
+             deleted_at = coalesce(deleted_at, $3) where user_id = $1 and id = $2 returning deleted_at`,
+          [userId, id, now, today],
         );
         const deletedAt = result.rows[0]?.deleted_at;
         if (deletedAt === undefined) return "not_found";
@@ -480,6 +492,8 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
           "update reminders set deleted_at = $3 where user_id = $1 and friend_id = $2 and deleted_at is null",
           [userId, id, deletedAt],
         );
+        // Counted while they can still be read: "Delete now" may come next.
+        await countStreak(db, userId, today);
         return "deleted";
       });
     },
@@ -499,7 +513,7 @@ export function createFriendStore(pool: pg.Pool, goOn: typeof makeDates): Friend
           return null;
         }
         if (deletedAt !== null) {
-          await db.query("update friends set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
+          await db.query("update friends set deleted_at = null, deleted_on = null where user_id = $1 and id = $2", [userId, id]);
           await db.query("update reminders set deleted_at = null where user_id = $1 and friend_id = $2 and deleted_at = $3", [
             userId,
             id,

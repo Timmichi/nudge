@@ -13,6 +13,107 @@
       }
     },
     "schemas": {
+      "RepeatOfOneInput": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string"
+          },
+          "regularId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "regularId"
+        ]
+      },
+      "ReminderInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepeatOfOneInput"
+              }
+            ]
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done"
+        ]
+      },
       "FriendInput": {
         "type": "object",
         "properties": {
@@ -125,6 +226,59 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "standing": {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "type": "string",
+                "enum": [
+                  "caught_up",
+                  "due",
+                  "drifting",
+                  "far_away",
+                  "on_break"
+                ]
+              },
+              "daysLate": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dueOn": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "tag",
+              "daysLate",
+              "dueOn"
+            ]
+          },
+          "onTime": {
+            "type": "object",
+            "properties": {
+              "good": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "good",
+              "of"
+            ]
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -145,107 +299,6 @@
           "birthdayNudges",
           "rhythmDueOn",
           "nextRhythm"
-        ]
-      },
-      "RepeatOfOneInput": {
-        "type": "object",
-        "properties": {
-          "words": {
-            "type": "string"
-          },
-          "regularId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "words",
-          "regularId"
-        ]
-      },
-      "ReminderInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "friendId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "what": {
-            "type": "string"
-          },
-          "sentence": {
-            "type": "string"
-          },
-          "shortSentence": {
-            "type": "string"
-          },
-          "details": {
-            "type": "string"
-          },
-          "happensOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "day": {
-            "nullable": true,
-            "type": "string"
-          },
-          "pings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "day": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": "string"
-                },
-                "sent": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "day",
-                "time",
-                "sent"
-              ]
-            }
-          },
-          "promiseId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "on": {
-            "type": "boolean"
-          },
-          "done": {
-            "type": "boolean"
-          },
-          "repeat": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RepeatOfOneInput"
-              }
-            ]
-          },
-          "next": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "friendId",
-          "what",
-          "details",
-          "happensOn",
-          "day",
-          "pings",
-          "promiseId",
-          "on",
-          "done"
         ]
       },
       "BubbleInput": {
@@ -927,6 +980,203 @@
           "outcome"
         ]
       },
+      "CheckInQuestionInput": {
+        "type": "object",
+        "properties": {
+          "bubbleId": {
+            "type": "string"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "promise",
+              "due_day"
+            ]
+          },
+          "day": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "countsAs": {
+            "type": "string",
+            "enum": [
+              "text",
+              "call",
+              "think_of_them",
+              "play",
+              "give",
+              "help",
+              "meet_up"
+            ]
+          },
+          "regularId": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "not_yet",
+                "cancelled",
+                "let_go"
+              ]
+            }
+          },
+          "answer": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "yes",
+              "not_yet",
+              "cancelled",
+              "let_go"
+            ]
+          },
+          "doneOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "changeId": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "bubbleId",
+          "friendId",
+          "shortName",
+          "kind",
+          "day",
+          "title",
+          "sentence",
+          "shortSentence",
+          "countsAs",
+          "answers",
+          "answer",
+          "doneOn",
+          "changeId"
+        ]
+      },
+      "RepeatOfOne": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string"
+          },
+          "regularId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "regularId"
+        ]
+      },
+      "Reminder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "repeat": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RepeatOfOne"
+              }
+            ]
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done"
+        ]
+      },
       "Friend": {
         "type": "object",
         "properties": {
@@ -1039,6 +1289,59 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "standing": {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "type": "string",
+                "enum": [
+                  "caught_up",
+                  "due",
+                  "drifting",
+                  "far_away",
+                  "on_break"
+                ]
+              },
+              "daysLate": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dueOn": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "tag",
+              "daysLate",
+              "dueOn"
+            ]
+          },
+          "onTime": {
+            "type": "object",
+            "properties": {
+              "good": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "good",
+              "of"
+            ]
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -1059,107 +1362,6 @@
           "birthdayNudges",
           "rhythmDueOn",
           "nextRhythm"
-        ]
-      },
-      "RepeatOfOne": {
-        "type": "object",
-        "properties": {
-          "words": {
-            "type": "string"
-          },
-          "regularId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "words",
-          "regularId"
-        ]
-      },
-      "Reminder": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "friendId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "what": {
-            "type": "string"
-          },
-          "sentence": {
-            "type": "string"
-          },
-          "shortSentence": {
-            "type": "string"
-          },
-          "details": {
-            "type": "string"
-          },
-          "happensOn": {
-            "nullable": true,
-            "type": "string"
-          },
-          "day": {
-            "nullable": true,
-            "type": "string"
-          },
-          "pings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "day": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": "string"
-                },
-                "sent": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "day",
-                "time",
-                "sent"
-              ]
-            }
-          },
-          "promiseId": {
-            "nullable": true,
-            "type": "string"
-          },
-          "on": {
-            "type": "boolean"
-          },
-          "done": {
-            "type": "boolean"
-          },
-          "repeat": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RepeatOfOne"
-              }
-            ]
-          },
-          "next": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "friendId",
-          "what",
-          "details",
-          "happensOn",
-          "day",
-          "pings",
-          "promiseId",
-          "on",
-          "done"
         ]
       },
       "Bubble": {
@@ -1840,6 +2042,102 @@
         "required": [
           "outcome"
         ]
+      },
+      "CheckInQuestion": {
+        "type": "object",
+        "properties": {
+          "bubbleId": {
+            "type": "string"
+          },
+          "friendId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "promise",
+              "due_day"
+            ]
+          },
+          "day": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shortSentence": {
+            "type": "string"
+          },
+          "countsAs": {
+            "type": "string",
+            "enum": [
+              "text",
+              "call",
+              "think_of_them",
+              "play",
+              "give",
+              "help",
+              "meet_up"
+            ]
+          },
+          "regularId": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "not_yet",
+                "cancelled",
+                "let_go"
+              ]
+            }
+          },
+          "answer": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "yes",
+              "not_yet",
+              "cancelled",
+              "let_go"
+            ]
+          },
+          "doneOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "changeId": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "bubbleId",
+          "friendId",
+          "shortName",
+          "kind",
+          "day",
+          "title",
+          "sentence",
+          "shortSentence",
+          "countsAs",
+          "answers",
+          "answer",
+          "doneOn",
+          "changeId"
+        ]
       }
     }
   },
@@ -2492,8 +2790,8 @@
     "/v1/friends": {
       "get": {
         "operationId": "listFriends",
-        "summary": "Your friends, in \"Who needs you\" order",
-        "description": "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.",
+        "summary": "Your friends: far away first, then drifting, then whoever is due soonest",
+        "description": "needs_you: far away, then drifting, then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, soonest due first, no rhythm last. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.",
         "security": [
           {
             "bearerAuth": []
@@ -2589,7 +2887,7 @@
       "post": {
         "operationId": "addFriend",
         "summary": "Add a friend",
-        "description": "Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).",
+        "description": "Only a first name is needed. A new friend starts caught up. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).",
         "requestBody": {
           "required": true,
           "content": {
@@ -3491,7 +3789,7 @@
       "get": {
         "operationId": "getToday",
         "summary": "Today and the next 6 days, in your time zone",
-        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.",
+        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.",
         "security": [
           {
             "bearerAuth": []
@@ -3741,6 +4039,14 @@
                                 },
                                 "backLine": {
                                   "type": "string"
+                                },
+                                "daysLate": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "suggestion": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -3826,6 +4132,39 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "flame": {
+                          "type": "string",
+                          "enum": [
+                            "going",
+                            "paused",
+                            "out",
+                            "none"
+                          ]
+                        },
+                        "outOn": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "late": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "friendId": {
+                                "type": "string"
+                              },
+                              "daysLate": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "friendId",
+                              "daysLate"
+                            ]
+                          }
+                        },
                         "state": {
                           "type": "string",
                           "enum": [
@@ -3910,11 +4249,29 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "weekLimit": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
                         "total",
                         "week"
+                      ]
+                    },
+                    "toAnswer": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "count"
                       ]
                     },
                     "toSettle": {
@@ -4580,7 +4937,7 @@
       "post": {
         "operationId": "promiseNudge",
         "summary": "Promise a nudge: it becomes the promise, with a day",
-        "description": "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.",
+        "description": "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4807,7 +5164,7 @@
       "post": {
         "operationId": "keepBubble",
         "summary": "Keep it: done today, on its day or early",
-        "description": "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 800 a week), with noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).",
+        "description": "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5763,7 +6120,7 @@
       "post": {
         "operationId": "caughtUp",
         "summary": "We caught up: something you did with a friend, already done",
-        "description": "A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled \"Caught up\" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.",
+        "description": "A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled \"Caught up\" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. For an earlier day the streak is counted again from that day, as if you had told Nudge then. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6207,8 +6564,8 @@
     "/v1/bubbles/{id}/undo": {
       "post": {
         "operationId": "undoChange",
-        "summary": "Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast",
-        "description": "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.",
+        "summary": "Undo a move, call-off, done, Skip or a nudge's promise, from the toast",
+        "description": "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6452,11 +6809,164 @@
         }
       }
     },
+    "/v1/bubbles/{id}/let-go": {
+      "post": {
+        "operationId": "letGoPromise",
+        "summary": "Let it go: end a promise whose day has passed, as a miss",
+        "description": "Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "actionId"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bubble": {
+                      "$ref": "#/components/schemas/Bubble"
+                    },
+                    "changeId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bubble",
+                    "changeId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request",
+                        "past_day",
+                        "no_friend"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_missed",
+                        "not_open"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/bubbles/{id}/skip": {
       "post": {
         "operationId": "skipNudge",
         "summary": "Skip a nudge: no, for good, at no cost",
-        "description": "A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).",
+        "description": "A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6648,8 +7158,8 @@
     "/v1/bubbles/{id}/not-today": {
       "post": {
         "operationId": "notTodayNudge",
-        "summary": "Not today: a rhythm nudge goes to tomorrow",
-        "description": "A rhythm nudge leaves today's board and is on tomorrow's; its due day doesn't move. 409 due_today on its due day (it can't wait any longer); overdue, it can go again every day. 409 not_rhythm for any other bubble; 409 not_open when it's answered, already on a later day, or a friend's you're taking a break from. changeId is for Undo; a resend with the same actionId changes nothing.",
+        "summary": "Going: Not today, which no nudge takes any more",
+        "description": "Kept for older apps. 409 due_today for a rhythm nudge, which comes on its due day and stays until something is done for that friend; 409 not_open when it's answered; 409 not_rhythm for any other bubble.",
         "requestBody": {
           "required": true,
           "content": {
@@ -14277,6 +14787,59 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "standing": {
+                            "type": "object",
+                            "properties": {
+                              "tag": {
+                                "type": "string",
+                                "enum": [
+                                  "caught_up",
+                                  "due",
+                                  "drifting",
+                                  "far_away",
+                                  "on_break"
+                                ]
+                              },
+                              "daysLate": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "dueOn": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "tag",
+                              "daysLate",
+                              "dueOn"
+                            ]
+                          },
+                          "onTime": {
+                            "type": "object",
+                            "properties": {
+                              "good": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "of": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "good",
+                              "of"
+                            ]
+                          },
+                          "stars": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "deletedAt": {
                             "type": "string",
                             "format": "date-time",
@@ -14999,8 +15562,8 @@
     "/v1/check-in": {
       "get": {
         "operationId": "getCheckIn",
-        "summary": "The days waiting for your answers, oldest first",
-        "description": "Every earlier day with something still open: its rows (one per friend on a bubble), each with its two answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); closesAt is when it settles as it stands. Days whose time is up are settled before this answers.",
+        "summary": "What the check-in asks, oldest day first",
+        "description": "A row for each friend on a promise you didn't tick off, and for each friend whose due day passed, from the last 6 days; and the ones you answered today. Nothing closes it. days is the same in the words of builds that don't read questions, going once none is in use.",
         "security": [
           {
             "bearerAuth": []
@@ -15263,6 +15826,12 @@
                           "answered"
                         ]
                       }
+                    },
+                    "questions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CheckInQuestion"
+                      }
                     }
                   },
                   "required": [
@@ -15318,8 +15887,8 @@
       },
       "post": {
         "operationId": "submitCheckIn",
-        "summary": "Answer the waiting days and settle them (Submit; builds from before each tap counted)",
-        "description": "Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.",
+        "summary": "Going: Submit, from builds before each tap counted",
+        "description": "Nothing waits for a Submit any more, so it always answers 409 not_waiting and changes nothing: read the check-in again, and answer each row with POST /v1/check-in/answers.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15611,7 +16180,7 @@
       "post": {
         "operationId": "answerCheckIn",
         "summary": "Answer one row of the check-in; it counts at once",
-        "description": "Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.",
+        "description": "A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days, and the same actionId again answers what stands. Older words, going once no app in use sends them: no and move_to_today are not_yet; no with after another_day and doneOn is yes on that day, with friend_cancelled is cancelled. 400 when the answer doesn't fit the row; 409 not_waiting when it isn't asked any more, and for skip, new_day and remind_me, which are no longer answers: read the check-in again.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15642,7 +16211,22 @@
                       "yes",
                       "no",
                       "move_to_today",
-                      "skip"
+                      "skip",
+                      "not_yet",
+                      "cancelled",
+                      "let_go"
+                    ]
+                  },
+                  "countsAs": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "call",
+                      "think_of_them",
+                      "play",
+                      "give",
+                      "help",
+                      "meet_up"
                     ]
                   },
                   "after": {
@@ -15712,7 +16296,10 @@
                             "yes",
                             "no",
                             "move_to_today",
-                            "skip"
+                            "skip",
+                            "not_yet",
+                            "cancelled",
+                            "let_go"
                           ]
                         },
                         "after": {
@@ -15934,7 +16521,7 @@
     "/v1/stars": {
       "get": {
         "operationId": "getStars",
-        "summary": "Your stars this week against 800, and what each kind earns",
+        "summary": "Your stars this week against 400, and what each kind earns",
         "security": [
           {
             "bearerAuth": []
@@ -16077,8 +16664,8 @@
     "/v1/streak": {
       "get": {
         "operationId": "getStreak",
-        "summary": "Your streak, best, days showed up, the next milestone, and a month's settled days",
-        "description": "month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.",
+        "summary": "Your streak, best, days showed up, the next milestone, and a month of its days",
+        "description": "month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.",
         "parameters": [
           {
             "schema": {
@@ -16132,6 +16719,57 @@
                             "type": "string",
                             "format": "date",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "grew",
+                              "paused",
+                              "out"
+                            ]
+                          },
+                          "late": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "friendId": {
+                                  "type": "string"
+                                },
+                                "daysLate": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "friendId",
+                                "daysLate"
+                              ]
+                            }
+                          },
+                          "outBy": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "friendId": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "why": {
+                                "type": "string",
+                                "enum": [
+                                  "far_away",
+                                  "let_go",
+                                  "break",
+                                  "removed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "friendId",
+                              "why"
+                            ]
                           },
                           "result": {
                             "type": "string",
@@ -16252,8 +16890,7 @@
     "/v1/check-in/finished/seen": {
       "post": {
         "operationId": "checkInFinishedSeen",
-        "summary": "The app has shown the finishing moment for day",
-        "description": "Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.",
+        "summary": "Going: does nothing since days stopped being cleared",
         "requestBody": {
           "required": true,
           "content": {

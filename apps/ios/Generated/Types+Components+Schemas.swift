@@ -4,177 +4,6 @@ import Foundation
 extension Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     internal enum Schemas {
-        /// - Remark: Generated from `#/components/schemas/FriendInput`.
-        internal struct FriendInput: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/FriendInput/id`.
-            internal var id: Swift.String
-            /// - Remark: Generated from `#/components/schemas/FriendInput/firstName`.
-            internal var firstName: Swift.String
-            /// - Remark: Generated from `#/components/schemas/FriendInput/middleName`.
-            internal var middleName: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/lastName`.
-            internal var lastName: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/shortName`.
-            internal var shortName: Swift.String
-            /// - Remark: Generated from `#/components/schemas/FriendInput/contactId`.
-            internal var contactId: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDays`.
-            internal var rhythmDays: Swift.Int?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
-            internal struct birthdayPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/month`.
-                internal var month: Swift.Int
-                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/day`.
-                internal var day: Swift.Int
-                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/year`.
-                internal var year: Swift.Int?
-                /// Creates a new `birthdayPayload`.
-                ///
-                /// - Parameters:
-                ///   - month:
-                ///   - day:
-                ///   - year:
-                internal init(
-                    month: Swift.Int,
-                    day: Swift.Int,
-                    year: Swift.Int? = nil
-                ) {
-                    self.month = month
-                    self.day = day
-                    self.year = year
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case month
-                    case day
-                    case year
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
-            internal var birthday: Components.Schemas.FriendInput.birthdayPayload?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/pronouns`.
-            internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case she = "she"
-                case he = "he"
-                case they = "they"
-            }
-            /// - Remark: Generated from `#/components/schemas/FriendInput/pronouns`.
-            internal var pronouns: Components.Schemas.FriendInput.pronounsPayload?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/pips`.
-            internal var pips: Swift.Int
-            /// - Remark: Generated from `#/components/schemas/FriendInput/lastCaughtUpOn`.
-            internal var lastCaughtUpOn: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
-            internal struct onBreakPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/since`.
-                internal var since: Swift.String
-                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/until`.
-                internal var until: Swift.String?
-                /// Creates a new `onBreakPayload`.
-                ///
-                /// - Parameters:
-                ///   - since:
-                ///   - until:
-                internal init(
-                    since: Swift.String,
-                    until: Swift.String? = nil
-                ) {
-                    self.since = since
-                    self.until = until
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case since
-                    case until
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
-            internal var onBreak: Components.Schemas.FriendInput.onBreakPayload?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/status`.
-            internal var status: Swift.String
-            /// - Remark: Generated from `#/components/schemas/FriendInput/nudgesADay`.
-            internal var nudgesADay: Swift.Int
-            /// - Remark: Generated from `#/components/schemas/FriendInput/birthdayNudges`.
-            internal var birthdayNudges: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDueOn`.
-            internal var rhythmDueOn: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/FriendInput/nextRhythm`.
-            internal var nextRhythm: Swift.Int?
-            /// Creates a new `FriendInput`.
-            ///
-            /// - Parameters:
-            ///   - id:
-            ///   - firstName:
-            ///   - middleName:
-            ///   - lastName:
-            ///   - shortName:
-            ///   - contactId:
-            ///   - rhythmDays:
-            ///   - birthday:
-            ///   - pronouns:
-            ///   - pips:
-            ///   - lastCaughtUpOn:
-            ///   - onBreak:
-            ///   - status:
-            ///   - nudgesADay:
-            ///   - birthdayNudges:
-            ///   - rhythmDueOn:
-            ///   - nextRhythm:
-            internal init(
-                id: Swift.String,
-                firstName: Swift.String,
-                middleName: Swift.String? = nil,
-                lastName: Swift.String? = nil,
-                shortName: Swift.String,
-                contactId: Swift.String? = nil,
-                rhythmDays: Swift.Int? = nil,
-                birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
-                pronouns: Components.Schemas.FriendInput.pronounsPayload? = nil,
-                pips: Swift.Int,
-                lastCaughtUpOn: Swift.String? = nil,
-                onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
-                status: Swift.String,
-                nudgesADay: Swift.Int,
-                birthdayNudges: Swift.Bool,
-                rhythmDueOn: Swift.String? = nil,
-                nextRhythm: Swift.Int? = nil
-            ) {
-                self.id = id
-                self.firstName = firstName
-                self.middleName = middleName
-                self.lastName = lastName
-                self.shortName = shortName
-                self.contactId = contactId
-                self.rhythmDays = rhythmDays
-                self.birthday = birthday
-                self.pronouns = pronouns
-                self.pips = pips
-                self.lastCaughtUpOn = lastCaughtUpOn
-                self.onBreak = onBreak
-                self.status = status
-                self.nudgesADay = nudgesADay
-                self.birthdayNudges = birthdayNudges
-                self.rhythmDueOn = rhythmDueOn
-                self.nextRhythm = nextRhythm
-            }
-            internal enum CodingKeys: String, CodingKey {
-                case id
-                case firstName
-                case middleName
-                case lastName
-                case shortName
-                case contactId
-                case rhythmDays
-                case birthday
-                case pronouns
-                case pips
-                case lastCaughtUpOn
-                case onBreak
-                case status
-                case nudgesADay
-                case birthdayNudges
-                case rhythmDueOn
-                case nextRhythm
-            }
-        }
         /// - Remark: Generated from `#/components/schemas/RepeatOfOneInput`.
         internal struct RepeatOfOneInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/RepeatOfOneInput/words`.
@@ -340,6 +169,255 @@ extension Components {
                 case done
                 case _repeat = "repeat"
                 case next
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/FriendInput`.
+        internal struct FriendInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FriendInput/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/firstName`.
+            internal var firstName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/middleName`.
+            internal var middleName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/lastName`.
+            internal var lastName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/shortName`.
+            internal var shortName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/contactId`.
+            internal var contactId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDays`.
+            internal var rhythmDays: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
+            internal struct birthdayPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/month`.
+                internal var month: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/day`.
+                internal var day: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/year`.
+                internal var year: Swift.Int?
+                /// Creates a new `birthdayPayload`.
+                ///
+                /// - Parameters:
+                ///   - month:
+                ///   - day:
+                ///   - year:
+                internal init(
+                    month: Swift.Int,
+                    day: Swift.Int,
+                    year: Swift.Int? = nil
+                ) {
+                    self.month = month
+                    self.day = day
+                    self.year = year
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case month
+                    case day
+                    case year
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
+            internal var birthday: Components.Schemas.FriendInput.birthdayPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/pronouns`.
+            internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case she = "she"
+                case he = "he"
+                case they = "they"
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/pronouns`.
+            internal var pronouns: Components.Schemas.FriendInput.pronounsPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/pips`.
+            internal var pips: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/FriendInput/lastCaughtUpOn`.
+            internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
+            internal struct onBreakPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/since`.
+                internal var since: Swift.String
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/until`.
+                internal var until: Swift.String?
+                /// Creates a new `onBreakPayload`.
+                ///
+                /// - Parameters:
+                ///   - since:
+                ///   - until:
+                internal init(
+                    since: Swift.String,
+                    until: Swift.String? = nil
+                ) {
+                    self.since = since
+                    self.until = until
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case since
+                    case until
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
+            internal var onBreak: Components.Schemas.FriendInput.onBreakPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/status`.
+            internal var status: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/nudgesADay`.
+            internal var nudgesADay: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/FriendInput/birthdayNudges`.
+            internal var birthdayNudges: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDueOn`.
+            internal var rhythmDueOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/nextRhythm`.
+            internal var nextRhythm: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/standing`.
+            internal struct standingPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/tag`.
+                internal enum tagPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case caught_up = "caught_up"
+                    case due = "due"
+                    case drifting = "drifting"
+                    case far_away = "far_away"
+                    case on_break = "on_break"
+                }
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/tag`.
+                internal var tag: Components.Schemas.FriendInput.standingPayload.tagPayload
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/daysLate`.
+                internal var daysLate: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/standing/dueOn`.
+                internal var dueOn: Swift.String?
+                /// Creates a new `standingPayload`.
+                ///
+                /// - Parameters:
+                ///   - tag:
+                ///   - daysLate:
+                ///   - dueOn:
+                internal init(
+                    tag: Components.Schemas.FriendInput.standingPayload.tagPayload,
+                    daysLate: Swift.Int,
+                    dueOn: Swift.String? = nil
+                ) {
+                    self.tag = tag
+                    self.daysLate = daysLate
+                    self.dueOn = dueOn
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case tag
+                    case daysLate
+                    case dueOn
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/standing`.
+            internal var standing: Components.Schemas.FriendInput.standingPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onTime`.
+            internal struct onTimePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onTime/good`.
+                internal var good: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onTime/of`.
+                internal var of: Swift.Int
+                /// Creates a new `onTimePayload`.
+                ///
+                /// - Parameters:
+                ///   - good:
+                ///   - of:
+                internal init(
+                    good: Swift.Int,
+                    of: Swift.Int
+                ) {
+                    self.good = good
+                    self.of = of
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case good
+                    case of
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onTime`.
+            internal var onTime: Components.Schemas.FriendInput.onTimePayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/stars`.
+            internal var stars: Swift.Int?
+            /// Creates a new `FriendInput`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - firstName:
+            ///   - middleName:
+            ///   - lastName:
+            ///   - shortName:
+            ///   - contactId:
+            ///   - rhythmDays:
+            ///   - birthday:
+            ///   - pronouns:
+            ///   - pips:
+            ///   - lastCaughtUpOn:
+            ///   - onBreak:
+            ///   - status:
+            ///   - nudgesADay:
+            ///   - birthdayNudges:
+            ///   - rhythmDueOn:
+            ///   - nextRhythm:
+            ///   - standing:
+            ///   - onTime:
+            ///   - stars:
+            internal init(
+                id: Swift.String,
+                firstName: Swift.String,
+                middleName: Swift.String? = nil,
+                lastName: Swift.String? = nil,
+                shortName: Swift.String,
+                contactId: Swift.String? = nil,
+                rhythmDays: Swift.Int? = nil,
+                birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
+                pronouns: Components.Schemas.FriendInput.pronounsPayload? = nil,
+                pips: Swift.Int,
+                lastCaughtUpOn: Swift.String? = nil,
+                onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
+                status: Swift.String,
+                nudgesADay: Swift.Int,
+                birthdayNudges: Swift.Bool,
+                rhythmDueOn: Swift.String? = nil,
+                nextRhythm: Swift.Int? = nil,
+                standing: Components.Schemas.FriendInput.standingPayload? = nil,
+                onTime: Components.Schemas.FriendInput.onTimePayload? = nil,
+                stars: Swift.Int? = nil
+            ) {
+                self.id = id
+                self.firstName = firstName
+                self.middleName = middleName
+                self.lastName = lastName
+                self.shortName = shortName
+                self.contactId = contactId
+                self.rhythmDays = rhythmDays
+                self.birthday = birthday
+                self.pronouns = pronouns
+                self.pips = pips
+                self.lastCaughtUpOn = lastCaughtUpOn
+                self.onBreak = onBreak
+                self.status = status
+                self.nudgesADay = nudgesADay
+                self.birthdayNudges = birthdayNudges
+                self.rhythmDueOn = rhythmDueOn
+                self.nextRhythm = nextRhythm
+                self.standing = standing
+                self.onTime = onTime
+                self.stars = stars
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case firstName
+                case middleName
+                case lastName
+                case shortName
+                case contactId
+                case rhythmDays
+                case birthday
+                case pronouns
+                case pips
+                case lastCaughtUpOn
+                case onBreak
+                case status
+                case nudgesADay
+                case birthdayNudges
+                case rhythmDueOn
+                case nextRhythm
+                case standing
+                case onTime
+                case stars
             }
         }
         /// - Remark: Generated from `#/components/schemas/BubbleInput`.
@@ -1362,175 +1440,136 @@ extension Components {
                 case answer
             }
         }
-        /// - Remark: Generated from `#/components/schemas/Friend`.
-        internal struct Friend: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/Friend/id`.
-            internal var id: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Friend/firstName`.
-            internal var firstName: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Friend/middleName`.
-            internal var middleName: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Friend/lastName`.
-            internal var lastName: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Friend/shortName`.
+        /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput`.
+        internal struct CheckInQuestionInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/bubbleId`.
+            internal var bubbleId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/friendId`.
+            internal var friendId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/shortName`.
             internal var shortName: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Friend/contactId`.
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/contactId`.
             internal var contactId: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Friend/rhythmDays`.
-            internal var rhythmDays: Swift.Int?
-            /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
-            internal struct birthdayPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Friend/birthday/month`.
-                internal var month: Swift.Int
-                /// - Remark: Generated from `#/components/schemas/Friend/birthday/day`.
-                internal var day: Swift.Int
-                /// - Remark: Generated from `#/components/schemas/Friend/birthday/year`.
-                internal var year: Swift.Int?
-                /// Creates a new `birthdayPayload`.
-                ///
-                /// - Parameters:
-                ///   - month:
-                ///   - day:
-                ///   - year:
-                internal init(
-                    month: Swift.Int,
-                    day: Swift.Int,
-                    year: Swift.Int? = nil
-                ) {
-                    self.month = month
-                    self.day = day
-                    self.year = year
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case month
-                    case day
-                    case year
-                }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/kind`.
+            internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case promise = "promise"
+                case due_day = "due_day"
             }
-            /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
-            internal var birthday: Components.Schemas.Friend.birthdayPayload?
-            /// - Remark: Generated from `#/components/schemas/Friend/pronouns`.
-            internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case she = "she"
-                case he = "he"
-                case they = "they"
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/kind`.
+            internal var kind: Components.Schemas.CheckInQuestionInput.kindPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/day`.
+            internal var day: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/title`.
+            internal var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/sentence`.
+            internal var sentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/shortSentence`.
+            internal var shortSentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
             }
-            /// - Remark: Generated from `#/components/schemas/Friend/pronouns`.
-            internal var pronouns: Components.Schemas.Friend.pronounsPayload?
-            /// - Remark: Generated from `#/components/schemas/Friend/pips`.
-            internal var pips: Swift.Int
-            /// - Remark: Generated from `#/components/schemas/Friend/lastCaughtUpOn`.
-            internal var lastCaughtUpOn: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
-            internal struct onBreakPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/since`.
-                internal var since: Swift.String
-                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/until`.
-                internal var until: Swift.String?
-                /// Creates a new `onBreakPayload`.
-                ///
-                /// - Parameters:
-                ///   - since:
-                ///   - until:
-                internal init(
-                    since: Swift.String,
-                    until: Swift.String? = nil
-                ) {
-                    self.since = since
-                    self.until = until
-                }
-                internal enum CodingKeys: String, CodingKey {
-                    case since
-                    case until
-                }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/countsAs`.
+            internal var countsAs: Components.Schemas.CheckInQuestionInput.countsAsPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/regularId`.
+            internal var regularId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answersPayload`.
+            internal enum answersPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
             }
-            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
-            internal var onBreak: Components.Schemas.Friend.onBreakPayload?
-            /// - Remark: Generated from `#/components/schemas/Friend/status`.
-            internal var status: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Friend/nudgesADay`.
-            internal var nudgesADay: Swift.Int
-            /// - Remark: Generated from `#/components/schemas/Friend/birthdayNudges`.
-            internal var birthdayNudges: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/Friend/rhythmDueOn`.
-            internal var rhythmDueOn: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Friend/nextRhythm`.
-            internal var nextRhythm: Swift.Int?
-            /// Creates a new `Friend`.
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answers`.
+            internal typealias answersPayload = [Components.Schemas.CheckInQuestionInput.answersPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answers`.
+            internal var answers: Components.Schemas.CheckInQuestionInput.answersPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answer`.
+            internal enum answerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/answer`.
+            internal var answer: Components.Schemas.CheckInQuestionInput.answerPayload?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/doneOn`.
+            internal var doneOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestionInput/changeId`.
+            internal var changeId: Swift.String?
+            /// Creates a new `CheckInQuestionInput`.
             ///
             /// - Parameters:
-            ///   - id:
-            ///   - firstName:
-            ///   - middleName:
-            ///   - lastName:
+            ///   - bubbleId:
+            ///   - friendId:
             ///   - shortName:
             ///   - contactId:
-            ///   - rhythmDays:
-            ///   - birthday:
-            ///   - pronouns:
-            ///   - pips:
-            ///   - lastCaughtUpOn:
-            ///   - onBreak:
-            ///   - status:
-            ///   - nudgesADay:
-            ///   - birthdayNudges:
-            ///   - rhythmDueOn:
-            ///   - nextRhythm:
+            ///   - kind:
+            ///   - day:
+            ///   - title:
+            ///   - sentence:
+            ///   - shortSentence:
+            ///   - countsAs:
+            ///   - regularId:
+            ///   - answers:
+            ///   - answer:
+            ///   - doneOn:
+            ///   - changeId:
             internal init(
-                id: Swift.String,
-                firstName: Swift.String,
-                middleName: Swift.String? = nil,
-                lastName: Swift.String? = nil,
+                bubbleId: Swift.String,
+                friendId: Swift.String,
                 shortName: Swift.String,
                 contactId: Swift.String? = nil,
-                rhythmDays: Swift.Int? = nil,
-                birthday: Components.Schemas.Friend.birthdayPayload? = nil,
-                pronouns: Components.Schemas.Friend.pronounsPayload? = nil,
-                pips: Swift.Int,
-                lastCaughtUpOn: Swift.String? = nil,
-                onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
-                status: Swift.String,
-                nudgesADay: Swift.Int,
-                birthdayNudges: Swift.Bool,
-                rhythmDueOn: Swift.String? = nil,
-                nextRhythm: Swift.Int? = nil
+                kind: Components.Schemas.CheckInQuestionInput.kindPayload,
+                day: Swift.String,
+                title: Swift.String,
+                sentence: Swift.String,
+                shortSentence: Swift.String,
+                countsAs: Components.Schemas.CheckInQuestionInput.countsAsPayload,
+                regularId: Swift.String? = nil,
+                answers: Components.Schemas.CheckInQuestionInput.answersPayload,
+                answer: Components.Schemas.CheckInQuestionInput.answerPayload? = nil,
+                doneOn: Swift.String? = nil,
+                changeId: Swift.String? = nil
             ) {
-                self.id = id
-                self.firstName = firstName
-                self.middleName = middleName
-                self.lastName = lastName
+                self.bubbleId = bubbleId
+                self.friendId = friendId
                 self.shortName = shortName
                 self.contactId = contactId
-                self.rhythmDays = rhythmDays
-                self.birthday = birthday
-                self.pronouns = pronouns
-                self.pips = pips
-                self.lastCaughtUpOn = lastCaughtUpOn
-                self.onBreak = onBreak
-                self.status = status
-                self.nudgesADay = nudgesADay
-                self.birthdayNudges = birthdayNudges
-                self.rhythmDueOn = rhythmDueOn
-                self.nextRhythm = nextRhythm
+                self.kind = kind
+                self.day = day
+                self.title = title
+                self.sentence = sentence
+                self.shortSentence = shortSentence
+                self.countsAs = countsAs
+                self.regularId = regularId
+                self.answers = answers
+                self.answer = answer
+                self.doneOn = doneOn
+                self.changeId = changeId
             }
             internal enum CodingKeys: String, CodingKey {
-                case id
-                case firstName
-                case middleName
-                case lastName
+                case bubbleId
+                case friendId
                 case shortName
                 case contactId
-                case rhythmDays
-                case birthday
-                case pronouns
-                case pips
-                case lastCaughtUpOn
-                case onBreak
-                case status
-                case nudgesADay
-                case birthdayNudges
-                case rhythmDueOn
-                case nextRhythm
+                case kind
+                case day
+                case title
+                case sentence
+                case shortSentence
+                case countsAs
+                case regularId
+                case answers
+                case answer
+                case doneOn
+                case changeId
             }
         }
         /// - Remark: Generated from `#/components/schemas/RepeatOfOne`.
@@ -1698,6 +1737,255 @@ extension Components {
                 case done
                 case _repeat = "repeat"
                 case next
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Friend`.
+        internal struct Friend: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Friend/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/firstName`.
+            internal var firstName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/middleName`.
+            internal var middleName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/lastName`.
+            internal var lastName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/shortName`.
+            internal var shortName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/contactId`.
+            internal var contactId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/rhythmDays`.
+            internal var rhythmDays: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
+            internal struct birthdayPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/birthday/month`.
+                internal var month: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/birthday/day`.
+                internal var day: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/birthday/year`.
+                internal var year: Swift.Int?
+                /// Creates a new `birthdayPayload`.
+                ///
+                /// - Parameters:
+                ///   - month:
+                ///   - day:
+                ///   - year:
+                internal init(
+                    month: Swift.Int,
+                    day: Swift.Int,
+                    year: Swift.Int? = nil
+                ) {
+                    self.month = month
+                    self.day = day
+                    self.year = year
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case month
+                    case day
+                    case year
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
+            internal var birthday: Components.Schemas.Friend.birthdayPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/pronouns`.
+            internal enum pronounsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case she = "she"
+                case he = "he"
+                case they = "they"
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/pronouns`.
+            internal var pronouns: Components.Schemas.Friend.pronounsPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/pips`.
+            internal var pips: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Friend/lastCaughtUpOn`.
+            internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
+            internal struct onBreakPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/since`.
+                internal var since: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/until`.
+                internal var until: Swift.String?
+                /// Creates a new `onBreakPayload`.
+                ///
+                /// - Parameters:
+                ///   - since:
+                ///   - until:
+                internal init(
+                    since: Swift.String,
+                    until: Swift.String? = nil
+                ) {
+                    self.since = since
+                    self.until = until
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case since
+                    case until
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
+            internal var onBreak: Components.Schemas.Friend.onBreakPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/status`.
+            internal var status: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/nudgesADay`.
+            internal var nudgesADay: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Friend/birthdayNudges`.
+            internal var birthdayNudges: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Friend/rhythmDueOn`.
+            internal var rhythmDueOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/nextRhythm`.
+            internal var nextRhythm: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Friend/standing`.
+            internal struct standingPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/tag`.
+                internal enum tagPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case caught_up = "caught_up"
+                    case due = "due"
+                    case drifting = "drifting"
+                    case far_away = "far_away"
+                    case on_break = "on_break"
+                }
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/tag`.
+                internal var tag: Components.Schemas.Friend.standingPayload.tagPayload
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/daysLate`.
+                internal var daysLate: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/standing/dueOn`.
+                internal var dueOn: Swift.String?
+                /// Creates a new `standingPayload`.
+                ///
+                /// - Parameters:
+                ///   - tag:
+                ///   - daysLate:
+                ///   - dueOn:
+                internal init(
+                    tag: Components.Schemas.Friend.standingPayload.tagPayload,
+                    daysLate: Swift.Int,
+                    dueOn: Swift.String? = nil
+                ) {
+                    self.tag = tag
+                    self.daysLate = daysLate
+                    self.dueOn = dueOn
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case tag
+                    case daysLate
+                    case dueOn
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/standing`.
+            internal var standing: Components.Schemas.Friend.standingPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/onTime`.
+            internal struct onTimePayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/onTime/good`.
+                internal var good: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/onTime/of`.
+                internal var of: Swift.Int
+                /// Creates a new `onTimePayload`.
+                ///
+                /// - Parameters:
+                ///   - good:
+                ///   - of:
+                internal init(
+                    good: Swift.Int,
+                    of: Swift.Int
+                ) {
+                    self.good = good
+                    self.of = of
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case good
+                    case of
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/onTime`.
+            internal var onTime: Components.Schemas.Friend.onTimePayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/stars`.
+            internal var stars: Swift.Int?
+            /// Creates a new `Friend`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - firstName:
+            ///   - middleName:
+            ///   - lastName:
+            ///   - shortName:
+            ///   - contactId:
+            ///   - rhythmDays:
+            ///   - birthday:
+            ///   - pronouns:
+            ///   - pips:
+            ///   - lastCaughtUpOn:
+            ///   - onBreak:
+            ///   - status:
+            ///   - nudgesADay:
+            ///   - birthdayNudges:
+            ///   - rhythmDueOn:
+            ///   - nextRhythm:
+            ///   - standing:
+            ///   - onTime:
+            ///   - stars:
+            internal init(
+                id: Swift.String,
+                firstName: Swift.String,
+                middleName: Swift.String? = nil,
+                lastName: Swift.String? = nil,
+                shortName: Swift.String,
+                contactId: Swift.String? = nil,
+                rhythmDays: Swift.Int? = nil,
+                birthday: Components.Schemas.Friend.birthdayPayload? = nil,
+                pronouns: Components.Schemas.Friend.pronounsPayload? = nil,
+                pips: Swift.Int,
+                lastCaughtUpOn: Swift.String? = nil,
+                onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
+                status: Swift.String,
+                nudgesADay: Swift.Int,
+                birthdayNudges: Swift.Bool,
+                rhythmDueOn: Swift.String? = nil,
+                nextRhythm: Swift.Int? = nil,
+                standing: Components.Schemas.Friend.standingPayload? = nil,
+                onTime: Components.Schemas.Friend.onTimePayload? = nil,
+                stars: Swift.Int? = nil
+            ) {
+                self.id = id
+                self.firstName = firstName
+                self.middleName = middleName
+                self.lastName = lastName
+                self.shortName = shortName
+                self.contactId = contactId
+                self.rhythmDays = rhythmDays
+                self.birthday = birthday
+                self.pronouns = pronouns
+                self.pips = pips
+                self.lastCaughtUpOn = lastCaughtUpOn
+                self.onBreak = onBreak
+                self.status = status
+                self.nudgesADay = nudgesADay
+                self.birthdayNudges = birthdayNudges
+                self.rhythmDueOn = rhythmDueOn
+                self.nextRhythm = nextRhythm
+                self.standing = standing
+                self.onTime = onTime
+                self.stars = stars
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case firstName
+                case middleName
+                case lastName
+                case shortName
+                case contactId
+                case rhythmDays
+                case birthday
+                case pronouns
+                case pips
+                case lastCaughtUpOn
+                case onBreak
+                case status
+                case nudgesADay
+                case birthdayNudges
+                case rhythmDueOn
+                case nextRhythm
+                case standing
+                case onTime
+                case stars
             }
         }
         /// - Remark: Generated from `#/components/schemas/Bubble`.
@@ -2718,6 +3006,138 @@ extension Components {
                 case line
                 case looked
                 case answer
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/CheckInQuestion`.
+        internal struct CheckInQuestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/bubbleId`.
+            internal var bubbleId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/friendId`.
+            internal var friendId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/shortName`.
+            internal var shortName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/contactId`.
+            internal var contactId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/kind`.
+            internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case promise = "promise"
+                case due_day = "due_day"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/kind`.
+            internal var kind: Components.Schemas.CheckInQuestion.kindPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/day`.
+            internal var day: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/title`.
+            internal var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/sentence`.
+            internal var sentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/shortSentence`.
+            internal var shortSentence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/countsAs`.
+            internal var countsAs: Components.Schemas.CheckInQuestion.countsAsPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/regularId`.
+            internal var regularId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answersPayload`.
+            internal enum answersPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answers`.
+            internal typealias answersPayload = [Components.Schemas.CheckInQuestion.answersPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answers`.
+            internal var answers: Components.Schemas.CheckInQuestion.answersPayload
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answer`.
+            internal enum answerPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case yes = "yes"
+                case not_yet = "not_yet"
+                case cancelled = "cancelled"
+                case let_go = "let_go"
+            }
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/answer`.
+            internal var answer: Components.Schemas.CheckInQuestion.answerPayload?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/doneOn`.
+            internal var doneOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CheckInQuestion/changeId`.
+            internal var changeId: Swift.String?
+            /// Creates a new `CheckInQuestion`.
+            ///
+            /// - Parameters:
+            ///   - bubbleId:
+            ///   - friendId:
+            ///   - shortName:
+            ///   - contactId:
+            ///   - kind:
+            ///   - day:
+            ///   - title:
+            ///   - sentence:
+            ///   - shortSentence:
+            ///   - countsAs:
+            ///   - regularId:
+            ///   - answers:
+            ///   - answer:
+            ///   - doneOn:
+            ///   - changeId:
+            internal init(
+                bubbleId: Swift.String,
+                friendId: Swift.String,
+                shortName: Swift.String,
+                contactId: Swift.String? = nil,
+                kind: Components.Schemas.CheckInQuestion.kindPayload,
+                day: Swift.String,
+                title: Swift.String,
+                sentence: Swift.String,
+                shortSentence: Swift.String,
+                countsAs: Components.Schemas.CheckInQuestion.countsAsPayload,
+                regularId: Swift.String? = nil,
+                answers: Components.Schemas.CheckInQuestion.answersPayload,
+                answer: Components.Schemas.CheckInQuestion.answerPayload? = nil,
+                doneOn: Swift.String? = nil,
+                changeId: Swift.String? = nil
+            ) {
+                self.bubbleId = bubbleId
+                self.friendId = friendId
+                self.shortName = shortName
+                self.contactId = contactId
+                self.kind = kind
+                self.day = day
+                self.title = title
+                self.sentence = sentence
+                self.shortSentence = shortSentence
+                self.countsAs = countsAs
+                self.regularId = regularId
+                self.answers = answers
+                self.answer = answer
+                self.doneOn = doneOn
+                self.changeId = changeId
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case bubbleId
+                case friendId
+                case shortName
+                case contactId
+                case kind
+                case day
+                case title
+                case sentence
+                case shortSentence
+                case countsAs
+                case regularId
+                case answers
+                case answer
+                case doneOn
+                case changeId
             }
         }
     }

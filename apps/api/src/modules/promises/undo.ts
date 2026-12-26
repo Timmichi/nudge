@@ -7,13 +7,14 @@ import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
 import { forgetStars, repayAfterUndo, weekParts } from "./star-events.js";
 import { isAnothersDay } from "../regulars/same-day.js";
+import { reopenIdeas } from "../nudges/ideas.js";
 import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
 import { notDoneWithPromise, putPingsBack, type PingsBefore } from "../reminders/promise-reminder.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
 export interface UndoStore {
-  // Puts a move, call-off, done, Skip or Not today back as it was, the bonus, stars and catch-ups included, for about
+  // Puts a move, call-off, done or Skip back as it was, the bonus, stars and catch-ups included, for about
   // 10 s after it and only while nothing has changed the bubble since. Already undone: answered as it is. `now` is the moment.
   undo(userId: string, now: Date, id: string, changeId: string): Promise<Undone>;
 }
@@ -29,6 +30,10 @@ export interface Before extends Record<string, unknown> {
   // A one-tap promise's nudge as it was, by column, and its friends' last catch-up and rhythm due day then.
   nudge?: Record<string, unknown>;
   friends?: string;
+  // The "Catch up with Leo" that took the promised one's place (nudges/due-bubble.ts), or null.
+  dueBubble?: string | null;
+  // Nudge's ideas for that friend, ended with it (nudges/ideas.ts).
+  ideas?: string[];
   // A move's reminder: its pings not sent yet and its row on or off, before Move it too (specs/012-reminders).
   reminder?: PingsBefore;
 }
@@ -56,13 +61,25 @@ async function recatchUp(db: Db, userId: string, friendIds: string[]): Promise<v
 // A one-tap promise taken back (specs/011-one-tap-promise): the same nudge returns, every column the promise wrote
 // put back and each row's promised_on with it. Nothing was earned, so nothing is paid back. False, and nothing
 // written, once the promise was edited since (even back to how it was) or a catch-up with a friend on it renewed
-// their rhythm since.
+// their rhythm since, or the "Catch up with Leo" that took its place was answered since.
 async function unpromise(db: Db, userId: string, bubble: YourBubble, old: Before, updatedAt: string | null): Promise<boolean> {
   // A change row without the nudge as it was can't give it back.
   if (old.nudge === undefined) return false;
   const now = await db.query<{ updated_at: string }>("select updated_at::text from bubbles where id = $1", [bubble.id]);
   if (now.rows[0]?.updated_at !== updatedAt) return false;
   if ((await friendRhythms(db, userId, bubble)) !== old.friends) return false;
+  if (old.dueBubble != null) {
+    // The key goes from the bubble that took its place back to this one.
+    const gone = await db.query<{ nudge_key: string }>(
+      `delete from bubble_members p using bubbles b where b.id = p.bubble_id and p.bubble_id = $1 and p.user_id = $2
+         and p.state = 'open' and b.kind = 'nudge' returning p.nudge_key`,
+      [old.dueBubble, userId],
+    );
+    const key = gone.rows[0]?.nudge_key;
+    if (key === undefined) return false;
+    await db.query("update bubble_members set nudge_key = $3 where bubble_id = $1 and user_id = $2", [bubble.id, userId, key]);
+  }
+  await reopenIdeas(db, userId, old.ideas ?? []);
   const sets = PROMISED_COLUMNS.map((column) => `${column} = r.${column}`).join(", ");
   await db.query(`update bubbles b set ${sets} from jsonb_populate_record(null::bubbles, $2::jsonb) r where b.id = $1`, [
     bubble.id,
@@ -134,7 +151,7 @@ export async function undoIn(db: Db, userId: string, now: Date, id: string, chan
   if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? []))) {
     return { status: "too_late" };
   }
-  await putBack(db, userId, bubble, change, now);
+  await putBack(db, userId, bubble, { ...change, id: changeId }, now);
   await db.query("update bubble_changes set undone_at = $2 where id = $1", [changeId, now]);
   return { status: "undone", bubble: await reread(db, userId, bubble.id) };
 }
@@ -147,7 +164,7 @@ export async function putBack(
   db: Db,
   userId: string,
   bubble: YourBubble,
-  change: { kind: string; old: Before; new: After; created_at: Date },
+  change: { id: string; kind: string; old: Before; new: After; created_at: Date },
   now: Date,
 ): Promise<void> {
   const { rows, friendIds } = change.old;
@@ -180,8 +197,8 @@ export async function putBack(
     await forgetStars(db, { userId, bubbleId: bubble.id, friendId: row.friendId });
   }
   await recatchUp(db, userId, change.new.caughtUp ?? []);
-  if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
+  if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change, change.old.rhythm ?? []);
   // Every row done after it this week pays again from what's left: the meet-up after an undone text goes back
-  // to 80, a call stopped by the week's 800 pays.
+  // to 40, a call stopped by the week's 400 pays.
   if (week !== null) await repayAfterUndo(db, userId, week, (rows ?? []).map((r) => `${bubble.id} ${r.friendId?.toLowerCase() ?? ""}`));
 }

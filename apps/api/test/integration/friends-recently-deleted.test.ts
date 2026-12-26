@@ -75,7 +75,7 @@ describe("DELETE /v1/recently-deleted/friends/:id", () => {
   // deleting a friend who isn't in Recently deleted.
   it("deletes them for good, keeps their stars and leaves Leo's part", async () => {
     const lunch = (await make(a, { text: "Lunch", day: "2026-12-10", friendIds: [sam, leo] })).json<{ id: string }>().id;
-    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] }); // meet up: 80
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] }); // meet up: 40
     expect((await deleteNow(a, sam)).statusCode).toBe(404);
     await call(a, "DELETE", `/v1/friends/${sam}`);
     expect((await deleteNow(a, sam)).statusCode).toBe(204);
@@ -84,7 +84,7 @@ describe("DELETE /v1/recently-deleted/friends/:id", () => {
     expect((await call(a, "POST", `/v1/friends/${sam}/restore`)).statusCode).toBe(404);
     expect((await deleteNow(a, sam)).statusCode).toBe(404);
     const keptWithLeo = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() });
-    expect(keptWithLeo.json()).toMatchObject({ bubble: { friends: [{ id: leo }] }, starTotal: 160 });
+    expect(keptWithLeo.json()).toMatchObject({ bubble: { friends: [{ id: leo }] }, starTotal: 100 + 80 });
   });
 
   // Break: deleting by friend id alone, so account B could wipe account A's friend.
@@ -135,6 +135,6 @@ describe("the wipe of deleted friends", () => {
     await wipeRecentlyDeleted(pool, new Date("2027-01-10T09:00:00Z"));
     expect(await listed(paris.who)).toEqual([]);
     expect((await call(paris.who, "GET", `/v1/friends/${paris.kept}`)).statusCode).toBe(200);
-    expect((await textWith(paris.who, paris.kept)).json()).toMatchObject({ starTotal: 20 });
+    expect((await textWith(paris.who, paris.kept)).json()).toMatchObject({ starTotal: 100 + 20 });
   });
 });

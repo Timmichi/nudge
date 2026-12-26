@@ -1936,9 +1936,9 @@ internal enum Operations {
             }
         }
     }
-    /// Your friends, in "Who needs you" order
+    /// Your friends: far away first, then drifting, then whoever is due soonest
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
+    /// needs_you: far away, then drifting, then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, soonest due first, no rhythm last. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
@@ -2237,7 +2237,7 @@ internal enum Operations {
     }
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts caught up. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -4977,7 +4977,7 @@ internal enum Operations {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises and any rhythm nudge sent there with Not today, and its friends and total count both. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -5275,6 +5275,10 @@ internal enum Operations {
                                 internal var renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/backLine`.
                                 internal var backLine: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/daysLate`.
+                                internal var daysLate: Swift.Int?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/suggestion`.
+                                internal var suggestion: Swift.String?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -5307,6 +5311,8 @@ internal enum Operations {
                                 ///   - birthdayToday:
                                 ///   - renewsRhythmFor:
                                 ///   - backLine:
+                                ///   - daysLate:
+                                ///   - suggestion:
                                 internal init(
                                     id: Swift.String,
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
@@ -5336,7 +5342,9 @@ internal enum Operations {
                                     notToday: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload? = nil,
                                     birthdayToday: Swift.Bool? = nil,
                                     renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload? = nil,
-                                    backLine: Swift.String? = nil
+                                    backLine: Swift.String? = nil,
+                                    daysLate: Swift.Int? = nil,
+                                    suggestion: Swift.String? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -5367,6 +5375,8 @@ internal enum Operations {
                                     self.birthdayToday = birthdayToday
                                     self.renewsRhythmFor = renewsRhythmFor
                                     self.backLine = backLine
+                                    self.daysLate = daysLate
+                                    self.suggestion = suggestion
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
@@ -5398,6 +5408,8 @@ internal enum Operations {
                                     case birthdayToday
                                     case renewsRhythmFor
                                     case backLine
+                                    case daysLate
+                                    case suggestion
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.
@@ -5490,6 +5502,44 @@ internal enum Operations {
                         internal struct streakPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/days`.
                             internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/flame`.
+                            internal enum flamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case going = "going"
+                                case paused = "paused"
+                                case out = "out"
+                                case none = "none"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/flame`.
+                            internal var flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/outOn`.
+                            internal var outOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload`.
+                            internal struct latePayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/latePayload/daysLate`.
+                                internal var daysLate: Swift.Int
+                                /// Creates a new `latePayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - daysLate:
+                                internal init(
+                                    friendId: Swift.String,
+                                    daysLate: Swift.Int
+                                ) {
+                                    self.friendId = friendId
+                                    self.daysLate = daysLate
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case daysLate
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/late`.
+                            internal typealias latePayload = [Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/late`.
+                            internal var late: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayload?
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/state`.
                             internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case going = "going"
@@ -5567,18 +5617,27 @@ internal enum Operations {
                             ///
                             /// - Parameters:
                             ///   - days:
+                            ///   - flame:
+                            ///   - outOn:
+                            ///   - late:
                             ///   - state:
                             ///   - monthRing:
                             ///   - wentUp:
                             ///   - lost:
                             internal init(
                                 days: Swift.Int,
+                                flame: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.flamePayload? = nil,
+                                outOn: Swift.String? = nil,
+                                late: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.latePayload? = nil,
                                 state: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.statePayload,
                                 monthRing: Swift.Bool,
                                 wentUp: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil,
                                 lost: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.lostPayload? = nil
                             ) {
                                 self.days = days
+                                self.flame = flame
+                                self.outOn = outOn
+                                self.late = late
                                 self.state = state
                                 self.monthRing = monthRing
                                 self.wentUp = wentUp
@@ -5586,6 +5645,9 @@ internal enum Operations {
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case days
+                                case flame
+                                case outOn
+                                case late
                                 case state
                                 case monthRing
                                 case wentUp
@@ -5600,25 +5662,48 @@ internal enum Operations {
                             internal var total: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars/week`.
                             internal var week: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars/weekLimit`.
+                            internal var weekLimit: Swift.Int?
                             /// Creates a new `starsPayload`.
                             ///
                             /// - Parameters:
                             ///   - total:
                             ///   - week:
+                            ///   - weekLimit:
                             internal init(
                                 total: Swift.Int,
-                                week: Swift.Int
+                                week: Swift.Int,
+                                weekLimit: Swift.Int? = nil
                             ) {
                                 self.total = total
                                 self.week = week
+                                self.weekLimit = weekLimit
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case total
                                 case week
+                                case weekLimit
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars`.
                         internal var stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload?
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toAnswer`.
+                        internal struct toAnswerPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toAnswer/count`.
+                            internal var count: Swift.Int
+                            /// Creates a new `toAnswerPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - count:
+                            internal init(count: Swift.Int) {
+                                self.count = count
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case count
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toAnswer`.
+                        internal var toAnswer: Operations.getToday.Output.Ok.Body.jsonPayload.toAnswerPayload?
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle`.
                         internal struct toSettlePayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle/count`.
@@ -5745,6 +5830,7 @@ internal enum Operations {
                         ///   - rerollsPaused:
                         ///   - streak:
                         ///   - stars:
+                        ///   - toAnswer:
                         ///   - toSettle:
                         ///   - finished:
                         ///   - reminders:
@@ -5754,6 +5840,7 @@ internal enum Operations {
                             rerollsPaused: Swift.Bool,
                             streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload? = nil,
                             stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload? = nil,
+                            toAnswer: Operations.getToday.Output.Ok.Body.jsonPayload.toAnswerPayload? = nil,
                             toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload? = nil,
                             finished: Operations.getToday.Output.Ok.Body.jsonPayload.finishedPayload? = nil,
                             reminders: [Components.Schemas.TrayReminder]? = nil
@@ -5763,6 +5850,7 @@ internal enum Operations {
                             self.rerollsPaused = rerollsPaused
                             self.streak = streak
                             self.stars = stars
+                            self.toAnswer = toAnswer
                             self.toSettle = toSettle
                             self.finished = finished
                             self.reminders = reminders
@@ -5773,6 +5861,7 @@ internal enum Operations {
                             case rerollsPaused
                             case streak
                             case stars
+                            case toAnswer
                             case toSettle
                             case finished
                             case reminders
@@ -7449,7 +7538,7 @@ internal enum Operations {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited, a catch-up with a friend on it renewed their rhythm since, or the rhythm nudge that took its place was answered). A promised rhythm nudge leaves another open one, which shows while no promise stands in for it. A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today (past_due_day is going: never sent); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -8035,7 +8124,7 @@ internal enum Operations {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 800 a week), with noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 400 a week), with noneBecause when it added nothing and weekFull on the one that reached 400; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a birthday or just-in-time nudge from an earlier day. A late promise or rhythm nudge can be done.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -10631,7 +10720,7 @@ internal enum Operations {
     }
     /// We caught up: something you did with a friend, already done
     ///
-    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
+    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. For an earlier day the streak is counted again from that day, as if you had told Nudge then. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
     ///
     /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
@@ -11562,9 +11651,9 @@ internal enum Operations {
             }
         }
     }
-    /// Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast
+    /// Undo a move, call-off, done, Skip or a nudge's promise, from the toast
     ///
-    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
@@ -12371,9 +12460,469 @@ internal enum Operations {
             }
         }
     }
+    /// Let it go: end a promise whose day has passed, as a miss
+    ///
+    /// Your unanswered parts of it end as missed, and your streak goes out today (specs/008-stars-streak). changeId is for Undo; a resend with the same actionId changes nothing. 409 not_missed before its day has passed (Call it off is for that), not_open when it's kept, cancelled or let go already, or isn't a promise.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/let-go`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)`.
+    internal enum letGoPromise {
+        internal static let id: Swift.String = "letGoPromise"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.letGoPromise.Input.Path
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.letGoPromise.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.letGoPromise.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.letGoPromise.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/requestBody/json/actionId`.
+                    internal var actionId: Swift.String
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - actionId:
+                    internal init(actionId: Swift.String) {
+                        self.actionId = actionId
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case actionId
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/requestBody/content/application\/json`.
+                case json(Operations.letGoPromise.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.letGoPromise.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                path: Operations.letGoPromise.Input.Path,
+                headers: Operations.letGoPromise.Input.Headers = .init(),
+                body: Operations.letGoPromise.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/200/content/json/bubble`.
+                        internal var bubble: Components.Schemas.Bubble
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/200/content/json/changeId`.
+                        internal var changeId: Swift.String
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - bubble:
+                        ///   - changeId:
+                        internal init(
+                            bubble: Components.Schemas.Bubble,
+                            changeId: Swift.String
+                        ) {
+                            self.bubble = bubble
+                            self.changeId = changeId
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case bubble
+                            case changeId
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/200/content/application\/json`.
+                    case json(Operations.letGoPromise.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.letGoPromise.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.letGoPromise.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.letGoPromise.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.letGoPromise.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.letGoPromise.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                            case past_day = "past_day"
+                            case no_friend = "no_friend"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/400/content/json/error`.
+                        internal var error: Operations.letGoPromise.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.letGoPromise.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/400/content/application\/json`.
+                    case json(Operations.letGoPromise.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.letGoPromise.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.letGoPromise.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.letGoPromise.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.letGoPromise.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.letGoPromise.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/401/content/json/error`.
+                        internal var error: Operations.letGoPromise.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.letGoPromise.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/401/content/application\/json`.
+                    case json(Operations.letGoPromise.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.letGoPromise.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.letGoPromise.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.letGoPromise.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.letGoPromise.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.letGoPromise.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/404/content/json/error`.
+                        internal var error: Operations.letGoPromise.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.letGoPromise.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/404/content/application\/json`.
+                    case json(Operations.letGoPromise.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.letGoPromise.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.letGoPromise.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.letGoPromise.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.letGoPromise.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.letGoPromise.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/409/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/409/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_missed = "not_missed"
+                            case not_open = "not_open"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/409/content/json/error`.
+                        internal var error: Operations.letGoPromise.Output.Conflict.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.letGoPromise.Output.Conflict.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/let-go/POST/responses/409/content/application\/json`.
+                    case json(Operations.letGoPromise.Output.Conflict.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.letGoPromise.Output.Conflict.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.letGoPromise.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.letGoPromise.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/let-go/post(letGoPromise)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.letGoPromise.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.letGoPromise.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Skip a nudge: no, for good, at no cost
     ///
-    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (its no is Not today) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
+    /// A just-in-time or birthday nudge answered no: it leaves Today and never comes back; nothing earned or lost. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_skippable for a rhythm nudge (it stays until something is done for that friend) or a promise (Call it off); 409 not_open when it's already answered or on no board today (a later day's, or a friend's you're taking a break from).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/skip/post(skipNudge)`.
@@ -12887,9 +13436,9 @@ internal enum Operations {
             }
         }
     }
-    /// Not today: a rhythm nudge goes to tomorrow
+    /// Going: Not today, which no nudge takes any more
     ///
-    /// A rhythm nudge leaves today's board and is on tomorrow's; its due day doesn't move. 409 due_today on its due day (it can't wait any longer); overdue, it can go again every day. 409 not_rhythm for any other bubble; 409 not_open when it's answered, already on a later day, or a friend's you're taking a break from. changeId is for Undo; a resend with the same actionId changes nothing.
+    /// Kept for older apps. 409 due_today for a rhythm nudge, which comes on its due day and stays until something is done for that friend; 409 not_open when it's answered; 409 not_rhythm for any other bubble.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/not-today`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/not-today/post(notTodayNudge)`.
@@ -32211,6 +32760,72 @@ internal enum Operations {
                             internal var rhythmDueOn: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/nextRhythm`.
                             internal var nextRhythm: Swift.Int?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing`.
+                            internal struct standingPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/tag`.
+                                internal enum tagPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case caught_up = "caught_up"
+                                    case due = "due"
+                                    case drifting = "drifting"
+                                    case far_away = "far_away"
+                                    case on_break = "on_break"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/tag`.
+                                internal var tag: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload.tagPayload
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/daysLate`.
+                                internal var daysLate: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing/dueOn`.
+                                internal var dueOn: Swift.String?
+                                /// Creates a new `standingPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - tag:
+                                ///   - daysLate:
+                                ///   - dueOn:
+                                internal init(
+                                    tag: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload.tagPayload,
+                                    daysLate: Swift.Int,
+                                    dueOn: Swift.String? = nil
+                                ) {
+                                    self.tag = tag
+                                    self.daysLate = daysLate
+                                    self.dueOn = dueOn
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case tag
+                                    case daysLate
+                                    case dueOn
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/standing`.
+                            internal var standing: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime`.
+                            internal struct onTimePayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime/good`.
+                                internal var good: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime/of`.
+                                internal var of: Swift.Int
+                                /// Creates a new `onTimePayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - good:
+                                ///   - of:
+                                internal init(
+                                    good: Swift.Int,
+                                    of: Swift.Int
+                                ) {
+                                    self.good = good
+                                    self.of = of
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case good
+                                    case of
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onTime`.
+                            internal var onTime: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onTimePayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/stars`.
+                            internal var stars: Swift.Int?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/deletedAt`.
                             internal var deletedAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/wipedOn`.
@@ -32235,6 +32850,9 @@ internal enum Operations {
                             ///   - birthdayNudges:
                             ///   - rhythmDueOn:
                             ///   - nextRhythm:
+                            ///   - standing:
+                            ///   - onTime:
+                            ///   - stars:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
@@ -32255,6 +32873,9 @@ internal enum Operations {
                                 birthdayNudges: Swift.Bool,
                                 rhythmDueOn: Swift.String? = nil,
                                 nextRhythm: Swift.Int? = nil,
+                                standing: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.standingPayload? = nil,
+                                onTime: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onTimePayload? = nil,
+                                stars: Swift.Int? = nil,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
@@ -32275,6 +32896,9 @@ internal enum Operations {
                                 self.birthdayNudges = birthdayNudges
                                 self.rhythmDueOn = rhythmDueOn
                                 self.nextRhythm = nextRhythm
+                                self.standing = standing
+                                self.onTime = onTime
+                                self.stars = stars
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
                             }
@@ -32296,6 +32920,9 @@ internal enum Operations {
                                 case birthdayNudges
                                 case rhythmDueOn
                                 case nextRhythm
+                                case standing
+                                case onTime
+                                case stars
                                 case deletedAt
                                 case wipedOn
                             }
@@ -34341,9 +34968,9 @@ internal enum Operations {
             }
         }
     }
-    /// The days waiting for your answers, oldest first
+    /// What the check-in asks, oldest day first
     ///
-    /// Every earlier day with something still open: its rows (one per friend on a bubble), each with its two answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); closesAt is when it settles as it stands. Days whose time is up are settled before this answers.
+    /// A row for each friend on a promise you didn't tick off, and for each friend whose due day passed, from the last 6 days; and the ones you answered today. Nothing closes it. days is the same in the words of builds that don't read questions, going once none is in use.
     ///
     /// - Remark: HTTP `GET /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
@@ -34732,15 +35359,23 @@ internal enum Operations {
                         internal typealias daysPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload]
                         /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/days`.
                         internal var days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/questions`.
+                        internal var questions: [Components.Schemas.CheckInQuestion]?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - days:
-                        internal init(days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload) {
+                        ///   - questions:
+                        internal init(
+                            days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload,
+                            questions: [Components.Schemas.CheckInQuestion]? = nil
+                        ) {
                             self.days = days
+                            self.questions = questions
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case days
+                            case questions
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/application\/json`.
@@ -34962,9 +35597,9 @@ internal enum Operations {
             }
         }
     }
-    /// Answer the waiting days and settle them (Submit; builds from before each tap counted)
+    /// Going: Submit, from builds before each tap counted
     ///
-    /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.
+    /// Nothing waits for a Submit any more, so it always answers 409 not_waiting and changes nothing: read the check-in again, and answer each row with POST /v1/check-in/answers.
     ///
     /// - Remark: HTTP `POST /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
@@ -35625,7 +36260,7 @@ internal enum Operations {
     }
     /// Answer one row of the check-in; it counts at once
     ///
-    /// Yes keeps it on the row's day (stars, rhythm); No breaks a promise; Move to today puts a rhythm nudge on today's board; Skip lets a nudge go. after follows a No on a promise: another_day with doneOn (on or before its day it was kept; later, broken and made up by a promise kept that day), friend_cancelled, new_day with newDay (a make-up promise that day) or remind_me (a reminder for today). Another answer for the same row replaces this one, taking away what it made first, until its day settles. The same actionId again answers what it did. 400 when the answer isn't one of the row's two or after doesn't fit, also a newDay with another date of its repeat; 409 not_waiting when its day has settled or closed, or the row isn't waiting any more: read the check-in again.
+    /// A question (questions on GET /v1/check-in) takes yes, with countsAs for a due day and doneOn when you did it on another of the last 6 days or today; not_yet, which leaves it on Today; and for a promise cancelled, which costs nothing, or let_go, which puts the flame out. Another answer replaces it for 6 days, and the same actionId again answers what stands. Older words, going once no app in use sends them: no and move_to_today are not_yet; no with after another_day and doneOn is yes on that day, with friend_cancelled is cancelled. 400 when the answer doesn't fit the row; 409 not_waiting when it isn't asked any more, and for skip, new_day and remind_me, which are no longer answers: read the check-in again.
     ///
     /// - Remark: HTTP `POST /v1/check-in/answers`.
     /// - Remark: Generated from `#/paths//v1/check-in/answers/post(answerCheckIn)`.
@@ -35662,9 +36297,24 @@ internal enum Operations {
                         case no = "no"
                         case move_to_today = "move_to_today"
                         case skip = "skip"
+                        case not_yet = "not_yet"
+                        case cancelled = "cancelled"
+                        case let_go = "let_go"
                     }
                     /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/answer`.
                     internal var answer: Operations.answerCheckIn.Input.Body.jsonPayload.answerPayload
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/countsAs`.
+                    internal var countsAs: Operations.answerCheckIn.Input.Body.jsonPayload.countsAsPayload?
                     /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/requestBody/json/after`.
                     internal enum afterPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case another_day = "another_day"
@@ -35686,6 +36336,7 @@ internal enum Operations {
                     ///   - friendId:
                     ///   - day:
                     ///   - answer:
+                    ///   - countsAs:
                     ///   - after:
                     ///   - doneOn:
                     ///   - newDay:
@@ -35695,6 +36346,7 @@ internal enum Operations {
                         friendId: Swift.String? = nil,
                         day: Swift.String,
                         answer: Operations.answerCheckIn.Input.Body.jsonPayload.answerPayload,
+                        countsAs: Operations.answerCheckIn.Input.Body.jsonPayload.countsAsPayload? = nil,
                         after: Operations.answerCheckIn.Input.Body.jsonPayload.afterPayload? = nil,
                         doneOn: Swift.String? = nil,
                         newDay: Swift.String? = nil
@@ -35704,6 +36356,7 @@ internal enum Operations {
                         self.friendId = friendId
                         self.day = day
                         self.answer = answer
+                        self.countsAs = countsAs
                         self.after = after
                         self.doneOn = doneOn
                         self.newDay = newDay
@@ -35714,6 +36367,7 @@ internal enum Operations {
                         case friendId
                         case day
                         case answer
+                        case countsAs
                         case after
                         case doneOn
                         case newDay
@@ -35758,6 +36412,9 @@ internal enum Operations {
                                 case no = "no"
                                 case move_to_today = "move_to_today"
                                 case skip = "skip"
+                                case not_yet = "not_yet"
+                                case cancelled = "cancelled"
+                                case let_go = "let_go"
                             }
                             /// - Remark: Generated from `#/paths/v1/check-in/answers/POST/responses/200/content/json/row/answer`.
                             internal var answer: Operations.answerCheckIn.Output.Ok.Body.jsonPayload.rowPayload.answerPayload
@@ -36320,7 +36977,7 @@ internal enum Operations {
             }
         }
     }
-    /// Your stars this week against 800, and what each kind earns
+    /// Your stars this week against 400, and what each kind earns
     ///
     /// - Remark: HTTP `GET /v1/stars`.
     /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.
@@ -36664,9 +37321,9 @@ internal enum Operations {
             }
         }
     }
-    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    /// Your streak, best, days showed up, the next milestone, and a month of its days
     ///
-    /// month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.
+    /// month is YYYY-MM, this month when left out. Every day from your first catch-up to today has a row. The last 6 days can still change: logging an earlier day, or an Undo, counts them again.
     ///
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
@@ -36729,6 +37386,73 @@ internal enum Operations {
                         internal struct monthPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/day`.
                             internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/change`.
+                            internal enum changePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case grew = "grew"
+                                case paused = "paused"
+                                case out = "out"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/change`.
+                            internal var change: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.changePayload?
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/latePayload`.
+                            internal struct latePayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/latePayload/friendId`.
+                                internal var friendId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/latePayload/daysLate`.
+                                internal var daysLate: Swift.Int
+                                /// Creates a new `latePayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - daysLate:
+                                internal init(
+                                    friendId: Swift.String,
+                                    daysLate: Swift.Int
+                                ) {
+                                    self.friendId = friendId
+                                    self.daysLate = daysLate
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case daysLate
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/late`.
+                            internal typealias latePayload = [Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.latePayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/late`.
+                            internal var late: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.latePayload?
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy`.
+                            internal struct outByPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy/friendId`.
+                                internal var friendId: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy/why`.
+                                internal enum whyPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case far_away = "far_away"
+                                    case let_go = "let_go"
+                                    case _break = "break"
+                                    case removed = "removed"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy/why`.
+                                internal var why: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload.whyPayload
+                                /// Creates a new `outByPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - friendId:
+                                ///   - why:
+                                internal init(
+                                    friendId: Swift.String? = nil,
+                                    why: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload.whyPayload
+                                ) {
+                                    self.friendId = friendId
+                                    self.why = why
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case friendId
+                                    case why
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/outBy`.
+                            internal var outBy: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload?
                             /// - Remark: Generated from `#/paths/v1/streak/GET/responses/200/content/json/monthPayload/result`.
                             internal enum resultPayload: String, Codable, Hashable, Sendable, CaseIterable {
                                 case showed_up = "showed_up"
@@ -36773,19 +37497,31 @@ internal enum Operations {
                             ///
                             /// - Parameters:
                             ///   - day:
+                            ///   - change:
+                            ///   - late:
+                            ///   - outBy:
                             ///   - result:
                             ///   - leftOpen:
                             internal init(
                                 day: Swift.String,
+                                change: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.changePayload? = nil,
+                                late: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.latePayload? = nil,
+                                outBy: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.outByPayload? = nil,
                                 result: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.resultPayload,
                                 leftOpen: Operations.getStreak.Output.Ok.Body.jsonPayload.monthPayloadPayload.leftOpenPayload
                             ) {
                                 self.day = day
+                                self.change = change
+                                self.late = late
+                                self.outBy = outBy
                                 self.result = result
                                 self.leftOpen = leftOpen
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case day
+                                case change
+                                case late
+                                case outBy
                                 case result
                                 case leftOpen
                             }
@@ -37112,9 +37848,7 @@ internal enum Operations {
             }
         }
     }
-    /// The app has shown the finishing moment for day
-    ///
-    /// Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.
+    /// Going: does nothing since days stopped being cleared
     ///
     /// - Remark: HTTP `POST /v1/check-in/finished/seen`.
     /// - Remark: Generated from `#/paths//v1/check-in/finished/seen/post(checkInFinishedSeen)`.

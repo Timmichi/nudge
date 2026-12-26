@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardBubble } from "./today.js";
-import { backLine, birthdayWords, clockWord, dayWord, wordsOf } from "./words.js";
+import { birthdayWords, clockWord, dayWord, wordsOf } from "./words.js";
 
 // The words on a bubble (spec F5's rhythm words; specs/004-today, question D). Break: a wrong day word, a time written
 // wrong, or a label for the wrong kind.
@@ -33,8 +33,8 @@ describe("the words on a bubble", () => {
     ["a birthday on Saturday", nudge("birthday", "2026-12-12"), "Birthday · Sat", null],
     ["a rhythm due Friday", nudge("rhythm", "2026-12-11"), "Rhythm · due Fri", "This, or any catch-up by Fri"],
     ["a rhythm due today", nudge("rhythm", today), "Rhythm · due today", "This, or any catch-up today"],
-    ["a rhythm 2 days overdue", nudge("rhythm", "2026-12-06"), "Rhythm · 2 days overdue", "This, or any catch-up"],
-    ["a rhythm 1 day overdue", nudge("rhythm", "2026-12-07"), "Rhythm · 1 day overdue", "This, or any catch-up"],
+    ["a rhythm 2 days late", nudge("rhythm", "2026-12-06"), "Rhythm · 2 days late", "This, or any catch-up"],
+    ["a rhythm 1 day late", nudge("rhythm", "2026-12-07"), "Rhythm · 1 day late", "This, or any catch-up"],
     ["a rhythm due in 8 days", nudge("rhythm", "2026-12-16"), "Rhythm · due Dec 16", "This, or any catch-up by Dec 16"],
     ["a just-in-time nudge for today only", nudge("just_in_time"), "Nudge · today only", null],
     ["a just-in-time nudge about Thursday", nudge("just_in_time", "2026-12-10"), "Nudge · Thu", null],
@@ -99,27 +99,5 @@ describe("a birthday nudge's words", () => {
       line: null,
       birthdayToday: false,
     });
-  });
-});
-
-// nudge-rebuild-spec F5: the rhythm nudge comes back "the moment it stops covering the rhythm (moved past the due
-// day, called off ...), with a one-time line saying why ('Back: dinner moved to Sat')". Due Fri Dec 11, today Tue
-// Dec 8. Break: a line for a move that still covers (or never did), the wrong day word, or a name lowercased.
-describe("the back line on a rhythm nudge", () => {
-  const moved = (text: string, oldDay: string, day: string) => ({ kind: "moved" as const, text, oldDay, day, names: ["Noah"] });
-  const due = { start: "2026-11-27", dueOn: "2026-12-11" };
-  it("says what took the cover away", () => {
-    expect(backLine(due, today, [moved("Dinner", "2026-12-11", "2026-12-12")])).toBe("Back: dinner moved to Sat");
-    expect(backLine(due, today, [{ kind: "cancelled", text: "BBQ", day: "2026-12-10", oldDay: null, names: [] }])).toBe(
-      "Back: BBQ called off",
-    );
-    // Review of #231: a friend's name at the start stays as written.
-    expect(backLine(due, today, [moved("Noah's drinks", "2026-12-11", "2026-12-12")])).toBe(
-      "Back: Noah's drinks moved to Sat",
-    );
-  });
-  it("says nothing for a move that still covers, or one that never did", () => {
-    expect(backLine(due, today, [moved("Dinner", "2026-12-10", "2026-12-11")])).toBeNull();
-    expect(backLine(due, today, [moved("Dinner", "2026-12-12", "2026-12-13")])).toBeNull();
   });
 });

@@ -1,13 +1,11 @@
 // Nudge's own notifications (specs/012-reminders, spec 9; plan.md "API"), sent by the each-minute job after the pings:
 // the evening review and the 6 PM still-open one, each at its time in Settings, once a Nudge day, only while you've
-// opened the app in the last 3 days; and the check-in warning, about an hour before a check-in closes, whenever you
-// last opened. Each is marked for its day before it's sent (at most once: a phone Apple didn't take misses that day's),
-// in one transaction with reading what it lists, so an error reading leaves it for the next minute's run. One person's
-// error is reported and the others go on. The real clock, never Next day's pretend days, as for pings.
+// opened the app in the last 3 days. Each is marked for its day before it's sent (at most once: a phone Apple didn't
+// take misses that day's), in one transaction with reading what it lists, so an error reading leaves it for the next
+// minute's run. One person's error is reported and the others go on. The real clock, never Next day's pretend days, as
+// for pings.
 import type pg from "pg";
-import { todayFor } from "../../rules/day.js";
 import {
-  checkInNote,
   dueDay,
   QUIET_AFTER_HOURS,
   reviewNote,
@@ -16,8 +14,8 @@ import {
 } from "../../rules/notifications.js";
 import { localAt } from "../../rules/reminders.js";
 import { addDays } from "../../rules/today.js";
-import { todayRows, waitingRows } from "../checkin/settle.js";
 import { inTransaction } from "../../db.js";
+import { openToday } from "../nudges/due-bubble.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { bubbleSentences } from "../promises/shape.js";
 import type { Apns } from "./apns.js";
@@ -34,10 +32,6 @@ interface Person {
 
 // A bubble as a notification names it: its one-line line ("Hotpot with Ingrid +2").
 const namedOf = (bubble: YourBubble): string => bubbleSentences(bubble).shortSentence;
-
-// Rows of the same bubble (one per friend) named once.
-const perBubble = (rows: { bubble: YourBubble }[]): string[] =>
-  [...new Map(rows.map((r) => [r.bubble.id, r.bubble])).values()].map(namedOf);
 
 const nonEmpty = <T>(list: T[]): [T, ...T[]] | null => {
   const [first, ...rest] = list;
@@ -62,9 +56,12 @@ async function tomorrowOf(db: Db, person: Person, today: string): Promise<string
   return found.sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99")).map(namedOf);
 }
 
-// What on Today still needs an answer today, one per bubble, in Today's order of days.
+// What's still open on Today of today's own. A late one isn't named: the check-in asks about it.
 async function openTodayOf(db: Db, person: Person, today: string): Promise<string[]> {
-  return perBubble((await todayRows(db, person, today)).filter((r) => r.required));
+  const open = await readBubbles(db, person.id, "p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day <= $2", [
+    today,
+  ]);
+  return openToday(open, today).filter((b) => b.day === today).map(namedOf);
 }
 
 // What a note lists, read in the transaction that marks it: null when it was already marked, or lists nothing.
@@ -118,32 +115,6 @@ export async function sendOwnNotes(
       }
     } catch (error) {
       report(error, person.id);
-    }
-  }
-  // "Check-in closes at 8:40 PM" (spec 9): each check-in closing within the hour, not settled, not warned yet. Each is
-  // marked with reading what it lists, just before its own is sent, so it goes once.
-  const closing = await pool.query<{ id: string; userId: string; timeZone: string; day: string; closesAt: Date }>(
-    `select d.id, d.user_id as "userId", u.time_zone as "timeZone", d.day::text as day, d.closes_at as "closesAt"
-     from check_in_days d join users u on u.id = d.user_id
-     where u.check_in_warning_on and d.warned_at is null and d.settled_at is null
-       and d.closes_at > $1 and d.closes_at <= $1::timestamptz + interval '1 hour'
-       and exists (select 1 from devices v where v.user_id = u.id)`,
-    [now],
-  );
-  for (const day of closing.rows) {
-    const you = { id: day.userId, timeZone: day.timeZone };
-    try {
-      const left = await markedWith(
-        pool,
-        async (db) => {
-          const marked = await db.query("update check_in_days set warned_at = $2 where id = $1 and warned_at is null", [day.id, now]);
-          return marked.rowCount === 1;
-        },
-        async (db) => perBubble((await waitingRows(db, you, todayFor(you, now).date)).filter((r) => r.day === day.day)),
-      );
-      if (left !== null) await send(you, checkInNote(localAt(day.timeZone, day.closesAt).time, day.day, left), day.id);
-    } catch (error) {
-      report(error, day.userId);
     }
   }
   return { sent, failed };
