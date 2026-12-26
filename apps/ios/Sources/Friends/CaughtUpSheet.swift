@@ -2,9 +2,8 @@ import Combine
 import NudgeUI
 import SwiftUI
 
-/// "We caught up" from a friend's menu (spec F4, "What you can do" 7; board "Exploring · F4 promises", Round 2 e,
-/// option B): what you did, anything to remember, and when (today, or "Earlier?" for the six days before). No stars
-/// while choosing; they show in the done pill once it's saved.
+/// "We caught up" from a friend's menu (specs/008-stars-streak, "Logging an earlier day"; board b2): today or one of the
+/// six days before, what you did, and anything to remember.
 struct CaughtUpSheet: View {
     let friend: FriendItem
     let photo: Image?
@@ -17,22 +16,23 @@ struct CaughtUpSheet: View {
     @State private var kind: CountsAs?
     @State private var remember = ""
     @FocusState private var rememberTyping: Bool
-    /// The day it happened, "YYYY-MM-DD"; nil is today.
+    /// The day it happened ("2026-12-28"); nil is today.
     @State private var day: String?
-    /// The week as tiles, worked out when "Earlier?" opens; nil until then.
-    @State private var week: [Day]?
+    @State private var today = Self.today()
     @State private var isSaving = false
     /// A try went out and its answer didn't come back. It may have been saved, so what was sent stays as it was and
     /// Save sends the same again.
     @State private var failed = false
 
     var body: some View {
-        NudgeSheet(eyebrow: "We caught up") {
-            PersonChip(
-                [Bubble.Person(name: friend.initialsName, shortName: friend.name, photo: photo)], size: .card)
-            Text("What did you do?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        NudgeSheet {
             Group {
-                CountsAsChips(selection: $kind)
+                CaughtUpPicks(
+                    name: friend.initialsName, photo: photo, days: [today] + EarlierDay.before(today), across: 4,
+                    day: day ?? today, kind: $kind
+                ) {
+                    day = $0 == today ? nil : $0
+                }
                 // A few lines as it wraps, then it scrolls, as Welcome back's note does (`RememberField`).
                 NudgeField("Anything to remember about \(plainName(friend.name))?") {
                     VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -49,12 +49,11 @@ struct CaughtUpSheet: View {
                         LimitCounter(text: remember, limit: .details)
                     }
                 }
-                when
             }
             // Locked while saving, so what's saved is what's shown.
             .disabled(isSaving || failed)
             if failed {
-                Text("Couldn't save that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+                Text("Couldn’t save that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } footer: {
             NudgeButton(
@@ -65,38 +64,12 @@ struct CaughtUpSheet: View {
             NudgeButton("Cancel", kind: .quiet, action: close).disabled(isSaving)
         }
         .nudgeSheetStaysOpen(isSaving)
-        // After midnight "Yesterday" is another day: work the week out again, keeping a choice still in it.
+        // After midnight today is another day: a choice no longer among the seven goes back to today.
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in
-            guard week != nil, !failed else { return }
-            let fresh = Self.days()
-            week = fresh
-            if !fresh.contains(where: { $0.sent == day }) { day = nil }
-        }
-    }
-
-    /// Today, until "Earlier?" opens the week as tiles.
-    @ViewBuilder private var when: some View {
-        if let week {
-            VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                Text("When").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: NudgeSpace.s), count: 3),
-                    spacing: NudgeSpace.s
-                ) {
-                    ForEach(week, id: \.words) { option in
-                        ChoicePill(option.words, selected: day == option.sent) { day = option.sent }
-                    }
-                }
-            }
-        } else {
-            NudgeField("When") {
-                HStack {
-                    Text("Today")
-                    Spacer(minLength: NudgeSpace.s)
-                    NudgeButton("Earlier?", kind: .quiet) { week = Self.days() }
-                }
-            }
+            guard !failed else { return }
+            today = Self.today()
+            if let picked = day, !EarlierDay.before(today).contains(picked) { day = nil }
         }
     }
 
@@ -115,30 +88,6 @@ struct CaughtUpSheet: View {
         }
     }
 
-    /// A day you can pick: its words on the tile and what's sent (nil for today, which the server fills in).
-    struct Day: Equatable {
-        let words: String
-        let sent: String?
-    }
-
-    /// Today and the six days before ("Today", "Yesterday", "Mon 7" …), newest first. `earliest` ("YYYY-MM-DD", the
-    /// day the friend was added) leaves out the days before it; the API doesn't send that day yet, so it's nil for now.
-    /// Gregorian, in the phone's time zone, which HomeView sends as your account's each time Nudge comes to the front.
-    static func days(from today: Date = .now, earliest: String? = nil) -> [Day] {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = .current
-        let short = DateFormatter()
-        short.calendar = gregorian
-        short.timeZone = .current
-        short.locale = Locale(identifier: "en_US_POSIX")
-        short.dateFormat = "EEE d"
-        return (0...6).compactMap { back in
-            guard let date = gregorian.date(byAdding: .day, value: -back, to: today),
-                let sent = BreakSheet.until(-back, from: today)
-            else { return nil }
-            if let earliest, sent < earliest { return nil }
-            let words = back == 0 ? "Today" : back == 1 ? "Yesterday" : short.string(from: date)
-            return Day(words: words, sent: back == 0 ? nil : sent)
-        }
-    }
+    /// Nudge's today, which starts at 3 AM; saved as today, it's sent without a day and the server fills in its own.
+    static func today(from now: Date = .now) -> String { NudgeDay.of(now) }
 }
