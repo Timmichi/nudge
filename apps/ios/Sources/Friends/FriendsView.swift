@@ -13,6 +13,7 @@ struct FriendsView: View {
     let photos: ContactPhotos
     /// Everything that repeats, as Coming up last read it, for a friend's page to open on.
     let repeating: [RepeatItem]
+    let flame: FlameNow
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
@@ -78,7 +79,7 @@ struct FriendsView: View {
             if let sheet { sheetView(sheet) }
         }
         .navigationDestination(item: $opened) { id in
-            FriendPage(id: id, store: store, photos: photos, repeating: repeating)
+            FriendPage(id: id, store: store, photos: photos, repeating: repeating, flame: flame)
         }
     }
 
@@ -135,12 +136,12 @@ struct FriendsView: View {
                     problem = nil
                     withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: plainName(friend.name)) }
                 }, close: close)
-        case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
+        case .rhythm(let friend): RhythmSheet(friend: friend, store: store, flame: flame, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
         case .takeBreak(let friend):
-            BreakSheet(friend: friend, store: store, taken: { breakShown = false }, close: close)
-        case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, close: close)
+            BreakSheet(friend: friend, store: store, flame: flame, taken: { breakShown = false }, close: close)
+        case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, flame: flame, close: close)
         }
     }
 

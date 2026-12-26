@@ -65,15 +65,17 @@ private struct FriendSheetFrame<Content: View>: View {
 struct RhythmSheet: View {
     let friend: FriendItem
     let store: FriendsStore
+    let flame: FlameNow
     let close: () -> Void
     @State private var days: Int?
     @State private var choices: [RhythmChoice]?
     /// The choices couldn't be read (offline, or the server said no): the rule in general instead.
     @State private var unread = false
 
-    init(friend: FriendItem, store: FriendsStore, close: @escaping () -> Void) {
+    init(friend: FriendItem, store: FriendsStore, flame: FlameNow, close: @escaping () -> Void) {
         self.friend = friend
         self.store = store
+        self.flame = flame
         self.close = close
         // A rhythm waiting for the next catch-up is the one you chose last, so it starts picked.
         _days = State(initialValue: friend.nextRhythm ?? friend.rhythmDays)
@@ -86,8 +88,10 @@ struct RhythmSheet: View {
         ) {
             RhythmPicker(days: $days)
             if let line {
-                ResultLine(line.title, detail: line.detail, systemImage: line.systemImage)
+                ResultLine(line.title, detail: line.detail ?? cost, systemImage: line.systemImage)
                     .animation(nil, value: line)
+            } else if unread, let cost {
+                ResultLine(cost, systemImage: "flame")
             } else if unread {
                 ResultLine("More often starts now; less often after your next catch-up.")
             }
@@ -103,6 +107,12 @@ struct RhythmSheet: View {
 
     /// The friend as the list has them now, which may be newer than when the sheet opened.
     private var current: FriendItem { store.all.first { $0.id == friend.id } ?? friend }
+
+    /// What picking No rhythm costs your flame; nil when they have none already.
+    private var cost: String? {
+        guard days == nil, (current.nextRhythm ?? current.rhythmDays) != nil else { return nil }
+        return FlameWarning.words(for: current, flame: flame)
+    }
 
     /// What Save would do with the choice picked; nil until the choices are read.
     private var line: RhythmLine.Words? {
@@ -228,11 +238,12 @@ struct EditFriendSheet: View {
     }
 }
 
-/// Take a break (specs/003-friends): no nudges, the rhythm stops, pips stay as they are; they wait folded at the bottom
-/// of the list.
+/// Take a break (specs/003-friends): no nudges and no due day; they wait folded at the bottom of the list. From a friend
+/// who is due or late it puts your flame out, and the sheet says so.
 struct BreakSheet: View {
     let friend: FriendItem
     let store: FriendsStore
+    let flame: FlameNow
     /// After the server took the break, before the sheet closes.
     var taken: () -> Void = {}
     let close: () -> Void
@@ -252,10 +263,10 @@ struct BreakSheet: View {
                 ChoiceCard(option.title, selected: length == option.days) { length = option.days }
             }
             Text(
-                "No nudges and no rhythm while you're on a break, and their pips stay as they are. Everything else is "
-                    + "kept, and only you can see it."
+                "No nudges and no due days while you're on a break. Everything else is kept, and only you can see it."
             )
             .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            if let cost = FlameWarning.words(for: friend, flame: flame) { ResultLine(cost, systemImage: "flame") }
         }
     }
 
@@ -279,6 +290,7 @@ struct BreakSheet: View {
 struct RemoveFriendSheet: View {
     let friend: FriendItem
     let store: FriendsStore
+    let flame: FlameNow
     let close: () -> Void
 
     var body: some View {
@@ -291,6 +303,7 @@ struct RemoveFriendSheet: View {
                     + "Settings → Recently deleted for 30 days, and you can bring them back from there. Your stars stay."
             )
             .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            if let cost = FlameWarning.words(for: friend, flame: flame) { ResultLine(cost, systemImage: "flame") }
         }
     }
 

@@ -40,6 +40,31 @@ import Testing
         #expect(friend(late, onBreak: .init(until: "2027-01-11")).rowLine == "2 days late")
     }
 
+    // Their page's line (board "Leo's page"). Break: how often left out, or a late friend shown a day that passed.
+    @Test func thePageSaysHowOftenAndHowLate() {
+        #expect(
+            friend(.init(tag: .drifting, daysLate: 1, dueOn: "2026-12-30"), rhythm: 14).pageLine
+                == "Every 2 weeks · 1 day late")
+        #expect(friend(.init(tag: .due, dueOn: "2026-12-31")).pageLine == "Every week · due today")
+        #expect(friend(.init(tag: .caughtUp, dueOn: "2027-01-05")).pageLine == "Every week · due Tue, Jan 5")
+        #expect(
+            friend(.init(tag: .onBreak), onBreak: .init(until: "2027-01-11")).pageLine == "Back Mon, Jan 11")
+        #expect(friend(nil).pageLine == "Rhythm due Jan 5")
+    }
+
+    // Break: "13 of 16" the wrong way round, "0 of 0" shown to a new friend, or an older server's friend not loading.
+    @Test func readsOnTimeAndStars() async {
+        let friends = [
+            Self.json(#""onTime":{"good":13,"of":16},"stars":240,"#),
+            Self.json(#""onTime":{"good":0,"of":0},"stars":0,"#),
+            Self.json(""),
+        ]
+        let store = Self.store(friends)
+        await store.load()
+        #expect(store.all.map(\.onTime) == [.init(good: 13, of: 16), nil, nil])
+        #expect(store.all.map(\.stars) == [240, 0, nil])
+    }
+
     // Break: an empty line under a friend with no rhythm, or on a server that doesn't send the tag yet.
     @Test func withNoDayTheServersLineShows() {
         #expect(friend(.init(tag: .caughtUp), rhythm: nil, status: "No rhythm").rowLine == "No rhythm")
@@ -55,14 +80,18 @@ import Testing
         let friends =
             rows.map { Self.json(#""standing":{"tag":"\#($0.0)","daysLate":\#($0.1),"dueOn":null},"#) }
             + [Self.json("")]
-        let store = FriendsStore(
+        let store = Self.store(friends)
+        await store.load()
+        #expect(store.all.map(\.standing) == rows.map { FriendStanding(tag: $0.2, daysLate: $0.1) } + [nil])
+    }
+
+    private static func store(_ friends: [String]) -> FriendsStore {
+        FriendsStore(
             api: APIClient.make(
                 config: appConfig(apiBaseURL: "https://api.example.com"),
                 transport: StubTransport(
                     json: #"{"groups":[{"group":"needs_you","friends":[\#(friends.joined(separator: ","))]}]}"#),
                 accessToken: { realToken }))
-        await store.load()
-        #expect(store.all.map(\.standing) == rows.map { FriendStanding(tag: $0.2, daysLate: $0.1) } + [nil])
     }
 
     private static func json(_ standing: String) -> String {
