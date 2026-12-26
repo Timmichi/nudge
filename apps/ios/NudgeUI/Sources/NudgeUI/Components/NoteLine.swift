@@ -23,7 +23,7 @@ public struct NoteLine<Words: View>: View {
     ///   - dates: code's reading of the date words, in the line's order.
     ///   - addSpot: when the "+" that adds a tag shows.
     ///   - offersSplit: shows Split into lines under the chips. The screen decides: only a line of more than one
-    ///     sentence with a "Who?" or more than 2 people (spec 015, item 8; board "Split into lines", 2026-12-21).
+    ///     sentence with a "Who?" and someone else on it (spec 015, item 8; board "Split into lines", 2026-12-21).
     ///   - act: what a tap in a menu, or on the add spot, asks for; nil draws the same chips with no menus, as the
     ///     snapshot test needs, since menus aren't drawn off screen.
     public init(

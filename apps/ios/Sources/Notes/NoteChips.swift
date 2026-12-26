@@ -20,9 +20,10 @@ import NudgeUI
                 case .friend, .me, .unsure: false
                 }
             }
-            let people = tags.filter { if case .friend = $0.kind { true } else { false } }.count
-            // Split into lines: more than one sentence, with a "Who?" or more than 2 people (spec 015, item 8).
-            let split = (who || people > 2) && NotePageStore.sentences(line.text).count > 1
+            let people = tags.filter { if case .me = $0.kind { false } else { true } }.count
+            // Split into lines, only when it's unclear who a sentence is about: more than one sentence, a "Who?", and
+            // someone else on the line too (spec 015, item 8).
+            let split = who && people > 1 && NotePageStore.sentences(line.text).count > 1
             return NoteLineChips(id: line.id, tags: tags, dates: dates([line]), offersSplit: split)
         }
     }

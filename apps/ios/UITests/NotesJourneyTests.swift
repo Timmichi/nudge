@@ -5,8 +5,8 @@ import XCTest
 /// reading call needs the Anthropic key and isn't part of it.
 final class NotesJourneyTests: XCTestCase {
     // Break: ＋ Note not opening a blank page, "Saved" never showing, a page left empty leaving a row, a second note the
-    // same day landing in the first, a date or tag menu not reaching the server, Split into lines with no Undo, or a
-    // deleted note not coming back.
+    // same day landing in the first, a date or tag menu not reaching the server, a line about three clear friends offering
+    // Split into lines, or a deleted note not coming back.
     @MainActor
     func testWritingNotes() {
         let app = XCUIApplication()
@@ -47,16 +47,12 @@ final class NotesJourneyTests: XCTestCase {
         XCTAssertLessThan(dinner.frame.minY, job.frame.minY, "The newest note should come first")
         attachScreenshot(named: "3-two-notes")
 
-        // On its own page, three people and two sentences: Split into lines, then Undo.
+        // On its own page, three friends and two sentences, and it's clear who each is: nothing to split.
         dinner.tap()
-        let split = app.buttons["Split into lines"].firstMatch
-        XCTAssertTrue(split.waitForExistence(timeout: 10), "A line about 3 people should offer Split into lines")
+        XCTAssertTrue(app.buttons["About June"].waitForExistence(timeout: 10), "The line should show who it's about")
+        XCTAssertFalse(app.buttons["Split into lines"].exists, "A line about 3 clear friends has nothing to split")
         attachScreenshot(named: "4-note")
-        split.tap()
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The split should show Undo")
-        undo.tap()
-        XCTAssertTrue(split.waitForExistence(timeout: 10), "Undo should put the line back")
 
         // The guessed date: That's right takes the "?" away.
         let week = app.buttons.matching(
@@ -102,6 +98,39 @@ final class NotesJourneyTests: XCTestCase {
         attachScreenshot(named: "7-swiped")
         undo.tap()
         XCTAssertTrue(dinner.waitForExistence(timeout: 10), "Undo should bring the swiped note back")
+    }
+
+    // Four lines of more than one sentence, in the sample notes (no server), where a line that says "He" gets a "Who?".
+    // Break: Split into lines on a line about one person or three clear friends, or missing where "he" isn't Priya; or a
+    // split with no Undo.
+    @MainActor
+    func testSplittingALine() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-notes", "-appearance", "light"]
+        app.launch()
+        newNote(app)
+        app.typeText("Sam got the job. He's also moving to New York. He's running a marathon.\n")
+        app.typeText("He got the job! Starts on Monday.\n")
+        app.typeText("Priya got the job. He then went to the store.\n")
+        app.typeText("Dinner with Priya, Noah and Leo on Friday. Leo is bringing pie.")
+        app.buttons["Done"].tap()
+        let note = row("Sam got the job", app)
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "Done should show the note in the list")
+        note.tap()
+
+        let splits = app.buttons.matching(NSPredicate(format: "label == 'Split into lines'"))
+        XCTAssertTrue(splits.firstMatch.waitForExistence(timeout: 10), "Priya and a \"Who?\" should offer it")
+        XCTAssertTrue(app.buttons["About Leo"].exists, "The last line should show who it's about")
+        attachScreenshot(named: "split-offered")
+        XCTAssertEqual(splits.count, 1, "Only that line should offer it")
+
+        splits.firstMatch.tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The split should show Undo")
+        XCTAssertTrue(splits.firstMatch.waitForNonExistence(timeout: 5), "Its lines have one sentence each")
+        attachScreenshot(named: "split-done")
+        undo.tap()
+        XCTAssertTrue(splits.firstMatch.waitForExistence(timeout: 10), "Undo should put the line back")
     }
 
     // A long list, in the sample notes (no server). Break: a row keeping every drag for its own swipe, so the list can't
