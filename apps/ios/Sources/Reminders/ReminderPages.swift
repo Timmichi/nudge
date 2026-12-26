@@ -133,7 +133,7 @@ struct ReminderPingTray: View {
     let remove: () -> Void
 
     var body: some View {
-        let ping = ReminderSheet.ping(edit, day: day)
+        let ping = edit.ping(day: day)
         PickerTray(
             title: edit.was == nil ? "Adding a ping" : "Changing a ping", detail: detail(ping), systemImage: "bell",
             height: PickerTray<EmptyView>.keyboardHeight, cancel: cancel, keep: keep

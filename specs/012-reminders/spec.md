@@ -167,27 +167,38 @@ and details he can see at a glance.
   between them:
   - the words: tap them to type; Return saves, and so does a tap outside the row. No bar floats over the keyboard. A
     tap on the page while typing only ends the typing: the tray stays open;
-  - the time: tap it for a small tray in the keyboard's place with the days from today to the reminder's day (at
-    most 7) and the time wheel, × and ✓; it changes the ping the row shows, and any other pings stay as they are. A
-    ping is never after its reminder's day, as on the card; a later day is the hold menu's Change the day, which
-    moves the pings with it. On one with no ping, the day in its quiet line opens the same tray, and ✓ adds a ping
-    at that time;
+  - when it's due and when it pings: tap that part of the line for "Due day and pings" ("The due day tray" below);
   - who it's for: tap the name or face for the same small tray with Me and your friends' faces;
   - the details: tap the note mark, then the words in the bubble to change them; Done saves. One with none gets them
     from Add details in its hold menu: the empty bubble opens with the keyboard.
   A small pencil ends the quiet line ("Due today · Just me ✎", after the note mark when there is one): it opens the
   reminder's whole card over the tray, for more than one quick change (Tim, 2026-12-22). A swipe that starts on it
   only swipes.
-  Moved to another day from its row, the pill has Undo, as New day's has (Tim, 2026-12-23). Undo gives back the old day
+  Its due day or pings changed from its row, the pill has Undo, as New day's has (Tim, 2026-12-23). Undo gives back the old day
   and the pings not sent yet, also when the old day has gone by: "Return the library book" pinged Tue at 5 PM and is
   moved on Wed to Thu; Undo puts it back on Tue, "Pinged Tue 5 PM" showing again. It takes back the last change only:
-  moved to Thu, then to Fri, Undo gives back Thu. The pencil, the time or Change the day tapped while an Undo is on its
+  moved to Thu, then to Fri, Undo gives back Thu. The pencil, the due day or Change the day tapped while an Undo is on its
   way opens once Today shows the day it put back, so a ping is never picked for the day it has just left. If the Undo
   didn't go through, nothing opens: the pill says so. Make it a promise and a reminder tapped in Coming up wait the same
-  way. Undo tapped while its time or day is being picked closes the small tray, with nothing sent.
+  way. Undo tapped with "Due day and pings" open for it closes the small tray, with nothing sent.
   Holding a row still offers Make it a promise, Done, Edit (the words, in the row), Add details (with none yet),
-  Change the day (the same small tray, with no time wheel; the pings move with the day) and Delete. The hint reads "Tap the
+  Change the day (the same "Due day and pings") and Delete. The hint reads "Tap the
   words to change them · swipe right when done".
+- **The due day tray** (Tim, 2026-12-23): a small tray in the keyboard's place, "Due day and pings" with the reminder's
+  words under it. The due part is a day, with no time; the time belongs to a ping. The row above it is lit, stays where
+  it is, and shows each change as you make it. Nothing is sent until ✓; × puts everything back.
+  - **Due:** today and the next 4 days, and More… for the month: the same tray glides up to fit it, then back down. A
+    later day takes the last tile, so there are always 5. No day yet is beside the label. One whose day has gone by
+    opens on today, so ✓ does what the tray shows.
+  - **Pings:** the card's own rows ("Pings you that day at 6 PM"), then Another ping, or Add a ping. Many scroll. The
+    card's rules hold ("The day and its pings"): another due day moves the pings with it, at the same time and just as
+    early; one that would be in the past is left off, and the rows show it gone before you tap ✓; none is after the due
+    day; No day yet has no pings.
+  - **A ping** opens in the same place and at the same height, "Changing a ping": how early, the time, Remove this ping.
+    Its ✓ goes back to the due day with the change shown; its × puts back only that ping.
+  - Under the title, once something changed: "Thu, Nov 26 · was today", or with the same day "Pings 9 PM · was 6 PM".
+  - Saved, the pill says "Moved to Thu, Nov 26" and "Pings you Wed at 6 PM"; with the same day, "Pings you today at 9
+    PM" and the reminder's words.
 - **The tray stays open until you close it** (Tim, 2026-12-21: "the reminders tab closes too easily"). It closes on
   its own close, the reminders button, a tap on the page, another tab, another day, holding a bubble, the action bar
   or ＋ Note. Undo on the pill leaves it open, with the reminder back in it. A card opened from a row, the tray's + or ＋
