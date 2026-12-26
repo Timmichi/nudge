@@ -29,6 +29,8 @@ export interface Before extends Record<string, unknown> {
   // A one-tap promise's nudge as it was, by column, and its friends' last catch-up and rhythm due day then.
   nudge?: Record<string, unknown>;
   friends?: string;
+  // The "Catch up with Leo" that took the promised one's place (nudges/due-bubble.ts), or null.
+  dueBubble?: string | null;
   // A move's reminder: its pings not sent yet and its row on or off, before Move it too (specs/012-reminders).
   reminder?: PingsBefore;
 }
@@ -56,13 +58,24 @@ async function recatchUp(db: Db, userId: string, friendIds: string[]): Promise<v
 // A one-tap promise taken back (specs/011-one-tap-promise): the same nudge returns, every column the promise wrote
 // put back and each row's promised_on with it. Nothing was earned, so nothing is paid back. False, and nothing
 // written, once the promise was edited since (even back to how it was) or a catch-up with a friend on it renewed
-// their rhythm since.
+// their rhythm since, or the "Catch up with Leo" that took its place was answered since.
 async function unpromise(db: Db, userId: string, bubble: YourBubble, old: Before, updatedAt: string | null): Promise<boolean> {
   // A change row without the nudge as it was can't give it back.
   if (old.nudge === undefined) return false;
   const now = await db.query<{ updated_at: string }>("select updated_at::text from bubbles where id = $1", [bubble.id]);
   if (now.rows[0]?.updated_at !== updatedAt) return false;
   if ((await friendRhythms(db, userId, bubble)) !== old.friends) return false;
+  if (old.dueBubble != null) {
+    // The key goes from the bubble that took its place back to this one.
+    const gone = await db.query<{ nudge_key: string }>(
+      `delete from bubble_members p using bubbles b where b.id = p.bubble_id and p.bubble_id = $1 and p.user_id = $2
+         and p.state = 'open' and b.kind = 'nudge' returning p.nudge_key`,
+      [old.dueBubble, userId],
+    );
+    const key = gone.rows[0]?.nudge_key;
+    if (key === undefined) return false;
+    await db.query("update bubble_members set nudge_key = $3 where bubble_id = $1 and user_id = $2", [bubble.id, userId, key]);
+  }
   const sets = PROMISED_COLUMNS.map((column) => `${column} = r.${column}`).join(", ");
   await db.query(`update bubbles b set ${sets} from jsonb_populate_record(null::bubbles, $2::jsonb) r where b.id = $1`, [
     bubble.id,

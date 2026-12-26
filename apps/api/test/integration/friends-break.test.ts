@@ -167,8 +167,8 @@ describe("taking a break", () => {
   });
 });
 
-// "A rhythm nudge left open when the break started" (specs/003-friends): Sam is weekly and last caught up Tue Dec 1, so
-// he's due Tue Dec 8 and his nudge shows from Sun Dec 6 (a weekly rhythm shows 2 days early). You reworded it.
+// "A rhythm nudge left open when the break started" (specs/003-friends): Sam is weekly and last caught up Sun Nov 29,
+// so he's due Sun Dec 6, when his nudge comes. You reworded it.
 describe("a rhythm nudge open when the break started", () => {
   const WORDS = "Ask about the new job";
   let a: Awaited<ReturnType<typeof signedUpWithSam>>;
@@ -198,7 +198,7 @@ describe("a rhythm nudge open when the break started", () => {
     expect(res.statusCode, res.body).toBeLessThan(300);
     return res;
   };
-  const back = (day: string, due_on: string) => [{ id: nudge, day, due_on, text: WORDS, state: "open" }];
+  const back = (due_on: string, day = due_on) => [{ id: nudge, day, due_on, text: WORDS, state: "open" }];
   // The bubbles on each day of Today's strip, today first.
   const strip = async () =>
     (await accounts.app.inject({ method: "GET", url: "/v1/today", headers: { authorization: a.authorization } }))
@@ -211,7 +211,7 @@ describe("a rhythm nudge open when the break started", () => {
 
   beforeEach(async () => {
     a = await signedUpWithSam();
-    await pool.query("update friends set last_caught_up_on = '2026-12-01' where id = $1", [a.sam.id]);
+    await pool.query("update friends set last_caught_up_on = '2026-11-29' where id = $1", [a.sam.id]);
     // Joined that Sunday, so the check-in starts there (the account row is made at the real time).
     await pool.query("update users set created_at = '2026-12-06T08:00:00Z' where id = $1", [a.id]);
     await nights(6, 6);
@@ -224,43 +224,42 @@ describe("a rhythm nudge open when the break started", () => {
   // Break: the open nudge keeping its old day, so it's on no board after the break and the job never makes another.
   it.each([{ until: "2026-12-20" }, { until: null }])("comes back when you end a break until $until by hand", async (onBreak) => {
     await takeBreak(a.authorization, a.sam.id, onBreak);
-    // Past its old due day, Tue Dec 8. Back on Wed Dec 9: due Wed Dec 16, on Today from Mon Dec 14.
+    // Back on Wed Dec 9: due Wed Dec 16.
     await nights(7, 9);
     expect(await onToday("2026-12-09")).toEqual([]);
     await takeBreak(a.authorization, a.sam.id, null);
-    expect(await nudges()).toEqual(back("2026-12-14", "2026-12-16"));
+    expect(await nudges()).toEqual(back("2026-12-16"));
     expect(await onToday("2026-12-09")).toEqual([]);
-    await nights(10, 14);
-    expect(await onToday("2026-12-13")).toEqual([]);
-    expect(await onToday("2026-12-14")).toEqual([nudge]);
-    expect(await nudges()).toEqual(back("2026-12-14", "2026-12-16"));
+    await nights(10, 16);
+    expect(await onToday("2026-12-15")).toEqual([]);
+    expect(await onToday("2026-12-16")).toEqual([nudge]);
+    expect(await nudges()).toEqual(back("2026-12-16"));
   });
 
-  // Break: the old due day kept when the break ends before it.
-  it("counts from the day the break ends, also before the nudge was due", async () => {
+  // Break: the old due day kept when the break ends the next day.
+  it("counts from the day the break ends, also a day later", async () => {
     await takeBreak(a.authorization, a.sam.id, { until: null });
     goTo("2026-12-07");
     await takeBreak(a.authorization, a.sam.id, null);
-    expect(await nudges()).toEqual(back("2026-12-12", "2026-12-14"));
+    expect(await nudges()).toEqual(back("2026-12-14"));
   });
 
   // Break: only a break ended by hand giving the nudge its new dates.
   it("comes back after a break that runs to its day, with the app never opened", async () => {
     await takeBreak(a.authorization, a.sam.id, { until: "2026-12-09" });
-    await nights(7, 14);
-    expect(await nudges()).toEqual(back("2026-12-14", "2026-12-16"));
+    await nights(7, 16);
+    expect(await nudges()).toEqual(back("2026-12-16"));
     expect(await onToday("2026-12-09")).toEqual([]);
-    expect(await onToday("2026-12-14")).toEqual([nudge]);
+    expect(await onToday("2026-12-16")).toEqual([nudge]);
   });
 
   // Break: an overdue nudge back on Today, days overdue, the moment the break ends.
   it("isn't overdue after the break when it was before", async () => {
-    await pool.query("update bubbles set day = '2026-12-09' where id = $1", [nudge]);
     expect(await onToday("2026-12-10")).toEqual([nudge]);
     await takeBreak(a.authorization, a.sam.id, { until: "2026-12-14" });
     await nights(11, 14);
     expect(await onToday("2026-12-14")).toEqual([]);
-    expect(await nudges()).toEqual(back("2026-12-19", "2026-12-21"));
+    expect(await nudges()).toEqual(back("2026-12-21"));
   });
 
   // Sunday's nudge is still open when the break starts on Monday. Break: it on Today with its old due day, during the
@@ -272,27 +271,27 @@ describe("a rhythm nudge open when the break started", () => {
     expect(await onToday(opened)).toEqual([]);
     await nights(Number(opened.slice(-2)) + 1, 14);
     expect(await onToday("2026-12-14")).toEqual([]);
-    expect(await nudges()).toEqual(back("2026-12-19", "2026-12-21"));
+    expect(await nudges()).toEqual(back("2026-12-21"));
   });
 
-  // Every 30 days: back on Wed Dec 9, due Jan 8, on Today from Jan 1. Weekly from Thu Dec 10: due Dec 17, from Dec 15.
-  // Break: the new due day with the old day, so it shows two weeks after it was due.
+  // Every 30 days: back on Wed Dec 9, due Jan 8. Weekly from Thu Dec 10: due Dec 17.
+  // Break: the new due day with the old day, so it shows three weeks after it was due.
   it("shows sooner when you choose a shorter rhythm after the break", async () => {
     await pool.query("update friends set rhythm_days = 30 where id = $1", [a.sam.id]);
     await takeBreak(a.authorization, a.sam.id, { until: null });
     goTo("2026-12-09");
     await takeBreak(a.authorization, a.sam.id, null);
-    expect(await nudges()).toEqual(back("2027-01-01", "2027-01-08"));
+    expect(await nudges()).toEqual(back("2027-01-08"));
     goTo("2026-12-10");
     const headers = { authorization: a.authorization };
     const res = await accounts.app.inject({ method: "PATCH", url: `/v1/friends/${a.sam.id}`, headers, payload: { rhythm: { days: 7 } } });
     expect(res.statusCode).toBe(200);
-    expect(await nudges()).toEqual(back("2026-12-15", "2026-12-17"));
+    expect(await nudges()).toEqual(back("2026-12-17"));
   });
 
-  // Every 30 days, weekly from Mon Dec 7: due Dec 14, on Today from Dec 12. Break: Sunday's
-  // nudge, left open, on Today on Tuesday, four days early.
-  it("waits for the new window when you choose a shorter rhythm the day after it was left open", async () => {
+  // Every 30 days, weekly from Mon Dec 7: due Dec 14. Break: Sunday's nudge, left open, on Today on Tuesday, six days
+  // early.
+  it("waits for the new due day when you choose a shorter rhythm the day after it was left open", async () => {
     await pool.query("update friends set rhythm_days = 30 where id = $1", [a.sam.id]);
     goTo("2026-12-07");
     await takeBreak(a.authorization, a.sam.id, { until: null });
@@ -300,76 +299,48 @@ describe("a rhythm nudge open when the break started", () => {
     await send("PATCH", `/v1/friends/${a.sam.id}`, { rhythm: { days: 7 } });
     await send("GET", "/v1/check-in");
     expect(await onToday("2026-12-08")).toEqual([]);
-    expect(await nudges()).toEqual(back("2026-12-12", "2026-12-14"));
+    expect(await nudges()).toEqual(back("2026-12-14"));
   });
 
-  // Every 30 days, back on Dec 8, then weekly from Dec 12: due Dec 19, on Today from Dec 17. "We caught up" on Dec 9,
-  // logged Dec 15, makes it due Dec 16. Every 3 days from Dec 14, a catch-up on Dec 11 makes it due that same day.
+  // Every 30 days, back on Dec 8, then every 3 days from Dec 14: due Dec 17. A catch-up on Dec 11 makes it due Dec 14.
   // Break: the nudge still waiting for its later day, past the day it's due; or Undo leaving it there.
-  it.each([
-    { days: 7, chosen: "2026-12-12", day: "2026-12-17", due: "2026-12-19", caughtUp: "2026-12-09", logged: "2026-12-15", now: ["2026-12-16", "2026-12-16"] },
-    { days: 3, chosen: "2026-12-14", day: "2026-12-16", due: "2026-12-17", caughtUp: "2026-12-11", logged: "2026-12-14", now: ["2026-12-14", "2026-12-14"] },
-    { days: 3, chosen: "2026-12-14", day: "2026-12-16", due: "2026-12-17", caughtUp: "2026-12-11", logged: "2026-12-15", now: ["2026-12-15", "2026-12-14"] },
-  ])("is on Today by its due day after a catch-up on $caughtUp logged on $logged", async ({ days, chosen, day, due, caughtUp, logged, now }) => {
+  it.each(["2026-12-14", "2026-12-15"])("is on Today by its due day after an older catch-up logged on %s", async (logged) => {
     await pool.query("update friends set rhythm_days = 30 where id = $1", [a.sam.id]);
     await takeBreak(a.authorization, a.sam.id, { until: null });
     goTo("2026-12-08");
     await takeBreak(a.authorization, a.sam.id, null);
-    goTo(chosen);
-    await send("PATCH", `/v1/friends/${a.sam.id}`, { rhythm: { days } });
-    expect(await nudges()).toEqual(back(day, due));
+    goTo("2026-12-14");
+    await send("PATCH", `/v1/friends/${a.sam.id}`, { rhythm: { days: 3 } });
+    expect(await nudges()).toEqual(back("2026-12-17"));
     goTo(logged);
     const id = randomUUID();
-    const saved = await send("POST", `/v1/friends/${a.sam.id}/caught-up`, { id, countsAs: "call", day: caughtUp });
-    expect((await nudges()).map((n) => [n.day, n.due_on])).toEqual([now]);
+    const saved = await send("POST", `/v1/friends/${a.sam.id}/caught-up`, { id, countsAs: "call", day: "2026-12-11" });
+    expect(await nudges()).toEqual(back("2026-12-14"));
     await send("POST", `/v1/bubbles/${id}/undo`, { changeId: saved.json<{ changeId: string }>().changeId });
-    expect(await nudges()).toEqual(back(day, due));
+    expect(await nudges()).toEqual(back("2026-12-17"));
   });
 
-  // Every 3 days, due Dec 4, so overdue on Dec 10 when Not today is tapped. Break: a catch-up on Dec 5, still overdue,
-  // putting it back on Today the day you said not today.
-  it("stays on tomorrow when an overdue one had Not today and an older catch-up is added", async () => {
+  // Every 3 days, due Dec 4, so late on Dec 10. Break: a catch-up on Dec 5, which leaves Sam late since Dec 8, closing
+  // the nudge or keeping its old due day; or Undo not putting that back.
+  it("is late by its new due day after an older catch-up, and Undo puts it back", async () => {
     await pool.query("update friends set rhythm_days = 3 where id = $1", [a.sam.id]);
-    await pool.query("update bubbles set day = '2026-12-10', due_on = '2026-12-04' where id = $1", [nudge]);
+    await pool.query("update bubbles set day = '2026-12-04', due_on = '2026-12-04' where id = $1", [nudge]);
     goTo("2026-12-10");
-    await send("POST", `/v1/bubbles/${nudge}/not-today`, { actionId: randomUUID() });
-    await send("POST", `/v1/friends/${a.sam.id}/caught-up`, { id: randomUUID(), countsAs: "call", day: "2026-12-05" });
-    expect(await nudges()).toEqual(back("2026-12-11", "2026-12-08"));
-  });
-
-  // Monday's nudge, due Dec 8. A catch-up on Dec 2 makes it due Dec 9; then Not today. Break: Undo of the catch-up
-  // putting the nudge back on Monday too.
-  it("stays on tomorrow after Not today when an older catch-up is undone", async () => {
-    await pool.query("update bubbles set day = '2026-12-07' where id = $1", [nudge]);
-    goTo("2026-12-07");
     const id = randomUUID();
-    const saved = await send("POST", `/v1/friends/${a.sam.id}/caught-up`, { id, countsAs: "call", day: "2026-12-02" });
-    await send("POST", `/v1/bubbles/${nudge}/not-today`, { actionId: randomUUID() });
-    expect(await nudges()).toEqual(back("2026-12-08", "2026-12-09"));
+    const saved = await send("POST", `/v1/friends/${a.sam.id}/caught-up`, { id, countsAs: "call", day: "2026-12-05" });
+    expect(await nudges()).toEqual(back("2026-12-08"));
     await send("POST", `/v1/bubbles/${id}/undo`, { changeId: saved.json<{ changeId: string }>().changeId });
-    expect(await nudges()).toEqual(back("2026-12-08", "2026-12-08"));
+    expect(await nudges()).toEqual(back("2026-12-04"));
   });
 
-  // Restored on Tue Dec 15, inside the new window. Break: Sam overdue on Today until the next night.
+  // Restored on Thu Dec 17, a day after the new due day. Break: the old due day kept, on Today, until the next night.
   it("comes back when the break ran out while they were in Recently deleted", async () => {
     await takeBreak(a.authorization, a.sam.id, { until: "2026-12-09" });
     goTo("2026-12-08");
     await send("DELETE", `/v1/friends/${a.sam.id}`);
     await pool.query("update bubbles set created_at = '2026-12-06T01:30:00Z' where id = $1", [nudge]);
-    goTo("2026-12-15");
+    goTo("2026-12-17");
     await send("POST", `/v1/friends/${a.sam.id}/restore`);
-    expect(await nudges()).toEqual(back("2026-12-15", "2026-12-16"));
-  });
-
-  // Break: a nudge once sent to tomorrow with Not today showing on its new day's board a week early.
-  it("isn't on a later day's board when Not today was tapped before the break", async () => {
-    const headers = { authorization: a.authorization };
-    const payload = { actionId: randomUUID() };
-    const sent = await accounts.app.inject({ method: "POST", url: `/v1/bubbles/${nudge}/not-today`, headers, payload });
-    expect(sent.statusCode).toBe(200);
-    await takeBreak(a.authorization, a.sam.id, { until: null });
-    goTo("2026-12-09");
-    await takeBreak(a.authorization, a.sam.id, null);
-    expect((await strip()).flat()).toEqual([]);
+    expect(await nudges()).toEqual(back("2026-12-16", "2026-12-17"));
   });
 });

@@ -8,8 +8,8 @@ import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { allowAi } from "../support/consent.js";
 
 // The hourly run of the nightly job (specs/006-nudges "The nightly job and the AI") against the real database;
-// Anthropic and the clock are faked. Noah is weekly and added on Tue Dec 8 2026 in New York: due Tue Dec 15, so his
-// rhythm nudge shows from Sun Dec 13 (a weekly rhythm shows 2 days early, "The rules").
+// Anthropic and the clock are faked. Noah is weekly and added on Sun Dec 6 2026 in New York, so he's due Sun Dec 13,
+// when his rhythm nudge comes.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 const people: string[] = [];
 
@@ -28,11 +28,11 @@ async function person(): Promise<string> {
   return id;
 }
 
-// A weekly friend added at noon on Tue Dec 8 in New York.
+// A weekly friend added at noon on Sun Dec 6 in New York.
 async function weeklyFriend(userId: string, name = "Noah"): Promise<string> {
   const friend = await pool.query<{ id: string }>(
     `insert into friends (user_id, name, first_name, rhythm_days, created_at)
-     values ($1, $2, $2, 7, '2026-12-08T17:00:00Z') returning id`,
+     values ($1, $2, $2, 7, '2026-12-06T17:00:00Z') returning id`,
     [userId, name],
   );
   return friend.rows[0]?.id ?? "";
@@ -72,12 +72,12 @@ describe("the hourly run", () => {
     const noah = await weeklyFriend(a);
     const job = createNudgeMaker(pool, null);
 
-    // 1:05 AM Sun Dec 13 in New York: an hour from now is still Saturday's day, before his nudge shows.
+    // 1:05 AM Sun Dec 13 in New York: an hour from now is still Saturday's day, before he's due.
     await job.runNight(at("2026-12-13T06:05:00Z"), noWait, onError);
     expect(await nudgesOf(a)).toEqual([]);
     expect(await madeFor(a)).toBe("2026-12-12");
 
-    // 2:05 AM: an hour from now is Sunday, the day it shows from.
+    // 2:05 AM: an hour from now is Sunday, his due day.
     await job.runNight(at("2026-12-13T07:05:00Z"), noWait, onError);
     await job.runNight(at("2026-12-13T08:05:00Z"), noWait, onError);
     expect(await nudgesOf(a)).toEqual([{ key: `rhythm:${noah}`, day: "2026-12-13", text: "Send them a photo from your day" }]);
