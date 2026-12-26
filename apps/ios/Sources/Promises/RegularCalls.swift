@@ -191,6 +191,8 @@ extension RegularCalls {
         /// This date's pings, counted from its day.
         fileprivate let before: Set<Ping>
         fileprivate let after: Set<Ping>
+        /// How every date repeats from now on.
+        fileprivate let repeats: Change._repeatPayload?
 
         /// nil when a ping isn't from 7 days before to the day itself, all a repeat can hold.
         init?(_ was: ReminderItem, to fields: ReminderDraft) {
@@ -205,9 +207,13 @@ extension RegularCalls {
             if what != was.what { body.text = what }
             if details != was.details { body.details = details }
             if fields.friendId != was.friendId { body.friendIds = fields.friendId.map { [$0] } ?? [] }
-            body._repeat = fields.repeats.map { .init(value1: $0) }
-            // Sent as it is when only the pings changed: the answer has the repeat's own.
-            if before != after, body == Change() { body.text = what }
+            repeats = fields.repeats.map { .init(value1: $0) }
+            if before == after {
+                body._repeat = repeats
+            } else if body == Change() {
+                // Sent as it is when only the pings changed: the answer has the repeat's own.
+                body.text = what
+            }
         }
 
         /// Something every date gets. It ends the Undo of this one's new day on the server.
@@ -222,7 +228,7 @@ extension RegularCalls {
         _ api: Client, actionId: String, _ fields: ReminderDraft, repeats: Components.Schemas.RepeatInput,
         again: Bool, from was: ReminderItem? = nil
     ) async -> Saving.Answer<ReminderItem> {
-        let (day, asked) = (fields.happensOn ?? repeats.startsOn, fields.pings ?? [])
+        let (day, asked) = (fields.happensOn ?? repeats.startsOn, fields.pings ?? was?.pings ?? [])
         guard let pings = RemindChange(pings: asked).forEveryDate(day) else { return .refused("pings_out_of_reach") }
         let what = fields.what.trimmingCharacters(in: .whitespacesAndNewlines)
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -241,7 +247,7 @@ extension RegularCalls {
                     friendIds: friends, text: what, details: details, _repeat: .init(value1: repeats),
                     remind: .init(on: true, pings: pings)))
         }
-        // Until Today is read again.
+        // Until Today is read again. A new one has its repeat's id, since its dates aren't in the answer.
         return answer.map { made in
             ReminderItem(
                 id: was?.id ?? made.id, friendId: fields.friendId, what: what, details: details, day: day, pings: asked,
@@ -270,7 +276,9 @@ extension RegularCalls {
             let pings = Set(own ?? regular.time.map { [Ping(daysBefore: 0, time: $0)] } ?? [])
                 .subtracting(change.before.subtracting(change.after)).union(change.after.subtracting(change.before))
                 .sorted { ($1.daysBefore, $0.time) < ($0.daysBefore, $1.time) }
-            answer = await send(api, id: id, .init(remind: .init(on: !pings.isEmpty, pings: pings)))
+            // A new repeat goes with them: the server asks its pings whether today is still to come.
+            answer = await send(
+                api, id: id, .init(_repeat: change.repeats, remind: .init(on: !pings.isEmpty, pings: pings)))
             shown.pings = fields.pings ?? shown.pings
         }
         // Until Today is read again.

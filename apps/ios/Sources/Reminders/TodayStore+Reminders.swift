@@ -342,8 +342,10 @@ extension TodayStore {
         }
         if case .saved(let reminder) = answer {
             savedReminder(reminder)
-        } else if reminder.regularId != nil {
-            // Its new day goes first, and can have saved when the rest didn't.
+            // Read again when its card needs it.
+            if let id = reminder.regularId, fields.repeats != nil { repeats[id] = nil }
+        } else if reminder.regularId != nil || fields.repeats != nil {
+            // Its new day, or the repeat it starts, goes first and can have saved when the rest didn't.
             await load()
         }
         return answer

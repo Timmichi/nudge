@@ -299,7 +299,7 @@ enum ReminderCalls {
         case "no_ping": "Pick when to remind you."
         case "not_found": "That friend isn't on your list anymore. Tap × by their name, then save."
         case "not_open", "not_skippable": "That nudge was answered already. Save again to keep this as a reminder."
-        case "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
+        case "past_day", "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: "Couldn't save · Try again"
         }
     }

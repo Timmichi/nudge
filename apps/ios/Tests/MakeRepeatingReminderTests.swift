@@ -1,3 +1,4 @@
+import Foundation
 import NudgeUI
 import Testing
 
@@ -92,6 +93,66 @@ import Testing
             server.changes == [
                 #"PATCH /v1/regulars/g1 {"repeat":{"every":"week","startsOn":"2036-12-20","weekdays":[1,3]}}"#
             ])
+    }
+
+    // Every Tue and Thu at 9 AM made Every day at 8 PM, on Monday at 10 AM: tonight's still pings (from /code-review).
+    // Break: the new repeat sent before its ping, so the server counts today as passed at 9 AM and starts tomorrow.
+    @Test func aNewPickGoesWithItsNewPing() async throws {
+        let (store, server) = await StopRepeatingTests.store(
+            ChangeRepeatingReminderTests.board(),
+            then: [ChangeRepeatingReminderTests.rule, ChangeRepeatingReminderTests.rule])
+        let row = try #require(store.board?.reminders.first)
+        let fields = ReminderDraft(
+            what: row.what, happensOn: row.day, pings: [.init(day: Self.today, time: "20:00")],
+            repeats: Self.daily.sent(from: Self.today))
+        guard case .saved = await store.sendChange(row, to: fields) else {
+            Issue.record("not saved")
+            return
+        }
+        #expect(
+            server.changes == [
+                #"PATCH /v1/regulars/g1 {"text":"Take vitamins"}"#,
+                #"PATCH /v1/regulars/g1 {"remind":{"on":true,"pings":[{"daysBefore":0,"time":"07:00"},"#
+                    + #"{"daysBefore":0,"time":"20:00"}]},"#
+                    + #""repeat":{"endsOn":"2037-03-01","every":"day","startsOn":"2036-12-22"}}"#,
+            ])
+    }
+
+    // The repeat is there and the rest of the save isn't: Today shows it repeats, so a delete asks first (from
+    // /code-review). Break: the row as it was, and a delete that leaves every later date coming.
+    @Test func aRepeatThatSavedAloneShows() async throws {
+        let no = FakeServer.Answer.json(.badRequest, #"{"error":"bad_request"}"#)
+        let (store, _) = await StopRepeatingTests.store(
+            Self.board(), then: [Self.made, no, ChangeRepeatingReminderTests.board()])
+        let row = try #require(store.board?.reminders.first)
+        guard case .refused = await store.sendChange(row, to: Self.card, again: true) else {
+            Issue.record("saved")
+            return
+        }
+        #expect(store.board?.reminders.first?.repeats == "Every day")
+    }
+
+    // Changed to Mondays, the tray opens on Mondays (from /code-review). Break: it opens on Every day, and picking Every
+    // day again changes nothing.
+    @Test func theTrayOpensOnWhatWasSaved() async throws {
+        let mondays = ChangeRepeatingReminderTests.regular
+            .replacingOccurrences(of: #""every":"day""#, with: #""every":"week","weekdays":[1]"#)
+        func comingUp(_ regular: String) -> FakeServer.Answer {
+            .json(.ok, #"{"days":[],"months":[],"noDayYet":[],"repeating":[\#(regular)]}"#)
+        }
+        let (store, _) = await StopRepeatingTests.store(
+            ChangeRepeatingReminderTests.board(),
+            then: [
+                comingUp(ChangeRepeatingReminderTests.regular), ChangeRepeatingReminderTests.rule, comingUp(mondays),
+            ])
+        await store.readRepeats()
+        let row = try #require(store.board?.reminders.first)
+        let pick = RepeatPick(every: .week, weekdays: [1])
+        let fields = ReminderDraft(
+            what: row.what, happensOn: row.day, pings: row.pings, repeats: pick.sent(from: Self.today))
+        _ = await store.sendChange(row, to: fields)
+        let tray = await store.repeatEdit(of: "g1", words: "Every Mon", day: Self.today, times: [])
+        #expect(tray?.pick == pick)
     }
 
     // Opened again before the card is saved, the tray shows what you picked and still says what it was. Break: the pick

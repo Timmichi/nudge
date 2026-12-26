@@ -121,7 +121,7 @@ struct RepeatTray: View {
             }
         }
         .disabled(edit.saving)
-        // At the largest text its title has the bar's whole width, with × and ✓ under it.
+        // At the largest text its title stops growing, so it isn't cut beside × and ✓.
         .environment(\.editBarFits, true)
         // One piece as it slides: without this a last line that arrives on the way up is drawn where it'll end up.
         .geometryGroup()
