@@ -129,13 +129,16 @@ public struct BubbleView: View {
                             .opacity(bubble.asking ? 1 : 0)
                     }
                     .foregroundStyle(lines)
+                    .nudgeFadesUnderGlass()
             }
             // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
             Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
                 .opacity(bubble.asking ? 0.8 : 1)
+                .nudgeFadesUnderGlass()
             if let subline = bubble.subline {
                 Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
                     .foregroundStyle(lines)
+                    .nudgeFadesUnderGlass()
             }
             // A bubble that would add nothing shows no number at all, never "★ 0" (Tim, 2026-12-15).
             if bubble.stars > 0 {
@@ -146,6 +149,7 @@ public struct BubbleView: View {
                 .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
                 // Keeps its room while asking, so the bubble fills in at the size it has.
                 .opacity(bubble.asking ? 0 : 1)
+                .nudgeFadesUnderGlass()
             }
         }
         .multilineTextAlignment(.leading)

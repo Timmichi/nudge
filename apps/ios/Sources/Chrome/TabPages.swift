@@ -51,9 +51,16 @@ struct ComingUpTab: View, Equatable {
         ComingUpView(
             store: comingUp, photos: photos,
             friend: { id in friends.all.first { $0.id == id } },
+            today: { day },
             onOpen: { today.sheet = .card(.edit($0)) },
+            repeatCard: { item in
+                let people = item.friendIds.compactMap { id in friends.all.first { $0.id == id } }
+                return item.card(made: today.promises + comingUp.promises, friends: people, today: day)
+            },
             onOpenReminder: { today.editFromComingUp($0) })
     }
+
+    private var day: String { today.board?.days.first?.date ?? NudgeDay.of(.now) }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.comingUp === b.comingUp && a.friends === b.friends && a.today === b.today && a.photos === b.photos
@@ -63,6 +70,7 @@ struct ComingUpTab: View, Equatable {
 /// Friends' page.
 struct FriendsTab: View, Equatable {
     let friends: FriendsStore
+    let comingUp: ComingUpStore
     let today: TodayStore
     let photos: ContactPhotos
     /// The add-a-friend sheet, starting with a name (what was typed in search) or nothing.
@@ -70,7 +78,7 @@ struct FriendsTab: View, Equatable {
 
     var body: some View {
         FriendsView(
-            store: friends, photos: photos, onAdd: addFriend,
+            store: friends, photos: photos, repeating: comingUp.repeating, onAdd: addFriend,
             onPromise: { friend in
                 today.sheet = .card(
                     .new([.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open")]))
@@ -79,7 +87,7 @@ struct FriendsTab: View, Equatable {
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.friends === b.friends && a.today === b.today && a.photos === b.photos
+        a.friends === b.friends && a.comingUp === b.comingUp && a.today === b.today && a.photos === b.photos
     }
 }
 

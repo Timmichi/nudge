@@ -62,16 +62,15 @@ lines frames the same day ("looks good"). Builds on the note store from F6
   /recently-deleted/notes/:day` (Delete now); the hourly wipe deletes a page 30 days on, as for promises.
 - By note, for the running list: `GET /notes/list?friendId=&before=<note id>` → `{ notes: [{ id, day, version, lines }],
   more }`, 30 at a time, newest first; `GET /notes/one/:id`, and `PUT` with `{ version, lines }`, answering as `PUT /notes/:day` does. The app
-  makes a new note's id; its day is today. `DELETE /notes/one/:id`, `POST /notes/one/:id/restore` and `DELETE
+  makes a new note's id; its day is today, or `writtenOn` in the same `PUT` (optional, a date) when the words waited on
+  the phone since then. New lines get that day too, so the app sends lines typed on different days one day at a time. One still to come or over 30 days back counts as today. `DELETE /notes/one/:id`, `POST /notes/one/:id/restore` and `DELETE
   /recently-deleted/notes/one/:id` do as their by-day twins, and Recently deleted sends each note's id. The by-day routes stay for the app before the list, where a day means its
   first note.
 - `GET /notes/search?q=&friendId=&before=` and `GET /friends/:id/notes?before=` → `{ lines: [line + day], more }`:
   newest day first, 50 lines a page in whole days, lines holding every word typed in any case. `knows` (`{ facts: [{ …, by: "you" | "nudge" }], patterns, replaced: [{ lineId, text, until,
   byLineId }] }`, `by` who added the fact, for Undo, the 5 newest replaced facts, struck through) joins the
   friend's route in S6. `DELETE /friends/:id/patterns/:key` (S6).
-- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Into a page in Recently deleted they
-  answer 409 `in_recently_deleted`, as `PUT` does, and the app says "Today's note is in Recently deleted. Restore it
-  to add to it." with **Restore**.
+- `POST /notes/today/lines` and `/batch` stay, now writing to `note_lines`. Each call makes one new note, dated today.
 
 ## Saving and tagging
 

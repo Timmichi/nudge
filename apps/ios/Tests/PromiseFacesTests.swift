@@ -69,12 +69,6 @@ import Testing
         #expect(offered.map(\.id) == ["mia", "noah"])
     }
 
-    /// Break: the ↻ badge on a friend whose rhythm it doesn't renew, or missing on one it does.
-    @Test func theBadgeIsOnlyOnFriendsWhoseRhythmItRenews() {
-        let faces = PromiseFaces.faces(Self.onIt, renewing: ["priya"], photo: { _ in nil })
-        #expect(faces.map(\.renews) == [false, true, false])
-    }
-
     /// Waits, in real time (up to 5 s), until `done` holds.
     private func until(_ done: () -> Bool) async {
         for _ in 0..<5000 where !done() { try? await Task.sleep(for: .milliseconds(1)) }

@@ -63,6 +63,19 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeKnowsStates(), named: "nudge-knows-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The rows of that card with a one-line and a five-line fact and a pattern, then at the largest text. Break: words
+    /// touching a line between rows or the card's edge, or ↗ alone on a line.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func nudgeKnowsRows(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            NudgeKnowsRowStates(), named: "nudge-knows-rows-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func nudgeKnowsRowsLargestText() async throws {
+        try await assertSnapshot(
+            NudgeKnowsRowStates(), named: "nudge-knows-rows-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Everything Nudge knows, from the chat's menu (spec 010, "The menu"; board frame 6): short and long facts about you
     /// with ×, one row per friend with how many things and the newest; then nothing known yet. Break: a long fact cut
     /// short or pushed under its ×, "1 things", or an empty group's title showing.
@@ -120,6 +133,21 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NoteLineWhoStates(offersSplit: true), named: "note-line-split", .light)
     }
 
+    /// A line Nudge won't use (picture "Your notes are the truth", approved 2026-12-23), on a note's page and in the
+    /// list: lighter words, and under them a crossed-out eye with "Nudge won't use this". Break: the words as dark as
+    /// the lines beside them, a line through them, the mark off their left edge, or no eye.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func wontUseMark(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            WontUseMarkStates(), named: "wont-use-mark-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The marked line at the largest text size. Break: the mark's words cut short, or the eye left tiny beside them.
+    @Test func wontUseMarkLargestText() async throws {
+        try await assertSnapshot(
+            WontUseMarkStates(markedOnly: true), named: "wont-use-mark-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Who a new promise is for (`specs/014-quick-promise`, board frames 2 to 4): Me ringed, Me picked, two friends
     /// picked. Break: the ring or the check lost, Me not first, or the names under the faces gone.
     @Test(arguments: [ColorScheme.light, .dark])
@@ -160,6 +188,29 @@ struct NudgeUISnapshotTests {
     func closestFacesPicked(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ClosestFacesStates(.five), named: "closest-faces-picked-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The friend list on @ (Tim, 2026-12-23; board "Exploring · mention a friend with @", phones 1, 2, 5 and 10): 42
+    /// friends and 5, then one, two Sams and a long name, then the narrowest phone with little room. Break: no cut row to
+    /// show it scrolls, a tray taller than its friends or than its room, a Sam without his last name, or a long name
+    /// wrapping or running off the row.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func mentionList(_ scheme: ColorScheme) async throws {
+        let mode = scheme == .dark ? "dark" : "light"
+        try await assertSnapshot(MentionListStates(.many, scrolls: false), named: "mention-list-many-\(mode)", scheme)
+        try await assertSnapshot(MentionListStates(.few, scrolls: false), named: "mention-list-few-\(mode)", scheme)
+        try await assertSnapshot(MentionListStates(.small, scrolls: false), named: "mention-list-small-\(mode)", scheme)
+    }
+
+    /// The same list at the largest text size. Break: a name cut off at its top or bottom, two Sams that look the same, or
+    /// no cut row.
+    @Test func mentionListLargestText() async throws {
+        try await assertSnapshot(
+            MentionListStates(.few, scrolls: false), named: "mention-list-few-largest", .light,
+            typeSize: .accessibility5)
+        try await assertSnapshot(
+            MentionListStates(.small, scrolls: false), named: "mention-list-small-largest", .light,
+            typeSize: .accessibility5)
     }
 
     /// "Who else?" over a promise's rows (Tim, 2026-12-23; board "Exploring · everyone on a promise", phone 3), at their
@@ -247,10 +298,10 @@ struct NudgeUISnapshotTests {
             ChatHistoryStates(), named: "chat-history-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The chat's page (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
-    /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
-    /// soft page, the sky gone from behind it, the white thinned so ink soft drops under 4.5:1, or what's under
-    /// the page (maroon here) showing through it, as Today did in dark.
+    /// The chat's page (Tim, 2026-12-23: "nudge chat should be a hazy glass"): what's under it (maroon here) showing
+    /// through a thin white in light and a thin near-black in dark, with a bright edge, and Nudge's words in ink and a
+    /// change line in ink soft on it. The blur isn't in the picture: only a phone draws it. Break: the chat back on a
+    /// solid page, or the white or the black gone, so words are hard to read.
     @Test(arguments: [ColorScheme.light, .dark])
     func chatPage(_ scheme: ColorScheme) async throws {
         let lines = VStack(alignment: .leading, spacing: NudgeSpace.m) {
@@ -258,8 +309,10 @@ struct NudgeUISnapshotTests {
             Text("Moved to Sunday · Undo").foregroundStyle(NudgeColor.inkSoft)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(NudgeSpace.l)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 34, topTrailingRadius: 34)
         try await assertSnapshot(
-            lines.frame(height: 200).background { NudgeChatPage() }.background(NudgeColor.maroon),
+            lines.frame(height: 200).background { NudgeChatPage(shape: shape) }
+                .background(NudgeColor.maroon),
             named: scheme == .dark ? "chat-page-dark" : "chat-page", scheme)
     }
 
@@ -491,6 +544,16 @@ struct NudgeUISnapshotTests {
             EndsCalendarStates(), named: "ends-calendar-largest-text", .light, typeSize: .accessibility3)
     }
 
+    /// The tray's "Due day and pings" (spec 012, "The due day tray"; board "Due day and pings"): its days as tiles with
+    /// More…, No day yet beside DUE, and the card's ping rows. Break: today's tile losing "Today", the picked day or No
+    /// day yet losing its fill, "Add a ping" going with no ping, or No day yet keeping its pings.
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderDueFieldsStates.Part.pings, .none])
+    func reminderDueFields(_ scheme: ColorScheme, _ part: ReminderDueFieldsStates.Part) async throws {
+        try await assertSnapshot(
+            ReminderDueFieldsStates(part), named: "reminder-due-fields-\(part)-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
     /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
     /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +
@@ -507,6 +570,16 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ReminderTrayStates(.lateRow), named: "reminder-row-still-need-it", .light)
     }
 
+    /// A late row at large text, as wide as on an iPhone 18 Pro: its ping wraps under the due day. Break: the ping losing
+    /// its time ("Pinged Nov 13…"), or a gap over "Still need it?".
+    @Test func reminderRowLateLargeText() async throws {
+        let row = ReminderRow(
+            what: "Send Sam the photos", due: "Was due Nov 13", ping: "Pinged Nov 13 5 PM", who: "Sam", person: .sam,
+            late: ReminderRow.Late(days: 41, newDay: { _ in }, delete: {}), tick: {}, open: { _ in })
+        try await assertSnapshot(
+            row.frame(width: 338), named: "reminder-row-late-large-text", .light, typeSize: .accessibility2)
+    }
+
     /// Reminders in Coming up (spec 012, point 6 and decision 5; frame `ComingUp/reminders · month open`, redrawn):
     /// No day yet shut and open, rows with a face or Just me's bell, the next ping or none, beside a promise. Break: a
     /// reminder row drawn as heavy as a promise's white card, the next ping or its bell lost, Just me getting a face,
@@ -521,8 +594,8 @@ struct NudgeUISnapshotTests {
 
     /// What repeats in Coming up (spec 016, rule 9; board "Exploring · repeats and new day, no date strips",
     /// frame 12): the Repeating card shut and open, long words with several friends and no time, and days with the
-    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, "Every
-    /// Sat" cut from "With Sam & Noah · Every Sat", or the icon lost or moved from the left of the stamp or bell.
+    /// repeat icon. Break: "For Mom · Every Sun" cut though it fits, when it's next cut or on another line, how often
+    /// cut from "With Priya +2 · Every month on the 22nd", or the icon lost or moved from the left of the stamp or bell.
     @Test(arguments: [ColorScheme.light, .dark], [RepeatingStates.Part.card, .long, .days])
     func repeating(_ scheme: ColorScheme, _ part: RepeatingStates.Part) async throws {
         try await assertSnapshot(
@@ -707,8 +780,8 @@ struct NudgeUISnapshotTests {
     /// small for the tray's own picture to notice), which is a different grey in each.
     @Test func everythingOnASwipedRowTurnsWhite() async throws {
         let row = ReminderRow(
-            what: "Gym", time: "7 PM", bell: true, who: "Sam", person: nil, tick: {}, peek: {}, open: { _ in },
-            swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true)
+            what: "Gym", due: "Due today", ping: "Pings 7 PM", who: "Sam", person: nil, tick: {}, peek: {},
+            open: { _ in }, swiping: .init(fill: NudgeMotion.Swipe.fill, flips: true)
         )
         .frame(width: 354).environment(\.dynamicTypeSize, .large)
         let light = try #require(try await Self.draw(row.environment(\.colorScheme, .light)))

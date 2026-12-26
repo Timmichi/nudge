@@ -159,10 +159,12 @@ export class Account {
     return (await this.must("POST", "/v1/agent/tidy", { text })).text as string;
   }
 
-  // `open`: the chat's open cards, sent with their refs once the server takes them (takesCards).
-  async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
+  // `open`: the chat's open cards, sent with their refs once the server takes them (takesCards). `picks`: the friends
+  // picked with @, by name.
+  async tell(text: string, turns: Turn[], open: Card[] = [], picks: string[] = []): Promise<Reply> {
+    const friendIds = picks.map((name) => this.friend(name));
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
-    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
+    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(friendIds.length === 0 ? {} : { friendIds }), ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
     const sent = await timedMessage(() => this.call("POST", "/v1/agent/messages", body), this.chatMs, 20_000);
     const strikes = await this.pool?.query(
       "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and hedge is distinct from 'lost' and action_id = $2",
@@ -252,6 +254,8 @@ export async function signUp(
   const set = await pool.query("update users set days_ahead = $1 where id = $2", [day.daysAhead, id]);
   if (set.rowCount !== 1) throw new Error(`No user ${id} to set days ahead on.`);
   for (const friend of friends) await addFriend(account, friend);
+  // Added on the pretend today, not the real one: their rhythm counts from that day.
+  await pool.query("update friends set created_at = created_at + make_interval(days => $1) where user_id = $2", [day.daysAhead, id]);
   // By the name the app shows, read once all are in: "Sam K." when another friend is also Sam (shortNameOf).
   const list = (await account.must("GET", "/v1/friends")) as { groups: { friends: { id: string; shortName: string }[] }[] };
   for (const { id: friendId, shortName } of list.groups.flatMap((g) => g.friends)) {

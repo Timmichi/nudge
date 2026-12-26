@@ -78,6 +78,13 @@ const listSent = (): string[] => {
   return [...list.matchAll(/"name":"([^"]+)"/g)].map((m) => m[1] ?? "");
 };
 
+// The message the last chat call got, as the AI reads it.
+const lastMessage = (): { picked?: string[] } => {
+  const content = lastChat()?.messages[0]?.content;
+  const first = Array.isArray(content) ? content[0] : undefined;
+  return JSON.parse(first?.type === "text" ? first.text : "{}") as { picked?: string[] };
+};
+
 // A line in Notes about each of these friends, in order: "line 0 about him" and on.
 async function linesAbout(who: Signed, ids: string[]): Promise<void> {
   const note = await pool.query<{ id: string }>("insert into notes (user_id, day, title) values ($1, '2034-08-01', 'Notes') returning id", [who.id]);
@@ -102,6 +109,28 @@ describe("friends picked with @ in a message", () => {
     }
     // The id itself never goes.
     expect(JSON.stringify(sent)).not.toContain(ids[1]);
+  });
+
+  // Spec: "the message has `"picked": ["f3"]`, the labels of those friends on the list, never ids, and no `picked` when
+  // you picked nobody". Break: the AI told the other Sam was picked, a label from before the list was cut, or an id.
+  it("tells the AI which Sam you picked, by label, and nothing when you picked nobody", async () => {
+    const { who, ids } = await withFriends("Noah", "Sam Kim", "Sam Lee", "Sam Diaz");
+    answer = cards(plan([person("Sam", "f3")]), plan([person("Sam K.", "f2")]));
+    const pickedNames = async (text: string, more: Record<string, unknown>) => {
+      await send(who, text, more);
+      const { picked } = lastMessage();
+      return picked?.map((ref) => listSent().at(Number(ref.slice(1)) - 1));
+    };
+    const twoSams = "lunch with Sam friday and dinner with Sam K. saturday";
+    expect(await pickedNames(twoSams, { friendIds: [ids[2]] })).toEqual(["Sam L."]);
+    expect(lastMessage().picked).toEqual(["f3"]);
+    // Sam Kim and Sam Lee off the list, so Sam Diaz isn't the fourth on it.
+    expect(await pickedNames("lunch with Sam friday", { friendIds: [ids[3]] })).toEqual(["Sam D."]);
+    expect(await pickedNames("lunch with Sam and Noah friday", { friendIds: [ids[2], ids[0]] })).toEqual(["Sam L.", "Noah"]);
+    for (const nobody of [{}, { friendIds: [] }]) {
+      await send(who, twoSams, nobody);
+      expect(lastMessage()).not.toHaveProperty("picked");
+    }
   });
 
   // "What Nudge looked at". Break: no line when nothing but your @ says who the reply is about.
@@ -269,6 +298,14 @@ describe("friends picked with @ in a message", () => {
     answer = cards(plan([person("Sam L.", "f2")]), plan([person("Sam", "f1")]));
     const each = await told(plain.who, "dinner with Sam L. friday and lunch with Sam saturday", { friendIds: [plain.ids[1]] });
     expect(each.answer.cards.map((c) => c.friendIds)).toEqual([[plain.ids[1]], [plain.ids[0]]]);
+    // Told that you picked Sam L., Nudge can give them for the plain "Sam" too (from /code-review). Break: Sam L. on both
+    // cards, or once for the two of them on one.
+    answer = cards(plan([person("Sam L.", "f2")]), plan([person("Sam", "f2")]));
+    const both = await told(plain.who, "dinner with Sam L. friday and lunch with Sam saturday", { friendIds: [plain.ids[1]] });
+    expect(both.answer.cards.map((c) => c.friendIds)).toEqual([[plain.ids[1]], [plain.ids[0]]]);
+    answer = cards(plan([person("Sam L.", "f2"), person("Sam", "f2")]));
+    const one = await told(plain.who, "dinner with Sam L. and Sam friday", { friendIds: [plain.ids[1]] });
+    expect(one.answer.cards[0]?.friendIds.toSorted()).toEqual(plain.ids.toSorted());
   });
 
   // Two friends with one full name. Break: the one you didn't pick, on the list because you wrote the last name.

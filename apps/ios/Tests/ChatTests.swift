@@ -95,12 +95,12 @@ struct ChatTests {
         card.time = nil
         card.pings = [.init(day: "2026-12-17", time: "18:00"), .init(day: "2026-12-18", time: "09:00")]
         let words = ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15")
-        #expect(words.reminderDay == "Fri, Dec 18")
+        #expect(words.reminderDay == "Due Fri, Dec 18")
         #expect(
             words.pings == ["Pings you the day before · Thu, Dec 17 at 6 PM", "Pings you that day at 9 AM"])
         // No day given: the last ping's day, so its date shows. Break: "No day yet" over "Pings you that day".
         card.day = nil
-        #expect(ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15").reminderDay == "Fri, Dec 18")
+        #expect(ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-15").reminderDay == "Due Fri, Dec 18")
         // A day with no ping can be saved. Break: Remind me off, with no reason given.
         card.day = "2026-12-18"
         card.pings = []

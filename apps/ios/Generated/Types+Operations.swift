@@ -15289,9 +15289,9 @@ internal enum Operations {
             }
         }
     }
-    /// Save as a note: every line on today's note, or none
+    /// Save as a note: every line as one new note, or none
     ///
-    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 409 in_recently_deleted when today's page is in Recently deleted (restore it first): nothing is saved. 400 when a friend isn't yours.
+    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when they're over a note's 20,000 characters: nothing is saved. 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines/batch`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)`.
@@ -15964,9 +15964,9 @@ internal enum Operations {
             }
         }
     }
-    /// Add a line to today's note, tagged to friends
+    /// Save a line as a new note for today, tagged to friends
     ///
-    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 409 in_recently_deleted when today's page is in Recently deleted (restore it first). 400 when a friend isn't yours.
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) as a note of its own, tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
     ///
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
@@ -17537,7 +17537,7 @@ internal enum Operations {
     }
     /// Save a note as typed
     ///
-    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made: it's written today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
+    /// The whole note: its lines, each with the id the app made, and the version it started from. Leave the version out for a new note, with an id the app made. A new note and new lines are written today, or on `writtenOn` when they waited on the phone since then; a day still to come or over 30 days back counts as today. Lines are split, tagged and dated as in saveNote. 409 changed when it was saved since `version` (or a first save already landed), note_full over 20,000 characters, in_recently_deleted when it has to be restored first; 400 for an id that's taken or a line id on another of your notes.
     ///
     /// - Remark: HTTP `PUT /v1/notes/one/{id}`.
     /// - Remark: Generated from `#/paths//v1/notes/one/{id}/put(saveOneNote)`.
@@ -17602,21 +17602,27 @@ internal enum Operations {
                     internal typealias linesPayload = [Operations.saveOneNote.Input.Body.jsonPayload.linesPayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/requestBody/json/lines`.
                     internal var lines: Operations.saveOneNote.Input.Body.jsonPayload.linesPayload
+                    /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/requestBody/json/writtenOn`.
+                    internal var writtenOn: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - version:
                     ///   - lines:
+                    ///   - writtenOn:
                     internal init(
                         version: Swift.String? = nil,
-                        lines: Operations.saveOneNote.Input.Body.jsonPayload.linesPayload
+                        lines: Operations.saveOneNote.Input.Body.jsonPayload.linesPayload,
+                        writtenOn: Swift.String? = nil
                     ) {
                         self.version = version
                         self.lines = lines
+                        self.writtenOn = writtenOn
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case version
                         case lines
+                        case writtenOn
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/notes/one/{id}/PUT/requestBody/content/application\/json`.
@@ -29914,7 +29920,7 @@ internal enum Operations {
     }
     /// Change a repeating promise or reminder from now on
     ///
-    /// Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties time, and sending a time and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.
+    /// Only the fields sent change. The rule changes, and with it today's promise or reminder if it's still open and every later one; answered ones keep what they said. An empty friendIds is Just me, for a reminder; remove empties the time or a promise's place, and sending one and removing it at once is 400. repeat and remind each replace the whole one: a repeat without endsOn never ends, a remind without pings has the default ones. A new repeat makes the open dates again; one moved by hand keeps its day, unless the repeat now ends before it. A promise's today stays as it is, with everyone on it, and its new repeat starts tomorrow, or today when startsOn says so. Its remind is for every open date: off stops their pings, on again brings them back, and left out its pings move with the time (the default goes on with one and off without), keeping a date you switched by itself as it is. Sending the same change again changes nothing more. 400 past_day when repeat.startsOn moves to before today, bad_request when the repeat has no date from today on, or for what a promise or a reminder can't have, as in POST; 404 when it or a friend isn't yours, everyone on it is in Recently deleted, or it has stopped.
     ///
     /// - Remark: HTTP `PATCH /v1/regulars/{id}`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/patch(changeRegular)`.
@@ -30045,6 +30051,7 @@ internal enum Operations {
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/removePayload`.
                     internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case time = "time"
+                        case place = "place"
                     }
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/PATCH/requestBody/json/remove`.
                     internal typealias removePayload = [Operations.changeRegular.Input.Body.jsonPayload.removePayloadPayload]
@@ -31090,7 +31097,7 @@ internal enum Operations {
     }
     /// Skip one date of a repeating promise
     ///
-    /// Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it are both called off: ask "Stop repeating Gym with June?". A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has stopped, everyone on it is in Recently deleted, or it has no date on this day.
+    /// Calls off its promise on this day, free before its day, as POST /v1/bubbles/:id/call-off does; one not made yet, such as next month's, is made as called off. askToEnd is true when this date and the one right before or after it are both called off: ask "Stop repeating Gym with June?". bubbleId and changeId are what POST /v1/bubbles/:id/undo needs. A resend with the same actionId changes nothing. 409 would_break on its day (calling it off then breaks it, which only the call-off route does), in_check_in for an earlier day, not_open when nothing is open on it. 404 when the repeat isn't yours, is a reminder's or has stopped, everyone on it is in Recently deleted, or it has no date on this day.
     ///
     /// - Remark: HTTP `POST /v1/regulars/{id}/skip`.
     /// - Remark: Generated from `#/paths//v1/regulars/{id}/skip/post(skipRegularDate)`.
@@ -31175,15 +31182,29 @@ internal enum Operations {
                     internal struct jsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/regulars/{id}/skip/POST/responses/200/content/json/askToEnd`.
                         internal var askToEnd: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/skip/POST/responses/200/content/json/bubbleId`.
+                        internal var bubbleId: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/regulars/{id}/skip/POST/responses/200/content/json/changeId`.
+                        internal var changeId: Swift.String
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - askToEnd:
-                        internal init(askToEnd: Swift.Bool) {
+                        ///   - bubbleId:
+                        ///   - changeId:
+                        internal init(
+                            askToEnd: Swift.Bool,
+                            bubbleId: Swift.String,
+                            changeId: Swift.String
+                        ) {
                             self.askToEnd = askToEnd
+                            self.bubbleId = bubbleId
+                            self.changeId = changeId
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case askToEnd
+                            case bubbleId
+                            case changeId
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/regulars/{id}/skip/POST/responses/200/content/application\/json`.
@@ -33792,7 +33813,7 @@ internal enum Operations {
     }
     /// Coming up: your open promises and reminders after today
     ///
-    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there once, on its next date after today: as a repeat while that date's promise or reminder isn't made yet. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day the promises come first: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first; then the reminders, by next ping. One that repeats is there on its next date after today, as a repeat while that date's promise or reminder isn't made yet, and on any later date you moved by itself. Never nudges, never anything deleted, kept, done or called off. Reminders with No day yet come in their own list. repeating is every repeat that still has a date to come, once, by its next date (today's while it's still to do), as GET /regulars gives a friend's.
     ///
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
