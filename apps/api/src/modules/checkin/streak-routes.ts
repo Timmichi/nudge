@@ -92,9 +92,7 @@ export function streakRoutes(checkIns: CheckInStore, users: UserStore, clock: ()
       {
         schema: {
           operationId: "checkInFinishedSeen",
-          summary: "The app has shown the finishing moment for day",
-          description:
-            "Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.",
+          summary: "Going: does nothing since days stopped being cleared",
           security: [{ bearerAuth: [] }],
           body: FinishedSeen,
           response: { 204: z.null(), 400: BadRequest, 401: Unauthorized, 404: NotFound },
@@ -103,7 +101,6 @@ export function streakRoutes(checkIns: CheckInStore, users: UserStore, clock: ()
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        await checkIns.finishedSeen(account, request.body.day, clock());
         return reply.code(204).send(null);
       },
     );

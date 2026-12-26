@@ -6,7 +6,6 @@ import { todayFor } from "../../rules/day.js";
 import type { Db } from "../promises/read.js";
 import { countsAsKinds, starsFor, WEEK_LIMIT, type CountsAs } from "../../rules/stars.js";
 import { nextMilestone, wentUp } from "../../rules/streak.js";
-import { finishedSeen } from "./finished.js";
 import { starsOf, streakNow, type Summary } from "./summary.js";
 import { firstUnsettled, lock, type Person } from "./store.js";
 
@@ -41,8 +40,6 @@ export interface StreakReads {
   // app has shown it (POST /streak/seen), so a later answer that day carries the number without the moment. Never
   // settles: answering a bubble only answers it.
   cleared(person: Person, now: Date): Promise<{ days: number; wentUp: Summary["streak"]["wentUp"] } | null>;
-  // The app showed the finishing moment for `day` (GET /today's finished).
-  finishedSeen(person: Person, day: string, now: Date): Promise<void>;
 }
 
 // The streak with today, if today counts: null while an earlier day isn't settled (waiting, or nothing has settled it
@@ -95,9 +92,6 @@ export function streakReads(pool: pg.Pool): StreakReads {
         if (row === undefined) throw new Error("the account answering has no row");
         return { days: streak.days, wentUp: wentUp(row.streak_seen, streak.days) };
       }),
-    async finishedSeen(person, day, now) {
-      await finishedSeen(pool, person.id, day, now);
-    },
     async seen(person, days, lostOn) {
       await pool.query(
         `update users set streak_seen = $2,

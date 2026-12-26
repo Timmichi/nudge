@@ -91,9 +91,7 @@ const Today = z.object({
   stars: z.object({ total: z.int(), week: z.int(), weekLimit: z.int().optional() }).optional(),
   // The rows waiting in the check-in, and when the soonest closes (null until the check-in has shown it).
   toSettle: z.object({ count: z.int(), closesAt: z.string().nullable() }).nullable().optional(),
-  // Finishing the check-in (specs/008-stars-streak): the days settled since the app last showed the moment (POST
-  // /v1/check-in/finished/seen). day is the newest; streak and pips are summed over all of them; pips lists each friend
-  // whose pips changed, net, up first. Optional here like streak, so the app's Today fixtures keep building.
+  // Going: always null, since days are no longer cleared (specs/008-stars-streak). App builds that read it show nothing.
   finished: z
     .object({
       day: z.string(),
@@ -320,7 +318,7 @@ export function todayRoutes(
           rerollsPaused,
           streak: summary.streak,
           stars: summary.stars,
-          finished: summary.finished,
+          finished: null,
           toSettle:
             toSettle === null
               ? null

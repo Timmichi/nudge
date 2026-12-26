@@ -16569,8 +16569,7 @@
     "/v1/check-in/finished/seen": {
       "post": {
         "operationId": "checkInFinishedSeen",
-        "summary": "The app has shown the finishing moment for day",
-        "description": "Ends finished on GET /v1/today for day and every earlier settled day, so a late call never hides a newer one.",
+        "summary": "Going: does nothing since days stopped being cleared",
         "requestBody": {
           "required": true,
           "content": {
