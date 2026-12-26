@@ -73,6 +73,11 @@ import Testing
         ("Send Sam a card", "Send Sam a card", .give), ("Pay Sam back", "Pay Sam back", .give),
         ("Help Sam move", "Help Sam move", .help), ("Give Sam a ride", "Give Sam a ride", .help),
         ("Give Sam a call", "Give Sam a call", .call), ("Have lunch with Sam", "Lunch with Sam", .meetUp),
+        // What comes after the thing isn't the thing, and "the ring" is a ring.
+        ("Give Sam the keys before I call mom", "Give Sam the keys before I call mom", .give),
+        ("Give Sam the book this time", "Give Sam the book this time", .give),
+        ("Give Sam the ring", "Give Sam the ring", .give), ("Give Sam a ring", "Give Sam a ring", .call),
+        ("Pay Sam a visit", "Pay Sam a visit", .meetUp), ("Pay Sam", "Pay Sam", .give),
         ("Get coffee with Sam", "Coffee with Sam", .meetUp), ("Hang out with Sam", "Hang out with Sam", .meetUp),
     ])
     func doingItWithThemAsksToPromiseInstead(_ what: String, _ promise: String, _ countsAs: CountsAs) {
@@ -94,6 +99,7 @@ import Testing
         "Lunch before Sam lands", "Help mom with Sam", "Think about Sam's gift", "Think about what Sam said",
         "Check Sam's flight", "Send flowers to Sam's mom", "See if Sam is free", "Play Sam's song", "Walk Sam's dog",
         "Pay the bill Sam sent", "Write a speech about Sam",
+        "Pay attention to Sam",
     ])
     func anythingElseAsksNothing(_ what: String) {
         #expect(ask(what) == nil)

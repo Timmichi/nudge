@@ -121,13 +121,18 @@ private struct Words {
         guard let kind = Self.doing[all[verb].key], does(verb, with: friend) else { return nil }
         let rest = Array(all[(verb + 1)...])
         guard Self.handing.contains(all[verb].key), let name = Self.find(friend, in: rest) else { return kind }
-        // "Pay Sam" says enough; "Give Sam" and "Bring Sam home" don't give him anything.
-        if all[verb].key == "pay" { return kind }
-        let thing = Array(name.lowerBound == 0 ? rest[name.upperBound...] : rest[..<(name.lowerBound - 1)])
-        guard let first = thing.first, !Self.stops.contains(first.key), !Self.notAThing.contains(first.key)
-        else { return nil }
+        // "Give Sam the keys before I call mom": the thing ends where the next thought starts.
+        let thing = (name.lowerBound == 0 ? rest[name.upperBound...] : rest[..<(name.lowerBound - 1)])
+            .prefix { !Self.stops.contains($0.key) && !Self.elsewhere.contains($0.key) }
         let keys = Set(thing.map(\.key))
-        if !keys.isDisjoint(with: ["call", "ring", "shout"]) { return .call }
+        if keys.contains("visit") { return .meetUp }
+        // "Pay Sam" says enough; "Pay attention to Sam" isn't money.
+        if all[verb].key == "pay" { return keys.isDisjoint(with: Self.notGiven) ? kind : nil }
+        // "Give Sam" and "Bring Sam home" don't give him anything.
+        guard let first = thing.first, !Self.notAThing.contains(first.key) else { return nil }
+        // "The ring" is a ring.
+        let aRing = zip(thing, thing.dropFirst()).contains { $0.key == "a" && $1.key == "ring" }
+        if aRing || !keys.isDisjoint(with: ["call", "shout"]) { return .call }
         if !keys.isDisjoint(with: ["hand", "ride", "lift"]) { return .help }
         if all[verb].key == "send" { return keys.isDisjoint(with: Self.posted) ? .text : .give }
         return keys.isDisjoint(with: Self.notGiven.union(["hug", "space", "time", "credit"])) ? .give : nil
