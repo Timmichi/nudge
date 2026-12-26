@@ -126,6 +126,8 @@ struct ReminderPingTray: View {
     /// The reminder's day.
     let day: String
     let today: String
+    /// One that repeats: a day that has gone by can still be picked, since its later dates get the ping too.
+    let repeats: Bool
     /// ✓ refused: "That time has passed."
     let problem: String?
     var height = PickerTray<EmptyView>.keyboardHeight
@@ -135,6 +137,7 @@ struct ReminderPingTray: View {
 
     var body: some View {
         let ping = edit.ping(day: day)
+        let earliest = repeats ? LocalDay.adding(-7, to: day) : today
         PickerTray(
             title: edit.was == nil ? "Adding a ping" : "Changing a ping", detail: detail(ping), systemImage: "bell",
             height: height, cancel: cancel, keep: keep
@@ -142,7 +145,7 @@ struct ReminderPingTray: View {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 ReminderPingChoices(
                     from: ReminderWords.happens(day), picked: edit.howEarly,
-                    gone: ReminderCardPings.gone(day: day, today: today)
+                    gone: ReminderCardPings.gone(day: day, today: earliest)
                 ) { choice in
                     edit.choose(choice, day: day)
                 }
@@ -152,7 +155,7 @@ struct ReminderPingTray: View {
                             edit.picked
                         } set: {
                             if let picked = $0 { edit.picked = picked }
-                        }, days: ReminderCardPings.pickable(day: day, today: today, picked: edit.picked))
+                        }, days: ReminderCardPings.pickable(day: day, today: earliest, picked: edit.picked))
                 }
                 // Clipped, a wheel takes taps over all of its 216 pt. Behind the rest, it leaves them the choices.
                 DatePicker("Time", selection: wheel, displayedComponents: .hourAndMinute)

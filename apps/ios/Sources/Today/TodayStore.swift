@@ -916,6 +916,7 @@ import SwiftUI
         case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
         case "due_today": "It's due today, so it can't wait."
         case "not_skippable", "not_rhythm": "That isn't an answer for this one."
+        case "same_rule_day", "pings_out_of_reach": InPlaceEdits.why(reason)
         default: nil
         }
     }

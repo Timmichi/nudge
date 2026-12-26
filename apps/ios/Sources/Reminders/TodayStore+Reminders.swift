@@ -124,14 +124,13 @@ extension TodayStore {
     func changeWords(_ reminder: ReminderItem, from was: String, to words: String) async -> Bool {
         let what = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !what.isEmpty, what != was else { return true }
-        let before = ReminderItem(
-            id: reminder.id, friendId: reminder.friendId, what: was, details: reminder.details,
-            happensOn: reminder.happensOn, day: reminder.day, pings: reminder.pings)
+        var before = reminder
+        before.what = was
         let fields = ReminderDraft(
             what: what, details: reminder.details, friendId: reminder.friendId, happensOn: reminder.happensOn,
             pings: reminder.pings)
         dropBeforeChange(of: reminder.id)
-        return await save("Change reminder words", hiding: nil, turn: takeTurn(reminder.id)) { [api] in
+        return await save("Change reminder words", hiding: nil, turn: takeTurn(reminder.id)) { [api, before] in
             await ReminderCalls.change(api, before, to: fields)
         } then: { [weak self] in
             self?.savedReminder($0)
@@ -161,7 +160,10 @@ extension TodayStore {
         }
         dropBeforeChange(of: reminder.id)
         let fields = changed
-        let actionId = pill == nil ? nil : UUID().uuidString
+        // Only a new day has an Undo on one that repeats.
+        let everyDate =
+            reminder.regularId != nil && RegularCalls.ReminderChange(reminder, to: fields)?.isEveryDates == true
+        let actionId = pill == nil || everyDate ? nil : UUID().uuidString
         var pings = false
         let turn = turn ?? takeTurn(reminder.id)
         let done = await save("Change reminder", hiding: nil, turn: turn) { [api] in
@@ -170,7 +172,8 @@ extension TodayStore {
             pings = !reminder.pings.isEmpty
             self?.savedReminder(reminder)
             // A tick or a delete made since has the pill.
-            guard let self, let pill, let actionId, !self.overtaken(reminder.id) else { return }
+            guard let self, let pill, !self.overtaken(reminder.id) else { return }
+            guard let actionId else { return self.show(.note("Reminder changed", detail: reminder.what)) }
             self.show(
                 .note(pill.title, detail: pill.detail ?? reminder.what, sentence: pill.detail != nil),
                 undo: self.undo(.moved, reminder.id, actionId, since: turn.began, in: turn))
@@ -186,7 +189,7 @@ extension TodayStore {
         let turn = takeTurn(due.reminder.id)
         await turn.comes()
         var due = due
-        if let now = board?.reminders.first(where: { $0.id == due.reminder.id }) { due.reminder = now }
+        if let now = board?.reminders.first(where: { $0.id == due.reminder.id }) { due.reminder = now.forEditing }
         return await changeInRow(due.reminder, pill: due.pill, in: turn, askPush: askPush, due.save)
     }
 
@@ -327,7 +330,12 @@ extension TodayStore {
         let answer = await Saving.send("Change reminder", pause: retryPause, clock: clock) { [api] in
             await ReminderCalls.change(api, reminder, to: fields)
         }
-        if case .saved(let reminder) = answer { savedReminder(reminder) }
+        if case .saved(let reminder) = answer {
+            savedReminder(reminder)
+        } else if reminder.regularId != nil {
+            // Its new day goes first, and can have saved when the rest didn't.
+            await load()
+        }
         return answer
     }
 
