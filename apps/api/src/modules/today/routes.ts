@@ -65,7 +65,7 @@ const Day = z.object({
   bubbles: z.array(TodayBubble),
   // Who's on that day, first on the board first, with how many bubbles each: the strip's faces.
   friends: z.array(Face),
-  // The strip's "done / total".
+  // The strip's "done / total". An open just-in-time nudge is in neither, since you can leave it; done, it's in both.
   done: z.int(),
   total: z.int(),
 });
@@ -234,7 +234,7 @@ export function todayRoutes(
             "Each day's open bubbles in order: your promises, birthdays, rhythm nudges, then Nudge's " +
             "other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds " +
             "its promises. A rhythm nudge comes on its due day, unless a promise with that friend for that day " +
-            "stands in for it, and stays until something is done for them; Nudge's idea for them is its suggestion. Today also lists what you did today, after its open bubbles.",
+            "stands in for it, and stays until something is done for them; what Nudge says about them is its suggestion. Today also lists what you did today, after its open bubbles.",
           security: [{ bearerAuth: [] }],
           response: { 200: Today, 401: Unauthorized, 404: NotFound },
         },
@@ -273,14 +273,16 @@ export function todayRoutes(
             date,
           );
           const done = i === 0 ? doneToday : [];
-          const counted = i === 0 ? [...open, ...done] : open;
+          const shown = [...open, ...done];
+          // A just-in-time nudge is optional, so it joins the count only once it's done (specs/004-today, flow 2).
+          const optional = open.filter((b) => b.nudgeType === "just_in_time");
           return {
             date,
             name: dayName(date),
-            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms, coverers, stars)),
-            friends: faces(counted),
+            bubbles: shown.map((b) => presentToday(b, now, rhythms, coverers, stars)),
+            friends: faces(shown),
             done: done.length,
-            total: counted.length,
+            total: shown.length - optional.length,
           };
         });
         const { toAnswer } = summary;
