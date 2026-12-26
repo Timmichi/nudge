@@ -277,6 +277,8 @@ extension TodayStore {
                 guard let self else { return }
                 self.savedDone(id, done)
                 guard last, done, !self.saving.contains(id) else { return }
+                // Whatever was opened meanwhile stays open: not answering is a No.
+                if reminder.friendId != nil, self.sheet == nil { self.sheet = .count(CountAsk(reminder: reminder)) }
                 let undo = self.undo(.done, id, actionId, since: started, in: turn)
                 guard saved.repeats != nil else { return self.show(.note("Done", detail: reminder.what), undo: undo) }
                 let next = ReminderWords.nextOne(saved, today: self.reminderToday)
