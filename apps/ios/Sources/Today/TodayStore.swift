@@ -960,6 +960,8 @@ enum TodaySheet {
     case reminder(friendId: String?, day: String?, what: String = "", details: String = "", fromBubbleId: String? = nil)
     /// A reminder ticked with a ping still to come: "It still pings you Fri at 9 AM".
     case keepReminder(ReminderItem, ReminderItem.Ping)
+    /// Delete on a reminder that repeats: this date only, or the repeat?
+    case deleteRepeating(ReminderItem)
     /// A reminder's card, to change it: a row tapped in the tray, or Edit in its menu. From the tray's words, with what
     /// was typed there; from its time, on the day picker.
     case editReminder(ReminderItem, what: String? = nil, page: ReminderPage? = nil)
@@ -973,7 +975,7 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .streak,
-            .reminder, .editReminder, .keepReminder, .askedDay:
+            .reminder, .editReminder, .keepReminder, .deleteRepeating, .askedDay:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .stopRepeating(let promise),
             .changeRepeat(let promise, _), .dayTaken(let promise, _), .newDay(let promise, _):
@@ -1011,6 +1013,7 @@ enum TodaySheet {
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         case .reminder: "reminder-new"
         case .keepReminder(let reminder, _): "keep-reminder-\(reminder.id)"
+        case .deleteRepeating(let reminder): "delete-repeating-\(reminder.id)"
         case .editReminder(let reminder, _, _): "reminder-\(reminder.id)"
         }
     }

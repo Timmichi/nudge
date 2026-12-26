@@ -50,7 +50,7 @@ struct RepeatQuestion: Equatable, Sendable {
 
     /// The server's words for how it repeats, inside a sentence: "Every Tue" is "every Tuesday", "Weekdays" "every
     /// weekday", "Mon, Wed, Fri" "every Mon, Wed, Fri".
-    private static func every(_ words: String) -> String {
+    static func every(_ words: String) -> String {
         if let weekday = StopRepeatingSheet.weekday(words) { return "every \(weekday)" }
         if words == "Weekdays" { return "every weekday" }
         return "every " + (words.hasPrefix("Every ") ? String(words.dropFirst("Every ".count)) : words)

@@ -275,13 +275,19 @@ enum PromiseCalls {
         var repeats: [String: RepeatDates] = [:]
 
         fileprivate mutating func add(
-            _ items: [(promise: Components.Schemas.Bubble?, notMade: Components.Schemas.Regular?)], on day: String
+            _ items: [(
+                promise: Components.Schemas.Bubble?, reminder: Components.Schemas.Reminder?,
+                notMade: Components.Schemas.Regular?
+            )], on day: String
         ) {
             let promises = items.compactMap { $0.promise.flatMap { PromiseItem($0) } }
             days[day, default: []] += promises
             // One moved by itself counts on the day it was made for, which is the day its repeat names.
             for promise in promises {
                 if let id = promise.repeats?.regularId { repeats[id]?.days.append(promise.firstDay ?? promise.day) }
+            }
+            for reminder in items.compactMap(\.reminder) {
+                if let id = reminder._repeat?.value1.regularId { repeats[id]?.days.append(day) }
             }
             for repeating in items.compactMap(\.notMade) { repeats[repeating.id]?.days.append(day) }
         }
@@ -304,13 +310,13 @@ enum PromiseCalls {
             plans.repeats[repeating.id] = RepeatDates(
                 time: repeating.time, pick: .init(repeating._repeat), startsOn: repeating._repeat.startsOn)
         }
-        // The next 14 days, then the months after them: the same items in two shapes. Reminders and types this build
-        // doesn't know are skipped.
+        // The next 14 days, then the months after them: the same items in two shapes. Types this build doesn't know
+        // are skipped.
         for day in body.days {
-            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
+            plans.add(day.items.map { ($0.promise?.value1, $0.reminder?.value1, $0._repeat?.value1) }, on: day.date)
         }
         for day in body.months.flatMap(\.days) {
-            plans.add(day.items.map { ($0.promise?.value1, $0._repeat?.value1) }, on: day.date)
+            plans.add(day.items.map { ($0.promise?.value1, $0.reminder?.value1, $0._repeat?.value1) }, on: day.date)
         }
         return plans
     }
