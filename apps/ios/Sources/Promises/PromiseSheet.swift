@@ -386,8 +386,9 @@ struct PromiseSheet: View {
                         isOn: Binding {
                             newShownOn
                         } set: { on in
-                            // Every default time has passed: a time is picked first, as on a made promise.
-                            if on, newToCome.isEmpty { return openPingPage(.init(turnsOn: true)) }
+                            // Every default time has passed: a time is picked first, as on a made promise. A repeat's
+                            // later dates have theirs.
+                            if on, newToCome.isEmpty, newRepeat == nil { return openPingPage(.init(turnsOn: true)) }
                             newRemindOn = on
                         },
                         pings: newToCome.map { ReminderWords.onPromise($0, day: draft.day, today: today) },
@@ -915,8 +916,12 @@ struct PromiseSheet: View {
     }
 
     /// What a new promise's Remind me row sends, and its switch as shown.
-    private var newReminder: NewReminder { .from(on: newOn, picked: newPicked, defaults: defaultPings) }
-    private var newShownOn: Bool { NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings) }
+    private var newReminder: NewReminder {
+        .from(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
+    }
+    private var newShownOn: Bool {
+        NewReminder.shownOn(on: newOn, picked: newPicked, defaults: defaultPings, repeats: newRepeat != nil)
+    }
     private var newOn: Bool { newRemindOn ?? NewReminder.startsOn(time: draft.time, picked: newPings) }
 
     /// A new promise's pings as its row shows them: picked by hand (with the default ones when they join), or the

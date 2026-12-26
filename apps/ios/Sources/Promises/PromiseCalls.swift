@@ -366,15 +366,20 @@ enum NewReminder: Equatable, Sendable {
     }
 
     /// What the New promise card's row sends: what it shows, since on with no time differs from the server's default.
-    static func from(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> NewReminder {
-        guard shownOn(on: on, picked: picked, defaults: defaults) else { return .off }
+    static func from(
+        on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?, repeats: Bool = false
+    ) -> NewReminder {
+        guard shownOn(on: on, picked: picked, defaults: defaults, repeats: repeats) else { return .off }
         return picked.map { .pings($0) } ?? .on
     }
 
     /// The row's switch: off when switched off, or when the default is known to be none (every default time has
-    /// passed, so the server would start it off) and no time was picked.
-    static func shownOn(on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?) -> Bool {
-        on && (picked != nil || defaults != [])
+    /// passed, so the server would start it off) and no time was picked. A repeat stays on: its later dates still have
+    /// theirs.
+    static func shownOn(
+        on: Bool, picked: [ReminderItem.Ping]?, defaults: [ReminderItem.Ping]?, repeats: Bool = false
+    ) -> Bool {
+        on && (picked != nil || defaults != [] || repeats)
     }
 
     fileprivate var sent: Operations.makePromise.Input.Body.jsonPayload.reminderPayload {
