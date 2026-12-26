@@ -1,6 +1,6 @@
 // The flame as it stands today, for the header of Today (specs/008-stars-streak "The API", GET /today).
 import { saveUsed } from "../../rules/flame.js";
-import { daysLateFrom, lateFrom } from "../../rules/late.js";
+import { daysLateFrom, lateFrom, type Miss } from "../../rules/late.js";
 import { nextMonth } from "../../rules/today.js";
 import type { Db } from "../promises/read.js";
 import { countStreak, type CountedFriend } from "./count.js";
@@ -8,8 +8,8 @@ import { countStreak, type CountedFriend } from "./count.js";
 export interface LateFriend {
   friendId: string;
   daysLate: number;
-  // The day they're late from is a missed promise's, which a catch-up doesn't end: keeping the promise does.
-  promise: boolean;
+  // What was missed on the day they're late from, and still has to be put right.
+  reason: Miss["reason"];
 }
 
 export interface FlameNow {
@@ -38,7 +38,8 @@ export const lateOn = (friends: CountedFriend[], day: string): LateFriend[] =>
   friends
     .flatMap(({ friendId, misses }) => {
       const from = lateFrom(misses, day);
-      return from === null ? [] : [{ friendId, daysLate: daysLateFrom(from, day), promise: misses.some((m) => m.day === from && m.reason === "promise") }];
+      const miss = misses.find((m) => m.day === from);
+      return miss === undefined ? [] : [{ friendId, daysLate: daysLateFrom(miss.day, day), reason: miss.dueDayOnly === true ? "due_day" : miss.reason }];
     })
     .sort((a, b) => b.daysLate - a.daysLate);
 

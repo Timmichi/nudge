@@ -43,6 +43,8 @@ export interface Miss {
   ended: { on: string; by: EndedBy } | null;
   // A promise's day that was their due day too: the day that half ended, when it has.
   dueDayEndedOn?: string;
+  // The other way round: the promise has its answer, and only the due day is still to be put right.
+  dueDayOnly?: true;
 }
 
 // Something you did that puts the flame out whatever the number (specs/008-stars-streak "The streak").
@@ -202,7 +204,15 @@ function oncePerDay(misses: Miss[]): Miss[] {
     const promise = other.reason === "promise" ? other : miss;
     const dueDay = [other, miss].find((m) => m.reason === "due_day")?.ended?.on ?? other.dueDayEndedOn;
     const last = other.ended === null || miss.ended === null ? null : other.ended.on > miss.ended.on ? other.ended : miss.ended;
-    byDay.set(miss.day, { ...promise, ended: last, ...(dueDay === undefined ? {} : { dueDayEndedOn: dueDay }) });
+    const answered = [other, miss].every((m) => m.reason === "due_day" || m.ended !== null || m.dueDayOnly === true);
+    byDay.set(miss.day, {
+      day: miss.day,
+      reason: promise.reason,
+      bubbleId: promise.bubbleId,
+      ended: last,
+      ...(dueDay === undefined ? {} : { dueDayEndedOn: dueDay }),
+      ...(last === null && answered ? { dueDayOnly: true } : {}),
+    });
   }
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
