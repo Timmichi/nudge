@@ -5,6 +5,7 @@ import { z } from "zod";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { NotFound } from "../promises/routes.js";
+import { repeatOf, RepeatShape, sentRepeat } from "../regulars/shape.js";
 import type { Card } from "../ai/tell-cards.js";
 import type { UserStore } from "../me/users.js";
 import { EDITABLE, type Agent, type AgentAnswer, type AgentTraces } from "./agent.js";
@@ -40,6 +41,7 @@ const Message = z.object({
         day: z.string().max(10).optional(),
         time: z.string().max(5).optional(),
         happensOn: z.string().max(10).optional(),
+        repeat: RepeatShape.optional(),
         countsAs: z.enum(countsAsKinds).optional(),
         friendIds: z.array(z.uuid()).max(20),
         unknownNames: z.array(Text.max(100)).max(20).optional(),
@@ -65,11 +67,12 @@ const CardShape = z.object({
   day: z.string().optional(),
   time: z.string().optional(),
   happensOn: z.string().optional(),
+  repeat: RepeatShape.optional().describe("How a promise or reminder repeats, from its day or happensOn on. Save it with POST /v1/regulars"),
   countsAs: z.enum(countsAsKinds).optional(),
   friendIds: z.array(z.string()).describe("A promise's friends, or a reminder's or note's one friend"),
   unknownNames: z.array(z.string()).describe('Names that aren\'t exactly one of your friends: "Who is Lily?"'),
   pings: z.array(Ping).optional(),
-  needed: z.array(z.string()).optional(),
+  needed: z.array(z.string()).optional().describe('What to ask for before saving. "repeats": it repeats, but how is still to pick'),
   guessed: z
     .object({ day: z.string().optional(), time: z.string().optional() })
     .optional()
@@ -161,7 +164,8 @@ function cardShape(card: Card): z.infer<typeof CardShape> {
   const shown = Object.fromEntries(Object.entries(card).filter(([, value]) => value !== null)) as Record<string, unknown>;
   const { friendId, friendIds, ...rest } = shown;
   const ids = Array.isArray(friendIds) ? (friendIds as string[]) : typeof friendId === "string" ? [friendId] : [];
-  return { ...(rest as Omit<z.infer<typeof CardShape>, "friendIds">), friendIds: ids };
+  const repeat = card.kind === "note" || card.repeat === undefined ? {} : { repeat: sentRepeat(card.repeat) };
+  return { ...(rest as Omit<z.infer<typeof CardShape>, "friendIds">), ...repeat, friendIds: ids };
 }
 
 // The answer for the app; the route answers not_found (404), bad_request (400) and nudge_unavailable (503) itself.
@@ -200,7 +204,10 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date, r
         },
       },
       async (request, reply) => {
-        const answer = await agent.message(request.userId, clock(), request.body);
+        const unread = request.body.cards?.some(({ repeat }) => repeat !== undefined && repeatOf(repeat) === null);
+        if (unread === true) return reply.code(400).send({ error: "bad_request" });
+        const cards = request.body.cards?.map((card) => ({ ...card, repeat: card.repeat && (repeatOf(card.repeat) ?? undefined) }));
+        const answer = await agent.message(request.userId, clock(), { ...request.body, cards });
         if (answer.outcome === "not_found") return reply.code(404).send({ error: "not_found" });
         if (answer.outcome === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (answer.outcome === "nudge_unavailable") return reply.code(503).send({ error: "nudge_unavailable" });

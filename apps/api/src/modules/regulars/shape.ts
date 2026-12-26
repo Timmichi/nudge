@@ -37,6 +37,9 @@ export function repeatOf({ every, interval, weekdays, monthDay, startsOn, endsOn
     : { ...range, every, interval: interval === 2 ? 2 : 1, weekdays: [...new Set(weekdays)].sort() };
 }
 
+// A repeat for the app: no last day is left out, never null.
+export const sentRepeat = ({ endsOn, ...repeat }: Repeat): SentRepeat => ({ ...repeat, ...(endsOn === null ? {} : { endsOn }) });
+
 // Up to 7 days before the date, as far ahead as dates are made (dates.ts).
 export const RulePingShape = z.object({ daysBefore: z.int().min(0).max(7), time: Clock });
 
@@ -87,7 +90,6 @@ export function nextNotMade(regular: Regular, from: string): string | null {
 
 export function present(regular: Regular, today: string): z.infer<typeof RegularShape> {
   const { id, friendIds, hiddenIds, text, details, countsAs, place, time, remind, endedAt, recent } = regular;
-  const { endsOn, ...repeat } = regular.repeat;
   return {
     id,
     friendIds: friendIds.filter((friendId) => !hiddenIds.includes(friendId)),
@@ -97,7 +99,7 @@ export function present(regular: Regular, today: string): z.infer<typeof Regular
     countsAs,
     place,
     time,
-    repeat: { ...repeat, ...(endsOn === null ? {} : { endsOn }) },
+    repeat: sentRepeat(regular.repeat),
     words: repeatWords(regular.repeat),
     next: nextOf(regular, today),
     remind: { on: remind.on, pings: remind.pings },

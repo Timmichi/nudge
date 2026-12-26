@@ -39243,6 +39243,26 @@ internal enum Operations {
                         internal var time: Swift.String?
                         /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/happensOn`.
                         internal var happensOn: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/repeat`.
+                        internal struct _repeatPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/repeat/value1`.
+                            internal var value1: Components.Schemas.RepeatInput
+                            /// Creates a new `_repeatPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - value1:
+                            internal init(value1: Components.Schemas.RepeatInput) {
+                                self.value1 = value1
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                self.value1 = try .init(from: decoder)
+                            }
+                            internal func encode(to encoder: any Swift.Encoder) throws {
+                                try self.value1.encode(to: encoder)
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/repeat`.
+                        internal var _repeat: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload._repeatPayload?
                         /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/countsAs`.
                         internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case text = "text"
@@ -39321,6 +39341,7 @@ internal enum Operations {
                         ///   - day:
                         ///   - time:
                         ///   - happensOn:
+                        ///   - _repeat:
                         ///   - countsAs:
                         ///   - friendIds:
                         ///   - unknownNames:
@@ -39334,6 +39355,7 @@ internal enum Operations {
                             day: Swift.String? = nil,
                             time: Swift.String? = nil,
                             happensOn: Swift.String? = nil,
+                            _repeat: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload._repeatPayload? = nil,
                             countsAs: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.countsAsPayload? = nil,
                             friendIds: [Swift.String],
                             unknownNames: [Swift.String]? = nil,
@@ -39347,6 +39369,7 @@ internal enum Operations {
                             self.day = day
                             self.time = time
                             self.happensOn = happensOn
+                            self._repeat = _repeat
                             self.countsAs = countsAs
                             self.friendIds = friendIds
                             self.unknownNames = unknownNames
@@ -39361,6 +39384,7 @@ internal enum Operations {
                             case day
                             case time
                             case happensOn
+                            case _repeat = "repeat"
                             case countsAs
                             case friendIds
                             case unknownNames
@@ -40145,6 +40169,7 @@ internal enum Operations {
                         case day = "day"
                         case time = "time"
                         case happensOn = "happensOn"
+                        case _repeat = "repeat"
                         case friends = "friends"
                         case countsAs = "countsAs"
                         case pings = "pings"

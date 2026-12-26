@@ -14,10 +14,13 @@ import { feedbackYes } from "../../rules/feedback-yes.js";
 import { numbersNotGiven } from "../../rules/found-numbers.js";
 import { fromGuide } from "../../rules/guide-numbers.js";
 import { nextBirthday, type Birthday } from "../../rules/nudges.js";
+import { repeatSaid } from "../../rules/repeat-words.js";
+import type { Repeat } from "../../rules/repeats.js";
 import { claimsSave, fittedTalk, withoutTimeOffer, withPlainDates } from "../../rules/talk-reply.js";
 import { repeatsLine } from "../../rules/draft-repeats.js";
 import { savedClash, savedTwin, type SavedPromise } from "../../rules/same-promise.js";
 import { eachOnce, placeNow, placesIn, type Place } from "../../rules/places.js";
+import { dayNumber } from "../../rules/today.js";
 import { clockWord, dateOf, dayWord, onDay } from "../../rules/words.js";
 import { strike } from "../agent/gate.js";
 import type pg from "pg";
@@ -85,6 +88,8 @@ export interface OpenCard {
   day?: string | undefined;
   time?: string | undefined;
   happensOn?: string | undefined;
+  // How it repeats (specs/016-repeats); its day is then the first date.
+  repeat?: Repeat | undefined;
   countsAs?: CountsAs | undefined;
   friendIds: string[];
   // Names on it that aren't one of your friends, so "Who is Lily?" stays after a change.
@@ -511,6 +516,7 @@ function question(cards: Card[], torn: Map<string, string[]>): string | null {
 
 // What a card still needs before it can be saved, as a question (spec item 6), or null.
 function need(card: Card, { friends }: TellAsk): string | null {
+  if (card.kind !== "note" && card.needed.includes("repeats")) return "How often should it repeat?";
   if (card.kind === "promise" && card.day === null) {
     // The what starts with a verb ("Call Noah"), lowercased to follow "to"; a friend's name keeps its capital.
     const first = card.what.split(" ")[0] ?? "";
@@ -533,7 +539,9 @@ function changeLine(card: ShownCard, ask: TellAsk): string {
   const open = ask.cards.find((c) => c.ref === card.ref);
   if (open === undefined || card.kind === "note") return general;
   const names = card.unknownNames.join();
+  const repeats = (repeat: Repeat | undefined) => (repeat === undefined ? "" : repeatSaid(repeat, ask.today));
   const unnamed =
+    repeats(card.repeat) !== repeats(open.repeat) ||
     card.what !== open.what || card.details !== (open.details ?? "") || names !== (open.unknownNames ?? []).join() ||
     (card.kind === "promise" ? card.countsAs !== open.countsAs : card.happensOn !== (open.happensOn ?? null) || card.friendId !== (open.friendIds[0] ?? null));
   if (unnamed) return general;
@@ -951,6 +959,18 @@ function savedSent(ask: TellAsk, titles: string[], listed: Listed[], hide: Hide)
   }));
 }
 
+// An open card's day as the model reads and gives it back: a card that repeats has its repeat's words there, as a new
+// one does (tell-repeats.ts).
+const daySaid = (card: OpenCard, day: string, today: string): string => (card.repeat === undefined ? day : repeatSaid(card.repeat, today));
+
+// A ping of a card that repeats, counted from each date ("the day before"), so moving the repeat moves it too.
+function pingSaid(card: OpenCard, day: string): string {
+  const date = card.day ?? card.happensOn;
+  if (card.repeat === undefined || date === undefined) return day;
+  const back = dayNumber(date) - dayNumber(day);
+  return back === 0 ? "that day" : back === 1 ? "the day before" : back > 1 ? `${String(back)} days before` : day;
+}
+
 // `texts`: your words, then the rest in tell()'s order, all as sent.
 function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide): MessageCreateParamsNonStreaming {
   const [message = "", pinned = "", ...rest] = texts;
@@ -963,15 +983,17 @@ function tellRequest(ask: TellAsk, texts: string[], listed: Listed[], hide: Hide
     kind: card.kind,
     what: rest[ask.turns.length + 2 * i] ?? "",
     details: rest[ask.turns.length + 2 * i + 1] ?? "",
-    day: card.day ?? null,
+    day: card.day === undefined ? null : daySaid(card, card.day, ask.today),
     time: card.time ?? null,
-    ...(card.kind === "reminder" ? { happensOn: card.happensOn ?? null } : { countsAs: card.countsAs ?? null }),
+    ...(card.kind === "reminder"
+      ? { happensOn: card.happensOn === undefined ? null : daySaid(card, card.happensOn, ask.today) }
+      : { countsAs: card.countsAs ?? null }),
     // As Nudge gives people: each friend by ref (decision 11: never an id), and the names it picked no friend for.
     friends: [
       ...card.friendIds.flatMap((id) => listed.filter((f) => f.id === id).map((f) => ({ name: f.sent, friend: f.ref, between: [] }))),
       ...(card.unknownNames ?? []).map((name) => ({ name: hide(name), friend: "", between: [] })),
     ],
-    pings: card.pings,
+    pings: card.pings.map((ping) => ({ ...ping, day: pingSaid(card, ping.day) })),
   }));
   // Each friend the chat is about, as sent: their name, bubbles' titles, notes and patterns, masked, read back in order.
   let at = after;
@@ -1135,7 +1157,7 @@ function namesMiscount(words: string, cards: FormCard[], ask: TellAsk): boolean 
   return cards.some((card) => {
     if (card.kind === "note") return false;
     const [day, asDate] = card.kind === "promise" ? [card.day, card.dayAsDate] : [card.happensOn, card.happensOnAsDate];
-    if (!miscounted(asDate, day, yourMessages(ask), ask.today)) return false;
+    if (!miscounted(asDate, day.replace(/^every /i, ""), yourMessages(ask), ask.today)) return false;
     const names = [onDay(asDate, { weekday: "long" }), onDay(asDate, { weekday: "short" }), onDay(asDate, { month: "long", day: "numeric" }), onDay(asDate, { month: "short", day: "numeric" })];
     return new RegExp(`\\b(${names.join("|")})(st|nd|rd|th)?\\b`).test(words);
   });
@@ -1281,8 +1303,8 @@ function shownCards(
     const after = pairs.map(([, p]) => p);
     const open = card.ref === null ? undefined : ask.cards[Number(card.ref) - 1];
     return "friends" in card
-      ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after }
-      : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null };
+      ? { ...spelled(asWas(asOpen(card, ask), open, seen.hide), pairs, listed, basis.words), friends: after, openDay: open?.day ?? open?.happensOn ?? null }
+      : { ...spelled(asWas(card, open, seen.hide), pairs, listed, basis.words), friend: after[0] ?? null, openDay: open?.day ?? open?.happensOn ?? null };
   });
   const people = checkedForms.flatMap((card) => ("friends" in card ? card.friends : card.friend === null ? [] : [card.friend]));
   for (const [name, names] of tornBetween(people, listed)) torn.set(name, names);
@@ -1317,7 +1339,7 @@ function shownCards(
     const moved = saysHowLong(form.timeWords);
     const namedTime = plain.time !== null && !moved && typed(ask.text, form.timeWords) && plain.guessed?.time === undefined;
     const kept = {
-      ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay ? { day: open.guessed.day } : {}),
+      ...(open.guessed.day !== undefined && plain.day === open.day && !namedDay && plain.repeat === undefined ? { day: open.guessed.day } : {}),
       ...(open.guessed.time !== undefined && plain.time !== null && (moved || plain.time === open.time) && !namedTime ? { time: open.guessed.time } : {}),
       ...plain.guessed,
     };
@@ -1333,7 +1355,9 @@ function asOpen(card: ReadPromise, ask: TellAsk): ReadPromise {
   if (open?.kind === "promise" && open.time !== undefined && saysHowLong(card.timeWords)) {
     return { ...card, movedFrom: { time: open.time, typed: typed(ask.text, card.timeWords) } };
   }
-  const same = open?.kind === "promise" && open.time === card.time && card.day !== null && (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day);
+  const sameDay = open?.day !== undefined && card.day !== null &&
+    (card.dayAsDate === open.day || dayFor(card.day, ask.today) === open.day || card.day === daySaid(open, open.day, ask.today));
+  const same = open?.kind === "promise" && open.time === card.time && sameDay;
   return same && !typed(ask.text, card.timeWords) ? { ...card, timeWords: "" } : card;
 }
 
