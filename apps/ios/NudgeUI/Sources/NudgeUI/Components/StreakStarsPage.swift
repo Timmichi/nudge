@@ -121,7 +121,8 @@ private struct CountTile<Art: View>: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(caption).font(NudgeFont.body(14, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(picked ? Color.white.opacity(0.72) : NudgeColor.inkSoft)
-                    .multilineTextAlignment(.center)
+                    // On a narrow phone at large text the date under "Out since" shrinks, never splits mid-word.
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 152, maxHeight: .infinity)
