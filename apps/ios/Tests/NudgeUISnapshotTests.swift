@@ -354,6 +354,33 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(card, named: "chat-card-largest-text", .light, typeSize: .accessibility3)
     }
 
+    /// A promise card that repeats (`specs/016-repeats/spec.md`, rule 10): every Tuesday, then a repeat too long for its
+    /// row while it's being changed. Break: "Repeats" cut short, the long one wrapping (the card would change size), the
+    /// row leaving its place between the time and Counts as, or losing its pink.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatRepeatCards(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatCardsStates([.repeats]), named: "chat-repeat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The same card while Nudge can't tell how often, then saved. Break: "Repeats?" without "Needed", or Change left on
+    /// the saved row.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatRepeatCardsAfter(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatCardsStates([.repeatsAfter]), named: "chat-repeat-cards-after-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
+    /// The row at the largest text. Break: any "…", or the link beside words it leaves no room for.
+    @Test func chatRepeatsLargestText() async throws {
+        let fields = ChatPromiseFields(
+            what: "Gym", details: "", who: "June", day: "Tue, Dec 29", time: "6:00 PM",
+            repeats: "Every 2 weeks on Mon, Wed, Fri", countsAs: .meetUp, reminder: nil, editing: .repeats
+        ) { _ in }
+        try await assertSnapshot(fields, named: "chat-repeats-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Talking with Nudge (talk first; board row "talk first, save when you're ready"): a reply with the days of the two
     /// notes it used beside the AI tag, then the offered card with Promise it and a quiet Not now. Break: Not now turning
     /// maroon, or the note days leaving the reply.
