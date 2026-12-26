@@ -55,4 +55,16 @@ extension NudgeUISnapshotTests {
         try await assertSnapshot(
             FlameStates(.paused), named: "flame-paused-large-text", .light, typeSize: .accessibility2)
     }
+
+    /// Break: a kind missing or worth its old stars, the bar measured against 800, or the promise's 10 more gone.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func starsPage(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(StarsPageStates(), named: "stars-page-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// Break: a kind's name running into its stars, or the promise's words cut.
+    @Test func starsPageLargeText() async throws {
+        try await assertSnapshot(
+            StarsPageStates(.underTiles), named: "stars-page-large-text", .light, typeSize: .accessibility2)
+    }
 }

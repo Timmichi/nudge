@@ -114,6 +114,58 @@ struct StarsSheetStates: View {
     }
 }
 
+/// The stars side with the smaller stars (spec 008; board "Tap the stars"): 400 a week, what each kind is worth, and 10
+/// more for a kept promise.
+public struct StarsPageStates: View {
+    public enum Part { case page, underTiles }
+
+    let part: Part
+
+    public init(_ part: Part = .page) { self.part = part }
+
+    private static let rows: [StarValues.Row] = [
+        .init(systemImage: "message", title: "Text", stars: 10),
+        .init(systemImage: "heart", title: "Think of them", stars: 10),
+        .init(systemImage: "phone", title: "Call", stars: 20),
+        .init(systemImage: "gamecontroller", title: "Play", stars: 20),
+        .init(systemImage: "gift", title: "Give", stars: 40),
+        .init(systemImage: "hand.raised", title: "Help", stars: 40),
+        .init(systemImage: "cup.and.saucer", title: "Meet up", stars: 40),
+    ]
+
+    public var body: some View {
+        switch part {
+        case .page:
+            StreakStarsPage(streak: 22, stars: 340, flame: .going, opensOn: .stars) {
+                EmptyView()
+            } starsSide: {
+                starsSide
+            }
+        case .underTiles:
+            VStack(spacing: NudgeSpace.m) { starsSide }
+        }
+    }
+
+    @ViewBuilder private var starsSide: some View {
+        StarsWeek(week: 240, limit: 400)
+        StarValues("Stars for each", rows: Self.rows)
+        RuleCard(
+            promise: "Keep a promise: 10 more",
+            words: "When you promised it on an earlier day. The biggest thing you do for a friend each day is what "
+                + "counts.")
+    }
+}
+
+#Preview("Stars page, 400 a week") { ScrollView { StarsPageStates().padding(NudgeSpace.l) }.nudgeSoftPage() }
+
+#Preview("Stars page, 400 a week, dark") {
+    ScrollView { StarsPageStates().padding(NudgeSpace.l) }.nudgeSoftPage().preferredColorScheme(.dark)
+}
+
+#Preview("Stars page, large text") {
+    ScrollView { StarsPageStates().padding(NudgeSpace.l) }.nudgeSoftPage().dynamicTypeSize(.accessibility2)
+}
+
 #Preview("Stars sheet parts") {
     ScrollView { StarsSheetStates().padding(NudgeSpace.l) }.background(NudgeColor.sky)
 }
