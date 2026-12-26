@@ -118,7 +118,7 @@ It asks about two things only, and never closes (Tim, 2026-12-26):
 
 "I did it earlier" (on a late bubble, and in the message when the flame goes out) and "We caught up" on a friend's page
 both let you pick today or one of the 6 days before. Nudge then counts those days again as if it had been told at the
-time (Tim, 2026-12-26). What that touches **(waiting 6)**:
+time (Tim, 2026-12-26). A promise can't be kept on a day before you made it (the builder's reading, for Tim to check). What that touches **(waiting 6)**:
 
 1. The streak goes to the number it would have been, also when it was out.
 2. The miss goes if the day picked was on time. A day late, and the miss stays.

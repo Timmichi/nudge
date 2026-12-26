@@ -141,6 +141,13 @@ function dueDays(friend: FriendHistory, today: string): LateDays {
 // catch-up ends it, like a due day.
 export const ANSWER_DAYS = 6;
 
+// The first day you can say you kept a late promise ("I did it earlier", specs/008-stars-streak "Logging an earlier
+// day"): 6 days back, and never before you made it. A date of a repeat written after its day still takes that day.
+export function doneFrom(promise: { day: string; promisedOn: (string | null)[] }, today: string): string {
+  const made = promise.promisedOn.map((on) => (on === null || on > promise.day ? promise.day : on));
+  return [addDays(today, -ANSWER_DAYS), ...made].reduce((a, b) => (b > a ? b : a));
+}
+
 function answerOf(promise: Exclude<PromiseDay, { state: "let_go" }>, catchUps: string[], today: string): Miss["ended"] {
   if (promise.state === "kept") return { on: promise.on, by: "kept" };
   const final = addDays(promise.day, ANSWER_DAYS + 1);
